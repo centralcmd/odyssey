@@ -99,6 +99,7 @@ public partial class NewsFeedCard
         NewsExtractionMode.Auto => string.Create(System.Globalization.CultureInfo.CurrentCulture,
             $"Automatic, under {feed.ExtractionThresholdChars:N0} characters"),
         NewsExtractionMode.Manual => "On request",
+        // A mode a newer server added (the tolerant converter's Unknown): shown as such, never guessed; an edit keeps it.
         _ => "Unknown",
     };
 

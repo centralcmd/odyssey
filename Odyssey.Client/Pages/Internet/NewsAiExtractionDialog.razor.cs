@@ -125,6 +125,10 @@ public partial class NewsAiExtractionDialog
         await ShowFailureAsync(result);
     }
 
+    /// <remarks>
+    /// May replace the loaded <c>_options</c> (a disabled or capped answer turns the dialog Unavailable). Safe because the
+    /// page renders the dialog <c>@key</c>-ed and opens it fresh on every press, so no state outlives one opening.
+    /// </remarks>
     private async Task ShowFailureAsync(ApiResult<NewsArticleExtractionSummary> result)
     {
         var problem = result.Problem;

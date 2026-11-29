@@ -351,5 +351,44 @@ public class NewsExtractionApiTests(NewsExtractionApiTests.Host host) : SharedAp
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    // ── The per-user request limits (§5.4, §5.5, S#4) ─────────────────────────────────────────────────
+
+    /// <summary>
+    /// The limiter counts every request that reaches the action, so a refused one (404, 400) still spends a permit: the
+    /// second request of one user inside the window is 429 with Retry-After, and another user's first is not limited.
+    /// </summary>
+    [Theory]
+    [InlineData("RateLimiting:NewsExtractionStandard:PermitLimit", "standard", "{\"trigger\":\"User\"}", HttpStatusCode.NotFound)]
+    [InlineData("RateLimiting:NewsExtractionAi:PermitLimit", "ai", "{\"consent\":false,\"disclosureVersion\":\"x\"}", HttpStatusCode.BadRequest)]
+    public async Task The_extraction_limit_is_per_user_and_answers_429_with_retry_after(
+        string section, string method, string body, HttpStatusCode unlimited)
+    {
+        await using var factory = new OdysseyApiFactory(
+            [.. Extractors, PermissionClaims.NewsExtractAi],
+            configuration: new Dictionary<string, string?> { [section] = "1" });
+        using var client = factory.CreateClient();
+        var url = $"{Articles}/{Guid.NewGuid()}/extractions/{method}";
+        HttpRequestMessage Request(string? actor = null)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Post, url)
+            {
+                Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json"),
+            };
+            if (actor is not null)
+            {
+                request.Headers.Add(TestAuthHandler.ActorOverrideHeader, actor);
+            }
+
+            return request;
+        }
+
+        Assert.Equal(unlimited, (await client.SendAsync(Request())).StatusCode);
+        var limited = await client.SendAsync(Request());
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        Assert.NotNull(limited.Headers.RetryAfter);
+        Assert.Equal(unlimited, (await client.SendAsync(Request("another-user"))).StatusCode);
+    }
+
     public sealed class Host() : OdysseyApiFactory([]);
 }
