@@ -259,7 +259,7 @@ public sealed class NewsApiRelationalTests(MariaDbFixture fixture)
             Url = $"https://moved-{Guid.NewGuid():N}.example.org/rss",
             DownloadImages = true,
             IsActive = true,
-            Kind = NewsFeedKind.Article,
+            Kind = NewsFeedKindChoice.Article,
             AutoDownload = false,
             AutoDeleteEnabled = false,
             AutoDeleteAfterDays = 30,

@@ -58,6 +58,12 @@ public partial class OdsModal
     [Parameter] public string? ReturnFocusToId { get; set; }
 
     /// <summary>
+    /// <see langword="false"/> skips the focus return on close: the dialog is closing because the page is navigating away,
+    /// and the route change places focus itself (<c>FocusOnNavigate</c>), so a return to the trigger would race it.
+    /// </summary>
+    [Parameter] public bool RestoreFocusOnClose { get; set; } = true;
+
+    /// <summary>
     /// Render the title as a heading of this level (2–6) — Odyssey Design System · Modal <c>titleLevel</c>
     /// (centralcmd/odyssey#445). The look is unchanged. Default <c>null</c>: the title keeps the tag it always had,
     /// so no existing dialog changes. A dialog whose body carries its own <c>h3</c> phase headings sets 2, so the
@@ -239,9 +245,11 @@ public partial class OdsModal
             catch { /* JS unavailable (e.g. prerender / teardown) */ }
         }
 
-        if (restorePending)
+        // A close that is navigating away (RestoreFocusOnClose false) clears the pending restore without one.
+        var restoreDue = restorePending;
+        restorePending = false;
+        if (restoreDue && RestoreFocusOnClose)
         {
-            restorePending = false;
             try
             {
                 if (string.IsNullOrEmpty(ReturnFocusToId))

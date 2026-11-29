@@ -135,7 +135,8 @@
 @if (_importKey != Guid.Empty)
 {
     <ImportNewsFeedsDialog @key="_importKey" Open="_importOpen" OpenChanged="v => _importOpen = v"
-                           ReturnFocusToId="@ActionMenuId" Closed="OnImportClosedAsync" />
+                           ReturnFocusToId="@ActionMenuId" Closed="OnImportClosedAsync"
+                           ClosedForNavigation="OnImportClosedForNavigation" />
 }
 
 @if (_deleting is { } deleting)

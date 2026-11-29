@@ -98,3 +98,25 @@ text, never a replacement** (issue #605; operator notes in `docs/deployment.md` 
   the tool's title is discarded. The input is cut at a paragraph boundary to `min(100 000, MaxTokens × 3)` characters
   (`InputCapped`). The client is its own named `HttpClient` (no redirects, one retry on 429/503/529, its own breaker),
   never `NewsEgress`; `NewsAiTransmissionCounter`, inside the pipeline, is how `Retried` is observed.
+
+**A feed's type says who decided it, and the worker decides an undecided one exactly once** (issue #610, frontend
+#614). `NewsFeeds.KindSource` is `User` (ordinal 0: every feed older than detection, and any path that forgets to set
+it), `Pending`, `Import` (an Odyssey OPML file's `odyssey:kind`) or `Detected`. Rules that are easy to get backwards:
+
+- **The worker writes `NewsFeeds` in one place only**: `NewsFeedKindDecision`, a conditional update of `Kind`,
+  `KindSource` and `SettingsVersion` while the feed is `Pending` and not pending deletion. Rotating `SettingsVersion`
+  is deliberate — a `PUT` built from a read taken before the decision answers `409 news-feed-changed`. Never add a
+  second worker write to `NewsFeeds`, and never make it a tracked save on the relational path.
+- **The decision comes before any item is stored**, in `NewsIngestor`, from `NewsFeedKindClassifier` (at least half
+  the items carry audio; fewer than three items need every one to). The fetch then ingests under
+  `NewsFetchSession.EffectiveKind`; `NewsClaim` stays immutable. Detection and import never set `KindChangedAtUtc`, so
+  there is nothing for the kind rewrite to do. A lost race (0 rows) ends the fetch as a transient skip with no item
+  stored, because the claim's kind and automation are stale.
+- **A `Pending` feed is an article feed with automation off** (`CK_NewsFeeds_PendingKind`). It shows under the Articles
+  filter and never on `/podcasts`.
+- **`Automatic` is a request value, never stored** (`NewsFeedKindChoice`). On a decided feed it changes nothing; on a
+  `Pending` feed an `Article` equal to the displayed kind is an echo and keeps it undecided. Automation is validated
+  against the *resulting* kind.
+- **`odyssey:kind`, `odyssey:autoDownload` and `odyssey:autoDeleteAfterDays` fail closed**: exact values only, read only
+  from a file that declares the Odyssey namespace, automation only for a podcast. Export omits `odyssey:kind` for a
+  `Pending` feed so a re-import re-detects it.

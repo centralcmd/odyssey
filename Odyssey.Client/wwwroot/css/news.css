@@ -172,3 +172,12 @@ div.nw-focus-host { display: block; }
 
 /* Feeds: the Full-text extraction field group in the feed dialog. */
 .nw-extract-fields { display: flex; flex-direction: column; gap: var(--space-3); }
+/* ---------- Feed type detection (centralcmd/odyssey#614 over #610; design system news.css) ----------
+   The import report's bulk-automation warning: a sentence, a list of the podcasts (titles as <bdi> text) and the
+   review link. Tokens only. */
+.nw-opml-auto { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.nw-opml-auto-l { margin: 0; }
+.nw-opml-auto-list { margin: 0; padding-inline-start: var(--space-5); display: flex; flex-direction: column; gap: var(--space-1); overflow-wrap: anywhere; }
+/* The link sits on the filled warning alert, where the tide --brand-text falls to about 1.4:1 (light) and 1.2:1 (dark);
+   it takes the alert's own text colour (5.27:1) and keeps its underline, which marks it as a link (WCAG 1.4.3). */
+.nw-opml-auto .nw-inline-link { align-self: flex-start; color: inherit; font-weight: var(--fw-medium); }

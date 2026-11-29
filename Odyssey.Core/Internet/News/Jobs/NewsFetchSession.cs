@@ -46,6 +46,9 @@ public sealed record NewsClaim
     /// <summary>What the feed carries at claim time (issue #556 §3.4).</summary>
     public NewsFeedKind Kind { get; init; }
 
+    /// <summary>Who decided <see cref="Kind"/> at claim time; only a <see cref="NewsFeedKindSource.Pending"/> feed is classified (issue #610).</summary>
+    public NewsFeedKindSource KindSource { get; init; }
+
     /// <summary>The podcast's auto-download switch at claim time.</summary>
     public bool AutoDownload { get; init; }
 
@@ -79,6 +82,12 @@ public sealed class NewsFetchSession(NewsClaim claim) : IDisposable
     private Guid fence = claim.Fence;
 
     public NewsClaim Claim { get; } = claim;
+
+    /// <summary>
+    /// The kind this fetch ingests under: the claim's, until the type-detection step decides a
+    /// <see cref="NewsFeedKindSource.Pending"/> feed (issue #610 §3). The claim itself stays immutable.
+    /// </summary>
+    public NewsFeedKind EffectiveKind { get; set; } = claim.Kind;
 
     public Guid FeedId => Claim.FeedId;
 

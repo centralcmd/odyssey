@@ -60,6 +60,15 @@ public sealed record NewsOpmlImportResult
 
     public int FeedLimit { get; set; }
 
+    /// <summary>Created feeds whose type came from the file as <c>Podcast</c> (issue #610 §5.4).</summary>
+    public int PodcastsImported { get; set; }
+
+    /// <summary>Created feeds whose type is decided on their first fetch.</summary>
+    public int KindPending { get; set; }
+
+    /// <summary>Created feeds that came in with auto-download or auto-delete on.</summary>
+    public int AutomationEnabled { get; set; }
+
     /// <summary>
     /// Tags this import created. A tag created for a feed that the in-transaction re-count then cut to
     /// <see cref="NewsOpmlImportOutcome.FeedLimit"/>, or whose feed save then failed, is still listed and stays,
@@ -103,6 +112,17 @@ public sealed record NewsOpmlImportItem
 
     /// <summary>For <c>Invalid</c>: the URL rule's message, which never echoes the address.</summary>
     public string? Message { get; set; }
+
+    // Created rows only (issue #610 §5.4), read from the stored feed; null on every other outcome.
+
+    public NewsFeedKind? Kind { get; set; }
+
+    public NewsFeedKindSource? KindSource { get; set; }
+
+    public bool? AutoDownload { get; set; }
+
+    /// <summary>The auto-delete days when auto-delete is on; <c>null</c> when it is off.</summary>
+    public int? AutoDeleteAfterDays { get; set; }
 }
 
 /// <summary>A tag name a created feed named that was not linked.</summary>

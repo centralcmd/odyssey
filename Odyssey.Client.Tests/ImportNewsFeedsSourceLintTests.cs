@@ -42,7 +42,11 @@ public class ImportNewsFeedsSourceLintTests
     public void No_markup_or_link_is_built_from_report_values()
     {
         var pattern = new Regex(@"MarkupString|AddMarkupContent|innerHTML|href", RegexOptions.IgnoreCase);
-        var offenders = Sources().Where(s => pattern.IsMatch(s.Source)).Select(s => s.Name).ToList();
+        // The one link is a constant, never a report value: the bulk-automation warning's "Review them under Podcasts"
+        // (issue #614 §3), a fixed route.
+        var offenders = Sources()
+            .Where(s => pattern.IsMatch(s.Source.Replace("href=\"/podcasts\"", string.Empty, StringComparison.Ordinal)))
+            .Select(s => s.Name).ToList();
 
         Assert.True(offenders.Count == 0, "Report values are text, never markup or links: " + string.Join(", ", offenders));
     }

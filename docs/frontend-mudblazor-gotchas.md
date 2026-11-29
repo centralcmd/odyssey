@@ -189,6 +189,9 @@ Until then, treat **v9** as the truth.
   item that opened it unmounts with its popover, so the modal's captured opener is gone by close;
   the fallback chain is that id → the opener → the page `<h1>`. A destructive confirmation also
   passes `InitialFocus="OdsModalInitialFocus.Cancel"`.
+- **A dialog that closes because the page is navigating away passes `RestoreFocusOnClose="false"`** to `OdsModal`
+  (issue #614: the OPML report's "Review them under Podcasts"). The route change's `FocusOnNavigate` places focus;
+  a return to the trigger would race it and leave focus on a control of the page being left.
 - **`OdsLiveAnnouncer.Announce(text)` re-announces identical text; setting `Message` does not.** A
   screen reader ignores a live region whose content did not change, so two "Rate deleted" in a row
   would be heard once. `Announce` clears, waits a frame and sets. `OdsAlert.Live` picks

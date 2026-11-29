@@ -109,6 +109,12 @@ public sealed class NewsOpmlImportService(
                         IsActive = candidate.IsActive,
                         CreatedAtUtc = now,
                         SettingsVersion = Guid.NewGuid(),
+                        Kind = candidate.Kind,
+                        KindSource = candidate.KindSource,
+                        AutoDownload = candidate.AutoDownload,
+                        AutoDeleteEnabled = candidate.AutoDeleteAfterDays is not null,
+                        AutoDeleteAfterDays = candidate.AutoDeleteAfterDays ?? PodcastLimits.DefaultAutoDeleteDays,
+                        AutoDeleteChangedAtUtc = candidate.AutoDeleteAfterDays is not null ? now : null,
                     };
                     context.NewsFeeds.Add(feed);
                     context.NewsFeedFetchStates.Add(new NewsFeedFetchState
@@ -168,6 +174,10 @@ public sealed class NewsOpmlImportService(
             FeedId = k.FeedId,
             Tags = k.Tags,
             TagsDropped = k.Candidate.TagsDropped,
+            Kind = k.Candidate.Kind,
+            KindSource = k.Candidate.KindSource,
+            AutoDownload = k.Candidate.AutoDownload,
+            AutoDeleteAfterDays = k.Candidate.AutoDeleteAfterDays,
         });
 
         // The in-transaction cut turns created candidates into FeedLimit rows; they join the other rows in document
@@ -197,6 +207,9 @@ public sealed class NewsOpmlImportService(
             PendingDeletion = state.PendingDeletion,
             Invalid = state.Invalid,
             FeedLimit = state.FeedLimit + cut.Count,
+            PodcastsImported = kept.Count(k => k.Candidate.KindSource == NewsFeedKindSource.Import && k.Candidate.Kind == NewsFeedKind.Podcast),
+            KindPending = kept.Count(k => k.Candidate.KindSource == NewsFeedKindSource.Pending),
+            AutomationEnabled = kept.Count(k => k.Candidate.AutoDownload || k.Candidate.AutoDeleteAfterDays is not null),
             TagsCreated = [.. resolution.Created],
             TagsSkipped = [.. skipped.Take(NewsOpmlLimits.MaxSkippedTagRows).Select(s => new NewsOpmlSkippedTag { Name = s.Name, Reason = s.Reason })],
             TagsSkippedTotal = skipped.Count,
@@ -237,6 +250,19 @@ public sealed class NewsOpmlImportService(
         public bool DownloadImages { get; } = outline.DownloadImages;
 
         public bool IsActive { get; } = outline.IsActive;
+
+        // Issue #610 §5.4, §8.3: an Odyssey file's odyssey:kind decides the type (Import); every other outline is an
+        // article feed whose type is decided on its first fetch (Pending). Automation is a podcast's only, and the
+        // reader already dropped anything not exact. The first of merged outlines supplies these, like every field.
+
+        public NewsFeedKind Kind { get; } = outline.Kind ?? NewsFeedKind.Article;
+
+        public NewsFeedKindSource KindSource { get; } = outline.Kind is null ? NewsFeedKindSource.Pending : NewsFeedKindSource.Import;
+
+        public bool AutoDownload { get; } = outline.Kind == NewsFeedKind.Podcast && outline.AutoDownload;
+
+        /// <summary>The auto-delete days when auto-delete is on.</summary>
+        public int? AutoDeleteAfterDays { get; } = outline.Kind == NewsFeedKind.Podcast ? outline.AutoDeleteAfterDays : null;
 
         public List<string> TagNames { get; } = [];
 

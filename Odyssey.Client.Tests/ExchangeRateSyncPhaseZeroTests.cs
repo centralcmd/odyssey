@@ -374,6 +374,22 @@ public class ExchangeRateSyncPhaseZeroTests
         Assert.DoesNotContain(ctx.JSInterop.Invocations, i => i.Identifier == "odsFocusFirstField");
     }
 
+    [Fact] // issue #614: a close that navigates away leaves focus to the route change
+    public async Task Modal_RestoreFocusOnClose_False_SkipsTheRestore()
+    {
+        await using var ctx = NewContext();
+        ctx.Render<MudPopoverProvider>();
+        ctx.Render<MudDialogProvider>();
+        var cut = ctx.Render<OdsModal>(p => p
+            .Add(m => m.Open, true)
+            .Add(m => m.ReturnFocusToId, "row-a-menu")
+            .Add(m => m.Title, (RenderFragment)(b => b.AddContent(0, "Import feeds"))));
+
+        cut.Render(p => p.Add(m => m.RestoreFocusOnClose, false).Add(m => m.Open, false));
+
+        Assert.DoesNotContain(ctx.JSInterop.Invocations, i => i.Identifier == "odsRestoreFocusOwner");
+    }
+
     [Fact]
     public async Task Modal_ReturnFocusToId_IsHandedToTheRestore()
     {
