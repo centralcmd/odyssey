@@ -98,4 +98,33 @@ public static class NewsLimits
 
     /// <summary>The length of every SHA-256 key column (<c>BINARY(32)</c>).</summary>
     public const int HashLength = 32;
+
+    // Full-article extraction (issue #605 §8). Shared with the client, which names these for the threshold field.
+
+    /// <summary>The smallest automatic-extraction threshold, in characters of feed text.</summary>
+    public const int MinExtractionThresholdChars = 50;
+
+    /// <summary>The largest automatic-extraction threshold.</summary>
+    public const int MaxExtractionThresholdChars = 10_000;
+
+    /// <summary>The threshold a feed starts with.</summary>
+    public const int DefaultExtractionThresholdChars = 500;
+
+    /// <summary>Extracted text shorter than this is <c>NoContent</c>.</summary>
+    public const int MinExtractedTextChars = 200;
+
+    /// <summary>How many <c>Queued</c> extraction rows one user may hold at once.</summary>
+    public const int MaxQueuedExtractionsPerUser = 50;
+
+    /// <summary>The most page text sent to the AI extractor (it is further capped by the output budget).</summary>
+    public const int MaxAiExtractionInputChars = 100_000;
+
+    /// <summary>A stored failure code.</summary>
+    public const int MaxExtractionFailureCodeLength = 64;
+
+    /// <summary>A DNS host name.</summary>
+    public const int MaxHostLength = 253;
+
+    /// <summary>A disclosure version echoed by the AI extraction request.</summary>
+    public const int MaxDisclosureVersionLength = 16;
 }

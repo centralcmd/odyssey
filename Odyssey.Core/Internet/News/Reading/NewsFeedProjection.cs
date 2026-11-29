@@ -92,6 +92,8 @@ public static class NewsFeedProjection
             Kind = feed.Kind,
             KindSource = feed.KindSource,
             Podcast = feed.Kind == NewsFeedKind.Podcast ? Podcast(feed, row.Podcast) : null,
+            ExtractionMode = feed.ExtractionMode,
+            ExtractionThresholdChars = feed.ExtractionThresholdChars,
         };
     }
 

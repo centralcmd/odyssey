@@ -17,6 +17,10 @@
     visible divider sits under it; an sr-only h2 keeps the outline and is never a focus target. Expanding an unread
     card marks it read, with Undo in the snackbar and Mark unread in the ⋯ menu; leaving a card that was updated
     since it was read counts as reading the new version. Every publisher string is encoded text; one OdsLiveAnnouncer speaks every status change.
+
+    Full-article extraction (issue #606): the page holds the open card's extraction state (NewsPage.Extraction.cs) —
+    the view, the standard and AI requests, the automatic request after the card has stayed open 1 s, one poll loop per
+    running method, the switch to the reader's own result — and the AI consent dialog, opened fresh on every press.
 *@
 
 <OdsLiveAnnouncer @ref="_announcer" />
@@ -153,7 +157,11 @@
                                      Open="@(_openId == article.Id)" OnToggle="open => OnToggleAsync(article, open)"
                                      Detail="@_details.GetValueOrDefault(article.Id)" RetryWaitSeconds="Gate.RemainingSeconds"
                                      CanReadJobs="_canReadSettings" ImageUrl="News.ImageUrl"
-                                     OnRetryDetail="RetryDetailAsync" OnShowVersions="OpenVersions" />
+                                     OnRetryDetail="RetryDetailAsync" OnShowVersions="OpenVersions"
+                                     Extraction="@ExtractionOf(article)" ExtractionModel="@ExtractionModelOf(article)"
+                                     OnExtractionView="v => SetViewAsync(article, v)" OnExtract="() => ExtractAsync(article, NewsExtractionTrigger.User)"
+                                     OnExtractAi="returnTo => OpenAiDialog(article, returnTo)" OnShowReady="m => ShowReadyAsync(article, m)"
+                                     OnRetryRead="m => RetryReadAsync(article, m)" />
                 </RenderItem>
             </OdsInfiniteList>
         </div>
@@ -165,6 +173,12 @@
 {
     <NewsVersionsDialog @key="_versionsKey" Article="versionsArticle" FeedLanguage="@FeedLang(versionsArticle.FeedId.ToString())"
                         Open="_versionsOpen" OpenChanged="OnVersionsOpenChanged" OnAnnounce="Say" />
+}
+
+@if (_aiArticle is { } aiArticle)
+{
+    <NewsAiExtractionDialog @key="_aiKey" ArticleId="aiArticle.Id" Open="_aiOpen" OpenChanged="OnAiOpenChanged"
+                            ReturnFocusToId="@_aiReturnTo" OnStarted="s => AiStarted(aiArticle, s)" OnOptions="OnAiOptions" />
 }
 
 @if (_tagsArticle is { } tagsArticle)

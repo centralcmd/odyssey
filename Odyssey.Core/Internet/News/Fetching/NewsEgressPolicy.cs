@@ -9,6 +9,12 @@ public enum NewsEgressPurpose
 {
     Feed = 0,
     Image = 1,
+
+    /// <summary>
+    /// An article page for full-article extraction (issue #605 §7.5). Always built with an EMPTY grant list: the path is
+    /// chosen by feed content and the text is shown to every reader, so no private host and no granted port is reachable.
+    /// </summary>
+    Page = 2,
 }
 
 /// <summary>Why the egress policy refused a request. Every refusal is <c>BlockedAddress</c> to the feed (§7.9).</summary>

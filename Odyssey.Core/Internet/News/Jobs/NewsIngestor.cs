@@ -565,7 +565,11 @@ public sealed class NewsIngestor(
     private static async Task ReconcileImagesAsync(
         OdysseyContext context, Guid articleId, IReadOnlyList<NewsNormalizedImage> images, int perArticle, CancellationToken cancellationToken)
     {
-        var existing = await context.NewsArticleImages.Where(i => i.NewsArticleId == articleId).ToListAsync(cancellationToken);
+        // Feed images only (issue #605 §4.3): an extracted page's images are never superseded, counted toward the feed cap
+        // or renumbered by a feed refresh.
+        var existing = await context.NewsArticleImages
+            .Where(i => i.NewsArticleId == articleId && i.Origin != NewsArticleImageOrigin.ExtractedPage)
+            .ToListAsync(cancellationToken);
         var wanted = images.Select((image, index) => (image, index)).ToDictionary(p => p.image.SourceUrl, p => p.index, StringComparer.Ordinal);
 
         foreach (var row in existing)
@@ -586,7 +590,7 @@ public sealed class NewsIngestor(
         var known = existing.Select(r => r.SourceUrl).ToHashSet(StringComparer.Ordinal);
         var active = existing.Count(r => r.State is NewsArticleImageState.Pending or NewsArticleImageState.Stored
             or NewsArticleImageState.Deferred or NewsArticleImageState.Failed && wanted.ContainsKey(r.SourceUrl));
-        var nextPosition = existing.Count == 0 ? 0 : existing.Max(r => r.Position);
+        var nextPosition = existing.Count == 0 ? 0 : existing.Max(r => r.Position ?? 0);
         context.NewsArticleImages.AddRange(NewImages(
             articleId, images.Where(i => !known.Contains(i.SourceUrl)).ToList(), nextPosition, active, perArticle,
             image => wanted[image.SourceUrl]));

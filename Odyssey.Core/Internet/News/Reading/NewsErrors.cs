@@ -140,6 +140,12 @@ public static class NewsErrors
     public static DomainValidationException FeedKindUnknown() => new(
         "Unknown feed type.", NewsErrorCodes.FeedKindUnknown, "kind");
 
+    public static DomainValidationException ExtractionModeUnknown() => new(
+        "Unknown full-article mode.", NewsErrorCodes.ExtractionModeUnknown, "extractionMode");
+
+    public static DomainValidationException ExtractionTriggerUnknown() => new(
+        "Unknown extraction trigger.", NewsErrorCodes.ExtractionTriggerUnknown, "trigger");
+
     public static NewsException PodcastAudioBusy(Guid episodeId) => new(
         HttpStatusCode.Conflict, NewsErrorCodes.PodcastAudioBusy,
         $"The audio of episode {episodeId} is downloading right now; try again when it has finished.");
@@ -162,4 +168,37 @@ public static class NewsErrors
 
     public static DomainValidationException SearchUnusable() => new(
         $"Use words of at least {NewsLimits.MinSearchTermLength} letters.", NewsErrorCodes.SearchUnusable, "search");
+
+    // Full-article extraction (issue #605 §5.4–§5.5). Messages echo only the opaque article id.
+
+    public static NewsException ExtractionNotFound() => new(
+        HttpStatusCode.NotFound, NewsErrorCodes.ExtractionNotFound, "This article has no extraction of that kind.");
+
+    public static NewsException ExtractionNoLink(Guid articleId) => new(
+        HttpStatusCode.Conflict, NewsErrorCodes.ExtractionNoLink, $"News article {articleId} has no link to extract from.");
+
+    public static NewsException ExtractionOff(Guid articleId) => new(
+        HttpStatusCode.Conflict, NewsErrorCodes.ExtractionOff, $"Full-text extraction is off for the feed of news article {articleId}.");
+
+    public static NewsException ExtractionAutoNotEligible(Guid articleId) => new(
+        HttpStatusCode.Conflict, NewsErrorCodes.ExtractionAutoNotEligible,
+        $"News article {articleId} is not eligible for automatic extraction.");
+
+    public static NewsException ExtractionQueueFull(int limit) => new(
+        HttpStatusCode.TooManyRequests, NewsErrorCodes.ExtractionQueueFull,
+        $"You already have {limit} extractions waiting; try again in a few minutes.", retryAfterSeconds: 60);
+
+    public static NewsException AiExtractionDisabled() => new(
+        HttpStatusCode.ServiceUnavailable, NewsErrorCodes.AiExtractionDisabled, "AI extraction is turned off by an administrator.");
+
+    public static NewsException AiExtractionUnavailable() => new(
+        HttpStatusCode.Conflict, NewsErrorCodes.AiExtractionUnavailable, "AI extraction is not available right now.");
+
+    public static NewsException AiExtractionDisclosureChanged() => new(
+        HttpStatusCode.Conflict, NewsErrorCodes.AiExtractionDisclosureChanged,
+        "The AI processing details changed; review them and consent again.", "disclosureVersion");
+
+    public static NewsException AiExtractionDailyCap(int retryAfterSeconds) => new(
+        HttpStatusCode.TooManyRequests, NewsErrorCodes.AiExtractionDailyCap,
+        "No AI extractions are left today.", retryAfterSeconds: retryAfterSeconds);
 }

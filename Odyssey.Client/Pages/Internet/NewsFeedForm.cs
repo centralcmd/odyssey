@@ -23,6 +23,21 @@ public static class NewsFeedForm
     public static readonly string IntervalHelp =
         $"{NewsLimits.MinFetchIntervalMinutes}–{NewsLimits.MaxFetchIntervalMinutes} minutes. Empty uses the default.";
 
+    private static string ThresholdRange => string.Create(System.Globalization.CultureInfo.CurrentCulture,
+        $"{NewsLimits.MinExtractionThresholdChars:N0} and {NewsLimits.MaxExtractionThresholdChars:N0}");
+
+    /// <summary>"Between 50 and 10,000." — interpolated from the shared <see cref="NewsLimits"/> declaration (issue #606 §3.6).</summary>
+    public static string ThresholdHelp => $"Between {ThresholdRange}.";
+
+    public static string ThresholdMessage => $"Enter a number between {ThresholdRange}.";
+
+    /// <summary>The automatic-extraction threshold: required, whole, within the <see cref="NewsLimits"/> range (§8).</summary>
+    public static string? ValidateThreshold(decimal? chars) =>
+        chars is not { } c || c != decimal.Truncate(c)
+            || c < NewsLimits.MinExtractionThresholdChars || c > NewsLimits.MaxExtractionThresholdChars
+            ? ThresholdMessage
+            : null;
+
     /// <summary>Required; ≤ <see cref="NewsLimits.MaxUrlLength"/>; an absolute http/https URI with a host and no user info.</summary>
     public static string? ValidateUrl(string? url)
     {

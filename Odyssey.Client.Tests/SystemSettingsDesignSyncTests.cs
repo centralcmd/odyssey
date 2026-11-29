@@ -159,7 +159,8 @@ public class SystemSettingsDesignSyncTests
 
         // The next edit dismisses it, as the design's page does.
         page.Find("#ss-in-emailFromName").Input("Odyssey Mail 2");
-        Assert.Empty(page.FindAll(".ss-authalert"));
+        // The edit's re-render can land after Input returns on a loaded runner: wait for it rather than race it.
+        page.WaitForAssertion(() => Assert.Empty(page.FindAll(".ss-authalert")));
     }
 
     [Fact]

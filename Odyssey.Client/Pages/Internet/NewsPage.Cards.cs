@@ -20,6 +20,11 @@ public partial class NewsPage
     private async Task OnToggleAsync(NewsArticleSummary article, bool open)
     {
         _openId = open ? article.Id : (_openId == article.Id ? null : _openId);
+        if (_extraction is { } shown && shown.ArticleId != _openId)
+        {
+            EndExtraction();
+        }
+
         var tasks = new List<Task>();
         // Leaving an Updated-since-read card (closing it, or opening another) counts as reading the new version:
         // ReadAtUtc moves to now and the flag clears. Not on open, so the chip and the alert stay while it is read.
@@ -52,6 +57,7 @@ public partial class NewsPage
         else if (state.Detail is { } detail)
         {
             AnnounceBodyState(detail);
+            BeginExtraction(article, detail);
         }
 
         if (!article.IsRead && _canUpdate)
@@ -79,6 +85,7 @@ public partial class NewsPage
             if (_openId == article.Id)
             {
                 AnnounceBodyState(result.Value!);
+                BeginExtraction(article, result.Value!);
             }
         }
         else if (result.Status == HttpStatusCode.NotFound)
@@ -142,6 +149,7 @@ public partial class NewsPage
         if (_openId == article.Id)
         {
             _openId = null;
+            EndExtraction();
         }
 
         Say(NewsFeedback.Gone(Snackbar));
@@ -161,7 +169,8 @@ public partial class NewsPage
 
     /// <summary>
     /// Mark read / Mark unread · Tags… (both <c>news.update</c>) · Show earlier versions (when the publisher changed
-    /// it) · Show articles from ‹feed› · then the link items, which the Original link tile's own ⋯ menu repeats.
+    /// it) · the open card's extraction items · Show articles from ‹feed› · then the link items, which the Original
+    /// link tile's own ⋯ menu repeats.
     /// </summary>
     internal IReadOnlyList<OdsMenuItem> MenuFor(NewsArticleSummary article)
     {
@@ -179,6 +188,9 @@ public partial class NewsPage
         {
             items.Add(Item("history", "Show earlier versions", title, () => OpenVersions(article)));
         }
+
+        // Full-article extraction (issue #606 §3.1): only for the open card, only what can be done now.
+        items.AddRange(ExtractionMenuFor(article));
 
         var feedLabel = $"Show articles from {article.FeedTitle}";
         items.Add(new OdsMenuItem

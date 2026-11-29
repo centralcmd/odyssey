@@ -8,7 +8,7 @@
     what says the state.
 
     The expanded body is ONE info-tile grid with no section headings: Health, Last success, Next check, Site, Check
-    every, Download images, Active; then, ONLY when management is non-null (news-feeds.update — the client infers
+    every, Download images, Full-text extraction (an article feed, issue #606 §3.1), Active; then, ONLY when management is non-null (news-feeds.update — the client infers
     nothing from its absence), the last result in words, failures, today's articles and image size, the storage limit
     and, last and full width, the Feed URL with its own ⋯ menu. Under the grid, the https → http note when it applies.
     View articles is the first item of the card's ⋯ menu. Nothing interactive sits inside the card's expand button.
@@ -110,6 +110,12 @@
             <OdsInfoTile Icon="image" Label="Download images" ValueVariant="OdsInfoTileVariant.Text">
                 <Value>@(Feed.DownloadImages ? "On" : "Off")</Value>
             </OdsInfoTile>
+            @if (!IsPodcast)
+            {
+                <OdsInfoTile Icon="article" Label="Full-text extraction" ValueVariant="OdsInfoTileVariant.Text">
+                    <Value>@ExtractionText(Feed)</Value>
+                </OdsInfoTile>
+            }
             @if (Feed.Podcast is { } podcast)
             {
                 <OdsInfoTile Icon="cloud_download" Label="Auto-download" ValueVariant="OdsInfoTileVariant.Text">

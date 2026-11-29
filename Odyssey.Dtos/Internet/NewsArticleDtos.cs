@@ -70,6 +70,9 @@ public sealed record NewsArticleDetail : NewsArticleFields
 
     /// <summary>Set when the body was refused before parsing (§7.10); <see cref="Body"/> is then <c>null</c>.</summary>
     public NewsBodyOmittedReason? BodyOmittedReason { get; set; }
+
+    /// <summary>Full-article extraction (issue #605 §5.2): the feed's mode and each method's latest request and copy.</summary>
+    public NewsArticleExtractionBlock Extraction { get; set; } = new();
 }
 
 /// <summary>A stored image of an article, served by <c>…/images/{imageId}/content</c>. Never its source URL.</summary>

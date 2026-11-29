@@ -39,6 +39,14 @@ public sealed record NewNewsFeed
 
     [Range(PodcastLimits.MinAutoDeleteDays, PodcastLimits.MaxAutoDeleteDays)]
     public int AutoDeleteAfterDays { get; set; } = PodcastLimits.DefaultAutoDeleteDays;
+
+    /// <summary>Full-article extraction (issue #605 §5.1): <c>null</c> keeps the current mode (<c>Manual</c> on create).</summary>
+    [EnumDataType(typeof(NewsExtractionMode))]
+    public NewsExtractionMode? ExtractionMode { get; set; }
+
+    /// <summary>The automatic-extraction threshold in characters; <c>null</c> keeps the current value (500 on create).</summary>
+    [Range(NewsLimits.MinExtractionThresholdChars, NewsLimits.MaxExtractionThresholdChars)]
+    public int? ExtractionThresholdChars { get; set; }
 }
 
 /// <summary>
@@ -100,6 +108,14 @@ public sealed record UpdateNewsFeed
     [Required]
     [Range(PodcastLimits.MinAutoDeleteDays, PodcastLimits.MaxAutoDeleteDays)]
     public int? AutoDeleteAfterDays { get; set; }
+
+    /// <summary>Full-article extraction (issue #605 §5.1): <c>null</c> keeps the current mode (<c>Manual</c> on create).</summary>
+    [EnumDataType(typeof(NewsExtractionMode))]
+    public NewsExtractionMode? ExtractionMode { get; set; }
+
+    /// <summary>The automatic-extraction threshold in characters; <c>null</c> keeps the current value (500 on create).</summary>
+    [Range(NewsLimits.MinExtractionThresholdChars, NewsLimits.MaxExtractionThresholdChars)]
+    public int? ExtractionThresholdChars { get; set; }
 }
 
 /// <summary>The body of <c>PUT /api/news-feeds/{id}/tags</c>: the feed's whole tag set.</summary>
@@ -177,6 +193,11 @@ public sealed record ExistingNewsFeed
 
     /// <summary>The podcast details and automation; <c>null</c> on an article feed. All of it is <c>news.read</c> data.</summary>
     public NewsFeedPodcast? Podcast { get; set; }
+
+    /// <summary>Full-article extraction (issue #605 §5.1).</summary>
+    public NewsExtractionMode ExtractionMode { get; set; }
+
+    public int ExtractionThresholdChars { get; set; }
 }
 
 /// <summary>A podcast feed's details, automation and stored-audio figures (issue #556 §5.1 #3).</summary>

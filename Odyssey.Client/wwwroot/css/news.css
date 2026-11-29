@@ -134,6 +134,44 @@ div.nw-focus-host { display: block; }
 /* The delete confirm and the reason it is unavailable, side by side; the reason wraps under it when narrow. */
 .nw-del-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 
+/* ---------- Full-article extraction (centralcmd/odyssey#606 over backend #605) ----------
+   Ported from the design system's ui_kits/web/news.css. The extraction bar opens the reading panel's text card: the
+   copy switch and the two Text buttons on one wrapping row, the status line under it, then any notice. A divider
+   separates it from the text. Tokens only; reflows at 320px. */
+.nw-extract { display: flex; flex-direction: column; gap: var(--space-2); padding-bottom: var(--space-3); margin-bottom: var(--space-4);
+  border-bottom: var(--border-thin) solid var(--mud-palette-divider); }
+.nw-extract-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
+.nw-extract-actions { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); }
+.nw-extract-actions .odc-btn { white-space: normal; text-align: start; height: auto; min-height: var(--space-8); }
+.nw-extract-status { display: flex; flex-direction: column; gap: var(--space-1); }
+.nw-extract-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin: 0;
+  font: var(--fw-regular) var(--fs-body2)/var(--lh-normal) var(--font-sans); color: var(--mud-palette-text-secondary); overflow-wrap: anywhere; }
+.nw-extract-line .odc-btn { white-space: normal; height: auto; min-height: var(--space-8); }
+.nw-extract-spin { display: inline-flex; }
+/* A compact notice: the alert has no size variant, so the spacing is set here (#606 FE#2). */
+.nw-extract-notice .mud-alert { padding-block: var(--space-2); }
+@media (max-width: 600px) {
+  .nw-extract-row { flex-direction: column; align-items: stretch; }
+  .nw-extract .odc-seg { display: flex; }
+  .nw-extract .odc-seg-btn { flex: 1 1 auto; justify-content: center; padding-inline: var(--space-2); }
+}
+/* The carousel's caption when there is more than one version: which images these are. */
+.nw-media-cap { margin: 0 0 var(--space-2); font: var(--fw-medium) var(--fs-caption)/var(--lh-snug) var(--font-sans); color: var(--mud-palette-text-secondary); }
+/* The reading text is a programmatic focus target (tabindex -1): a visible ring when focus lands there (2.4.7). */
+.nw-body:focus { outline: none; }
+.nw-body:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring); outline-offset: var(--focus-ring-offset); border-radius: var(--radius-sm); }
+.nw-menu-root { display: inline-flex; }
+
+/* The AI consent dialog: the consent gate's .fan-xfer strip and .fan-consent-check row (app.css), the served
+   disclosure as a plain paragraph, the composed error. */
+.nw-ai-body { display: flex; flex-direction: column; gap: var(--space-3); }
+.nw-ai-loading { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-2) 0; }
+.nw-ai-err { margin: calc(-1 * var(--space-2)) 0 0; font: var(--fw-regular) var(--fs-caption)/var(--lh-snug) var(--font-sans); color: var(--mud-palette-error); }
+.fan-consent-check.nw-ai-invalid { border-color: var(--mud-palette-error); }
+@media (max-width: 600px) { .nw-ai-body .fan-xfer { flex-wrap: wrap; } }
+
+/* Feeds: the Full-text extraction field group in the feed dialog. */
+.nw-extract-fields { display: flex; flex-direction: column; gap: var(--space-3); }
 /* ---------- Feed type detection (centralcmd/odyssey#614 over #610; design system news.css) ----------
    The import report's bulk-automation warning: a sentence, a list of the podcasts (titles as <bdi> text) and the
    review link. Tokens only. */

@@ -74,7 +74,8 @@ public static class NewsRedirects
             return new NewsRedirectStep(NewsRedirectOutcome.InvalidLocation, null, context, state);
         }
 
-        if (context.Purpose == NewsEgressPurpose.Image && current.Scheme == Uri.UriSchemeHttps && next.Scheme == Uri.UriSchemeHttp)
+        // An image or an article page (issue #605 §7.5) never follows https → http; a feed records it instead.
+        if (context.Purpose is NewsEgressPurpose.Image or NewsEgressPurpose.Page && current.Scheme == Uri.UriSchemeHttps && next.Scheme == Uri.UriSchemeHttp)
         {
             return new NewsRedirectStep(NewsRedirectOutcome.DowngradeRefused, null, context, state);
         }

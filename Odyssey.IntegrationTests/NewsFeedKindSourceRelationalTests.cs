@@ -26,7 +26,7 @@ public class NewsFeedKindSourceRelationalTests(MariaDbFixture fixture)
     private const int CheckViolation = 4025;
 
     /// <summary>The migration just before the type-provenance column.</summary>
-    private const string BeforeKindSource = "20261125180118_AddRecipeImports";
+    private const string BeforeKindSource = "20261129212707_AddNewsAiExtraction";
 
     [SkippableFact]
     public async Task AC1_A_feed_that_predates_the_column_is_the_users_choice_and_keeps_its_kind()

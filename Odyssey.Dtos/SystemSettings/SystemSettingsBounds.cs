@@ -407,4 +407,16 @@ public static class SystemSettingsBounds
     public const int PodcastAutoDownloadMaxUnfetchedPerFeedMin = 1;
 
     public const int PodcastAutoDownloadMaxUnfetchedPerFeedMax = 100;
+
+    // ── Full-article extraction (issue #605 §8) ──────────────────────────────────────────────────
+
+    /// <summary>The page download cap's pair. The parse ceiling (2 MiB of HTML after the pre-pass) is separate and fixed.</summary>
+    public const int NewsExtractionMaxPageMegabytesMin = 1;
+
+    public const int NewsExtractionMaxPageMegabytesMax = 10;
+
+    /// <summary>The AI extraction day cap's pair (issue #605 §8).</summary>
+    public const int NewsAiExtractionMaxPerDayMin = 1;
+
+    public const int NewsAiExtractionMaxPerDayMax = 1000;
 }

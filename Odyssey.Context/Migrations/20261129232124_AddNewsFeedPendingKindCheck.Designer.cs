@@ -12,7 +12,7 @@ using Odyssey.Context;
 namespace Odyssey.Context.Migrations
 {
     [DbContext(typeof(OdysseyContext))]
-    [Migration("20261126182014_AddNewsFeedPendingKindCheck")]
+    [Migration("20261129232124_AddNewsFeedPendingKindCheck")]
     partial class AddNewsFeedPendingKindCheck
     {
         /// <inheritdoc />
@@ -3788,6 +3788,110 @@ namespace Odyssey.Context.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Odyssey.Context.NewsAiExtractionTransfer", b =>
+                {
+                    b.Property<Guid>("NewsAiExtractionTransferId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("AnalyzerBaseUrlOrigin")
+                        .HasMaxLength(256)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<string>("AnalyzerModel")
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("ConsentMethod")
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<bool>("ConsentRecorded")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("ConsentText")
+                        .HasMaxLength(1024)
+                        .HasColumnType("varchar(1024)");
+
+                    b.Property<string>("DisclosureVersionInForce")
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<bool>("InputCapped")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<int>("InputChars")
+                        .HasColumnType("int");
+
+                    b.Property<string>("LawfulBasis")
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<int>("MaxTokensInForce")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("NewsArticleId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<byte?>("Outcome")
+                        .HasColumnType("tinyint unsigned");
+
+                    b.Property<string>("ProcessorInForce")
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<string>("ProcessorRegionInForce")
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<string>("PromptVersion")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("RequestedByUserId")
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<bool>("Retried")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<DateTime>("TransferStartedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("NewsAiExtractionTransferId");
+
+                    b.HasIndex("NewsArticleId");
+
+                    b.HasIndex("RequestedByUserId");
+
+                    b.HasIndex("TransferStartedAtUtc");
+
+                    b.ToTable("NewsAiExtractionTransfers", t =>
+                        {
+                            t.HasCheckConstraint("CK_NewsAiExtractionTransfers_Outcome", "`Outcome` IS NULL OR `Outcome` BETWEEN 1 AND 4");
+                        });
+                });
+
+            modelBuilder.Entity("Odyssey.Context.NewsAiExtractionUsage", b =>
+                {
+                    b.Property<DateTime>("UsageDateUtc")
+                        .HasColumnType("date");
+
+                    b.Property<int>("SentCount")
+                        .HasColumnType("int");
+
+                    b.HasKey("UsageDateUtc");
+
+                    b.ToTable("NewsAiExtractionUsage", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_NewsAiExtractionUsage_SentCount", "`SentCount` >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Odyssey.Context.NewsArticle", b =>
                 {
                     b.Property<Guid>("NewsArticleId")
@@ -3913,6 +4017,125 @@ namespace Odyssey.Context.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Odyssey.Context.NewsArticleExtraction", b =>
+                {
+                    b.Property<Guid>("NewsArticleExtractionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<byte>("Attempts")
+                        .HasColumnType("tinyint unsigned");
+
+                    b.Property<DateTime?>("ClaimedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("CopyExtractedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("CopyFetchedHost")
+                        .HasMaxLength(253)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(253)");
+
+                    b.Property<string>("CopyLanguage")
+                        .HasMaxLength(35)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(35)");
+
+                    b.Property<byte[]>("CopySourceContentHash")
+                        .HasMaxLength(32)
+                        .HasColumnType("binary(32)")
+                        .IsFixedLength();
+
+                    b.Property<byte[]>("CopySourceLinkKeyHash")
+                        .HasMaxLength(32)
+                        .HasColumnType("binary(32)")
+                        .IsFixedLength();
+
+                    b.Property<int?>("CopyTextLength")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("CopyTransferId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("FailureCode")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<Guid>("Generation")
+                        .IsConcurrencyToken()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("LeaseExpiresAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("LeaseOwner")
+                        .HasColumnType("char(36)");
+
+                    b.Property<byte[]>("LinkHostKeyHash")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("binary(32)")
+                        .IsFixedLength();
+
+                    b.Property<byte>("Method")
+                        .HasColumnType("tinyint unsigned");
+
+                    b.Property<Guid>("NewsArticleId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("RequestBaseUrlOrigin")
+                        .HasMaxLength(256)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<string>("RequestDisclosureVersion")
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<DateTime>("RequestedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("RequestedByUserId")
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint unsigned");
+
+                    b.Property<DateTime?>("TransferStartedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<byte>("Trigger")
+                        .HasColumnType("tinyint unsigned");
+
+                    b.HasKey("NewsArticleExtractionId");
+
+                    b.HasIndex("CopyTransferId");
+
+                    b.HasIndex("NewsArticleId", "Method")
+                        .IsUnique();
+
+                    b.HasIndex("RequestedByUserId", "Status");
+
+                    b.HasIndex("Status", "RequestedAtUtc");
+
+                    b.ToTable("NewsArticleExtractions", t =>
+                        {
+                            t.HasCheckConstraint("CK_NewsArticleExtractions_Copy", "(`CopyExtractedAtUtc` IS NULL) = (`CopyTextLength` IS NULL)");
+
+                            t.HasCheckConstraint("CK_NewsArticleExtractions_Method", "`Method` IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_NewsArticleExtractions_Status", "`Status` BETWEEN 0 AND 5");
+
+                            t.HasCheckConstraint("CK_NewsArticleExtractions_Trigger", "`Trigger` IN (1, 2)");
+                        });
+                });
+
             modelBuilder.Entity("Odyssey.Context.NewsArticleFile", b =>
                 {
                     b.Property<Guid>("NewsArticleFileId")
@@ -3930,6 +4153,9 @@ namespace Odyssey.Context.Migrations
 
                     b.Property<byte>("Kind")
                         .HasColumnType("tinyint unsigned");
+
+                    b.Property<Guid?>("NewsArticleExtractionId")
+                        .HasColumnType("char(36)");
 
                     b.Property<Guid>("NewsArticleId")
                         .HasColumnType("char(36)");
@@ -3951,6 +4177,8 @@ namespace Odyssey.Context.Migrations
 
                     b.HasKey("NewsArticleFileId");
 
+                    b.HasIndex("NewsArticleExtractionId");
+
                     b.HasIndex("NewsArticleRevisionId");
 
                     b.HasIndex("StoredObjectId")
@@ -3960,6 +4188,8 @@ namespace Odyssey.Context.Migrations
 
                     b.ToTable("NewsArticleFiles", t =>
                         {
+                            t.HasCheckConstraint("CK_NewsArticleFiles_ExtractionKind", "(`Kind` = 4) = (`NewsArticleExtractionId` IS NOT NULL) AND (`Kind` <> 4 OR `NewsArticleRevisionId` IS NULL)");
+
                             t.HasCheckConstraint("CK_NewsArticleFiles_RevisionKind", "`NewsArticleRevisionId` IS NULL OR `Kind` IN (1, 2)");
                         });
                 });
@@ -4037,6 +4267,9 @@ namespace Odyssey.Context.Migrations
                     b.Property<Guid?>("LeaseOwner")
                         .HasColumnType("char(36)");
 
+                    b.Property<Guid?>("NewsArticleExtractionId")
+                        .HasColumnType("char(36)");
+
                     b.Property<Guid?>("NewsArticleFileId")
                         .HasColumnType("char(36)");
 
@@ -4049,7 +4282,7 @@ namespace Odyssey.Context.Migrations
                     b.Property<byte>("Origin")
                         .HasColumnType("tinyint unsigned");
 
-                    b.Property<int>("Position")
+                    b.Property<int?>("Position")
                         .HasColumnType("int");
 
                     b.Property<string>("SourceUrl")
@@ -4068,6 +4301,8 @@ namespace Odyssey.Context.Migrations
 
                     b.HasKey("NewsArticleImageId");
 
+                    b.HasIndex("NewsArticleExtractionId");
+
                     b.HasIndex("NewsArticleFileId")
                         .IsUnique();
 
@@ -4078,7 +4313,10 @@ namespace Odyssey.Context.Migrations
 
                     b.HasIndex("State", "NextAttemptAtUtc");
 
-                    b.ToTable("NewsArticleImages");
+                    b.ToTable("NewsArticleImages", t =>
+                        {
+                            t.HasCheckConstraint("CK_NewsArticleImages_ExtractionOrigin", "(`Origin` = 7) = (`NewsArticleExtractionId` IS NOT NULL) AND (`Origin` = 7) = (`Position` IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("Odyssey.Context.NewsArticleRevision", b =>
@@ -4206,6 +4444,16 @@ namespace Odyssey.Context.Migrations
                     b.Property<bool>("DownloadImages")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<byte>("ExtractionMode")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint unsigned")
+                        .HasDefaultValue((byte)2);
+
+                    b.Property<int>("ExtractionThresholdChars")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(500);
+
                     b.Property<int?>("FetchIntervalMinutes")
                         .HasColumnType("int");
 
@@ -4244,6 +4492,10 @@ namespace Odyssey.Context.Migrations
                     b.ToTable("NewsFeeds", t =>
                         {
                             t.HasCheckConstraint("CK_NewsFeeds_AutoDeleteDays", "`AutoDeleteAfterDays` BETWEEN 1 AND 3650");
+
+                            t.HasCheckConstraint("CK_NewsFeeds_ExtractionMode", "`ExtractionMode` IN (1, 2, 3)");
+
+                            t.HasCheckConstraint("CK_NewsFeeds_ExtractionThreshold", "`ExtractionThresholdChars` BETWEEN 50 AND 10000");
 
                             t.HasCheckConstraint("CK_NewsFeeds_Kind", "`Kind` IN (0, 1)");
 
@@ -7256,6 +7508,12 @@ namespace Odyssey.Context.Migrations
                         },
                         new
                         {
+                            Key = "NewsExtractionMaxPageMegabytes",
+                            UpdatedAt = new DateTime(2000, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "5"
+                        },
+                        new
+                        {
                             Key = "PodcastAutoDownloadMaxUnfetchedPerFeed",
                             UpdatedAt = new DateTime(2000, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Value = "5"
@@ -7283,6 +7541,18 @@ namespace Odyssey.Context.Migrations
                             Key = "RecipeImportRetentionDays",
                             UpdatedAt = new DateTime(2000, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Value = "30"
+                        },
+                        new
+                        {
+                            Key = "NewsAiExtractionEnabled",
+                            UpdatedAt = new DateTime(2000, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "false"
+                        },
+                        new
+                        {
+                            Key = "NewsAiExtractionMaxPerDay",
+                            UpdatedAt = new DateTime(2000, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "50"
                         });
                 });
 
@@ -8636,6 +8906,47 @@ namespace Odyssey.Context.Migrations
                     b.HasDiscriminator().HasValue((byte)8);
                 });
 
+            modelBuilder.Entity("Odyssey.Context.NewsArticleExtractionJobRun", b =>
+                {
+                    b.HasBaseType("Odyssey.Context.JobRun");
+
+                    b.Property<int>("ExtractionsFailed")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ExtractionsSucceeded")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ExtractionsWithoutCopy")
+                        .HasColumnType("int");
+
+                    b.ToTable("JobRuns", t =>
+                        {
+                            t.HasCheckConstraint("CK_JobRuns_CountersNonNegative", "COALESCE(`ItemsProcessed`, 0) >= 0 AND COALESCE(`ItemsFailed`, 0) >= 0 AND COALESCE(`DurationMs`, 0) >= 0 AND COALESCE(`RowsInserted`, 0) >= 0 AND COALESCE(`RowsSkipped`, 0) >= 0 AND COALESCE(`RowsRejected`, 0) >= 0 AND COALESCE(`RowsDeleted`, 0) >= 0 AND COALESCE(`PointsAttempted`, 0) >= 0 AND COALESCE(`PointsSkippedNotExpired`, 0) >= 0 AND COALESCE(`PointsFailed`, 0) >= 0 AND COALESCE(`ForecastsStored`, 0) >= 0 AND COALESCE(`ObservationDaysStored`, 0) >= 0 AND COALESCE(`FilesErased`, 0) >= 0 AND COALESCE(`AbandonedWritesSwept`, 0) >= 0 AND COALESCE(`ObjectsScrubbed`, 0) >= 0 AND COALESCE(`IntegrityFailures`, 0) >= 0 AND COALESCE(`OrphansFound`, 0) >= 0 AND COALESCE(`PhotosRendered`, 0) >= 0 AND COALESCE(`PhotosFailed`, 0) >= 0 AND COALESCE(`PhotosRequeued`, 0) >= 0 AND COALESCE(`Crashes`, 0) >= 0 AND COALESCE(`Hangs`, 0) >= 0 AND COALESCE(`AnalysesCompleted`, 0) >= 0 AND COALESCE(`AnalysesFailed`, 0) >= 0 AND COALESCE(`AnalysesRefused`, 0) >= 0 AND COALESCE(`InstrumentsAttempted`, 0) >= 0 AND COALESCE(`InstrumentsSucceeded`, 0) >= 0 AND COALESCE(`InstrumentsFailed`, 0) >= 0 AND COALESCE(`PricesInserted`, 0) >= 0 AND COALESCE(`FallbacksUsed`, 0) >= 0 AND COALESCE(`RequestsMade`, 0) >= 0 AND COALESCE(`PricesDeleted`, 0) >= 0 AND COALESCE(`InstrumentsDeferred`, 0) >= 0 AND COALESCE(`FeedsFetched`, 0) >= 0 AND COALESCE(`ItemsStored`, 0) >= 0 AND COALESCE(`ItemsRevised`, 0) >= 0 AND COALESCE(`ImagesStored`, 0) >= 0 AND COALESCE(`FeedsQuarantined`, 0) >= 0 AND COALESCE(`FeedsMarked`, 0) >= 0 AND COALESCE(`SeriesKeyed`, 0) >= 0 AND COALESCE(`SeriesKeyFailures`, 0) >= 0 AND COALESCE(`KeyRowsDetached`, 0) >= 0 AND COALESCE(`ArtworkStored`, 0) >= 0 AND COALESCE(`ArtworkFailed`, 0) >= 0 AND COALESCE(`ChaptersFetched`, 0) >= 0 AND COALESCE(`DownloadsStored`, 0) >= 0 AND COALESCE(`DownloadsFailed`, 0) >= 0 AND COALESCE(`DownloadsDeferred`, 0) >= 0 AND COALESCE(`DownloadsRecovered`, 0) >= 0 AND COALESCE(`ReservationsRefused`, 0) >= 0 AND COALESCE(`AudioBytesStored`, 0) >= 0 AND COALESCE(`AudioReleased`, 0) >= 0 AND COALESCE(`AudioBytesReleased`, 0) >= 0 AND COALESCE(`ImportsCompleted`, 0) >= 0 AND COALESCE(`ImportsFailed`, 0) >= 0 AND COALESCE(`ImportsRefused`, 0) >= 0 AND COALESCE(`ImportsPurged`, 0) >= 0 AND COALESCE(`ImportFilesReleased`, 0) >= 0");
+
+                            t.HasCheckConstraint("CK_JobRuns_ErrorKind", "`ErrorKind` IS NULL OR `ErrorKind` BETWEEN 1 AND 9");
+
+                            t.HasCheckConstraint("CK_JobRuns_FailureCategory", "`FailureCategory` IS NULL OR `FailureCategory` BETWEEN 1 AND 10");
+
+                            t.HasCheckConstraint("CK_JobRuns_FinishedMatchesStatus", "(`Status` = 0 AND `FinishedAtUtc` IS NULL) OR `Status` = 5 OR (`Status` IN (1, 2, 3, 4) AND `FinishedAtUtc` IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_JobRuns_HeldHasWorkerAndReason", "`Status` <> 5 OR (`WorkerId` IS NOT NULL AND `HeldReason` IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_JobRuns_HeldReason", "`HeldReason` IS NULL OR `HeldReason` BETWEEN 1 AND 5");
+
+                            t.HasCheckConstraint("CK_JobRuns_HeldReasonOnlyOnHeld", "`HeldReason` IS NULL OR `Status` = 5");
+
+                            t.HasCheckConstraint("CK_JobRuns_JobType", "`JobType` IN (1, 2, 3, 4, 6, 8, 9, 10, 11, 12, 13, 14)");
+
+                            t.HasCheckConstraint("CK_JobRuns_Provider", "`Provider` IS NULL OR `Provider` IN (1)");
+
+                            t.HasCheckConstraint("CK_JobRuns_Status", "`Status` IN (0, 1, 2, 3, 4, 5)");
+
+                            t.HasCheckConstraint("CK_JobRuns_Trigger", "`Trigger` IN (0, 1, 2)");
+                        });
+
+                    b.HasDiscriminator().HasValue((byte)15);
+                });
+
             modelBuilder.Entity("Odyssey.Context.NewsFeedJobRun", b =>
                 {
                     b.HasBaseType("Odyssey.Context.JobRun");
@@ -9844,6 +10155,19 @@ namespace Odyssey.Context.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 
+            modelBuilder.Entity("Odyssey.Context.NewsAiExtractionTransfer", b =>
+                {
+                    b.HasOne("Odyssey.Context.NewsArticle", null)
+                        .WithMany()
+                        .HasForeignKey("NewsArticleId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Odyssey.Context.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RequestedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
             modelBuilder.Entity("Odyssey.Context.NewsArticle", b =>
                 {
                     b.HasOne("Odyssey.Context.NewsFeed", null)
@@ -9853,8 +10177,32 @@ namespace Odyssey.Context.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Odyssey.Context.NewsArticleExtraction", b =>
+                {
+                    b.HasOne("Odyssey.Context.NewsAiExtractionTransfer", null)
+                        .WithMany()
+                        .HasForeignKey("CopyTransferId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Odyssey.Context.NewsArticle", null)
+                        .WithMany()
+                        .HasForeignKey("NewsArticleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Odyssey.Context.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RequestedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
             modelBuilder.Entity("Odyssey.Context.NewsArticleFile", b =>
                 {
+                    b.HasOne("Odyssey.Context.NewsArticleExtraction", null)
+                        .WithMany()
+                        .HasForeignKey("NewsArticleExtractionId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("Odyssey.Context.NewsArticle", null)
                         .WithMany()
                         .HasForeignKey("NewsArticleId")
@@ -9885,6 +10233,11 @@ namespace Odyssey.Context.Migrations
 
             modelBuilder.Entity("Odyssey.Context.NewsArticleImage", b =>
                 {
+                    b.HasOne("Odyssey.Context.NewsArticleExtraction", null)
+                        .WithMany()
+                        .HasForeignKey("NewsArticleExtractionId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("Odyssey.Context.NewsArticleFile", null)
                         .WithOne()
                         .HasForeignKey("Odyssey.Context.NewsArticleImage", "NewsArticleFileId")

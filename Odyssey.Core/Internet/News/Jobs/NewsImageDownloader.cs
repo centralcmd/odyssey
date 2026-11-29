@@ -182,7 +182,11 @@ public sealed class NewsImageDownloader(
             return await FinishAsync(context, image, ImageOutcome.Rejected, cancellationToken);
         }
 
-        var grants = await services.GetRequiredService<INewsSettingsLookup>().GetAllowListAsync(cancellationToken);
+        // An extracted page's image (issue #605 §6, N1) never takes the feed host's private-host grant: a public page must
+        // not be able to point an <img> at an allow-listed internal host. Feed images keep their grants.
+        IReadOnlyList<NewsPrivateHostGrant> grants = image.Origin == NewsArticleImageOrigin.ExtractedPage
+            ? []
+            : await services.GetRequiredService<INewsSettingsLookup>().GetAllowListAsync(cancellationToken);
         var http = await NewsHttpFetch.GetAsync(
             httpClients.CreateClient(NewsEgress.HttpClientName),
             source,

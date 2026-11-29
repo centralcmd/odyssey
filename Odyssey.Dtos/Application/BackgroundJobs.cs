@@ -47,6 +47,9 @@ public enum JobType : byte
 
     RecipeImportRetention = 14,
 
+    /// <summary>The news full-article extraction queue (issue #605 §3): work-driven, never run by hand.</summary>
+    NewsArticleExtraction = 15,
+
     Unknown = byte.MaxValue,
 }
 
@@ -383,6 +386,7 @@ public sealed class JobRunDetailJsonConverter : JsonConverter<JobRunDetail>
         [nameof(Application.JobType.PodcastAudioRetention)] = typeof(PodcastAudioRetentionJobRunDetail),
         [nameof(Application.JobType.RecipeImport)] = typeof(RecipeImportJobRunDetail),
         [nameof(Application.JobType.RecipeImportRetention)] = typeof(RecipeImportRetentionJobRunDetail),
+        [nameof(Application.JobType.NewsArticleExtraction)] = typeof(NewsArticleExtractionJobRunDetail),
     };
 
     public override JobRunDetail? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
@@ -798,4 +802,15 @@ public sealed record RecurrenceKeyBackfillJobRunDetail : JobRunDetail
     public int? SeriesKeyFailures { get; set; }
 
     public int? KeyRowsDetached { get; set; }
+}
+
+/// <summary>A burst of the news full-article extraction queue (issue #605 §3): each claimed request ends as one count.</summary>
+public sealed record NewsArticleExtractionJobRunDetail : JobRunDetail
+{
+    public int? ExtractionsSucceeded { get; set; }
+
+    public int? ExtractionsFailed { get; set; }
+
+    /// <summary>Ended <c>ShorterThanFeed</c> or <c>NoContent</c>: the page gave nothing worth storing.</summary>
+    public int? ExtractionsWithoutCopy { get; set; }
 }

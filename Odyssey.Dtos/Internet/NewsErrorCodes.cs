@@ -79,6 +79,8 @@ public static class NewsErrorCodes
 
     /// <summary><c>400</c> keyed <c>kind</c>: a feed type this server does not know.</summary>
     public const string FeedKindUnknown = "news-feed-kind-unknown";
+    public const string ExtractionModeUnknown = "news-extraction-mode-unknown";
+    public const string ExtractionTriggerUnknown = "news-extraction-trigger-unknown";
 
     /// <summary><c>409</c>: the episode's audio is downloading, so it cannot be removed now.</summary>
     public const string PodcastAudioBusy = "podcast-audio-busy";
@@ -91,4 +93,33 @@ public static class NewsErrorCodes
 
     /// <summary><c>409</c> (#593): a finished listen was reported for an episode whose audio is not on the server.</summary>
     public const string PodcastAudioNotStored = "podcast-audio-not-stored";
+
+    // Full-article extraction (issue #605 §5.4–§5.5).
+
+    /// <summary><c>409</c>: the article has no link to extract from.</summary>
+    public const string ExtractionNoLink = "news-extraction-no-link";
+
+    /// <summary><c>409</c>: the feed's extraction mode is Off.</summary>
+    public const string ExtractionOff = "news-extraction-off";
+
+    /// <summary><c>409</c>: an automatic request for an article that is not eligible (or already extracted).</summary>
+    public const string ExtractionAutoNotEligible = "news-extraction-auto-not-eligible";
+
+    /// <summary><c>429</c>: the caller already has the maximum of queued extractions.</summary>
+    public const string ExtractionQueueFull = "news-extraction-queue-full";
+
+    /// <summary><c>404</c>: no extraction of that method exists for the article.</summary>
+    public const string ExtractionNotFound = "news-extraction-not-found";
+
+    /// <summary><c>409</c>: AI extraction is turned off by an administrator.</summary>
+    public const string AiExtractionDisabled = "news-ai-extraction-disabled";
+
+    /// <summary><c>409</c>: the AI credential is not set or cannot be read.</summary>
+    public const string AiExtractionUnavailable = "news-ai-extraction-unavailable";
+
+    /// <summary><c>409</c>: the disclosure the caller consented to is no longer the one in force.</summary>
+    public const string AiExtractionDisclosureChanged = "news-ai-extraction-disclosure-changed";
+
+    /// <summary><c>429</c>: the household's AI extractions for today are used up.</summary>
+    public const string AiExtractionDailyCap = "news-ai-extraction-daily-cap";
 }
