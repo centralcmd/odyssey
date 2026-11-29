@@ -361,6 +361,7 @@ public class OdysseyContext : IdentityDbContext<ApplicationUser>
         DeclareUserAttribution<Recipe>(modelBuilder, nameof(Recipe.CreatedByUserId), nameof(Recipe.UpdatedByUserId));
         // AI recipe import (issue #602 §4): who started, cancelled, deleted, edited, accepted or discarded.
         DeclareUserAttribution<RecipeImport>(modelBuilder, nameof(RecipeImport.RequestedByUserId), nameof(RecipeImport.CancelledByUserId), nameof(RecipeImport.DeletedByUserId));
+        DeclareUserAttribution<NewsArticleExtraction>(modelBuilder, nameof(NewsArticleExtraction.RequestedByUserId));
         DeclareUserAttribution<RecipeImportDraft>(modelBuilder, nameof(RecipeImportDraft.UpdatedByUserId), nameof(RecipeImportDraft.AcceptedByUserId), nameof(RecipeImportDraft.DiscardedByUserId));
         DeclareUserAttribution<RecurrencePattern>(modelBuilder, nameof(RecurrencePattern.CreatedByUserId), nameof(RecurrencePattern.UpdatedByUserId));
         DeclareUserAttribution<RecurrenceExclusion>(modelBuilder, nameof(RecurrenceExclusion.CreatedByUserId));
@@ -648,6 +649,7 @@ public class OdysseyContext : IdentityDbContext<ApplicationUser>
     public DbSet<NewsFeedTag> NewsFeedTags => Set<NewsFeedTag>();
     public DbSet<NewsArticleTag> NewsArticleTags => Set<NewsArticleTag>();
     public DbSet<NewsFeedCrashEvent> NewsFeedCrashEvents => Set<NewsFeedCrashEvent>();
+    public DbSet<NewsArticleExtraction> NewsArticleExtractions => Set<NewsArticleExtraction>();
 
     // ── Podcasts (issue #556) ───────────────────────────────────────────────────────────────────
     // A podcast is a news feed of kind Podcast; an episode extends its NewsArticle 1:1. Audio and artwork are files on

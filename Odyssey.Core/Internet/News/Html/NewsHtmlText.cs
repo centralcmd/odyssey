@@ -145,15 +145,27 @@ public static class NewsHtmlText
         return (kept.TrimEnd() + TruncationMarker, true);
     }
 
-    private static NewsHtmlTextResult Walk(string html, Uri? baseUrl, TimeSpan deadline, bool collectImages)
+    /// <summary>
+    /// Plain text for an element of an already-parsed page (full-article extraction, issue #605): the same walk, caps and
+    /// normalisation as <see cref="ToPlainText(string, Uri?, TimeSpan?, bool)"/>, over the chosen subtree. Nothing is
+    /// re-serialised: the walk reads the DOM the extractor parsed.
+    /// </summary>
+    public static NewsHtmlTextResult ToPlainText(IElement root, Uri? baseUrl, TimeSpan? deadline = null)
     {
-        var refusal = NewsHtmlPrescan.Check(html);
-        if (refusal != NewsHtmlRefusal.None)
+        ArgumentNullException.ThrowIfNull(root);
+        var walked = WalkNodes([root], baseUrl, deadline ?? DefaultDeadline, collectImages: true);
+        if (walked.IsRefused)
         {
-            return NewsHtmlTextResult.Refused(refusal);
+            return walked;
         }
 
-        var parser = new HtmlParser(new HtmlParserOptions
+        var (truncated, cut) = Truncate(NormalizeParagraphs(NewsText.Clean(walked.Text)), NewsLimits.MaxBodyLength);
+        return walked with { Text = truncated, Truncated = walked.Truncated || cut };
+    }
+
+    /// <summary>The one parser configuration every news HTML input uses: no scripting, no frames, a depth cap.</summary>
+    internal static HtmlParser CreateParser() =>
+        new(new HtmlParserOptions
         {
             IsScripting = false,
             IsNotSupportingFrames = true,
@@ -167,9 +179,22 @@ public static class NewsHtmlText
             MaximumDepth = NewsLimits.MaxHtmlDepth + 8,
         });
 
+    private static NewsHtmlTextResult Walk(string html, Uri? baseUrl, TimeSpan deadline, bool collectImages)
+    {
+        var refusal = NewsHtmlPrescan.Check(html);
+        if (refusal != NewsHtmlRefusal.None)
+        {
+            return NewsHtmlTextResult.Refused(refusal);
+        }
+
+        var parser = CreateParser();
         var context = parser.ParseDocument(string.Empty).Body!;
         var nodes = parser.ParseFragment(html, context);
+        return WalkNodes(nodes.ToArray(), baseUrl, deadline, collectImages);
+    }
 
+    private static NewsHtmlTextResult WalkNodes(IReadOnlyList<INode> nodes, Uri? baseUrl, TimeSpan deadline, bool collectImages)
+    {
         var output = new StringBuilder();
         var images = collectImages ? new List<NewsHtmlImage>() : null;
         var clock = Stopwatch.StartNew();
@@ -178,7 +203,7 @@ public static class NewsHtmlText
         var preDepth = 0;
 
         var frames = new Stack<Frame>();
-        for (var k = nodes.Length - 1; k >= 0; k--)
+        for (var k = nodes.Count - 1; k >= 0; k--)
         {
             frames.Push(new Frame(nodes[k], 1, false, 0));
         }

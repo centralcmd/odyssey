@@ -284,4 +284,11 @@ public static class PermissionClaims
     // and every news-feeds.update holder holds both.
     public const string PodcastAudioCreate = "podcast-audio.create";
     public const string PodcastAudioDelete = "podcast-audio.delete";
+
+    // Full-article extraction (issue #605 §7.2). Fetching an article's page makes the server contact a third party, and
+    // the AI method sends its text to a processor, so each method has its own claim and its own revocation lever. Admin,
+    // Owner and User hold both; Guest reads extracted copies under news.read only. Every holder also holds news.read
+    // (AuthorizationPolicyTests).
+    public const string NewsExtract = "news.extract";
+    public const string NewsExtractAi = "news.extract-ai";
 }

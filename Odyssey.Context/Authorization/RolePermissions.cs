@@ -126,6 +126,8 @@ public static class RolePermissions
         NewsTagsDelete,
         PodcastAudioCreate,
         PodcastAudioDelete,
+        NewsExtract,
+        NewsExtractAi,
     ];
 
     /// <summary>
@@ -138,6 +140,8 @@ public static class RolePermissions
         NewsUpdate,
         PodcastAudioCreate,
         PodcastAudioDelete,
+        NewsExtract,
+        NewsExtractAi,
     ];
 
     public static readonly string[] AllClaims =

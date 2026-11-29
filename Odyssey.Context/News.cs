@@ -70,6 +70,12 @@ public class NewsFeed
 
     /// <summary>When the rule was turned on or its days changed: the countdown never starts before it (§3.7).</summary>
     public DateTime? AutoDeleteChangedAtUtc { get; set; }
+
+    /// <summary>Full-article extraction (issue #605 §4.1): Off, on request (the default) or automatic.</summary>
+    public NewsExtractionMode ExtractionMode { get; set; } = NewsExtractionMode.Manual;
+
+    /// <summary>Automatic extraction runs for a feed body shorter than this many characters.</summary>
+    public int ExtractionThresholdChars { get; set; } = NewsLimits.DefaultExtractionThresholdChars;
 }
 
 /// <summary>
@@ -411,6 +417,9 @@ public enum NewsArticleFileKind : byte
     Source = 1,
     PlainText = 2,
     Image = 3,
+
+    /// <summary>An extracted copy's plain text (issue #605 §4.3); belongs to one <see cref="NewsArticleExtraction"/>.</summary>
+    ExtractedText = 4,
 }
 
 /// <summary>
@@ -426,6 +435,9 @@ public class NewsArticleFile
     public Guid NewsArticleId { get; set; }
 
     public Guid? NewsArticleRevisionId { get; set; }
+
+    /// <summary>The extraction an <see cref="NewsArticleFileKind.ExtractedText"/> file belongs to (CASCADE); null otherwise.</summary>
+    public Guid? NewsArticleExtractionId { get; set; }
 
     public NewsArticleFileKind Kind { get; set; }
 
@@ -454,6 +466,9 @@ public enum NewsArticleImageOrigin : byte
     JsonImage = 4,
     JsonAttachment = 5,
     InlineImg = 6,
+
+    /// <summary>An image of an extracted page (issue #605 §4.3): outside the feed's position space, never reconciled.</summary>
+    ExtractedPage = 7,
 }
 
 /// <summary>An image reference's state (§4.11).</summary>
@@ -490,8 +505,14 @@ public class NewsArticleImage
     /// <summary>The stored file; <c>SET NULL</c> when the file row goes.</summary>
     public Guid? NewsArticleFileId { get; set; }
 
-    /// <summary>Append-only and unique per article; a reference past <see cref="NewsLimits.MaxImagePosition"/> is skipped.</summary>
-    public int Position { get; set; }
+    /// <summary>
+    /// Append-only and unique per article; a reference past <see cref="NewsLimits.MaxImagePosition"/> is skipped. NULL for
+    /// an <see cref="NewsArticleImageOrigin.ExtractedPage"/> image, which never takes a feed position (issue #605 §4.3).
+    /// </summary>
+    public int? Position { get; set; }
+
+    /// <summary>The extraction an <see cref="NewsArticleImageOrigin.ExtractedPage"/> image belongs to (CASCADE); null otherwise.</summary>
+    public Guid? NewsArticleExtractionId { get; set; }
 
     public int DisplayOrder { get; set; }
 
@@ -603,4 +624,68 @@ public class NewsFeedCrashEvent
 
     /// <summary>The fetches the owner had in flight; a sole in-flight feed is the one the event is charged to.</summary>
     public int FeedsInFlight { get; set; }
+}
+
+/// <summary>
+/// One article's full-article extraction by one method (issue #605 §4.2): the latest request's state, and the stored
+/// copy, which changes only when a run succeeds. Household-shared like every news row; <see cref="RequestedByUserId"/>
+/// is attribution (the consent record and the worker's re-check), never ownership.
+/// </summary>
+public class NewsArticleExtraction
+{
+    [Key]
+    public Guid NewsArticleExtractionId { get; set; }
+
+    public Guid NewsArticleId { get; set; }
+
+    public NewsExtractionMethod Method { get; set; }
+
+    public NewsExtractionStatus Status { get; set; }
+
+    public NewsExtractionTrigger Trigger { get; set; }
+
+    [StringLength(NewsLimits.MaxExtractionFailureCodeLength)]
+    public string? FailureCode { get; set; }
+
+    public DateTime RequestedAtUtc { get; set; }
+
+    /// <summary>User attribution, <c>SET NULL</c> (declared in <c>OdysseyContext</c>): the request survives its requester.</summary>
+    public string? RequestedByUserId { get; set; }
+
+    public DateTime? ClaimedAtUtc { get; set; }
+
+    public DateTime? CompletedAtUtc { get; set; }
+
+    /// <summary>Claims of the latest request; reset on each new request (a page that crashes the worker fails after two).</summary>
+    public byte Attempts { get; set; }
+
+    public Guid? LeaseOwner { get; set; }
+
+    public DateTime? LeaseExpiresAtUtc { get; set; }
+
+    /// <summary>Rotated on every status write by either host.</summary>
+    [ConcurrencyCheck]
+    public Guid Generation { get; set; }
+
+    /// <summary>SHA-256 of the link's host key — the <c>NewsHostThrottle</c> key — so a busy host is skipped at claim.</summary>
+    [Required]
+    public byte[] LinkHostKeyHash { get; set; } = [];
+
+    /// <summary>When the current copy was produced; null means there is no copy.</summary>
+    public DateTime? CopyExtractedAtUtc { get; set; }
+
+    public int? CopyTextLength { get; set; }
+
+    [StringLength(NewsLimits.MaxHostLength)]
+    public string? CopyFetchedHost { get; set; }
+
+    /// <summary>The page's language (validated BCP 47), or null for "use the article's".</summary>
+    [StringLength(NewsLimits.MaxLanguageLength)]
+    public string? CopyLanguage { get; set; }
+
+    /// <summary>The article's <c>ContentHash</c> when the copy was produced; a later difference marks the copy stale.</summary>
+    public byte[]? CopySourceContentHash { get; set; }
+
+    /// <summary>The article's <c>LinkKeyHash</c> when the copy was produced, compared null-safely.</summary>
+    public byte[]? CopySourceLinkKeyHash { get; set; }
 }
