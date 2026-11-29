@@ -25,7 +25,8 @@ public sealed class NewsArticleExtractionService(OdysseyContext context, TimePro
 
     /// <summary>
     /// The shared request path; <paramref name="configure"/> stamps a method's own request columns (AI provenance), and
-    /// <paramref name="validate"/> runs a method's own gates once the article, its link and its feed's mode have passed
+    /// <paramref name="validate"/> runs a method's own gates once the article, its link and its feed's mode have passed and no
+    /// row of the method is already waiting
     /// (AI: the switch, the credential, the disclosure, the day cap — §3 step 3).
     /// </summary>
     internal async Task<NewsArticleExtractionSummary?> RequestAsync(
@@ -64,11 +65,6 @@ public sealed class NewsArticleExtractionService(OdysseyContext context, TimePro
             throw NewsErrors.ExtractionOff(articleId);
         }
 
-        if (validate is not null)
-        {
-            await validate(cancellationToken);
-        }
-
         var row = await context.NewsArticleExtractions
             .FirstOrDefaultAsync(e => e.NewsArticleId == articleId && e.Method == method, cancellationToken);
         if (trigger == NewsExtractionTrigger.Auto && (method != NewsExtractionMethod.Standard || !NewsExtractionRules.AutoEligible(feed, article, row)))
@@ -79,6 +75,13 @@ public sealed class NewsArticleExtractionService(OdysseyContext context, TimePro
         if (row is { Status: NewsExtractionStatus.Queued or NewsExtractionStatus.Running })
         {
             return NewsExtractionRules.Summary<NewsArticleExtractionSummary>(row, article);
+        }
+
+        // A method's own gates run only for a request that would enqueue: a repeat while the row is waiting returns it,
+        // and the worker re-checks every gate before anything is sent.
+        if (validate is not null)
+        {
+            await validate(cancellationToken);
         }
 
         var waiting = await context.NewsArticleExtractions.AsNoTracking()

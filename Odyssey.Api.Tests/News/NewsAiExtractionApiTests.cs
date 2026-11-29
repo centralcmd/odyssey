@@ -196,6 +196,23 @@ public class NewsAiExtractionApiTests(NewsAiExtractionApiTests.Host host) : Shar
     }
 
     [Fact]
+    public async Task A_repeat_while_queued_returns_the_row_even_with_the_day_cap_full()
+    {
+        var (factory, article) = await SeedAsync();
+        await factory.SetSystemSettingAsync(SystemSettingsKeys.NewsAiExtractionMaxPerDay, "1");
+        using var client = factory.CreateClient();
+        var version = await VersionAsync(client);
+        var request = new NewsAiExtractionRequest { Consent = true, DisclosureVersion = version };
+
+        Assert.Equal(HttpStatusCode.Accepted, (await RequestAsync(client, article, request)).StatusCode);
+        var repeat = await RequestAsync(client, article, request);
+
+        Assert.Equal(HttpStatusCode.Accepted, repeat.StatusCode);
+        Assert.Equal(NewsExtractionStatus.Queued, (await repeat.ReadAsync<NewsArticleExtractionSummary>()).Status);
+        Assert.Single(await factory.WithContextAsync(c => c.NewsArticleExtractions.AsNoTracking().ToListAsync()));
+    }
+
+    [Fact]
     public async Task An_unknown_article_is_404_and_a_feed_switched_off_is_409()
     {
         var (factory, article) = await SeedAsync();

@@ -15,7 +15,7 @@ using static Odyssey.Client.Tests.SettingsPageHarness;
 namespace Odyssey.Client.Tests;
 
 /// <summary>
-/// System settings → News (issue #473 §3.6, §5.4, AC 23; issue #508 §8.5, AC 35; issue #606 §3.1): twelve rows, eleven without the security
+/// System settings → News (issue #473 §3.6, §5.4, AC 23; issue #508 §8.5, AC 35; issue #606 §3.1): fourteen rows, twelve without the security
 /// claim, every bound from the API, the image size bounded by the published ceiling, and the allow-list's
 /// confirm-before-save. The two OPML import rows close the group (issue #509 §4.2, AC 20), the size cap first: the entry cap on the ordinary claim, the size
 /// cap on the security one (amendment v5).
@@ -26,14 +26,14 @@ public class NewsSettingsRowsTests
     [
         "newsDefaultFetchIntervalMinutes", "newsMaxFeeds", "newsImageMaxPerArticle", "newsImageMaxSizeKb",
         "newsImageStoreMaxGiB", "newsTextStoreMaxGiB", "newsFeedMaxArticlesPerDay", "newsFeedMaxImageMbPerDay",
-        "newsExtractionMaxPageMegabytes", Settings.NewsAllowListKey, "newsOpmlMaxImportMegabytes", "newsOpmlMaxImportEntries",
+        "newsExtractionMaxPageMegabytes", "newsAiExtractionEnabled", "newsAiExtractionMaxPerDay", Settings.NewsAllowListKey, "newsOpmlMaxImportMegabytes", "newsOpmlMaxImportEntries",
     ];
 
     private static IReadOnlyList<string> Rendered(IRenderedComponent<Settings> page) =>
         [.. NewsKeys.Where(key => page.FindAll($"#ss-ttl-{key}").Count == 1)];
 
     [Fact]
-    public void The_news_group_declares_twelve_rows_with_the_rss_icon()
+    public void The_news_group_declares_fourteen_rows_with_the_rss_icon()
     {
         var section = Settings.Sections.Single(s => s.Group == "News");
 
@@ -41,7 +41,7 @@ public class NewsSettingsRowsTests
         Assert.Equal(NewsKeys, section.Items.Select(i => i.Key));
         // The image size limit bounds what the worker downloads from an untrusted host, so it takes the
         // security claim like the allow-list and the OPML size cap (design system · system-settings-data.js).
-        string[] security = ["newsImageMaxSizeKb", Settings.NewsAllowListKey, "newsOpmlMaxImportMegabytes"];
+        string[] security = ["newsImageMaxSizeKb", "newsAiExtractionEnabled", Settings.NewsAllowListKey, "newsOpmlMaxImportMegabytes"];
         Assert.All(section.Items.Where(i => security.Contains(i.Key)), item => Assert.Equal(Settings.SettingClaim.Security, item.Claim));
         Assert.All(section.Items.Where(i => !security.Contains(i.Key)),
             item => Assert.Equal(Settings.SettingClaim.Count, item.Claim));
@@ -95,7 +95,7 @@ public class NewsSettingsRowsTests
     }
 
     [Fact]
-    public async Task An_administrator_sees_twelve_rows()
+    public async Task An_administrator_sees_fourteen_rows()
     {
         await using var ctx = NewPageContext(SettingsClient(Valid()).Object);
 

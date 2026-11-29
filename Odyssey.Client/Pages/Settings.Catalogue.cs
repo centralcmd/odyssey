@@ -1011,6 +1011,26 @@ public partial class Settings
                 Load: (p, dto) => p.SetIntLoaded("newsExtractionMaxPageMegabytes", dto.NewsExtractionMaxPageMegabytes),
                 Write: (p, req) => req.NewsExtractionMaxPageMegabytes = p.IntRequest("newsExtractionMaxPageMegabytes"),
                 Unit: "MB"),
+            // AI full-article extraction (issue #605 Phase 2): the integration switch, with the security claim because it
+            // authorises sending article pages to the processor configured under File analysis, and its daily cap.
+            new("newsAiExtractionEnabled", "auto_awesome", "AI full-article extraction",
+                "When off, no article page is sent to the AI processor: Extract with AI is unavailable and AI "
+                + "extractions still waiting fail without sending. Copies already made stay readable. It uses the "
+                + "processor, model, address and API key set under File analysis. Read live on every request. "
+                + "Every change is written to the audit log.",
+                SettingClaim.Security,
+                Field: nameof(SystemSettingsUpdate.NewsAiExtractionEnabled),
+                Load: (p, dto) => p.SetBoolLoaded("newsAiExtractionEnabled", dto.NewsAiExtractionEnabled),
+                Write: (p, req) => req.NewsAiExtractionEnabled = p.BoolRequest("newsAiExtractionEnabled")),
+            new("newsAiExtractionMaxPerDay", "today", "AI extractions per day",
+                "How many article pages may be sent to the AI processor per day, for the whole household. "
+                + "The count restarts at midnight UTC.",
+                SettingClaim.Count, SettingControl.Number,
+                Min: SystemSettingsBounds.NewsAiExtractionMaxPerDayMin, Max: SystemSettingsBounds.NewsAiExtractionMaxPerDayMax,
+                Field: nameof(SystemSettingsUpdate.NewsAiExtractionMaxPerDay),
+                Load: (p, dto) => p.SetIntLoaded("newsAiExtractionMaxPerDay", dto.NewsAiExtractionMaxPerDay),
+                Write: (p, req) => req.NewsAiExtractionMaxPerDay = p.IntRequest("newsAiExtractionMaxPerDay"),
+                Unit: "per day"),
             new(NewsAllowListKey, "lan", "Private hosts allowed",
                 "Hosts on your own network the worker may fetch feeds from, separated by commas — for example "
                 + "nas.lan or 192.168.1.20:8080. Empty allows public hosts only.",
