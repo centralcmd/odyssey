@@ -27,6 +27,9 @@ internal sealed class NewsFeedConfiguration : IEntityTypeConfiguration<NewsFeed>
         // Podcasts (issue #556 §4.1): every existing feed becomes an article feed, and an existing row's auto-delete
         // days start at the default the rule takes when it is first turned on.
         entity.Property(f => f.Kind).HasConversion<byte>();
+        // Type provenance (issue #610 §4): ordinal 0 is User, so the column default makes every existing feed the
+        // user's own choice without a backfill, and an interrupted migration can never leave old feeds Pending.
+        entity.Property(f => f.KindSource).HasConversion<byte>();
         entity.Property(f => f.AutoDeleteAfterDays).HasDefaultValue(PodcastLimits.DefaultAutoDeleteDays);
         // Full-article extraction (issue #605 §4.1): every feed, existing ones included, starts On request at 500.
         entity.Property(f => f.ExtractionMode).HasConversion<byte>().HasDefaultValue(NewsExtractionMode.Manual).HasSentinel((NewsExtractionMode)0);
@@ -38,6 +41,11 @@ internal sealed class NewsFeedConfiguration : IEntityTypeConfiguration<NewsFeed>
             tb.HasCheckConstraint(
                 "CK_NewsFeeds_ExtractionThreshold",
                 $"`ExtractionThresholdChars` BETWEEN {NewsLimits.MinExtractionThresholdChars} AND {NewsLimits.MaxExtractionThresholdChars}");
+            tb.HasCheckConstraint("CK_NewsFeeds_KindSource", "`KindSource` IN (0, 1, 2, 3)");
+            // A Pending feed is an article feed with no podcast automation until the worker decides its type (#610 §4).
+            tb.HasCheckConstraint(
+                "CK_NewsFeeds_PendingKind",
+                "`KindSource` <> 1 OR (`Kind` = 0 AND `AutoDownload` = 0 AND `AutoDeleteEnabled` = 0)");
             tb.HasCheckConstraint(
                 "CK_NewsFeeds_AutoDeleteDays",
                 $"`AutoDeleteAfterDays` BETWEEN {PodcastLimits.MinAutoDeleteDays} AND {PodcastLimits.MaxAutoDeleteDays}");

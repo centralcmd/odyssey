@@ -70,7 +70,7 @@
                        OnClick="() => GoToFeed.InvokeAsync(existing)">Go to feed</OdsButton>
         </div>
     }
-    <OdsRadioGroup @ref="_kindGroup" Id="@KindId" Label="Type" Required="true" Value="@_kind.ToString()" ValueChanged="OnKindChanged"
+    <OdsRadioGroup @ref="_kindGroup" Id="@KindId" Label="Type" Required="true" Value="@_choice.ToString()" ValueChanged="OnKindChanged"
                    Options="KindOptions" Error="@_kindError" />
     @if (IsPodcast)
     {

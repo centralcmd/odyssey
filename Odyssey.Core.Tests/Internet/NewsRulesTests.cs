@@ -254,7 +254,7 @@ public class NewsRulesTests
             DownloadImages = true,
             IsActive = true,
             Version = Guid.NewGuid(),
-            Kind = NewsFeedKind.Article,
+            Kind = NewsFeedKindChoice.Article,
             AutoDownload = false,
             AutoDeleteEnabled = false,
             AutoDeleteAfterDays = 30,

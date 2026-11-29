@@ -19,7 +19,7 @@ public class PodcastFeedsApiTests(PodcastFeedsApiTests.Host host) : SharedApiHos
     {
         Url = url,
         DownloadImages = false,
-        Kind = NewsFeedKind.Podcast,
+        Kind = NewsFeedKindChoice.Podcast,
         AutoDownload = true,
         AutoDeleteEnabled = true,
         AutoDeleteAfterDays = 14,
@@ -31,7 +31,7 @@ public class PodcastFeedsApiTests(PodcastFeedsApiTests.Host host) : SharedApiHos
         Url = feed.Management!.Url,
         DownloadImages = feed.DownloadImages,
         IsActive = feed.IsActive,
-        Kind = kind,
+        Kind = kind.ToChoice(),
         AutoDownload = autoDownload,
         AutoDeleteEnabled = autoDelete,
         AutoDeleteAfterDays = days,

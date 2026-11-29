@@ -344,6 +344,7 @@ public sealed class NewsFeedJob(
                 SuggestedUrl = state.SuggestedUrl,
                 ArticlesToday = state.ArticlesToday,
                 Kind = feed.Kind,
+                KindSource = feed.KindSource,
                 AutoDownload = feed.AutoDownload,
                 KindChangedAtUtc = feed.KindChangedAtUtc,
             };
