@@ -245,14 +245,11 @@ public partial class OdsModal
             catch { /* JS unavailable (e.g. prerender / teardown) */ }
         }
 
-        if (restorePending && !RestoreFocusOnClose)
+        // A close that is navigating away (RestoreFocusOnClose false) clears the pending restore without one.
+        var restoreDue = restorePending;
+        restorePending = false;
+        if (restoreDue && RestoreFocusOnClose)
         {
-            restorePending = false;
-        }
-
-        if (restorePending)
-        {
-            restorePending = false;
             try
             {
                 if (string.IsNullOrEmpty(ReturnFocusToId))

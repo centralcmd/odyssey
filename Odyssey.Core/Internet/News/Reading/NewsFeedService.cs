@@ -510,10 +510,6 @@ public sealed class NewsFeedService(
     // ── Helpers ───────────────────────────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// The feed type and the automation rule (issue #556 §5.1): an unknown type is a <c>400</c>, and either automation
-    /// switch on an article feed a <c>422</c> keyed by the switch.
-    /// </summary>
-    /// <summary>
     /// The kind and source a create stores (issue #610 §5.1): an explicit kind is the user's; <c>Automatic</c> is an
     /// article feed whose type the worker decides on its first successful parse.
     /// </summary>
@@ -546,6 +542,10 @@ public sealed class NewsFeedService(
         return requested == stored ? (stored, source) : (requested, NewsFeedKindSource.User);
     }
 
+    /// <summary>
+    /// The automation rule (issue #556 §5.1): either automation switch on an article feed — Automatic and Pending
+    /// included — is a <c>422</c> keyed by the switch.
+    /// </summary>
     private static void ValidateAutomation(NewsFeedKind kind, bool autoDownload, bool autoDeleteEnabled)
     {
         if (kind == NewsFeedKind.Article && autoDownload)

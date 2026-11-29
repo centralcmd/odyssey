@@ -154,7 +154,8 @@ public partial class NewsFeedDialog
 
     private void OnKindChanged(string value)
     {
-        _choice = Enum.TryParse<NewsFeedKindChoice>(value, out var choice) ? choice : NewsFeedKindChoice.Article;
+        // An unparseable value falls back to an option every context offers: Podcast is in each set, Articles is not.
+        _choice = Enum.TryParse<NewsFeedKindChoice>(value, out var choice) ? choice : NewsFeedKindChoice.Podcast;
         _kindError = null;
         _automationError = null;
     }
