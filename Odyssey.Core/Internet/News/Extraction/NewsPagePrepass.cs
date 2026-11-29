@@ -65,7 +65,7 @@ public static class NewsPagePrepass
             var end = index + name.Length;
             if (end <= html.Length
                 && string.Compare(html, index, name, 0, name.Length, StringComparison.OrdinalIgnoreCase) == 0
-                && (end == html.Length || html[end] is '>' or '/' or ' ' or '\t' or '\n' or '\r' or '\f'))
+                && (end == html.Length || IsTagNameEnd(html[end])))
             {
                 return name;
             }
@@ -87,8 +87,10 @@ public static class NewsPagePrepass
             }
 
             var nameStart = close + 2;
-            if (nameStart + name.Length <= html.Length
-                && string.Compare(html, nameStart, name, 0, name.Length, StringComparison.OrdinalIgnoreCase) == 0)
+            var nameEnd = nameStart + name.Length;
+            if (nameEnd <= html.Length
+                && string.Compare(html, nameStart, name, 0, name.Length, StringComparison.OrdinalIgnoreCase) == 0
+                && (nameEnd == html.Length || IsTagNameEnd(html[nameEnd])))
             {
                 var gt = html.IndexOf('>', nameStart + name.Length);
                 return gt < 0 ? html.Length : gt + 1;
@@ -99,4 +101,7 @@ public static class NewsPagePrepass
 
         return html.Length;
     }
+
+    /// <summary>What may follow a tag name in HTML: whitespace, <c>/</c> or <c>&gt;</c>; <c>&lt;/scriptx&gt;</c> is not a script end tag.</summary>
+    private static bool IsTagNameEnd(char c) => c is '>' or '/' or ' ' or '\t' or '\n' or '\r' or '\f';
 }
