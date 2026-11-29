@@ -592,6 +592,10 @@ builder.Services.AddScoped<Odyssey.Core.Internet.News.Reading.NewsFeedService>()
 builder.Services.AddScoped<Odyssey.Core.Internet.News.Reading.NewsArticleService>();
 // Full-article extraction requests (issue #605 §5.4); the worker owns the queue and the runner (AddNewsFeedFetching).
 builder.Services.AddScoped<Odyssey.Core.Internet.News.Extraction.NewsArticleExtractionService>();
+// AI full-article extraction (issue #605 Phase 2): the API checks and queues; the worker sends. AddFileAnalysis (below)
+// supplies the shared processor settings and transport timeout this graph reads.
+Odyssey.Core.Internet.News.Extraction.NewsAiExtractionServiceCollectionExtensions.AddNewsAiExtraction(builder.Services);
+builder.Services.AddScoped<Odyssey.Core.Internet.News.Extraction.NewsAiExtractionService>();
 builder.Services.AddSingleton<Odyssey.Core.Internet.News.Reading.PodcastEpisodeCursor>();
 builder.Services.AddScoped<Odyssey.Core.Internet.News.Podcasts.PodcastEpisodeService>();
 builder.Services.AddScoped<Odyssey.Core.Internet.News.Reading.NewsTagService>();

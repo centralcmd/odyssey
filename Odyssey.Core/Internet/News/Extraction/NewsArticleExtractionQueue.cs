@@ -124,6 +124,18 @@ public sealed class NewsArticleExtractionQueue(
             {
                 NewsExtractionTerminal.Fail(row, NewsExtractionFailureCodes.Interrupted, now);
                 ended = true;
+                if (NewsExtractionTerminal.TransferStarted(row))
+                {
+                    // The send's transfer row (§4.5): stamped with the same instant, still open. The job never re-sends.
+                    var started = row.TransferStartedAtUtc;
+                    foreach (var transfer in await context.NewsAiExtractionTransfers
+                                 .Where(t => t.NewsArticleId == row.NewsArticleId && t.TransferStartedAtUtc == started && t.Outcome == null)
+                                 .ToListAsync(CancellationToken.None))
+                    {
+                        transfer.Outcome = NewsAiTransferOutcome.Interrupted;
+                        transfer.CompletedAtUtc = now;
+                    }
+                }
             }
         }
         else if (row.Status == NewsExtractionStatus.Queued && row.RequestedAtUtc < unclaimedCutoff)
@@ -154,6 +166,10 @@ public sealed class NewsArticleExtractionQueue(
         finally
         {
             Detach(row);
+            foreach (var entry in context.ChangeTracker.Entries<NewsAiExtractionTransfer>().ToList())
+            {
+                entry.State = EntityState.Detached;
+            }
         }
     }
 
@@ -183,5 +199,5 @@ public static class NewsExtractionTerminal
     }
 
     /// <summary>Whether anything was sent to an AI processor for the latest request. Always false for Standard.</summary>
-    public static bool TransferStarted(NewsArticleExtraction row) => false;
+    public static bool TransferStarted(NewsArticleExtraction row) => row.TransferStartedAtUtc is not null;
 }

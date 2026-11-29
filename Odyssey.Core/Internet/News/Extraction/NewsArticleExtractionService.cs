@@ -23,14 +23,19 @@ public sealed class NewsArticleExtractionService(OdysseyContext context, TimePro
         Guid articleId, NewsExtractionTrigger trigger, string userId, CancellationToken cancellationToken) =>
         RequestAsync(articleId, NewsExtractionMethod.Standard, trigger, userId, configure: null, cancellationToken);
 
-    /// <summary>The shared request path; <paramref name="configure"/> stamps a method's own request columns (AI provenance).</summary>
+    /// <summary>
+    /// The shared request path; <paramref name="configure"/> stamps a method's own request columns (AI provenance), and
+    /// <paramref name="validate"/> runs a method's own gates once the article, its link and its feed's mode have passed
+    /// (AI: the switch, the credential, the disclosure, the day cap — §3 step 3).
+    /// </summary>
     internal async Task<NewsArticleExtractionSummary?> RequestAsync(
         Guid articleId,
         NewsExtractionMethod method,
         NewsExtractionTrigger trigger,
         string userId,
         Action<NewsArticleExtraction>? configure,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<CancellationToken, Task>? validate = null)
     {
         if (trigger is not (NewsExtractionTrigger.User or NewsExtractionTrigger.Auto))
         {
@@ -57,6 +62,11 @@ public sealed class NewsArticleExtractionService(OdysseyContext context, TimePro
         if (feed.ExtractionMode == NewsExtractionMode.Off)
         {
             throw NewsErrors.ExtractionOff(articleId);
+        }
+
+        if (validate is not null)
+        {
+            await validate(cancellationToken);
         }
 
         var row = await context.NewsArticleExtractions
@@ -90,6 +100,9 @@ public sealed class NewsArticleExtractionService(OdysseyContext context, TimePro
         row.Attempts = 0;
         row.LeaseOwner = null;
         row.LeaseExpiresAtUtc = null;
+        row.TransferStartedAtUtc = null;
+        row.RequestDisclosureVersion = null;
+        row.RequestBaseUrlOrigin = null;
         row.LinkHostKeyHash = NewsExtractionRules.HostKeyOf(link);
         row.Generation = Guid.NewGuid();
         configure?.Invoke(row);

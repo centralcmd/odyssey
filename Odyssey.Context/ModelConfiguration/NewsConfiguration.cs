@@ -321,7 +321,41 @@ internal sealed class NewsArticleExtractionConfiguration : IEntityTypeConfigurat
             tb.HasCheckConstraint("CK_NewsArticleExtractions_Trigger", "`Trigger` IN (1, 2)");
             tb.HasCheckConstraint("CK_NewsArticleExtractions_Copy", "(`CopyExtractedAtUtc` IS NULL) = (`CopyTextLength` IS NULL)");
         });
+
+        // AI only (issue #605 Phase 2): the transfer behind the current copy. SET NULL, though this feature never deletes
+        // a transfer row, so a restore or a hand repair cannot break the extraction row.
+        entity.Property(e => e.RequestDisclosureVersion).IsUnicode(false);
+        entity.Property(e => e.RequestBaseUrlOrigin).IsUnicode(false);
+        entity.HasOne<NewsAiExtractionTransfer>()
+            .WithMany()
+            .HasForeignKey(e => e.CopyTransferId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
+}
+
+internal sealed class NewsAiExtractionTransferConfiguration : IEntityTypeConfiguration<NewsAiExtractionTransfer>
+{
+    public void Configure(EntityTypeBuilder<NewsAiExtractionTransfer> entity)
+    {
+        // The consent record outlives the article (§4.5, S#6).
+        entity.HasOne<NewsArticle>()
+            .WithMany()
+            .HasForeignKey(t => t.NewsArticleId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        entity.Property(t => t.Outcome).HasConversion<byte?>();
+        entity.Property(t => t.DisclosureVersionInForce).IsUnicode(false);
+        entity.Property(t => t.AnalyzerBaseUrlOrigin).IsUnicode(false);
+        entity.HasIndex(t => t.TransferStartedAtUtc);
+        entity.ToTable(tb => tb.HasCheckConstraint(
+            "CK_NewsAiExtractionTransfers_Outcome", "`Outcome` IS NULL OR `Outcome` BETWEEN 1 AND 4"));
+    }
+}
+
+internal sealed class NewsAiExtractionUsageConfiguration : IEntityTypeConfiguration<NewsAiExtractionUsage>
+{
+    public void Configure(EntityTypeBuilder<NewsAiExtractionUsage> entity) =>
+        entity.ToTable("NewsAiExtractionUsage", tb => tb.HasCheckConstraint("CK_NewsAiExtractionUsage_SentCount", "`SentCount` >= 0"));
 }
 
 internal sealed class NewsTagConfiguration : IEntityTypeConfiguration<NewsTag>
