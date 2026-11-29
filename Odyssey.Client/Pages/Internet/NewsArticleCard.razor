@@ -14,6 +14,12 @@
     the URL and host, its Open original and Copy link in the tile's own ⋯ menu) → the reading panel, which
     holds the body (or its Loading / Error / Unavailable / Omitted state) and the image carousel. There is no action
     row and no tag row: Mark read / unread and Tags… live in the ⋯ menu, the tags are the header's chips.
+
+    Full-article extraction (issue #606 §3.2–§3.4): once the detail has loaded, the reading panel opens with the
+    extraction bar (NewsArticleExtractionBar) and shows the version the page chose — the feed text, the full article or
+    the AI copy, each through NewsArticleBody with its own id stem and language. The Full view's carousel shows the
+    extraction's images when it has any, else the feed's, captioned when there is more than one version. The page owns
+    the state, the requests and the polling; the card only renders them.
 *@
 
 <OdsRecordCard Id="@CardId(Article.Id)"
@@ -23,6 +29,7 @@
                HeadingLevel="3"
                Name="@Title"
                NameLang="@Lang"
+               NameId="@NameIdOf(Article.Id)"
                Meta="Meta"
                Open="Open"
                OnToggle="OnToggle">
@@ -59,7 +66,10 @@
         }
         else if (Menu.Count > 0)
         {
-            <OdsMenu Items="Menu" AriaLabel="@($"Actions for {Title}")" />
+            @* The per-card wrapper is the AI consent dialog's return-focus target when the menu opened it (#606 §3.7). *@
+            <span id="@ActionsId(Article.Id)" class="nw-menu-root">
+                <OdsMenu Items="Menu" AriaLabel="@($"Actions for {Title}")" />
+            </span>
         }
     </Actions>
     <Alert>
@@ -112,7 +122,7 @@
     </Details>
     <Content>
         <div class="nw-content">
-            <div class="@ReadingClass">
+            <div id="@ReadingId(Article.Id)" class="@ReadingClass">
                 <div class="nw-reading-text">
                     @switch (Detail?.Phase ?? NewsBodyPhase.Loading)
                     {
@@ -137,7 +147,31 @@
                             break;
                         default:
                             var detail = Detail!.Detail!;
-                            if (detail.BodyUnavailable)
+                            if (Extraction is { } extraction && ExtractionModel is { } model)
+                            {
+                                <NewsArticleExtractionBar ArticleId="Article.Id" Extraction="extraction" Model="model"
+                                                          Link="@(detail.Link ?? Article.Link)" LabelledById="@NameIdOf(Article.Id)"
+                                                          OnView="OnExtractionView" OnExtract="OnExtract" OnExtractAi="OnExtractAi"
+                                                          OnShowReady="OnShowReady" OnRetryRead="OnRetryRead" />
+                            }
+                            if (Extraction is { View: not NewsExtractionView.Feed } shown)
+                            {
+                                var method = NewsArticleExtraction.MethodOf(shown.View);
+                                var state = shown.Of(method);
+                                if (state is { CopyPhase: NewsCopyPhase.Ready, Copy: { } copy })
+                                {
+                                    @* A copy's own language when served, else the article's (A11y#10); a distinct id stem per version (FE#19). *@
+                                    <NewsArticleBody @key="@($"{shown.View}-{copy.CopyExtractedAtUtc:O}")" Body="@copy.Text"
+                                                     Lang="@(LangOf(copy.Language) ?? Lang)" IdPrefix="@BodyIdPrefix(Article.Id, shown.View)" />
+                                }
+                                else
+                                {
+                                    <div class="nw-detail-loading" aria-busy="true">
+                                        <OdsSkeleton Variant="OdsSkeletonVariant.Text" Lines="4" />
+                                    </div>
+                                }
+                            }
+                            else if (detail.BodyUnavailable)
                             {
                                 <OdsAlert Severity="Severity.Info" Live="OdsAlertLive.Status">
                                     <span class="nw-alert-line">
@@ -159,7 +193,7 @@
                             }
                             else
                             {
-                                <NewsArticleBody Body="@detail.Body" Lang="@Lang" IdPrefix="@($"nwa-{Article.Id:N}")" />
+                                <NewsArticleBody @key="@("Feed")" Body="@detail.Body" Lang="@Lang" IdPrefix="@BodyIdPrefix(Article.Id, NewsExtractionView.Feed)" />
                             }
                             break;
                     }
@@ -167,7 +201,11 @@
                 @if (Images.Count > 0)
                 {
                     <div class="nw-reading-media">
-                        <OdsImageCarousel Images="Images" Label="@($"Images for “{Title}”")" Lang="@Lang" />
+                        @if (ExtractionModel is { Versions.Count: > 1 })
+                        {
+                            <p class="nw-media-cap">@(UsesCopyImages ? "Images from the full article" : "Images from the feed")</p>
+                        }
+                        <OdsImageCarousel @key="@(UsesCopyImages ? "copy" : "feed")" Images="Images" Label="@($"Images for “{Title}”")" Lang="@Lang" />
                     </div>
                 }
             </div>

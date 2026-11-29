@@ -58,3 +58,43 @@ Part of the architecture rules split out of the root [`CLAUDE.md`](../../CLAUDE.
 - **Playback position is the household's, shared** (#593): `PlaybackPositionSeconds` and `LastListenedAtUtc` have no
   user, last write wins, and a position save inside `PodcastLimits.PlaybackCompletionGuardSeconds` after a finish is a
   deliberate no-op so a late flush cannot undo it.
+
+**Full-article extraction reads the article's linked page on request, in the worker, and is a copy beside the feed
+text, never a replacement** (issue #605; operator notes in `docs/deployment.md` → *Full-article extraction*):
+
+- **`POST …/extractions/standard` only queues** (`202` + `Location`); `NewsArticleExtractionQueueJob` claims one row per
+  tick per process. One row per `(article, method)`: a repeat request while `Queued`/`Running` returns that row; a new
+  request after a terminal state re-queues the same row, and the old copy stays readable until a new one replaces it.
+- **The page is fetched with `NewsEgressPurpose.Page` and NO grant**: never `ChainOnFeedHost`, never the private-host
+  allow-list, a TLS downgrade refused on every hop, the 2 s per-host throttle shared with feeds, and the content type
+  checked before the body is read. The page's images use the `Image` purpose with an empty grant list too
+  (`NewsImageDownloader`, `Origin = ExtractedPage`).
+- **The page HTML is never stored or re-serialised.** `NewsPagePrepass` (linear strip of script, style, comments) and the
+  2 MiB parse ceiling run before AngleSharp; the chosen container goes through the feed body's text walk
+  (`NewsHtmlText.ToPlainText(IElement, …)`). Only the text (`NewsArticleFileKind.ExtractedText`) and image files are kept.
+- **Extracted images are the copy's, not the article's.** `Origin = ExtractedPage` rows carry `NewsArticleExtractionId`
+  and a null `Position`; the feed-image reconcile, the article detail's `images` and the list's `imageCount` exclude
+  them. Deleting the extraction cascades to its file and image rows; the object store releases the bytes, graced.
+- **A copy is never shorter than the feed.** Under 200 characters is `NoContent`, at or below the feed body is
+  `ShorterThanFeed`; neither stores anything. A feed revision marks the copy stale (`copyIsStale`), never hides it.
+- **`news.extract` and `news.extract-ai` are separate from `news.update`**; every holder also holds `news.read`.
+- **AI is allowed in the news reader for on-demand extraction only** (Phase 2). `POST …/extractions/ai` takes
+  `{ consent: true, disclosureVersion }` every time — the version from `GET /api/news-ai-extraction/options`, computed
+  by `NewsAiExtractionDisclosure` over the processor snapshot plus the news prompt version, so a prompt change asks
+  again. Nothing starts AI automatically, and the AI copy carries no images.
+- **Its own integration switch and day cap**: `NewsAiExtractionEnabled` (ships off, `503 news-ai-extraction-disabled`)
+  and `NewsAiExtractionMaxPerDay`, both read live and uncached. The cap counts today's sends plus AI rows that may still
+  send; the send-time increment is atomic (`NewsAiExtractionUsageCounter`: `INSERT IGNORE` + a conditional `UPDATE`),
+  counted once even when the transport retries.
+- **The worker re-checks everything before it sends, in `NewsAiExtractionStep`**: the requester (`RequesterClaims`,
+  now in `Odyssey.Core/Ai/` — a lockout is not a revocation), the uncached snapshot, the base-URL origin and disclosure
+  version stamped at enqueue, the credential (read BEFORE the stamp), then the switch, last. The day count, the
+  append-only `NewsAiExtractionTransfers` row and `TransferStartedAtUtc` are one transaction; a stamped row is never
+  sent again — a lost lease is `interrupted` and its transfer `Interrupted`. A key gone between read and send is
+  `NotSent` and refunds the day.
+- **The page is untrusted input to the model**: title and text inside one `<article_page>` block, with any literal
+  wrapper tag neutralised; the instructions are the last block; `tool_choice` forces the one `store_article` tool and
+  only that block is parsed. `max_tokens` is `ai-truncated`; an answer longer than the text sent is `ai-malformed`;
+  the tool's title is discarded. The input is cut at a paragraph boundary to `min(100 000, MaxTokens × 3)` characters
+  (`InputCapped`). The client is its own named `HttpClient` (no redirects, one retry on 429/503/529, its own breaker),
+  never `NewsEgress`; `NewsAiTransmissionCounter`, inside the pipeline, is how `Retried` is observed.

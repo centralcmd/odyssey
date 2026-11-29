@@ -283,6 +283,15 @@ public static class SystemSettingsKeys
     public const string PodcastAutoDownloadsPerFeedPerDay = "PodcastAutoDownloadsPerFeedPerDay";
     public const string PodcastAutoDownloadMaxUnfetchedPerFeed = "PodcastAutoDownloadMaxUnfetchedPerFeed";
 
+    // Full-article extraction (issue #605 §8): the largest article page the worker downloads.
+    public const string NewsExtractionMaxPageMegabytes = "NewsExtractionMaxPageMegabytes";
+
+    // AI full-article extraction (issue #605 Phase 2). NewsAiExtractionEnabled is an integration switch (settings.md):
+    // it stops article pages leaving the deployment for the AI processor. NewsAiExtractionMaxPerDay is the household's
+    // daily budget of AI sends.
+    public const string NewsAiExtractionEnabled = "NewsAiExtractionEnabled";
+    public const string NewsAiExtractionMaxPerDay = "NewsAiExtractionMaxPerDay";
+
     public static readonly string[] AllKeys =
     [
         RequireTwoFactor,
@@ -378,6 +387,9 @@ public static class SystemSettingsKeys
         PodcastAudioMaxEpisodeMb,
         PodcastAutoDownloadsPerFeedPerDay,
         PodcastAutoDownloadMaxUnfetchedPerFeed,
+        NewsExtractionMaxPageMegabytes,
+        NewsAiExtractionEnabled,
+        NewsAiExtractionMaxPerDay,
         RecipeImportEnabled,
         RecipeImportRetentionDays,
     ];

@@ -92,6 +92,17 @@ public partial class NewsFeedCard
         new("article", Feed.ArticleCount.ToString("N0", System.Globalization.CultureInfo.CurrentCulture), "articles"),
     ];
 
+    /// <summary>"Off", "On request" or "Automatic, under 500 characters" (issue #606 §3.1).</summary>
+    internal static string ExtractionText(ExistingNewsFeed feed) => feed.ExtractionMode switch
+    {
+        NewsExtractionMode.Off => "Off",
+        NewsExtractionMode.Auto => string.Create(System.Globalization.CultureInfo.CurrentCulture,
+            $"Automatic, under {feed.ExtractionThresholdChars:N0} characters"),
+        NewsExtractionMode.Manual => "On request",
+        // A mode a newer server added (the tolerant converter's Unknown): shown as such, never guessed; an edit keeps it.
+        _ => "Unknown",
+    };
+
     internal static DateTimeOffset Utc(DateTime value) => new(DateTime.SpecifyKind(value, DateTimeKind.Utc));
 
     /// <summary>The last result in words: the server's sentence (it names a host only), else the plain state.</summary>

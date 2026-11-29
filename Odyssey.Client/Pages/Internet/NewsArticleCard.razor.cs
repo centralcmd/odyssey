@@ -61,9 +61,42 @@ public partial class NewsArticleCard
 
     [Parameter] public EventCallback<NewsArticleSummary> OnShowVersions { get; set; }
 
+    /// <summary>The open card's full-article extraction state (issue #606), once the detail has loaded.</summary>
+    [Parameter] public NewsArticleExtraction? Extraction { get; set; }
+
+    /// <summary>The bar the page derived from <see cref="Extraction"/> (<see cref="NewsExtractionModel.Build"/>).</summary>
+    [Parameter] public NewsExtractionBarModel? ExtractionModel { get; set; }
+
+    [Parameter] public EventCallback<NewsExtractionView> OnExtractionView { get; set; }
+
+    [Parameter] public EventCallback OnExtract { get; set; }
+
+    [Parameter] public EventCallback<string> OnExtractAi { get; set; }
+
+    [Parameter] public EventCallback<NewsExtractionMethod> OnShowReady { get; set; }
+
+    [Parameter] public EventCallback<NewsExtractionMethod> OnRetryRead { get; set; }
+
     public static string CardId(Guid id) => $"nwa-{id}";
 
     public static string RetryId(Guid id) => $"nwa-retry-{id}";
+
+    /// <summary>The card heading's text, which names the extraction bar's group.</summary>
+    public static string NameIdOf(Guid id) => $"nwa-title-{id}";
+
+    /// <summary>The ⋯ menu's wrapper: the AI consent dialog returns focus here when the menu opened it.</summary>
+    public static string ActionsId(Guid id) => $"news-card-actions-{id}";
+
+    /// <summary>The reading panel (text and images).</summary>
+    public static string ReadingId(Guid id) => $"nwa-reading-{id}";
+
+    /// <summary>A distinct paragraph id stem per version, so Show the rest ids and focus targets never collide.</summary>
+    public static string BodyIdPrefix(Guid id, NewsExtractionView view) => view switch
+    {
+        NewsExtractionView.Full => $"nwa-{id:N}-full",
+        NewsExtractionView.Ai => $"nwa-{id:N}-ai",
+        _ => $"nwa-{id:N}-feed",
+    };
 
     /// <summary>The title, or "(untitled)" for an article that has none.</summary>
     public static string TitleOf(NewsArticleFields article) =>
@@ -109,11 +142,20 @@ public partial class NewsArticleCard
         Article.ImageCount > 0 ? OdsRecordMeta.Text(NewsFeedback.Count(Article.ImageCount, "image", "images")) : null,
     ];
 
+    /// <summary>The Full view shows the extraction's images when it has any; Feed and AI show the feed's (§3.3).</summary>
+    private bool UsesCopyImages =>
+        Extraction is { View: NewsExtractionView.Full } ex && ex.ShownCopy is { Images.Count: > 0 };
+
+    /// <summary>Alt text is the served <c>altText</c>; <c>null</c> renders <c>alt=""</c>, never a file name (A11y#9).</summary>
     private IReadOnlyList<OdsCarouselImage> Images =>
-        Detail?.Detail is { } detail
-            ? [.. detail.Images.OrderBy(i => i.DisplayOrder).Select(i => new OdsCarouselImage(
-                i.Id.ToString(), ImageUrl?.Invoke(Article.Id, i.Id), i.AltText, i.Width, i.Height))]
-            : [];
+        UsesCopyImages
+            ? [.. Extraction!.ShownCopy!.Images.OrderBy(i => i.DisplayOrder).Select(Carousel)]
+            : Detail?.Detail is { } detail
+                ? [.. detail.Images.OrderBy(i => i.DisplayOrder).Select(Carousel)]
+                : [];
+
+    private OdsCarouselImage Carousel(NewsArticleImageItem image) =>
+        new(image.Id.ToString(), ImageUrl?.Invoke(Article.Id, image.Id), image.AltText, image.Width, image.Height);
 
     private string ReadingClass => Images.Count > 0 ? "nw-reading has-images" : "nw-reading";
 

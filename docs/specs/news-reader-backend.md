@@ -60,7 +60,7 @@ one set of news tags.
 
 ### Non-goals (v1)
 
-1. Newsletters, scraping, and full-page extraction for summary-only feeds (v2).
+1. Newsletters, scraping, and full-page extraction for summary-only feeds (v2). *Full-page extraction is now specified by issue #605 (the linked page, not the stored source file).*
 2. Other formats (RSS 3.0, OPML-as-feed, h-feed, ActivityPub), which get `Unsupported`.
 3. Authenticated feeds. A URL with user info is refused.
 4. AI features of any kind. No tables, columns or jobs are reserved for them.
@@ -1999,7 +1999,7 @@ in §17.1.
 
 - **Full-body search**, for example a separate searchable text column (which would duplicate the body in
   the database) or an external index.
-- Full-page extraction for summary-only feeds, which would read the stored Source file.
+- Full-page extraction for summary-only feeds, which would read the stored Source file. *Superseded by issue #605, which reads the linked page instead.*
 - A separately specified re-derivation job over the stored Source files.
 - OPML import and export, and clickable links.
 - A key-less fetcher container.

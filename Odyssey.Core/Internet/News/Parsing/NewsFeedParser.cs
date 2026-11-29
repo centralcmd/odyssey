@@ -625,7 +625,7 @@ public static class NewsFeedParser
             : null;
 
     /// <summary>A language tag is kept only in BCP 47's alphabet (letters, digits, hyphens) and within its column.</summary>
-    private static string? FeedLanguage(string? language)
+    internal static string? FeedLanguage(string? language)
     {
         var clean = NewsText.CleanLine(language).Replace('_', '-');
         return clean.Length is > 0 and <= NewsLimits.MaxLanguageLength && clean.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')

@@ -52,6 +52,9 @@ next one going ahead, runs never overlapping. Rules:
   **AI recipe import has its own queue with the same shape** (`RecipeImportQueueJob`, `JobType` 13, issue #602) and its own
   named client and circuit breaker, so neither flow waits behind or trips the other; `RecipeImportRetentionJob` (14) purges
   finished imports hourly and may be run on demand by a `recipes.import` holder. See [recipes.md](recipes.md).
+  **Full-article extraction is a third queue of that shape** (`NewsArticleExtractionQueueJob`, `JobType` 15, issue #605):
+  one claim per 2 s tick, a lease per method, one reclaim then `interrupted`, `not-started` after 15 minutes unclaimed, no
+  manual run. See [news-reader.md](news-reader.md).
 - **Settings reach the worker within the cache TTL, not instantly.** A `/settings` save evicts the API's
   `IMemoryCache`, not the worker's, so a changed value applies to jobs on the next read after the 30 s TTL.
   A setting that must bind on the very next job run is read uncached, as `FileAnalysisEnabled` is.

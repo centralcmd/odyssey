@@ -1,0 +1,17 @@
+@*
+    A news full-article extraction burst's detail (issue #605 §3, #606): the requests that stored a copy, the ones that
+    failed, and the ones whose page gave nothing worth storing (no more text than the feed, or no article text). Counts
+    only — never an article, a feed, a host or a user; a nulled count (no news.read) reads "Not shown" through N.
+*@
+@inherits JobRunDetailBodyBase
+
+<div class="odc-meta-grid bgj-detail-grid">
+    <OdsMetaTile Label="@Text("Extracted")">@N(Extraction.ExtractionsSucceeded)</OdsMetaTile>
+    <OdsMetaTile Label="@Text("Failed")">@N(Extraction.ExtractionsFailed)</OdsMetaTile>
+    <OdsMetaTile Label="@Text("No copy kept")">@N(Extraction.ExtractionsWithoutCopy)</OdsMetaTile>
+    <JobRunDetailCommon Run="Run" CanReadDetail="CanReadDetail" />
+</div>
+
+@code {
+    private NewsArticleExtractionJobRunDetail Extraction => (NewsArticleExtractionJobRunDetail)Run;
+}

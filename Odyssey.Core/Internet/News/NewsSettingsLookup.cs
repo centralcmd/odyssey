@@ -27,7 +27,8 @@ public sealed record NewsSettings(
     int PodcastAudioMaxEpisodeMb = SystemSettingsDefaults.PodcastAudioMaxEpisodeMb,
     int PodcastAutoDownloadsPerFeedPerDay = SystemSettingsDefaults.PodcastAutoDownloadsPerFeedPerDay,
     int PodcastAutoDownloadMaxUnfetchedPerFeed = SystemSettingsDefaults.PodcastAutoDownloadMaxUnfetchedPerFeed,
-    bool IsDegraded = false)
+    bool IsDegraded = false,
+    int ExtractionMaxPageMegabytes = SystemSettingsDefaults.NewsExtractionMaxPageMegabytes)
 {
     /// <summary>The shipped defaults: what an unseeded store resolves to.</summary>
     public static NewsSettings Defaults { get; } = new(
@@ -52,6 +53,9 @@ public sealed record NewsSettings(
 
     /// <summary>The resolved audio quota in bytes (issue #556 §6.4).</summary>
     public long PodcastAudioQuotaBytes => PodcastAudioStoreMaxGiB * NewsTextQuota.BytesPerGiB;
+
+    /// <summary>The page download cap for full-article extraction (issue #605 §7.5).</summary>
+    public long ExtractionMaxPageBytes => ExtractionMaxPageMegabytes * 1024L * 1024L;
 }
 
 /// <summary>
@@ -103,6 +107,7 @@ public sealed class NewsSettingsLookup(
         SystemSettingsKeys.PodcastAudioMaxEpisodeMb,
         SystemSettingsKeys.PodcastAutoDownloadsPerFeedPerDay,
         SystemSettingsKeys.PodcastAutoDownloadMaxUnfetchedPerFeed,
+        SystemSettingsKeys.NewsExtractionMaxPageMegabytes,
     ];
 
     private static readonly IntSettingSpec DefaultInterval = new(
@@ -160,6 +165,10 @@ public sealed class NewsSettingsLookup(
         SystemSettingsKeys.PodcastAutoDownloadMaxUnfetchedPerFeed, SystemSettingsDefaults.PodcastAutoDownloadMaxUnfetchedPerFeed,
         SystemSettingsBounds.PodcastAutoDownloadMaxUnfetchedPerFeedMin, SystemSettingsBounds.PodcastAutoDownloadMaxUnfetchedPerFeedMax);
 
+    private static readonly IntSettingSpec ExtractionMaxPageMb = new(
+        SystemSettingsKeys.NewsExtractionMaxPageMegabytes, SystemSettingsDefaults.NewsExtractionMaxPageMegabytes,
+        SystemSettingsBounds.NewsExtractionMaxPageMegabytesMin, SystemSettingsBounds.NewsExtractionMaxPageMegabytesMax);
+
     private readonly IntSettingResolver resolver = new(cache, logger, CacheKey);
 
     public async Task<NewsSettings> GetAsync(CancellationToken cancellationToken = default)
@@ -183,11 +192,12 @@ public sealed class NewsSettingsLookup(
         var episodeMb = resolver.Resolve(AudioMaxEpisodeMb, values, readFailed);
         var autoPerDay = resolver.Resolve(AutoDownloadsPerDay, values, readFailed);
         var autoUnfetched = resolver.Resolve(AutoDownloadMaxUnfetched, values, readFailed);
+        var extractionPageMb = resolver.Resolve(ExtractionMaxPageMb, values, readFailed);
 
         var degraded = readFailed || new[]
             {
                 interval, maxFeeds, perArticle, sizeKb, imageStore, textStore, articlesPerDay, imageMbPerDay, opmlEntries,
-                audioStore, episodeMb, autoPerDay, autoUnfetched,
+                audioStore, episodeMb, autoPerDay, autoUnfetched, extractionPageMb,
             }
             .Any(setting => setting.IsDegraded);
 
@@ -208,7 +218,8 @@ public sealed class NewsSettingsLookup(
             Math.Min(episodeMb.Value, PodcastAudioSizeCeiling.Mb(fileStorageOptions.Value.MaxFileSizeBytes)),
             autoPerDay.Value,
             autoUnfetched.Value,
-            degraded);
+            degraded,
+            extractionPageMb.Value);
         if (!degraded)
         {
             cache.Set(CacheKey, settings, IntSettingResolver.CacheTtl);

@@ -70,6 +70,8 @@ public static class WorkerHost
         services.AddPeriodicJob<Odyssey.Core.Internet.News.Jobs.NewsFeedJob>();
         services.AddPeriodicJob<Odyssey.Core.Internet.News.Podcasts.PodcastAudioDownloadJob>();
         services.AddPeriodicJob<Odyssey.Core.Internet.News.Podcasts.PodcastAudioRetentionJob>();
+        // Full-article extraction (issue #605 §3): fetches article pages through NewsEgress, like the feed job.
+        services.AddPeriodicJob<Odyssey.Core.Internet.News.Extraction.NewsArticleExtractionQueueJob>();
         // Recurrence keys (issue #519 §11): keys every pre-#519 series in the background, one locked series at a time.
         services.AddPeriodicJob<Odyssey.Core.Journal.RecurrenceKeyBackfillJob>();
         services.AddSingleton<IPhotoThumbnailRenderer, MagickThumbnailRenderer>();
@@ -85,6 +87,9 @@ public static class WorkerHost
         Odyssey.Core.Recipes.Import.RecipeImportServiceCollectionExtensions.AddRecipeImport(services);
         services.AddPeriodicJob<Odyssey.Core.Recipes.Import.RecipeImportQueueJob>();
         services.AddPeriodicJob<Odyssey.Core.Recipes.Import.RecipeImportRetentionJob>();
+        // AI full-article extraction (issue #605 Phase 2): the extraction queue job above sends an AI row's page text
+        // through its own named client and circuit breaker. Same egress need as file analysis.
+        Odyssey.Core.Internet.News.Extraction.NewsAiExtractionServiceCollectionExtensions.AddNewsAiExtraction(services);
         // The shared run log's upkeep (issue #409 §3.4, §3.6): the stale-run sweep every 5 minutes, the retention
         // prune once an hour. Infrastructure, not a catalogue job: it records no runs of its own.
         services.AddJobRunRecording();

@@ -201,6 +201,9 @@ public sealed class NewsFeedService(
                 AutoDeleteEnabled = request.AutoDeleteEnabled,
                 AutoDeleteAfterDays = request.AutoDeleteAfterDays,
                 AutoDeleteChangedAtUtc = request.AutoDeleteEnabled ? now : null,
+                // Full-article extraction (issue #605 §5.1): null takes the defaults, On request at 500 characters.
+                ExtractionMode = ValidateExtractionMode(request.ExtractionMode) ?? NewsExtractionMode.Manual,
+                ExtractionThresholdChars = request.ExtractionThresholdChars ?? NewsLimits.DefaultExtractionThresholdChars,
             };
             context.NewsFeeds.Add(feed);
             context.NewsFeedFetchStates.Add(new NewsFeedFetchState
@@ -264,6 +267,10 @@ public sealed class NewsFeedService(
             feed.FetchIntervalMinutes = request.FetchIntervalMinutes;
             feed.DownloadImages = request.DownloadImages!.Value;
             feed.IsActive = request.IsActive!.Value;
+
+            // Full-article extraction (issue #605 §5.1): omitted keeps the stored value, so an existing PUT caller is unchanged.
+            feed.ExtractionMode = ValidateExtractionMode(request.ExtractionMode) ?? feed.ExtractionMode;
+            feed.ExtractionThresholdChars = request.ExtractionThresholdChars ?? feed.ExtractionThresholdChars;
             feed.SettingsVersion = Guid.NewGuid();
             var now = Now;
             var kindChanged = feed.Kind != kind;
@@ -496,6 +503,17 @@ public sealed class NewsFeedService(
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>The tolerant converter's <c>Unknown</c> sentinel is never stored (issue #605 §5.1).</summary>
+    private static NewsExtractionMode? ValidateExtractionMode(NewsExtractionMode? mode)
+    {
+        if (mode is not (null or NewsExtractionMode.Off or NewsExtractionMode.Manual or NewsExtractionMode.Auto))
+        {
+            throw NewsErrors.ExtractionModeUnknown();
+        }
+
+        return mode;
+    }
 
     /// <summary>
     /// The feed type and the automation rule (issue #556 §5.1): an unknown type is a <c>400</c>, and either automation

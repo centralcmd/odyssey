@@ -15,6 +15,11 @@
     PodcastLimits. Podcast → Articles is always confirmed with the fresh stored-audio count; Cancel reverts Type to
     Podcast and returns focus to that checked radio.
 
+    Full-text extraction (issue #606 §3.6; design system NewsFeeds.jsx): an article feed adds a required Full-text
+    extraction radio group (Off · On request · Automatic, each described; new feeds default to On request) and, only
+    while Automatic, the threshold in characters, its range from NewsLimits. A hidden threshold is never validated: its
+    kept value is sent, replaced by the feed's stored value (or the default) when it is out of range.
+
     There is no Active / archive switch: Pause, Resume, Archive and Unarchive live in the card's ⋯ menu only, and the
     dialog sends the feed's current isActive back unchanged. Tags are part of the feed's own form on create and edit
     alike — there is no separate Tags dialog; on edit they travel in the same PUT as the settings.
@@ -108,6 +113,22 @@
     else
     {
         <OdsSwitch Label="Download images" Checked="_downloadImages" CheckedChanged="v => { _downloadImages = v; }" />
+    }
+    @* Full-text extraction (issue #606 §3.6): article feeds only. A podcast keeps its stored mode, sent unchanged. *@
+    @if (!IsPodcast)
+    {
+        <div class="nw-extract-fields">
+            <OdsRadioGroup Id="@ExtractionModeId" Label="Full-text extraction" Required="true" Value="@_extractionMode.ToString()"
+                           ValueChanged="OnExtractionModeChanged" Options="ExtractionModeOptions" Error="@_extractionModeError" />
+            @* The threshold is rendered, validated and in the tab order only for Automatic; its last value is kept. It
+               steps by its own minimum (the design's step of 50), named rather than restated. *@
+            @if (_extractionMode == NewsExtractionMode.Auto)
+            {
+                <OdsNumberField Id="@ThresholdId" Label="Extract when the feed text is shorter than" Unit="characters" Required="true" Step="NewsLimits.MinExtractionThresholdChars"
+                                Min="NewsLimits.MinExtractionThresholdChars" Max="NewsLimits.MaxExtractionThresholdChars"
+                                Value="_threshold" ValueChanged="OnThresholdChanged" Help="@NewsFeedForm.ThresholdHelp" Error="@_thresholdError" />
+            }
+        </div>
     }
     <OdsTagMultiSelect Label="Tags" Value="_tagIds" ValueChanged="OnTagsChanged" Options="TagOptions"
                        Noun="news tag" NounPlural="news tags" Error="@_tagsError"

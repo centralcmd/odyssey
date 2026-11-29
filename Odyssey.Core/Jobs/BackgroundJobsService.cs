@@ -565,6 +565,13 @@ public sealed class BackgroundJobsService(
                 ImportFilesReleased = purge.ImportFilesReleased,
             },
             RecipeImportRetentionJobRun => new RecipeImportRetentionJobRunDetail(),
+            NewsArticleExtractionJobRun extractions when canRead => new NewsArticleExtractionJobRunDetail
+            {
+                ExtractionsSucceeded = extractions.ExtractionsSucceeded,
+                ExtractionsFailed = extractions.ExtractionsFailed,
+                ExtractionsWithoutCopy = extractions.ExtractionsWithoutCopy,
+            },
+            NewsArticleExtractionJobRun => new NewsArticleExtractionJobRunDetail(),
             RecurrenceKeyBackfillJobRun keys when canRead => new RecurrenceKeyBackfillJobRunDetail
             {
                 SeriesKeyed = keys.SeriesKeyed,

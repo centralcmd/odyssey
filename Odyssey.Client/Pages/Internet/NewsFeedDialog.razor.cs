@@ -23,6 +23,8 @@ public partial class NewsFeedDialog
     public const string AutoDownloadHelpId = "nf-form-autodownload-help";
     public const string AutoDeleteHelpId = "nf-form-autodelete-help";
     public const string ImagesHelpId = "nf-form-images-help";
+    public const string ExtractionModeId = "nf-form-extraction-mode";
+    public const string ThresholdId = "nf-form-extraction-threshold";
 
     [Inject] private INewsApiClient News { get; set; } = default!;
 
@@ -75,6 +77,14 @@ public partial class NewsFeedDialog
         new(nameof(NewsFeedKind.Podcast), "Podcast") { Description = "Episodes with downloadable audio" },
     ];
 
+    /// <summary>Full-text extraction's three modes, each described (issue #606 §3.6).</summary>
+    internal static readonly IReadOnlyList<OdsRadioOption> ExtractionModeOptions =
+    [
+        new(nameof(NewsExtractionMode.Off), "Off") { Description = "Never fetch the full article." },
+        new(nameof(NewsExtractionMode.Manual), "On request") { Description = "Show an Extract full text button on each article." },
+        new(nameof(NewsExtractionMode.Auto), "Automatic") { Description = "Fetch the full article when the feed text is short. Some feeds are short on purpose." },
+    ];
+
     private enum Conflict { None, Changed, ReloadFailed, Deleted, Reloaded }
 
     private bool IsEdit => Feed is not null;
@@ -94,6 +104,13 @@ public partial class NewsFeedDialog
     private string? _kindError;
     private string? _daysError;
     private string? _automationError;
+    private NewsExtractionMode _extractionMode = NewsExtractionMode.Manual;
+
+    /// <summary>The stored mode is one this client does not know: untouched, the save sends null so the server keeps it.</summary>
+    private bool _extractionModeUnknown;
+    private decimal? _threshold = NewsLimits.DefaultExtractionThresholdChars;
+    private string? _extractionModeError;
+    private string? _thresholdError;
     private Guid _switchBackKey;
     private bool _switchBackOpen;
     private bool _switchBackSaved;
@@ -136,6 +153,35 @@ public partial class NewsFeedDialog
         _kindError = null;
         _automationError = null;
     }
+
+    private void OnExtractionModeChanged(string value)
+    {
+        _extractionMode = Enum.TryParse<NewsExtractionMode>(value, out var mode) && mode is not NewsExtractionMode.Unknown
+            ? mode
+            : NewsExtractionMode.Manual;
+        _extractionModeError = null;
+        _extractionModeUnknown = false;
+        if (_extractionMode != NewsExtractionMode.Auto)
+        {
+            // Hidden: the kept value is not validated and never blocks a save.
+            _thresholdError = null;
+        }
+    }
+
+    private void OnThresholdChanged(decimal? value)
+    {
+        _threshold = value;
+        _thresholdError = null;
+    }
+
+    /// <summary>
+    /// The kept threshold to send: a valid draft, else the feed's stored value, else the default — a hidden field that
+    /// went out of range is replaced by the server's current value so it can never block a save (§3.6).
+    /// </summary>
+    internal int ThresholdToSend(ExistingNewsFeed? current) =>
+        NewsFeedForm.ValidateThreshold(_threshold) is null && _threshold is { } chars ? (int)chars
+        : current is not null && NewsFeedForm.ValidateThreshold(current.ExtractionThresholdChars) is null ? current.ExtractionThresholdChars
+        : NewsLimits.DefaultExtractionThresholdChars;
 
     private void OnAutoDeleteChanged(bool value)
     {
@@ -279,6 +325,11 @@ public partial class NewsFeedDialog
         _autoDelete = feed?.Podcast?.AutoDeleteEnabled ?? false;
         _autoDays = feed?.Podcast?.AutoDeleteAfterDays ?? PodcastLimits.DefaultAutoDeleteDays;
         _daysTouched = false;
+        _extractionMode = feed?.ExtractionMode is NewsExtractionMode.Off or NewsExtractionMode.Manual or NewsExtractionMode.Auto
+            ? feed.ExtractionMode
+            : NewsExtractionMode.Manual;
+        _extractionModeUnknown = feed is not null && feed.ExtractionMode is not (NewsExtractionMode.Off or NewsExtractionMode.Manual or NewsExtractionMode.Auto);
+        _threshold = feed is null ? NewsLimits.DefaultExtractionThresholdChars : feed.ExtractionThresholdChars;
     }
 
     private void OnUrlChanged(string? value) { _url = value; _urlError = null; _duplicateOf = null; }
@@ -304,6 +355,7 @@ public partial class NewsFeedDialog
             ? $"Choose at most {NewsLimits.MaxTagIdsPerRequest} tags."
             : null;
         _daysError = IsPodcast && _autoDelete ? ValidateDays(_autoDays) : null;
+        _thresholdError = !IsPodcast && _extractionMode == NewsExtractionMode.Auto ? NewsFeedForm.ValidateThreshold(_threshold) : null;
         if (FirstInvalidField() is { } invalid)
         {
             StateHasChanged();
@@ -391,6 +443,10 @@ public partial class NewsFeedDialog
                 AutoDownload = IsPodcast && _autoDownload,
                 AutoDeleteEnabled = IsPodcast && _autoDelete,
                 AutoDeleteAfterDays = DaysToSend(current),
+                // A podcast omits both: null keeps the stored mode and threshold (issue #606 §5, FE#20). So does a stored
+                // mode this client does not know, until the user picks one.
+                ExtractionMode = IsPodcast || _extractionModeUnknown ? null : _extractionMode,
+                ExtractionThresholdChars = IsPodcast ? null : ThresholdToSend(current),
             });
         }
         else
@@ -406,6 +462,8 @@ public partial class NewsFeedDialog
                 AutoDownload = IsPodcast && _autoDownload,
                 AutoDeleteEnabled = IsPodcast && _autoDelete,
                 AutoDeleteAfterDays = DaysToSend(null),
+                ExtractionMode = IsPodcast ? null : _extractionMode,
+                ExtractionThresholdChars = IsPodcast ? null : ThresholdToSend(null),
             });
         }
 
@@ -435,6 +493,8 @@ public partial class NewsFeedDialog
         : _kindError is not null ? KindId
         : _daysError is not null ? DaysId
         : _intervalError is not null ? IntervalId
+        : _extractionModeError is not null ? ExtractionModeId
+        : _thresholdError is not null ? ThresholdId
         : null;
 
     private async Task ShowFailureAsync(ApiResult<ExistingNewsFeed> result)
@@ -491,6 +551,16 @@ public partial class NewsFeedDialog
         else if (problem?.ErrorFor("kind") is { } kindError)
         {
             _kindError = kindError;
+        }
+        else if (problem?.ErrorFor("extractionMode") is { } modeError && !IsPodcast)
+        {
+            _extractionModeError = modeError;
+        }
+        else if (problem?.ErrorFor("extractionThresholdChars") is { } thresholdError && !IsPodcast)
+        {
+            // The server's 400 on the field maps onto it (§8); Automatic shows it, so the reader can fix it.
+            _extractionMode = NewsExtractionMode.Auto;
+            _thresholdError = thresholdError;
         }
         else if (problem?.ErrorFor("autoDeleteAfterDays") is { } daysError)
         {
@@ -610,6 +680,18 @@ public partial class NewsFeedDialog
             _autoDays = b?.AutoDeleteAfterDays ?? PodcastLimits.DefaultAutoDeleteDays;
             _daysError = null;
             updated.Add("Podcast settings");
+        }
+
+        if (before.ExtractionMode != server.ExtractionMode || before.ExtractionThresholdChars != server.ExtractionThresholdChars)
+        {
+            _extractionMode = server.ExtractionMode is NewsExtractionMode.Off or NewsExtractionMode.Manual or NewsExtractionMode.Auto
+                ? server.ExtractionMode
+                : NewsExtractionMode.Manual;
+            _extractionModeUnknown = server.ExtractionMode is not (NewsExtractionMode.Off or NewsExtractionMode.Manual or NewsExtractionMode.Auto);
+            _threshold = server.ExtractionThresholdChars;
+            _extractionModeError = null;
+            _thresholdError = null;
+            updated.Add("Full-text extraction");
         }
 
         if (!before.TagIds.Order().SequenceEqual(server.TagIds.Order()))

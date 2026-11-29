@@ -590,6 +590,42 @@ internal static partial class SystemSettingsRegistry
             Write = (dto, v) => dto.PodcastAutoDownloadMaxUnfetchedPerFeed = v,
             CacheKeyToEvict = Odyssey.Core.Internet.News.NewsSettingsLookup.CacheKey,
         },
+        // Full-article extraction (issue #605 §8): the page download cap, read by the worker through the news lookup.
+        new IntSetting
+        {
+            Key = SystemSettingsKeys.NewsExtractionMaxPageMegabytes,
+            Min = SystemSettingsBounds.NewsExtractionMaxPageMegabytesMin,
+            Max = SystemSettingsBounds.NewsExtractionMaxPageMegabytesMax,
+            FieldName = nameof(SystemSettingsUpdate.NewsExtractionMaxPageMegabytes),
+            RequiredClaim = PermissionClaims.SystemSettingsUpdate,
+            DefaultValue = Int(SystemSettingsDefaults.NewsExtractionMaxPageMegabytes),
+            Read = r => r.NewsExtractionMaxPageMegabytes,
+            Write = (dto, v) => dto.NewsExtractionMaxPageMegabytes = v,
+            CacheKeyToEvict = Odyssey.Core.Internet.News.NewsSettingsLookup.CacheKey,
+        },
+        // AI full-article extraction (issue #605 Phase 2). The switch is an integration switch (settings.md) with the
+        // security claim: it authorises sending article pages to a third party. Both are read LIVE and uncached by the
+        // extraction service and the worker, so neither has a cache key.
+        new BoolSetting
+        {
+            Key = SystemSettingsKeys.NewsAiExtractionEnabled,
+            FieldName = nameof(SystemSettingsUpdate.NewsAiExtractionEnabled),
+            RequiredClaim = PermissionClaims.SystemSettingsSecurityUpdate,
+            DefaultValue = Bool(SystemSettingsDefaults.NewsAiExtractionEnabled),
+            Read = r => r.NewsAiExtractionEnabled,
+            Write = (dto, v) => dto.NewsAiExtractionEnabled = v,
+        },
+        new IntSetting
+        {
+            Key = SystemSettingsKeys.NewsAiExtractionMaxPerDay,
+            Min = SystemSettingsBounds.NewsAiExtractionMaxPerDayMin,
+            Max = SystemSettingsBounds.NewsAiExtractionMaxPerDayMax,
+            FieldName = nameof(SystemSettingsUpdate.NewsAiExtractionMaxPerDay),
+            RequiredClaim = PermissionClaims.SystemSettingsUpdate,
+            DefaultValue = Int(SystemSettingsDefaults.NewsAiExtractionMaxPerDay),
+            Read = r => r.NewsAiExtractionMaxPerDay,
+            Write = (dto, v) => dto.NewsAiExtractionMaxPerDay = v,
+        },
     ];
 
     private static SystemSettingDescriptor[] FileObjectStorage() =>
