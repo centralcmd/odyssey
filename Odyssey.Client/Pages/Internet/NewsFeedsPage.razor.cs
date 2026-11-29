@@ -1065,7 +1065,7 @@ public partial class NewsFeedsPage
     /// "Review them under Podcasts" (issue #614 §3): the router is already leaving for /podcasts, which reads the same
     /// catalogue cache, so the cache is still invalidated — but the list reload and "Feed list updated." are skipped.
     /// </summary>
-    private void OnImportClosedForNavigation(bool sent)
+    internal void OnImportClosedForNavigation(bool sent)
     {
         _importOpen = false;
         if (sent)

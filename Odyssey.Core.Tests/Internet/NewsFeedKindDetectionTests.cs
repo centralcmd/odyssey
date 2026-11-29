@@ -151,6 +151,65 @@ public sealed class NewsFeedKindDetectionTests : IAsyncLifetime
         Assert.Equal((NewsFeedKind.Article, source, before), (feed.Kind, feed.KindSource, feed.SettingsVersion));
     }
 
+    /// <summary>Serves <paramref name="body"/>, running <paramref name="meanwhile"/> first — a change made after the claim.</summary>
+    private void FeedWithChange(string body, Func<OdysseyContext, Task> meanwhile) =>
+        news.Server.Map(FeedUrl, _ =>
+        {
+            news.WithContextAsync(meanwhile).GetAwaiter().GetResult();
+            var response = new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new System.Net.Http.ByteArrayContent(Encoding.UTF8.GetBytes(body)) };
+            response.Content.Headers.TryAddWithoutValidation("Content-Type", "application/rss+xml");
+            return response;
+        });
+
+    [Fact]
+    public async Task AC10_When_a_user_decides_during_the_fetch_nothing_is_stored_no_failure_counts_and_the_next_fetch_ingests()
+    {
+        var id = await FeedAsync(NewsFeedKindSource.Pending);
+        FeedWithChange(Rss(true, true, true), async c =>
+        {
+            var feed = await c.NewsFeeds.SingleAsync(f => f.NewsFeedId == id);
+            if (feed.KindSource == NewsFeedKindSource.Pending)
+            {
+                // The user's PUT lands after the claim, before the decision: they chose Articles explicitly.
+                feed.KindSource = NewsFeedKindSource.User;
+                await c.SaveChangesAsync();
+            }
+        });
+
+        await TickAsync();
+
+        var after = await FeedRowAsync(id);
+        Assert.Equal((NewsFeedKind.Article, NewsFeedKindSource.User), (after.Kind, after.KindSource));
+        Assert.Empty(await news.ArticlesAsync(id));
+        var state = await news.StateAsync(id);
+        Assert.Equal(0, state.ConsecutiveFailures);
+        Assert.True(state.NextFetchAtUtc > news.Clock.GetUtcNow().UtcDateTime);
+
+        await NextFetchAsync(id);
+
+        var articles = await news.ArticlesAsync(id);
+        Assert.Equal(3, articles.Count);
+        Assert.All(articles, a => Assert.Equal(NewsFeedKind.Article, a.FeedKind));
+    }
+
+    [Fact]
+    public async Task AC12_A_lease_lost_before_the_decision_writes_nothing_and_the_feed_stays_pending()
+    {
+        var id = await FeedAsync(NewsFeedKindSource.Pending);
+        FeedWithChange(Rss(true, true, true), async c =>
+        {
+            // Another worker took the lease: the fence this fetch holds no longer matches.
+            var state = await c.NewsFeedFetchStates.SingleAsync(s => s.NewsFeedId == id);
+            state.FetchFence = Guid.NewGuid();
+            await c.SaveChangesAsync();
+        });
+
+        await TickAsync();
+
+        Assert.Equal(NewsFeedKindSource.Pending, (await FeedRowAsync(id)).KindSource);
+        Assert.Empty(await news.ArticlesAsync(id));
+    }
+
     [Fact]
     public async Task The_decision_writes_nothing_once_a_user_decided_first()
     {

@@ -503,12 +503,14 @@ public class NewsFeedDialogTests
         var feed = NewsFeedsPageTests.Feed("Pending", f => f.KindSource = NewsFeedKindSource.Pending);
         await using var context = new NewsPageTestContext();
         context.News.Setup(n => n.UpdateFeedAsync(feed.Id, It.IsAny<UpdateNewsFeed>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Fail<ExistingNewsFeed>(HttpStatusCode.UnprocessableEntity, NewsErrorCodes.FeedAutomationNotPodcast));
+            .ReturnsAsync(Fail<ExistingNewsFeed>(HttpStatusCode.UnprocessableEntity, NewsErrorCodes.FeedAutomationNotPodcast,
+                errors: new Dictionary<string, string[]> { ["autoDeleteEnabled"] = ["Automation is for podcasts only."] }));
         var (cut, _) = Render(context, feed);
 
         Assert.False(await Submit(cut));
 
-        cut.WaitForAssertion(() => Assert.False(string.IsNullOrEmpty(cut.FindComponent<OdsRadioGroup>().Instance.Error)));
+        cut.WaitForAssertion(() => Assert.Equal("Automation is for podcasts only.", cut.FindComponent<OdsRadioGroup>().Instance.Error));
+        Assert.Empty(cut.FindAll(".mud-snackbar"));
         Assert.Contains(context.Ctx.JSInterop.Invocations, i => i.Identifier == "odsFocusRadioGroup" && Equals(i.Arguments[0], NewsFeedDialog.KindId));
     }
 
@@ -521,4 +523,41 @@ public class NewsFeedDialogTests
     [InlineData(NewsFeedKind.Article, NewsFeedKindSource.Unknown, "Articles")]
     public void The_type_tile_names_the_kind_and_where_it_came_from(NewsFeedKind kind, NewsFeedKindSource source, string text) =>
         Assert.Equal(text, NewsFeedCard.TypeText(kind, source));
+
+    [Fact] // AC 4
+    public async Task Picking_podcast_on_an_undecided_feed_sends_podcast()
+    {
+        var feed = NewsFeedsPageTests.Feed("Pending", f => f.KindSource = NewsFeedKindSource.Pending);
+        await using var context = new NewsPageTestContext();
+        UpdateNewsFeed? sent = null;
+        context.News.Setup(n => n.UpdateFeedAsync(feed.Id, It.IsAny<UpdateNewsFeed>(), It.IsAny<CancellationToken>()))
+            .Callback((Guid _, UpdateNewsFeed u, CancellationToken _) => sent = u)
+            .ReturnsAsync(Ok(feed));
+        var (cut, _) = Render(context, feed);
+
+        cut.Find($"#{NewsFeedDialog.KindId} input[value='Podcast']").Change(true);
+        Assert.True(await Submit(cut));
+
+        Assert.Equal(NewsFeedKindChoice.Podcast, sent!.Kind);
+    }
+
+    [Fact] // AC 8
+    public async Task The_servers_type_wins_on_reload_even_when_the_reader_changed_it()
+    {
+        var feed = NewsFeedsPageTests.Feed("Pending", f => f.KindSource = NewsFeedKindSource.Pending);
+        var server = feed with { Version = Guid.NewGuid(), Kind = NewsFeedKind.Article, KindSource = NewsFeedKindSource.Import };
+        await using var context = new NewsPageTestContext();
+        context.News.Setup(n => n.UpdateFeedAsync(feed.Id, It.IsAny<UpdateNewsFeed>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Fail<ExistingNewsFeed>(HttpStatusCode.Conflict, NewsErrorCodes.FeedChanged));
+        context.News.Setup(n => n.GetFeedAsync(feed.Id, It.IsAny<CancellationToken>())).ReturnsAsync(Ok(server));
+        var (cut, _) = Render(context, feed);
+
+        cut.Find($"#{NewsFeedDialog.KindId} input[value='Podcast']").Change(true);
+        Assert.False(await Submit(cut));
+        cut.WaitForAssertion(() => Assert.Contains(context.Ctx.JSInterop.Invocations, i => i.Identifier == "odsFocusById" && Equals(i.Arguments[0], NewsFeedDialog.ConflictId)));
+        cut.Find($"#{NewsFeedDialog.ReloadId}").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("Reloaded. Updated from the server: Type (now Articles, from import).", cut.Markup, StringComparison.Ordinal));
+        Assert.Equal("Article", CheckedType(cut));
+    }
 }

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Odyssey.Client.Components;
+using Odyssey.Client.Services;
 using Odyssey.Client.Pages.Internet;
 using Odyssey.Client.Pages.JobRuns;
 using Odyssey.Dtos;
@@ -306,5 +307,40 @@ public class PodcastFeedSurfaceTests
         Assert.Contains($"{NewsStatusPanel.GiB(GiB)} GiB awaiting removal", cut.Markup, StringComparison.Ordinal);
         Assert.Contains("Largest podcasts by audio", cut.Markup, StringComparison.Ordinal);
         Assert.Contains("Artwork", cut.Markup, StringComparison.Ordinal);
+    }
+
+    /// <summary>Counts <see cref="INewsCatalogueCache.Invalidate"/> over the real cache.</summary>
+    private sealed class CountingCatalogue(NewsCatalogueCache inner) : INewsCatalogueCache
+    {
+        public int Invalidations { get; private set; }
+
+        public Task<Odyssey.ApiClient.ApiResult<List<NewsFeedCatalogueEntry>>> GetCatalogueAsync(CancellationToken ct = default) => inner.GetCatalogueAsync(ct);
+
+        public Task<Odyssey.ApiClient.ApiResult<List<ExistingNewsTag>>> GetTagsAsync(CancellationToken ct = default) => inner.GetTagsAsync(ct);
+
+        public void Invalidate()
+        {
+            Invalidations++;
+            inner.Invalidate();
+        }
+
+        public void InvalidateTags() => inner.InvalidateTags();
+    }
+
+    [Fact] // issue #614 AC 12
+    public async Task Leaving_the_import_for_podcasts_invalidates_the_catalogue_but_skips_the_reload_and_announcement()
+    {
+        await using var context = FeedsContext([NewsFeedsPageTests.Feed("Harbour Gazette")]);
+        CountingCatalogue? counting = null;
+        context.Ctx.Services.AddScoped<INewsCatalogueCache>(sp => counting = new CountingCatalogue(ActivatorUtilities.CreateInstance<NewsCatalogueCache>(sp)));
+        var cut = context.Render<NewsFeedsPage>();
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".odc-record")));
+        context.News.Invocations.Clear();
+
+        await cut.InvokeAsync(() => cut.FindComponent<NewsFeedsPage>().Instance.OnImportClosedForNavigation(sent: true));
+
+        Assert.Equal(1, counting!.Invalidations);
+        Assert.DoesNotContain(context.News.Invocations, i => i.Method.Name == nameof(Odyssey.ApiClient.Resources.INewsApiClient.ListFeedsAsync));
+        Assert.DoesNotContain("Feed list updated.", cut.Markup, StringComparison.Ordinal);
     }
 }

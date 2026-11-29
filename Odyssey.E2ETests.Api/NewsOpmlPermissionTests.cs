@@ -79,4 +79,26 @@ public class NewsOpmlPermissionTests(ApiStackFixture fixture)
             Assert.Contains(PermissionClaims.NewsFeedsCreate, ClaimsForRole(role));
         }
     }
+
+    /// <summary>
+    /// Issue #614 AC 14: <c>kind: "Automatic"</c> is gated like any create — User and Guest get <c>403</c>. The body has no
+    /// URL, so an authorized caller is answered <c>400</c> before anything is created on the shared stack.
+    /// </summary>
+    [SkippableFact]
+    public async Task An_automatic_create_is_refused_without_the_create_claim()
+    {
+        Skip.IfNot(fixture.Available, fixture.SkipReason);
+
+        foreach (var user in DemoUsers.All)
+        {
+            var client = await fixture.CreateAuthenticatedClientAsync(user.Email, user.Password);
+            var canCreate = ClaimsForRole(user.Role).Contains(PermissionClaims.NewsFeedsCreate);
+
+            var response = await fixture.PostContentWithAntiforgeryAsync(client, "/api/news-feeds",
+                new StringContent("{\"kind\":\"Automatic\"}", Encoding.UTF8, "application/json"));
+
+            Assert.True(response.StatusCode == (canCreate ? HttpStatusCode.BadRequest : HttpStatusCode.Forbidden),
+                $"{user.Role} POST /api/news-feeds with Automatic: got {(int)response.StatusCode}.");
+        }
+    }
 }

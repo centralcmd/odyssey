@@ -1051,9 +1051,9 @@ public class ImportNewsFeedsDialogTests
         var h = await ImportedAsync(new NewsOpmlImportResult { Feeds = 12, Created = 12, PodcastsImported = 12, AutomationEnabled = 12, Items = items });
         await using var _ = h;
 
-        var alert = h.Cut.Find(".nw-opml-auto").Closest(".ods-alert, .odc-alert, [class*=alert]")!;
-        Assert.Null(alert.GetAttribute("role"));
-        Assert.Contains("12 podcasts came in with automatic download or removal turned on.", alert.TextContent, StringComparison.Ordinal);
+        var alert = h.Cut.FindComponents<OdsAlert>().Single(a => a.Find(".nw-opml-auto") is not null);
+        Assert.Equal(OdsAlertLive.None, alert.Instance.Live);
+        Assert.Contains("12 podcasts came in with automatic download or removal turned on.", h.Cut.Find(".nw-opml-auto").TextContent, StringComparison.Ordinal);
         var entries = h.Cut.FindAll(".nw-opml-auto-list > li");
         Assert.Equal(11, entries.Count);
         Assert.All(entries.Take(10), e => Assert.NotNull(e.QuerySelector("bdi")));
@@ -1066,5 +1066,7 @@ public class ImportNewsFeedsDialogTests
         h.Cut.WaitForAssertion(() => Assert.Equal([true], h.ClosedForNavigation));
         Assert.Empty(h.Closed);
         Assert.Contains(false, h.OpenChanges);
+        // The close returns no focus to the ⋯ trigger: the route change places it on /podcasts' h1.
+        Assert.False(h.Cut.FindComponent<OdsModal>().Instance.RestoreFocusOnClose);
     }
 }

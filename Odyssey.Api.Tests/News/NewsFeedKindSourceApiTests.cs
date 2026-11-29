@@ -195,4 +195,26 @@ public class NewsFeedKindSourceApiTests(NewsFeedKindSourceApiTests.Host host) : 
     }
 
     public sealed class Host() : OdysseyApiFactory([]);
+
+    [Fact]
+    public async Task A_put_with_an_unknown_kind_name_is_400_keyed_kind()
+    {
+        using var client = Factory.ForCaller(AllNewsClaims).CreateClient();
+        var feed = await CreateAsync(client, NewsFeedKindChoice.Article);
+
+        var response = await client.PutAsync($"{Feeds}/{feed.Id}", JsonBody(new
+        {
+            version = feed.Version,
+            url = feed.Management!.Url,
+            downloadImages = true,
+            isActive = true,
+            kind = "Video",
+            autoDownload = false,
+            autoDeleteEnabled = false,
+            autoDeleteAfterDays = 30,
+        }));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.True((await response.ProblemAsync()).HasError("kind"));
+    }
 }

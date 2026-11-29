@@ -869,4 +869,48 @@ public sealed class NewsOpmlServiceTests : IDisposable
         Assert.Equal((NewsFeedKind.Podcast, NewsFeedKindSource.Import, true, true, 21), (show.Kind, show.KindSource, show.AutoDownload, show.AutoDeleteEnabled, show.AutoDeleteAfterDays));
         Assert.Equal(NewsFeedKindSource.Pending, (await StoredAsync("https://new.example/rss", other)).KindSource);
     }
+
+    [Fact]
+    public async Task AC5_An_odyssey_kind_in_a_file_that_does_not_declare_the_namespace_on_its_root_is_ignored()
+    {
+        await ImportAsync(Opml(Feed("https://loose.example/rss", "Loose", extra: "xmlns:odyssey=\"urn:odyssey:opml:1\" odyssey:kind=\"podcast\" odyssey:autoDownload=\"true\"")));
+
+        var feed = await StoredAsync("https://loose.example/rss");
+        Assert.Equal((NewsFeedKind.Article, NewsFeedKindSource.Pending, false), (feed.Kind, feed.KindSource, feed.AutoDownload));
+    }
+
+    [Theory]
+    [InlineData(PodcastLimits.MinAutoDeleteDays)]
+    [InlineData(PodcastLimits.MaxAutoDeleteDays)]
+    public async Task AC5_The_auto_delete_days_bounds_are_accepted(int days)
+    {
+        await ImportAsync(OdysseyOpml(Feed("https://bounds.example/rss", "Bounds", extra: $"odyssey:kind=\"podcast\" odyssey:autoDeleteAfterDays=\"{days}\"")));
+
+        var feed = await StoredAsync("https://bounds.example/rss");
+        Assert.Equal((true, days), (feed.AutoDeleteEnabled, feed.AutoDeleteAfterDays));
+    }
+
+    [Fact]
+    public async Task The_type_counts_leave_out_feeds_cut_to_the_feed_limit()
+    {
+        settings.Settings = settings.Settings with { MaxFeeds = 1 };
+
+        var result = await ImportAsync(OdysseyOpml(
+            Feed("https://first.example/rss", "First", extra: "odyssey:kind=\"podcast\" odyssey:autoDownload=\"true\""),
+            Feed("https://second.example/rss", "Second", extra: "odyssey:kind=\"podcast\" odyssey:autoDownload=\"true\"")));
+
+        Assert.Equal((1, 1), (result.Created, result.FeedLimit));
+        Assert.Equal((1, 1), (result.PodcastsImported, result.AutomationEnabled));
+    }
+
+    [Fact]
+    public async Task Merged_outlines_take_the_type_from_the_first()
+    {
+        await ImportAsync(OdysseyOpml(
+            Feed("https://twice.example/rss", "Twice", extra: "odyssey:kind=\"article\""),
+            Feed("https://twice.example/rss", "Twice again", extra: "odyssey:kind=\"podcast\" odyssey:autoDownload=\"true\"")));
+
+        var feed = await StoredAsync("https://twice.example/rss");
+        Assert.Equal((NewsFeedKind.Article, false), (feed.Kind, feed.AutoDownload));
+    }
 }
