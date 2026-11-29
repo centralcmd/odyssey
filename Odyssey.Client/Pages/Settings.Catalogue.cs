@@ -1001,6 +1001,16 @@ public partial class Settings
                 Load: (p, dto) => p.SetIntLoaded("newsFeedMaxImageMbPerDay", dto.NewsFeedMaxImageMbPerDay),
                 Write: (p, req) => req.NewsFeedMaxImageMbPerDay = p.IntRequest("newsFeedMaxImageMbPerDay"),
                 Unit: "MB"),
+            // Full-article extraction (issue #605 §8, #606 §3.1): the page download cap, a count cap like the per-feed ones.
+            new("newsExtractionMaxPageMegabytes", "article", "Full-article page size limit",
+                "Largest article page the worker downloads to extract the full text. A larger page is not extracted "
+                + "and the article keeps its feed text.",
+                SettingClaim.Count, SettingControl.Number,
+                Min: SystemSettingsBounds.NewsExtractionMaxPageMegabytesMin, Max: SystemSettingsBounds.NewsExtractionMaxPageMegabytesMax,
+                Field: nameof(SystemSettingsUpdate.NewsExtractionMaxPageMegabytes),
+                Load: (p, dto) => p.SetIntLoaded("newsExtractionMaxPageMegabytes", dto.NewsExtractionMaxPageMegabytes),
+                Write: (p, req) => req.NewsExtractionMaxPageMegabytes = p.IntRequest("newsExtractionMaxPageMegabytes"),
+                Unit: "MB"),
             new(NewsAllowListKey, "lan", "Private hosts allowed",
                 "Hosts on your own network the worker may fetch feeds from, separated by commas — for example "
                 + "nas.lan or 192.168.1.20:8080. Empty allows public hosts only.",

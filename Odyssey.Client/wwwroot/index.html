@@ -530,6 +530,34 @@
                 if (list && list.getBoundingClientRect().top < 0) list.scrollIntoView({ block: 'start' });
             });
         };
+        window.odsNewsReadingInProgress = function (readingId) {
+            // Full-article extraction (issue #606 §3.2, A11y#7): the reader is in the text — focus is inside the
+            // reading text, or the page has scrolled past its first paragraph — so a finished run must not switch.
+            const panel = document.getElementById(readingId);
+            const body = panel && panel.querySelector('.nw-body');
+            if (!body) return false;
+            const active = document.activeElement;
+            if (active && body.contains(active)) return true;
+            const first = body.querySelector('p');
+            return !!first && first.getBoundingClientRect().bottom < 0;
+        };
+        window.odsNewsRevealReading = function (readingId) {
+            // After a view switch, bring the top of the reading panel into view — only when it is above the viewport.
+            requestAnimationFrame(function () {
+                const panel = document.getElementById(readingId);
+                if (panel && panel.getBoundingClientRect().top < 0) panel.scrollIntoView({ block: 'start' });
+            });
+        };
+        window.odsNewsFocusCheckedVersion = function (readingId) {
+            // The Ready line's Show button is gone: focus the copy switch's checked option (#606 R2-2).
+            requestAnimationFrame(function () {
+                requestAnimationFrame(function () {
+                    const panel = document.getElementById(readingId);
+                    const el = panel && panel.querySelector('.odc-seg [aria-checked="true"]');
+                    if (el) el.focus();
+                });
+            });
+        };
         window.odsFocusDialogCancel = function () {
             // OdsModal InitialFocus="Cancel": a destructive confirmation opens on its safe choice — the
             // element marked data-dialog-cancel, else the footer's first button (Cancel sits left of

@@ -27,11 +27,11 @@ public sealed record JobChip(string Label, OdsChipTone Tone, string Icon);
 /// </summary>
 public static class BackgroundJobPresentation
 {
-    /// <summary>Every catalogued job (ten today), in catalogue (ordinal) order — the tiles', the Run items' and the Job filter's order.</summary>
+    /// <summary>Every catalogued job, in catalogue (ordinal) order — the tiles', the Run items' and the Job filter's order.</summary>
     public static readonly IReadOnlyList<JobType> Jobs =
         [JobType.ExchangeRateSync, JobType.Weather, JobType.FileStorageMaintenance, JobType.PhotoThumbnails, JobType.FileAnalysis,
             JobType.InstrumentPriceSync, JobType.NewsFeedFetch, JobType.RecurrenceKeyBackfill, JobType.PodcastAudioDownload,
-            JobType.PodcastAudioRetention, JobType.RecipeImport, JobType.RecipeImportRetention];
+            JobType.PodcastAudioRetention, JobType.RecipeImport, JobType.RecipeImportRetention, JobType.NewsArticleExtraction];
 
     public static readonly IReadOnlyDictionary<JobType, JobVisual> JobVisuals = new Dictionary<JobType, JobVisual>
     {
@@ -55,6 +55,9 @@ public static class BackgroundJobPresentation
         // refuses a manual run. Retention may run on demand.
         [JobType.RecipeImport] = new("Recipe import", "recipe import", "auto_awesome", "recipe import", null, null),
         [JobType.RecipeImportRetention] = new("Recipe import clean-up", "recipe import clean-up", "auto_delete", "recipe import", "Run recipe import clean-up", MudBlazor.Icons.Material.Filled.AutoDelete),
+        // News full-article extraction (issue #605 §3, #606). The queue has no Run item: it only extracts what a reader
+        // or an Automatic feed asked for, and the server refuses a manual run.
+        [JobType.NewsArticleExtraction] = new("Article extraction", "article extraction", "article", "news article", null, null),
     };
 
     public static readonly JobVisual OtherJob = new("Other job", "other job", "work_outline", null, null, null);
