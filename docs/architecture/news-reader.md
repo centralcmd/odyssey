@@ -78,3 +78,23 @@ text, never a replacement** (issue #605; operator notes in `docs/deployment.md` 
 - **A copy is never shorter than the feed.** Under 200 characters is `NoContent`, at or below the feed body is
   `ShorterThanFeed`; neither stores anything. A feed revision marks the copy stale (`copyIsStale`), never hides it.
 - **`news.extract` and `news.extract-ai` are separate from `news.update`**; every holder also holds `news.read`.
+- **AI is allowed in the news reader for on-demand extraction only** (Phase 2). `POST …/extractions/ai` takes
+  `{ consent: true, disclosureVersion }` every time — the version from `GET /api/news-ai-extraction/options`, computed
+  by `NewsAiExtractionDisclosure` over the processor snapshot plus the news prompt version, so a prompt change asks
+  again. Nothing starts AI automatically, and the AI copy carries no images.
+- **Its own integration switch and day cap**: `NewsAiExtractionEnabled` (ships off, `503 news-ai-extraction-disabled`)
+  and `NewsAiExtractionMaxPerDay`, both read live and uncached. The cap counts today's sends plus AI rows that may still
+  send; the send-time increment is atomic (`NewsAiExtractionUsageCounter`: `INSERT IGNORE` + a conditional `UPDATE`),
+  counted once even when the transport retries.
+- **The worker re-checks everything before it sends, in `NewsAiExtractionStep`**: the requester (`RequesterClaims`,
+  now in `Odyssey.Core/Ai/` — a lockout is not a revocation), the uncached snapshot, the base-URL origin and disclosure
+  version stamped at enqueue, the credential (read BEFORE the stamp), then the switch, last. The day count, the
+  append-only `NewsAiExtractionTransfers` row and `TransferStartedAtUtc` are one transaction; a stamped row is never
+  sent again — a lost lease is `interrupted` and its transfer `Interrupted`. A key gone between read and send is
+  `NotSent` and refunds the day.
+- **The page is untrusted input to the model**: title and text inside one `<article_page>` block, with any literal
+  wrapper tag neutralised; the instructions are the last block; `tool_choice` forces the one `store_article` tool and
+  only that block is parsed. `max_tokens` is `ai-truncated`; an answer longer than the text sent is `ai-malformed`;
+  the tool's title is discarded. The input is cut at a paragraph boundary to `min(100 000, MaxTokens × 3)` characters
+  (`InputCapped`). The client is its own named `HttpClient` (no redirects, one retry on 429/503/529, its own breaker),
+  never `NewsEgress`; `NewsAiTransmissionCounter`, inside the pipeline, is how `Retried` is observed.

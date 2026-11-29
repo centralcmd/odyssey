@@ -169,7 +169,10 @@ internal sealed class SystemSettingConfiguration : IEntityTypeConfiguration<Syst
             new SystemSetting { Key = SystemSettingsKeys.JobRunRetentionDays, Value = "90", UpdatedAt = seededAt },
             // AI recipe import (issue #602): the integration switch ships off; thirty days of retention.
             new SystemSetting { Key = SystemSettingsKeys.RecipeImportEnabled, Value = "false", UpdatedAt = seededAt },
-            new SystemSetting { Key = SystemSettingsKeys.RecipeImportRetentionDays, Value = "30", UpdatedAt = seededAt }
+            new SystemSetting { Key = SystemSettingsKeys.RecipeImportRetentionDays, Value = "30", UpdatedAt = seededAt },
+            // AI full-article extraction (issue #605 Phase 2): the integration switch ships off; fifty sends a day.
+            new SystemSetting { Key = SystemSettingsKeys.NewsAiExtractionEnabled, Value = "false", UpdatedAt = seededAt },
+            new SystemSetting { Key = SystemSettingsKeys.NewsAiExtractionMaxPerDay, Value = "50", UpdatedAt = seededAt }
         );
     }
 }

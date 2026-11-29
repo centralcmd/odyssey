@@ -58,7 +58,16 @@ public static class NewsArticleExtractor
     private static readonly HashSet<string> ParagraphLike = new(StringComparer.Ordinal) { "p", "pre", "blockquote", "li", "td" };
 
     /// <summary>Extracts the article of a decoded page; <paramref name="pageUrl"/> is what relative links resolve against.</summary>
-    public static NewsPageExtraction Extract(string html, Uri pageUrl)
+    public static NewsPageExtraction Extract(string html, Uri pageUrl) => Run(html, pageUrl, wholePage: false);
+
+    /// <summary>
+    /// The page's text for the AI extractor (issue #605 §3 step 7): the same pre-pass, caps and boilerplate removal, then
+    /// the WHOLE body's text instead of the scored container, so a page the scorer misreads still reaches the model.
+    /// No images: the AI copy carries none.
+    /// </summary>
+    public static NewsPageExtraction ExtractPageText(string html, Uri pageUrl) => Run(html, pageUrl, wholePage: true);
+
+    private static NewsPageExtraction Run(string html, Uri pageUrl, bool wholePage)
     {
         ArgumentNullException.ThrowIfNull(html);
         ArgumentNullException.ThrowIfNull(pageUrl);
@@ -93,7 +102,7 @@ public static class NewsArticleExtractor
             return NewsPageExtraction.Refused(NewsPageRefusal.TooComplex);
         }
 
-        var container = Choose(body, clock);
+        var container = wholePage ? (IElement?)body : Choose(body, clock);
         if (container is null)
         {
             return NewsPageExtraction.Refused(NewsPageRefusal.TooComplex);
@@ -109,6 +118,11 @@ public static class NewsArticleExtractor
         if (walked.IsRefused)
         {
             return NewsPageExtraction.Refused(walked.Refusal == NewsHtmlRefusal.TooLarge ? NewsPageRefusal.TooLarge : NewsPageRefusal.TooComplex);
+        }
+
+        if (wholePage)
+        {
+            return new NewsPageExtraction(NewsPageRefusal.None, walked.Text, [], language, title);
         }
 
         var images = walked.Images

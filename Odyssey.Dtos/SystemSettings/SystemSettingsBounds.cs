@@ -414,4 +414,9 @@ public static class SystemSettingsBounds
     public const int NewsExtractionMaxPageMegabytesMin = 1;
 
     public const int NewsExtractionMaxPageMegabytesMax = 10;
+
+    /// <summary>The AI extraction day cap's pair (issue #605 §8).</summary>
+    public const int NewsAiExtractionMaxPerDayMin = 1;
+
+    public const int NewsAiExtractionMaxPerDayMax = 1000;
 }

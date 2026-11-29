@@ -22,6 +22,7 @@ namespace Odyssey.Api.Controllers;
 public sealed class NewsArticlesController(
     NewsArticleService articles,
     NewsArticleExtractionService extractions,
+    NewsAiExtractionService aiExtractions,
     NewsSearchLimiter searchLimiter) : ControllerBase
 {
     [HttpGet]
@@ -253,6 +254,37 @@ public sealed class NewsArticlesController(
         return summary is null
             ? NotFound(id)
             : Accepted($"/api/news-articles/{id}/extractions/standard", summary);
+    }
+
+    /// <remarks>
+    /// Queue an AI extraction (issue #605 §5.5). Consent is required every time and the disclosure version must be the
+    /// current one (<c>GET /api/news-ai-extraction/options</c>). The worker sends the page's title and text to the
+    /// configured processor; this request never leaves the API. Answers <c>503 news-ai-extraction-disabled</c> while the
+    /// integration switch is off.
+    /// </remarks>
+    [HttpPost("{id:guid}/extractions/ai")]
+    [Authorize(Policy = PermissionClaims.NewsExtractAi)]
+    [EnableRateLimiting(NewsExtractionRateLimiting.AiPolicy)]
+    [NoStore]
+    [ProducesResponseType(StatusCodes.Status202Accepted, Type = typeof(NewsArticleExtractionSummary))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable, Type = typeof(ProblemDetails))]
+    [EndpointSummary("Queue the AI extraction of the article's linked page under the caller's consent; poll the Location until it ends.")]
+    public async Task<IActionResult> RequestAiExtraction(
+        [FromRoute] Guid id, [FromBody] NewsAiExtractionRequest request, CancellationToken cancellationToken = default)
+    {
+        if (User.ActingUserId() is not { } userId)
+        {
+            return this.MissingUserProblem();
+        }
+
+        var summary = await aiExtractions.RequestAsync(id, request.Consent!.Value, request.DisclosureVersion, userId, cancellationToken);
+        return summary is null
+            ? NotFound(id)
+            : Accepted($"/api/news-articles/{id}/extractions/ai", summary);
     }
 
     private static NewsExtractionMethod? MethodOf(string method) => method switch

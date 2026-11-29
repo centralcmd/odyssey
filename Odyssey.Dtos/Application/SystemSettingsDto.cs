@@ -336,6 +336,12 @@ public sealed record SystemSettingsDto
 
     public int NewsExtractionMaxPageMegabytes { get; set; }
 
+    /// <summary>Whether AI full-article extraction may send article pages to the processor. Read live, never from a cache.</summary>
+    public bool NewsAiExtractionEnabled { get; set; }
+
+    /// <summary>AI extractions the household may send per UTC day.</summary>
+    public int NewsAiExtractionMaxPerDay { get; set; }
+
     // ── Filesystem object storage (issue #346) ───────────────────────────────────────────────────
 
     /// <summary>Hours a released file stays on disk before the maintenance job removes it.</summary>

@@ -587,6 +587,15 @@ public sealed record SystemSettingsUpdate
     [Range(SystemSettingsBounds.NewsExtractionMaxPageMegabytesMin, SystemSettingsBounds.NewsExtractionMaxPageMegabytesMax)]
     public int? NewsExtractionMaxPageMegabytes { get; set; }
 
+    /// <summary>
+    /// The AI full-article extraction integration switch (issue #605 Phase 2). Null leaves it unchanged; a non-null
+    /// value requires <c>system-settings.security.update</c>, like the other AI switches.
+    /// </summary>
+    public bool? NewsAiExtractionEnabled { get; set; }
+
+    [Range(SystemSettingsBounds.NewsAiExtractionMaxPerDayMin, SystemSettingsBounds.NewsAiExtractionMaxPerDayMax)]
+    public int? NewsAiExtractionMaxPerDay { get; set; }
+
     // ---------------------------------------------------------------------------------------------
     // Filesystem object storage (issue #346 §4.3). The security claim: this is the retention period
     // for deleted personal data, so every change is audited.

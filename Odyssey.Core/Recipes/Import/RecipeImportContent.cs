@@ -4,7 +4,6 @@ using Odyssey.Context;
 using Odyssey.Core.FileStorage;
 using Odyssey.Core.FileStorage.Files;
 using Odyssey.Core.Finance;
-using Odyssey.Dtos.Authorization;
 
 namespace Odyssey.Core.Recipes.Import;
 
@@ -114,47 +113,5 @@ public static class RecipeImportContentPurge
         Expression value = clrType == typeof(Guid) ? Expression.Constant(fileId) : Expression.Constant((Guid?)fileId, typeof(Guid?));
         var predicate = Expression.Lambda<Func<TEntity, bool>>(Expression.Equal(column, value), row);
         return context.Set<TEntity>().AnyAsync(predicate, cancellationToken);
-    }
-}
-
-/// <summary>What the requester holds right now, read from the database rather than a cookie (§3 step 7, S7).</summary>
-public static class RequesterClaims
-{
-    /// <summary>
-    /// The subset of <paramref name="claims"/> the user holds through a role or directly; empty when the user is gone
-    /// or administratively disabled (a transient lockout does not stop a consented import).
-    /// </summary>
-    public static async Task<IReadOnlySet<string>> HeldAsync(
-        OdysseyContext context, string? userId, IReadOnlyCollection<string> claims, CancellationToken cancellationToken)
-    {
-        var held = new HashSet<string>(StringComparer.Ordinal);
-        if (userId is null)
-        {
-            return held;
-        }
-
-        var user = await context.Users.AsNoTracking()
-            .Where(u => u.Id == userId)
-            .Select(u => new { u.LockoutEnd })
-            .FirstOrDefaultAsync(cancellationToken);
-        if (user is null || user.LockoutEnd == AccountLockout.DisabledLockoutEnd)
-        {
-            return held;
-        }
-
-        var viaRoles = await (
-                from userRole in context.UserRoles
-                where userRole.UserId == userId
-                join roleClaim in context.RoleClaims on userRole.RoleId equals roleClaim.RoleId
-                where roleClaim.ClaimType == PermissionClaims.Type && claims.Contains(roleClaim.ClaimValue!)
-                select roleClaim.ClaimValue!)
-            .ToListAsync(cancellationToken);
-        var direct = await context.UserClaims
-            .Where(c => c.UserId == userId && c.ClaimType == PermissionClaims.Type && claims.Contains(c.ClaimValue!))
-            .Select(c => c.ClaimValue!)
-            .ToListAsync(cancellationToken);
-        held.UnionWith(viaRoles);
-        held.UnionWith(direct);
-        return held;
     }
 }

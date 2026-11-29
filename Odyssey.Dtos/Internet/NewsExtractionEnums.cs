@@ -45,3 +45,20 @@ public enum NewsExtractionTrigger : byte
     Auto = 2,
     Unknown = byte.MaxValue,
 }
+
+/// <summary>
+/// How one AI send ended (§4.5), on the append-only transfer log. Server-only: no response carries it.
+/// </summary>
+public enum NewsAiTransferOutcome : byte
+{
+    Succeeded = 1,
+
+    /// <summary>The request reached the processor and produced no stored copy.</summary>
+    Failed = 2,
+
+    /// <summary>The lease expired after the transfer started; the job never re-sends.</summary>
+    Interrupted = 3,
+
+    /// <summary>The credential became unusable after the stamp: nothing left the deployment, the day count was refunded.</summary>
+    NotSent = 4,
+}

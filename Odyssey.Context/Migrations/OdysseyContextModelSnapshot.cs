@@ -3785,6 +3785,110 @@ namespace Odyssey.Context.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Odyssey.Context.NewsAiExtractionTransfer", b =>
+                {
+                    b.Property<Guid>("NewsAiExtractionTransferId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("AnalyzerBaseUrlOrigin")
+                        .HasMaxLength(256)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<string>("AnalyzerModel")
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("ConsentMethod")
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<bool>("ConsentRecorded")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("ConsentText")
+                        .HasMaxLength(1024)
+                        .HasColumnType("varchar(1024)");
+
+                    b.Property<string>("DisclosureVersionInForce")
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<bool>("InputCapped")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<int>("InputChars")
+                        .HasColumnType("int");
+
+                    b.Property<string>("LawfulBasis")
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<int>("MaxTokensInForce")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("NewsArticleId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<byte?>("Outcome")
+                        .HasColumnType("tinyint unsigned");
+
+                    b.Property<string>("ProcessorInForce")
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<string>("ProcessorRegionInForce")
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<string>("PromptVersion")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("RequestedByUserId")
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<bool>("Retried")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<DateTime>("TransferStartedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("NewsAiExtractionTransferId");
+
+                    b.HasIndex("NewsArticleId");
+
+                    b.HasIndex("RequestedByUserId");
+
+                    b.HasIndex("TransferStartedAtUtc");
+
+                    b.ToTable("NewsAiExtractionTransfers", t =>
+                        {
+                            t.HasCheckConstraint("CK_NewsAiExtractionTransfers_Outcome", "`Outcome` IS NULL OR `Outcome` BETWEEN 1 AND 4");
+                        });
+                });
+
+            modelBuilder.Entity("Odyssey.Context.NewsAiExtractionUsage", b =>
+                {
+                    b.Property<DateTime>("UsageDateUtc")
+                        .HasColumnType("date");
+
+                    b.Property<int>("SentCount")
+                        .HasColumnType("int");
+
+                    b.HasKey("UsageDateUtc");
+
+                    b.ToTable("NewsAiExtractionUsage", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_NewsAiExtractionUsage_SentCount", "`SentCount` >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Odyssey.Context.NewsArticle", b =>
                 {
                     b.Property<Guid>("NewsArticleId")
@@ -3951,6 +4055,9 @@ namespace Odyssey.Context.Migrations
                     b.Property<int?>("CopyTextLength")
                         .HasColumnType("int");
 
+                    b.Property<Guid?>("CopyTransferId")
+                        .HasColumnType("char(36)");
+
                     b.Property<string>("FailureCode")
                         .HasMaxLength(64)
                         .IsUnicode(false)
@@ -3978,6 +4085,16 @@ namespace Odyssey.Context.Migrations
                     b.Property<Guid>("NewsArticleId")
                         .HasColumnType("char(36)");
 
+                    b.Property<string>("RequestBaseUrlOrigin")
+                        .HasMaxLength(256)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<string>("RequestDisclosureVersion")
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)");
+
                     b.Property<DateTime>("RequestedAtUtc")
                         .HasColumnType("datetime(6)");
 
@@ -3987,10 +4104,15 @@ namespace Odyssey.Context.Migrations
                     b.Property<byte>("Status")
                         .HasColumnType("tinyint unsigned");
 
+                    b.Property<DateTime?>("TransferStartedAtUtc")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<byte>("Trigger")
                         .HasColumnType("tinyint unsigned");
 
                     b.HasKey("NewsArticleExtractionId");
+
+                    b.HasIndex("CopyTransferId");
 
                     b.HasIndex("NewsArticleId", "Method")
                         .IsUnique();
@@ -7409,6 +7531,18 @@ namespace Odyssey.Context.Migrations
                             Key = "RecipeImportRetentionDays",
                             UpdatedAt = new DateTime(2000, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Value = "30"
+                        },
+                        new
+                        {
+                            Key = "NewsAiExtractionEnabled",
+                            UpdatedAt = new DateTime(2000, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "false"
+                        },
+                        new
+                        {
+                            Key = "NewsAiExtractionMaxPerDay",
+                            UpdatedAt = new DateTime(2000, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "50"
                         });
                 });
 
@@ -10011,6 +10145,19 @@ namespace Odyssey.Context.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 
+            modelBuilder.Entity("Odyssey.Context.NewsAiExtractionTransfer", b =>
+                {
+                    b.HasOne("Odyssey.Context.NewsArticle", null)
+                        .WithMany()
+                        .HasForeignKey("NewsArticleId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Odyssey.Context.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RequestedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
             modelBuilder.Entity("Odyssey.Context.NewsArticle", b =>
                 {
                     b.HasOne("Odyssey.Context.NewsFeed", null)
@@ -10022,6 +10169,11 @@ namespace Odyssey.Context.Migrations
 
             modelBuilder.Entity("Odyssey.Context.NewsArticleExtraction", b =>
                 {
+                    b.HasOne("Odyssey.Context.NewsAiExtractionTransfer", null)
+                        .WithMany()
+                        .HasForeignKey("CopyTransferId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Odyssey.Context.NewsArticle", null)
                         .WithMany()
                         .HasForeignKey("NewsArticleId")

@@ -688,4 +688,96 @@ public class NewsArticleExtraction
 
     /// <summary>The article's <c>LinkKeyHash</c> when the copy was produced, compared null-safely.</summary>
     public byte[]? CopySourceLinkKeyHash { get; set; }
+
+    // AI only (issue #605 Phase 2): the latest request's transfer and consent, and the transfer behind the copy.
+
+    /// <summary>When the latest request's page text was handed to the processor; set means never send it again.</summary>
+    public DateTime? TransferStartedAtUtc { get; set; }
+
+    /// <summary>The disclosure version consented to at enqueue, compared with the live one before the send.</summary>
+    [StringLength(NewsLimits.MaxDisclosureVersionLength)]
+    public string? RequestDisclosureVersion { get; set; }
+
+    /// <summary>The processor base-URL origin at enqueue, compared with the live one before the send.</summary>
+    [StringLength(256)]
+    public string? RequestBaseUrlOrigin { get; set; }
+
+    /// <summary>The transfer whose result is the current AI copy (<c>SET NULL</c>); copy-scoped like the other <c>Copy*</c>.</summary>
+    public Guid? CopyTransferId { get; set; }
+}
+
+/// <summary>
+/// The household's AI extraction count per UTC day (issue #605 §4.4). Incremented atomically before a send (a
+/// conditional update against the cap), refunded when the send never happened. No user column.
+/// </summary>
+public class NewsAiExtractionUsage
+{
+    [Key]
+    [Column(TypeName = "date")]
+    public DateTime UsageDateUtc { get; set; }
+
+    public int SentCount { get; set; }
+}
+
+/// <summary>
+/// One AI send of an article page to the processor (issue #605 §4.5), append-only: only <see cref="CompletedAtUtc"/> and
+/// <see cref="Outcome"/> are written after the insert, and this feature never deletes a row. The consent record outlives
+/// the article (<c>SET NULL</c>) and loses its requester on a user delete (<c>SET NULL</c>).
+/// </summary>
+public class NewsAiExtractionTransfer
+{
+    [Key]
+    public Guid NewsAiExtractionTransferId { get; set; }
+
+    public Guid? NewsArticleId { get; set; }
+
+    /// <summary>User attribution, <c>SET NULL</c> (declared in <c>OdysseyContext</c>).</summary>
+    public string? RequestedByUserId { get; set; }
+
+    public DateTime TransferStartedAtUtc { get; set; }
+
+    public DateTime? CompletedAtUtc { get; set; }
+
+    public NewsAiTransferOutcome? Outcome { get; set; }
+
+    /// <summary>Characters of title and page text sent.</summary>
+    public int InputChars { get; set; }
+
+    /// <summary>The page text was cut at a paragraph boundary to fit the output budget.</summary>
+    public bool InputCapped { get; set; }
+
+    /// <summary>The transport's one retry happened: the request was transmitted twice.</summary>
+    public bool Retried { get; set; }
+
+    [StringLength(256)]
+    public string? AnalyzerModel { get; set; }
+
+    [StringLength(32)]
+    public string? PromptVersion { get; set; }
+
+    public int MaxTokensInForce { get; set; }
+
+    [StringLength(256)]
+    public string? AnalyzerBaseUrlOrigin { get; set; }
+
+    [StringLength(128)]
+    public string? ProcessorInForce { get; set; }
+
+    [StringLength(128)]
+    public string? ProcessorRegionInForce { get; set; }
+
+    [StringLength(128)]
+    public string? LawfulBasis { get; set; }
+
+    public bool ConsentRecorded { get; set; }
+
+    [StringLength(128)]
+    public string? ConsentMethod { get; set; }
+
+    /// <summary>The consent sentence composed by the server from the disclosure in force; never from the request.</summary>
+    [StringLength(1024)]
+    public string? ConsentText { get; set; }
+
+    [StringLength(NewsLimits.MaxDisclosureVersionLength)]
+    public string? DisclosureVersionInForce { get; set; }
 }

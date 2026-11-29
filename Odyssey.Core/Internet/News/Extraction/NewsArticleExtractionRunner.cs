@@ -44,7 +44,8 @@ public sealed class NewsArticleExtractionRunner(
     INewsSettingsLookup settingsLookup,
     INewsCounterWriter counters,
     TimeProvider time,
-    ILogger<NewsArticleExtractionRunner> logger)
+    ILogger<NewsArticleExtractionRunner> logger,
+    NewsAiExtractionStep? ai = null)
 {
     private static readonly UTF8Encoding Utf8 = new(false);
 
@@ -71,6 +72,13 @@ public sealed class NewsArticleExtractionRunner(
         if (feed.ExtractionMode == NewsExtractionMode.Off || NewsExtractionRules.FetchableLink(article.Link) is not { } link)
         {
             return await EndAsync(row, NewsExtractionStatus.Failed, NewsExtractionFailureCodes.Off, cancellationToken);
+        }
+
+        // AI (issue #605 Phase 2, S#4): a host without the AI graph, a requester gone, disabled or without
+        // news.extract-ai — fail closed before the page is even fetched.
+        if (row.Method == NewsExtractionMethod.Ai && (ai is null || !await ai.RequesterHoldsAsync(row, cancellationToken)))
+        {
+            return await EndAsync(row, NewsExtractionStatus.Failed, NewsExtractionFailureCodes.AiUnavailable, cancellationToken);
         }
 
         var host = NewsUrlKey.CanonicalHost(link)!;
@@ -109,6 +117,11 @@ public sealed class NewsArticleExtractionRunner(
         }
 
         var finalUrl = http.FinalUrl ?? link;
+        if (row.Method == NewsExtractionMethod.Ai)
+        {
+            return await RunAiAsync(row, article, html, finalUrl, host, settings, cancellationToken);
+        }
+
         var page = NewsArticleExtractor.Extract(html, finalUrl);
         switch (page.Refusal)
         {
@@ -135,7 +148,59 @@ public sealed class NewsArticleExtractionRunner(
         return await StoreAsync(row, article, NewsUrlKey.CanonicalHost(finalUrl) ?? host, page.Text, page.Language, images, settings, cancellationToken);
     }
 
+    /// <summary>
+    /// The AI path (issue #605 §3 step 7, §13): the whole page's text, the step's checks, stamp and send, then the same
+    /// result rule and copy swap as Standard, without images. Writes after the send ignore the host's cancellation: the
+    /// page has left the deployment, so its outcome is recorded.
+    /// </summary>
+    private async Task<NewsExtractionRunResult> RunAiAsync(
+        NewsArticleExtraction row, NewsArticle article, string html, Uri finalUrl, string host, NewsSettings settings, CancellationToken cancellationToken)
+    {
+        var page = NewsArticleExtractor.ExtractPageText(html, finalUrl);
+        switch (page.Refusal)
+        {
+            case NewsPageRefusal.TooLarge:
+                return await EndAsync(row, NewsExtractionStatus.Failed, NewsExtractionFailureCodes.TooLarge, cancellationToken);
+            case NewsPageRefusal.TooComplex:
+                return await EndAsync(row, NewsExtractionStatus.Failed, NewsExtractionFailureCodes.TooComplex, cancellationToken);
+        }
+
+        // A page without enough text to hold an article is not worth a send, nor a day's count.
+        if (NewsText.CodePointLength(page.Text) < NewsLimits.MinExtractedTextChars)
+        {
+            return await EndAsync(row, NewsExtractionStatus.NoContent, null, cancellationToken);
+        }
+
+        var step = await ai!.SendAsync(row, article, page.Title, page.Text, cancellationToken);
+        if (step.Lost)
+        {
+            return NewsExtractionRunResult.Skipped;
+        }
+
+        if (step.FailureCode is { } code)
+        {
+            return await EndAsync(row, NewsExtractionStatus.Failed, code, CancellationToken.None);
+        }
+
+        var text = step.Text ?? string.Empty;
+        var length = NewsText.CodePointLength(text);
+        if (length < NewsLimits.MinExtractedTextChars)
+        {
+            return await EndAsync(row, NewsExtractionStatus.NoContent, null, CancellationToken.None);
+        }
+
+        if (length <= article.BodyLength)
+        {
+            return await EndAsync(row, NewsExtractionStatus.ShorterThanFeed, null, CancellationToken.None);
+        }
+
+        return await StoreAsync(
+            row, article, NewsUrlKey.CanonicalHost(finalUrl) ?? host, text, page.Language, [], settings, CancellationToken.None,
+            step.Transfer?.NewsAiExtractionTransferId);
+    }
+
     /// <summary>Writes the text, swaps the copy in one save and adjusts the storage totals (§3 step 9).</summary>
+    /// <param name="transferId">AI only: the transfer whose answer this copy is (S#6).</param>
     internal async Task<NewsExtractionRunResult> StoreAsync(
         NewsArticleExtraction row,
         NewsArticle article,
@@ -144,7 +209,8 @@ public sealed class NewsArticleExtractionRunner(
         string? language,
         IReadOnlyList<NewsPageImage> images,
         NewsSettings settings,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? transferId = null)
     {
         var totals = await context.NewsStorageTotals.AsNoTracking()
             .Where(t => t.Id == NewsStorageTotal.SingletonId).Select(t => t.TextAndSourceBytes).FirstOrDefaultAsync(cancellationToken);
@@ -216,6 +282,7 @@ public sealed class NewsArticleExtractionRunner(
         row.CopyLanguage = language;
         row.CopySourceContentHash = article.ContentHash;
         row.CopySourceLinkKeyHash = article.LinkKeyHash;
+        row.CopyTransferId = transferId;
         NewsExtractionTerminal.End(row, NewsExtractionStatus.Succeeded, null, now);
         try
         {

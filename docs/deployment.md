@@ -1998,6 +1998,25 @@ feeds but with no private-host exception, so an article on a private host is nev
 - **Load.** At most 50 queued requests per user and 60 standard requests per user per hour
   (`RateLimiting:NewsExtractionStandard`); the job card *Full-article extraction* shows the bursts.
 
+**Extract with AI** (issue #605 Phase 2) is a second, separate data flow, **off by default**:
+
+- **What leaves the deployment.** When a user presses *Extract with AI* and consents, the **worker** sends the linked
+  page's **title and text** (scripts, styles and navigation stripped, at most `min(100 000, max tokens × 3)`
+  characters) to the **configured Claude endpoint** — the statement-analysis model, base URL and key
+  (`FileAnalysisApiKey`) at `/settings`. Nothing else is sent: no cookies, no user name or id, no feed list, no Odyssey
+  URL. If the service is busy the request is sent once more. The worker therefore needs egress to the provider host,
+  as for statement analysis and recipe import; the page is always from a public host.
+- **Switch and budget.** `NewsAiExtractionEnabled` (**`/settings`**, security claim, ships off) stops the flow at the
+  next request and at the next send; `NewsAiExtractionMaxPerDay` (50, 1–1 000) is the household's daily budget of
+  sends, reset at UTC midnight. Per user: 5 AI requests per hour (`RateLimiting:NewsExtractionAi`).
+- **Records.** Every send writes a row in `NewsAiExtractionTransfers` — requester, model, prompt version, destination
+  origin, processor and region, lawful basis, the server-composed consent sentence, characters sent, whether the input
+  was cut and whether the request was retried, and the outcome (`NotSent` when the key vanished before the send). The
+  table is append-only and outlives the article (its link is nulled); a user delete nulls its requester.
+  `NewsAiExtractionUsage` keeps one counter row per day for 90 days.
+- **Rolling back** past this release drops both tables, so the transfer records are lost: export them first if the
+  consent record must be kept.
+
 ### Podcasts (issue #556)
 
 A feed can be marked a **podcast** (`NewsFeeds.Kind`). Its items become episodes on their own page, and the worker can
