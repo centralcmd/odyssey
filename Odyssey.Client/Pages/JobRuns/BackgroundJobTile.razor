@@ -1,7 +1,9 @@
 @*
     BackgroundJobTile — one job on the Background jobs overview (issue #410 §3.3; Odyssey Design System ·
     ui_kits/web/BackgroundJobs.jsx, BgjJobTile): an h3 with the job's name, its health as a chip (icon AND word), a
-    "Starting run…" chip while its Run request is in flight, the held line, and a grid of meta tiles. Relative times are
+    "Working" chip beside it while the job is doing work right now (never instead of the health), a "Starting run…"
+    chip while its Run request is in flight, the held line, and a grid of meta tiles: Last work done (with its span),
+    Last success, Last checked, Next (or how often it checks for work), Waiting (queue jobs) and 24 h. Relative times are
     computed against the overview's generatedAtUtc, never the render clock; the absolute time beneath is visible text
     and the screen-reader source of truth, so the non-interactive card carries no aria-label (F9, F17, X6). Its one
     tile has no action: one job's runs are the Search region's Job filter (the Attention line keeps its own "Show {job} runs").
@@ -17,6 +19,10 @@
     </div>
     <div class="bgj-tile-chips">
         <OdsChip Tone="@_health.Tone" Icon="@_health.Icon">@_health.Label</OdsChip>
+        @if (Job.IsActive)
+        {
+            <OdsChip Tone="@WorkingChip.Tone" Icon="@WorkingChip.Icon">@WorkingChip.Label</OdsChip>
+        }
         @if (Starting)
         {
             <OdsChip Tone="OdsChipTone.Info" Icon="hourglass_top">Starting run…</OdsChip>
@@ -41,16 +47,16 @@
         </ul>
     }
     <div class="odc-meta-grid bgj-facts">
-        <OdsMetaTile Label="@Text("Last run")">
+        <OdsMetaTile Label="@Text("Last work done")">
             @if (Job.LastRun is { } last)
             {
                 var at = last.FinishedAtUtc ?? last.StartedAtUtc;
                 <span>@StatusOf(last.Status).Label · @RunTime.Relative(at, GeneratedAtUtc)</span>
-                <span class="bgj-abs">@RunTime.Full(at)</span>
+                <span class="bgj-abs">@WorkSpan(last)</span>
             }
             else
             {
-                <span>Never</span>
+                <span>None yet</span>
             }
         </OdsMetaTile>
         <OdsMetaTile Label="@Text("Last success")">
@@ -61,12 +67,29 @@
             }
             else
             {
+                <span>None yet</span>
+            }
+        </OdsMetaTile>
+        <OdsMetaTile Label="@Text("Last checked")">
+            @if (Job.LastHeartbeatAtUtc is { } beat)
+            {
+                <span>@RunTime.Relative(beat, GeneratedAtUtc)</span>
+                <span class="bgj-abs">@RunTime.Full(beat)</span>
+            }
+            else
+            {
                 <span>Never</span>
             }
         </OdsMetaTile>
         <OdsMetaTile Label="@Text("Next")">
-            @(Job.NextExpectedRunAtUtc is { } next ? $"Next run expected {RunTime.Clock(next)}" : "Runs when there is work")
+            @NextLine(Job)
         </OdsMetaTile>
+        @if (Job.PendingCount is { } pending)
+        {
+            <OdsMetaTile Label="@Text("Waiting")">
+                @WaitingLine(pending)
+            </OdsMetaTile>
+        }
         <OdsMetaTile Label="@Text("24 h")">
             @($"{Plural(Job.Totals.Last24h.Runs, "run", "runs")} · {Count(Job.Totals.Last24h.Failed)} failed")
         </OdsMetaTile>

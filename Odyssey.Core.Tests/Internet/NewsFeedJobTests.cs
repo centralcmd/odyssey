@@ -60,6 +60,42 @@ public sealed class NewsFeedJobTests : IAsyncLifetime
 
     // ── AC 1, AC 7 ───────────────────────────────────────────────────────────────────────────────────
 
+    /// <summary>
+    /// A tick that only checked — a 304, an unchanged body, a failed fetch or a failed artwork attempt — is not work, so
+    /// it neither opens nor extends the job's burst. Counting it kept the burst open around the clock and the job read
+    /// Running all day.
+    /// </summary>
+    [Fact]
+    public void A_tick_that_only_checked_feeds_is_not_work()
+    {
+        var checkedOnly = new NewsJobTally();
+        checkedOnly.Fetched(stored: 0, revised: 0);
+        checkedOnly.Fetched(stored: 0, revised: 0);
+        checkedOnly.Podcast(artworkStoredNow: 0, artworkFailedNow: 1, chaptersFetchedNow: 0);
+        Assert.False(checkedOnly.HasWork);
+        Assert.Equal(2, checkedOnly.FeedsFetched);
+
+        var stored = new NewsJobTally();
+        stored.Fetched(stored: 1, revised: 0);
+        Assert.True(stored.HasWork);
+
+        var revised = new NewsJobTally();
+        revised.Fetched(stored: 0, revised: 1);
+        Assert.True(revised.HasWork);
+
+        var image = new NewsJobTally();
+        image.Images(1);
+        Assert.True(image.HasWork);
+
+        var quarantined = new NewsJobTally();
+        quarantined.Quarantined();
+        Assert.True(quarantined.HasWork);
+
+        var chapters = new NewsJobTally();
+        chapters.Podcast(artworkStoredNow: 0, artworkFailedNow: 0, chaptersFetchedNow: 1);
+        Assert.True(chapters.HasWork);
+    }
+
     [Fact]
     public async Task AC1_an_rss_feed_is_healthy_after_one_tick_with_source_and_text_files_in_the_article_folder()
     {

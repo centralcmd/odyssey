@@ -1,5 +1,6 @@
 using System.Globalization;
 using Odyssey.Client.Components;
+using Odyssey.Client.Services;
 using Odyssey.Dtos.Application;
 using Odyssey.Dtos.Finance;
 using Odyssey.Dtos.Journal;
@@ -69,16 +70,19 @@ public static class BackgroundJobPresentation
     public static readonly IReadOnlyDictionary<JobHealth, JobChip> Healths = new Dictionary<JobHealth, JobChip>
     {
         [JobHealth.Healthy] = new("Healthy", OdsChipTone.Income, "check_circle"),
-        [JobHealth.Running] = new("Running", OdsChipTone.Info, "sync"),
         [JobHealth.Failing] = new("Failing", OdsChipTone.Error, "error"),
         [JobHealth.Overdue] = new("Overdue", OdsChipTone.Warning, "schedule"),
         [JobHealth.Held] = new("Held", OdsChipTone.Warning, "pause_circle"),
         [JobHealth.NotTicking] = new("Not ticking", OdsChipTone.Error, "heart_broken"),
-        [JobHealth.NeverRun] = new("Never run", OdsChipTone.Outline, "hourglass_empty"),
+        // Ticking, with no work in the run log: the job checks and finds nothing to do (was "Never run").
+        [JobHealth.Idle] = new("Idle", OdsChipTone.Outline, "hourglass_empty"),
         [JobHealth.NotConfigured] = new("Not configured", OdsChipTone.Outline, "settings"),
     };
 
     public static JobChip HealthOf(JobHealth health) => Healths.GetValueOrDefault(health, UnknownChip);
+
+    /// <summary>The activity chip, beside the health and never instead of it, while the job is working (<c>IsActive</c>).</summary>
+    public static readonly JobChip WorkingChip = new("Working", OdsChipTone.Info, "sync");
 
     /// <summary>The healths the Attention region lists (§3.4).</summary>
     public static readonly IReadOnlySet<JobHealth> AttentionHealths =
@@ -195,6 +199,33 @@ public static class BackgroundJobPresentation
     public static string Count(int value) => value.ToString("N0", CultureInfo.CurrentCulture);
 
     public static string Plural(int n, string one, string many) => $"{Count(n)} {(n == 1 ? one : many)}";
+
+    /// <summary>"every 30 s" / "every 5 min" / "every 1 h": how often the job checks for work, from <c>CheckIntervalSeconds</c>.</summary>
+    public static string Every(int seconds) => seconds switch
+    {
+        < 60 => $"every {Count(Math.Max(1, seconds))} s",
+        < 3600 => $"every {Count((int)Math.Round(seconds / 60d))} min",
+        _ => $"every {Count((int)Math.Round(seconds / 3600d))} h",
+    };
+
+    /// <summary>The tile's Next line: a cadence job's next run, otherwise how often the job checks for work.</summary>
+    public static string NextLine(BackgroundJobSummary job) =>
+        job.NextExpectedRunAtUtc is { } next ? $"Next run expected {RunTime.Clock(next)}" : $"Checks for work {Every(job.CheckIntervalSeconds)}";
+
+    /// <summary>The tile's Waiting line, for a queue job whose depth was sent: "3 waiting" / "Nothing waiting".</summary>
+    public static string WaitingLine(int pending) => pending == 0 ? "Nothing waiting" : $"{Count(pending)} waiting";
+
+    /// <summary>
+    /// The absolute line under Last work done: the span "5 Nov 2026, 10:02 – 10:48" for a run that lasted a minute or
+    /// more (a burst of work), otherwise the one time it finished.
+    /// </summary>
+    public static string WorkSpan(JobRunReference run)
+    {
+        var end = run.FinishedAtUtc ?? run.StartedAtUtc;
+        return end - run.StartedAtUtc >= TimeSpan.FromMinutes(1)
+            ? $"{RunTime.Full(run.StartedAtUtc)} – {RunTime.Clock(end)}"
+            : RunTime.Full(end);
+    }
 
     // ── Filter options: the value is the enum's exact name, which is what the allow-list accepts ───────
 

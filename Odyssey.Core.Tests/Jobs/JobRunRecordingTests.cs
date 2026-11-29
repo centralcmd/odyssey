@@ -533,11 +533,53 @@ public sealed class JobRunRecordingTests : IAsyncDisposable
         await using var scope = services.CreateAsyncScope();
         var pruned = await scope.ServiceProvider.GetRequiredService<JobRunSweeper>().PruneAsync(default);
 
-        Assert.Equal(JobRunSweeper.PruneBatchSize + 5, pruned);
+        // Every old run but the job's last success goes: the recent failure is its last work and last decisive run, and
+        // the newest old success is its last success, which the overview's Last success still reads.
+        Assert.Equal(JobRunSweeper.PruneBatchSize + 4, pruned);
         var left = await RunsAsync();
-        Assert.Equal(3, left.Count);
+        Assert.Equal(4, left.Count);
         Assert.Contains(left, r => r.Status == JobRunStatus.Running);
         Assert.Contains(left, r => r.Status == JobRunStatus.Held && r.FinishedAtUtc is null);
+        Assert.Contains(left, r => r.Status == JobRunStatus.Succeeded && r.FinishedAtUtc == Now.AddDays(-31).AddSeconds(JobRunSweeper.PruneBatchSize + 5));
+    }
+
+    /// <summary>
+    /// A job whose last work is older than the retention keeps it: its last finished run, last success and last
+    /// decisive run survive the prune, so the overview reads Healthy with an old Last work done, never Idle. Before,
+    /// photo thumbnails read "Never run" three months after the last photo although every thumbnail existed.
+    /// </summary>
+    [Fact]
+    public async Task Each_jobs_last_work_last_success_and_last_decisive_run_survive_the_prune()
+    {
+        var old = Now.AddDays(-SystemSettingsDefaults.JobRunRetentionDays - 10);
+        Guid lastWork, lastSuccess, lastDecisive;
+        await using (var context = NewContext())
+        {
+            JobRun Run<TRun>(JobRunStatus status, int day)
+                where TRun : JobRun, new()
+            {
+                var run = new TRun { JobRunId = Guid.NewGuid(), StartedAtUtc = old.AddDays(day), LastActivityAtUtc = old.AddDays(day) };
+                run.Finish(status, status == JobRunStatus.Failed ? JobFailureCategory.Internal : null, old.AddDays(day).AddMinutes(1));
+                context.JobRuns.Add(run);
+                return run;
+            }
+
+            Run<PhotoThumbnailJobRun>(JobRunStatus.Succeeded, 0);
+            lastSuccess = Run<PhotoThumbnailJobRun>(JobRunStatus.Succeeded, 1).JobRunId;
+            lastDecisive = Run<PhotoThumbnailJobRun>(JobRunStatus.Failed, 2).JobRunId;
+            lastWork = Run<PhotoThumbnailJobRun>(JobRunStatus.Skipped, 3).JobRunId;
+            Run<RecurrenceKeyBackfillJobRun>(JobRunStatus.Succeeded, 0);
+            Run<RecurrenceKeyBackfillJobRun>(JobRunStatus.Succeeded, 1);
+            await context.SaveChangesAsync();
+        }
+
+        await using var scope = services.CreateAsyncScope();
+        var pruned = await scope.ServiceProvider.GetRequiredService<JobRunSweeper>().PruneAsync(default);
+
+        Assert.Equal(2, pruned);
+        var left = (await RunsAsync()).Where(r => r.JobType == JobType.PhotoThumbnails).Select(r => r.JobRunId).ToHashSet();
+        Assert.Equal(new HashSet<Guid> { lastWork, lastSuccess, lastDecisive }, left);
+        Assert.Single(await RunsAsync(), r => r.JobType == JobType.RecurrenceKeyBackfill);
     }
 
     /// <summary>

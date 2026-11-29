@@ -29,6 +29,11 @@ namespace Odyssey.Core.Jobs;
 /// <param name="StaleAfter">How long a <c>Running</c> row may go without activity before the sweep abandons it.</param>
 /// <param name="ManualRunClaims">The claims a manual run needs beyond <c>system-settings.update</c> (S1). Never sent.</param>
 /// <param name="DetailReadClaim">The claim beyond <c>system-settings.read</c> that reveals the job's own fields (A1/S5).</param>
+/// <param name="RunsInBursts">
+/// Whether a scheduled run is a burst (consecutive working ticks extend one row, the first idle tick finishes it).
+/// <c>false</c> for a job whose scheduled run is one exclusive pass — the exchange-rate sync, file-storage maintenance
+/// and the instrument-price sync — which is working for as long as it is open.
+/// </param>
 /// <param name="ManualRunSupported">
 /// Whether the page offers a manual run (issue #444). <c>false</c> for a job that only ever runs work a user consented
 /// to: <c>POST …/runs</c> answers <c>409 job-run.manual-run-unsupported</c> before any claim check or insert.
@@ -42,8 +47,15 @@ public sealed record JobCatalogueEntry(
     TimeSpan StaleAfter,
     IReadOnlyList<string> ManualRunClaims,
     string? DetailReadClaim,
-    bool ManualRunSupported = true)
+    bool ManualRunSupported = true,
+    bool RunsInBursts = true)
 {
+    /// <summary>
+    /// How long after a burst's last work it still reads as working (<see cref="BackgroundJobSummary.IsActive"/>): two
+    /// ticks, and never less than a minute, so one slow tick between two working ones does not flicker the chip.
+    /// </summary>
+    public TimeSpan ActiveWindow => Tick * 2 > TimeSpan.FromMinutes(1) ? Tick * 2 : TimeSpan.FromMinutes(1);
+
     /// <summary>Every job writes its heartbeat at most this often (§3.3 step 1).</summary>
     public TimeSpan HeartbeatInterval => JobRunRecorder.HeartbeatInterval;
 
@@ -74,7 +86,8 @@ public static class JobCatalogue
             Cadence: null, DynamicCadence: true,
             StaleAfter: TimeSpan.FromMinutes(2 * ExchangeRateSyncConstants.RunTimeoutMinutes),
             ManualRunClaims: [],
-            DetailReadClaim: null),
+            DetailReadClaim: null,
+            RunsInBursts: false),
 
         // The stale window uses the tracked-points cap's ceiling rather than the live setting: the sweep then never
         // needs the settings store, and the window can only be longer than the spec's, never shorter than a live burst.
@@ -91,7 +104,8 @@ public static class JobCatalogue
             Cadence: FileStorageMaintenanceJob.PassInterval, DynamicCadence: false,
             StaleAfter: FileStorageMaintenanceJob.LeaseDuration + TimeSpan.FromMinutes(5),
             ManualRunClaims: [PermissionClaims.FileStorageRead],
-            DetailReadClaim: PermissionClaims.FileStorageRead),
+            DetailReadClaim: PermissionClaims.FileStorageRead,
+            RunsInBursts: false),
 
         new(JobType.PhotoThumbnails, typeof(PhotoThumbnailJob), PhotoThumbnailTiming.Interval,
             Cadence: null, DynamicCadence: false,
@@ -116,7 +130,8 @@ public static class JobCatalogue
             Cadence: null, DynamicCadence: true,
             StaleAfter: TimeSpan.FromMinutes(2 * InstrumentPriceSyncConstants.RunTimeoutMinutes),
             ManualRunClaims: [],
-            DetailReadClaim: null),
+            DetailReadClaim: null,
+            RunsInBursts: false),
         // The news reader (issue #470 §11.1 item 4): work-driven, every replica, coordinated by per-feed leases — the
         // leases are the guard, so a scheduled burst is not exclusive. A manual run only marks eligible feeds due;
         // both it and the card follow news-feeds.update, the claim that manages feeds. The stale window covers a

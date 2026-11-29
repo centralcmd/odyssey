@@ -28,6 +28,18 @@ next one going ahead, runs never overlapping. Rules:
   sweeps stale rows every 5 minutes and prunes past `JobRunRetentionDays` hourly. The Admin page is
   `/background-jobs` over `GET/POST /api/background-jobs/...`, gated on `system-settings.read`/`.update` plus
   each job's own claims, which never leave the server.
+- **Health and activity are two facts on the overview.** `JobHealth` is NotTicking → Held → NotConfigured → Failing →
+  Overdue → Idle (ticking, no work in the log) → Healthy; `IsActive` (the **Working** chip) is a live open run that is
+  manual, an exclusive pass (`RunsInBursts: false`), or a burst whose last work is within `ActiveWindow` (two ticks,
+  at least a minute). An open burst alone is not activity: it stays open until an idle tick. A tick counts as work
+  only when it changed something (the news reader's 304s, unchanged bodies, failed fetches and failed artwork are
+  checks), or a busy reader keeps its burst open all day. Retention never prunes a job's last work, last success or
+  last decisive run (`JobRunSweeper.KeptRunIdsAsync`), so an old job reads Healthy, not Idle. Every summary carries
+  its tick (`CheckIntervalSeconds`) and a queue job its `PendingCount`, behind the job's detail-read claim.
+- **A new `JobType` widens both job-type CHECKs** (`CK_JobRuns_JobType`, `CK_JobHeartbeats_JobType`) with a migration.
+  Missing it, every heartbeat and run row of the job is refused and the page reads *Not ticking* for good, as
+  `NewsArticleExtraction` (15) did; `NewsModelTests` builds the expected list from `JobCatalogue`, and
+  `JobRunsRelationalTests` inserts a row of every catalogued job on MariaDB.
 - **The worker mounts and verifies the file volumes** (issue #346 A3). `FileStorageMaintenanceJob` (ticking
   every 30 s, one pass per 1 h `PassInterval`) erases released files, sweeps abandoned writes, scrubs integrity and reconciles the disk, elected per tick
   by the single-row `FileStorageMaintenanceLeases` lease. **The job runs the worker's storage checks itself**
