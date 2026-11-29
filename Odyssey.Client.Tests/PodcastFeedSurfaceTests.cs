@@ -67,7 +67,7 @@ public class PodcastFeedSurfaceTests
         cut.Find("input[type=url], input#nf-form-url, #nf-form-url input").Input("https://show.example/podcast.xml");
 
         Assert.True(await Submit(cut));
-        Assert.Equal((NewsFeedKind.Podcast, true, true, PodcastLimits.DefaultAutoDeleteDays),
+        Assert.Equal((NewsFeedKindChoice.Podcast, true, true, PodcastLimits.DefaultAutoDeleteDays),
             (sent!.Kind, sent.AutoDownload, sent.AutoDeleteEnabled, sent.AutoDeleteAfterDays));
     }
 
@@ -97,7 +97,7 @@ public class PodcastFeedSurfaceTests
 
         Assert.True(await Submit(cut));
 
-        Assert.Equal((NewsFeedKind.Article, false, false, 14), (sent!.Kind, sent.AutoDownload, sent.AutoDeleteEnabled, sent.AutoDeleteAfterDays));
+        Assert.Equal(((NewsFeedKindChoice?)NewsFeedKindChoice.Article, (bool?)false, (bool?)false, (int?)14), (sent!.Kind, sent.AutoDownload, sent.AutoDeleteEnabled, sent.AutoDeleteAfterDays));
     }
 
     [Fact]

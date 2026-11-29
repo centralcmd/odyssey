@@ -387,7 +387,7 @@ public partial class NewsFeedDialog
                 TagIds = [.. _tagIds.Select(Guid.Parse)],
                 // A PUT is a full replacement (issue #556 §5.1 #2): all four are always sent. With Articles selected
                 // the automation goes as off — the server refuses it on an article feed — and the day count as kept.
-                Kind = _kind,
+                Kind = _kind.ToChoice(),
                 AutoDownload = IsPodcast && _autoDownload,
                 AutoDeleteEnabled = IsPodcast && _autoDelete,
                 AutoDeleteAfterDays = DaysToSend(current),
@@ -402,7 +402,7 @@ public partial class NewsFeedDialog
                 FetchIntervalMinutes = interval,
                 DownloadImages = _downloadImages,
                 TagIds = _tagIds.Count == 0 ? null : [.. _tagIds.Select(Guid.Parse)],
-                Kind = _kind,
+                Kind = _kind.ToChoice(),
                 AutoDownload = IsPodcast && _autoDownload,
                 AutoDeleteEnabled = IsPodcast && _autoDelete,
                 AutoDeleteAfterDays = DaysToSend(null),

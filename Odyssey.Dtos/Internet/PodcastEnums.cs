@@ -149,3 +149,14 @@ public enum PodcastEpisodeSortBy
     Newest = 0,
     Oldest = 1,
 }
+
+/// <summary>Maps a stored kind onto the request choice that names it explicitly (issue #610 §8.2).</summary>
+public static class NewsFeedKindChoices
+{
+    public static NewsFeedKindChoice ToChoice(this NewsFeedKind kind) => kind switch
+    {
+        NewsFeedKind.Article => NewsFeedKindChoice.Article,
+        NewsFeedKind.Podcast => NewsFeedKindChoice.Podcast,
+        _ => NewsFeedKindChoice.Unknown,
+    };
+}

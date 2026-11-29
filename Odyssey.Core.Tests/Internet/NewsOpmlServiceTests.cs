@@ -768,4 +768,105 @@ public sealed class NewsOpmlServiceTests : IDisposable
 
         public Task<IReadOnlyList<NewsPrivateHostGrant>> GetAllowListAsync(CancellationToken cancellationToken = default) => Task.FromResult(Grants);
     }
+
+    // ── Feed types (issue #610 §5.4, §8.3) ───────────────────────────────────────────────────────────
+
+    private static string OdysseyOpml(params string[] outlines) =>
+        $"<opml version=\"2.0\" xmlns:odyssey=\"{OpmlDocumentReader.OdysseyNamespace}\"><body>{string.Concat(outlines)}</body></opml>";
+
+    private async Task<NewsFeed> StoredAsync(string url, OdysseyContext? context = null) =>
+        await (context ?? Context()).NewsFeeds.AsNoTracking().SingleAsync(f => f.Url == url);
+
+    [Fact]
+    public async Task AC4_An_odyssey_podcast_comes_in_typed_with_its_automation_and_the_report_says_so()
+    {
+        var result = await ImportAsync(OdysseyOpml(
+            Feed("https://show.example/podcast.rss", "Show", extra: "odyssey:kind=\"podcast\" odyssey:autoDownload=\"true\" odyssey:autoDeleteAfterDays=\"14\""),
+            Feed("https://site.example/rss", "Site", extra: "odyssey:kind=\"article\"")));
+
+        var show = await StoredAsync("https://show.example/podcast.rss");
+        Assert.Equal((NewsFeedKind.Podcast, NewsFeedKindSource.Import, true, true, 14), (show.Kind, show.KindSource, show.AutoDownload, show.AutoDeleteEnabled, show.AutoDeleteAfterDays));
+        Assert.Null(show.KindChangedAtUtc);
+        Assert.Equal(Now, show.AutoDeleteChangedAtUtc);
+        var site = await StoredAsync("https://site.example/rss");
+        Assert.Equal((NewsFeedKind.Article, NewsFeedKindSource.Import, false, false), (site.Kind, site.KindSource, site.AutoDownload, site.AutoDeleteEnabled));
+
+        var row = result.Items.Single(i => i.Url == "https://show.example/podcast.rss");
+        Assert.Equal((NewsFeedKind.Podcast, NewsFeedKindSource.Import, true, 14), (row.Kind, row.KindSource, row.AutoDownload, row.AutoDeleteAfterDays));
+        Assert.Equal((1, 0, 1), (result.PodcastsImported, result.KindPending, result.AutomationEnabled));
+    }
+
+    [Fact]
+    public async Task AC3_A_foreign_file_creates_every_feed_pending()
+    {
+        var result = await ImportAsync(Opml(Feed("https://a.example/rss", "A"), Feed("https://b.example/rss", "B")));
+
+        Assert.All(await Context().NewsFeeds.AsNoTracking().ToListAsync(),
+            f => Assert.Equal((NewsFeedKind.Article, NewsFeedKindSource.Pending, false, false), (f.Kind, f.KindSource, f.AutoDownload, f.AutoDeleteEnabled)));
+        Assert.All(result.Items, i => Assert.Equal((NewsFeedKind?)NewsFeedKind.Article, i.Kind));
+        Assert.All(result.Items, i => Assert.Equal((NewsFeedKindSource?)NewsFeedKindSource.Pending, i.KindSource));
+        Assert.Equal((0, 2, 0), (result.PodcastsImported, result.KindPending, result.AutomationEnabled));
+    }
+
+    [Theory]
+    [InlineData("odyssey:kind=\"Podcast\" odyssey:autoDownload=\"true\"")]
+    [InlineData("odyssey:kind=\"video\"")]
+    [InlineData("odyssey:kind=\"\"")]
+    public async Task AC5_A_kind_that_is_not_exact_is_ignored_and_the_feed_comes_in_pending(string extra)
+    {
+        await ImportAsync(OdysseyOpml(Feed("https://odd.example/rss", "Odd", extra: extra)));
+
+        var feed = await StoredAsync("https://odd.example/rss");
+        Assert.Equal((NewsFeedKind.Article, NewsFeedKindSource.Pending, false), (feed.Kind, feed.KindSource, feed.AutoDownload));
+    }
+
+    [Theory]
+    [InlineData("odyssey:kind=\" podcast \" odyssey:autoDownload=\"yes\" odyssey:autoDeleteAfterDays=\"+14\"")]
+    [InlineData("odyssey:kind=\"podcast\" odyssey:autoDownload=\"TRUE\" odyssey:autoDeleteAfterDays=\"0\"")]
+    [InlineData("odyssey:kind=\"podcast\" odyssey:autoDeleteAfterDays=\"99999\"")]
+    public async Task AC5_Automation_that_is_not_exact_is_off(string extra)
+    {
+        var result = await ImportAsync(OdysseyOpml(Feed("https://pod.example/rss", "Pod", extra: extra)));
+
+        var feed = await StoredAsync("https://pod.example/rss");
+        Assert.Equal((NewsFeedKind.Podcast, NewsFeedKindSource.Import, false, false), (feed.Kind, feed.KindSource, feed.AutoDownload, feed.AutoDeleteEnabled));
+        Assert.Equal(0, result.AutomationEnabled);
+    }
+
+    [Fact]
+    public async Task Automation_on_an_article_feed_is_ignored()
+    {
+        await ImportAsync(OdysseyOpml(Feed("https://site.example/rss", "Site", extra: "odyssey:kind=\"article\" odyssey:autoDownload=\"true\" odyssey:autoDeleteAfterDays=\"30\"")));
+
+        var feed = await StoredAsync("https://site.example/rss");
+        Assert.Equal((false, false), (feed.AutoDownload, feed.AutoDeleteEnabled));
+    }
+
+    [Fact]
+    public async Task AC6_Export_then_import_round_trips_the_type_and_automation_and_leaves_a_pending_feed_untyped()
+    {
+        var podcast = await SeedFeedAsync("https://show.example/podcast.rss", title: "Show");
+        var pending = await SeedFeedAsync("https://new.example/rss", title: "New");
+        var context = Context();
+        var stored = await context.NewsFeeds.SingleAsync(f => f.NewsFeedId == podcast);
+        stored.Kind = NewsFeedKind.Podcast;
+        stored.AutoDownload = true;
+        stored.AutoDeleteEnabled = true;
+        stored.AutoDeleteAfterDays = 21;
+        (await context.NewsFeeds.SingleAsync(f => f.NewsFeedId == pending)).KindSource = NewsFeedKindSource.Pending;
+        await context.SaveChangesAsync();
+
+        var xml = await ExportAsync();
+        var outlines = XDocument.Parse(xml).Descendants("outline").Where(o => o.Attribute("xmlUrl") is not null).ToList();
+        var showOutline = outlines.Single(o => (string?)o.Attribute("xmlUrl") == "https://show.example/podcast.rss");
+        Assert.Equal(("podcast", "true", "21"), ((string?)showOutline.Attribute(Ody + "kind"), (string?)showOutline.Attribute(Ody + "autoDownload"), (string?)showOutline.Attribute(Ody + "autoDeleteAfterDays")));
+        Assert.Equal("rss", (string?)showOutline.Attribute("type"));
+        Assert.Null(outlines.Single(o => (string?)o.Attribute("xmlUrl") == "https://new.example/rss").Attribute(Ody + "kind"));
+
+        var other = Context($"news-opml-roundtrip-{Guid.NewGuid():N}");
+        await ImportAsync(xml, context: other);
+        var show = await StoredAsync("https://show.example/podcast.rss", other);
+        Assert.Equal((NewsFeedKind.Podcast, NewsFeedKindSource.Import, true, true, 21), (show.Kind, show.KindSource, show.AutoDownload, show.AutoDeleteEnabled, show.AutoDeleteAfterDays));
+        Assert.Equal(NewsFeedKindSource.Pending, (await StoredAsync("https://new.example/rss", other)).KindSource);
+    }
 }

@@ -99,9 +99,40 @@ public sealed class NewsIngestor(
             resolutions = NewsIdentityResolver.Resolve(items.Select(i => i.Item.Keys).ToList(), snapshot);
         }
 
+        // Type detection (issue #610 §3): a Pending feed's type is decided once, from this parse, BEFORE any item is
+        // stored, so its articles never need a kind rewrite. A parse with no items leaves it Pending for the next one.
+        if (claim.KindSource == Dtos.Internet.NewsFeedKindSource.Pending && Parsing.NewsFeedKindClassifier.Classify(feed) is { } detected)
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var context = scope.ServiceProvider.GetRequiredService<OdysseyContext>();
+            var decided = false;
+            var outcome = await NewsTransactions.RunAsync(context, () => session.WithFenceAsync(context, async _ =>
+            {
+                // The fence save first: a lost lease throws here and the decision is never written.
+                await context.SaveChangesAsync(cancellationToken);
+                decided = await NewsFeedKindDecision.DecideAsync(context, claim.FeedId, detected, cancellationToken);
+                await context.SaveChangesAsync(cancellationToken);
+            }, cancellationToken), cancellationToken);
+            if (outcome != NewsFenceOutcome.Ok)
+            {
+                return new NewsIngestSummary { Failures = failures, TransientSkip = true, Aborted = session.Aborted };
+            }
+
+            if (!decided)
+            {
+                // A user chose the type (or the feed is being deleted) after the claim: this claim's kind and automation
+                // are stale, so nothing is stored; the next fetch claims the feed afresh. No failure is counted.
+                logger.LogInformation("News feed {FeedId}: its type was decided elsewhere during this fetch; the items wait for the next one.", claim.FeedId);
+                return new NewsIngestSummary { Failures = failures, TransientSkip = true };
+            }
+
+            session.EffectiveKind = detected;
+            logger.LogInformation("News feed {FeedId}: type detected as {Kind}.", claim.FeedId, detected);
+        }
+
         // Podcasts (issue #556 §3.4): the channel fields and the fetch's auto-download state, before any item.
         Podcasts.PodcastIngestState? podcast = null;
-        if (claim.Kind == Dtos.Internet.NewsFeedKind.Podcast)
+        if (session.EffectiveKind == Dtos.Internet.NewsFeedKind.Podcast)
         {
             await using var scope = scopes.CreateAsyncScope();
             var context = scope.ServiceProvider.GetRequiredService<OdysseyContext>();
@@ -319,7 +350,7 @@ public sealed class NewsIngestor(
             SortAtUtc = NewsFetchRules.SortAt(item.PublishedAtUtc, now),
             FeedVisible = claim.FeedVisible,
             Language = language is null ? null : NewsText.Clamp(language, NewsLimits.MaxLanguageLength),
-            FeedKind = claim.Kind,
+            FeedKind = session.EffectiveKind,
         };
         Apply(article, item);
 
