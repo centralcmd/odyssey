@@ -161,6 +161,7 @@ internal sealed class SystemSettingConfiguration : IEntityTypeConfiguration<Syst
             new SystemSetting { Key = SystemSettingsKeys.PodcastAudioStoreMaxGiB, Value = "50", UpdatedAt = seededAt },
             new SystemSetting { Key = SystemSettingsKeys.PodcastAudioMaxEpisodeMb, Value = "1024", UpdatedAt = seededAt },
             new SystemSetting { Key = SystemSettingsKeys.PodcastAutoDownloadsPerFeedPerDay, Value = "5", UpdatedAt = seededAt },
+            new SystemSetting { Key = SystemSettingsKeys.NewsExtractionMaxPageMegabytes, Value = "5", UpdatedAt = seededAt },
             new SystemSetting { Key = SystemSettingsKeys.PodcastAutoDownloadMaxUnfetchedPerFeed, Value = "5", UpdatedAt = seededAt },
             // Filesystem object storage (issue #346): a day's grace before a released file leaves the disk.
             new SystemSetting { Key = SystemSettingsKeys.FileStorageDeletionGraceHours, Value = "24", UpdatedAt = seededAt },

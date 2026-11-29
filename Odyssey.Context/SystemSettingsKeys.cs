@@ -283,6 +283,9 @@ public static class SystemSettingsKeys
     public const string PodcastAutoDownloadsPerFeedPerDay = "PodcastAutoDownloadsPerFeedPerDay";
     public const string PodcastAutoDownloadMaxUnfetchedPerFeed = "PodcastAutoDownloadMaxUnfetchedPerFeed";
 
+    // Full-article extraction (issue #605 §8): the largest article page the worker downloads.
+    public const string NewsExtractionMaxPageMegabytes = "NewsExtractionMaxPageMegabytes";
+
     public static readonly string[] AllKeys =
     [
         RequireTwoFactor,
@@ -378,6 +381,7 @@ public static class SystemSettingsKeys
         PodcastAudioMaxEpisodeMb,
         PodcastAutoDownloadsPerFeedPerDay,
         PodcastAutoDownloadMaxUnfetchedPerFeed,
+        NewsExtractionMaxPageMegabytes,
         RecipeImportEnabled,
         RecipeImportRetentionDays,
     ];

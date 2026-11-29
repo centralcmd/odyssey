@@ -590,6 +590,19 @@ internal static partial class SystemSettingsRegistry
             Write = (dto, v) => dto.PodcastAutoDownloadMaxUnfetchedPerFeed = v,
             CacheKeyToEvict = Odyssey.Core.Internet.News.NewsSettingsLookup.CacheKey,
         },
+        // Full-article extraction (issue #605 §8): the page download cap, read by the worker through the news lookup.
+        new IntSetting
+        {
+            Key = SystemSettingsKeys.NewsExtractionMaxPageMegabytes,
+            Min = SystemSettingsBounds.NewsExtractionMaxPageMegabytesMin,
+            Max = SystemSettingsBounds.NewsExtractionMaxPageMegabytesMax,
+            FieldName = nameof(SystemSettingsUpdate.NewsExtractionMaxPageMegabytes),
+            RequiredClaim = PermissionClaims.SystemSettingsUpdate,
+            DefaultValue = Int(SystemSettingsDefaults.NewsExtractionMaxPageMegabytes),
+            Read = r => r.NewsExtractionMaxPageMegabytes,
+            Write = (dto, v) => dto.NewsExtractionMaxPageMegabytes = v,
+            CacheKeyToEvict = Odyssey.Core.Internet.News.NewsSettingsLookup.CacheKey,
+        },
     ];
 
     private static SystemSettingDescriptor[] FileObjectStorage() =>

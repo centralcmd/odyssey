@@ -332,6 +332,10 @@ public sealed record SystemSettingsDto
 
     public int PodcastAutoDownloadMaxUnfetchedPerFeed { get; set; }
 
+    // ── Full-article extraction (issue #605 §8) ──────────────────────────────────────────────────
+
+    public int NewsExtractionMaxPageMegabytes { get; set; }
+
     // ── Filesystem object storage (issue #346) ───────────────────────────────────────────────────
 
     /// <summary>Hours a released file stays on disk before the maintenance job removes it.</summary>

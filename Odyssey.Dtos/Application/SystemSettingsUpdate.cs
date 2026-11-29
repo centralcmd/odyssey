@@ -582,6 +582,11 @@ public sealed record SystemSettingsUpdate
     [Range(SystemSettingsBounds.PodcastAutoDownloadMaxUnfetchedPerFeedMin, SystemSettingsBounds.PodcastAutoDownloadMaxUnfetchedPerFeedMax)]
     public int? PodcastAutoDownloadMaxUnfetchedPerFeed { get; set; }
 
+    // Full-article extraction (issue #605 §8): a cap, so a degraded read moves it smaller.
+
+    [Range(SystemSettingsBounds.NewsExtractionMaxPageMegabytesMin, SystemSettingsBounds.NewsExtractionMaxPageMegabytesMax)]
+    public int? NewsExtractionMaxPageMegabytes { get; set; }
+
     // ---------------------------------------------------------------------------------------------
     // Filesystem object storage (issue #346 §4.3). The security claim: this is the retention period
     // for deleted personal data, so every change is audited.

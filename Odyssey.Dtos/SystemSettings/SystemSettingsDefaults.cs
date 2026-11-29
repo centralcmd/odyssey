@@ -422,4 +422,7 @@ public static class SystemSettingsDefaults
 
     /// <summary>Auto-downloaded episodes a podcast may hold that no device has fetched yet.</summary>
     public const int PodcastAutoDownloadMaxUnfetchedPerFeed = 5;
+
+    /// <summary>The largest article page full-article extraction downloads, in MB after decompression (issue #605 §7.5).</summary>
+    public const int NewsExtractionMaxPageMegabytes = 5;
 }

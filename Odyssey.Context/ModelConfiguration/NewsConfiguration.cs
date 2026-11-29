@@ -29,7 +29,7 @@ internal sealed class NewsFeedConfiguration : IEntityTypeConfiguration<NewsFeed>
         entity.Property(f => f.Kind).HasConversion<byte>();
         entity.Property(f => f.AutoDeleteAfterDays).HasDefaultValue(PodcastLimits.DefaultAutoDeleteDays);
         // Full-article extraction (issue #605 §4.1): every feed, existing ones included, starts On request at 500.
-        entity.Property(f => f.ExtractionMode).HasConversion<byte>().HasDefaultValue(NewsExtractionMode.Manual);
+        entity.Property(f => f.ExtractionMode).HasConversion<byte>().HasDefaultValue(NewsExtractionMode.Manual).HasSentinel((NewsExtractionMode)0);
         entity.Property(f => f.ExtractionThresholdChars).HasDefaultValue(NewsLimits.DefaultExtractionThresholdChars);
         entity.ToTable(tb =>
         {
