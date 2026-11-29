@@ -40,6 +40,30 @@
         </div>
     </div>
 
+    @* Bulk automation (issue #614 §3): static — the focused heading leads the report and nothing here changes after render. *@
+    @if (r.AutomationEnabled > 0)
+    {
+        var automated = r.Items.Where(i => i.Outcome == NewsOpmlImportOutcome.Created && ImportNewsFeedsDialog.AutomationLine(i) is not null)
+            .Take(ImportNewsFeedsDialog.AutomationListMax).ToList();
+        var more = ImportNewsFeedsDialog.AutomationMore(r, automated.Count);
+        <OdsAlert Severity="Severity.Warning" Live="OdsAlertLive.None">
+            <div class="nw-opml-auto">
+                <p class="nw-opml-auto-l">@ImportNewsFeedsDialog.AutomationSentence(r.AutomationEnabled)</p>
+                <ul class="nw-opml-auto-list">
+                    @foreach (var row in automated)
+                    {
+                        <li><bdi>@(string.IsNullOrWhiteSpace(row.Title) ? "Untitled feed" : row.Title)</bdi></li>
+                    }
+                    @if (more is not null)
+                    {
+                        <li>@more</li>
+                    }
+                </ul>
+                @* A real link: Blazor's router navigates a plain click, and a modified click keeps the browser's own behaviour. *@
+                <a class="nw-inline-link" href="/podcasts" @onclick="ReviewAsync">Review them under Podcasts</a>
+            </div>
+        </OdsAlert>
+    }
     @if (r.Feeds == 0)
     {
         <div class="cal-imp-note">
@@ -51,6 +75,13 @@
     {
         <div class="cal-imp-clean">
             <span class="material-icons" aria-hidden="true">task_alt</span>Every feed in the file was added.
+        </div>
+        @* The Added group is still listed (collapsed), so each feed's type is never only in a hidden branch (issue #614 §3). *@
+        <div class="cal-imp-skips">
+            @foreach (var group in ImportNewsFeedsDialog.Groups(r).Where(g => g.Id == ImportNewsFeedsDialog.CreatedGroupId))
+            {
+                @Disclosure(group.Id, group.Reason, group.Count, group.Rows.Count, "feeds", group.Neutral, FeedRows(group))
+            }
         </div>
     }
     else
@@ -103,11 +134,26 @@
             <span>@ImportNewsFeedsDialog.DroppedNote</span>
         </div>
     }
+    @if (r.PodcastsImported > 0)
+    {
+        <div class="cal-imp-note">
+            <span class="material-icons" aria-hidden="true">podcasts</span>
+            <span>@ImportNewsFeedsDialog.PodcastsImportedNote(r.PodcastsImported)</span>
+        </div>
+    }
+    @if (r.KindPending > 0)
+    {
+        <div class="cal-imp-note">
+            <span class="material-icons" aria-hidden="true">manage_search</span>
+            <span>@ImportNewsFeedsDialog.KindPendingNote(r.KindPending)</span>
+        </div>
+    }
     @if (r.Created > 0)
     {
         <div class="cal-imp-note">
             <span class="material-icons" aria-hidden="true">schedule</span>
-            <span>New feeds show as Pending until their first fetch. Paused ones are listed under Status: Paused.</span>
+            @* Not "Pending": that word would read as a type state beside the type notes (issue #614 §3). *@
+            <span>New feeds are checked for the first time shortly. Paused ones are listed under Status: Paused.</span>
         </div>
     }
 </div>
@@ -116,6 +162,13 @@
     [Parameter, EditorRequired] public NewsOpmlImportResult Result { get; set; } = default!;
 
     [Parameter, EditorRequired] public string FileName { get; set; } = default!;
+
+    /// <summary>"Review them under Podcasts": the dialog closes without a focus return and the page navigates.</summary>
+    [Parameter] public EventCallback ReviewPodcasts { get; set; }
+
+    /// <summary>A plain activation closes the dialog first; a modified click (new tab, new window) leaves it open.</summary>
+    private Task ReviewAsync(MouseEventArgs e) =>
+        e.Button != 0 || e.CtrlKey || e.MetaKey || e.ShiftKey || e.AltKey ? Task.CompletedTask : ReviewPodcasts.InvokeAsync();
 
     private readonly HashSet<string> _openGroups = new(StringComparer.Ordinal);
 
@@ -138,6 +191,15 @@
                     @if (group.WithMessage && !string.IsNullOrWhiteSpace(row.Message))
                     {
                         <span class="nw-opml-msg">@row.Message</span>
+                    }
+                    @if (row.Outcome == NewsOpmlImportOutcome.Created)
+                    {
+                        @* Block lines of their own (the row is a flex column), never run into the URL. *@
+                        <span class="nw-opml-msg">@ImportNewsFeedsDialog.TypeLine(row)</span>
+                        @if (ImportNewsFeedsDialog.AutomationLine(row) is { } automation)
+                        {
+                            <span class="nw-opml-msg">@automation</span>
+                        }
                     }
                 </span>
             </li>

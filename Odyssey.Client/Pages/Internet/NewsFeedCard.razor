@@ -39,6 +39,11 @@
         {
             <OdsChip Tone="OdsChipTone.Outline" Icon="podcasts" Class="sm">Podcast</OdsChip>
         }
+        @* Undecided type (issue #614 §3 state 3): its own words, never the health word "Pending". *@
+        @if (IsDetecting)
+        {
+            <OdsChip Tone="OdsChipTone.Outline" Icon="manage_search" Class="sm">Detecting type</OdsChip>
+        }
         <NewsFeedHealthChip Health="Feed.Health" DescribedBy="@(QuotaText is null ? null : QuotaId)" />
         @if (QuotaText is { } quota)
         {
@@ -83,6 +88,13 @@
             <OdsInfoTile Icon="monitor_heart" Label="Health" ValueVariant="OdsInfoTileVariant.Text">
                 <Value><NewsFeedHealthChip Health="Feed.Health" Compact="true" /></Value>
             </OdsInfoTile>
+            @* Type (issue #614 §3 state 4): a decided feed only — while detecting, the chip says it. Every news.read holder sees it. *@
+            @if (!IsDetecting)
+            {
+                <OdsInfoTile Icon="category" Label="Type" ValueVariant="OdsInfoTileVariant.Text">
+                    <Value>@TypeText(Feed.Kind, Feed.KindSource)</Value>
+                </OdsInfoTile>
+            }
             <OdsInfoTile Icon="schedule" Label="Last success" ValueVariant="OdsInfoTileVariant.Text">
                 <Value>@(Feed.LastSuccessAtUtc is { } success ? OdsRelativeTime.Absolute(Utc(success)) : "Never")</Value>
             </OdsInfoTile>

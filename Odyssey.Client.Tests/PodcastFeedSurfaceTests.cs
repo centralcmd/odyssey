@@ -207,6 +207,29 @@ public class PodcastFeedSurfaceTests
         Assert.Contains("Audio on the server", cut.Find($"#nf-{podcast.Id}").TextContent, StringComparison.Ordinal);
     }
 
+    [Fact] // issue #614 AC 6, AC 7
+    public async Task An_undecided_card_shows_detecting_type_and_a_decided_one_its_type_tile()
+    {
+        var pending = NewsFeedsPageTests.Feed("Pending feed", f => { f.KindSource = NewsFeedKindSource.Pending; f.Health = NewsFeedHealth.Pending; });
+        var detected = PodcastsPageTests.Podcast("Detected show", f => f.KindSource = NewsFeedKindSource.Detected);
+        await using var context = FeedsContext([pending, detected]);
+
+        var cut = context.Render<NewsFeedsPage>();
+        var card = cut.WaitForElement($"#nf-{pending.Id}");
+        var chips = card.QuerySelectorAll(".odc-chip").Select(c => c.TextContent.Trim()).ToList();
+        Assert.Contains(chips, c => c.EndsWith("Detecting type", StringComparison.Ordinal));
+        Assert.True(chips.FindIndex(c => c.EndsWith("Detecting type", StringComparison.Ordinal)) < chips.FindIndex(c => c.Contains("Pending first fetch", StringComparison.Ordinal)));
+
+        cut.Find($"#nf-{pending.Id} .odc-record-trigger").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Health", cut.Find($"#nf-{pending.Id}").TextContent, StringComparison.Ordinal));
+        // No Type tile while detecting: the chip already says it (it would read "Articles").
+        Assert.DoesNotContain(cut.Find($"#nf-{pending.Id}").QuerySelectorAll(".odc-infotile"), t => t.TextContent.Contains("Articles", StringComparison.Ordinal));
+
+        cut.Find($"#nf-{detected.Id} .odc-record-trigger").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Podcast · detected automatically", cut.Find($"#nf-{detected.Id}").TextContent, StringComparison.Ordinal));
+        Assert.DoesNotContain("Detecting type", cut.Find($"#nf-{detected.Id}").TextContent, StringComparison.Ordinal);
+    }
+
     // ── News ───────────────────────────────────────────────────────────────────────────────────────
 
     private static NewsPageTestContext NewsContext(params NewsFeedCatalogueEntry[] catalogue)

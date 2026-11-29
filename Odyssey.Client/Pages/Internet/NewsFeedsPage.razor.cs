@@ -814,7 +814,9 @@ public partial class NewsFeedsPage
 
             _openId = saved.Id;
             _revealId = saved.Id;
-            Say(NewsFeedback.Success(Snackbar, "Feed added. Odyssey will fetch it shortly."));
+            Say(NewsFeedback.Success(Snackbar, saved.KindSource == NewsFeedKindSource.Pending
+                ? "Feed added. Odyssey fetches it shortly and then sets its type."
+                : "Feed added. Odyssey will fetch it shortly."));
         }
         else
         {
@@ -1056,6 +1058,19 @@ public partial class NewsFeedsPage
         if (_failure is null)
         {
             Say("Feed list updated.");
+        }
+    }
+
+    /// <summary>
+    /// "Review them under Podcasts" (issue #614 §3): the router is already leaving for /podcasts, which reads the same
+    /// catalogue cache, so the cache is still invalidated — but the list reload and "Feed list updated." are skipped.
+    /// </summary>
+    private void OnImportClosedForNavigation(bool sent)
+    {
+        _importOpen = false;
+        if (sent)
+        {
+            Catalogue.Invalidate();
         }
     }
 

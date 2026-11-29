@@ -40,6 +40,24 @@ public partial class NewsFeedCard
 
     private bool IsPodcast => Feed.Kind == NewsFeedKind.Podcast;
 
+    /// <summary>The type is still undecided (issue #610 §4): the worker sets it on the first successful fetch.</summary>
+    private bool IsDetecting => Feed.KindSource == NewsFeedKindSource.Pending;
+
+    /// <summary>
+    /// The Type tile (issue #614 §3 state 4): the kind word, then where it came from — none for the user's own choice or a
+    /// source this build does not know.
+    /// </summary>
+    internal static string TypeText(NewsFeedKind kind, NewsFeedKindSource source)
+    {
+        var word = kind == NewsFeedKind.Podcast ? "Podcast" : "Articles";
+        return source switch
+        {
+            NewsFeedKindSource.Detected => $"{word} · detected automatically",
+            NewsFeedKindSource.Import => $"{word} · from import",
+            _ => word,
+        };
+    }
+
     public static string CardId(Guid id) => $"nf-{id}";
 
     private string QuotaId => $"nf-quota-{Feed.Id}";
