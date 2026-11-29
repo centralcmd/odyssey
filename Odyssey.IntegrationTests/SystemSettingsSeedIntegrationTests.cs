@@ -116,8 +116,9 @@ public class SystemSettingsSeedIntegrationTests(MariaDbFixture fixture)
             // rows and the retired match-vocabulary cap (issue #433), then +3 for instrument prices (issue #446),
             // then +9 for the news reader (issue #470), then +2 for the OPML import caps (issue #508), then +1 for
             // the per-kind calendar event link cap (issue #521), then +4 for podcasts (issue #556), then +2 for AI recipe
-            // import's switch and retention period (issue #602).
-            Assert.Equal(95, rows.Count);
+            // import's switch and retention period (issue #602), then +1 for the full-article extraction page-size cap
+            // and +2 for AI extraction's switch and day cap (issue #605).
+            Assert.Equal(98, rows.Count);
             Assert.Equal(SystemSettingsKeys.AllKeys.OrderBy(key => key), rows.Keys.OrderBy(key => key));
 
             foreach (var (key, value) in ExpectedRows)

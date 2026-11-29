@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Odyssey.Dtos;
+using Odyssey.Dtos.Internet;
 
 namespace Odyssey.Context.ModelConfiguration;
 
@@ -27,9 +28,16 @@ internal sealed class NewsFeedConfiguration : IEntityTypeConfiguration<NewsFeed>
         // days start at the default the rule takes when it is first turned on.
         entity.Property(f => f.Kind).HasConversion<byte>();
         entity.Property(f => f.AutoDeleteAfterDays).HasDefaultValue(PodcastLimits.DefaultAutoDeleteDays);
+        // Full-article extraction (issue #605 §4.1): every feed, existing ones included, starts On request at 500.
+        entity.Property(f => f.ExtractionMode).HasConversion<byte>().HasDefaultValue(NewsExtractionMode.Manual).HasSentinel((NewsExtractionMode)0);
+        entity.Property(f => f.ExtractionThresholdChars).HasDefaultValue(NewsLimits.DefaultExtractionThresholdChars);
         entity.ToTable(tb =>
         {
             tb.HasCheckConstraint("CK_NewsFeeds_Kind", "`Kind` IN (0, 1)");
+            tb.HasCheckConstraint("CK_NewsFeeds_ExtractionMode", "`ExtractionMode` IN (1, 2, 3)");
+            tb.HasCheckConstraint(
+                "CK_NewsFeeds_ExtractionThreshold",
+                $"`ExtractionThresholdChars` BETWEEN {NewsLimits.MinExtractionThresholdChars} AND {NewsLimits.MaxExtractionThresholdChars}");
             tb.HasCheckConstraint(
                 "CK_NewsFeeds_AutoDeleteDays",
                 $"`AutoDeleteAfterDays` BETWEEN {PodcastLimits.MinAutoDeleteDays} AND {PodcastLimits.MaxAutoDeleteDays}");
@@ -229,9 +237,22 @@ internal sealed class NewsArticleFileConfiguration : IEntityTypeConfiguration<Ne
         entity.HasIndex(f => f.StoredObjectId).IsUnique();
         entity.HasIndex(f => new { f.NewsArticleId, f.NewsArticleRevisionId, f.Kind });
 
-        // A revision keeps only its source and its text; images always belong to the article.
-        entity.ToTable(tb => tb.HasCheckConstraint(
-            "CK_NewsArticleFiles_RevisionKind", "`NewsArticleRevisionId` IS NULL OR `Kind` IN (1, 2)"));
+        // An extracted copy's text (issue #605 §4.3). Not unique: a successful re-run inserts the new row and deletes the
+        // old one in one save, and EF orders the insert first; the extraction service keeps one live row per extraction.
+        entity.HasOne<NewsArticleExtraction>()
+            .WithMany()
+            .HasForeignKey(f => f.NewsArticleExtractionId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // A revision keeps only its source and its text; images always belong to the article. An extracted text belongs to
+        // exactly one extraction and never to a revision.
+        entity.ToTable(tb =>
+        {
+            tb.HasCheckConstraint("CK_NewsArticleFiles_RevisionKind", "`NewsArticleRevisionId` IS NULL OR `Kind` IN (1, 2)");
+            tb.HasCheckConstraint(
+                "CK_NewsArticleFiles_ExtractionKind",
+                "(`Kind` = 4) = (`NewsArticleExtractionId` IS NOT NULL) AND (`Kind` <> 4 OR `NewsArticleRevisionId` IS NULL)");
+        });
     }
 }
 
@@ -257,7 +278,84 @@ internal sealed class NewsArticleImageConfiguration : IEntityTypeConfiguration<N
         entity.HasIndex(i => new { i.NewsArticleId, i.DisplayOrder });
         entity.HasIndex(i => new { i.State, i.NextAttemptAtUtc });
         entity.HasIndex(i => i.NewsArticleFileId).IsUnique();
+
+        // An extracted page's images (issue #605 §4.3) live outside the feed's position space: NULL positions, which the
+        // unique (article, position) index ignores, so re-runs never consume feed positions.
+        entity.HasOne<NewsArticleExtraction>()
+            .WithMany()
+            .HasForeignKey(i => i.NewsArticleExtractionId)
+            .OnDelete(DeleteBehavior.Cascade);
+        entity.ToTable(tb => tb.HasCheckConstraint(
+            "CK_NewsArticleImages_ExtractionOrigin",
+            "(`Origin` = 7) = (`NewsArticleExtractionId` IS NOT NULL) AND (`Origin` = 7) = (`Position` IS NULL)"));
     }
+}
+
+internal sealed class NewsArticleExtractionConfiguration : IEntityTypeConfiguration<NewsArticleExtraction>
+{
+    public void Configure(EntityTypeBuilder<NewsArticleExtraction> entity)
+    {
+        entity.HasOne<NewsArticle>()
+            .WithMany()
+            .HasForeignKey(e => e.NewsArticleId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        entity.Property(e => e.Method).HasConversion<byte>();
+        entity.Property(e => e.Status).HasConversion<byte>();
+        entity.Property(e => e.Trigger).HasConversion<byte>();
+        entity.Property(e => e.FailureCode).IsUnicode(false);
+        entity.Property(e => e.CopyFetchedHost).IsUnicode(false);
+        entity.Property(e => e.CopyLanguage).IsUnicode(false);
+        entity.Property(e => e.LinkHostKeyHash).Hash();
+        entity.Property(e => e.CopySourceContentHash).Hash();
+        entity.Property(e => e.CopySourceLinkKeyHash).Hash();
+
+        entity.HasIndex(e => new { e.NewsArticleId, e.Method }).IsUnique();
+        entity.HasIndex(e => new { e.Status, e.RequestedAtUtc });
+        entity.HasIndex(e => new { e.RequestedByUserId, e.Status });
+
+        entity.ToTable(tb =>
+        {
+            tb.HasCheckConstraint("CK_NewsArticleExtractions_Method", "`Method` IN (1, 2)");
+            tb.HasCheckConstraint("CK_NewsArticleExtractions_Status", "`Status` BETWEEN 0 AND 5");
+            tb.HasCheckConstraint("CK_NewsArticleExtractions_Trigger", "`Trigger` IN (1, 2)");
+            tb.HasCheckConstraint("CK_NewsArticleExtractions_Copy", "(`CopyExtractedAtUtc` IS NULL) = (`CopyTextLength` IS NULL)");
+        });
+
+        // AI only (issue #605 Phase 2): the transfer behind the current copy. SET NULL, though this feature never deletes
+        // a transfer row, so a restore or a hand repair cannot break the extraction row.
+        entity.Property(e => e.RequestDisclosureVersion).IsUnicode(false);
+        entity.Property(e => e.RequestBaseUrlOrigin).IsUnicode(false);
+        entity.HasOne<NewsAiExtractionTransfer>()
+            .WithMany()
+            .HasForeignKey(e => e.CopyTransferId)
+            .OnDelete(DeleteBehavior.SetNull);
+    }
+}
+
+internal sealed class NewsAiExtractionTransferConfiguration : IEntityTypeConfiguration<NewsAiExtractionTransfer>
+{
+    public void Configure(EntityTypeBuilder<NewsAiExtractionTransfer> entity)
+    {
+        // The consent record outlives the article (§4.5, S#6).
+        entity.HasOne<NewsArticle>()
+            .WithMany()
+            .HasForeignKey(t => t.NewsArticleId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        entity.Property(t => t.Outcome).HasConversion<byte?>();
+        entity.Property(t => t.DisclosureVersionInForce).IsUnicode(false);
+        entity.Property(t => t.AnalyzerBaseUrlOrigin).IsUnicode(false);
+        entity.HasIndex(t => t.TransferStartedAtUtc);
+        entity.ToTable(tb => tb.HasCheckConstraint(
+            "CK_NewsAiExtractionTransfers_Outcome", "`Outcome` IS NULL OR `Outcome` BETWEEN 1 AND 4"));
+    }
+}
+
+internal sealed class NewsAiExtractionUsageConfiguration : IEntityTypeConfiguration<NewsAiExtractionUsage>
+{
+    public void Configure(EntityTypeBuilder<NewsAiExtractionUsage> entity) =>
+        entity.ToTable("NewsAiExtractionUsage", tb => tb.HasCheckConstraint("CK_NewsAiExtractionUsage_SentCount", "`SentCount` >= 0"));
 }
 
 internal sealed class NewsTagConfiguration : IEntityTypeConfiguration<NewsTag>

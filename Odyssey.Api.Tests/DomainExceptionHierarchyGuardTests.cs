@@ -30,6 +30,9 @@ public class DomainExceptionHierarchyGuardTests
         // code on the import, or turned into a 413 by RecipeImportService. Neither reaches GlobalExceptionHandler.
         "Odyssey.Core.Recipes.Import.RecipeExtractionException",
         "Odyssey.Core.Recipes.Import.ImageTooLargeAfterStripException",
+        // The news AI extractor's provider failure (issue #605 §9): caught by NewsAiExtractionStep and recorded as
+        // ai-provider-error on the extraction and its transfer row. Never reaches GlobalExceptionHandler.
+        "Odyssey.Core.Internet.News.Extraction.NewsAiProviderException",
         // Internal to the geocoding clients and never escapes them: each client turns it into a
         // GeocodingUnavailableException (a 503) or a partial result (issue #350).
         "Odyssey.Core.Journal.Geocoding.GeocodingProviderException",

@@ -2096,6 +2096,38 @@ An export carries every feed's fetch URL, so it is gated on `news-feeds.update`,
 is sent `Cache-Control: no-store`. A downloaded file keeps any token a private feed URL embeds after the caller's claim
 is revoked — an accepted residual for a single-household instance.
 
+### Full-article extraction (issue #605)
+
+A feed can offer the **full article** of a short item: on request (`Manual`, the default), automatically when the feed
+text is under the feed's threshold (`Auto`, 500 characters by default), or never (`Off`). The worker fetches the item's
+linked page — a new outbound destination: **article pages on the publisher's site**, under the same egress policy as
+feeds but with no private-host exception, so an article on a private host is never fetched. Two operator facts:
+
+- **Size.** `NewsExtractionMaxPageMegabytes` (**`/settings` → News**, 5 MB, 1–10) caps one page's download; the parse
+  ceiling is 2 MiB after scripts and styles are stripped. Copies and their images count against the text and image
+  quotas above; a full quota fails the extraction `quota-reached` and keeps the old copy.
+- **Load.** At most 50 queued requests per user and 60 standard requests per user per hour
+  (`RateLimiting:NewsExtractionStandard`); the job card *Full-article extraction* shows the bursts.
+
+**Extract with AI** (issue #605 Phase 2) is a second, separate data flow, **off by default**:
+
+- **What leaves the deployment.** When a user presses *Extract with AI* and consents, the **worker** sends the linked
+  page's **title and text** (scripts, styles and navigation stripped, at most `min(100 000, max tokens × 3)`
+  characters) to the **configured Claude endpoint** — the statement-analysis model, base URL and key
+  (`FileAnalysisApiKey`) at `/settings`. Nothing else is sent: no cookies, no user name or id, no feed list, no Odyssey
+  URL. If the service is busy the request is sent once more. The worker therefore needs egress to the provider host,
+  as for statement analysis and recipe import; the page is always from a public host.
+- **Switch and budget.** `NewsAiExtractionEnabled` (**`/settings`**, security claim, ships off) stops the flow at the
+  next request and at the next send; `NewsAiExtractionMaxPerDay` (50, 1–1 000) is the household's daily budget of
+  sends, reset at UTC midnight. Per user: 5 AI requests per hour (`RateLimiting:NewsExtractionAi`).
+- **Records.** Every send writes a row in `NewsAiExtractionTransfers` — requester, model, prompt version, destination
+  origin, processor and region, lawful basis, the server-composed consent sentence, characters sent, whether the input
+  was cut and whether the request was retried, and the outcome (`NotSent` when the key vanished before the send). The
+  table is append-only and outlives the article (its link is nulled); a user delete nulls its requester.
+  `NewsAiExtractionUsage` keeps one counter row per day for 90 days.
+- **Rolling back** past this release drops both tables, so the transfer records are lost: export them first if the
+  consent record must be kept.
+
 ### Podcasts (issue #556)
 
 A feed can be marked a **podcast** (`NewsFeeds.Kind`). Its items become episodes on their own page, and the worker can

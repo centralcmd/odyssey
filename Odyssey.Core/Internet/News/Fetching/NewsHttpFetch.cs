@@ -73,7 +73,8 @@ public static class NewsHttpFetch
         Func<string, CancellationToken, Task<bool>> takeHost,
         bool takeFirstHost,
         TimeSpan timeout,
-        CancellationToken stoppingToken)
+        CancellationToken stoppingToken,
+        Func<string?, bool>? acceptMediaType = null)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(url);
@@ -151,6 +152,13 @@ public static class NewsHttpFetch
                         RetryAfter = RetryAfterOf(response),
                         SuggestedUrl = state.SuggestedUrl,
                     };
+                }
+
+                // The optional content-type gate (issue #605 §6, A#10), on the headers before any body byte is read: a
+                // page fetch accepts HTML only. Feeds and images pass no gate, so their behaviour is unchanged.
+                if (acceptMediaType is not null && !acceptMediaType(response.Content.Headers.ContentType?.MediaType))
+                {
+                    return Failed(NewsFeedErrorKind.NotAFeed, host, status, $"{host} did not send a web page.");
                 }
 
                 NewsBodyResult body;

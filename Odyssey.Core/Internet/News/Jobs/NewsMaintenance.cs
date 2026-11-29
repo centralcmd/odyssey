@@ -293,6 +293,9 @@ public sealed class NewsMaintenance(IServiceScopeFactory scopes, TimeProvider ti
         var crashCutoff = now - NewsJobTiming.CrashEventRetention;
         context.NewsHostThrottle.RemoveRange(await context.NewsHostThrottle.Where(t => t.NextAllowedAtUtc < throttleCutoff).Take(1000).ToListAsync(cancellationToken));
         context.NewsFeedCrashEvents.RemoveRange(await context.NewsFeedCrashEvents.Where(e => e.DetectedAtUtc < crashCutoff).Take(1000).ToListAsync(cancellationToken));
+        // The AI extraction day counters (issue #605 §4.4): ninety days are kept. The transfer log is never pruned here.
+        var usageCutoff = now.Date - Extraction.NewsAiExtractionUsageCounter.Retention;
+        context.NewsAiExtractionUsage.RemoveRange(await context.NewsAiExtractionUsage.Where(u => u.UsageDateUtc < usageCutoff).Take(1000).ToListAsync(cancellationToken));
         try
         {
             await context.SaveChangesAsync(cancellationToken);

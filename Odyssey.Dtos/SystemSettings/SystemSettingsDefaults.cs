@@ -422,4 +422,16 @@ public static class SystemSettingsDefaults
 
     /// <summary>Auto-downloaded episodes a podcast may hold that no device has fetched yet.</summary>
     public const int PodcastAutoDownloadMaxUnfetchedPerFeed = 5;
+
+    /// <summary>The largest article page full-article extraction downloads, in MB after decompression (issue #605 §7.5).</summary>
+    public const int NewsExtractionMaxPageMegabytes = 5;
+
+    /// <summary>
+    /// The AI full-article extraction integration switch (issue #605 Phase 2). <strong>Fail closed:</strong> ships off
+    /// and a failed read resolves to off, because it is the switch that stops article pages leaving the deployment.
+    /// </summary>
+    public const bool NewsAiExtractionEnabled = false;
+
+    /// <summary>AI extractions the household may send per UTC day (issue #605 §7.11).</summary>
+    public const int NewsAiExtractionMaxPerDay = 50;
 }

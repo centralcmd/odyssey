@@ -22,6 +22,7 @@ internal sealed class JobRunConfiguration : IEntityTypeConfiguration<JobRun>
             .HasValue<PodcastAudioRetentionJobRun>(JobType.PodcastAudioRetention)
             .HasValue<RecipeImportJobRun>(JobType.RecipeImport)
             .HasValue<RecipeImportRetentionJobRun>(JobType.RecipeImportRetention)
+            .HasValue<NewsArticleExtractionJobRun>(JobType.NewsArticleExtraction)
             .IsComplete();
 
         entity.Property(run => run.OpenHeldGuard)

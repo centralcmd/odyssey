@@ -385,6 +385,25 @@ public class RecipeImportJobRun : JobRun
     protected override (int Processed, int Failed) HeadlineCounts() => (ImportsCompleted, ImportsFailed);
 }
 
+/// <summary>
+/// A burst of the news full-article extraction queue (issue #605 §3): each claimed request ends as one of the three counts.
+/// </summary>
+public class NewsArticleExtractionJobRun : JobRun
+{
+    public NewsArticleExtractionJobRun() : base(Dtos.Application.JobType.NewsArticleExtraction)
+    {
+    }
+
+    public int ExtractionsSucceeded { get; set; }
+
+    public int ExtractionsFailed { get; set; }
+
+    /// <summary>Ended <c>ShorterThanFeed</c> or <c>NoContent</c>.</summary>
+    public int ExtractionsWithoutCopy { get; set; }
+
+    protected override (int Processed, int Failed) HeadlineCounts() => (ExtractionsSucceeded + ExtractionsWithoutCopy, ExtractionsFailed);
+}
+
 /// <summary>A recipe import retention pass (issue #602 §4), recorded only when it purged something.</summary>
 public class RecipeImportRetentionJobRun : JobRun
 {

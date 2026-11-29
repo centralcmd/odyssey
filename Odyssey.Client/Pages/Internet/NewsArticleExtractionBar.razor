@@ -1,0 +1,98 @@
+@using System.Globalization
+@*
+    NewsArticleExtractionBar — the top of an open article card's reading panel (issue #606 §3.3–§3.4; Odyssey Design
+    System · ui_kits/web/News.jsx, NewsExtractionBar). A composition of existing atoms only: the copy switch
+    (OdsSegmentedControl "Article version", only with two or more versions), Extract full text / Extract again and
+    Extract with AI… (OdsButton Text Sm, the visible label is the accessible name and becomes Extracting… while a run is
+    in flight, aria-disabled and still focusable), one or two status lines and compact notices. Nothing here is a live
+    region: the page's announcer speaks each start, result and notice once, and the spinner is decorative. A notice
+    never repeats a bar button; it refers to it in words. Every served string (the host) is encoded text.
+*@
+
+@if (!Model.IsEmpty)
+{
+    <div class="nw-extract" role="group" aria-labelledby="@LabelledById">
+        @if (Model.Versions.Count > 1 || Model.Standard is not null || Model.Ai is not null)
+        {
+            <div class="nw-extract-row">
+                @if (Model.Versions.Count > 1)
+                {
+                    <OdsSegmentedControl AriaLabel="Article version" Options="VersionOptions" Value="@SwitchValue" ValueChanged="OnSwitch" />
+                }
+                @if (Model.Standard is not null || Model.Ai is not null)
+                {
+                    <div class="nw-extract-actions">
+                        @if (Model.Standard is { } std)
+                        {
+                            <span id="@StandardHostId(ArticleId)" class="nw-focus-host">
+                                <OdsButton Variant="OdsButtonVariant.Text" Size="OdsButtonSize.Sm" Icon="article"
+                                           AriaDisabled="std.Running" OnClick="ExtractAsync">@std.Label</OdsButton>
+                            </span>
+                        }
+                        @if (Model.Ai is { } ai)
+                        {
+                            <span id="@AiHostId(ArticleId)" class="nw-focus-host">
+                                <OdsButton Variant="OdsButtonVariant.Text" Size="OdsButtonSize.Sm" Icon="auto_awesome"
+                                           AriaDisabled="ai.Running" OnClick="ExtractAiAsync">@ai.Label</OdsButton>
+                            </span>
+                        }
+                    </div>
+                }
+            </div>
+        }
+        @if (Model.Lines.Count > 0)
+        {
+            <div class="nw-extract-status">
+                @foreach (var line in Model.Lines)
+                {
+                    <p @key="line.Key" class="nw-extract-line">
+                        @switch (line.Kind)
+                        {
+                            case NewsExtractionLineKind.FullView:
+                                <span>Full article from <bdi>@HostOf(NewsExtractionMethod.Standard)</bdi>, extracted @When(line.Copy!.CopyExtractedAtUtc).@(line.Copy!.CopyIsStale ? " The feed has changed since. Use Extract again to refresh." : null)</span>
+                                break;
+                            case NewsExtractionLineKind.AiView:
+                                <OdsChip Tone="OdsChipTone.Info" Icon="auto_awesome" Class="sm">AI-extracted</OdsChip>
+                                <span>Extracted with AI from <bdi>@HostOf(NewsExtractionMethod.Ai)</bdi> on @Day(line.Copy!.CopyExtractedAtUtc). It may differ from the original page.</span>
+                                break;
+                            default:
+                                if (line.Kind is NewsExtractionLineKind.Running or NewsExtractionLineKind.Starting)
+                                {
+                                    <span class="nw-extract-spin"><OdsSpinner Size="OdsSize.Sm" Decorative="true" /></span>
+                                }
+                                <span>@line.Text</span>
+                                if (line.Kind == NewsExtractionLineKind.Ready)
+                                {
+                                    var method = line.Method;
+                                    <OdsButton Variant="OdsButtonVariant.Text" Size="OdsButtonSize.Sm"
+                                               Icon="@(method == NewsExtractionMethod.Ai ? "auto_awesome" : "article")"
+                                               OnClick="() => OnShowReady.InvokeAsync(method)">@(method == NewsExtractionMethod.Ai ? "Show AI version" : "Show full article")</OdsButton>
+                                }
+                                break;
+                        }
+                    </p>
+                }
+            </div>
+        }
+        @foreach (var notice in Model.Notices)
+        {
+            <div @key="notice.Key" class="nw-extract-notice">
+                <OdsAlert Severity="notice.Severity" Live="OdsAlertLive.None">
+                    <span class="nw-alert-line">
+                        <span>@notice.Spoken</span>
+                        @if (notice.Action == NewsNoticeAction.TryAgain)
+                        {
+                            <OdsButton Variant="OdsButtonVariant.Outlined" Size="OdsButtonSize.Sm" Icon="refresh" OnClick="ExtractAsync">Try again</OdsButton>
+                        }
+                        else if (notice.Action == NewsNoticeAction.Retry)
+                        {
+                            var method = notice.Method;
+                            <OdsButton Variant="OdsButtonVariant.Outlined" Size="OdsButtonSize.Sm" Icon="refresh"
+                                       OnClick="() => OnRetryRead.InvokeAsync(method)">Retry</OdsButton>
+                        }
+                    </span>
+                </OdsAlert>
+            </div>
+        }
+    </div>
+}

@@ -164,6 +164,14 @@ public static class JobCatalogue
             StaleAfter: TimeSpan.FromHours(3),
             ManualRunClaims: [PermissionClaims.RecipesImport],
             DetailReadClaim: PermissionClaims.RecipesImport),
+        // Full-article extraction (issue #605 §3, A#6). Work-driven: it only fetches what a reader asked for, so no manual
+        // run; its stale window is above the AI lease at the largest timeout. Its counts are news.read data.
+        new(JobType.NewsArticleExtraction, typeof(Odyssey.Core.Internet.News.Extraction.NewsArticleExtractionQueueJob), Odyssey.Core.Internet.News.Extraction.NewsExtractionTiming.Tick,
+            Cadence: null, DynamicCadence: false,
+            StaleAfter: Odyssey.Core.Internet.News.Extraction.NewsExtractionTiming.StaleAfter,
+            ManualRunClaims: [],
+            DetailReadClaim: PermissionClaims.NewsRead,
+            ManualRunSupported: false),
     ];
 
     /// <summary>Periodic jobs that keep the run log itself; they record no runs and have no entry.</summary>

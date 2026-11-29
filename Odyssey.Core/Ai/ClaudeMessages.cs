@@ -76,13 +76,24 @@ internal static class ClaudeMessages
 
     public static Uri EndpointFor(string baseUrl) => new(new Uri(baseUrl, UriKind.Absolute), MessagesPath);
 
+    /// <param name="configureRequest">
+    /// Invoked on the built request before it is sent (issue #605 N8): a flow can put an object in
+    /// <see cref="HttpRequestMessage.Options"/> that a handler inside its pipeline reads, such as a transmission counter.
+    /// </param>
     public static async Task<ClaudeResponse> SendAsync(
-        HttpClient httpClient, ILogger logger, string baseUrl, ClaudeRequest request, string flow, CancellationToken cancellationToken)
+        HttpClient httpClient,
+        ILogger logger,
+        string baseUrl,
+        ClaudeRequest request,
+        string flow,
+        CancellationToken cancellationToken,
+        Action<HttpRequestMessage>? configureRequest = null)
     {
         using var httpRequest = new HttpRequestMessage(HttpMethod.Post, EndpointFor(baseUrl))
         {
             Content = JsonContent.Create(request, options: JsonOptions),
         };
+        configureRequest?.Invoke(httpRequest);
 
         using var response = await httpClient.SendAsync(httpRequest, cancellationToken);
         var status = (int)response.StatusCode;

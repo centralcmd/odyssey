@@ -314,7 +314,10 @@ public class SystemSettingsRegistryTests
         //
         // +1 in issue #602: RecipeImportEnabled, the on/off switch for sending recipe sources to an outside processor,
         // on the security claim like FileAnalysisEnabled.
-        Assert.Equal(35, audited.Count);
+        //
+        // +1 in issue #605 Phase 2: NewsAiExtractionEnabled, the on/off switch for sending article pages to an outside
+        // processor, on the security claim like the other two AI switches.
+        Assert.Equal(36, audited.Count);
         Assert.All(SystemSettingsRegistry.All, descriptor =>
             Assert.Equal(
                 descriptor.RequiredClaim == PermissionClaims.SystemSettingsSecurityUpdate,

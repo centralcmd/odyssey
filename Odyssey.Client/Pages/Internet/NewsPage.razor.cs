@@ -321,11 +321,14 @@ public partial class NewsPage : IDisposable
         _canCreateTags = user.HasPermission(PermissionClaims.NewsTagsCreate);
         _canReadSettings = user.HasPermission(PermissionClaims.SystemSettingsRead);
         _canReadFileStorage = user.HasPermission(PermissionClaims.FileStorageRead);
+        ReadExtractionClaims(user);
+        var aiOptions = ReadAiOptionsAsync();
 
         await PageState.RestoreOrSeedAsync<NewsPageState>(PageStateKey, ApplyPageState, BuildPageState);
         ApplyDeepLink();
         _initialised = true;
         await LoadAsync();
+        await aiOptions;
     }
 
     protected override async Task OnParametersSetAsync()
@@ -580,5 +583,6 @@ public partial class NewsPage : IDisposable
         _searchResendTimer?.Dispose();
         _countsTimer?.Dispose();
         _run?.Stop();
+        EndExtraction();
     }
 }

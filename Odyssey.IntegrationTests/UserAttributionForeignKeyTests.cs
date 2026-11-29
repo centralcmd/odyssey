@@ -48,6 +48,10 @@ public class UserAttributionForeignKeyTests(MariaDbFixture fixture)
         // AI recipe import (issue #602): the transfer record and its actors outlive the requester.
         ("RecipeImports", "RequestedByUserId"), ("RecipeImports", "CancelledByUserId"), ("RecipeImports", "DeletedByUserId"),
         ("RecipeImportDrafts", "UpdatedByUserId"), ("RecipeImportDrafts", "AcceptedByUserId"), ("RecipeImportDrafts", "DiscardedByUserId"),
+        // Full-article extraction (issue #605 §4.2, §4.5): who asked for the latest request, and the AI consent record,
+        // both outlive the requester with only the name dropped.
+        ("NewsArticleExtractions", "RequestedByUserId"),
+        ("NewsAiExtractionTransfers", "RequestedByUserId"),
         ("RecurrencePatterns", "CreatedByUserId"), ("RecurrencePatterns", "UpdatedByUserId"),
         // Who deleted an occurrence of a series (issue #519 §4): shared calendar data, like the rows themselves.
         ("RecurrenceExclusions", "CreatedByUserId"),

@@ -64,6 +64,12 @@ public partial class OdsRecordCard
     /// </summary>
     [Parameter] public string? NameLang { get; set; }
 
+    /// <summary>
+    /// An id for the name, so a group in the body can be named by the record (<c>aria-labelledby</c>, issue #606 §6.2);
+    /// <c>null</c> renders none.
+    /// </summary>
+    [Parameter] public string? NameId { get; set; }
+
     /// <summary>Status / problem chips beside the name.</summary>
     [Parameter] public RenderFragment? Chips { get; set; }
 
