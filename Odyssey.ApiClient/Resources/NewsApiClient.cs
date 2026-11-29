@@ -92,6 +92,12 @@ public interface INewsApiClient
     /// <summary>The absolute URL of a stored image, for an <c>&lt;img src&gt;</c> only — never fetched through <see cref="HttpClient"/>.</summary>
     string ImageUrl(Guid articleId, Guid imageId);
 
+    /// <summary>One full-article extraction with its current copy (issue #605 §5.3); poll it until the status is terminal.</summary>
+    Task<ApiResult<NewsArticleExtractionDetail>> GetExtractionAsync(Guid id, NewsExtractionMethod method, CancellationToken ct = default);
+
+    /// <summary>Queue the standard extraction (§5.4): <see cref="NewsExtractionTrigger.Auto"/> only when acting on <c>autoEligible</c>.</summary>
+    Task<ApiResult<NewsArticleExtractionSummary>> RequestStandardExtractionAsync(Guid id, NewsExtractionTrigger trigger, CancellationToken ct = default);
+
     Task<ApiResult> SetReadAsync(Guid id, bool isRead, CancellationToken ct = default);
 
     Task<ApiResult<MarkNewsReadResult>> SetReadAsync(IReadOnlyCollection<Guid> articleIds, bool isRead, CancellationToken ct = default);
@@ -218,6 +224,20 @@ public sealed class NewsApiClient(IOdysseyApi api) : INewsApiClient
 
     public string ImageUrl(Guid articleId, Guid imageId) =>
         new Uri(api.BaseAddress!, $"{Articles}/{articleId}/images/{imageId}/content").ToString();
+
+    public Task<ApiResult<NewsArticleExtractionDetail>> GetExtractionAsync(Guid id, NewsExtractionMethod method, CancellationToken ct = default) =>
+        api.GetAsync<NewsArticleExtractionDetail>($"{Articles}/{id}/extractions/{MethodSegment(method)}", ct);
+
+    public Task<ApiResult<NewsArticleExtractionSummary>> RequestStandardExtractionAsync(Guid id, NewsExtractionTrigger trigger, CancellationToken ct = default) =>
+        api.SendAsync<NewsArticleExtractionSummary>(HttpMethod.Post, $"{Articles}/{id}/extractions/standard",
+            new NewsStandardExtractionRequest { Trigger = trigger }, ct);
+
+    private static string MethodSegment(NewsExtractionMethod method) => method switch
+    {
+        NewsExtractionMethod.Standard => "standard",
+        NewsExtractionMethod.Ai => "ai",
+        _ => throw new ArgumentOutOfRangeException(nameof(method), method, "Only Standard and Ai have an extraction route."),
+    };
 
     public Task<ApiResult> SetReadAsync(Guid id, bool isRead, CancellationToken ct = default) =>
         api.SendAsync(HttpMethod.Put, $"{Articles}/{id}/read-state", new NewsArticleReadState { IsRead = isRead }, ct);

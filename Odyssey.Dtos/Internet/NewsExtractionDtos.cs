@@ -136,4 +136,7 @@ public static class NewsExtractionFailureCodes
     public const string AiTruncated = "ai-truncated";
     public const string AiDisclosureChanged = "ai-disclosure-changed";
     public const string AiDestinationChanged = "ai-destination-changed";
+
+    /// <summary>The feed's extraction was turned off, or its link removed, after the request was queued.</summary>
+    public const string Off = "off";
 }

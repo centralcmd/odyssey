@@ -1,0 +1,126 @@
+using Microsoft.EntityFrameworkCore;
+using Odyssey.Context;
+using Odyssey.Core.Internet.News.Reading;
+using Odyssey.Dtos;
+using Odyssey.Dtos.Internet;
+
+namespace Odyssey.Core.Internet.News.Extraction;
+
+/// <summary>
+/// The API side of full-article extraction (issue #605 §3 steps 2–3): validates a request and upserts the method's row
+/// to <c>Queued</c>. The worker does the rest. The URL fetched is always the article's stored link; nothing in a request
+/// names a URL, a feed or another article.
+/// </summary>
+public sealed class NewsArticleExtractionService(OdysseyContext context, TimeProvider time)
+{
+    private DateTime Now => time.GetUtcNow().UtcDateTime;
+
+    /// <summary>
+    /// Queues a standard extraction. <c>null</c> for an unknown or pending-deletion article. An already queued or running
+    /// row is returned unchanged (idempotent); a concurrent insert that hits the unique index returns the winner's row.
+    /// </summary>
+    public Task<NewsArticleExtractionSummary?> RequestStandardAsync(
+        Guid articleId, NewsExtractionTrigger trigger, string userId, CancellationToken cancellationToken) =>
+        RequestAsync(articleId, NewsExtractionMethod.Standard, trigger, userId, configure: null, cancellationToken);
+
+    /// <summary>The shared request path; <paramref name="configure"/> stamps a method's own request columns (AI provenance).</summary>
+    internal async Task<NewsArticleExtractionSummary?> RequestAsync(
+        Guid articleId,
+        NewsExtractionMethod method,
+        NewsExtractionTrigger trigger,
+        string userId,
+        Action<NewsArticleExtraction>? configure,
+        CancellationToken cancellationToken)
+    {
+        if (trigger is not (NewsExtractionTrigger.User or NewsExtractionTrigger.Auto))
+        {
+            throw NewsErrors.ExtractionTriggerUnknown();
+        }
+
+        var pair = await NewsQueryGuard.RunAsync(() => (
+                from article in context.NewsArticles.AsNoTracking()
+                join feed in context.NewsFeeds.AsNoTracking() on article.NewsFeedId equals feed.NewsFeedId
+                where article.NewsArticleId == articleId && feed.DeletionRequestedAtUtc == null
+                select new { article, feed })
+            .News().FirstOrDefaultAsync(cancellationToken));
+        if (pair is null)
+        {
+            return null;
+        }
+
+        var (article, feed) = (pair.article, pair.feed);
+        if (NewsExtractionRules.FetchableLink(article.Link) is not { } link)
+        {
+            throw NewsErrors.ExtractionNoLink(articleId);
+        }
+
+        if (feed.ExtractionMode == NewsExtractionMode.Off)
+        {
+            throw NewsErrors.ExtractionOff(articleId);
+        }
+
+        var row = await context.NewsArticleExtractions
+            .FirstOrDefaultAsync(e => e.NewsArticleId == articleId && e.Method == method, cancellationToken);
+        if (trigger == NewsExtractionTrigger.Auto && (method != NewsExtractionMethod.Standard || !NewsExtractionRules.AutoEligible(feed, article, row)))
+        {
+            throw NewsErrors.ExtractionAutoNotEligible(articleId);
+        }
+
+        if (row is { Status: NewsExtractionStatus.Queued or NewsExtractionStatus.Running })
+        {
+            return NewsExtractionRules.Summary<NewsArticleExtractionSummary>(row, article);
+        }
+
+        var waiting = await context.NewsArticleExtractions.AsNoTracking()
+            .CountAsync(e => e.RequestedByUserId == userId && e.Status == NewsExtractionStatus.Queued, cancellationToken);
+        if (waiting >= NewsLimits.MaxQueuedExtractionsPerUser)
+        {
+            throw NewsErrors.ExtractionQueueFull(NewsLimits.MaxQueuedExtractionsPerUser);
+        }
+
+        var isNew = row is null;
+        row ??= new NewsArticleExtraction { NewsArticleExtractionId = Guid.NewGuid(), NewsArticleId = articleId, Method = method };
+        row.Status = NewsExtractionStatus.Queued;
+        row.Trigger = trigger;
+        row.FailureCode = null;
+        row.RequestedAtUtc = Now;
+        row.RequestedByUserId = userId;
+        row.ClaimedAtUtc = null;
+        row.CompletedAtUtc = null;
+        row.Attempts = 0;
+        row.LeaseOwner = null;
+        row.LeaseExpiresAtUtc = null;
+        row.LinkHostKeyHash = NewsExtractionRules.HostKeyOf(link);
+        row.Generation = Guid.NewGuid();
+        configure?.Invoke(row);
+        if (isNew)
+        {
+            context.NewsArticleExtractions.Add(row);
+        }
+
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // The worker changed the row meanwhile; the next request sees its new state.
+            throw NewsErrors.Busy();
+        }
+        catch (DbUpdateException) when (isNew)
+        {
+            // A concurrent request created the row first (the unique (article, method) index): return that one.
+            context.Entry(row).State = EntityState.Detached;
+            var winner = await context.NewsArticleExtractions.AsNoTracking()
+                .FirstOrDefaultAsync(e => e.NewsArticleId == articleId && e.Method == method, cancellationToken);
+            if (winner is null)
+            {
+                throw;
+            }
+
+            return NewsExtractionRules.Summary<NewsArticleExtractionSummary>(winner, article);
+        }
+
+        return NewsExtractionRules.Summary<NewsArticleExtractionSummary>(row, article);
+    }
+}

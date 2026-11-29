@@ -323,6 +323,8 @@ builder.Services.AddProfileImageRateLimiter(builder.Configuration);
 builder.Services.AddLocationSearchRateLimiter(builder.Configuration);
 builder.Services.AddFileAnalysisRateLimiter(builder.Configuration);
 builder.Services.AddRecipeImportRateLimiter(builder.Configuration);
+// The full-article extraction request limits (issue #605 §5.4). Same composition rules.
+builder.Services.AddNewsExtractionRateLimiter(builder.Configuration);
 // The weather read and Admin-action limits (issue #348). Same composition rules.
 builder.Services.AddWeatherRateLimiter(builder.Configuration);
 // The background-jobs manual run's per-user limit (issue #409 §3.5). Same composition rules.
@@ -588,6 +590,8 @@ builder.Services.AddScoped<Odyssey.Core.Internet.News.Reading.INewsArticleSearch
 builder.Services.AddSingleton<Odyssey.Core.Internet.News.Reading.NewsListCursor>();
 builder.Services.AddScoped<Odyssey.Core.Internet.News.Reading.NewsFeedService>();
 builder.Services.AddScoped<Odyssey.Core.Internet.News.Reading.NewsArticleService>();
+// Full-article extraction requests (issue #605 §5.4); the worker owns the queue and the runner (AddNewsFeedFetching).
+builder.Services.AddScoped<Odyssey.Core.Internet.News.Extraction.NewsArticleExtractionService>();
 builder.Services.AddSingleton<Odyssey.Core.Internet.News.Reading.PodcastEpisodeCursor>();
 builder.Services.AddScoped<Odyssey.Core.Internet.News.Podcasts.PodcastEpisodeService>();
 builder.Services.AddScoped<Odyssey.Core.Internet.News.Reading.NewsTagService>();

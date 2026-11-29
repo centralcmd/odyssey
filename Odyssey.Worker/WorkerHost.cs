@@ -70,6 +70,8 @@ public static class WorkerHost
         services.AddPeriodicJob<Odyssey.Core.Internet.News.Jobs.NewsFeedJob>();
         services.AddPeriodicJob<Odyssey.Core.Internet.News.Podcasts.PodcastAudioDownloadJob>();
         services.AddPeriodicJob<Odyssey.Core.Internet.News.Podcasts.PodcastAudioRetentionJob>();
+        // Full-article extraction (issue #605 §3): fetches article pages through NewsEgress, like the feed job.
+        services.AddPeriodicJob<Odyssey.Core.Internet.News.Extraction.NewsArticleExtractionQueueJob>();
         // Recurrence keys (issue #519 §11): keys every pre-#519 series in the background, one locked series at a time.
         services.AddPeriodicJob<Odyssey.Core.Journal.RecurrenceKeyBackfillJob>();
         services.AddSingleton<IPhotoThumbnailRenderer, MagickThumbnailRenderer>();

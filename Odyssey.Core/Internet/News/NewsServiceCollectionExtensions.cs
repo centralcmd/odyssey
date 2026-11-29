@@ -71,6 +71,9 @@ public static class NewsServiceCollectionExtensions
         services.TryAddSingleton<Journal.Thumbnails.PhotoThumbnailProcessHooks>();
         services.TryAddSingleton<NewsFeedPurger>();
         services.TryAddSingleton<NewsMaintenance>();
+        // Full-article extraction (issue #605 §3): the queue and the runner. AiTransportOptions comes from AddFileAnalysis.
+        services.TryAddScoped<Extraction.NewsArticleExtractionQueue>();
+        services.TryAddScoped<Extraction.NewsArticleExtractionRunner>();
         return services;
     }
 }

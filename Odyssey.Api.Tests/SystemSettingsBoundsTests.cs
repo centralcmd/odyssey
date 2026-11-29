@@ -96,13 +96,14 @@ public class SystemSettingsBoundsTests
     /// issue #409 added the background-job run retention, and 45 once issue #433 retired the match
     /// vocabulary cap, 48 once issue #446 added the three instrument-price settings, 56 once issue
     /// #470 added the eight news-reader int settings, 58 once issue #508 added the two OPML import caps, and 59 once
-    /// issue #521 added the calendar link cap, and 63 once issue #556 added the four podcast settings, and 64 once issue #602 added the recipe-import retention.
+    /// issue #521 added the calendar link cap, and 63 once issue #556 added the four podcast settings, and 64 once issue #602 added the recipe-import retention,
+    /// and 65 once issue #605 added the extraction page-size cap.
     /// </summary>
     [Fact]
-    public void The_int_key_census_is_sixty_four()
+    public void The_int_key_census_is_sixty_five()
     {
-        Assert.Equal(64, SystemSettingsRegistry.All.OfType<IntSetting>().Count());
-        Assert.Equal(64, IntProperties.Count);
+        Assert.Equal(65, SystemSettingsRegistry.All.OfType<IntSetting>().Count());
+        Assert.Equal(65, IntProperties.Count);
 
         // …and the whole registry equals the persisted key catalogue, which is the check that the
         // per-kind counts are right rather than merely consistent with each other. Issue #8 added four:
@@ -120,7 +121,8 @@ public class SystemSettingsBoundsTests
         // news-reader defaults, caps and quotas) and one string (the private-host allow-list). Issue #508 added two
         // ints (the OPML import's size and entry caps). Issue #521 added one int (the calendar link cap). Issue #556
         // added four ints (the podcast audio quota, episode size cap and two auto-download caps). Issue #602 added one bool (the recipe-import switch) and one int (its retention).
-        Assert.Equal(95, SystemSettingsRegistry.All.Count);
+        // Issue #605 added one int (the extraction page-size cap).
+        Assert.Equal(96, SystemSettingsRegistry.All.Count);
         Assert.Equal(6, SystemSettingsRegistry.All.OfType<BoolSetting>().Count());
         Assert.Equal(8, SystemSettingsRegistry.All.OfType<CapacitySetting>().Count());
         Assert.Equal(16, SystemSettingsRegistry.All.OfType<StringSetting>().Count());

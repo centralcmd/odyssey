@@ -1,8 +1,11 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Net.Http.Headers;
+using Odyssey.Api.Identity;
+using Odyssey.Core.Internet.News.Extraction;
 using Odyssey.Core.Internet.News.Reading;
 using Odyssey.Dtos.Authorization;
 using Odyssey.Dtos.Internet;
@@ -16,7 +19,10 @@ namespace Odyssey.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/news-articles")]
-public sealed class NewsArticlesController(NewsArticleService articles, NewsSearchLimiter searchLimiter) : ControllerBase
+public sealed class NewsArticlesController(
+    NewsArticleService articles,
+    NewsArticleExtractionService extractions,
+    NewsSearchLimiter searchLimiter) : ControllerBase
 {
     [HttpGet]
     [Authorize(Policy = PermissionClaims.NewsRead)]
@@ -200,6 +206,61 @@ public sealed class NewsArticlesController(NewsArticleService articles, NewsSear
     [EndpointSummary("Remove one tag from an article. Idempotent.")]
     public async Task<IActionResult> RemoveTag([FromRoute] Guid id, [FromRoute] Guid tagId, CancellationToken cancellationToken = default) =>
         await articles.RemoveTagAsync(id, tagId, cancellationToken) ? NoContent() : TagNotFound(id, tagId);
+
+    /// <remarks>
+    /// Full-article extraction (issue #605 §5.3): one copy and its state, readable by every <c>news.read</c> holder, as
+    /// feed text is. <c>404 news-extraction-not-found</c> when no row of that method exists.
+    /// </remarks>
+    [HttpGet("{id:guid}/extractions/{method}")]
+    [Authorize(Policy = PermissionClaims.NewsRead)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(NewsArticleExtractionDetail))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable, Type = typeof(ProblemDetails))]
+    [EndpointSummary("One full-article extraction (standard or ai) with its current copy; poll until its status is terminal.")]
+    public async Task<IActionResult> Extraction([FromRoute] Guid id, [FromRoute] string method, CancellationToken cancellationToken = default)
+    {
+        if (MethodOf(method) is not { } parsed)
+        {
+            return this.BadRequestProblem("The extraction method is 'standard' or 'ai'.");
+        }
+
+        return await articles.ExtractionAsync(id, parsed, cancellationToken) is { } detail ? Ok(detail) : NotFound(id);
+    }
+
+    /// <remarks>
+    /// Queue a standard extraction (issue #605 §5.4). An already queued or running row is returned and nothing is
+    /// enqueued. The worker fetches the page; this request never leaves the API.
+    /// </remarks>
+    [HttpPost("{id:guid}/extractions/standard")]
+    [Authorize(Policy = PermissionClaims.NewsExtract)]
+    [EnableRateLimiting(NewsExtractionRateLimiting.StandardPolicy)]
+    [ProducesResponseType(StatusCodes.Status202Accepted, Type = typeof(NewsArticleExtractionSummary))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests, Type = typeof(ProblemDetails))]
+    [EndpointSummary("Queue the standard extraction of the article's linked page; poll the Location until it ends.")]
+    public async Task<IActionResult> RequestStandardExtraction(
+        [FromRoute] Guid id, [FromBody] NewsStandardExtractionRequest request, CancellationToken cancellationToken = default)
+    {
+        if (User.ActingUserId() is not { } userId)
+        {
+            return this.MissingUserProblem();
+        }
+
+        var summary = await extractions.RequestStandardAsync(id, request.Trigger!.Value, userId, cancellationToken);
+        return summary is null
+            ? NotFound(id)
+            : Accepted($"/api/news-articles/{id}/extractions/standard", summary);
+    }
+
+    private static NewsExtractionMethod? MethodOf(string method) => method switch
+    {
+        "standard" => NewsExtractionMethod.Standard,
+        "ai" => NewsExtractionMethod.Ai,
+        _ => null,
+    };
 
     private ObjectResult NotFound(Guid id) => this.NotFoundProblem($"News article {id} was not found.");
 

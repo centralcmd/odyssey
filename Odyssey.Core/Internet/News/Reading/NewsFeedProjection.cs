@@ -91,6 +91,8 @@ public static class NewsFeedProjection
             Management = canManage ? Management(feed, state, todayUtc) : null,
             Kind = feed.Kind,
             Podcast = feed.Kind == NewsFeedKind.Podcast ? Podcast(feed, row.Podcast) : null,
+            ExtractionMode = feed.ExtractionMode,
+            ExtractionThresholdChars = feed.ExtractionThresholdChars,
         };
     }
 

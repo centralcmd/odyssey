@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Odyssey.Context;
 using Odyssey.Core.FileStorage;
+using Odyssey.Core.Internet.News.Extraction;
 using Odyssey.Core.Internet.News.Files;
 using Odyssey.Core.Pagination;
 using Odyssey.Dtos;
@@ -219,7 +220,8 @@ public sealed class NewsArticleService(
 
         var summary = (await SummariesAsync([id], cancellationToken)).Single();
         var images = await NewsQueryGuard.RunAsync(() => context.NewsArticleImages.AsNoTracking().News()
-            .Where(i => i.NewsArticleId == id && i.State == NewsArticleImageState.Stored && i.NewsArticleFileId != null)
+            .Where(i => i.NewsArticleId == id && i.State == NewsArticleImageState.Stored && i.NewsArticleFileId != null
+                && i.Origin != NewsArticleImageOrigin.ExtractedPage)
             .OrderBy(i => i.DisplayOrder).ThenBy(i => i.Position)
             .Select(i => new NewsArticleImageItem { Id = i.NewsArticleImageId, DisplayOrder = i.DisplayOrder, AltText = i.AltText, Width = i.Width, Height = i.Height })
             .ToListAsync(cancellationToken));
@@ -227,6 +229,13 @@ public sealed class NewsArticleService(
         var detail = Detail(summary);
         detail.Images = images;
         detail.BodyOmittedReason = article.BodyOmittedReason;
+        var feed = await NewsQueryGuard.RunAsync(() => context.NewsFeeds.AsNoTracking().News()
+            .FirstAsync(f => f.NewsFeedId == article.NewsFeedId, cancellationToken));
+        var extractions = await NewsQueryGuard.RunAsync(() => context.NewsArticleExtractions.AsNoTracking().News()
+            .Where(e => e.NewsArticleId == id).ToListAsync(cancellationToken));
+        detail.Extraction = NewsExtractionRules.Block(feed, article,
+            extractions.FirstOrDefault(e => e.Method == NewsExtractionMethod.Standard),
+            extractions.FirstOrDefault(e => e.Method == NewsExtractionMethod.Ai));
         if (article.BodyOmittedReason is null)
         {
             EnsureStorage();
@@ -235,6 +244,52 @@ public sealed class NewsArticleService(
                 .Select(f => (Guid?)f.StoredObjectId).FirstOrDefaultAsync(cancellationToken));
             detail.Body = await ReadTextAsync(file, $"article {id}", cancellationToken);
             detail.BodyUnavailable = detail.Body is null;
+        }
+
+        return detail;
+    }
+
+    /// <summary>
+    /// One extraction with its current copy (issue #605 §5.3): <c>null</c> for an unknown article,
+    /// <see cref="NewsErrors.ExtractionNotFound"/> when no row of that method exists. The copy's text is read from its
+    /// <c>ExtractedText</c> file under the article body's rule: missing is <c>textUnavailable</c>, unreadable a 503.
+    /// </summary>
+    public async Task<NewsArticleExtractionDetail?> ExtractionAsync(Guid id, NewsExtractionMethod method, CancellationToken cancellationToken)
+    {
+        var article = await NewsQueryGuard.RunAsync(() => VisibleArticles().News()
+            .Where(a => a.NewsArticleId == id).FirstOrDefaultAsync(cancellationToken));
+        if (article is null)
+        {
+            return null;
+        }
+
+        var row = await NewsQueryGuard.RunAsync(() => context.NewsArticleExtractions.AsNoTracking().News()
+            .FirstOrDefaultAsync(e => e.NewsArticleId == id && e.Method == method, cancellationToken))
+            ?? throw NewsErrors.ExtractionNotFound();
+
+        var detail = NewsExtractionRules.Summary<NewsArticleExtractionDetail>(row, article);
+        detail.AiExtracted = method == NewsExtractionMethod.Ai;
+        if (row.CopyExtractedAtUtc is null)
+        {
+            return detail;
+        }
+
+        detail.FetchedHost = row.CopyFetchedHost;
+        detail.Language = row.CopyLanguage;
+        EnsureStorage();
+        var file = await NewsQueryGuard.RunAsync(() => context.NewsArticleFiles.AsNoTracking().News()
+            .Where(f => f.NewsArticleExtractionId == row.NewsArticleExtractionId && f.Kind == NewsArticleFileKind.ExtractedText)
+            .Select(f => (Guid?)f.StoredObjectId).FirstOrDefaultAsync(cancellationToken));
+        detail.Text = await ReadTextAsync(file, $"{method} extraction of article {id}", cancellationToken);
+        detail.TextUnavailable = detail.Text is null;
+        if (method == NewsExtractionMethod.Standard)
+        {
+            detail.Images = await NewsQueryGuard.RunAsync(() => context.NewsArticleImages.AsNoTracking().News()
+                .Where(i => i.NewsArticleExtractionId == row.NewsArticleExtractionId && i.State == NewsArticleImageState.Stored
+                    && i.NewsArticleFileId != null)
+                .OrderBy(i => i.DisplayOrder).ThenBy(i => i.NewsArticleImageId)
+                .Select(i => new NewsArticleImageItem { Id = i.NewsArticleImageId, DisplayOrder = i.DisplayOrder, AltText = i.AltText, Width = i.Width, Height = i.Height })
+                .ToListAsync(cancellationToken));
         }
 
         return detail;
@@ -695,7 +750,8 @@ public sealed class NewsArticleService(
                 .Select(l => new { l.NewsFeedId, l.NewsTagId }).ToListAsync(cancellationToken))
             .ToLookup(l => l.NewsFeedId, l => l.NewsTagId);
         var imageCounts = await context.NewsArticleImages.AsNoTracking().News()
-            .Where(i => ids.Contains(i.NewsArticleId) && i.State == NewsArticleImageState.Stored && i.NewsArticleFileId != null)
+            .Where(i => ids.Contains(i.NewsArticleId) && i.State == NewsArticleImageState.Stored && i.NewsArticleFileId != null
+                && i.Origin != NewsArticleImageOrigin.ExtractedPage)
             .GroupBy(i => i.NewsArticleId)
             .Select(g => new { ArticleId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(g => g.ArticleId, g => g.Count, cancellationToken);

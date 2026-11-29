@@ -79,6 +79,8 @@ public static class NewsErrorCodes
 
     /// <summary><c>400</c> keyed <c>kind</c>: a feed type this server does not know.</summary>
     public const string FeedKindUnknown = "news-feed-kind-unknown";
+    public const string ExtractionModeUnknown = "news-extraction-mode-unknown";
+    public const string ExtractionTriggerUnknown = "news-extraction-trigger-unknown";
 
     /// <summary><c>409</c>: the episode's audio is downloading, so it cannot be removed now.</summary>
     public const string PodcastAudioBusy = "podcast-audio-busy";

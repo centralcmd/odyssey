@@ -1985,6 +1985,19 @@ An export carries every feed's fetch URL, so it is gated on `news-feeds.update`,
 is sent `Cache-Control: no-store`. A downloaded file keeps any token a private feed URL embeds after the caller's claim
 is revoked — an accepted residual for a single-household instance.
 
+### Full-article extraction (issue #605)
+
+A feed can offer the **full article** of a short item: on request (`Manual`, the default), automatically when the feed
+text is under the feed's threshold (`Auto`, 500 characters by default), or never (`Off`). The worker fetches the item's
+linked page — a new outbound destination: **article pages on the publisher's site**, under the same egress policy as
+feeds but with no private-host exception, so an article on a private host is never fetched. Two operator facts:
+
+- **Size.** `NewsExtractionMaxPageMegabytes` (**`/settings` → News**, 5 MB, 1–10) caps one page's download; the parse
+  ceiling is 2 MiB after scripts and styles are stripped. Copies and their images count against the text and image
+  quotas above; a full quota fails the extraction `quota-reached` and keeps the old copy.
+- **Load.** At most 50 queued requests per user and 60 standard requests per user per hour
+  (`RateLimiting:NewsExtractionStandard`); the job card *Full-article extraction* shows the bursts.
+
 ### Podcasts (issue #556)
 
 A feed can be marked a **podcast** (`NewsFeeds.Kind`). Its items become episodes on their own page, and the worker can
