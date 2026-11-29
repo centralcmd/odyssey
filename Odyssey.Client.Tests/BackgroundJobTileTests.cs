@@ -47,10 +47,14 @@ public class BackgroundJobTileTests : IAsyncLifetime
             .Add(c => c.Job, job)
             .Add(c => c.GeneratedAtUtc, new DateTimeOffset(Now)));
 
+    /// <summary>The tiles in render order (label, value): an ordered list, so an order assertion means what it says.</summary>
+    private static List<KeyValuePair<string, string>> TileList(IRenderedComponent<BackgroundJobTile> cut) =>
+        cut.FindAll(".odc-meta-tile").Select(t => KeyValuePair.Create(
+            t.QuerySelector(".odc-meta-tile-label")!.TextContent.Trim(),
+            t.QuerySelector(".odc-meta-tile-value")!.TextContent.Trim())).ToList();
+
     private static Dictionary<string, string> Tiles(IRenderedComponent<BackgroundJobTile> cut) =>
-        cut.FindAll(".odc-meta-tile").ToDictionary(
-            t => t.QuerySelector(".odc-meta-tile-label")!.TextContent.Trim(),
-            t => t.QuerySelector(".odc-meta-tile-value")!.TextContent.Trim());
+        TileList(cut).ToDictionary(t => t.Key, t => t.Value);
 
     [Fact]
     public void A_working_job_shows_the_working_chip_beside_its_health_never_instead_of_it()
@@ -82,8 +86,8 @@ public class BackgroundJobTileTests : IAsyncLifetime
             FinishedAtUtc = Now.AddMinutes(-12),
         }));
 
+        Assert.Equal(["Last work done", "Last success", "Last checked", "Next", "24 h"], TileList(cut).Select(t => t.Key));
         var tiles = Tiles(cut);
-        Assert.Equal(["Last work done", "Last success", "Last checked", "Next", "24 h"], tiles.Keys);
         Assert.StartsWith("Succeeded · 12 minutes ago", tiles["Last work done"]);
         Assert.Contains($"{RunTime.Full(Now.AddMinutes(-58))} – {RunTime.Clock(Now.AddMinutes(-12))}", tiles["Last work done"]);
         Assert.Equal("None yet", tiles["Last success"]);

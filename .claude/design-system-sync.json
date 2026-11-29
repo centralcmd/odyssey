@@ -1,6 +1,6 @@
 {
  "artifact": "https://claude.ai/artifact/VkrcragM9HGn1cXKkANizr",
- "version": "1795995374-227a",
+ "version": "1795995992-b52c",
  "syncedOn": "2026-11-29",
  "files": {
   "SKILL.md": "83ee4a3f3b161178c365761ce5662472d84575984dd2c7076f62692205238def",
@@ -834,7 +834,7 @@
   "project/design-system.json": "54bb24d28a2d040b6c9dc6fe2ed3cc5d9e593c3c11124009358835630850b9f9",
   "project/docs/components-accounts.md": "34f52c929f12a9b3d48e20f4ae7282cba6852f292d8a644b8ae3d5af96c156b7",
   "project/docs/components-authentication-and-users.md": "01e8be88396dc9b379a4b32265ed1e642a0d7c4f746fa72c938e21900358a5d5",
-  "project/docs/components-background-jobs.md": "c1a3ceac46fabd387b286855576a6ab070684e29b1f501c6df00f9842d01e511",
+  "project/docs/components-background-jobs.md": "2a45d07ca26130a27f8231d6197c5333df63af8f4f57b8080a1c4b7bf45a805a",
   "project/docs/components-books.md": "90c8c200e0c2f1eca4c4b8874aa64d9af81754089a56b30dd883a93486e94ed0",
   "project/docs/components-budgets-page.md": "c6a47e35f5c5df61623f4ab02a1416eb2f216067d57369341559e61f95705d37",
   "project/docs/components-calendar-journal-and-tasks.md": "31bfebbf1d7913147f280cf314512817b030fb2583d51621dcfa61a0e1311169",
@@ -982,7 +982,7 @@
   "project/ui_kits/web/AppShell.jsx": "6852bfc158f595a6ca089c4afd8b844c467f4a5c32bbce2c2711830dbb793d1f",
   "project/ui_kits/web/AttachDocumentsModal.jsx": "fa7f8958bbd54b4df7999ea1a02a969fc648674541ae6685f7e7a95f0ba4c801",
   "project/ui_kits/web/AttachPhotosModal.jsx": "5f3a612ed8817382fc222cd12b7364153a913529efe939a4c488a36ad3e9511c",
-  "project/ui_kits/web/BackgroundJobs.jsx": "f0029b500c817fc9b751518a29b0d12bd1652a1f815addc91d4fc466191b6a88",
+  "project/ui_kits/web/BackgroundJobs.jsx": "f66811b0304be16d3676b00a4d76750cba8a024dd7ab817978e48fa9bc11ed96",
   "project/ui_kits/web/Books.jsx": "0871c489c16ac6a6b1cc78e5a6eeaaba646b29fa826d8f5905690fdf4d2e31e1",
   "project/ui_kits/web/Budgets.jsx": "b47909458adcabad58c3c014c4d0039d2471ed24f12e8178336deb4cc3ad3e99",
   "project/ui_kits/web/Calendar.jsx": "d30b4177531ced8437f52c305f9885429fede0b6d33e727323b6dad79ae07d63",

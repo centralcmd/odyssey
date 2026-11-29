@@ -12,7 +12,7 @@ using Odyssey.Context;
 namespace Odyssey.Context.Migrations
 {
     [DbContext(typeof(OdysseyContext))]
-    [Migration("20261129232512_AddNewsArticleExtractionJobType")]
+    [Migration("20261129234557_AddNewsArticleExtractionJobType")]
     partial class AddNewsArticleExtractionJobType
     {
         /// <inheritdoc />
@@ -4466,6 +4466,9 @@ namespace Odyssey.Context.Migrations
                     b.Property<DateTime?>("KindChangedAtUtc")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<byte>("KindSource")
+                        .HasColumnType("tinyint unsigned");
+
                     b.Property<Guid>("SettingsVersion")
                         .IsConcurrencyToken()
                         .HasColumnType("char(36)");
@@ -4495,6 +4498,10 @@ namespace Odyssey.Context.Migrations
                             t.HasCheckConstraint("CK_NewsFeeds_ExtractionThreshold", "`ExtractionThresholdChars` BETWEEN 50 AND 10000");
 
                             t.HasCheckConstraint("CK_NewsFeeds_Kind", "`Kind` IN (0, 1)");
+
+                            t.HasCheckConstraint("CK_NewsFeeds_KindSource", "`KindSource` IN (0, 1, 2, 3)");
+
+                            t.HasCheckConstraint("CK_NewsFeeds_PendingKind", "`KindSource` <> 1 OR (`Kind` = 0 AND `AutoDownload` = 0 AND `AutoDeleteEnabled` = 0)");
                         });
                 });
 

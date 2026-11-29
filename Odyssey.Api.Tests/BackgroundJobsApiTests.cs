@@ -247,10 +247,17 @@ public class BackgroundJobsApiTests(BackgroundJobsApiTests.Host host) : SharedAp
     /// the job's active window (two ticks, at least a minute). The news reader with many feeds kept a burst open around
     /// the clock and read Running all day; now it reads Working only while it is storing something.
     /// </summary>
+    /// <remarks>
+    /// The news job ticks every 30 s, so its window is the one-minute floor: work 60 s ago is the inclusive edge. A
+    /// manual run is working for as long as it is open, however old its last activity.
+    /// </remarks>
     [Theory]
-    [InlineData(30, true)]
-    [InlineData(5 * 60, false)]
-    public async Task An_open_burst_is_active_only_while_its_last_work_is_recent(int secondsSinceWork, bool active)
+    [InlineData(30, JobRunTrigger.Scheduled, true)]
+    [InlineData(60, JobRunTrigger.Scheduled, true)]
+    [InlineData(61, JobRunTrigger.Scheduled, false)]
+    [InlineData(5 * 60, JobRunTrigger.Scheduled, false)]
+    [InlineData(5 * 60, JobRunTrigger.Manual, true)]
+    public async Task An_open_burst_is_active_only_while_its_last_work_is_recent(int secondsSinceWork, JobRunTrigger trigger, bool active)
     {
         var factory = Factory;
         var worker = Guid.NewGuid();
@@ -258,6 +265,7 @@ public class BackgroundJobsApiTests(BackgroundJobsApiTests.Host host) : SharedAp
         {
             context.JobHeartbeats.Add(Beat(JobType.NewsFeedFetch, worker));
             var burst = Running<NewsFeedJobRun>(worker);
+            burst.Trigger = trigger;
             burst.StartedAtUtc = Now.AddMinutes(-40);
             burst.LastActivityAtUtc = Now.AddSeconds(-secondsSinceWork);
             context.JobRuns.Add(burst);
@@ -270,6 +278,54 @@ public class BackgroundJobsApiTests(BackgroundJobsApiTests.Host host) : SharedAp
         Assert.Equal(active, news.IsActive);
         Assert.Equal(active, overview.Running.Any(run => run.JobType == JobType.NewsFeedFetch));
         Assert.Equal(JobHealth.Idle, news.Health);
+    }
+
+    /// <summary>
+    /// Each queue job counts only its queued rows: one queued and one claimed or finished row each, so a wrong status
+    /// member in any arm fails here.
+    /// </summary>
+    [Theory]
+    [InlineData(JobType.PhotoThumbnails)]
+    [InlineData(JobType.FileAnalysis)]
+    [InlineData(JobType.RecipeImport)]
+    [InlineData(JobType.NewsArticleExtraction)]
+    [InlineData(JobType.PodcastAudioDownload)]
+    public async Task Each_queue_job_counts_only_its_queued_rows(JobType jobType)
+    {
+        var factory = Factory;
+        await factory.SeedAsync(context =>
+        {
+            switch (jobType)
+            {
+                case JobType.PhotoThumbnails:
+                    context.PhotoThumbnailJobs.Add(PendingJob());
+                    var running = PendingJob();
+                    running.State = PhotoThumbnailJobState.Running;
+                    context.PhotoThumbnailJobs.Add(running);
+                    break;
+                case JobType.FileAnalysis:
+                    context.FileAnalysisJobs.Add(new FileAnalysisJob { Id = Guid.NewGuid(), AccountFileId = Guid.NewGuid(), Status = Odyssey.Context.FileAnalysisJobStatus.Queued });
+                    context.FileAnalysisJobs.Add(new FileAnalysisJob { Id = Guid.NewGuid(), AccountFileId = Guid.NewGuid(), Status = Odyssey.Context.FileAnalysisJobStatus.Running });
+                    break;
+                case JobType.RecipeImport:
+                    context.RecipeImports.Add(new RecipeImport { RecipeImportId = Guid.NewGuid(), Status = Odyssey.Dtos.Recipes.RecipeImportStatus.Queued, QueuedAt = Now });
+                    context.RecipeImports.Add(new RecipeImport { RecipeImportId = Guid.NewGuid(), Status = Odyssey.Dtos.Recipes.RecipeImportStatus.Completed, QueuedAt = Now });
+                    break;
+                case JobType.NewsArticleExtraction:
+                    context.NewsArticleExtractions.Add(new NewsArticleExtraction { NewsArticleExtractionId = Guid.NewGuid(), NewsArticleId = Guid.NewGuid(), Status = Odyssey.Dtos.Internet.NewsExtractionStatus.Queued, RequestedAtUtc = Now });
+                    context.NewsArticleExtractions.Add(new NewsArticleExtraction { NewsArticleExtractionId = Guid.NewGuid(), NewsArticleId = Guid.NewGuid(), Status = Odyssey.Dtos.Internet.NewsExtractionStatus.Running, RequestedAtUtc = Now });
+                    break;
+                case JobType.PodcastAudioDownload:
+                    context.PodcastEpisodeAudio.Add(new PodcastEpisodeAudio { NewsArticleId = Guid.NewGuid(), NewsFeedId = Guid.NewGuid(), State = Odyssey.Dtos.Internet.PodcastAudioState.Queued });
+                    context.PodcastEpisodeAudio.Add(new PodcastEpisodeAudio { NewsArticleId = Guid.NewGuid(), NewsFeedId = Guid.NewGuid(), State = Odyssey.Dtos.Internet.PodcastAudioState.Downloading });
+                    break;
+            }
+        });
+        using var client = factory.ClientFor(Admin);
+
+        var overview = await client.GetFromJsonAsync<BackgroundJobsOverview>($"{Base}/overview");
+
+        Assert.Equal(1, overview!.Jobs.Single(job => job.JobType == jobType).PendingCount);
     }
 
     /// <summary>Every job sends its check interval, and a queue job its queue depth — behind its detail-read claim.</summary>

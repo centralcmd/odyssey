@@ -32,6 +32,11 @@ namespace Odyssey.Context.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            // The narrower CHECKs refuse every article-extraction row, so they go first: the job's run log and heartbeats
+            // only, which a rollback cannot keep anyway. Rows are not restored by a later Up.
+            migrationBuilder.Sql("DELETE FROM `JobRuns` WHERE `JobType` = 15;");
+            migrationBuilder.Sql("DELETE FROM `JobHeartbeats` WHERE `JobType` = 15;");
+
             migrationBuilder.DropCheckConstraint(
                 name: "CK_JobRuns_JobType",
                 table: "JobRuns");

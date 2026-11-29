@@ -945,6 +945,27 @@ public sealed class NewsFeedJobTests : IAsyncLifetime
         Assert.True(await news.WithContextAsync(c => c.JobHeartbeats.AnyAsync(h => h.JobType == JobType.NewsFeedFetch)));
     }
 
+    /// <summary>
+    /// A tick whose only fetch was answered 304 is a check: it closes the open burst instead of extending it, and the
+    /// next check-only tick opens none. Counting such ticks kept the news job's burst open around the clock.
+    /// </summary>
+    [Fact]
+    public async Task A_tick_that_only_got_a_304_closes_the_burst_and_opens_none()
+    {
+        news.Server.Feed(FeedUrl, Rss(Story("c-1")), etag: "\"v1\"");
+        var feedId = await news.AddFeedAsync(FeedUrl);
+        await TickAsync();
+
+        await NextFetchAsync(feedId);
+        await NextFetchAsync(feedId);
+
+        Assert.Equal(304, (await news.StateAsync(feedId)).LastHttpStatus);
+        var burst = await news.WithContextAsync(c => c.Set<NewsFeedJobRun>().AsNoTracking().SingleAsync(r => r.Trigger == JobRunTrigger.Scheduled));
+        Assert.NotEqual(JobRunStatus.Running, burst.Status);
+        Assert.NotNull(burst.FinishedAtUtc);
+        Assert.Equal((1, 1), (burst.FeedsFetched, burst.ItemsStored));
+    }
+
     // ── Helpers ──────────────────────────────────────────────────────────────────────────────────────
 
     private Task SetSettingAsync(string key, string value) =>
