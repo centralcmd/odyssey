@@ -4215,6 +4215,9 @@ namespace Odyssey.Context.Migrations
                     b.Property<DateTime?>("KindChangedAtUtc")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<byte>("KindSource")
+                        .HasColumnType("tinyint unsigned");
+
                     b.Property<Guid>("SettingsVersion")
                         .IsConcurrencyToken()
                         .HasColumnType("char(36)");
@@ -4240,6 +4243,10 @@ namespace Odyssey.Context.Migrations
                             t.HasCheckConstraint("CK_NewsFeeds_AutoDeleteDays", "`AutoDeleteAfterDays` BETWEEN 1 AND 3650");
 
                             t.HasCheckConstraint("CK_NewsFeeds_Kind", "`Kind` IN (0, 1)");
+
+                            t.HasCheckConstraint("CK_NewsFeeds_KindSource", "`KindSource` IN (0, 1, 2, 3)");
+
+                            t.HasCheckConstraint("CK_NewsFeeds_PendingKind", "`KindSource` <> 1 OR (`Kind` = 0 AND `AutoDownload` = 0 AND `AutoDeleteEnabled` = 0)");
                         });
                 });
 

@@ -13,8 +13,11 @@ namespace Odyssey.Context;
 
 /// <summary>
 /// A subscribed feed: the API-owned settings (§4.1). <see cref="SettingsVersion"/> is the API's concurrency token, and
-/// the worker never writes this table — everything it writes is on the 1:1 <see cref="NewsFeedFetchState"/>, so the
-/// two sides never check each other's token (§3.3).
+/// the worker writes this table in exactly ONE place: the type-detection step (issue #610 §3), a single conditional
+/// <c>UPDATE</c> of <see cref="Kind"/>, <see cref="KindSource"/> and <see cref="SettingsVersion"/> while
+/// <see cref="KindSource"/> is <see cref="NewsFeedKindSource.Pending"/> and the feed is not pending deletion, at most once
+/// per feed. Everything else the worker writes is on the 1:1 <see cref="NewsFeedFetchState"/>, so the two sides never
+/// check each other's token (§3.3).
 /// </summary>
 public class NewsFeed
 {
@@ -48,7 +51,10 @@ public class NewsFeed
     /// <summary>Set by <c>DELETE</c>; the feed is then <c>404</c> everywhere and the worker's purge removes it.</summary>
     public DateTime? DeletionRequestedAtUtc { get; set; }
 
-    /// <summary>Rotated by every API write to the feed's settings, tags, archive and delete; never by the worker.</summary>
+    /// <summary>
+    /// Rotated by every API write to the feed's settings, tags, archive and delete, and by the worker's one type-detection
+    /// write (issue #610 §3), so an edit built from a read taken before detection answers <c>409 news-feed-changed</c>.
+    /// </summary>
     [ConcurrencyCheck]
     public Guid SettingsVersion { get; set; }
 
@@ -57,6 +63,13 @@ public class NewsFeed
 
     /// <summary>When <see cref="Kind"/> last changed; a podcast baseline older than this no longer counts (§3.4).</summary>
     public DateTime? KindChangedAtUtc { get; set; }
+
+    /// <summary>
+    /// Who decided <see cref="Kind"/> (issue #610 §4). A <see cref="NewsFeedKindSource.Pending"/> feed is an article feed with
+    /// no automation (a CHECK holds it) until the worker's detection decides it. Detection and import never set
+    /// <see cref="KindChangedAtUtc"/>: the first decision is not a change.
+    /// </summary>
+    public NewsFeedKindSource KindSource { get; set; }
 
     /// <summary>Queue newly published episodes for download (§3.4); podcast feeds only.</summary>
     public bool AutoDownload { get; set; }

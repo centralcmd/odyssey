@@ -168,7 +168,7 @@ public sealed class NewsFeedService(
     public async Task<ExistingNewsFeed> CreateAsync(NewNewsFeed request, bool canManage, string userId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var kind = ValidateKind(request.Kind, request.AutoDownload, request.AutoDeleteEnabled);
+        var (kind, kindSource) = ResolveCreateKind(request.Kind, request.AutoDownload, request.AutoDeleteEnabled);
         var address = NewsFeedUrlRules.Validate(request.Url, await settings.GetAllowListAsync(cancellationToken));
         var resolved = await settings.GetAsync(cancellationToken);
         var tagIds = NewsFilterIds.Normalize(request.TagIds);
@@ -197,6 +197,7 @@ public sealed class NewsFeedService(
                 CreatedAtUtc = now,
                 SettingsVersion = Guid.NewGuid(),
                 Kind = kind,
+                KindSource = kindSource,
                 AutoDownload = request.AutoDownload,
                 AutoDeleteEnabled = request.AutoDeleteEnabled,
                 AutoDeleteAfterDays = request.AutoDeleteAfterDays,
@@ -228,7 +229,12 @@ public sealed class NewsFeedService(
     public async Task<ExistingNewsFeed?> UpdateAsync(Guid id, UpdateNewsFeed request, bool canManage, string userId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var kind = ValidateKind(request.Kind!.Value, request.AutoDownload!.Value, request.AutoDeleteEnabled!.Value);
+        var choice = request.Kind!.Value;
+        if (choice is not (NewsFeedKindChoice.Article or NewsFeedKindChoice.Podcast or NewsFeedKindChoice.Automatic))
+        {
+            throw NewsErrors.FeedKindUnknown();
+        }
+
         var outcome = await NewsQueryGuard.RunAsync(async () =>
         {
             var feed = await TrackedFeedAsync(id, cancellationToken);
@@ -241,6 +247,12 @@ public sealed class NewsFeedService(
             {
                 throw NewsErrors.FeedChanged(id);
             }
+
+            // Issue #610 §5.2: the resulting kind and source depend on the stored ones, so they are decided here, after
+            // the read and before any write; automation is validated against the RESULTING kind.
+            var (kind, kindSource) = ResolveUpdateKind(feed.Kind, feed.KindSource, choice);
+            ValidateAutomation(kind, request.AutoDownload!.Value, request.AutoDeleteEnabled!.Value);
+            feed.KindSource = kindSource;
 
             var suggestion = await context.NewsFeedFetchStates.AsNoTracking().News()
                 .Where(s => s.NewsFeedId == id).Select(s => s.SuggestedUrl).FirstOrDefaultAsync(cancellationToken);
@@ -501,13 +513,41 @@ public sealed class NewsFeedService(
     /// The feed type and the automation rule (issue #556 §5.1): an unknown type is a <c>400</c>, and either automation
     /// switch on an article feed a <c>422</c> keyed by the switch.
     /// </summary>
-    private static NewsFeedKind ValidateKind(NewsFeedKind kind, bool autoDownload, bool autoDeleteEnabled)
+    /// <summary>
+    /// The kind and source a create stores (issue #610 §5.1): an explicit kind is the user's; <c>Automatic</c> is an
+    /// article feed whose type the worker decides on its first successful parse.
+    /// </summary>
+    internal static (NewsFeedKind Kind, NewsFeedKindSource Source) ResolveCreateKind(NewsFeedKindChoice choice, bool autoDownload, bool autoDeleteEnabled)
     {
-        if (kind is not (NewsFeedKind.Article or NewsFeedKind.Podcast))
+        var resolved = choice switch
         {
-            throw NewsErrors.FeedKindUnknown();
+            NewsFeedKindChoice.Article => (NewsFeedKind.Article, NewsFeedKindSource.User),
+            NewsFeedKindChoice.Podcast => (NewsFeedKind.Podcast, NewsFeedKindSource.User),
+            NewsFeedKindChoice.Automatic => (NewsFeedKind.Article, NewsFeedKindSource.Pending),
+            _ => throw NewsErrors.FeedKindUnknown(),
+        };
+        ValidateAutomation(resolved.Item1, autoDownload, autoDeleteEnabled);
+        return resolved;
+    }
+
+    /// <summary>
+    /// The kind and source an update leaves (issue #610 §5.2). <c>Automatic</c> never changes anything. On an undecided
+    /// feed an <c>Article</c> equal to the displayed kind is an echo, not a decision, so the feed stays undecided; a
+    /// <c>Podcast</c> is the user's choice. On a decided feed the same kind changes nothing and another kind is the user's.
+    /// </summary>
+    internal static (NewsFeedKind Kind, NewsFeedKindSource Source) ResolveUpdateKind(NewsFeedKind stored, NewsFeedKindSource source, NewsFeedKindChoice choice)
+    {
+        if (choice == NewsFeedKindChoice.Automatic)
+        {
+            return (stored, source);
         }
 
+        var requested = choice == NewsFeedKindChoice.Podcast ? NewsFeedKind.Podcast : NewsFeedKind.Article;
+        return requested == stored ? (stored, source) : (requested, NewsFeedKindSource.User);
+    }
+
+    private static void ValidateAutomation(NewsFeedKind kind, bool autoDownload, bool autoDeleteEnabled)
+    {
         if (kind == NewsFeedKind.Article && autoDownload)
         {
             throw NewsErrors.AutomationNotPodcast("autoDownload");
@@ -517,8 +557,6 @@ public sealed class NewsFeedService(
         {
             throw NewsErrors.AutomationNotPodcast("autoDeleteEnabled");
         }
-
-        return kind;
     }
 
     private static IQueryable<NewsFeed> ByKind(IQueryable<NewsFeed> feeds, NewsFeedKindFilter? kind) => kind switch

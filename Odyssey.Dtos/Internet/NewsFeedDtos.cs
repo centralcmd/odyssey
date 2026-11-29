@@ -24,9 +24,12 @@ public sealed record NewNewsFeed
     [MaxLength(NewsLimits.MaxTagIdsPerRequest)]
     public List<Guid>? TagIds { get; set; }
 
-    /// <summary>What the feed carries (issue #556 §5.1 #1); absent is <see cref="NewsFeedKind.Article"/>.</summary>
-    [EnumDataType(typeof(NewsFeedKind))]
-    public NewsFeedKind Kind { get; set; } = NewsFeedKind.Article;
+    /// <summary>
+    /// What the feed carries (issue #556 §5.1 #1); absent is <see cref="NewsFeedKindChoice.Article"/>.
+    /// <see cref="NewsFeedKindChoice.Automatic"/> creates an article feed whose type the worker decides (issue #610 §5.1).
+    /// </summary>
+    [EnumDataType(typeof(NewsFeedKindChoice))]
+    public NewsFeedKindChoice Kind { get; set; } = NewsFeedKindChoice.Article;
 
     /// <summary>Queue newly published episodes for download; <c>true</c> on an article feed is a <c>422</c>.</summary>
     public bool AutoDownload { get; set; }
@@ -79,9 +82,14 @@ public sealed record UpdateNewsFeed
     // Podcasts (issue #556 §5.1 #2). Required and nullable like DownloadImages: a PUT is a full replacement, and an
     // omitted value must not bind to a default.
 
+    /// <summary>
+    /// The type (issue #610 §5.2). <see cref="NewsFeedKindChoice.Automatic"/> never changes a decided feed's kind; on a
+    /// feed whose type is still <see cref="NewsFeedKindSource.Pending"/> it keeps it undecided, and so does an
+    /// <see cref="NewsFeedKindChoice.Article"/> equal to the displayed kind.
+    /// </summary>
     [Required]
-    [EnumDataType(typeof(NewsFeedKind))]
-    public NewsFeedKind? Kind { get; set; }
+    [EnumDataType(typeof(NewsFeedKindChoice))]
+    public NewsFeedKindChoice? Kind { get; set; }
 
     [Required]
     public bool? AutoDownload { get; set; }
@@ -163,6 +171,9 @@ public sealed record ExistingNewsFeed
 
     /// <summary>What the feed carries (issue #556 §5.1 #3).</summary>
     public NewsFeedKind Kind { get; set; }
+
+    /// <summary>Who decided <see cref="Kind"/> (issue #610 §5.3); a <see cref="NewsFeedKindSource.Pending"/> feed reports <c>Article</c>.</summary>
+    public NewsFeedKindSource KindSource { get; set; }
 
     /// <summary>The podcast details and automation; <c>null</c> on an article feed. All of it is <c>news.read</c> data.</summary>
     public NewsFeedPodcast? Podcast { get; set; }
@@ -248,6 +259,9 @@ public sealed record NewsFeedCatalogueEntry
 
     /// <summary>What the feed carries (issue #556 §5.1 #4).</summary>
     public NewsFeedKind Kind { get; set; }
+
+    /// <summary>Who decided <see cref="Kind"/> (issue #610 §5.3).</summary>
+    public NewsFeedKindSource KindSource { get; set; }
 }
 
 /// <summary><c>GET /api/news-feeds/unread-counts</c>. Archived feeds and feeds pending deletion are excluded.</summary>

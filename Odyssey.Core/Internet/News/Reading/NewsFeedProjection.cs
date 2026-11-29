@@ -90,6 +90,7 @@ public static class NewsFeedProjection
             TagIds = [.. row.TagIds],
             Management = canManage ? Management(feed, state, todayUtc) : null,
             Kind = feed.Kind,
+            KindSource = feed.KindSource,
             Podcast = feed.Kind == NewsFeedKind.Podcast ? Podcast(feed, row.Podcast) : null,
         };
     }
@@ -123,6 +124,7 @@ public static class NewsFeedProjection
             ArticleCount = Math.Max(0, row.Counter?.ArticleCount ?? 0),
             State = StateOf(row.Feed),
             Kind = row.Feed.Kind,
+            KindSource = row.Feed.KindSource,
         };
     }
 
