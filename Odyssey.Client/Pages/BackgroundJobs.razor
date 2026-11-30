@@ -73,7 +73,7 @@
                             @StatTile("error_outline", "Failed · 7 d", Count(loaded.Totals.Last7d.Failed))
                             @StatTile("task_alt", "Success · 7 d", SuccessRate(loaded.Totals.Last7d))
                         </OdsInfoTileGrid>
-                        <h2 class="bgj-h2">Running now</h2>
+                        <h2 class="bgj-h2">Working now</h2>
                         @if (loaded.Running.Count > 0)
                         {
                             <ul class="bgj-running">
@@ -88,7 +88,7 @@
                         }
                         else
                         {
-                            <OdsEmptyLine Text="Nothing running." Pad="OdsSize.Sm" />
+                            <OdsEmptyLine Text="Nothing is working right now." Pad="OdsSize.Sm" />
                         }
                         @if (_newsStatus is { } newsStatus)
                         {

@@ -60,6 +60,42 @@ public sealed class NewsFeedJobTests : IAsyncLifetime
 
     // ── AC 1, AC 7 ───────────────────────────────────────────────────────────────────────────────────
 
+    /// <summary>
+    /// A tick that only checked — a 304, an unchanged body, a failed fetch or a failed artwork attempt — is not work, so
+    /// it neither opens nor extends the job's burst. Counting it kept the burst open around the clock and the job read
+    /// Running all day.
+    /// </summary>
+    [Fact]
+    public void A_tick_that_only_checked_feeds_is_not_work()
+    {
+        var checkedOnly = new NewsJobTally();
+        checkedOnly.Fetched(stored: 0, revised: 0);
+        checkedOnly.Fetched(stored: 0, revised: 0);
+        checkedOnly.Podcast(artworkStoredNow: 0, artworkFailedNow: 1, chaptersFetchedNow: 0);
+        Assert.False(checkedOnly.HasWork);
+        Assert.Equal(2, checkedOnly.FeedsFetched);
+
+        var stored = new NewsJobTally();
+        stored.Fetched(stored: 1, revised: 0);
+        Assert.True(stored.HasWork);
+
+        var revised = new NewsJobTally();
+        revised.Fetched(stored: 0, revised: 1);
+        Assert.True(revised.HasWork);
+
+        var image = new NewsJobTally();
+        image.Images(1);
+        Assert.True(image.HasWork);
+
+        var quarantined = new NewsJobTally();
+        quarantined.Quarantined();
+        Assert.True(quarantined.HasWork);
+
+        var chapters = new NewsJobTally();
+        chapters.Podcast(artworkStoredNow: 0, artworkFailedNow: 0, chaptersFetchedNow: 1);
+        Assert.True(chapters.HasWork);
+    }
+
     [Fact]
     public async Task AC1_an_rss_feed_is_healthy_after_one_tick_with_source_and_text_files_in_the_article_folder()
     {
@@ -907,6 +943,27 @@ public sealed class NewsFeedJobTests : IAsyncLifetime
         var burst = await news.WithContextAsync(c => c.Set<NewsFeedJobRun>().AsNoTracking().SingleAsync(r => r.Trigger == JobRunTrigger.Scheduled));
         Assert.Equal((1, 2), (burst.FeedsFetched, burst.ItemsStored));
         Assert.True(await news.WithContextAsync(c => c.JobHeartbeats.AnyAsync(h => h.JobType == JobType.NewsFeedFetch)));
+    }
+
+    /// <summary>
+    /// A tick whose only fetch was answered 304 is a check: it closes the open burst instead of extending it, and the
+    /// next check-only tick opens none. Counting such ticks kept the news job's burst open around the clock.
+    /// </summary>
+    [Fact]
+    public async Task A_tick_that_only_got_a_304_closes_the_burst_and_opens_none()
+    {
+        news.Server.Feed(FeedUrl, Rss(Story("c-1")), etag: "\"v1\"");
+        var feedId = await news.AddFeedAsync(FeedUrl);
+        await TickAsync();
+
+        await NextFetchAsync(feedId);
+        await NextFetchAsync(feedId);
+
+        Assert.Equal(304, (await news.StateAsync(feedId)).LastHttpStatus);
+        var burst = await news.WithContextAsync(c => c.Set<NewsFeedJobRun>().AsNoTracking().SingleAsync(r => r.Trigger == JobRunTrigger.Scheduled));
+        Assert.NotEqual(JobRunStatus.Running, burst.Status);
+        Assert.NotNull(burst.FinishedAtUtc);
+        Assert.Equal((1, 1), (burst.FeedsFetched, burst.ItemsStored));
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────────────────────────────

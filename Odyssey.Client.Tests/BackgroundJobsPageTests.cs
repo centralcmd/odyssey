@@ -164,11 +164,12 @@ public class BackgroundJobsPageTests
         cut.WaitForAssertion(() => Assert.Equal(BackgroundJobPresentation.Jobs.Count, cut.FindAll("h3.bgj-tile-h").Count));
         Assert.NotNull(cut.Find("section[aria-label='Overview']"));
         Assert.NotNull(cut.Find("section[aria-label='Search']"));
-        Assert.Equal(["Jobs", "Totals", "Running now", "Run history"], cut.FindAll("h2.bgj-h2").Select(h => h.TextContent.Trim()));
+        Assert.Equal(["Jobs", "Totals", "Working now", "Run history"], cut.FindAll("h2.bgj-h2").Select(h => h.TextContent.Trim()));
         Assert.Equal("-1", cut.Find($"#{BackgroundJobs.HistoryHeadingId}").GetAttribute("tabindex"));
         Assert.DoesNotContain("Attention", cut.Markup);
-        Assert.Contains("Nothing running.", cut.Markup);
-        Assert.Contains(RunTime.Full(Now.UtcDateTime.AddMinutes(-11)), cut.Markup);
+        Assert.Contains("Nothing is working right now.", cut.Markup);
+        // The run took a minute, so Last work done shows its span rather than the one time it finished.
+        Assert.Contains($"{RunTime.Full(Now.UtcDateTime.AddMinutes(-12))} – {RunTime.Clock(Now.UtcDateTime.AddMinutes(-11))}", cut.Markup);
         Assert.Contains("11 minutes ago", cut.Markup);
     }
 

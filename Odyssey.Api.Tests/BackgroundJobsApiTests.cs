@@ -156,13 +156,13 @@ public class BackgroundJobsApiTests(BackgroundJobsApiTests.Host host) : SharedAp
         Assert.Equal(JobHealth.NotConfigured, jobs[JobType.ExchangeRateSync].Health);
         Assert.Equal(JobHealth.NotConfigured, jobs[JobType.Weather].Health);
         Assert.Equal(JobHealth.NotConfigured, jobs[JobType.FileStorageMaintenance].Health);
-        Assert.Equal(JobHealth.NeverRun, jobs[JobType.PhotoThumbnails].Health);
+        Assert.Equal(JobHealth.Idle, jobs[JobType.PhotoThumbnails].Health);
         Assert.Equal(Now.AddSeconds(-30), jobs[JobType.Weather].LastHeartbeatAtUtc);
     }
 
     /// <summary>
     /// Security review on PR #418: NotConfigured is read from the job's own data (weather points, volumes), so a
-    /// caller without the job's detail-read claim sees the health the run log alone gives — NeverRun here — while the
+    /// caller without the job's detail-read claim sees the health the run log alone gives — Idle here — while the
     /// sync, which has no detail claim, still reads NotConfigured.
     /// </summary>
     [Fact]
@@ -181,19 +181,24 @@ public class BackgroundJobsApiTests(BackgroundJobsApiTests.Host host) : SharedAp
         var jobs = (await client.GetFromJsonAsync<BackgroundJobsOverview>($"{Base}/overview"))!.Jobs.ToDictionary(job => job.JobType);
 
         Assert.Equal(JobHealth.NotConfigured, jobs[JobType.ExchangeRateSync].Health);
-        Assert.Equal(JobHealth.NeverRun, jobs[JobType.Weather].Health);
-        Assert.Equal(JobHealth.NeverRun, jobs[JobType.FileStorageMaintenance].Health);
-        Assert.Equal(JobHealth.NeverRun, jobs[JobType.PhotoThumbnails].Health);
+        Assert.Equal(JobHealth.Idle, jobs[JobType.Weather].Health);
+        Assert.Equal(JobHealth.Idle, jobs[JobType.FileStorageMaintenance].Health);
+        Assert.Equal(JobHealth.Idle, jobs[JobType.PhotoThumbnails].Health);
     }
 
-    /// <summary>AC 21: the precedence, one state at a time, on the sync (configured by one enabled currency).</summary>
+    /// <summary>
+    /// AC 21: the precedence, one state at a time, on the sync (configured by one enabled currency). Activity is not a
+    /// health: a live run sets <see cref="BackgroundJobSummary.IsActive"/> and leaves the health to the run log, so a
+    /// failing job that is working reads Failing and Working at once.
+    /// </summary>
     [Theory]
-    [InlineData("none", JobHealth.NeverRun)]
+    [InlineData("none", JobHealth.Idle)]
     [InlineData("recent-success", JobHealth.Healthy)]
     [InlineData("old-success", JobHealth.Overdue)]
     [InlineData("failed-then-skipped", JobHealth.Failing)]
-    [InlineData("running-live", JobHealth.Running)]
-    [InlineData("running-dead", JobHealth.NeverRun)]
+    [InlineData("running-live", JobHealth.Idle)]
+    [InlineData("failed-and-running-live", JobHealth.Failing)]
+    [InlineData("running-dead", JobHealth.Idle)]
     public async Task The_health_follows_its_precedence(string scenario, JobHealth expected)
     {
         var factory = Factory;
@@ -217,6 +222,10 @@ public class BackgroundJobsApiTests(BackgroundJobsApiTests.Host host) : SharedAp
                 case "running-live":
                     context.JobRuns.Add(Running<ExchangeRateSyncJobRun>(worker));
                     break;
+                case "failed-and-running-live":
+                    context.JobRuns.Add(Finished<ExchangeRateSyncJobRun>(JobRunStatus.Failed, Now.AddHours(-2), JobFailureCategory.ProviderUnavailable));
+                    context.JobRuns.Add(Running<ExchangeRateSyncJobRun>(worker));
+                    break;
                 case "running-dead":
                     context.JobRuns.Add(Running<ExchangeRateSyncJobRun>(Guid.NewGuid()));
                     break;
@@ -228,7 +237,123 @@ public class BackgroundJobsApiTests(BackgroundJobsApiTests.Host host) : SharedAp
         var sync = overview!.Jobs.Single(job => job.JobType == JobType.ExchangeRateSync);
 
         Assert.Equal(expected, sync.Health);
-        Assert.Equal(scenario == "running-live", overview.Running.Any(run => run.JobType == JobType.ExchangeRateSync));
+        var live = scenario is "running-live" or "failed-and-running-live";
+        Assert.Equal(live, sync.IsActive);
+        Assert.Equal(live, overview.Running.Any(run => run.JobType == JobType.ExchangeRateSync));
+    }
+
+    /// <summary>
+    /// A burst stays open until an idle tick closes it, so an open burst is working only while its last work is within
+    /// the job's active window (two ticks, at least a minute). The news reader with many feeds kept a burst open around
+    /// the clock and read Running all day; now it reads Working only while it is storing something.
+    /// </summary>
+    /// <remarks>
+    /// The news job ticks every 30 s, so its window is the one-minute floor: work 60 s ago is the inclusive edge. A
+    /// manual run is working for as long as it is open, however old its last activity.
+    /// </remarks>
+    [Theory]
+    [InlineData(30, JobRunTrigger.Scheduled, true)]
+    [InlineData(60, JobRunTrigger.Scheduled, true)]
+    [InlineData(61, JobRunTrigger.Scheduled, false)]
+    [InlineData(5 * 60, JobRunTrigger.Scheduled, false)]
+    [InlineData(5 * 60, JobRunTrigger.Manual, true)]
+    public async Task An_open_burst_is_active_only_while_its_last_work_is_recent(int secondsSinceWork, JobRunTrigger trigger, bool active)
+    {
+        var factory = Factory;
+        var worker = Guid.NewGuid();
+        await factory.SeedAsync(context =>
+        {
+            context.JobHeartbeats.Add(Beat(JobType.NewsFeedFetch, worker));
+            var burst = Running<NewsFeedJobRun>(worker);
+            burst.Trigger = trigger;
+            burst.StartedAtUtc = Now.AddMinutes(-40);
+            burst.LastActivityAtUtc = Now.AddSeconds(-secondsSinceWork);
+            context.JobRuns.Add(burst);
+        });
+        using var client = factory.ClientFor(Admin);
+
+        var overview = await client.GetFromJsonAsync<BackgroundJobsOverview>($"{Base}/overview");
+        var news = overview!.Jobs.Single(job => job.JobType == JobType.NewsFeedFetch);
+
+        Assert.Equal(active, news.IsActive);
+        Assert.Equal(active, overview.Running.Any(run => run.JobType == JobType.NewsFeedFetch));
+        Assert.Equal(JobHealth.Idle, news.Health);
+    }
+
+    /// <summary>
+    /// Each queue job counts only its queued rows: one queued and one claimed or finished row each, so a wrong status
+    /// member in any arm fails here.
+    /// </summary>
+    [Theory]
+    [InlineData(JobType.PhotoThumbnails)]
+    [InlineData(JobType.FileAnalysis)]
+    [InlineData(JobType.RecipeImport)]
+    [InlineData(JobType.NewsArticleExtraction)]
+    [InlineData(JobType.PodcastAudioDownload)]
+    public async Task Each_queue_job_counts_only_its_queued_rows(JobType jobType)
+    {
+        var factory = Factory;
+        await factory.SeedAsync(context =>
+        {
+            switch (jobType)
+            {
+                case JobType.PhotoThumbnails:
+                    context.PhotoThumbnailJobs.Add(PendingJob());
+                    var running = PendingJob();
+                    running.State = PhotoThumbnailJobState.Running;
+                    context.PhotoThumbnailJobs.Add(running);
+                    break;
+                case JobType.FileAnalysis:
+                    context.FileAnalysisJobs.Add(new FileAnalysisJob { Id = Guid.NewGuid(), AccountFileId = Guid.NewGuid(), Status = Odyssey.Context.FileAnalysisJobStatus.Queued });
+                    context.FileAnalysisJobs.Add(new FileAnalysisJob { Id = Guid.NewGuid(), AccountFileId = Guid.NewGuid(), Status = Odyssey.Context.FileAnalysisJobStatus.Running });
+                    break;
+                case JobType.RecipeImport:
+                    context.RecipeImports.Add(new RecipeImport { RecipeImportId = Guid.NewGuid(), Status = Odyssey.Dtos.Recipes.RecipeImportStatus.Queued, QueuedAt = Now });
+                    context.RecipeImports.Add(new RecipeImport { RecipeImportId = Guid.NewGuid(), Status = Odyssey.Dtos.Recipes.RecipeImportStatus.Completed, QueuedAt = Now });
+                    break;
+                case JobType.NewsArticleExtraction:
+                    context.NewsArticleExtractions.Add(new NewsArticleExtraction { NewsArticleExtractionId = Guid.NewGuid(), NewsArticleId = Guid.NewGuid(), Status = Odyssey.Dtos.Internet.NewsExtractionStatus.Queued, RequestedAtUtc = Now });
+                    context.NewsArticleExtractions.Add(new NewsArticleExtraction { NewsArticleExtractionId = Guid.NewGuid(), NewsArticleId = Guid.NewGuid(), Status = Odyssey.Dtos.Internet.NewsExtractionStatus.Running, RequestedAtUtc = Now });
+                    break;
+                case JobType.PodcastAudioDownload:
+                    context.PodcastEpisodeAudio.Add(new PodcastEpisodeAudio { NewsArticleId = Guid.NewGuid(), NewsFeedId = Guid.NewGuid(), State = Odyssey.Dtos.Internet.PodcastAudioState.Queued });
+                    context.PodcastEpisodeAudio.Add(new PodcastEpisodeAudio { NewsArticleId = Guid.NewGuid(), NewsFeedId = Guid.NewGuid(), State = Odyssey.Dtos.Internet.PodcastAudioState.Downloading });
+                    break;
+            }
+        });
+        using var client = factory.ClientFor(Admin);
+
+        var overview = await client.GetFromJsonAsync<BackgroundJobsOverview>($"{Base}/overview");
+
+        Assert.Equal(1, overview!.Jobs.Single(job => job.JobType == jobType).PendingCount);
+    }
+
+    /// <summary>Every job sends its check interval, and a queue job its queue depth — behind its detail-read claim.</summary>
+    [Fact]
+    public async Task The_check_interval_is_sent_and_the_queue_depth_follows_the_claim()
+    {
+        var admin = Factory;
+        await admin.SeedAsync(context =>
+        {
+            context.PhotoThumbnailJobs.Add(PendingJob());
+            context.PhotoThumbnailJobs.Add(PendingJob());
+        });
+
+        var full = (await admin.ClientFor(Admin).GetFromJsonAsync<BackgroundJobsOverview>($"{Base}/overview"))!
+            .Jobs.ToDictionary(job => job.JobType);
+        Assert.All(JobCatalogue.Entries, entry =>
+            Assert.Equal((int)entry.Tick.TotalSeconds, full[entry.JobType].CheckIntervalSeconds));
+        Assert.Equal(2, full[JobType.PhotoThumbnails].PendingCount);
+        Assert.Equal(0, full[JobType.FileAnalysis].PendingCount);
+        Assert.Null(full[JobType.Weather].PendingCount);
+        Assert.Null(full[JobType.ExchangeRateSync].PendingCount);
+
+        var reader = Factory;
+        await reader.SeedAsync(context => context.PhotoThumbnailJobs.Add(PendingJob()));
+        var partial = (await reader.ClientFor(SettingsOnly).GetFromJsonAsync<BackgroundJobsOverview>($"{Base}/overview"))!
+            .Jobs.ToDictionary(job => job.JobType);
+        Assert.Null(partial[JobType.PhotoThumbnails].PendingCount);
+        Assert.Equal((int)JobCatalogue.Get(JobType.PhotoThumbnails).Tick.TotalSeconds, partial[JobType.PhotoThumbnails].CheckIntervalSeconds);
     }
 
     /// <summary>AC 13, 33 (S-N6): the Held health stays visible; its reason, check and resume time follow the claim.</summary>

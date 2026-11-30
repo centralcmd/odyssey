@@ -321,7 +321,7 @@ public partial class BackgroundJobs
             JobHealth.Held => HeldOf(job.HeldReason) is { } reason
                 ? $"{name} is held: {reason}{(job.HeldUntilUtc is { } until ? $" until {RunTime.Clock(until)}" : string.Empty)}."
                 : $"{name} is held.",
-            JobHealth.Overdue => $"{name} is overdue. {(job.LastRun is { } run ? $"Last run {RunTime.Full(run.StartedAtUtc)}" : "It has never run")}.",
+            JobHealth.Overdue => $"{name} is overdue. {(job.LastRun is { } run ? $"Last work done {RunTime.Full(run.StartedAtUtc)}" : "It has done no work yet")}.",
             _ => name,
         };
     }

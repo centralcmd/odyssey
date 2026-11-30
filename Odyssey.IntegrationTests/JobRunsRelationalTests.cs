@@ -40,6 +40,36 @@ public class JobRunsRelationalTests(MariaDbFixture fixture)
         await AddAsync(Running<PhotoThumbnailJobRun>(JobRunTrigger.Manual));
     }
 
+    /// <summary>
+    /// Every catalogued job can write its heartbeat and a run row. The job-type CHECKs were written out by hand and
+    /// missed NewsArticleExtraction (15): its heartbeat was refused on every tick, so the page read "Not ticking"
+    /// although the job ran, and no extraction was ever recorded. Only a real engine enforces a CHECK.
+    /// </summary>
+    [SkippableFact]
+    public async Task Every_catalogued_job_can_record_a_heartbeat_and_a_run()
+    {
+        Skip.IfNot(fixture.Available, fixture.SkipReason);
+        await MigratedAsync();
+
+        await using var context = NewContext();
+        foreach (var entry in Odyssey.Core.Jobs.JobCatalogue.Entries)
+        {
+            var subtype = context.Model.GetEntityTypes()
+                .Single(e => Equals(e.GetDiscriminatorValue(), entry.JobType)).ClrType;
+            var run = (JobRun)Activator.CreateInstance(subtype)!;
+            run.JobRunId = Guid.NewGuid();
+            run.Trigger = JobRunTrigger.Scheduled;
+            run.StartedAtUtc = DateTime.UtcNow;
+            run.LastActivityAtUtc = DateTime.UtcNow;
+            run.Finish(JobRunStatus.Succeeded, null, DateTime.UtcNow);
+            context.JobRuns.Add(run);
+            context.JobHeartbeats.Add(new JobHeartbeat { JobType = entry.JobType, WorkerId = Guid.NewGuid(), LastTickAtUtc = DateTime.UtcNow });
+        }
+
+        // A CHECK violation throws here (MySqlException 4025): the save is the assertion.
+        await context.SaveChangesAsync();
+    }
+
     /// <summary>One open held period per process and job; a closed one frees the slot.</summary>
     [SkippableFact]
     public async Task One_process_holds_one_open_period_per_job()
@@ -70,9 +100,10 @@ public class JobRunsRelationalTests(MariaDbFixture fixture)
         await MigratedAsync();
         var id = Guid.NewGuid();
 
-        // An unknown job type: 10 is the recurrence-key backfill's since issue #519, 11 and 12 the podcast audio jobs'
-        // since issue #556, 13 and 14 the recipe-import queue and retention since issue #602.
-        await AssertCheckAsync($"INSERT INTO `JobRuns` (`JobRunId`, `JobType`, `Trigger`, `Status`, `StartedAtUtc`, `LastActivityAtUtc`, `Generation`) VALUES ('{id}', 15, 0, 0, NOW(), NOW(), UUID())");
+        // An unknown job type: one past the newest catalogued job. Every catalogued job is admitted, which
+        // Every_catalogued_job_can_record_a_heartbeat_and_a_run proves row by row.
+        var unknown = Odyssey.Core.Jobs.JobCatalogue.Entries.Max(e => (int)e.JobType) + 1;
+        await AssertCheckAsync($"INSERT INTO `JobRuns` (`JobRunId`, `JobType`, `Trigger`, `Status`, `StartedAtUtc`, `LastActivityAtUtc`, `Generation`) VALUES ('{id}', {unknown}, 0, 0, NOW(), NOW(), UUID())");
         await AssertCheckAsync($"INSERT INTO `JobRuns` (`JobRunId`, `JobType`, `Trigger`, `Status`, `StartedAtUtc`, `FinishedAtUtc`, `LastActivityAtUtc`, `Generation`, `ItemsRevised`) VALUES ('{id}', 9, 0, 1, NOW(), NOW(), NOW(), UUID(), -1)");
         await AssertCheckAsync($"INSERT INTO `JobRuns` (`JobRunId`, `JobType`, `Trigger`, `Status`, `StartedAtUtc`, `FinishedAtUtc`, `LastActivityAtUtc`, `Generation`, `AnalysesFailed`) VALUES ('{id}', 6, 0, 1, NOW(), NOW(), NOW(), UUID(), -1)");
         await AssertCheckAsync($"INSERT INTO `JobRuns` (`JobRunId`, `JobType`, `Trigger`, `Status`, `StartedAtUtc`, `LastActivityAtUtc`, `Generation`) VALUES ('{id}', 2, 0, 1, NOW(), NOW(), UUID())");
