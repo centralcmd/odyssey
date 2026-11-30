@@ -406,7 +406,9 @@ public class PodcastsPageTests
         Expand(cut, episode);
         Action(cut, PodcastAudioAction.Remove, episode).Click();
         cut.WaitForAssertion(() => Assert.Contains("Remove audio from the server?", cut.Markup, StringComparison.Ordinal));
-        Assert.Contains("The episode, its show notes and chapters stay.", cut.Markup, StringComparison.Ordinal);
+        var body = cut.Find(".odc-confirm-body");
+        Assert.Equal("Logbooks", body.QuerySelector("strong > bdi")!.TextContent);
+        Assert.StartsWith("Logbooks. The episode, its show notes and chapters stay.", body.TextContent, StringComparison.Ordinal);
         page.Details[episode.Id] = Detail(episode, d => d.Audio = new PodcastEpisodeAudioInfo
         {
             State = PodcastAudioState.None,
@@ -418,6 +420,27 @@ public class PodcastsPageTests
         cut.WaitForAssertion(() => Assert.Contains("Audio removed from the server.", cut.Markup, StringComparison.Ordinal));
         cut.WaitForAssertion(() => Assert.Equal("true", Action(cut, PodcastAudioAction.Download, episode).GetAttribute("aria-disabled")));
         page.Context.Podcasts.Verify(p => p.RemoveAudioAsync(episode.Id, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task No_matches_offers_clear_filters_only_while_a_filter_is_active()
+    {
+        var feed = Podcast("Tidewater Talks");
+        await using (var page = new Harness([feed], []))
+        {
+            var cut = page.Render();
+            Assert.Contains("No episodes match these filters", cut.Markup, StringComparison.Ordinal);
+            Assert.DoesNotContain(cut.FindAll("button"), b => b.TextContent.Contains("Clear filters", StringComparison.Ordinal));
+        }
+
+        await using (var page = new Harness([feed], []))
+        {
+            page.Context.State.Setup(s => s.LoadAsync<PodcastsPage.PodcastsPageState>(PodcastsPage.PageStateKey))
+                .ReturnsAsync(new PodcastsPage.PodcastsPageState { Search = "ferry" });
+            var cut = page.Render();
+            Assert.Contains("No episodes match these filters", cut.Markup, StringComparison.Ordinal);
+            Assert.Contains(cut.FindAll("button"), b => b.TextContent.Contains("Clear filters", StringComparison.Ordinal));
+        }
     }
 
     [Fact]

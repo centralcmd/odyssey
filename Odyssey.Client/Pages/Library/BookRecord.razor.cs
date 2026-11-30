@@ -20,8 +20,6 @@ public partial class BookRecord
     /// <summary>The problem code a stale <c>version</c> answers with (issue #527 §5).</summary>
     public const string VersionConflictCode = "book-version-conflict";
 
-    private OdsConfirm _confirm = default!;
-
     [Inject] private IBooksApiClient Books { get; set; } = default!;
     [Inject] private IFilesApiClient FilesApi { get; set; } = default!;
     [Inject] private AuthenticationStateProvider Auth { get; set; } = default!;
@@ -255,6 +253,7 @@ public partial class BookRecord
         {
             Icon = "person_remove",
             Label = "Remove contributor",
+            AriaLabel = $"Remove contributor {name}",
             Danger = true,
             OnClick = EventCallback.Factory.Create(this, () => RemoveContributorAsync(index)),
         });
@@ -297,18 +296,13 @@ public partial class BookRecord
             $"Contributor moved to position {index + by + 1} of {rows.Count}.");
     }
 
-    private async Task RemoveContributorAsync(int index)
+    private Task RemoveContributorAsync(int index)
     {
+        // Immediate, as the design has it: the contact itself is kept and the book's PUT says what happened.
         var rows = OrderedContributors;
-        var name = rows[index].Contact.Name ?? "this contributor";
-        if (!await _confirm.AskAsync("Remove contributor", $"Remove {name} from “{_book!.Title}”? The contact itself is kept.", "Remove", "person_remove"))
-        {
-            return;
-        }
-
         var next = Requests(rows);
         next.RemoveAt(index);
-        await PutAsync(Unchanged(_book!) with { Contributors = next }, "Unable to remove the contributor", "Contributor removed.");
+        return PutAsync(Unchanged(_book!) with { Contributors = next }, "Unable to remove the contributor", "Contributor removed.");
     }
 
     // ── Images ───────────────────────────────────────────────────────────────────────────────
@@ -352,16 +346,11 @@ public partial class BookRecord
             photoId is null ? "No cover selected." : $"{name} is now the cover.");
     }
 
-    private async Task DetachImageAsync(Guid photoId)
+    // Immediate: the photo stays in the library, only the link goes.
+    private Task DetachImageAsync(Guid photoId)
     {
-        var name = ImageName(photoId);
-        if (!await _confirm.AskAsync("Detach image", $"Detach {name} from “{_book!.Title}”? The photo stays in your library.", "Detach", "link_off"))
-        {
-            return;
-        }
-
         var wasCover = _book!.CoverPhotoId == photoId;
-        await PutAsync(Unchanged(_book) with
+        return PutAsync(Unchanged(_book) with
         {
             PhotoIds = [.. PhotoIds.Where(id => id != photoId)],
             CoverPhotoId = wasCover ? null : _book.CoverPhotoId,
@@ -497,11 +486,7 @@ public partial class BookRecord
             return;
         }
 
-        if (!await _confirm.AskAsync("Detach file", $"Detach “{file.FileName}” from “{b.Title}”? The file itself is kept in Files.", "Detach", "link_off"))
-        {
-            return;
-        }
-
+        // Immediate: the file itself stays in Files, only the link goes.
         await PutAsync(Unchanged(b) with
         {
             AttachmentFileIds = [.. (b.Attachments ?? []).Select(a => a.FileId).Where(id => id != file.FileId)],

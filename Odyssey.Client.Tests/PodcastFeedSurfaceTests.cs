@@ -143,7 +143,7 @@ public class PodcastFeedSurfaceTests
         Assert.Null(await cut.InvokeAsync(() => confirm.Instance.OnConfirm()));
         await cut.InvokeAsync(() => confirm.Instance.OpenChanged.InvokeAsync(false));
 
-        cut.WaitForAssertion(() => Assert.Contains("The limit has been reached.", cut.Markup, StringComparison.Ordinal));
+        cut.WaitForAssertion(() => Assert.Contains("The feed limit has been reached.", cut.Markup, StringComparison.Ordinal));
         Assert.Equal(nameof(NewsFeedKind.Article), cut.FindComponent<OdsRadioGroup>().Instance.Value);
         Assert.DoesNotContain(context.Ctx.JSInterop.Invocations, i => i.Identifier == "odsFocusRadioGroup");
     }

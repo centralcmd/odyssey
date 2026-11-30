@@ -75,7 +75,7 @@
     {
         <div class="nw-loading" aria-busy="true">
             <span class="odc-sr-only" role="status">Loading articles…</span>
-            @for (var i = 0; i < 4; i++)
+            @for (var i = 0; i < 5; i++)
             {
                 <OdsSkeleton Variant="OdsSkeletonVariant.Block" Height="88px" />
             }
@@ -146,8 +146,14 @@
     {
         <h2 class="odc-sr-only">Articles</h2>
         <div class="nw-list" aria-busy="@(_refetching || _marking ? "true" : null)">
+            @* The design system's refresh strip over the old rows (news.css .nw-refetch), in place of the list's own bar. *@
+            @if (_refetching)
+            {
+                <MudProgressLinear Class="nw-refetch" Color="Color.Primary" Indeterminate="true"
+                                   role="progressbar" aria-label="Refreshing articles" />
+            }
             <OdsInfiniteList TItem="NewsArticleSummary" Items="_rows" Noun="articles" Remote="true"
-                             ItemKey="@(a => (object)a.Id)" Refetching="_refetching"
+                             ItemKey="@(a => (object)a.Id)"
                              RemoteTotal="_total" RemoteTotalCapped="_totalCapped" HasMoreRemote="@(_cursor is not null)"
                              LoadMore="LoadMoreAsync" LoadingMore="_loadingMore" LoadMoreFailed="_loadMoreFailed"
                              ResetKey="_resetKey">

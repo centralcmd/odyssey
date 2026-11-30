@@ -38,6 +38,7 @@ public partial class NewsPage : IDisposable
     public const string ActionMenuId = "nw-actions";
 
     public const string LinkCopiedText = "Link copied";
+    public const string LinkCopyFailedText = "Couldn’t copy the link. Select it and copy it yourself.";
 
 
     public const string PublishedKey = "published";
@@ -423,7 +424,7 @@ public partial class NewsPage : IDisposable
             {
                 // Relevance needs a search: clearing it falls back to Published, newest first, and says so (§6.7).
                 _sort = DefaultSort;
-                Say("Sorted by newest, because the search was cleared");
+                Say("Sorted by published, newest first");
             }
         }
 

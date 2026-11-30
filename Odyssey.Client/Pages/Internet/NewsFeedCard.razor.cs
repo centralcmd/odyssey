@@ -94,7 +94,7 @@ public partial class NewsFeedCard
     [
         IsPodcast && !string.IsNullOrWhiteSpace(Feed.Podcast?.Author) ? Bdi(Feed.Podcast!.Author!, Lang) : null,
         SiteHost is { } host ? OdsRecordMeta.Text(host) : null,
-        Feed.LastCheckedAtUtc is { } checkedAt ? CheckedMeta(Utc(checkedAt)) : OdsRecordMeta.Text("Not checked yet"),
+        Feed.LastSuccessAtUtc is { } success ? CheckedMeta(Utc(success)) : OdsRecordMeta.Text("Not fetched yet"),
         OdsRecordMeta.Text($"Every {Feed.EffectiveIntervalMinutes} min"),
     ];
 
@@ -123,11 +123,11 @@ public partial class NewsFeedCard
 
     internal static DateTimeOffset Utc(DateTime value) => new(DateTime.SpecifyKind(value, DateTimeKind.Utc));
 
-    /// <summary>The last result in words: the server's sentence (it names a host only), else the plain state.</summary>
-    private static string LastResult(NewsFeedManagement management) =>
+    /// <summary>The last result in words: the server's sentence (it names a host only), else the HTTP status, else none yet.</summary>
+    internal static string LastResult(NewsFeedManagement management) =>
         !string.IsNullOrWhiteSpace(management.LastErrorMessage) ? management.LastErrorMessage!
-        : management.LastErrorKind == NewsFeedErrorKind.None ? "Fetched without errors"
-        : "The last fetch failed";
+        : management.LastHttpStatus is { } status ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"HTTP {status} — fetched")
+        : "Not fetched yet";
 
     /// <summary>The Feed URL tile's own ⋯ menu: Copy URL.</summary>
     private IReadOnlyList<OdsMenuItem> UrlMenu(string url) =>

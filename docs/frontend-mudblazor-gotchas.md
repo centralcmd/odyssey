@@ -211,6 +211,21 @@ Until then, treat **v9** as the truth.
   `"photo_album"` literal, and never build an `UpdatePhotoAlbum` by hand outside the album form — start a
   partial edit from `AlbumWrites.From(album)`, because the album `PUT` is full replacement and a missing
   icon or colour is cleared. `AlbumSourceLintTests` and `UserColorSinkLintTests` enforce all three.
+- **A form dialog whose design puts an error summary in its footer hosts `OdsModal` directly**, not
+  `OdsFormDialog`, which has no footer slot (`RecipeDialog`, `BookDialog`).
+- **A confirmation whose body needs markup passes `OdsConfirmDialog.BodyContent`**, which renders in
+  place of the string `Body` inside the same described paragraph (the podcast Remove dialog's bold
+  episode title, wrapped in `<bdi>` with the feed's `lang`).
+- **A surface whose design names its own copy-failure text calls the three-argument
+  `IClipboardService.CopyAsync(text, success, failure)`** (News "Copy link"); the two-argument form
+  keeps the generic error. It is an overload, not an optional parameter, so Moq setups of the
+  two-argument form keep compiling.
+- **Chips in a record card's name row are default size** on News, Podcasts and Books, as in the design
+  system — no `Class="sm"`, no `PodcastAudioStateChip Compact`. Info tiles inside those cards stay
+  neutral through the `.nw-feed` / `.nw-card-wrap` / `.pod-card-wrap` wrappers, which reset
+  `--odc-infotile-accent`; only the record itself carries the type colour.
+- **Filter-bar triggers carry their name only**, even where a design-system kit file still passes an
+  `icon` to a filter multi-select (Background jobs): `DropdownConsistencyTests` fails on a trigger glyph.
 - **`OdsFieldShell.ErrorIsAlert="false"`** keeps an error line out of `role="alert"` when the surface
   announces it another way (the tag colour picker's submit-time errors, which focus the field instead).
 

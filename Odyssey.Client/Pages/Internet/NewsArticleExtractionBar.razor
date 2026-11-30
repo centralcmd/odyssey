@@ -52,7 +52,7 @@
                                 <span>Full article from <bdi>@HostOf(NewsExtractionMethod.Standard)</bdi>, extracted @When(line.Copy!.CopyExtractedAtUtc).@(line.Copy!.CopyIsStale ? " The feed has changed since. Use Extract again to refresh." : null)</span>
                                 break;
                             case NewsExtractionLineKind.AiView:
-                                <OdsChip Tone="OdsChipTone.Info" Icon="auto_awesome" Class="sm">AI-extracted</OdsChip>
+                                <OdsChip Tone="OdsChipTone.Info" Icon="auto_awesome">AI-extracted</OdsChip>
                                 <span>Extracted with AI from <bdi>@HostOf(NewsExtractionMethod.Ai)</bdi> on @Day(line.Copy!.CopyExtractedAtUtc). It may differ from the original page.</span>
                                 break;
                             default:

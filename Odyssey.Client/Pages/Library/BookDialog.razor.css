@@ -1,1 +1,4 @@
 .bk-dialog-body { margin: 0; font: var(--fw-regular) var(--fs-body2)/1.5 var(--font-sans); color: var(--mud-palette-text-secondary); }
+
+/* ISBN is set in mono, as the design's Field className="mono" — the value, not the label or the help. */
+.ods-modal-body ::deep .bk-isbn .mud-input-slot { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }

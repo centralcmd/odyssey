@@ -79,13 +79,13 @@ public static class BookVisuals
         var digits = negative ? t[1..] : t;
         if (digits.Length is 0 or > 4 || !digits.All(char.IsAsciiDigit))
         {
-            return "Enter a year as up to four digits, with a minus sign for BC.";
+            return "Enter a year as digits, with a minus sign for BC — for example 1987 or −44.";
         }
 
         var value = int.Parse(digits, CultureInfo.InvariantCulture);
         if (value == 0)
         {
-            return "There is no year 0 — use 1 or −1.";
+            return "There is no year 0. Use 1 or −1 (1 BC).";
         }
 
         year = negative ? -value : value;

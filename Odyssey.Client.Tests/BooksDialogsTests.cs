@@ -282,6 +282,146 @@ public class BooksDialogsTests
         Assert.Equal("My draft title", cut.FindComponents<OdsField>().Single(f => f.Instance.Label == "Title").Instance.Value);
     }
 
+    [Fact]
+    public async Task A_stale_version_keeps_save_available_and_offers_reload_as_the_alerts_fix_link()
+    {
+        var conflict = ApiResult<ExistingBook>.Failure(HttpStatusCode.Conflict,
+            new ApiProblem { Status = 409, Code = BookRecord.VersionConflictCode, Title = "Conflict" });
+        var (cut, books) = Render(Existing(), canReadTags: true, conflict);
+
+        Submit(cut, "Save");
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll($"button.alert-fix#{BookDialog.ReloadId}")));
+        Assert.Equal("Reload", cut.Find($"#{BookDialog.ReloadId}").TextContent.Trim());
+        var save = cut.FindAll("button").Single(b => b.TextContent.Trim().EndsWith("Save", StringComparison.Ordinal));
+        Assert.False(save.HasAttribute("disabled"));
+
+        Submit(cut, "Save");
+        cut.WaitForAssertion(() => books.Verify(b => b.UpdateAsync(It.IsAny<Guid>(), It.IsAny<UpdateBook>(), It.IsAny<CancellationToken>()), Times.Exactly(2)));
+    }
+
+    [Fact]
+    public void A_failed_save_lists_each_problem_in_the_footer_error_summary_in_form_order()
+    {
+        var (cut, books) = Render(null, canReadTags: false);
+        Assert.Empty(cut.FindComponents<OdsErrorSummary>());
+
+        Submit(cut, "Create book");
+
+        var summary = cut.WaitForElement(".odc-errsum");
+        Assert.Equal("2 problems, review", summary.GetAttribute("aria-label"));
+        var problems = cut.FindComponent<OdsErrorSummary>().Instance.Problems!;
+        Assert.Equal(["Give the book a title.", "Pick the main author."], problems.Select(p => p.Label));
+        Assert.Equal(["bk-f-title", "bk-f-mainAuthorContactId"], problems.Select(p => p.TargetId));
+        Assert.NotEmpty(cut.FindAll("#bk-f-title"));
+        books.Verify(b => b.CreateAsync(It.IsAny<NewBook>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task The_year_and_isbn_help_keep_their_rule_and_append_the_preview()
+    {
+        var (cut, _) = Render(null, canReadTags: false);
+        OdsField Field(string label) => cut.FindComponents<OdsField>().Single(f => f.Instance.Label == label).Instance;
+
+        Assert.Equal("Use a minus sign for BC — −44 is 44 BC.", Field("Year").Help);
+        Assert.Equal("ISBN-10 or ISBN-13; hyphens and spaces are fine.", Field("ISBN").Help);
+        Assert.Null(Field("ISBN").Placeholder);
+
+        await SetField(cut, "Year", "−44");
+        await SetField(cut, "ISBN", "978-0-441-17271-9");
+
+        Assert.Equal("Use a minus sign for BC — −44 is 44 BC. Shown as 44 BC.", Field("Year").Help);
+        Assert.Equal("ISBN-10 or ISBN-13; hyphens and spaces are fine. Saved as 9780441172719.", Field("ISBN").Help);
+    }
+
+    // ── The record's link removals act at once (design system · Books.jsx BookDetail) ─────────
+
+    private static readonly Guid ContributorContactId = Guid.NewGuid();
+
+    private static ExistingBook LinkedBook(Guid photoId, Guid fileId) => new()
+    {
+        BookId = Guid.NewGuid(),
+        Version = 3,
+        Title = "Dune",
+        Format = BookFormat.Paperback,
+        Status = BookStatus.Owned,
+        MainAuthor = new BookContactReference { ContactId = AuthorId, Name = "Frank Herbert", Type = ContactType.Person },
+        Contributors =
+        [
+            new ExistingBookContributor
+            {
+                BookContributorId = Guid.NewGuid(),
+                Position = 0,
+                Role = "Translator",
+                Contact = new BookContactReference { ContactId = ContributorContactId, Name = "Ursula Le Guin", Type = ContactType.Person },
+            },
+        ],
+        Images = [new BookImageDto { BookImageId = Guid.NewGuid(), PhotoId = photoId, Title = "Front", IsCover = true, ThumbnailsReady = true }],
+        CoverPhotoId = photoId,
+        Attachments =
+        [
+            new BookAttachmentDto { BookAttachmentId = Guid.NewGuid(), FileId = fileId, FileName = "dune.epub", ContentType = "application/epub+zip", SizeBytes = 10 },
+        ],
+        TagIds = [],
+    };
+
+    private static async Task<(IRenderedComponent<BookRecord> Cut, Mock<IBooksApiClient> Books, ExistingBook Book)> RenderRecord(
+        BunitContext ctx, Guid photoId, Guid fileId)
+    {
+        var book = LinkedBook(photoId, fileId);
+        var books = new Mock<IBooksApiClient>();
+        books.Setup(b => b.UpdateAsync(It.IsAny<Guid>(), It.IsAny<UpdateBook>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResult<ExistingBook>.Success(book, HttpStatusCode.OK));
+        ctx.Services.AddSingleton(books.Object);
+        ctx.Render<MudDialogProvider>();
+        ctx.Render<MudPopoverProvider>();
+        var cut = ctx.Render<BookRecord>(p => p
+            .Add(r => r.BookId, book.BookId)
+            .Add(r => r.CanUpdate, true)
+            .Add(r => r.CanReadContacts, true)
+            .Add(r => r.CanReadPhotos, true)
+            .Add(r => r.CanReadFiles, true));
+        await cut.InvokeAsync(() => cut.Instance.UseBook(book));
+        cut.Render();
+        return (cut, books, book);
+    }
+
+    [Fact]
+    public async Task Remove_contributor_saves_at_once_with_no_confirm_and_names_the_contributor()
+    {
+        await using var ctx = PageTestContext.Create();
+        var (cut, books, book) = await RenderRecord(ctx, Guid.NewGuid(), Guid.NewGuid());
+
+        var menu = cut.FindComponents<BookPersonTile>().Select(t => t.Instance.Menu).Single(m => m is not null)!;
+        var remove = menu.Single(i => i.Label == "Remove contributor");
+        Assert.Equal("Remove contributor Ursula Le Guin", remove.AriaLabel);
+
+        await cut.InvokeAsync(() => remove.OnClick.InvokeAsync());
+
+        books.Verify(b => b.UpdateAsync(book.BookId, It.Is<UpdateBook>(u =>
+            u.Version == 3 && u.Contributors!.Count == 0 && u.PhotoIds == null && u.AttachmentFileIds == null), It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Empty(cut.FindComponents<OdsConfirm>());
+    }
+
+    [Fact]
+    public async Task Detaching_an_image_or_a_file_saves_at_once_with_no_confirm()
+    {
+        await using var ctx = PageTestContext.Create();
+        var photoId = Guid.NewGuid();
+        var fileId = Guid.NewGuid();
+        var (cut, books, book) = await RenderRecord(ctx, photoId, fileId);
+
+        await cut.InvokeAsync(() => cut.FindComponent<BookImageGrid>().Instance.OnDetach.InvokeAsync(photoId));
+        books.Verify(b => b.UpdateAsync(book.BookId, It.Is<UpdateBook>(u =>
+            u.PhotoIds != null && u.PhotoIds.Count == 0 && u.CoverPhotoId == null && u.Contributors == null), It.IsAny<CancellationToken>()), Times.Once);
+
+        var files = cut.FindComponent<OdsFilesTable>().Instance;
+        await cut.InvokeAsync(() => files.OnDelete.InvokeAsync(files.Files.Single()));
+        books.Verify(b => b.UpdateAsync(book.BookId, It.Is<UpdateBook>(u =>
+            u.AttachmentFileIds != null && u.AttachmentFileIds.Count == 0 && u.PhotoIds == null), It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Empty(cut.FindComponents<OdsConfirm>());
+    }
+
     public sealed class BookDialogHost : ComponentBase
     {
         [Parameter] public ExistingBook? Book { get; set; }

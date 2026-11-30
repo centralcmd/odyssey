@@ -102,6 +102,19 @@ public class OdsConfirmTests
         Assert.False(string.IsNullOrEmpty(body.Id));
     }
 
+    [Fact]
+    public async Task BodyContent_renders_in_place_of_Body_inside_the_described_paragraph()
+    {
+        await using var ctx = NewContext();
+        var cut = ctx.Render<MarkupHost>();
+
+        var body = cut.WaitForElement(".odc-confirm-body");
+        Assert.Equal("Logbooks", body.QuerySelector("strong > bdi")!.TextContent);
+        Assert.Equal("Logbooks. The audio goes.", body.TextContent);
+        Assert.DoesNotContain("plain fallback", cut.Markup, StringComparison.Ordinal);
+        Assert.Equal(body.Id, cut.FindComponent<OdsModal>().Instance.DescribedById);
+    }
+
     private static async Task<Task<bool>> Ask(
         IRenderedComponent<Host> cut, string title = Title, string body = Body, string label = "Delete", string icon = "delete")
     {
@@ -138,6 +151,34 @@ public class OdsConfirmTests
             builder.CloseComponent();
             builder.OpenComponent<OdsConfirm>(2);
             builder.AddComponentReferenceCapture(3, r => Confirm = (OdsConfirm)r);
+            builder.CloseComponent();
+        }
+    }
+
+    /// <summary>An open OdsConfirmDialog given both a text Body and BodyContent.</summary>
+    public sealed class MarkupHost : ComponentBase
+    {
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder builder)
+        {
+            builder.OpenComponent<MudDialogProvider>(0);
+            builder.CloseComponent();
+            builder.OpenComponent<MudPopoverProvider>(1);
+            builder.CloseComponent();
+            builder.OpenComponent<OdsConfirmDialog>(2);
+            builder.AddComponentParameter(3, nameof(OdsConfirmDialog.Open), true);
+            builder.AddComponentParameter(4, nameof(OdsConfirmDialog.Title), "Remove audio?");
+            builder.AddComponentParameter(5, nameof(OdsConfirmDialog.Body), "plain fallback");
+            builder.AddComponentParameter(6, nameof(OdsConfirmDialog.ConfirmLabel), "Remove");
+            builder.AddComponentParameter(7, nameof(OdsConfirmDialog.OnConfirm), (Func<Task<string?>>)(() => Task.FromResult<string?>(null)));
+            builder.AddComponentParameter(8, nameof(OdsConfirmDialog.BodyContent), (RenderFragment)(b =>
+            {
+                b.OpenElement(0, "strong");
+                b.OpenElement(1, "bdi");
+                b.AddContent(2, "Logbooks");
+                b.CloseElement();
+                b.CloseElement();
+                b.AddContent(3, ". The audio goes.");
+            }));
             builder.CloseComponent();
         }
     }

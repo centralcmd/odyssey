@@ -66,7 +66,7 @@ public partial class NewsFeedsPage
     [
         new() { Key = "name", Label = "Name", Type = OdsSortType.Text, SortValue = f => f.DisplayTitle.ToLowerInvariant() },
         new() { Key = "unread", Label = "Unread", Type = OdsSortType.Number, SortValue = f => f.UnreadCount },
-        new() { Key = "checked", Label = "Last checked", Type = OdsSortType.Date, SortValue = f => f.LastCheckedAtUtc },
+        new() { Key = "checked", Label = "Last checked", Type = OdsSortType.Date, SortValue = f => f.LastSuccessAtUtc },
     ];
 
     private OdsLiveAnnouncer? _announcer;
@@ -820,7 +820,9 @@ public partial class NewsFeedsPage
         }
         else
         {
-            Say(NewsFeedback.Success(Snackbar, "Feed saved"));
+            // An edit that turned a podcast into an article feed says so (the dialog announces the reverse).
+            var toArticles = _dialogFeed is { Kind: NewsFeedKind.Podcast } && saved.Kind == NewsFeedKind.Article;
+            Say(NewsFeedback.Success(Snackbar, toArticles ? "Feed saved as articles." : "Feed saved"));
         }
 
         StateHasChanged();

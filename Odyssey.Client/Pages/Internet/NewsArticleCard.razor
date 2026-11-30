@@ -11,8 +11,8 @@
 
     Expanded, it follows OdsRecordCard's fixed order: the "Updated by the publisher" alert with its Show earlier
     versions button → the detail tiles (no Feed tile; the header already names the feed; the Original link tile shows
-    the URL and host, its Open original and Copy link in the tile's own ⋯ menu) → the reading panel, which
-    holds the body (or its Loading / Error / Unavailable / Omitted state) and the image carousel. There is no action
+    the URL and host, its Open original and Copy link in the tile's own ⋯ menu) → the reading panel: two outlined cards, the text (the body, or its Loading / Error / Unavailable / Omitted
+    state) and the image carousel, side by side from md and stacked below it. There is no action
     row and no tag row: Mark read / unread and Tags… live in the ⋯ menu, the tags are the header's chips.
 
     Full-article extraction (issue #606 §3.2–§3.4): once the detail has loaded, the reading panel opens with the
@@ -22,6 +22,7 @@
     the state, the requests and the polling; the card only renders them.
 *@
 
+<div class="nw-card-wrap">
 <OdsRecordCard Id="@CardId(Article.Id)"
                Icon="article"
                Accent="@AccentColor"
@@ -40,23 +41,23 @@
         }
         else
         {
-            <OdsChip Tone="OdsChipTone.Info" Dot="true" Class="sm">Unread</OdsChip>
+            <OdsChip Tone="OdsChipTone.Info" Dot="true">Unread</OdsChip>
         }
         @if (IsUpdatedSinceRead)
         {
-            <OdsChip Tone="OdsChipTone.Warning" Icon="update" Class="sm">Updated since read</OdsChip>
+            <OdsChip Tone="OdsChipTone.Warning" Icon="update">Updated since read</OdsChip>
         }
         else if (Article.ContentChangedAtUtc is not null)
         {
-            <OdsChip Tone="OdsChipTone.Warning" Icon="update" Class="sm">Updated</OdsChip>
+            <OdsChip Tone="OdsChipTone.Warning" Icon="update">Updated</OdsChip>
         }
         @foreach (var tag in OwnTags)
         {
-            <OdsTagChip Name="@(tag.Archived is not null ? $"{tag.Name} (archived)" : tag.Name)" Icon="@tag.Icon" Color="@tag.Color" Class="sm" />
+            <OdsTagChip Name="@(tag.Archived is not null ? $"{tag.Name} (archived)" : tag.Name)" Icon="@tag.Icon" Color="@tag.Color" />
         }
         @foreach (var tag in InheritedTags)
         {
-            <OdsTagChip Name="@tag.Name" Icon="@tag.Icon" Color="@tag.Color" Class="sm nw-inherited" SrSuffix=" (from feed)" />
+            <OdsTagChip Name="@tag.Name" Icon="@tag.Icon" Color="@tag.Color" Class="nw-inherited" SrSuffix=" (from feed)" />
         }
     </Chips>
     <Actions>
@@ -212,3 +213,4 @@
         </div>
     </Content>
 </OdsRecordCard>
+</div>

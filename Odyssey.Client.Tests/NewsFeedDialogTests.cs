@@ -138,7 +138,7 @@ public class NewsFeedDialogTests
 
         Assert.False(await Submit(cut));
 
-        cut.WaitForAssertion(() => Assert.Contains("The limit has been reached. An administrator can raise it in Settings.", cut.Markup, StringComparison.Ordinal));
+        cut.WaitForAssertion(() => Assert.Contains("The feed limit has been reached. An administrator can raise it in Settings.", cut.Markup, StringComparison.Ordinal));
     }
 
     [Fact]

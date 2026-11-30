@@ -31,39 +31,44 @@
                OnToggle="OnToggle"
                Class="pod-card">
     <Chips>
-        <PodcastAudioStateChip State="Episode.Audio.State" Compact="true" />
+        <PodcastAudioStateChip State="Episode.Audio.State" />
         @if (ShowsHeaderPlayback)
         {
             var chip = HeaderPlaying ? OdsPodcastPlayback.Playing : OdsPodcastPlayback.Paused;
-            <OdsChip Tone="@(HeaderPlaying ? OdsChipTone.Info : OdsChipTone.Outline)" Icon="@chip.Icon" Class="sm">@chip.Label</OdsChip>
+            <OdsChip Tone="@(HeaderPlaying ? OdsChipTone.Info : OdsChipTone.Outline)" Icon="@chip.Icon">@chip.Label</OdsChip>
         }
         @if (Episode.LastPlayedAtUtc is not null)
         {
-            <OdsChip Tone="OdsChipTone.Outline" Icon="phone_iphone" Class="sm">Saved to a device</OdsChip>
+            <OdsChip Tone="OdsChipTone.Outline" Icon="phone_iphone">Saved to a device</OdsChip>
         }
         @if (Episode.LastListenedAtUtc is not null)
         {
-            <OdsChip Tone="OdsChipTone.Outline" Icon="@OdsPodcastPlayback.Listened.Icon" Class="sm">@OdsPodcastPlayback.Listened.Label</OdsChip>
+            <OdsChip Tone="OdsChipTone.Outline" Icon="@OdsPodcastPlayback.Listened.Icon">@OdsPodcastPlayback.Listened.Label</OdsChip>
         }
         @if (EpisodeTypeLabel is { } typeLabel)
         {
-            <OdsChip Tone="OdsChipTone.Outline" Class="sm">@typeLabel</OdsChip>
+            <OdsChip Tone="OdsChipTone.Outline">@typeLabel</OdsChip>
         }
         @if (Episode.Explicit == true)
         {
-            <OdsChip Tone="OdsChipTone.Outline" Class="sm">Explicit</OdsChip>
+            <OdsChip Tone="OdsChipTone.Outline">Explicit</OdsChip>
         }
     </Chips>
     <Actions>
         @* Only while the card is collapsed: the open card has the player's own toggle (#594 §3). *@
-        @if (ShowsHeaderPlayback)
+        @if (ShowsHeaderPlayback || Menu.Count > 0)
         {
-            <OdsIconButton id="@HeaderToggleId(Episode.Id)" Icon="@(HeaderPlaying ? Icons.Material.Filled.Pause : Icons.Material.Filled.PlayArrow)"
-                           AriaLabel="@($"{(HeaderPlaying ? "Pause" : "Play")}, {Title}")" OnClick="Session!.ToggleAsync" />
-        }
-        @if (Menu.Count > 0)
-        {
-            <OdsMenu Items="Menu" AriaLabel="@($"Actions for {Title}")" />
+            <span class="pod-head-actions">
+                @if (ShowsHeaderPlayback)
+                {
+                    <OdsIconButton id="@HeaderToggleId(Episode.Id)" Icon="@(HeaderPlaying ? Icons.Material.Filled.Pause : Icons.Material.Filled.PlayArrow)"
+                                   AriaLabel="@($"{(HeaderPlaying ? "Pause" : "Play")}, {Title}")" OnClick="Session!.ToggleAsync" />
+                }
+                @if (Menu.Count > 0)
+                {
+                    <OdsMenu Items="Menu" AriaLabel="@($"Actions for {Title}")" />
+                }
+            </span>
         }
     </Actions>
     <Alert>

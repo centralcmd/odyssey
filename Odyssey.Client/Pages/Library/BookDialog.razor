@@ -6,95 +6,118 @@
     author and tags — NOT contributors, images or files, which are linked from the record's ⋯ menu (the subtitle says
     so). Standard width: `Wide` is for batch grids.
 
+    It hosts OdsModal itself rather than OdsFormDialog because the footer carries the ErrorSummary before Cancel and
+    the primary action, as the design does (RecipeDialog is the precedent).
+
     Tags: with books.tags.create the field offers one inline "Create ‘…’ · Book tag" row, as every tag field does; the
     POST runs behind a temporary id that Save resolves first, and a name an active or archived book tag holds is
     refused at the field (TagNameRule).
 
     Arrays sent: tagIds follows the claim snapshot at open (the edited list with books.tags.read; without it null on
     PUT, [] on POST). contributors, photoIds, coverPhotoId and attachmentFileIds are never edited here — null on PUT,
-    empty on POST. A stale version (409 book-version-conflict) shows an alert with Reload, which confirms and reseeds
-    the draft; there is no overwrite path. Cancel with changes asks first.
+    empty on POST. A stale version (409 book-version-conflict) shows an alert whose Reload link takes focus; Save stays
+    available, Reload confirms and reseeds the draft, and there is no overwrite path. Cancel with changes asks first.
 *@
 
-<OdsFormDialog Open="_shown" OpenChanged="OnShownChanged"
-               Icon="@(IsEdit ? "edit" : "auto_stories")"
-               Title="@(IsEdit ? "Edit book" : "New book")"
-               Subtitle="@(IsEdit
-                   ? "Update the details, the main author and tags. Contributors, images and files are managed from the book’s ⋯ menu."
-                   : "Add a book on the shelf, an e-book, an audiobook — or one you want. Contributors, images and files are added from the book once it exists.")"
-               SubmitLabel="@(IsEdit ? "Save" : "Create book")"
-               SubmitIcon="@(IsEdit ? "check" : "add")"
-               SubmitDisabled="_conflict"
-               OnSubmit="SaveAsync">
+<OdsModal Open="_shown" OpenChanged="@(v => _shown = v)" OnClose="RequestCloseAsync"
+          Icon="@(IsEdit ? "edit" : "auto_stories")" TitleLevel="2"
+          Title="@TitleFragment" Subtitle="@SubtitleFragment">
+    <ChildContent>
+        <OdsLiveAnnouncer @ref="_announcer" />
+        <div class="ods-modal-body">
+            @if (_conflict)
+            {
+                <div class="alert error compact" role="alert">
+                    <span class="material-icons alert-icon" aria-hidden="true">error_outline</span>
+                    <div class="alert-body">Someone else changed this book while you were editing. Your changes are still here.</div>
+                    <button type="button" id="@ReloadId" class="alert-fix" @onclick="AskReload">Reload</button>
+                </div>
+            }
 
-    @if (_conflict)
-    {
-        <OdsAlert Severity="Severity.Error" Live="OdsAlertLive.Alert">
-            Someone else changed this book while you were editing. Your changes are still here.
-            <OdsButton Variant="OdsButtonVariant.Text" Icon="refresh" OnClick="AskReloadAsync">Reload</OdsButton>
-        </OdsAlert>
-    }
+            <OdsSectionDivider Label="Details" HeadingLevel="0" />
+            <OdsField id="@F("title")" Label="Title" Required="true" AutoFocus="true" MaxLength="BookLimits.MaxTitleLength"
+                      Placeholder="e.g. The Left Hand of Darkness"
+                      Value="@_title" ValueChanged="@(v => { _title = v; Touch("title"); })" Error="@Err("title")" />
+            <OdsFormRow>
+                <OdsField id="@F("publisher")" Label="Publisher" MaxLength="BookLimits.MaxPublisherLength" Placeholder="e.g. Ace Books"
+                          Value="@_publisher" ValueChanged="@(v => { _publisher = v; Touch("publisher"); })" Error="@Err("publisher")" />
+                <OdsField id="@F("year")" Label="Year" MaxLength="BookVisuals.YearMaxLength" Placeholder="e.g. 1969"
+                          Value="@_year" ValueChanged="@(v => { _year = v; Touch("year"); })"
+                          Help="@YearHelp" Error="@(Err("year") ?? YearError)" />
+            </OdsFormRow>
+            <OdsField id="@F("isbn")" Label="ISBN" Class="bk-isbn" MaxLength="BookLimits.MaxIsbnInputLength"
+                      Value="@_isbn" ValueChanged="@(v => { _isbn = v; Touch("isbn"); })"
+                      Help="@IsbnHelp" Error="@(Err("isbn") ?? IsbnError)" />
+            <OdsFormRow>
+                <OdsSelect id="@F("format")" Label="Format" Required="true" Value="@_format" ValueChanged="@(v => { _format = v; Touch("format"); })"
+                           Options="OdsTypeRegistries.BookFormatOptions" Error="@Err("format")" />
+                <OdsSelect id="@F("status")" Label="Status" Required="true" Value="@_status" ValueChanged="@(v => { _status = v; Touch("status"); })"
+                           Options="BookVisuals.StatusPickerOptions" Error="@Err("status")" />
+            </OdsFormRow>
+            <OdsNoteField Id="@F("description")" Label="Description" MaxLength="BookLimits.MaxDescriptionLength" Rows="3"
+                          Placeholder="What the book is about."
+                          Value="@_description" ValueChanged="@(v => { _description = v; Touch("description"); })" Error="@Err("description")" />
+            <OdsNoteField Id="@F("notes")" Label="Notes" MaxLength="BookLimits.MaxNotesLength" Rows="3"
+                          Help="Who has a lent-out book, condition, where it came from."
+                          Value="@_notes" ValueChanged="@(v => { _notes = v; Touch("notes"); })" Error="@Err("notes")" />
 
-    <OdsSectionDivider Label="Details" HeadingLevel="0" />
-    <OdsField Label="Title" Required="true" AutoFocus="true" MaxLength="BookLimits.MaxTitleLength"
-              Value="@_title" ValueChanged="@(v => { _title = v; Touch("title"); })" Error="@Err("title")" />
-    <OdsFormRow>
-        <OdsField Label="Publisher" MaxLength="BookLimits.MaxPublisherLength"
-                  Value="@_publisher" ValueChanged="@(v => { _publisher = v; Touch("publisher"); })" Error="@Err("publisher")" />
-        <OdsField Label="Year" MaxLength="BookVisuals.YearMaxLength" Placeholder="e.g. 1965"
-                  Value="@_year" ValueChanged="@(v => { _year = v; Touch("year"); })"
-                  Help="@YearHelp" Error="@(Err("year") ?? YearError)" />
-    </OdsFormRow>
-    <OdsField Label="ISBN" MaxLength="BookLimits.MaxIsbnInputLength" Placeholder="e.g. 978-0-441-17271-9"
-              Value="@_isbn" ValueChanged="@(v => { _isbn = v; Touch("isbn"); })"
-              Help="@IsbnHelp" Error="@(Err("isbn") ?? IsbnError)" />
-    <OdsFormRow>
-        <OdsSelect Label="Format" Required="true" Value="@_format" ValueChanged="@(v => { _format = v; Touch("format"); })"
-                   Options="OdsTypeRegistries.BookFormatOptions" Error="@Err("format")" />
-        <OdsSelect Label="Status" Required="true" Value="@_status" ValueChanged="@(v => { _status = v; Touch("status"); })"
-                   Options="BookVisuals.StatusPickerOptions" Error="@Err("status")" />
-    </OdsFormRow>
-    <OdsNoteField Label="Description" MaxLength="BookLimits.MaxDescriptionLength" Rows="3"
-                  Value="@_description" ValueChanged="@(v => { _description = v; Touch("description"); })" Error="@Err("description")" />
-    <OdsNoteField Label="Notes" MaxLength="BookLimits.MaxNotesLength" Rows="3"
-                  Help="Who has a lent-out book, condition, where it came from."
-                  Value="@_notes" ValueChanged="@(v => { _notes = v; Touch("notes"); })" Error="@Err("notes")" />
+            <OdsSectionDivider Label="People" HeadingLevel="0" />
+            <OdsContactSelect Id="@F("mainAuthorContactId")" Label="Main author" Required="true" Value="@_mainAuthorId" ValueChanged="OnAuthorChanged"
+                              Options="_authorOptions" Loading="_contactsLoading" Error="@Err("mainAuthorContactId")"
+                              Help="@(IsEdit
+                                  ? "Pick an existing contact. Contributors are added from the book’s ⋯ menu."
+                                  : "Pick an existing contact. Add contributors from the book’s ⋯ menu once it exists.")" />
 
-    <OdsSectionDivider Label="People" HeadingLevel="0" />
-    <OdsContactSelect Label="Main author" Required="true" Value="@_mainAuthorId" ValueChanged="OnAuthorChanged"
-                      Options="_authorOptions" Loading="_contactsLoading" Error="@Err("mainAuthorContactId")"
-                      Help="Pick an existing contact. Contributors are added from the book’s ⋯ menu." />
-
-    @if (_tagsSnapshot)
-    {
-        <OdsSectionDivider Label="Tags" HeadingLevel="0" />
-        <OdsTagMultiSelect Label="Tags" Value="_tagIds" ValueChanged="OnTagsChanged" Options="TagOptions"
-                           Placeholder="No tags" AddLabel="Add tag" UnknownLabel="Unavailable tag"
-                           PreserveOnClear="PreserveTag" Help="@TagHelp" Error="@Err("tagIds")"
-                           OnCreate="@(_canCreateTags ? CreateTagOption : null)"
-                           CreateKinds="OdsTypeRegistries.TagCreateKinds.Book"
-                           CreateBlocked="BlockedTagName" />
-    }
-</OdsFormDialog>
+            @if (_tagsSnapshot)
+            {
+                <OdsSectionDivider Label="Tags" HeadingLevel="0" Meta="@TagMeta" />
+                <OdsTagMultiSelect Id="@F("tagIds")" Label="Tags" Value="_tagIds" ValueChanged="OnTagsChanged" Options="TagOptions"
+                                   Placeholder="No tags" AddLabel="Add tag" UnknownLabel="Unavailable tag"
+                                   PreserveOnClear="PreserveTag" Error="@Err("tagIds")"
+                                   OnCreate="@(_canCreateTags ? CreateTagOption : null)"
+                                   CreateKinds="OdsTypeRegistries.TagCreateKinds.Book"
+                                   CreateBlocked="BlockedTagName" />
+            }
+        </div>
+    </ChildContent>
+    <Footer>
+        @if (Problems.Count > 0)
+        {
+            <OdsErrorSummary Problems="Problems" OnJump="JumpAsync" />
+        }
+        <OdsButton Variant="OdsButtonVariant.Text" OnClick="RequestCloseAsync">Cancel</OdsButton>
+        <OdsButton Variant="OdsButtonVariant.Filled" Icon="@(IsEdit ? "check" : "add")" Loading="_saving" AriaDisabled="_saving"
+                   OnClick="SubmitAsync">@(IsEdit ? "Save" : "Create book")</OdsButton>
+    </Footer>
+</OdsModal>
 
 <OdsFormDialog Open="_discardOpen" OpenChanged="OnDiscardOpenChanged"
-               Icon="undo" IconTone="OdsModalTone.Warning"
+               Icon="warning" IconTone="OdsModalTone.Warning"
                Title="Discard changes to this book?"
-               RequiredLegend="false"
+               RequiredLegend="false" Role="OdsModalRole.AlertDialog"
                InitialFocus="OdsModalInitialFocus.Cancel"
                CancelLabel="Keep editing"
                SubmitLabel="Discard changes" SubmitIcon="undo" SubmitVariant="OdsButtonVariant.Danger"
                OnSubmit="DiscardAsync">
-    <p class="bk-dialog-body">Your changes to this book haven’t been saved.</p>
+    <p class="bk-dialog-body">Your edits to this book are lost. Nothing else changes.</p>
 </OdsFormDialog>
 
 <OdsFormDialog Open="_reloadOpen" OpenChanged="@(v => _reloadOpen = v)"
-               Icon="refresh" IconTone="OdsModalTone.Warning"
+               Icon="sync_problem" IconTone="OdsModalTone.Warning"
                Title="Replace your changes with the latest version?"
-               RequiredLegend="false"
+               RequiredLegend="false" Role="OdsModalRole.AlertDialog"
                InitialFocus="OdsModalInitialFocus.Cancel"
+               ReturnFocusToId="@ReloadId"
                CancelLabel="Keep editing"
                SubmitLabel="Reload" SubmitIcon="refresh" SubmitVariant="OdsButtonVariant.Danger"
                OnSubmit="ReloadAsync">
-    <p class="bk-dialog-body">The book is read again and the form shows what is saved now. What you typed here is lost.</p>
+    <p class="bk-dialog-body">Reloading shows what was saved most recently. The edits you made here are discarded.</p>
 </OdsFormDialog>
+
+@code {
+    private RenderFragment TitleFragment => @<text>@(IsEdit ? "Edit book" : "New book")</text>;
+
+    private RenderFragment SubtitleFragment => @<text>@(IsEdit
+        ? "Update the details, main author and tags. Contributors, images and files are managed from the book’s ⋯ menu."
+        : "Add a book from the shelf, an e-book or PDF, an audiobook — or one you want. Add contributors, images and files from its ⋯ menu once it exists.")</text>;
+}
