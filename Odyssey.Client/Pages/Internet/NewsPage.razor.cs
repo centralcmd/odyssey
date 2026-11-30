@@ -131,6 +131,9 @@ public partial class NewsPage : IDisposable
     private NewsArticleListFilter? _listFilter;
     private string _appliedSearch = string.Empty;
     private bool _refetching;
+
+    /// <summary>Said once by the page announcer when a reset starts over rows already shown.</summary>
+    internal const string RefreshingText = "Refreshing articles…";
     private bool _loadingMore;
     private bool _loadMoreFailed;
     private bool _appendBusyRetried;

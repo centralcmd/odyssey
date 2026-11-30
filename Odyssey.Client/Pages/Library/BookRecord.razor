@@ -100,14 +100,15 @@ else
     @* PEOPLE — the contract Parties pattern: one tile per credited contact, in the contact TYPE's mark; the overline
        says what they did on the book, the caption is the contact type. Only contributor tiles carry a menu. *@
     <div class="con-section">
-        <OdsSectionDivider Label="People" Meta="@BookVisuals.Plural(1 + b.Contributors.Count, "person", "people")" />
+        <OdsSectionDivider Label="People" HeadingId="@PeopleHeadingId" Meta="@BookVisuals.Plural(1 + b.Contributors.Count, "person", "people")" />
         <OdsInfoTileGrid>
             <BookPersonTile Contact="b.MainAuthor" Role="Main author" CanReadContacts="CanReadContacts" />
             @foreach (var (c, i) in b.Contributors.OrderBy(x => x.Position).Select((x, i) => (x, i)))
             {
                 var index = i;
                 <BookPersonTile @key="c.BookContributorId" Contact="c.Contact" Role="@(string.IsNullOrWhiteSpace(c.Role) ? "Contributor" : c.Role)"
-                                CanReadContacts="CanReadContacts" Menu="@ContributorMenu(index)" />
+                                CanReadContacts="CanReadContacts" Menu="@ContributorMenu(index)"
+                                MenuId="@ContributorMenuId(index)" />
             }
         </OdsInfoTileGrid>
     </div>
@@ -116,7 +117,7 @@ else
     {
         var images = OrderedImages;
         <div class="con-section">
-            <OdsSectionDivider Label="Images"
+            <OdsSectionDivider Label="Images" HeadingId="@ImagesHeadingId"
                                Meta="@(images.Count == 0 ? "none" : $"{BookVisuals.Plural(images.Count, "image", "images")} · {(b.CoverPhotoId is null ? "no cover" : "cover first")}")" />
             @if (images.Count == 0)
             {
@@ -134,8 +135,8 @@ else
     @if (CanReadFiles)
     {
         var files = b.Attachments ?? [];
-        <div class="con-section">
-            <OdsSectionDivider Label="Files" Meta="@BookVisuals.Plural(files.Count, "file", "files")" />
+        <div class="con-section" id="@FilesSectionId">
+            <OdsSectionDivider Label="Files" HeadingId="@FilesHeadingId" Meta="@BookVisuals.Plural(files.Count, "file", "files")" />
             @if (files.Count == 0)
             {
                 <OdsEmptyLine>No files yet — attach the e-book, a PDF or a paper.</OdsEmptyLine>
@@ -151,6 +152,7 @@ else
                                        OnDelete="@DetachFileAction"
                                        DeleteLabel="Detach"
                                        DeleteIcon="link_off"
+                                       MenuTriggerIdPrefix="@FileMenuIdPrefix"
                                        AriaLabel="@($"Files for {b.Title}")" />
                     </OdsInlinePager>
                 </div>

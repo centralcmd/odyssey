@@ -166,6 +166,8 @@ public class NewsPageListTests
         // One strip: the list's own "Loading articles" status bar is not drawn as well.
         Assert.Single(cut.FindAll(".mud-progress-linear"));
         Assert.Equal("true", cut.Find(".nw-list").GetAttribute("aria-busy"));
+        // The progressbar is silent, so the page announcer says the refresh once, politely (WCAG 4.1.3).
+        cut.WaitForAssertion(() => Assert.Contains(NewsPage.RefreshingText, Polite(cut), StringComparison.Ordinal));
 
         await cut.InvokeAsync(() => Select(cut, "Status").Instance.ValuesChanged.InvokeAsync([]));
         cut.WaitForAssertion(() => Assert.Equal(["Newest"], CardNames(cut)));

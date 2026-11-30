@@ -15,7 +15,7 @@ using Odyssey.Dtos.Journal;
 
 namespace Odyssey.Client.Pages.Library;
 
-public partial class BookRecord
+public partial class BookRecord : IAsyncDisposable
 {
     /// <summary>The problem code a stale <c>version</c> answers with (issue #527 §5).</summary>
     public const string VersionConflictCode = "book-version-conflict";
@@ -296,13 +296,23 @@ public partial class BookRecord
             $"Contributor moved to position {index + by + 1} of {rows.Count}.");
     }
 
-    private Task RemoveContributorAsync(int index)
+    private async Task RemoveContributorAsync(int index)
     {
         // Immediate, as the design has it: the contact itself is kept and the book's PUT says what happened.
         var rows = OrderedContributors;
         var next = Requests(rows);
         next.RemoveAt(index);
-        return PutAsync(Unchanged(_book!) with { Contributors = next }, "Unable to remove the contributor", "Contributor removed.");
+        // The menu ids are positional, so the row after the removed one takes its index.
+        var candidates = new[]
+        {
+            index < next.Count ? MenuSelector(ContributorMenuId(index)) : null,
+            index > 0 ? MenuSelector(ContributorMenuId(index - 1)) : null,
+            $"#{PeopleHeadingId}",
+        };
+        if (await PutAsync(Unchanged(_book!) with { Contributors = next }, "Unable to remove the contributor", "Contributor removed."))
+        {
+            FocusAfterRemoval(candidates);
+        }
     }
 
     // ── Images ───────────────────────────────────────────────────────────────────────────────
@@ -347,14 +357,25 @@ public partial class BookRecord
     }
 
     // Immediate: the photo stays in the library, only the link goes.
-    private Task DetachImageAsync(Guid photoId)
+    private async Task DetachImageAsync(Guid photoId)
     {
         var wasCover = _book!.CoverPhotoId == photoId;
-        return PutAsync(Unchanged(_book) with
+        var shown = OrderedImages.Select(i => i.PhotoId).ToList();
+        var index = shown.IndexOf(photoId);
+        var candidates = new[]
+        {
+            index >= 0 && index + 1 < shown.Count ? ImageMenuSelector(shown[index + 1]) : null,
+            index > 0 ? ImageMenuSelector(shown[index - 1]) : null,
+            $"#{ImagesHeadingId}",
+        };
+        if (await PutAsync(Unchanged(_book) with
         {
             PhotoIds = [.. PhotoIds.Where(id => id != photoId)],
             CoverPhotoId = wasCover ? null : _book.CoverPhotoId,
-        }, "Unable to detach the image", wasCover ? "Image detached. No cover selected." : "Image detached.");
+        }, "Unable to detach the image", wasCover ? "Image detached. No cover selected." : "Image detached."))
+        {
+            FocusAfterRemoval(candidates);
+        }
     }
 
     private string ImageName(Guid photoId)
@@ -486,11 +507,26 @@ public partial class BookRecord
             return;
         }
 
+        // The neighbours in the table's default (name) order; a re-sorted or paged table that shows neither still
+        // lands on a remaining row's menu before the section heading.
+        var shown = (b.Attachments ?? []).OrderBy(a => a.FileName, StringComparer.CurrentCultureIgnoreCase).Select(a => a.FileId).ToList();
+        var index = shown.IndexOf(file.FileId);
+        var candidates = new[]
+        {
+            index + 1 < shown.Count ? MenuSelector(FileMenuId(shown[index + 1])) : null,
+            index > 0 ? MenuSelector(FileMenuId(shown[index - 1])) : null,
+            $"#{FilesSectionId} .odc-rec-menu button",
+            $"#{FilesHeadingId}",
+        };
+
         // Immediate: the file itself stays in Files, only the link goes.
-        await PutAsync(Unchanged(b) with
+        if (await PutAsync(Unchanged(b) with
         {
             AttachmentFileIds = [.. (b.Attachments ?? []).Select(a => a.FileId).Where(id => id != file.FileId)],
-        }, "Unable to detach the file", "File detached.");
+        }, "Unable to detach the file", "File detached."))
+        {
+            FocusAfterRemoval(candidates);
+        }
     }
 
     /// <summary>
@@ -520,5 +556,79 @@ public partial class BookRecord
 
         await PutAsync(Unchanged(b) with { AttachmentFileIds = [.. current, .. added] }, "Unable to attach the files",
             $"{BookVisuals.Plural(added.Count, "file", "files")} attached.");
+    }
+
+    // ── Focus after an immediate removal (WCAG 2.4.3) ────────────────────────────────────────
+    // Remove contributor, Detach image and Detach file act at once, so the row and its ⋯ trigger unmount with the
+    // PUT and focus would fall to <body>. The landing spot is chosen BEFORE the write, while the removed row still
+    // has a position: the next row's menu trigger, else the previous row's, else the section heading once the
+    // list is empty (the same chain TaskListRow and JournalEntryCard use, through focus-return.js).
+
+    internal const string FocusReturnModule = "./js/focus-return.js";
+
+    private string?[]? _focusAfterRemoval;
+    private IJSObjectReference? _focusReturnJs;
+
+    internal string PeopleHeadingId => $"bk-people-{BookId:N}";
+
+    internal string ImagesHeadingId => $"bk-images-{BookId:N}";
+
+    internal string FilesHeadingId => $"bk-files-{BookId:N}";
+
+    internal string FilesSectionId => $"bk-files-section-{BookId:N}";
+
+    private string FileMenuIdPrefix => $"bk-file-{BookId:N}";
+
+    /// <summary>The wrapper id of the contributor tile's ⋯ trigger at <paramref name="index"/> (display order).</summary>
+    internal string ContributorMenuId(int index) => $"bk-contrib-{BookId:N}-{index}-menu";
+
+    internal string FileMenuId(Guid fileId) => OdsFilesTable.MenuTriggerId(FileMenuIdPrefix, fileId.ToString());
+
+    internal static string MenuSelector(string wrapperId) => $"#{wrapperId} button";
+
+    internal string ImageMenuSelector(Guid photoId) => $"#{ImageIdPrefix}-{photoId:N}-item .odc-phototile-menu button";
+
+    private void FocusAfterRemoval(string?[] candidates)
+    {
+        _focusAfterRemoval = candidates;
+        StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusAfterRemoval is not { } candidates)
+        {
+            return;
+        }
+
+        _focusAfterRemoval = null;
+        try
+        {
+            _focusReturnJs ??= await JsRuntime.InvokeAsync<IJSObjectReference>("import", FocusReturnModule);
+            // The removal awaited its PUT, so the closing menu's own focus restore is long past: no deferral needed.
+            // The string[] binds as the args array itself (spread); focus-return.js flattens either shape.
+            await _focusReturnJs.InvokeVoidAsync("focusFirst", candidates);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException)
+        {
+            // Best-effort: the page's live region already announced the removal.
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_focusReturnJs is not null)
+        {
+            try
+            {
+                await _focusReturnJs.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // The circuit is gone on teardown.
+            }
+        }
+
+        GC.SuppressFinalize(this);
     }
 }

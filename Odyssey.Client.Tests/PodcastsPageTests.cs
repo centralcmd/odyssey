@@ -278,6 +278,22 @@ public class PodcastsPageTests
     }
 
     [Fact]
+    public async Task An_episode_card_sits_in_the_neutral_tile_wrapper()
+    {
+        var feed = Podcast("Tidewater Talks");
+        var episode = Episode(feed, "Logbooks", PodcastAudioState.Stored);
+        await using var page = new Harness([feed], [episode]);
+
+        var cut = page.Render();
+        Expand(cut, episode);
+
+        // podcasts.css .pod-card-wrap resets the info tiles' accent, so only the record carries the audio state's tone.
+        var card = cut.Find($"#pod-{episode.Id}");
+        Assert.Equal("pod-card-wrap", card.ParentElement!.ClassName);
+        Assert.NotEmpty(card.QuerySelectorAll(".odc-infotile"));
+    }
+
+    [Fact]
     public async Task A_guest_sees_states_play_and_save_to_device_only()
     {
         var feed = Podcast("Tidewater Talks");

@@ -661,6 +661,44 @@ public class NewsFeedsPageTests
         cut.WaitForAssertion(() => Assert.Contains("Feed saved as articles.", cut.Find(".mud-snackbar").TextContent, StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task An_edit_that_keeps_the_kind_says_feed_saved()
+    {
+        var feed = Feed("Example News");
+        await using var context = Context([feed]);
+        context.News.Setup(n => n.UpdateFeedAsync(feed.Id, It.IsAny<UpdateNewsFeed>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Ok(feed with { Version = Guid.NewGuid() }));
+        var cut = context.Render<NewsFeedsPage>();
+        cut.WaitForAssertion(() => Assert.Single(CardNames(cut)));
+
+        ClickMenu(cut, feed, "Edit");
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindComponents<NewsFeedDialog>()));
+        Assert.True(await cut.InvokeAsync(() => cut.FindComponent<OdsFormDialog>().Instance.OnSubmit!()));
+
+        cut.WaitForAssertion(() => Assert.Equal(["Feed saved"], cut.FindAll(".mud-snackbar").Select(t => t.TextContent.Trim()).ToList()));
+    }
+
+    [Fact]
+    public async Task An_edit_that_turns_articles_into_a_podcast_says_episodes_follow_the_next_check()
+    {
+        var feed = Feed("Harbour Radio");
+        await using var context = Context([feed]);
+        var podcast = PodcastsPageTests.Podcast("Harbour Radio") with { Id = feed.Id };
+        context.News.Setup(n => n.UpdateFeedAsync(feed.Id, It.IsAny<UpdateNewsFeed>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Ok(podcast));
+        var cut = context.Render<NewsFeedsPage>();
+        cut.WaitForAssertion(() => Assert.Single(CardNames(cut)));
+
+        ClickMenu(cut, feed, "Edit");
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindComponents<NewsFeedDialog>()));
+        Assert.True(await cut.InvokeAsync(() => cut.FindComponent<OdsFormDialog>().Instance.OnSubmit!()));
+
+        cut.WaitForAssertion(() => Assert.Contains(cut.FindAll(".mud-snackbar"),
+            t => t.TextContent.Contains("Feed saved. Episodes appear after the next check.", StringComparison.Ordinal)));
+        Assert.DoesNotContain(cut.FindAll(".mud-snackbar"), t => t.TextContent.Contains("Feed saved as articles.", StringComparison.Ordinal));
+        Assert.DoesNotContain(cut.FindAll(".mud-snackbar"), t => t.TextContent.Trim() == "Feed saved");
+    }
+
     // ── Card states (design system NewsFeeds.jsx NewsFeedRecord) ─────────────────────────────────
 
     private static IRenderedComponent<Bunit.Rendering.ContainerFragment> RenderCard(NewsPageTestContext context, ExistingNewsFeed feed, bool busy = false, bool open = false) =>

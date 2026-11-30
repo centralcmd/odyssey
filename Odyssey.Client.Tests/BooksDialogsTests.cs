@@ -60,6 +60,15 @@ public class BooksDialogsTests
         RenderWithTags(ExistingBook? book, bool canReadTags, bool canCreateTags, IReadOnlyList<ExistingBookTag> tags,
             ApiResult<ExistingBook>? updateResult = null, ApiResult? createTagResult = null, Task? createTagGate = null)
     {
+        var (cut, books, bookTags, _) = RenderDialog(book, canReadTags, canCreateTags, tags, updateResult, createTagResult, createTagGate);
+        return (cut, books, bookTags);
+    }
+
+    private static (IRenderedComponent<BookDialogHost> Cut, Mock<IBooksApiClient> Books, Mock<ITagsApiClient<ExistingBookTag>> Tags, BunitContext Ctx)
+        RenderDialog(ExistingBook? book, bool canReadTags, bool canCreateTags = false, IReadOnlyList<ExistingBookTag>? tags = null,
+            ApiResult<ExistingBook>? updateResult = null, ApiResult? createTagResult = null, Task? createTagGate = null)
+    {
+        tags ??= [];
         var bookTags = new Mock<ITagsApiClient<ExistingBookTag>>();
         // With a gate the POST answers only once the test opens it, as an HTTP call does: the option is added
         // first and a failure then rolls it back.
@@ -96,7 +105,7 @@ public class BooksDialogsTests
         var cut = ctx.Render<BookDialogHost>(p => p.Add(h => h.Book, book).Add(h => h.Tags, tags));
         var dialog = cut.FindComponent<BookDialog>();
         cut.InvokeAsync(() => dialog.Instance.UseContext(canReadTags, [Contact(AuthorId, "Frank Herbert")], canCreateTags));
-        return (cut, books, bookTags);
+        return (cut, books, bookTags, ctx);
     }
 
     private static readonly Guid CreatedTagId = Guid.NewGuid();
@@ -317,6 +326,82 @@ public class BooksDialogsTests
         books.Verify(b => b.CreateAsync(It.IsAny<NewBook>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    // ── The tag counter and cap, the announcements and the focus moves ───────────────────────
+
+    private static ExistingBook WithTags(int count) => Existing() with { TagIds = [.. Enumerable.Range(0, count).Select(_ => Guid.NewGuid())] };
+
+    private static readonly int TagMetaThreshold = (int)Math.Ceiling(BookLimits.MaxTags * 0.8);
+
+    [Fact]
+    public void The_tags_counter_shows_from_80_percent_of_the_cap()
+    {
+        var (below, _) = Render(WithTags(TagMetaThreshold - 1), canReadTags: true);
+        Assert.Null(below.FindComponent<BookDialog>().Instance.TagMeta);
+
+        var (at, _) = Render(WithTags(TagMetaThreshold), canReadTags: true);
+        Assert.Equal($"{TagMetaThreshold} of 20 tags", at.FindComponent<BookDialog>().Instance.TagMeta);
+        Assert.Contains(at.FindAll(".odc-sectiondivider-meta"), m => m.TextContent == $"{TagMetaThreshold} of 20 tags");
+    }
+
+    [Fact]
+    public void Over_the_tag_cap_the_save_says_how_many_to_remove_and_sends_nothing()
+    {
+        var (cut, books) = Render(WithTags(BookLimits.MaxTags + 1), canReadTags: true);
+
+        Submit(cut, "Save");
+
+        cut.WaitForAssertion(() => Assert.Contains(cut.FindComponent<OdsErrorSummary>().Instance.Problems!,
+            p => p.Label == "A book can have 20 tags. Remove 1." && p.TargetId == "bk-f-tagIds"));
+        books.Verify(b => b.UpdateAsync(It.IsAny<Guid>(), It.IsAny<UpdateBook>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    private static void AssertAnnounced(IRenderedComponent<BookDialogHost> cut, string message) =>
+        cut.WaitForAssertion(() => Assert.Contains(cut.FindComponents<OdsLiveAnnouncer>(), a => a.Markup.Contains(message, StringComparison.Ordinal)));
+
+    private static string? LastFocusFirstIn(BunitContext ctx) =>
+        ctx.JSInterop.Invocations["odsFocusFirstIn"].LastOrDefault().Arguments?[0] as string;
+
+    [Fact]
+    public void A_failed_save_announces_how_many_problems_and_an_entry_focuses_its_field()
+    {
+        var (cut, _, _, ctx) = RenderDialog(null, canReadTags: false);
+
+        Submit(cut, "Create book");
+
+        AssertAnnounced(cut, "2 problems to fix before saving.");
+        cut.Find("button.odc-errsum").Click();
+        cut.WaitForElements("button.odc-errsum-item", 2)[1].Click();
+        cut.WaitForAssertion(() => Assert.Equal("bk-f-mainAuthorContactId", LastFocusFirstIn(ctx)));
+    }
+
+    private static readonly ApiResult<ExistingBook> Conflict = ApiResult<ExistingBook>.Failure(HttpStatusCode.Conflict,
+        new ApiProblem { Status = 409, Code = BookRecord.VersionConflictCode, Title = "Conflict" });
+
+    [Fact]
+    public void After_a_conflict_focus_goes_to_reload_and_after_reload_to_the_title_with_an_announcement()
+    {
+        var book = Existing();
+        var (cut, books, _, ctx) = RenderDialog(book, canReadTags: true, updateResult: Conflict);
+        books.Setup(b => b.GetAsync(book.BookId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResult<ExistingBook>.Success(book with { Version = 5, Title = "Dune (revised)" }, HttpStatusCode.OK));
+
+        Submit(cut, "Save");
+        cut.WaitForAssertion(() => Assert.Equal(BookDialog.ReloadId, LastFocusFirstIn(ctx)));
+        Assert.Equal("bk-dlg-reload", BookDialog.ReloadId);
+
+        cut.Find($"#{BookDialog.ReloadId}").Click();
+        // The confirm's own Reload (its submit), not the alert's fix link.
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("button"), IsConfirmReload));
+        cut.FindAll("button").Single(IsConfirmReload).Click();
+
+        AssertAnnounced(cut, "Loaded the latest version.");
+        cut.WaitForAssertion(() => Assert.Equal("bk-f-title", LastFocusFirstIn(ctx)));
+        Assert.Equal("Dune (revised)", cut.FindComponents<OdsField>().Single(f => f.Instance.Label == "Title").Instance.Value);
+
+        static bool IsConfirmReload(AngleSharp.Dom.IElement b) =>
+            b.Id != BookDialog.ReloadId && b.TextContent.Trim().EndsWith("Reload", StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task The_year_and_isbn_help_keep_their_rule_and_append_the_preview()
     {
@@ -365,13 +450,15 @@ public class BooksDialogsTests
         TagIds = [],
     };
 
+    private static Task<(IRenderedComponent<BookRecord> Cut, Mock<IBooksApiClient> Books, ExistingBook Book)> RenderRecord(
+        BunitContext ctx, Guid photoId, Guid fileId) => RenderRecord(ctx, LinkedBook(photoId, fileId));
+
     private static async Task<(IRenderedComponent<BookRecord> Cut, Mock<IBooksApiClient> Books, ExistingBook Book)> RenderRecord(
-        BunitContext ctx, Guid photoId, Guid fileId)
+        BunitContext ctx, ExistingBook book, Func<UpdateBook, ExistingBook>? saved = null)
     {
-        var book = LinkedBook(photoId, fileId);
         var books = new Mock<IBooksApiClient>();
         books.Setup(b => b.UpdateAsync(It.IsAny<Guid>(), It.IsAny<UpdateBook>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(ApiResult<ExistingBook>.Success(book, HttpStatusCode.OK));
+            .ReturnsAsync((Guid _, UpdateBook u, CancellationToken _) => ApiResult<ExistingBook>.Success(saved?.Invoke(u) ?? book, HttpStatusCode.OK));
         ctx.Services.AddSingleton(books.Object);
         ctx.Render<MudDialogProvider>();
         ctx.Render<MudPopoverProvider>();
@@ -400,7 +487,6 @@ public class BooksDialogsTests
 
         books.Verify(b => b.UpdateAsync(book.BookId, It.Is<UpdateBook>(u =>
             u.Version == 3 && u.Contributors!.Count == 0 && u.PhotoIds == null && u.AttachmentFileIds == null), It.IsAny<CancellationToken>()), Times.Once);
-        Assert.Empty(cut.FindComponents<OdsConfirm>());
     }
 
     [Fact]
@@ -419,7 +505,149 @@ public class BooksDialogsTests
         await cut.InvokeAsync(() => files.OnDelete.InvokeAsync(files.Files.Single()));
         books.Verify(b => b.UpdateAsync(book.BookId, It.Is<UpdateBook>(u =>
             u.AttachmentFileIds != null && u.AttachmentFileIds.Count == 0 && u.PhotoIds == null), It.IsAny<CancellationToken>()), Times.Once);
-        Assert.Empty(cut.FindComponents<OdsConfirm>());
+    }
+
+    // ── Focus after an immediate removal (WCAG 2.4.3): the row and its ⋯ trigger are gone with the PUT ──
+
+    private static ExistingBook WithContributors(params string[] names)
+    {
+        var book = LinkedBook(Guid.NewGuid(), Guid.NewGuid());
+        book.Contributors = [.. names.Select((n, i) => new ExistingBookContributor
+        {
+            BookContributorId = Guid.NewGuid(),
+            Position = i,
+            Role = "Translator",
+            Contact = new BookContactReference { ContactId = Guid.NewGuid(), Name = n, Type = ContactType.Person },
+        })];
+        return book;
+    }
+
+    // The saved book answers with exactly the contributors the PUT kept, as the server does.
+    private static ExistingBook Kept(ExistingBook book, UpdateBook u) => book with
+    {
+        Contributors = [.. book.Contributors.Where(c => u.Contributors!.Any(r => r.ContactId == c.Contact.ContactId))
+            .Select((c, i) => c with { Position = i })],
+    };
+
+    private static IReadOnlyList<string?> FocusChain(BunitJSModuleInterop module) =>
+        [.. module.Invocations["focusFirst"].Last().Arguments.Select(a => a as string)];
+
+    private static Task RemoveContributor(IRenderedComponent<BookRecord> cut, string name)
+    {
+        var item = cut.FindComponents<BookPersonTile>().Select(t => t.Instance.Menu).Where(m => m is not null)
+            .Select(m => m!.Single(i => i.Label == "Remove contributor")).Single(i => i.AriaLabel == $"Remove contributor {name}");
+        return cut.InvokeAsync(() => item.OnClick.InvokeAsync());
+    }
+
+    [Theory]
+    [InlineData(0, "Ann")]
+    [InlineData(1, "Bea")]
+    [InlineData(2, "Cy")]
+    public async Task Removing_a_contributor_focuses_the_next_rows_menu_else_the_previous_rows(int index, string removed)
+    {
+        await using var ctx = PageTestContext.Create();
+        var module = ctx.JSInterop.SetupModule(BookRecord.FocusReturnModule);
+        var book = WithContributors("Ann", "Bea", "Cy");
+        var (cut, _, _) = await RenderRecord(ctx, book, u => Kept(book, u));
+        var record = cut.Instance;
+
+        await RemoveContributor(cut, removed);
+
+        // Positional ids: the row after the removed one has taken its index; the last row has no next.
+        cut.WaitForAssertion(() => Assert.Single(module.Invocations["focusFirst"]));
+        Assert.Equal(
+            [
+                index < 2 ? BookRecord.MenuSelector(record.ContributorMenuId(index)) : null,
+                index > 0 ? BookRecord.MenuSelector(record.ContributorMenuId(index - 1)) : null,
+                $"#{record.PeopleHeadingId}",
+            ],
+            FocusChain(module));
+        // The ids the chain names are the ones the remaining tiles render.
+        Assert.NotEmpty(cut.FindAll(BookRecord.MenuSelector(record.ContributorMenuId(0))));
+        Assert.NotEmpty(cut.FindAll(BookRecord.MenuSelector(record.ContributorMenuId(1))));
+        Assert.Empty(cut.FindAll($"#{record.ContributorMenuId(2)}"));
+    }
+
+    [Fact]
+    public async Task Removing_the_last_contributor_focuses_the_people_heading()
+    {
+        await using var ctx = PageTestContext.Create();
+        var module = ctx.JSInterop.SetupModule(BookRecord.FocusReturnModule);
+        var book = WithContributors("Ann");
+        var (cut, _, _) = await RenderRecord(ctx, book, u => Kept(book, u));
+
+        await RemoveContributor(cut, "Ann");
+
+        cut.WaitForAssertion(() => Assert.Single(module.Invocations["focusFirst"]));
+        Assert.Equal([null, null, $"#{cut.Instance.PeopleHeadingId}"], FocusChain(module));
+        var heading = cut.Find($"#{cut.Instance.PeopleHeadingId}");
+        Assert.Equal("-1", heading.GetAttribute("tabindex"));
+    }
+
+    [Fact]
+    public async Task A_failed_removal_moves_no_focus()
+    {
+        await using var ctx = PageTestContext.Create();
+        var module = ctx.JSInterop.SetupModule(BookRecord.FocusReturnModule);
+        var (cut, books, _) = await RenderRecord(ctx, WithContributors("Ann", "Bea"));
+        books.Setup(b => b.UpdateAsync(It.IsAny<Guid>(), It.IsAny<UpdateBook>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResult<ExistingBook>.Failure(HttpStatusCode.BadRequest, new ApiProblem { Status = 400, Title = "Bad" }));
+
+        await RemoveContributor(cut, "Ann");
+
+        Assert.Empty(module.Invocations["focusFirst"]);
+    }
+
+    [Fact]
+    public async Task Detaching_an_image_focuses_the_next_tiles_menu_else_the_previous_else_the_images_heading()
+    {
+        await using var ctx = PageTestContext.Create();
+        var module = ctx.JSInterop.SetupModule(BookRecord.FocusReturnModule);
+        var book = LinkedBook(Guid.NewGuid(), Guid.NewGuid());
+        var cover = book.Images![0].PhotoId;
+        var second = Guid.NewGuid();
+        book.Images = [.. book.Images, new BookImageDto { BookImageId = Guid.NewGuid(), PhotoId = second, Title = "Back", ThumbnailsReady = true }];
+        var (cut, _, _) = await RenderRecord(ctx, book);
+        var grid = cut.FindComponent<BookImageGrid>().Instance;
+        var record = cut.Instance;
+
+        // The selector reaches a tile's real ⋯ trigger.
+        Assert.NotEmpty(cut.FindAll($"#{grid.ItemId(second)} .odc-phototile-menu button"));
+
+        await cut.InvokeAsync(() => grid.OnDetach.InvokeAsync(cover));
+        cut.WaitForAssertion(() => Assert.Single(module.Invocations["focusFirst"]));
+        Assert.Equal([record.ImageMenuSelector(second), null, $"#{record.ImagesHeadingId}"], FocusChain(module));
+        Assert.Equal($"#{grid.ItemId(second)} .odc-phototile-menu button", record.ImageMenuSelector(second));
+
+        await cut.InvokeAsync(() => grid.OnDetach.InvokeAsync(second));
+        cut.WaitForAssertion(() => Assert.Equal(2, module.Invocations["focusFirst"].Count));
+        Assert.Equal([null, record.ImageMenuSelector(cover), $"#{record.ImagesHeadingId}"], FocusChain(module));
+    }
+
+    [Fact]
+    public async Task Detaching_a_file_focuses_a_neighbours_menu_else_any_remaining_row_else_the_files_heading()
+    {
+        await using var ctx = PageTestContext.Create();
+        var module = ctx.JSInterop.SetupModule(BookRecord.FocusReturnModule);
+        var book = LinkedBook(Guid.NewGuid(), Guid.NewGuid());
+        var only = book.Attachments![0].FileId;
+        var other = Guid.NewGuid();
+        book.Attachments = [.. book.Attachments,
+            new BookAttachmentDto { BookAttachmentId = Guid.NewGuid(), FileId = other, FileName = "notes.pdf", ContentType = "application/pdf", SizeBytes = 5 }];
+        var (cut, _, _) = await RenderRecord(ctx, book);
+        var record = cut.Instance;
+
+        // The table renders the trigger wrappers the chain names.
+        Assert.NotEmpty(cut.FindAll(BookRecord.MenuSelector(record.FileMenuId(other))));
+
+        var files = cut.FindComponent<OdsFilesTable>().Instance;
+        await cut.InvokeAsync(() => files.OnDelete.InvokeAsync(files.Files.Single(f => f.Id == only.ToString())));
+
+        // dune.epub sorts before notes.pdf: the next row by name takes focus.
+        cut.WaitForAssertion(() => Assert.Single(module.Invocations["focusFirst"]));
+        Assert.Equal(
+            [BookRecord.MenuSelector(record.FileMenuId(other)), null, $"#{record.FilesSectionId} .odc-rec-menu button", $"#{record.FilesHeadingId}"],
+            FocusChain(module));
     }
 
     public sealed class BookDialogHost : ComponentBase

@@ -146,7 +146,7 @@
     {
         <h2 class="odc-sr-only">Articles</h2>
         <div class="nw-list" aria-busy="@(_refetching || _marking ? "true" : null)">
-            @* The design system's refresh strip over the old rows (news.css .nw-refetch), in place of the list's own bar. *@
+            @* The design system's refresh strip over the old rows (news.css .nw-refetch), in place of the list's own bar; the announcer says it (ResetAsync). *@
             @if (_refetching)
             {
                 <MudProgressLinear Class="nw-refetch" Color="Color.Primary" Indeterminate="true"
