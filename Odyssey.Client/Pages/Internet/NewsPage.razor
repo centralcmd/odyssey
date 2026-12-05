@@ -159,7 +159,7 @@
                              ResetKey="_resetKey">
                 <RenderItem Context="article">
                     <NewsArticleCard @key="article.Id" Article="article" TagsById="_tagsById"
-                                     FeedLanguage="@FeedLang(article.FeedId.ToString())" Menu="MenuFor(article)" LinkMenu="LinkMenuFor(article)"
+                                     FeedLanguage="@FeedLang(article.FeedId.ToString())" FeedMark="@NewsFeedMarks.ForArticle(article, News.FeedCustomImageUrl)" Menu="MenuFor(article)" LinkMenu="LinkMenuFor(article)"
                                      Open="@(_openId == article.Id)" OnToggle="open => OnToggleAsync(article, open)"
                                      Detail="@_details.GetValueOrDefault(article.Id)" RetryWaitSeconds="Gate.RemainingSeconds"
                                      CanReadJobs="_canReadSettings" ImageUrl="News.ImageUrl"

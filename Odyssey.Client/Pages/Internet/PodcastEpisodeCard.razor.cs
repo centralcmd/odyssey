@@ -32,8 +32,12 @@ public partial class PodcastEpisodeCard
     /// <summary>The podcast's language from the catalogue (§3.2.4); null sets none.</summary>
     [Parameter] public string? FeedLanguage { get; set; }
 
-    /// <summary>The artwork's 200 px rendition URL, built from the id only; null without stored artwork.</summary>
-    [Parameter] public string? ArtworkUrl { get; set; }
+    /// <summary>
+    /// The mark (issue #648 §5.2), by the server's <c>ArtworkSource</c>: the episode's or the show's artwork (the 200 px
+    /// rendition, cover), the feed's uploaded image (contained), or null for the podcasts glyph. Resolved by
+    /// <see cref="NewsFeedMarks.ForEpisode"/>.
+    /// </summary>
+    [Parameter] public OdsRecordImage? Mark { get; set; }
 
     /// <summary>Builds a show-note image's <c>&lt;img src&gt;</c> from the two ids only.</summary>
     [Parameter] public Func<Guid, Guid, string>? ImageUrl { get; set; }

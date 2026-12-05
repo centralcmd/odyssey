@@ -73,7 +73,10 @@ own rules are in [images.md](images.md)). Rules that are easy to get backwards:
 - **An upload hides fetched artwork, never deletes it.** The worker keeps fetching and storing show artwork; removing the
   image brings it back at once.
 - **One batched version lookup per page** (`NewsFeedService.CustomImageVersionsAsync`) for the feed, article and episode
-  projections — never one per row.
+  projections — never one per row. `NewsFeedCustomImageQueryCountTests` (integration tier) pins it at one query per list
+  at page sizes 1 and 50; InMemory runs no interceptor, so no fast tier can.
+- **The client draws all three marks through `NewsFeedMarks`** (issue #648): an upload is `Contain` in a rounded square
+  (a logo is never cut), fetched artwork `Cover`; an episode follows `artworkSource`, never `artworkId` alone.
 - **These bytes are outside the news and podcast quotas.** They appear only in the store's per-feature usage.
 
 **Full-article extraction reads the article's linked page on request, in the worker, and is a copy beside the feed

@@ -55,7 +55,8 @@
                SubmitLabel="Save"
                SubmitIcon="check"
                OnSubmit="SaveAsync"
-               OnSaved="OnSaved">
+               OnSaved="OnSaved"
+               ReturnFocusToId="@ReturnFocusToId">
     <div class="odc-crop-body" aria-busy="@(_saving ? "true" : null)">
         @* Not attributable to any control the user can correct — announced where it is, focus stays. *@
         @if (!string.IsNullOrEmpty(_serverError))

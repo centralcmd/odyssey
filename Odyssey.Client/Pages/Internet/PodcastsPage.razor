@@ -141,7 +141,7 @@
                              ResetKey="_resetKey">
                 <RenderItem Context="episode">
                     <PodcastEpisodeCard @key="episode.Id" Episode="episode" FeedLanguage="@FeedLang(episode.FeedId.ToString())"
-                                        ArtworkUrl="@(episode.ArtworkId is { } art ? Podcasts.ArtworkUrl(art, PodcastArtworkSize.Small) : null)"
+                                        Mark="@NewsFeedMarks.ForEpisode(episode, News.FeedCustomImageUrl, ArtworkUrlOf)"
                                         ImageUrl="News.ImageUrl" Menu="MenuFor(episode)"
                                         Open="@(_openId == episode.Id)" OnToggle="open => OnToggleAsync(episode, open)"
                                         Detail="@_details.GetValueOrDefault(episode.Id)" CardAlert="@_alerts.GetValueOrDefault(episode.Id)"
