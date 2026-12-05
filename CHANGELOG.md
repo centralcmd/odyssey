@@ -8,6 +8,25 @@ automatically by [release-please](https://github.com/googleapis/release-please) 
 Entries start at 0.16.0; releases before it are recorded only in the
 [GitHub tags](https://github.com/centralcmd/odyssey/tags).
 
+## [0.55.0](https://github.com/centralcmd/odyssey/compare/v0.54.1...v0.55.0) (2026-12-05)
+
+
+### Features
+
+* **api:** download all episodes of a podcast feed to the server ([#645](https://github.com/centralcmd/odyssey/issues/645)) ([e124998](https://github.com/centralcmd/odyssey/commit/e124998a12bfb059365e38ce65020d035e126254))
+* **client:** add the shared OdsMediaPlayer from the design system ([#650](https://github.com/centralcmd/odyssey/issues/650)) ([1185fb0](https://github.com/centralcmd/odyssey/commit/1185fb05e5187ef0ee538c19385b1a4296a49a71))
+* **client:** draw every podcast audio state as the media player card ([#652](https://github.com/centralcmd/odyssey/issues/652)) ([0648969](https://github.com/centralcmd/odyssey/commit/0648969bea5bca5961627083aa6c47c17cfe0e1f))
+* **client:** play podcast episodes in the shared OdsMediaPlayer card ([#651](https://github.com/centralcmd/odyssey/issues/651)) ([ddfbd90](https://github.com/centralcmd/odyssey/commit/ddfbd907deea66e021753301cd8e6dcece251691))
+* **core:** make the per-fetch feed item cap a setting ([#646](https://github.com/centralcmd/odyssey/issues/646)) ([b25db18](https://github.com/centralcmd/odyssey/commit/b25db18362623b34145075b44f8f4c2e0ef50214))
+* custom image for news feeds ([#649](https://github.com/centralcmd/odyssey/issues/649)) ([bf4c21f](https://github.com/centralcmd/odyssey/commit/bf4c21f75a10ece61d0d176123407227f4b36344))
+
+
+### Bug Fixes
+
+* **api:** accept the text/x-opml+xml type on opml import ([#642](https://github.com/centralcmd/odyssey/issues/642)) ([69cf7a3](https://github.com/centralcmd/odyssey/commit/69cf7a3a7725df1cf8cca64a5139f301b716d4f4))
+* **client:** let the weather delete button reach its confirm handler ([#654](https://github.com/centralcmd/odyssey/issues/654)) ([7bf89a8](https://github.com/centralcmd/odyssey/commit/7bf89a8b34d67c5b7d32d8c13407d1a93d88a561))
+* **client:** route file drops on the upload dropzone to the file input ([#643](https://github.com/centralcmd/odyssey/issues/643)) ([a5f8c4c](https://github.com/centralcmd/odyssey/commit/a5f8c4c613f7644104f36e2eda0665d24046b427))
+
 ## [0.54.1](https://github.com/centralcmd/odyssey/compare/v0.54.0...v0.54.1) (2026-12-05)
 
 
