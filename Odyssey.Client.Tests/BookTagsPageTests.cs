@@ -129,6 +129,19 @@ public class BookTagsPageTests
     public void A_missing_or_non_positive_count_is_not_a_clause(int count) =>
         Assert.Null(BookVisuals.TagDeleteBlockedClause(InUse(count)));
 
+    [Theory]
+    [InlineData("\"3\"")]
+    [InlineData("3000000000")]
+    [InlineData("2.5")]
+    [InlineData("null")]
+    public void A_count_that_is_not_a_positive_int_is_not_a_clause(string json) =>
+        Assert.Null(BookVisuals.TagDeleteBlockedClause(new ApiProblem
+        {
+            Status = 409,
+            Code = BookTagDeleteBlocked.InUseCode,
+            Extensions = new Dictionary<string, JsonElement> { [BookTagDeleteBlocked.BookCountExtension] = JsonDocument.Parse(json).RootElement.Clone() },
+        }));
+
     [Fact]
     public void A_problem_without_the_extension_is_not_a_clause() =>
         Assert.Null(BookVisuals.TagDeleteBlockedClause(new ApiProblem { Status = 409, Code = BookTagDeleteBlocked.InUseCode }));

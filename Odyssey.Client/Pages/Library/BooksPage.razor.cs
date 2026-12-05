@@ -193,15 +193,23 @@ public partial class BooksPage
 
         // Reloaded after every write: only the latest read may land, so a slow earlier one never overwrites it.
         var generation = ++_authorsGeneration;
-        var contactsTask = ReferenceData.ContactsAsync();
-        var creditedTask = Books.CreditedContactIdsAsync();
-        await Task.WhenAll(contactsTask, creditedTask);
+        var options = await ReadAuthorOptionsAsync(ReferenceData, Books, _authorFilter);
         if (generation != _authorsGeneration)
         {
             return;
         }
 
-        _authorOptions = AuthorOptions(await contactsTask, (await creditedTask) is { IsSuccess: true, Value: { } ids } ? ids : null, _authorFilter);
+        _authorOptions = options;
+    }
+
+    /// <summary>The two reads behind the Author filter, side by side; a failed credited-id read falls back to every contact.</summary>
+    internal static async Task<IReadOnlyList<OdsOption>> ReadAuthorOptionsAsync(
+        IReferenceDataCache referenceData, IBooksApiClient books, string? selected)
+    {
+        var contactsTask = referenceData.ContactsAsync();
+        var creditedTask = books.CreditedContactIdsAsync();
+        await Task.WhenAll(contactsTask, creditedTask);
+        return AuthorOptions(await contactsTask, (await creditedTask) is { IsSuccess: true, Value: { } ids } ? ids : null, selected);
     }
 
     internal static IReadOnlyList<OdsOption> AuthorOptions(

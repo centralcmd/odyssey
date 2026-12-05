@@ -3,6 +3,7 @@ using System.Net;
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Odyssey.ApiClient.Resources;
+using Odyssey.Dtos.Books;
 using Odyssey.Dtos.Finance;
 using Odyssey.Dtos.Internet;
 using Odyssey.Dtos.Journal;
@@ -260,5 +261,22 @@ public class TagsApiClientTests
             type.GetProperty("Color")!.GetCustomAttribute<StringLengthAttribute>()!.MaximumLength;
 
         Assert.Equal(MaxLengthOf(typeof(NewTransactionTag)), MaxLengthOf(typeof(TagWrite)));
+    }
+
+    [Fact]
+    public async Task A_book_tag_in_use_409_carries_its_code_and_book_count_into_the_problem()
+    {
+        var handler = new RecordingHttpHandler(
+            HttpStatusCode.Conflict,
+            """{"title":"Conflict","status":409,"detail":"Tag is in use by one or more books; archive it instead of deleting.","code":"book-tag-in-use","bookCount":3}""",
+            RecordingHttpHandler.ProblemMediaType);
+        var client = new TagsApiClient<ExistingBookTag>(
+            new OdysseyApi(new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") }), "api/book-tags");
+
+        var result = await client.DeleteAsync(Guid.NewGuid());
+
+        Assert.Equal(HttpStatusCode.Conflict, result.Status);
+        Assert.Equal(BookTagDeleteBlocked.InUseCode, result.Problem!.Code);
+        Assert.Equal(3, result.Problem.Extensions![BookTagDeleteBlocked.BookCountExtension].GetInt32());
     }
 }

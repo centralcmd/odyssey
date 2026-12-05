@@ -1,3 +1,7 @@
+using System.Net;
+using Moq;
+using Odyssey.ApiClient;
+using Odyssey.ApiClient.Resources;
 using Odyssey.Client.Components;
 using Odyssey.Client.Layout;
 using Odyssey.Client.Pages.Library;
@@ -250,6 +254,54 @@ public class BooksClientTests
         var options = BooksPage.AuthorOptions([credited, former], [credited.ContactId], selected: former.ContactId.ToString());
 
         Assert.Equal(2, options.Count);
+    }
+
+    private static (Mock<IReferenceDataCache> Reference, Mock<IBooksApiClient> Books) AuthorSources(
+        IReadOnlyList<ExistingContact> contacts, ApiResult<List<Guid>> credited)
+    {
+        var reference = new Mock<IReferenceDataCache>();
+        reference.Setup(r => r.ContactsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(contacts);
+        var books = new Mock<IBooksApiClient>();
+        books.Setup(b => b.CreditedContactIdsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(credited);
+        return (reference, books);
+    }
+
+    [Fact]
+    public async Task The_author_read_intersects_the_credited_ids_with_the_readers_contacts()
+    {
+        var (credited, other) = (Contact("Credited"), Contact("Other"));
+        var (reference, books) = AuthorSources([credited, other], ApiResult<List<Guid>>.Success([credited.ContactId], HttpStatusCode.OK));
+
+        var options = await BooksPage.ReadAuthorOptionsAsync(reference.Object, books.Object, selected: null);
+
+        Assert.Equal([credited.ContactId.ToString()], options.Select(o => o.Value));
+    }
+
+    [Fact]
+    public async Task A_failed_credited_id_read_offers_every_contact()
+    {
+        var (a, b) = (Contact("A"), Contact("B"));
+        var (reference, books) = AuthorSources(
+            [a, b], ApiResult<List<Guid>>.Failure(HttpStatusCode.InternalServerError, new ApiProblem { Status = 500, Detail = "boom" }));
+
+        var options = await BooksPage.ReadAuthorOptionsAsync(reference.Object, books.Object, selected: null);
+
+        Assert.Equal(2, options.Count);
+    }
+
+    [Fact]
+    public void The_author_options_refresh_after_a_save_a_changed_load_and_a_delete()
+    {
+        var code = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Library", "BooksPage.razor.cs"));
+
+        // BooksPage loads only in a browser, so the refresh wiring is pinned at the source: each write path re-reads.
+        foreach (var method in new[] { "private async Task OnBookSaved(", "private async Task OnBookLoaded(", "private async Task<bool> DeleteAsync(" })
+        {
+            var start = code.IndexOf(method, StringComparison.Ordinal);
+            Assert.True(start >= 0, $"{method} not found");
+            var end = code.IndexOf("\n    }\n", start, StringComparison.Ordinal);
+            Assert.Contains("await LoadAuthorsAsync();", code[start..end], StringComparison.Ordinal);
+        }
     }
 
     [Fact]
