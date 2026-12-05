@@ -89,6 +89,13 @@ public partial class OdsImageCropDialog : IAsyncDisposable
     /// <summary>Optional announcement hook for the page's own live region.</summary>
     [Parameter] public EventCallback<string> OnAnnounce { get; set; }
 
+    /// <summary>
+    /// Where focus goes on every close, passed through to <see cref="OdsFormDialog.ReturnFocusToId"/>. A dialog
+    /// opened from a row's ⋯ menu passes the menu's trigger id: the item that opened it unmounted with its popover
+    /// (issue #648 §6.4). <c>null</c> keeps the modal's own fallback chain.
+    /// </summary>
+    [Parameter] public string? ReturnFocusToId { get; set; }
+
     private IJSObjectReference? _module;
     private ElementReference _canvas;
     private ElementReference _dropzoneHost;

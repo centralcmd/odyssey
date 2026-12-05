@@ -15,8 +15,11 @@
     View articles is the first item of the card's ⋯ menu. Nothing interactive sits inside the card's expand button.
     Every publisher string is encoded text.
 
-    A podcast (kind = Podcast, issue #559 §3.3) is the same card with: the show artwork as the mark (podcasts glyph
-    fallback; the accent stays the health), a Podcast chip before the health chip, the author first in the meta line,
+    The mark (issue #648): the feed's uploaded image, contained on a neutral ground and never cut, else a podcast's
+    show artwork (cover), else the kind glyph (NewsFeedMarks.ForFeed).
+
+    A podcast (kind = Podcast, issue #559 §3.3) is the same card with: the show artwork as the mark when no image was
+    uploaded (podcasts glyph fallback; the accent stays the health), a Podcast chip before the health chip, the author first in the meta line,
     Episodes · On the server in place of unread · articles, View episodes in the menu (the page's) and the
     Auto-download · Auto-delete · Audio on the server tiles.
 *@
@@ -24,7 +27,7 @@
 <div class="nw-feed">
 <OdsRecordCard Id="@CardId(Feed.Id)"
                Icon="@(IsPodcast ? "podcasts" : "rss_feed")"
-               Image="@(IsPodcast && ArtworkUrl is { } art ? new OdsRecordImage(art) : null)"
+               Image="@Mark"
                Accent="@Accent"
                AccentSoft="@AccentSoft"
                HeadingLevel="3"
@@ -67,7 +70,7 @@
         }
         else if (Menu.Any(item => !item.Divider))
         {
-            <OdsMenu Items="Menu" AriaLabel="@($"Actions for {Feed.DisplayTitle}")" />
+            <OdsMenu Items="Menu" AriaLabel="@($"Actions for {Feed.DisplayTitle}")" TriggerId="@MenuTriggerId(Feed.Id)" />
         }
     </Actions>
     <Alert>

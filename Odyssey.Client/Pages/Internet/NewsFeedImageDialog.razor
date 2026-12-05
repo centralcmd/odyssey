@@ -1,0 +1,89 @@
+@*
+    NewsFeedImageDialog — the news feed's binding of the shared crop dialog (issue #648 §4.1; Odyssey Design System ·
+    ui_kits/web/NewsFeeds.jsx, NewsFeedImageDialog). A copy of ContactAvatarDialog's ORGANIZATION branch: a feed is a
+    publisher, so its image is a logo for every feed kind — saved as a PNG with its transparency, letterboxed on a
+    neutral ground and never cut. It supplies NewsFeedCustomImageLimits, the feed copy and the POST; OdsImageCropDialog
+    owns the stage, the range controls, the accessibility contract and the upload construction.
+
+    NO NUMBER IS WRITTEN DOWN HERE — the caps are NewsFeedCustomImageLimits members handed straight across, and the
+    dialog tightens the live instance cap with SurfaceMegabytes itself.
+*@
+
+@using System.Net
+@using Odyssey.Dtos.Internet
+@inject INewsApiClient News
+
+<OdsImageCropDialog Open="Open" OpenChanged="OpenChanged"
+                    Title="Crop image"
+                    Subject="image"
+                    ChooseLabel="Choose an image"
+                    Cover="false"
+                    EmptyIcon="@(IsPodcast ? "podcasts" : "rss_feed")"
+                    Note="@Note"
+                    AllowedContentTypes="NewsFeedCustomImageLimits.AllowedContentTypes"
+                    TypeLabel="@NewsFeedCustomImageLimits.TypeLabel"
+                    MaxSourceBytes="NewsFeedCustomImageLimits.MaxSourceBytes"
+                    MaxSourceDimension="NewsFeedCustomImageLimits.MaxSourceDimension"
+                    OutputDimension="NewsFeedCustomImageLimits.OutputDimension"
+                    SurfaceMegabytes="NewsFeedCustomImageLimits.MaxImageMegabytes"
+                    UploadName="feed-image"
+                    OnUpload="UploadAsync"
+                    OnSaved="OnSaved"
+                    OnAnnounce="OnAnnounce"
+                    ReturnFocusToId="@ReturnFocusToId" />
+
+@code {
+    /// <summary>The note's sentence for every feed, the contact organization note adapted (§8).</summary>
+    internal const string LogoNote = "Saved as a PNG with its transparency and shown contained on a neutral ground — a logo is never cut. Metadata is removed from the stored file.";
+
+    /// <summary>What a podcast adds: where else the image shows (§8).</summary>
+    internal const string PodcastNote = "Shown on this podcast and on its episodes that have no artwork of their own.";
+
+    /// <summary>Controls visibility. Bindable via <c>@bind-Open</c>.</summary>
+    [Parameter] public bool Open { get; set; }
+
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+
+    /// <summary>The feed whose image is being set; its id is the endpoint the crop is POSTed to.</summary>
+    [Parameter, EditorRequired] public ExistingNewsFeed? Feed { get; set; }
+
+    /// <summary>Raised after a successful save.</summary>
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    /// <summary>The page's own live region: the save is announced there, once.</summary>
+    [Parameter] public EventCallback<string> OnAnnounce { get; set; }
+
+    /// <summary>
+    /// Raised with the status of a refused upload, so the page can refresh the claims after a <c>403</c> when the dialog
+    /// closes (§3 state 14). The failure text itself stays in the dialog's own alert.
+    /// </summary>
+    [Parameter] public EventCallback<HttpStatusCode> OnFailed { get; set; }
+
+    /// <summary>The card's ⋯ trigger: focus returns there on every close (§6.4).</summary>
+    [Parameter] public string? ReturnFocusToId { get; set; }
+
+    private bool IsPodcast => Feed?.Kind == NewsFeedKind.Podcast;
+
+    private string Note => IsPodcast ? $"{LogoNote} {PodcastNote}" : LogoNote;
+
+    /// <summary>
+    /// Copied from <c>ContactAvatarDialog.UploadAsync</c>: the endpoint answers with the updated feed, which the shared
+    /// dialog does not need, so the body is dropped; <c>RetryAfter</c> rides along so a <c>429</c> reads the real wait.
+    /// </summary>
+    private async Task<ApiResult> UploadAsync(ApiUpload upload)
+    {
+        if (Feed is not { } feed)
+        {
+            return ApiResult.Failure(HttpStatusCode.BadRequest, new ApiProblem { Detail = "No feed is selected." });
+        }
+
+        var result = await News.UploadFeedCustomImageAsync(feed.Id, upload);
+        if (result.IsSuccess)
+        {
+            return ApiResult.Success(result.Status);
+        }
+
+        await OnFailed.InvokeAsync(result.Status);
+        return ApiResult.Failure(result.Status, result.Problem!) with { RetryAfter = result.RetryAfter };
+    }
+}

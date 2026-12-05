@@ -31,6 +31,27 @@ public class NewsArticleCardTests
     private static string Snackbars(IRenderedComponent<Bunit.Rendering.ContainerFragment> cut) =>
         string.Join(" | ", cut.FindAll(".mud-snackbar").Select(s => s.TextContent.Trim()));
 
+    // ── The feed's image (issue #648 AC 5) ─────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task An_article_shows_its_feeds_uploaded_image_contained_and_otherwise_the_article_glyph()
+    {
+        var version = Guid.NewGuid();
+        var pictured = Article("Pictured", a => a.FeedCustomImageVersion = version);
+        var plain = Article("Plain");
+        await using var context = Context([pictured, plain]);
+        context.News.Setup(n => n.FeedCustomImageUrl(It.IsAny<Guid>(), It.IsAny<Guid>()))
+            .Returns((Guid id, Guid v) => $"http://localhost/api/news-feeds/{id}/custom-image?v={v}");
+        var cut = Rendered(context, 2);
+
+        var mark = cut.Find($"#nwa-{pictured.Id} .odc-record-mark.img");
+        Assert.Contains("ground", mark.ClassList);
+        Assert.Equal($"http://localhost/api/news-feeds/{pictured.FeedId}/custom-image?v={version}", mark.QuerySelector("img")!.GetAttribute("src"));
+        Assert.Equal(string.Empty, mark.QuerySelector("img")!.GetAttribute("alt"));
+        Assert.Empty(cut.FindAll($"#nwa-{plain.Id} .odc-record-mark.img"));
+        Assert.Equal("article", cut.Find($"#nwa-{plain.Id} .odc-record-mark .material-icons").TextContent.Trim());
+    }
+
     // ── Mark read on open (AC 3, 19) ───────────────────────────────────────────────────────────────
 
     [Fact]

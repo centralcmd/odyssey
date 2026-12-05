@@ -189,7 +189,11 @@ Until then, treat **v9** as the truth.
 - **A dialog opened from a row's `⋯` menu passes `ReturnFocusToId="@ctx.MenuTriggerId"`.** The menu
   item that opened it unmounts with its popover, so the modal's captured opener is gone by close;
   the fallback chain is that id → the opener → the page `<h1>`. A destructive confirmation also
-  passes `InitialFocus="OdsModalInitialFocus.Cancel"`.
+  passes `InitialFocus="OdsModalInitialFocus.Cancel"`. A card that is not an `OdsRecordTable` row names its trigger
+  with `OdsMenu.TriggerId` (an id on the menu root, as `PageHeader.ActionMenuId`; `NewsFeedCard.MenuTriggerId`).
+- **Keep a closed dialog MOUNTED until the next open.** `OdsModal` restores focus on its own open→closed render; a host
+  that nulls the dialog's record in `OpenChanged(false)` unmounts it first, and focus falls to `<body>`. Guard the
+  close work with the previous `Open` value instead (issue #648, `NewsFeedsPage.Images.cs`).
 - **A dialog that closes because the page is navigating away passes `RestoreFocusOnClose="false"`** to `OdsModal`
   (issue #614: the OPML report's "Review them under Podcasts"). The route change's `FocusOnNavigate` places focus;
   a return to the trigger would race it and leave focus on a control of the page being left.

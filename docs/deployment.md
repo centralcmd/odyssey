@@ -1424,7 +1424,7 @@ defect (`Odyssey.Worker.Tests` compares the two compose blocks).
 | Variable | Meaning |
 |---|---|
 | `FileStorage__Volumes__<name>__RootPath` | An absolute path to an **existing** directory. `<name>` is letters and digits, starting with a letter (`primary`, `fastssd`). |
-| `FileStorage__Bindings__<Feature>` | Which volume a storage feature's **new** files go to (`FileStorage__Bindings__PhotoThumbnails=primary`). The shipped compose files bind all six features to `primary` (see `FileStorage__Bindings__*` in `docker-compose.yml`). A host with volumes and an unbound feature refuses to start (check B1). |
+| `FileStorage__Bindings__<Feature>` | Which volume a storage feature's **new** files go to (`FileStorage__Bindings__PhotoThumbnails=primary`). The shipped compose files bind every feature to `primary` (see `FileStorage__Bindings__*` in `docker-compose.yml`). A host with volumes and an unbound feature refuses to start (check B1). |
 
 Several features may share one volume: each writes under its own folder. Volume names and feature keys
 are matched case-insensitively. Inside a volume, files sit under their sanitized original names
@@ -2072,6 +2072,23 @@ counts inside the **image** quota. The hourly maintenance pass recounts all four
 or deleting it, releases its audio within a tick or two. The auto-delete rule (per feed, off by default) releases audio
 only after a household member downloaded the whole file to a device and the chosen number of days has passed since that
 download or since the rule last changed, whichever is later. Audio never downloaded is never auto-deleted.
+
+### News feed images (issue #647)
+
+A feed manager (`news-feeds.update`) can upload one small image per feed, article feed or podcast. It replaces the glyph,
+and on a podcast it is shown before the fetched show artwork, which is kept and comes back when the image is removed.
+
+- **One new storage feature**, `NewsFeedCustomImages` (`news-feed-custom-images/<feedId>/…`), opaque-named and graced.
+  Both compose files and the AppHost bind it to `primary` for `api` and `worker`, the volume `PodcastArtwork` is on, so
+  no new volume is needed. **An operator with their own bindings must add `FileStorage__Bindings__NewsFeedCustomImages`
+  to both containers before upgrading**, or startup check B1 fails with `UnboundFeature`.
+- **Bounds.** PNG, JPEG or WebP, at most 2 MB (tightened further by a lower instance upload cap), 1024 × 1024 px, not
+  animated, metadata stripped. These bytes are **not** counted against the news image or podcast quotas; they appear in
+  the store's per-feature usage like every other feature, and the `507` free-space check applies.
+- **Removing** an image, replacing it or deleting the feed takes it off every endpoint at once; the bytes are deleted
+  after the store's deletion grace (168 h by default).
+- **Rollback.** The migration's `Down()` drops `NewsFeedCustomImages`, but the files stay: a build without the feature
+  logs a Critical (check B4) and never sweeps them. Delete the `news-feed-custom-images` folder by hand after a rollback.
 
 ## Security checklist
 

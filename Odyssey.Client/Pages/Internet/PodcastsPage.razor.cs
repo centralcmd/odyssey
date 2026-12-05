@@ -245,6 +245,9 @@ public partial class PodcastsPage : IDisposable
             }),
     ];
 
+    /// <summary>An artwork's 200 px rendition, for <see cref="NewsFeedMarks.ForEpisode"/> (issue #648 §5.2).</summary>
+    private string ArtworkUrlOf(Guid artworkId) => Podcasts.ArtworkUrl(artworkId, PodcastArtworkSize.Small);
+
     private string? FeedLang(string feedId) =>
         Guid.TryParse(feedId, out var id) && _feedsById.TryGetValue(id, out var feed) ? NewsArticleCard.LangOf(feed.Language) : null;
 

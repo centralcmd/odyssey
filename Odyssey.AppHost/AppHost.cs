@@ -89,6 +89,7 @@ var fileStorageSettings = new Dictionary<string, string>
     ["FileStorage__Bindings__NewsArticles"] = "primary",
     ["FileStorage__Bindings__PodcastAudio"] = "primary",
     ["FileStorage__Bindings__PodcastArtwork"] = "primary",
+    ["FileStorage__Bindings__NewsFeedCustomImages"] = "primary",
 };
 
 var migrations = builder

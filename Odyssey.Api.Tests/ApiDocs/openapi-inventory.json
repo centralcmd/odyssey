@@ -1,6 +1,6 @@
 {
   "header": {
-    "source": "/swagger/v1/swagger.json",
+    "source": "/openapi/v1.json",
     "environment": "Testing (OdysseyApiFactory, API docs enabled)",
     "regenerate": "ODYSSEY_REGENERATE_OPENAPI_INVENTORY=1 dotnet test Odyssey.Api.Tests --filter FullyQualifiedName~OpenApiParityTests.RegenerateInventory",
     "note": "Generated. Never hand-edit; regenerate and review the diff (issue #569)."
@@ -1111,6 +1111,44 @@
         ]
       }
     },
+    "DELETE /api/news-feeds/{id}/custom-image": {
+      "summary": "Remove a news feed\u0027s uploaded image.",
+      "description": "The image leaves every endpoint at once; its bytes are deleted after the store\u0027s deletion grace. The\nfeed itself is unchanged and falls back to its podcast artwork, else its glyph. 404 when the feed does not exist, is being\ndeleted, or has no uploaded image.",
+      "tags": [
+        "NewsFeedCustomImage"
+      ],
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "requestContentTypes": [],
+      "responseSchemas": {
+        "403": "ProblemDetails",
+        "404": "ProblemDetails",
+        "409": "ProblemDetails"
+      },
+      "responses": {
+        "204": [],
+        "403": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "409": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
     "DELETE /api/news-tags/{id}": {
       "summary": "Delete an unused news tag; a tag in use returns 409 (archive it instead).",
       "tags": [
@@ -1431,6 +1469,37 @@
           "text/plain"
         ],
         "500": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
+    "DELETE /api/recipe-imports/{id}": {
+      "summary": "Delete an import: its sources and draft are removed and its own files released. A recipe made from it stays.",
+      "tags": [
+        "RecipeImports"
+      ],
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "requestContentTypes": [],
+      "responseSchemas": {
+        "404": "ProblemDetails",
+        "409": "ProblemDetails"
+      },
+      "responses": {
+        "204": [],
+        "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "409": [
           "application/json",
           "text/json",
           "text/plain"
@@ -2866,6 +2935,29 @@
         ]
       }
     },
+    "GET /api/books/credited-contacts": {
+      "summary": "The ids of every contact credited on a book as main author or contributor, for the Author filter.",
+      "tags": [
+        "Books"
+      ],
+      "parameters": [],
+      "requestContentTypes": [],
+      "responseSchemas": {
+        "403": "ProblemDetails"
+      },
+      "responses": {
+        "200": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "403": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
     "GET /api/books/{id}": {
       "summary": "Get one book.",
       "tags": [
@@ -3268,7 +3360,9 @@
       "requestContentTypes": [],
       "responseSchemas": {},
       "responses": {
-        "200": [],
+        "200": [
+          "text/calendar"
+        ],
         "400": [
           "text/calendar"
         ],
@@ -3413,7 +3507,9 @@
       "requestContentTypes": [],
       "responseSchemas": {},
       "responses": {
-        "200": [],
+        "200": [
+          "text/calendar"
+        ],
         "404": [
           "text/calendar"
         ],
@@ -3604,7 +3700,9 @@
       "requestContentTypes": [],
       "responseSchemas": {},
       "responses": {
-        "200": [],
+        "200": [
+          "text/calendar"
+        ],
         "400": [
           "text/calendar"
         ],
@@ -3776,7 +3874,9 @@
       "requestContentTypes": [],
       "responseSchemas": {},
       "responses": {
-        "200": [],
+        "200": [
+          "text/vcard"
+        ],
         "400": [
           "text/vcard"
         ]
@@ -4037,7 +4137,9 @@
       "requestContentTypes": [],
       "responseSchemas": {},
       "responses": {
-        "200": [],
+        "200": [
+          "text/vcard"
+        ],
         "404": [
           "text/vcard"
         ]
@@ -5688,7 +5790,9 @@
       "requestContentTypes": [],
       "responseSchemas": {},
       "responses": {
-        "200": [],
+        "200": [
+          "text/calendar"
+        ],
         "400": [
           "text/calendar"
         ],
@@ -5868,7 +5972,9 @@
       "requestContentTypes": [],
       "responseSchemas": {},
       "responses": {
-        "200": [],
+        "200": [
+          "text/calendar"
+        ],
         "400": [
           "text/calendar"
         ],
@@ -6287,6 +6393,24 @@
         ]
       }
     },
+    "GET /api/news-ai-extraction/options": {
+      "summary": "The processor disclosure, the server-rendered consent sentence and version, the on/off state and today\u0027s remaining AI extractions.",
+      "tags": [
+        "NewsAiExtraction"
+      ],
+      "parameters": [],
+      "requestContentTypes": [],
+      "responseSchemas": {
+        "200": "NewsAiExtractionOptions"
+      },
+      "responses": {
+        "200": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
     "GET /api/news-articles": {
       "summary": "One page of articles: feeds OR\u0027d, tags OR\u0027d (own or inherited), the lists AND\u0027d; continue with nextCursor.",
       "tags": [
@@ -6415,6 +6539,53 @@
       },
       "responses": {
         "200": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "503": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
+    "GET /api/news-articles/{id}/extractions/{method}": {
+      "summary": "One full-article extraction (standard or ai) with its current copy; poll until its status is terminal.",
+      "tags": [
+        "NewsArticles"
+      ],
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        },
+        {
+          "name": "method",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "requestContentTypes": [],
+      "responseSchemas": {
+        "200": "NewsArticleExtractionDetail",
+        "400": "ProblemDetails",
+        "404": "ProblemDetails",
+        "503": "ProblemDetails"
+      },
+      "responses": {
+        "200": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "400": [
           "application/json",
           "text/json",
           "text/plain"
@@ -6655,7 +6826,9 @@
       "requestContentTypes": [],
       "responseSchemas": {},
       "responses": {
-        "200": [],
+        "200": [
+          "text/x-opml"
+        ],
         "429": [
           "text/x-opml"
         ],
@@ -6706,6 +6879,75 @@
           "text/plain"
         ],
         "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
+    "GET /api/news-feeds/{id}/custom-image": {
+      "summary": "Stream a news feed\u0027s uploaded image.",
+      "description": "404 when the feed does not exist or is being deleted, has no uploaded image, or its stored content\ntype is not a permitted feed image; the four are not told apart. Served inline with a strong ETag and no-cache, so a\nreplaced or removed image is never served from a stale cache. Never the fetched show artwork, which stays on\nGET /api/podcast-artwork/{id}/content.",
+      "tags": [
+        "NewsFeedCustomImage"
+      ],
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "requestContentTypes": [],
+      "responseSchemas": {
+        "404": "ProblemDetails",
+        "503": "ProblemDetails"
+      },
+      "responses": {
+        "200": [],
+        "304": [],
+        "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "503": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
+    "GET /api/news-feeds/{id}/podcast-audio/download-all": {
+      "summary": "How many episodes of the podcast feed a download-all would queue, and their declared size.",
+      "tags": [
+        "PodcastFeedAudio"
+      ],
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "requestContentTypes": [],
+      "responseSchemas": {
+        "200": "PodcastBulkDownloadPreview",
+        "404": "ProblemDetails",
+        "503": "ProblemDetails"
+      },
+      "responses": {
+        "200": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "503": [
           "application/json",
           "text/json",
           "text/plain"
@@ -7316,6 +7558,45 @@
         ]
       }
     },
+    "GET /api/podcast-episodes/{id}/audio/stream": {
+      "summary": "An episode\u0027s stored audio for in-browser playback: inline, ranged, never counted as saved to a device.",
+      "tags": [
+        "PodcastEpisodes"
+      ],
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "requestContentTypes": [],
+      "responseSchemas": {
+        "404": "ProblemDetails",
+        "416": "ProblemDetails",
+        "503": "ProblemDetails"
+      },
+      "responses": {
+        "200": [],
+        "206": [],
+        "304": [],
+        "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "416": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "503": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
     "GET /api/profile": {
       "summary": "Read the current user\u0027s own profile and its completeness flag.",
       "tags": [
@@ -7838,6 +8119,171 @@
         ]
       }
     },
+    "GET /api/recipe-imports": {
+      "summary": "List imports, newest first; deleted imports are never listed and purged ones only with includePurged.",
+      "tags": [
+        "RecipeImports"
+      ],
+      "parameters": [
+        {
+          "name": "HasPendingDraft",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "IncludePurged",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "Limit",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "Offset",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "Search",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "SortBy",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "SortDir",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "Status",
+          "in": "query",
+          "required": false
+        }
+      ],
+      "requestContentTypes": [],
+      "responseSchemas": {
+        "200": "RecipeImportSummaryPagedResult",
+        "400": "ProblemDetails"
+      },
+      "responses": {
+        "200": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "400": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
+    "GET /api/recipe-imports/library-files": {
+      "summary": "Library files of the types recipe import accepts, newest first \u2014 the composer\u0027s file picker.",
+      "tags": [
+        "RecipeImports"
+      ],
+      "parameters": [
+        {
+          "name": "Limit",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "Offset",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "Search",
+          "in": "query",
+          "required": false
+        }
+      ],
+      "requestContentTypes": [],
+      "responseSchemas": {
+        "200": "RecipeImportLibraryFilePagedResult",
+        "400": "ProblemDetails",
+        "403": "ProblemDetails"
+      },
+      "responses": {
+        "200": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "400": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "403": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
+    "GET /api/recipe-imports/options": {
+      "summary": "The processor disclosure, the server-rendered consent sentence, the on/off state and every limit, for this caller.",
+      "tags": [
+        "RecipeImports"
+      ],
+      "parameters": [],
+      "requestContentTypes": [],
+      "responseSchemas": {
+        "200": "RecipeImportOptions",
+        "503": "ProblemDetails"
+      },
+      "responses": {
+        "200": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "503": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
+    "GET /api/recipe-imports/{id}": {
+      "summary": "One import with its sources and draft recipe.",
+      "tags": [
+        "RecipeImports"
+      ],
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "requestContentTypes": [],
+      "responseSchemas": {
+        "200": "RecipeImportDetail",
+        "404": "ProblemDetails"
+      },
+      "responses": {
+        "200": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
     "GET /api/recipe-tags": {
       "summary": "List recipe tags; an omitted status returns active and archived tags.",
       "tags": [
@@ -8195,7 +8641,9 @@
       "requestContentTypes": [],
       "responseSchemas": {},
       "responses": {
-        "200": [],
+        "200": [
+          "text/calendar"
+        ],
         "400": [
           "text/calendar"
         ],
@@ -8668,7 +9116,9 @@
       "requestContentTypes": [],
       "responseSchemas": {},
       "responses": {
-        "200": [],
+        "200": [
+          "text/calendar"
+        ],
         "400": [
           "text/calendar"
         ],
@@ -9964,6 +10414,7 @@
         "Accounts"
       ],
       "parameters": [],
+      "requestDescription": "The new account to create.",
       "requestContentTypes": [
         "application/*\u002Bjson",
         "application/json",
@@ -10118,6 +10569,7 @@
           "required": true
         }
       ],
+      "requestDescription": "Per-document consent for the external AI transfer",
       "requestContentTypes": [
         "application/*\u002Bjson",
         "application/json",
@@ -10408,6 +10860,7 @@
         "BudgetItems"
       ],
       "parameters": [],
+      "requestDescription": "The new budget item to create.",
       "requestContentTypes": [
         "application/*\u002Bjson",
         "application/json",
@@ -10445,6 +10898,7 @@
         "Budgets"
       ],
       "parameters": [],
+      "requestDescription": "The new budget to create.",
       "requestContentTypes": [
         "application/*\u002Bjson",
         "application/json",
@@ -10612,6 +11066,7 @@
         "Contacts"
       ],
       "parameters": [],
+      "requestDescription": "The new contact to create.",
       "requestContentTypes": [
         "application/*\u002Bjson",
         "application/json",
@@ -11272,6 +11727,7 @@
         "Currencies"
       ],
       "parameters": [],
+      "requestDescription": "The new currency to create.",
       "requestContentTypes": [
         "application/*\u002Bjson",
         "application/json",
@@ -11308,6 +11764,7 @@
         "ExchangeRates"
       ],
       "parameters": [],
+      "requestDescription": "The new exchange rate to record.",
       "requestContentTypes": [
         "application/*\u002Bjson",
         "application/json",
@@ -11357,6 +11814,7 @@
           "description": "Analysis Job ID"
         }
       ],
+      "requestDescription": "ImportRequest",
       "requestContentTypes": [
         "application/*\u002Bjson",
         "application/json",
@@ -12054,6 +12512,118 @@
         ]
       }
     },
+    "POST /api/news-articles/{id}/extractions/ai": {
+      "summary": "Queue the AI extraction of the article\u0027s linked page under the caller\u0027s consent; poll the Location until it ends.",
+      "tags": [
+        "NewsArticles"
+      ],
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "requestContentTypes": [
+        "application/*\u002Bjson",
+        "application/json",
+        "text/json"
+      ],
+      "requestSchema": "NewsAiExtractionRequest",
+      "responseSchemas": {
+        "202": "NewsArticleExtractionSummary",
+        "400": "ProblemDetails",
+        "404": "ProblemDetails",
+        "409": "ProblemDetails",
+        "429": "ProblemDetails",
+        "503": "ProblemDetails"
+      },
+      "responses": {
+        "202": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "400": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "409": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "429": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "503": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
+    "POST /api/news-articles/{id}/extractions/standard": {
+      "summary": "Queue the standard extraction of the article\u0027s linked page; poll the Location until it ends.",
+      "tags": [
+        "NewsArticles"
+      ],
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "requestContentTypes": [
+        "application/*\u002Bjson",
+        "application/json",
+        "text/json"
+      ],
+      "requestSchema": "NewsStandardExtractionRequest",
+      "responseSchemas": {
+        "202": "NewsArticleExtractionSummary",
+        "400": "ProblemDetails",
+        "404": "ProblemDetails",
+        "409": "ProblemDetails",
+        "429": "ProblemDetails"
+      },
+      "responses": {
+        "202": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "400": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "409": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "429": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
     "POST /api/news-feeds": {
       "summary": "Subscribe to a feed. No outbound request is made; the worker fetches it on its next tick.",
       "tags": [
@@ -12163,7 +12733,9 @@
       "requestSchema": "NewsOpmlExportRequest",
       "responseSchemas": {},
       "responses": {
-        "200": [],
+        "200": [
+          "text/x-opml"
+        ],
         "400": [
           "text/x-opml"
         ],
@@ -12199,6 +12771,129 @@
           "text/plain"
         ],
         "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
+    "POST /api/news-feeds/{id}/custom-image": {
+      "summary": "Set or replace a news feed\u0027s uploaded image.",
+      "description": "Takes the image BYTES as multipart/form-data in exactly one part named \u0027file\u0027; nothing else is read\n\u2014 no file name, description or id. PNG, JPEG or WebP, magic bytes checked, at most 1024 x 1024, not animated; stripped of\nall embedded metadata and re-validated before storage. Over min(global upload cap, 2 MB) is 413. Bytes identical to the\ncurrent image change nothing. The previous image is released in the same save. Returns the updated feed, whose\ncustomImageVersion keys the image URL.",
+      "tags": [
+        "NewsFeedCustomImage"
+      ],
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "requestContentTypes": [
+        "multipart/form-data"
+      ],
+      "responseSchemas": {
+        "200": "ExistingNewsFeed",
+        "400": "ProblemDetails",
+        "403": "ProblemDetails",
+        "404": "ProblemDetails",
+        "409": "ProblemDetails",
+        "413": "ProblemDetails",
+        "429": "ProblemDetails",
+        "503": "ProblemDetails",
+        "507": "ProblemDetails"
+      },
+      "responses": {
+        "200": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "400": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "403": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "409": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "413": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "429": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "503": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "507": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
+    "POST /api/news-feeds/{id}/podcast-audio/download-all": {
+      "summary": "Queue a server download of every episode of the podcast feed not yet on the server. No body.",
+      "tags": [
+        "PodcastFeedAudio"
+      ],
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "requestContentTypes": [],
+      "responseSchemas": {
+        "200": "PodcastBulkDownloadResult",
+        "404": "ProblemDetails",
+        "422": "ProblemDetails",
+        "503": "ProblemDetails",
+        "507": "ProblemDetails"
+      },
+      "responses": {
+        "200": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "422": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "503": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "507": [
           "application/json",
           "text/json",
           "text/plain"
@@ -12802,6 +13497,300 @@
         ]
       }
     },
+    "POST /api/recipe-imports": {
+      "summary": "Start an import from pasted text and/or Library files. A repeated clientRequestId returns the existing import (200).",
+      "tags": [
+        "RecipeImports"
+      ],
+      "parameters": [],
+      "requestContentTypes": [
+        "application/*\u002Bjson",
+        "application/json",
+        "text/json"
+      ],
+      "requestSchema": "CreateRecipeImport",
+      "responseSchemas": {
+        "200": "RecipeImportDetail",
+        "202": "RecipeImportDetail",
+        "400": "ProblemDetails",
+        "403": "ProblemDetails",
+        "404": "ProblemDetails",
+        "409": "ProblemDetails",
+        "413": "ProblemDetails",
+        "415": "ProblemDetails",
+        "422": "ProblemDetails",
+        "429": "ProblemDetails",
+        "503": "ProblemDetails"
+      },
+      "responses": {
+        "200": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "202": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "400": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "403": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "409": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "413": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "415": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "422": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "429": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "503": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
+    "POST /api/recipe-imports/uploads": {
+      "summary": "Start an import with new files (multipart), optionally with pasted text and Library files.",
+      "tags": [
+        "RecipeImports"
+      ],
+      "parameters": [],
+      "requestContentTypes": [
+        "multipart/form-data"
+      ],
+      "responseSchemas": {
+        "200": "RecipeImportDetail",
+        "202": "RecipeImportDetail",
+        "400": "ProblemDetails",
+        "403": "ProblemDetails",
+        "404": "ProblemDetails",
+        "409": "ProblemDetails",
+        "413": "ProblemDetails",
+        "415": "ProblemDetails",
+        "422": "ProblemDetails",
+        "429": "ProblemDetails",
+        "503": "ProblemDetails"
+      },
+      "responses": {
+        "200": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "202": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "400": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "403": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "409": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "413": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "415": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "422": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "429": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "503": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
+    "POST /api/recipe-imports/{id}/cancel": {
+      "summary": "Cancel an import that is still waiting; nothing has been sent.",
+      "tags": [
+        "RecipeImports"
+      ],
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "requestContentTypes": [],
+      "responseSchemas": {
+        "404": "ProblemDetails",
+        "409": "ProblemDetails"
+      },
+      "responses": {
+        "204": [],
+        "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "409": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
+    "POST /api/recipe-imports/{id}/drafts/{draftId}/accept": {
+      "summary": "Create the recipe from the reviewed draft, optionally attaching the source files, in one transaction.",
+      "tags": [
+        "RecipeImports"
+      ],
+      "parameters": [
+        {
+          "name": "draftId",
+          "in": "path",
+          "required": true
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "requestContentTypes": [
+        "application/*\u002Bjson",
+        "application/json",
+        "text/json"
+      ],
+      "requestSchema": "AcceptRecipeImportDraft",
+      "responseSchemas": {
+        "201": "AcceptRecipeImportDraftResult",
+        "400": "ProblemDetails",
+        "403": "ProblemDetails",
+        "404": "ProblemDetails",
+        "409": "ProblemDetails",
+        "422": "ProblemDetails"
+      },
+      "responses": {
+        "201": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "400": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "403": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "409": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "422": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
+    "POST /api/recipe-imports/{id}/drafts/{draftId}/discard": {
+      "summary": "Discard the draft recipe. The import stays; no recipe is created or deleted.",
+      "tags": [
+        "RecipeImports"
+      ],
+      "parameters": [
+        {
+          "name": "draftId",
+          "in": "path",
+          "required": true
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "requestContentTypes": [],
+      "responseSchemas": {
+        "404": "ProblemDetails",
+        "409": "ProblemDetails"
+      },
+      "responses": {
+        "204": [],
+        "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "409": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
     "POST /api/recipe-tags": {
       "summary": "Create a recipe tag; a name colliding with any existing tag (incl. archived) returns 409.",
       "tags": [
@@ -13211,6 +14200,7 @@
         "TransactionTags"
       ],
       "parameters": [],
+      "requestDescription": "The new transaction tag to create.",
       "requestContentTypes": [
         "application/*\u002Bjson",
         "application/json",
@@ -13248,6 +14238,7 @@
         "Transactions"
       ],
       "parameters": [],
+      "requestDescription": "The new transaction to create.",
       "requestContentTypes": [
         "application/*\u002Bjson",
         "application/json",
@@ -13292,6 +14283,7 @@
           "description": "The ID for the transaction."
         }
       ],
+      "requestDescription": "The file to attach.",
       "requestContentTypes": [
         "application/*\u002Bjson",
         "application/json",
@@ -13767,6 +14759,7 @@
           "description": "The ID for the account to update."
         }
       ],
+      "requestDescription": "The account with the updated values.",
       "requestContentTypes": [
         "application/*\u002Bjson",
         "application/json",
@@ -13977,6 +14970,7 @@
           "description": "The ID for the budget item to update."
         }
       ],
+      "requestDescription": "The budget item with the updated values.",
       "requestContentTypes": [
         "application/*\u002Bjson",
         "application/json",
@@ -14027,6 +15021,7 @@
           "description": "The ID for the budget to update."
         }
       ],
+      "requestDescription": "The budget with the updated values.",
       "requestContentTypes": [
         "application/*\u002Bjson",
         "application/json",
@@ -14363,6 +15358,7 @@
           "description": "The ID for the contact to update."
         }
       ],
+      "requestDescription": "The contact with the updated values.",
       "requestContentTypes": [
         "application/*\u002Bjson",
         "application/json",
@@ -14662,6 +15658,7 @@
           "description": "The code for the currency to update."
         }
       ],
+      "requestDescription": "The currency with the updated values.",
       "requestContentTypes": [
         "application/*\u002Bjson",
         "application/json",
@@ -14718,6 +15715,7 @@
           "description": "The ID of the exchange rate record to update."
         }
       ],
+      "requestDescription": "The corrected Rate and AsOf.",
       "requestContentTypes": [
         "application/*\u002Bjson",
         "application/json",
@@ -15480,6 +16478,54 @@
         ]
       }
     },
+    "PUT /api/podcast-episodes/{id}/playback": {
+      "summary": "Save the shared playback position of an episode, or mark an in-browser listen finished.",
+      "tags": [
+        "PodcastEpisodes"
+      ],
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "requestContentTypes": [
+        "application/*\u002Bjson",
+        "application/json",
+        "text/json"
+      ],
+      "requestSchema": "PodcastPlaybackUpdate",
+      "responseSchemas": {
+        "400": "ValidationProblemDetails",
+        "404": "ProblemDetails",
+        "409": "ProblemDetails",
+        "503": "ProblemDetails"
+      },
+      "responses": {
+        "204": [],
+        "400": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "409": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "503": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
     "PUT /api/profile": {
       "summary": "Set the current user\u0027s own profile (required fields must be present \u0026 valid).",
       "tags": [
@@ -15706,6 +16752,64 @@
           "text/plain"
         ],
         "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
+    "PUT /api/recipe-imports/{id}/drafts/{draftId}": {
+      "summary": "Save and finish later: replace the draft recipe. tagIds null leaves the suggested tags unchanged.",
+      "tags": [
+        "RecipeImports"
+      ],
+      "parameters": [
+        {
+          "name": "draftId",
+          "in": "path",
+          "required": true
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "requestContentTypes": [
+        "application/*\u002Bjson",
+        "application/json",
+        "text/json"
+      ],
+      "requestSchema": "UpdateRecipeImportDraft",
+      "responseSchemas": {
+        "200": "RecipeImportDraftItem",
+        "400": "ProblemDetails",
+        "403": "ProblemDetails",
+        "404": "ProblemDetails",
+        "409": "ProblemDetails"
+      },
+      "responses": {
+        "200": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "400": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "403": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "409": [
           "application/json",
           "text/json",
           "text/plain"
@@ -16248,6 +17352,7 @@
           "description": "The ID for the transaction tag to update."
         }
       ],
+      "requestDescription": "The transaction tag with the updated values.",
       "requestContentTypes": [
         "application/*\u002Bjson",
         "application/json",
@@ -16298,6 +17403,7 @@
           "description": "The ID for the transaction to update."
         }
       ],
+      "requestDescription": "The transaction with the updated values.",
       "requestContentTypes": [
         "application/*\u002Bjson",
         "application/json",

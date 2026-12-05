@@ -56,6 +56,25 @@ represent and is not implemented**. AC 36's "identity tile alt text" has no surf
 reason; the list-card image is decorative (`alt=""`), which §3 requires anyway. Reinstating the tile
 re-opens the partial-success state along with it.
 
+**A news feed carries ONE uploaded image, bounded exactly like a contact image, on its own storage feature** (issue
+#647). `NewsFeedCustomImage` (1:1 with `NewsFeeds`, CASCADE) points at a `StoredObject` of the `NewsFeedCustomImages`
+feature (RESTRICT, unique) — no `FileMetadata` row, so no `files.*` claim reaches it. `GET`/`POST`/`DELETE
+/api/news-feeds/{id}/custom-image` are gated on `news.read` and `news-feeds.update` alone; the write is licensed by the
+same boundedness as the contact image (`NewsFeedCustomImageLimits`, the same values as `ContactAvatarLimits`), and
+widening it re-opens the claim question. It reuses the contact image's rules — bytes never a file id, the shared
+`StillImageValidator` (`NewsFeedCustomImageValidator` is a thin caller), the inline headers, the allow-list checked
+before any `304` — plus two of its own:
+
+- **The release rule checks the object's FEATURE, not its content type** (`NewsFeedCustomImageRelease`). A row
+  mis-pointed at an artwork or a Files-store object with a self-consistent `image/png` would pass a type check; the
+  rule stages a graced release only for a `NewsFeedCustomImages` object, else logs and detaches. Its three callers are
+  `DELETE`, the replace half of `POST` and the feed purge.
+- **The profile picture's update-in-place shape, on the object store.** A replace updates the row and rotates
+  `ImageVersion` (the concurrency token); the bytes are reserved first (`ReserveAndWriteAsync`) and the attach, the row
+  write and the old object's release share one save. Only a classified failure (`409` on the token or the key, `404`
+  on a purged feed) abandons the reservation; an ambiguous one is left to the abandoned-write sweep, because the save
+  may have committed.
+
 **A user's profile picture is stored SEPARATELY from the domain file store, and that separation is a
 security boundary** (issue #94). `UserProfileImage` / `UserProfileImageBlob` sit beside `UserProfile`
 in `Odyssey.Context` with **zero relationships in either direction** to `FileMetadata` or the object store. A
