@@ -448,6 +448,38 @@ public class NewsFeedsPageTests
         cut.WaitForAssertion(() => Assert.Contains(context.Ctx.JSInterop.Invocations, i => i.Identifier == "odsNewsFocusCard"));
     }
 
+    /// <summary>
+    /// The Pause/Resume body passes the API's model validation (a <c>PUT</c> is a full replacement): the podcast fields
+    /// added later are <c>[Required]</c>, and a body without them was answered <c>400</c>.
+    /// </summary>
+    [Fact]
+    public void A_pause_body_passes_model_validation_and_keeps_the_feed_as_it_stands()
+    {
+        var article = Feed("Article");
+        var podcast = Feed("Podcast", f =>
+        {
+            f.Kind = NewsFeedKind.Podcast;
+            f.Podcast = new NewsFeedPodcast { AutoDownload = true, AutoDeleteEnabled = true, AutoDeleteAfterDays = 14 };
+        });
+
+        foreach (var feed in new[] { article, podcast })
+        {
+            var update = NewsFeedsPage.UpdateOf(feed);
+            var errors = new List<System.ComponentModel.DataAnnotations.ValidationResult>();
+            Assert.True(
+                System.ComponentModel.DataAnnotations.Validator.TryValidateObject(update, new(update), errors, validateAllProperties: true),
+                string.Join("; ", errors.Select(e => e.ErrorMessage)));
+            Assert.Equal(NewsFeedKindChoice.Automatic, update.Kind);
+            Assert.Null(update.TagIds);
+            Assert.Null(update.ExtractionMode);
+        }
+
+        var kept = NewsFeedsPage.UpdateOf(podcast);
+        Assert.True(kept.AutoDownload);
+        Assert.True(kept.AutoDeleteEnabled);
+        Assert.Equal(14, kept.AutoDeleteAfterDays);
+    }
+
     [Fact]
     public async Task Archiving_under_all_keeps_the_card_and_says_archived()
     {
