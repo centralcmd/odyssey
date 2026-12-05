@@ -69,9 +69,11 @@
     <Footer>
         <OdsButton Variant="OdsButtonVariant.Text" Disabled="_running" OnClick="CloseAsync">@(_interrupted ? "Close" : "Cancel")</OdsButton>
         @* The press is handled on the wrapper: an aria-disabled OdsButton swallows its own click, and an early press
-           must still say why nothing happened. *@
+           must still say why nothing happened. MudButton stops click propagation by default, which would keep every
+           press from reaching the wrapper, so ClickPropagation is turned on. *@
         <span class="wx-confirm @(_running ? "busy" : null)" @onclick="PressAsync">
-            <OdsButton Variant="OdsButtonVariant.Danger" Icon="delete_forever" Loading="_running" AriaDisabled="@(_running || !Matches)">
+            <OdsButton Variant="OdsButtonVariant.Danger" Icon="delete_forever" Loading="_running" AriaDisabled="@(_running || !Matches)"
+                       ClickPropagation="@true">
                 @(Resuming ? "Continue deleting" : $"Delete {Noun}")
             </OdsButton>
         </span>
