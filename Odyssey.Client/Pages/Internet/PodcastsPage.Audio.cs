@@ -53,7 +53,10 @@ public partial class PodcastsPage
             case PodcastAudioAction.Remove:
                 _alerts.Remove(episode.Id);
                 _removal = new PodcastsPageRemoval(episode);
-                _removeReturnFocusId = PodcastAudioActions.ActionId(PodcastAudioAction.Remove, episode.Id);
+                // With the player showing, Remove was chosen from its ⋯, so focus returns there.
+                _removeReturnFocusId = _session?.Is(episode.Id) == true
+                    ? PodcastAudioActions.PlayerActionsId(episode.Id)
+                    : PodcastAudioActions.ActionId(PodcastAudioAction.Remove, episode.Id);
                 _removeOpen = true;
                 return;
         }

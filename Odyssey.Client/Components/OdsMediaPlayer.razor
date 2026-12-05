@@ -1,8 +1,6 @@
-@* DS parity — no consumer yet. OdsPodcastPlayer still draws the podcast Audio panel; the switch to this player is a
-   later change, and voice notes, attachments and music follow it (design system MediaPlayer, 1796485729-c413). *@
 @*
     OdsMediaPlayer — the one player for anything Odyssey plays (Odyssey Design System · components/MediaPlayer,
-    1796485729-c413): podcast episodes first, then voice notes, file attachments and music. A VIEW, like
+    1796494407-fd68): podcast episodes first, then voice notes, file attachments and music. A VIEW, like
     OdsPodcastPlayer: it owns no <audio>, timer or request. The page's playback session owns the media element and
     hands this the state to draw, so the player can unmount while playback continues.
 
@@ -22,7 +20,9 @@
         spoken, names the chapter, and refreshes on a seek, a pause, focus-in and a newly known length — never per tick.
       • role="group" "Player, ‹title›"; the toggle's NAME carries the state. Visible times are aria-hidden.
       • lang goes on the title, subtitle and chapter titles only, not on the group: the player's own labels are the
-        app's English (3.1.2; the same call as OdsPodcastPlayer — the DS puts it on the root).
+        app's English (3.1.2).
+      • Artwork is an OdsMediaArtwork the page resolved to an image the app serves (never a publisher URL); Contain
+        letterboxes an uploaded logo.
       • Playback changes are announced by the page's polite region, not here. The one exception is Error: it is an
         OdsAlert (role="alert", or "status" for Info), so a page must not also announce the same error text.
 *@
@@ -33,9 +33,9 @@
     <section class="@RootClass("card")" role="group" aria-label="@($"Player, {Name}")">
         <div class="odc-mplayer-head">
             <div class="odc-mplayer-art lg" aria-hidden="true">
-                @if (!string.IsNullOrWhiteSpace(ArtworkUrl))
+                @if (Artwork is { } art && !string.IsNullOrWhiteSpace(art.Src))
                 {
-                    <img src="@ArtworkUrl" alt="" />
+                    <img src="@art.Src" alt="" class="@(art.Fit == OdsAvatarFit.Contain ? "contain" : null)" />
                 }
                 else
                 {
@@ -222,7 +222,7 @@ else
     {
         <OdsMediaPlayerTools Chapters="@Chs" Current="@CurrentChapter" WithVolume="@withVolume"
                              Small="@(Layout == OdsMediaPlayerLayout.Strip)" Name="@Name" Lang="@Lang"
-                             Volume="@Volume" Muted="@Muted" Actions="@Actions"
+                             Volume="@Volume" Muted="@Muted" Actions="@Actions" ActionsId="@ActionsId"
                              OnPick="PickChapterAsync" OnVolume="OnVolume" OnMute="OnMute" />
     };
 

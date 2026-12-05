@@ -27,8 +27,8 @@ public partial class OdsMediaPlayer
     /// <summary>The media's language: set on the title, subtitle and chapter titles, never on the player's own labels.</summary>
     [Parameter] public string? Lang { get; set; }
 
-    /// <summary>The card's artwork; a same-origin URL the page already trusts. None ⇒ <see cref="ArtworkIcon"/>.</summary>
-    [Parameter] public string? ArtworkUrl { get; set; }
+    /// <summary>The card's artwork, resolved by the page to an image the app serves. None ⇒ <see cref="ArtworkIcon"/>.</summary>
+    [Parameter] public OdsMediaArtwork? Artwork { get; set; }
 
     [Parameter] public string ArtworkIcon { get; set; } = "graphic_eq";
 
@@ -85,6 +85,9 @@ public partial class OdsMediaPlayer
     [Parameter] public string? ToggleId { get; set; }
 
     [Parameter] public string? RetryId { get; set; }
+
+    /// <summary>The ⋯ menu's root (OdsMenu <c>TriggerId</c>): where focus returns when an action's dialog closes.</summary>
+    [Parameter] public string? ActionsId { get; set; }
 
     [Parameter] public string? AlertId { get; set; }
 

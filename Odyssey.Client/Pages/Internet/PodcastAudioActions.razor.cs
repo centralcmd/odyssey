@@ -46,6 +46,12 @@ public partial class PodcastAudioActions
     /// <summary>The podcast's language, for the player's title.</summary>
     [Parameter] public string? Lang { get; set; }
 
+    /// <summary>The player card's artwork: the episode card's mark (<see cref="NewsFeedMarks.ForEpisode"/>), never a feed URL.</summary>
+    [Parameter] public OdsMediaArtwork? Artwork { get; set; }
+
+    /// <summary>The episode's chapters once its detail is loaded; they split the player's line and fill its chapters menu.</summary>
+    [Parameter] public IReadOnlyList<PodcastEpisodeChapterItem>? Chapters { get; set; }
+
     /// <summary>The info line naming an unsupported format; the page moves focus here when Save to device is absent.</summary>
     public static string UnsupportedId(Guid episodeId) => $"pod-unsupported-{episodeId}";
 
@@ -57,6 +63,9 @@ public partial class PodcastAudioActions
     public static string PlayerRetryId(Guid episodeId) => $"pod-player-retry-{episodeId}";
 
     public static string PlayerAlertId(Guid episodeId) => $"pod-player-alert-{episodeId}";
+
+    /// <summary>The player's ⋯ menu, which holds Save to device and Remove from server while the player shows.</summary>
+    public static string PlayerActionsId(Guid episodeId) => $"pod-player-actions-{episodeId}";
 
     private bool PlayerHere => Session?.Is(Episode.Id) == true;
 
@@ -98,8 +107,14 @@ public partial class PodcastAudioActions
                     list.Add(new(PodcastAudioAction.Cancel, "Cancel", "close", OdsButtonVariant.Outlined));
                     break;
                 case PodcastAudioState.Stored:
+                    // With the player here, Save and Remove are in its ⋯ (PlayerActions), so the row is empty.
+                    if (PlayerHere)
+                    {
+                        break;
+                    }
+
                     // Play / Resume leads while this card has no player (#594 §3); Save to device turns outlined.
-                    if (!PlayerHere && !Unsupported)
+                    if (!Unsupported)
                     {
                         list.Add(new(PodcastAudioAction.Play, OdsPodcastPlayback.PlayActionLabel(Episode.PlaybackPositionSeconds, Episode.DurationSeconds), "play_arrow", OdsButtonVariant.Filled));
                     }
@@ -128,6 +143,55 @@ public partial class PodcastAudioActions
             return list;
         }
     }
+
+    /// <summary>The player's ⋯: Save to device always, Remove from server for a <c>podcast-audio.delete</c> holder.</summary>
+    private IReadOnlyList<OdsMenuItem> PlayerActions
+    {
+        get
+        {
+            var items = new List<OdsMenuItem>
+            {
+                new() { Label = "Save to device", Icon = "download", OnClick = EventCallback.Factory.Create(this, () => OnAction.InvokeAsync(PodcastAudioAction.Save)) },
+            };
+            if (CanDelete)
+            {
+                items.Add(new() { Label = "Remove from server", Icon = "delete", Danger = true, OnClick = EventCallback.Factory.Create(this, () => OnAction.InvokeAsync(PodcastAudioAction.Remove)) });
+            }
+
+            return items;
+        }
+    }
+
+    private IReadOnlyList<OdsMediaChapter>? PlayerChapters =>
+        Chapters is { Count: > 0 } list ? [.. list.Select(c => new OdsMediaChapter(c.StartMs / 1000.0, c.Title))] : null;
+
+    /// <summary>The session's states onto the shared player's: an autoplay refusal is a pause whose status says "Press play to start."</summary>
+    internal static OdsMediaPlayerState PlayerState(OdsPodcastPlayerState state) => state switch
+    {
+        OdsPodcastPlayerState.Loading => OdsMediaPlayerState.Loading,
+        OdsPodcastPlayerState.Playing => OdsMediaPlayerState.Playing,
+        OdsPodcastPlayerState.Buffering => OdsMediaPlayerState.Buffering,
+        OdsPodcastPlayerState.Ended => OdsMediaPlayerState.Ended,
+        _ => OdsMediaPlayerState.Paused,
+    };
+
+    /// <summary>The session's status (or the state's own line), then a save note: one line, as OdsPodcastPlayer drew it.</summary>
+    internal static OdsMediaPlayerStatus? PlayerStatus(PodcastPlaybackSession session)
+    {
+        var line = session.Status ?? OdsPodcastPlayback.StatusText(session.State);
+        var note = session.SaveNote is { } n ? OdsPodcastPlayback.SaveNoteText(n) : null;
+        var text = string.Join(' ', new[] { line, note }.Where(t => !string.IsNullOrEmpty(t)));
+        return text.Length == 0 ? null : new OdsMediaPlayerStatus(text);
+    }
+
+    /// <summary>The #594 error texts; only a network failure offers Try again, and every other error blocks the toggle.</summary>
+    private OdsMediaPlayerError? PlayerError(OdsPodcastPlayerError? error) => error is { } e
+        ? new OdsMediaPlayerError(
+            OdsPodcastPlayback.ErrorText(e, PodcastFormat.Type(Episode.Audio.ContentType)),
+            Info: e == OdsPodcastPlayerError.Unsupported,
+            Retry: OdsPodcastPlayback.OffersRetry(e),
+            Blocked: !OdsPodcastPlayback.OffersRetry(e))
+        : null;
 
     /// <summary>A cooled action, and every action but Save while another is pending, is aria-disabled (focus kept): Play waits for a removal in flight.</summary>
     private bool IsLocked(ActionSpec action) =>

@@ -1,6 +1,6 @@
 {
  "artifact": "https://claude.ai/artifact/VkrcragM9HGn1cXKkANizr",
- "version": "1796485729-c413",
+ "version": "1796494407-fd68",
  "syncedOn": "2026-12-05",
  "files": {
   "SKILL.md": "83ee4a3f3b161178c365761ce5662472d84575984dd2c7076f62692205238def",
@@ -446,6 +446,10 @@
   "project/components/MatchIndicator/README.md": "99bd7077249352eec72fb2a425a98a629964b1879a1be732dd2e776dfc5586e1",
   "project/components/MatchIndicator/preview.html": "0c2d1685f20c0e7e98ce1a2fed171fb502468d0c5ac7dff495ce6bc0db6b4519",
   "project/components/MatchIndicator.jsx": "928b0e80031c0794037dc95f16da198ec39252fa3f2cc8615b2f8b2f0765ddfd",
+  "project/components/MediaPlayer/MediaPlayer.d.ts": "8c6b5b05ea803a566eee4c856f1c7d9b7e6c56e5c1a7a477a0dc6ba74df01e0c",
+  "project/components/MediaPlayer/README.md": "bac51f5b195568db7a390fed0bca5f1a8d791449726dc205e618917c67f6b4da",
+  "project/components/MediaPlayer/preview.html": "523152c722c0a36ecd3169abf6fd516ea6cf38e3f816fb42532bfd1936bee8b0",
+  "project/components/MediaPlayer.jsx": "d6887caff209d1a63a2eef2a203c2cf8aa1f5c47dd09c48cb3222a67d0d9a7a4",
   "project/components/Menu/Menu.d.ts": "3e47d3a6ea652d03cefdd1ddcb48e2916a665b18a0e726f6d7151ed6b6187b1d",
   "project/components/Menu/README.md": "fea8fa603bb06e66568e8190b5dd1a8b5e667e274c38ae4e6866c9d37c132fff",
   "project/components/Menu/preview.html": "174700885bc7ac52d8e7d8c82efb44575aed394ce31827cb140a8bc72417e583",
@@ -828,10 +832,10 @@
   "project/components/WizardSteps/WizardSteps.d.ts": "f2fd96d93fe9926cefbf79593f68d2436c77ab1880e193b75cb8019f95f9a127",
   "project/components/WizardSteps/preview.html": "c835796b0bfec506e619ca633fc1a194da873fb217b59136a68e232e21788601",
   "project/components/WizardSteps.jsx": "4c6a7d9eccab616cdcb7209ab7aa325b28939f37d81c21b8ef570b84e0844a8f",
-  "project/components/bundle.css": "4e539234a2966b8fa83f097a668b5f6a5e1ca0ff141835e79a0fd44d0ca5de59",
-  "project/components/bundle.js": "7ed0a9ecf484e28371ee6482121fbc32460770eb01fd829eaf7af15b2bc6ce54",
-  "project/components/index.d.ts": "017adbe1a6ae93e57a67eb4e514ef962836220c41419a9ef18184f15220c84d6",
-  "project/design-system.json": "19165f86959f5ab2fdfab28685df36779f2837ced31c3b347928590b1fdd53e0",
+  "project/components/bundle.css": "99461a65c14d30979c54f577784e9177717b0041ece3e15da6718be21953119f",
+  "project/components/bundle.js": "b1ee99627928311950464c308b7860f85ba1c1b679037a742d044cd32d82f40c",
+  "project/components/index.d.ts": "ca19f3489930c711ea36601466d5eccb6a358f9b21e3b39b37df16ef6865c9b8",
+  "project/design-system.json": "d9d122666ff0b0ccaebb3e90d1d151a2df06a5067a7d7e9e1898b58241b3d99d",
   "project/docs/components-accounts.md": "34f52c929f12a9b3d48e20f4ae7282cba6852f292d8a644b8ae3d5af96c156b7",
   "project/docs/components-authentication-and-users.md": "01e8be88396dc9b379a4b32265ed1e642a0d7c4f746fa72c938e21900358a5d5",
   "project/docs/components-background-jobs.md": "d302ddc0a9b09f1f93723e0d4c9ae075361b9a841532738a552ff28becaf312a",
@@ -849,7 +853,7 @@
   "project/docs/components-locations.md": "001e3f8a57bb98acfda44334eca6931e8fb9fe46bafb75a85c0d1c80712bdf47",
   "project/docs/components-mail-transport-settings.md": "2886047404af125541d98bf8461b90d5e67f9b8db3db0eb25c046620e5d15f89",
   "project/docs/components-net-worth-history-chart.md": "d40fe0880aee111608346f6fc80bc55b7214df343dc12677d7c8b7164182dc52",
-  "project/docs/components-podcasts.md": "64317673871aaedca2f8cfa221915bd8407f6df2400e24d7614edcbfc2217eb8",
+  "project/docs/components-podcasts.md": "1f27415319efbfb27b59be9be0548cb3faad318c06f0c4dafb4c3897fecf978d",
   "project/docs/components-properties.md": "b9dc081d8e8581071eaa331ca45c5e813ab2161f9e8d15219bd5760995bc25b7",
   "project/docs/components-recipes.md": "3c6d3e3d8cf4f4df7c7f56843d8212cc73ab7c32a4736c06eecb9ba2b56da92e",
   "project/docs/components-server-pagination.md": "8461e80a0f4ce30833b8207a640d7940aa33eb6a77a6137ec8428c4416474f09",
@@ -1093,10 +1097,6 @@
   "project/ui_kits/web/tax-statements.css": "c7969f2e5da6b77aa0def11e468eb96a449703b069ae999a53efafa3d2f7c541",
   "project/ui_kits/web/tweaks-panel.jsx": "6591467622edc7b2425def3fcf6447556fa698a1d10090583ebb9e782da064b5",
   "project/ui_kits/web/weather-data.js": "8faf04bf71526da86fb7b2250464beda74762269fb64724f3c86b4dae5cb1458",
-  "project/ui_kits/web/weather.css": "5509254b87fa124ef10c560feb15cf6ce44840e09a324aabf52139234f3ce7fe",
-  "project/components/MediaPlayer.jsx": "92849803d4f0f6c090536394d22882269b9a6913452788c08bbc1dad91d7a2bc",
-  "project/components/MediaPlayer/MediaPlayer.d.ts": "3a93830d4da84b8621012bbe561416b286889d112b44f108d364e2ee9fe6d12f",
-  "project/components/MediaPlayer/README.md": "f5fe354afd5df37c464923518f737b927fce6eea441b651fdd31032b467f6e9f",
-  "project/components/MediaPlayer/preview.html": "523152c722c0a36ecd3169abf6fd516ea6cf38e3f816fb42532bfd1936bee8b0"
+  "project/ui_kits/web/weather.css": "5509254b87fa124ef10c560feb15cf6ce44840e09a324aabf52139234f3ce7fe"
  }
 }

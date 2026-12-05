@@ -4959,8 +4959,7 @@ tr:focus-within > .odc-rowactions.reveal,
 
 /* The timeline: line + times. */
 .odc-mplayer-timeline { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--space-3); }
-/* Client: the DS dims the whole timeline; here only the line, so the elapsed and remaining times keep their
-   4.5:1 text contrast while the length is unknown (WCAG 1.4.3; PR review). */
+/* Unknown length or disabled: only the line dims, so the times keep their 4.5:1 text contrast (WCAG 1.4.3). */
 .odc-mplayer-timeline.off .odc-mplayer-line { opacity: 0.5; }
 .odc-mplayer-line { position: relative; flex: 1 1 auto; min-width: 5rem; height: 24px; display: flex; align-items: center; }
 .odc-mplayer-segs { display: flex; gap: 3px; width: 100%; height: 6px; }
@@ -5012,6 +5011,7 @@ tr:focus-within > .odc-rowactions.reveal,
 .odc-mplayer-art.lg { width: 64px; height: 64px; border-radius: 6px; }
 .odc-mplayer-art.lg .material-icons { font-size: 30px; }
 .odc-mplayer-art img { width: 100%; height: 100%; object-fit: cover; }
+.odc-mplayer-art img.contain { object-fit: contain; }
 .odc-mplayer-controls { display: flex; justify-content: center; padding: 4px var(--space-4) 14px; }
 .odc-mplayer.card .odc-mplayer-timeline { padding: 0 var(--space-4) 14px; }
 .odc-mplayer.card .odc-mplayer-alert { margin: 0 var(--space-4) var(--space-4); }
