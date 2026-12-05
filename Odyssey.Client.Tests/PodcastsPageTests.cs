@@ -1045,6 +1045,9 @@ public class PodcastsPageTests
         {
             e.DurationSeconds = 3127;
             e.FeedTitle = "Tidewater Talks";
+            e.SeasonNumber = 1;
+            e.EpisodeNumber = 23;
+            e.PublishedAtUtc = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
             e.ArtworkSource = EpisodeArtworkSource.FeedCustomImage;
             e.FeedCustomImageVersion = version;
         });
@@ -1066,7 +1069,10 @@ public class PodcastsPageTests
         var img = player.QuerySelector(".odc-mplayer-art img")!;
         Assert.Equal($"http://localhost/api/news-feeds/{feed.Id}/custom-image?v={version}", img.GetAttribute("src"));
         Assert.Contains("contain", img.ClassList);
-        Assert.Contains("Tidewater Talks", player.QuerySelector(".odc-mplayer-sub")!.TextContent, StringComparison.Ordinal);
+        var sub = player.QuerySelector(".odc-mplayer-sub")!;
+        Assert.Equal("Tidewater Talks", sub.QuerySelector("bdi")!.TextContent);
+        Assert.Contains("Tidewater Talks · S1E23Season 1, episode 23 · ", sub.TextContent, StringComparison.Ordinal);
+        Assert.Equal("1 Dec 2026", sub.QuerySelector("time")!.TextContent);
         cut.WaitForAssertion(() => Assert.StartsWith("Chapters, 1 of 2",
             cut.Find($"#pod-{stored.Id} .odc-mplayer-tools .odc-popmenu-trigger").GetAttribute("aria-label"), StringComparison.Ordinal));
     }

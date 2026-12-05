@@ -1,7 +1,7 @@
 @using Odyssey.Client.Components
 @*
     PodcastAudioActions — the episode card's Audio panel (issues #559 §3.2.5, #594; Odyssey Design System ·
-    docs/components-podcasts.md "The Audio panel", ui_kits/web/Podcasts.jsx PodcastAudioActions, 1796498057-2290).
+    docs/components-podcasts.md "The Audio panel", ui_kits/web/Podcasts.jsx PodcastAudioActions, 1796513166-2943).
     ONE OdsMediaPlayer card in every audio state: the state is its status line, the request sits in play's place, the
     other actions are in its ⋯. An action the caller lacks the claim for is ABSENT.
 
@@ -24,7 +24,7 @@
 *@
 
 <div class="pod-audio">
-    <OdsMediaPlayer @key="Episode.Id" Layout="OdsMediaPlayerLayout.Card" Title="@Title" Subtitle="@Episode.FeedTitle" Lang="@Lang"
+    <OdsMediaPlayer @key="Episode.Id" Layout="OdsMediaPlayerLayout.Card" Title="@Title" Subtitle="@Episode.FeedTitle" SubtitleDetails="SubtitleDetails" Lang="@Lang"
                     Artwork="Artwork" ArtworkIcon="podcasts" Chapters="PlayerChapters"
                     State="CardState" CurrentSeconds="CardSeconds" DurationSeconds="CardDuration"
                     Volume="@(PlayerSession?.Volume ?? 100)" Muted="@(PlayerSession?.Muted ?? false)" ShowVolume="@(PlayerSession is not null)"

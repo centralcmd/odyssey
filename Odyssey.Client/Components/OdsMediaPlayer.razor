@@ -1,6 +1,6 @@
 @*
     OdsMediaPlayer — the one player for anything Odyssey plays (Odyssey Design System · components/MediaPlayer,
-    1796498057-2290): podcast episodes first, then voice notes, file attachments and music. A VIEW: it owns no
+    1796513166-2943): podcast episodes first, then voice notes, file attachments and music. A VIEW: it owns no
     <audio>, timer or request. The page's playback session owns the media element and hands this the state to draw, so
     the player can unmount while playback continues. It never moves focus: ToggleId,
     RetryId, ActionsId, AlertId, PrimaryAction.Id and Status.Id are the page's focus targets.
@@ -20,6 +20,7 @@
         (podcast-player.js bindSeek, re-exported by media-player.js); a drag commits on release. Its value text is
         spoken, names the chapter, and refreshes on a seek, a pause, focus-in and a newly known length — never per tick.
       • role="group" "Player, ‹title›"; the toggle's NAME carries the state. Visible times are aria-hidden.
+      • SubtitleDetails follow the subtitle on its line ("‹podcast› · S1E23 · 1 Dec 2026"), in the app's language.
       • lang goes on the title, subtitle and chapter titles only, not on the group: the player's own labels are the
         app's English (3.1.2).
       • Artwork is an OdsMediaArtwork the page resolved to an image the app serves (never a publisher URL); Contain
@@ -47,7 +48,29 @@
                 <div class="odc-mplayer-title" lang="@Lang"><bdi>@Name</bdi></div>
                 @if (!string.IsNullOrWhiteSpace(Subtitle))
                 {
-                    <div class="odc-mplayer-sub" lang="@Lang">@Subtitle</div>
+                    <div class="odc-mplayer-sub">
+                        <bdi lang="@Lang">@Subtitle</bdi>
+                        @foreach (var detail in SubtitleDetails ?? [])
+                        {
+                            if (detail is null)
+                            {
+                                continue;
+                            }
+                            <span aria-hidden="true"> · </span>
+                            @if (detail.DateTime is not null)
+                            {
+                                <time datetime="@detail.DateTime">@detail.Text</time>
+                            }
+                            else if (detail.Spoken is not null)
+                            {
+                                <span><span aria-hidden="true">@detail.Text</span><span class="odc-sr-only">@detail.Spoken</span></span>
+                            }
+                            else
+                            {
+                                <span>@detail.Text</span>
+                            }
+                        }
+                    </div>
                 }
                 @if (Status is not null)
                 {

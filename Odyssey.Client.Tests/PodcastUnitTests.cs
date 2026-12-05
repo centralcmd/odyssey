@@ -72,7 +72,18 @@ public class PodcastUnitTests
         Assert.Equal(new PodcastSpoken("S2 · E14", "Season 2, episode 14"), PodcastFormat.SeasonEpisode(2, 14));
         Assert.Equal(new PodcastSpoken("E62", "Episode 62"), PodcastFormat.SeasonEpisode(null, 62));
         Assert.Null(PodcastFormat.SeasonEpisode(null, null));
+        Assert.Equal(new PodcastSpoken("S1E23", "Season 1, episode 23"), PodcastFormat.SeasonEpisodeShort(1, 23));
+        Assert.Equal(new PodcastSpoken("E62", "Episode 62"), PodcastFormat.SeasonEpisodeShort(null, 62));
+        Assert.Equal(new PodcastSpoken("S2", "Season 2"), PodcastFormat.SeasonEpisodeShort(2, null));
+        Assert.Null(PodcastFormat.SeasonEpisodeShort(null, null));
     }
+
+    [Theory] // the reader's zone decides the day; three-letter months, never "Sept"
+    [InlineData("2026-12-01T05:00:00", "UTC", "1 Dec 2026")]
+    [InlineData("2026-09-14T09:00:00", "UTC", "14 Sep 2026")]
+    [InlineData("2026-11-30T23:30:00", "Europe/Oslo", "1 Dec 2026")]
+    public void Format_date_is_day_short_month_year_in_the_readers_zone(string utc, string zone, string expected) =>
+        Assert.Equal(expected, PodcastFormat.Date(DateTime.Parse(utc, System.Globalization.CultureInfo.InvariantCulture), TimeZoneInfo.FindSystemTimeZoneById(zone)));
 
     [Theory]
     [InlineData("audio/mpeg", "MP3")]

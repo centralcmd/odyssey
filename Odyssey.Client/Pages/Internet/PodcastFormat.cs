@@ -78,6 +78,23 @@ public static class PodcastFormat
         return new PodcastSpoken(visible, spoken);
     }
 
+    /// <summary>The player card's short form: "S1E23", "E62", "S2", spoken as <see cref="SeasonEpisode"/>; null when neither is set.</summary>
+    public static PodcastSpoken? SeasonEpisodeShort(int? season, int? episode)
+    {
+        if (SeasonEpisode(season, episode) is not { } se)
+        {
+            return null;
+        }
+
+        var visible = (season is { } s ? $"S{s.ToString(CultureInfo.InvariantCulture)}" : string.Empty)
+            + (episode is { } e ? $"E{e.ToString(CultureInfo.InvariantCulture)}" : string.Empty);
+        return se with { Visible = visible };
+    }
+
+    /// <summary>A published date in the reader's zone: "1 Dec 2026" (three-letter months, never "Sept").</summary>
+    public static string Date(DateTime utc, TimeZoneInfo zone) =>
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone).ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+
     /// <summary>The stored type as a word: MP3, AAC, M4A, Ogg, FLAC; anything else "Audio".</summary>
     public static string Type(string? contentType) => contentType?.Split(';')[0].Trim().ToLowerInvariant() switch
     {
