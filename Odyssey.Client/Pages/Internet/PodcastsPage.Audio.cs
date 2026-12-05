@@ -231,6 +231,14 @@ public partial class PodcastsPage
 
         var episode = removal.Episode;
         await StopIfPlayingAsync(episode.Id);
+
+        // Stopping unmounts the player and its ⋯, so a failed DELETE (the dialog stays open on its message) must not
+        // close back onto it: Remove from server is a button in the row again once the player is gone.
+        if (_removeReturnFocusId == PodcastAudioActions.PlayerActionsId(episode.Id))
+        {
+            _removeReturnFocusId = PodcastAudioActions.ActionId(PodcastAudioAction.Remove, episode.Id);
+        }
+
         var result = await Podcasts.RemoveAudioAsync(episode.Id);
         if (!result.IsSuccess)
         {

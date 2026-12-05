@@ -991,6 +991,30 @@ public class PodcastsPageTests
         Assert.Empty(cut.FindAll(".odc-mplayer"));
     }
 
+    [Fact] // the player (and its ⋯) is gone once the DELETE starts, so a refusal must not close focus back onto it
+    public async Task Playback_a_failed_remove_from_the_players_menu_returns_focus_to_the_remove_button()
+    {
+        var feed = Podcast("Tidewater Talks");
+        var stored = Episode(feed, "Logbooks", PodcastAudioState.Stored);
+        await using var page = new Harness([feed], [stored]);
+        PlayerModule(page);
+        page.Context.Podcasts.Setup(p => p.RemoveAudioAsync(stored.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Fail(HttpStatusCode.InternalServerError));
+
+        var cut = page.Render();
+        Expand(cut, stored);
+        Play(cut, stored);
+        PlayerAction(cut, stored, "Remove from server");
+        cut.WaitForAssertion(() => Assert.Contains("Remove audio from the server?", cut.Markup, StringComparison.Ordinal));
+        Assert.Equal(PodcastAudioActions.PlayerActionsId(stored.Id), cut.FindComponent<OdsConfirmDialog>().Instance.ReturnFocusToId);
+        cut.FindAll(".mud-dialog button").Single(b => b.TextContent.Trim().EndsWith("Remove", StringComparison.Ordinal)).Click();
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".odc-mplayer")));
+        cut.WaitForAssertion(() => Assert.Equal(PodcastAudioActions.ActionId(PodcastAudioAction.Remove, stored.Id),
+            cut.FindComponent<OdsConfirmDialog>().Instance.ReturnFocusToId));
+        Assert.NotNull(cut.Find($"#{PodcastAudioActions.ActionId(PodcastAudioAction.Remove, stored.Id)}"));
+    }
+
     [Fact]
     public async Task Playback_an_episode_that_leaves_the_list_stops_and_says_so()
     {
