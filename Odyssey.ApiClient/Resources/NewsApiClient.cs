@@ -75,6 +75,29 @@ public interface INewsApiClient
     /// <summary>Imports an OPML file in one step (<c>POST /api/news-feeds/opml</c>, issue #508 §5.2) and returns its report.</summary>
     Task<ApiResult<NewsOpmlImportResult>> ImportOpmlAsync(ApiUpload file, CancellationToken ct = default);
 
+    // Feed custom image (issue #647 §5)
+
+    /// <summary>
+    /// Sets or replaces a feed's uploaded image (<c>POST /api/news-feeds/{id}/custom-image</c>) and returns the updated
+    /// feed, whose <see cref="ExistingNewsFeed.CustomImageVersion"/> re-keys <see cref="FeedCustomImageUrl"/>. Takes the
+    /// image <b>bytes</b>; there is deliberately no file-id overload. Never toasts: a <c>400</c>/<c>413</c> naming the limit
+    /// belongs inline in the crop dialog.
+    /// </summary>
+    Task<ApiResult<ExistingNewsFeed>> UploadFeedCustomImageAsync(Guid feedId, ApiUpload image, CancellationToken ct = default);
+
+    /// <summary>Removes a feed's uploaded image; <c>204</c> on success, <c>404</c> when it has none.</summary>
+    Task<ApiResult> DeleteFeedCustomImageAsync(Guid feedId, CancellationToken ct = default);
+
+    /// <summary>The uploaded image's bytes, for a non-browser consumer; a page draws <see cref="FeedCustomImageUrl"/> instead.</summary>
+    Task<ApiResult<ApiFile>> GetFeedCustomImageAsync(Guid feedId, CancellationToken ct = default);
+
+    /// <summary>
+    /// The absolute URL of a feed's uploaded image, for an <c>&lt;img src&gt;</c> only. <paramref name="customImageVersion"/>
+    /// (<see cref="ExistingNewsFeed.CustomImageVersion"/>, or an article's or episode's <c>FeedCustomImageVersion</c>) is
+    /// appended as <c>?v=</c>: the server ignores it, and it is what makes a replace a new URL. Never hand-built at a call site.
+    /// </summary>
+    string FeedCustomImageUrl(Guid feedId, Guid customImageVersion);
+
     // Articles
 
     /// <summary>
@@ -227,6 +250,18 @@ public sealed class NewsApiClient(IOdysseyApi api) : INewsApiClient
 
     public Task<ApiResult<NewsArticleRevisionDetail>> GetRevisionAsync(Guid id, int revisionNumber, CancellationToken ct = default) =>
         api.GetAsync<NewsArticleRevisionDetail>($"{Articles}/{id}/revisions/{revisionNumber}", ct);
+
+    public Task<ApiResult<ExistingNewsFeed>> UploadFeedCustomImageAsync(Guid feedId, ApiUpload image, CancellationToken ct = default) =>
+        api.UploadAsync<ExistingNewsFeed>($"{Feeds}/{feedId}/custom-image", image, ct: ct);
+
+    public Task<ApiResult> DeleteFeedCustomImageAsync(Guid feedId, CancellationToken ct = default) =>
+        api.SendAsync(HttpMethod.Delete, $"{Feeds}/{feedId}/custom-image", body: null, ct);
+
+    public Task<ApiResult<ApiFile>> GetFeedCustomImageAsync(Guid feedId, CancellationToken ct = default) =>
+        api.GetFileAsync($"{Feeds}/{feedId}/custom-image", "feed-image", ct: ct);
+
+    public string FeedCustomImageUrl(Guid feedId, Guid customImageVersion) =>
+        new Uri(api.BaseAddress!, $"{Feeds}/{feedId}/custom-image?v={customImageVersion}").ToString();
 
     public string ImageUrl(Guid articleId, Guid imageId) =>
         new Uri(api.BaseAddress!, $"{Articles}/{articleId}/images/{imageId}/content").ToString();

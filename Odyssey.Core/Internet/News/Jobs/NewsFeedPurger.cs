@@ -255,6 +255,17 @@ public sealed class NewsFeedPurger(
             }
 
             context.PodcastArtworkFiles.RemoveRange(files);
+
+            // The feed's uploaded image (issue #647 §7.10): through the one release rule, which leaves an object of any
+            // other feature untouched. The row goes either way; the cascade would remove it too.
+            var customImage = await context.NewsFeedCustomImages.FirstOrDefaultAsync(i => i.NewsFeedId == feedId, cancellationToken);
+            if (customImage is not null)
+            {
+                await CustomImages.NewsFeedCustomImageRelease.StageAsync(
+                    store, context, customImage.StoredObjectId, feedId, logger, "purge", cancellationToken);
+                context.NewsFeedCustomImages.Remove(customImage);
+            }
+
             context.PodcastFeedDetails.RemoveRange(await context.PodcastFeedDetails.Where(d => d.NewsFeedId == feedId).ToListAsync(cancellationToken));
             context.PodcastArtwork.RemoveRange(artwork);
             context.NewsFeedTags.RemoveRange(await context.NewsFeedTags.Where(t => t.NewsFeedId == feedId).ToListAsync(cancellationToken));

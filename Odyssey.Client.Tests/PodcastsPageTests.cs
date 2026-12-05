@@ -155,6 +155,30 @@ public class PodcastsPageTests
 
     // ── Header and overview ────────────────────────────────────────────────────────────────────────
 
+    [Fact] // issue #648 AC 6: the mark follows the server's ArtworkSource, through NewsFeedMarks
+    public async Task An_episodes_mark_follows_its_artwork_source()
+    {
+        var version = Guid.NewGuid();
+        var show = Podcast("Tidewater Talks", f => f.CustomImageVersion = version);
+        var own = Episode(show, "Own art", edit: e => { e.ArtworkId = Guid.NewGuid(); e.ArtworkSource = EpisodeArtworkSource.Episode; e.FeedCustomImageVersion = version; });
+        var custom = Episode(show, "Feed image", edit: e => { e.ArtworkId = Guid.NewGuid(); e.ArtworkSource = EpisodeArtworkSource.FeedCustomImage; e.FeedCustomImageVersion = version; });
+        var none = Episode(show, "Nothing", edit: e => e.ArtworkSource = EpisodeArtworkSource.None);
+        await using var page = new Harness([show], [own, custom, none]);
+        page.Context.News.Setup(n => n.FeedCustomImageUrl(It.IsAny<Guid>(), It.IsAny<Guid>()))
+            .Returns((Guid id, Guid v) => $"http://localhost/api/news-feeds/{id}/custom-image?v={v}");
+
+        var cut = page.Render();
+
+        var ownMark = cut.Find($"#pod-{own.Id} .odc-record-mark.img");
+        Assert.DoesNotContain("ground", ownMark.ClassList);
+        Assert.Equal($"http://localhost/api/podcast-artwork/{own.ArtworkId}/content?size=Small", ownMark.QuerySelector("img")!.GetAttribute("src"));
+        var customMark = cut.Find($"#pod-{custom.Id} .odc-record-mark.img");
+        Assert.Contains("ground", customMark.ClassList);
+        Assert.Equal($"http://localhost/api/news-feeds/{show.Id}/custom-image?v={version}", customMark.QuerySelector("img")!.GetAttribute("src"));
+        Assert.Empty(cut.FindAll($"#pod-{none.Id} .odc-record-mark.img"));
+        Assert.Equal("podcasts", cut.Find($"#pod-{none.Id} .odc-record-mark .material-icons").TextContent.Trim());
+    }
+
     [Fact]
     public async Task The_header_sums_every_podcast_and_the_overview_counts_tags_and_saved_episodes()
     {

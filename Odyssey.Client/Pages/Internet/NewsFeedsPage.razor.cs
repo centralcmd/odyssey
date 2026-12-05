@@ -138,8 +138,9 @@ public partial class NewsFeedsPage
             ? new FeedCount(f.Id, f.DisplayTitle, f.Podcast?.EpisodeCount ?? 0, "podcasts", ("episode", "episodes"))
             : new FeedCount(f.Id, f.DisplayTitle, f.ArticleCount, "rss_feed", ("article", "articles"))));
 
-    private string? ArtworkFor(ExistingNewsFeed feed) =>
-        feed.Podcast?.ArtworkId is { } art ? Podcasts.ArtworkUrl(art, PodcastArtworkSize.Small) : null;
+    /// <summary>The feed card's mark (issue #648 §5.2): the uploaded image, else a podcast's show artwork, else the glyph.</summary>
+    private OdsRecordImage? MarkFor(ExistingNewsFeed feed) =>
+        NewsFeedMarks.ForFeed(feed, News.FeedCustomImageUrl, art => Podcasts.ArtworkUrl(art, PodcastArtworkSize.Small));
 
     private int AttentionCount => _feeds.Count(f => OdsNewsFeedHealth.NeedsAttention(f.Health));
 
@@ -579,6 +580,8 @@ public partial class NewsFeedsPage
             {
                 items.Add(Item("edit", "Edit", name, () => OpenEdit(feed)));
             }
+
+            AddImageItems(items, feed, name);
 
             if (!archived && feed.IsActive && feed.Health != NewsFeedHealth.Quarantined)
             {

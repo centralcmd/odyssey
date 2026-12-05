@@ -29,6 +29,12 @@ public partial class NewsArticleCard
     /// <summary>The feed's language from the catalogue, the fallback when the article carries none (§6.8).</summary>
     [Parameter] public string? FeedLanguage { get; set; }
 
+    /// <summary>
+    /// The feed's uploaded image, contained (issue #648 §5.2, <see cref="NewsFeedMarks.ForArticle"/>); null keeps the
+    /// <c>article</c> glyph, which is also the fallback when the image fails to load.
+    /// </summary>
+    [Parameter] public OdsRecordImage? FeedMark { get; set; }
+
     /// <summary>Every news tag, by id, to name the article's own and inherited tags.</summary>
     [Parameter] public IReadOnlyDictionary<Guid, ExistingNewsTag> TagsById { get; set; } = new Dictionary<Guid, ExistingNewsTag>();
 

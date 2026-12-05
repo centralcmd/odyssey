@@ -185,7 +185,8 @@ public sealed class PodcastEpisodeService(
     private sealed record Row(
         PodcastEpisode Episode, PodcastEpisodeAudio? Audio, string Title, string Excerpt, DateTime? PublishedAtUtc,
         Guid FeedId, string? CustomTitle, string? FetchedTitle, string? SiteUrl, bool FeedArchived,
-        bool AutoDeleteEnabled, int AutoDeleteAfterDays, DateTime? AutoDeleteChangedAtUtc, Guid? ArtworkId, bool HasChapters, List<Guid> TagIds);
+        bool AutoDeleteEnabled, int AutoDeleteAfterDays, DateTime? AutoDeleteChangedAtUtc, Guid? ArtworkId, bool HasChapters, List<Guid> TagIds,
+        EpisodeArtworkSource ArtworkSource = EpisodeArtworkSource.None, Guid? FeedCustomImageVersion = null);
 
     private async Task<List<Row>> RowsAsync(IReadOnlyList<Guid> ids, CancellationToken cancellationToken)
     {
@@ -232,6 +233,8 @@ public sealed class PodcastEpisodeService(
         var tags = (await context.NewsArticleTags.AsNoTracking().News().Where(l => ids.Contains(l.NewsArticleId))
                 .Select(l => new { l.NewsArticleId, l.NewsTagId }).ToListAsync(cancellationToken))
             .ToLookup(l => l.NewsArticleId, l => l.NewsTagId);
+        var customImages = await NewsFeedService.CustomImageVersionsAsync(
+            context, [.. rows.Select(r => r.NewsFeedId).Distinct()], cancellationToken);
 
         var byId = rows.ToDictionary(r => r.Episode.NewsArticleId);
         var result = new List<Row>(ids.Count);
@@ -242,17 +245,29 @@ public sealed class PodcastEpisodeService(
                 continue;
             }
 
-            Guid? artwork = r.Episode.ArtworkId is { } own && storedArtwork.Contains(own) ? own
-                : r.ShowArtworkId is { } show && storedArtwork.Contains(show) ? show : null;
+            var ownArtwork = r.Episode.ArtworkId is { } own && storedArtwork.Contains(own) ? own : (Guid?)null;
+            var showArtwork = r.ShowArtworkId is { } show && storedArtwork.Contains(show) ? show : (Guid?)null;
+            Guid? customImage = customImages.TryGetValue(r.NewsFeedId, out var version) ? version : null;
             result.Add(new Row(
                 r.Episode, r.Audio, r.Title, r.Excerpt, r.PublishedAtUtc, r.NewsFeedId, r.CustomTitle, r.FetchedTitle, r.SiteUrl, r.Archived,
-                r.AutoDeleteEnabled, r.AutoDeleteAfterDays, r.AutoDeleteChangedAtUtc, artwork, withChapters.Contains(id), [.. tags[id].Order()]));
+                r.AutoDeleteEnabled, r.AutoDeleteAfterDays, r.AutoDeleteChangedAtUtc, ownArtwork ?? showArtwork, withChapters.Contains(id), [.. tags[id].Order()],
+                ArtworkSourceOf(ownArtwork, customImage, showArtwork), customImage));
         }
 
         return result;
     }
 
     private PodcastEpisodeSummary Summary(Row row) => Fill(new PodcastEpisodeSummary(), row);
+
+    /// <summary>
+    /// The one image slot's source (issue #647 §1, §5.5): the episode's own stored artwork, then the feed's uploaded image,
+    /// then the show's stored artwork, then none. <c>artworkId</c> is unchanged by it (own, else show).
+    /// </summary>
+    internal static EpisodeArtworkSource ArtworkSourceOf(Guid? ownArtwork, Guid? feedCustomImageVersion, Guid? showArtwork) =>
+        ownArtwork is not null ? EpisodeArtworkSource.Episode
+        : feedCustomImageVersion is not null ? EpisodeArtworkSource.FeedCustomImage
+        : showArtwork is not null ? EpisodeArtworkSource.Show
+        : EpisodeArtworkSource.None;
 
     private T Fill<T>(T summary, Row row) where T : PodcastEpisodeSummary
     {
@@ -270,6 +285,8 @@ public sealed class PodcastEpisodeService(
         summary.EpisodeType = e.EpisodeType;
         summary.Explicit = e.Explicit;
         summary.ArtworkId = row.ArtworkId;
+        summary.ArtworkSource = row.ArtworkSource;
+        summary.FeedCustomImageVersion = row.FeedCustomImageVersion;
         summary.HasChapters = row.HasChapters;
         summary.EnclosureDeclaredLength = e.EnclosureDeclaredLength;
         summary.TagIds = row.TagIds;

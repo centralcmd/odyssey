@@ -105,6 +105,16 @@ public record PodcastEpisodeSummary
     /// <summary>The episode's artwork when stored, else the show's when stored, else <c>null</c>.</summary>
     public Guid? ArtworkId { get; set; }
 
+    /// <summary>
+    /// Which image the episode shows (issue #647 §5.5): its own artwork, the feed's uploaded image, the show's artwork, or
+    /// none. Server-set; never bound from a request.
+    /// </summary>
+    [EnumDataType(typeof(EpisodeArtworkSource))]
+    public EpisodeArtworkSource ArtworkSource { get; set; }
+
+    /// <summary>The feed's uploaded image version (<see cref="ExistingNewsFeed.CustomImageVersion"/>), whenever it has one.</summary>
+    public Guid? FeedCustomImageVersion { get; set; }
+
     public bool HasChapters { get; set; }
 
     public long? EnclosureDeclaredLength { get; set; }

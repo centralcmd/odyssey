@@ -589,6 +589,8 @@ builder.Services.AddNewsReader();
 builder.Services.AddScoped<Odyssey.Core.Internet.News.Reading.INewsArticleSearch, Odyssey.Core.Internet.News.Reading.NewsArticleSearch>();
 builder.Services.AddSingleton<Odyssey.Core.Internet.News.Reading.NewsListCursor>();
 builder.Services.AddScoped<Odyssey.Core.Internet.News.Reading.NewsFeedService>();
+// A feed's uploaded image (issue #647): upload, remove and the inline read.
+builder.Services.AddScoped<Odyssey.Core.Internet.News.CustomImages.NewsFeedCustomImageService>();
 builder.Services.AddScoped<Odyssey.Core.Internet.News.Reading.NewsArticleService>();
 // Full-article extraction requests (issue #605 §5.4); the worker owns the queue and the runner (AddNewsFeedFetching).
 builder.Services.AddScoped<Odyssey.Core.Internet.News.Extraction.NewsArticleExtractionService>();

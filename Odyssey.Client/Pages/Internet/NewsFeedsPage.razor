@@ -112,7 +112,7 @@
             <OdsInfiniteList TItem="ExistingNewsFeed" Items="Filtered" BatchSize="_batch" Noun="feeds"
                              ItemKey="@(f => (object)f.Id)" RevealKey="_revealId">
                 <RenderItem Context="feed">
-                    <NewsFeedCard @key="feed.Id" Feed="feed" TagsById="_tagsById" Menu="MenuFor(feed)" ArtworkUrl="@ArtworkFor(feed)"
+                    <NewsFeedCard @key="feed.Id" Feed="feed" TagsById="_tagsById" Menu="MenuFor(feed)" Mark="@MarkFor(feed)"
                                   Open="@(_openId == feed.Id)" OnToggle="open => OnToggle(feed, open)"
                                   Highlight="@(_revealId == feed.Id)"
                                   Busy="@_busyIds.Contains(feed.Id)"
@@ -168,6 +168,42 @@
                     <span class="nw-muted" id="nf-del-reason">Tick the box above to delete.</span>
                 }
             </span>
+        </Footer>
+    </OdsModal>
+}
+
+@if (_imageFeed is { } imageFeed)
+{
+    <NewsFeedImageDialog @key="_imageKey" Open="_imageOpen" OpenChanged="OnImageOpenChangedAsync"
+                         Feed="imageFeed" OnAnnounce="Say" OnFailed="OnImageFailed"
+                         ReturnFocusToId="@NewsFeedCard.MenuTriggerId(imageFeed.Id)" />
+}
+
+@if (_removingImage is { } removing)
+{
+    @* Follows the feed DELETE dialog on this page, not the contact remove confirm (issue #648 §3.2, §3.5): an
+       alertdialog opening on Cancel, described by its body. Focus returns to the card's ⋯ on every close. *@
+    <OdsModal @key="_removeImageKey" Open="_removeImageOpen" OpenChanged="OnRemoveImageOpenChangedAsync"
+              Icon="hide_image" IconTone="OdsModalTone.Warning" Role="OdsModalRole.AlertDialog"
+              InitialFocus="OdsModalInitialFocus.Cancel" RequiredLegend="false" DescribedById="nfi-rm-desc"
+              ReturnFocusToId="@NewsFeedCard.MenuTriggerId(removing.Id)">
+        <Title>Remove image?</Title>
+        <ChildContent>
+            @if (_removeImageError is { } removeError)
+            {
+                <OdsAlert Severity="Severity.Error" Live="OdsAlertLive.Alert">@removeError</OdsAlert>
+            }
+            <p class="nw-dialog-line" id="nfi-rm-desc">
+                The image is removed — <strong lang="@removing.Language"><bdi>@removing.DisplayTitle</bdi></strong>@(FallsBackToArtwork(removing)
+                    ? " goes back to its podcast artwork. The feed itself is unchanged."
+                    : " falls back to the feed icon everywhere. The feed itself is unchanged.")
+            </p>
+        </ChildContent>
+        <Footer>
+            <OdsButton Variant="OdsButtonVariant.Text" OnClick="CloseRemoveImageAsync" data-dialog-cancel="true">Cancel</OdsButton>
+            @* Loading with AriaDisabled, not disabled: a refused remove leaves focus on the button (§3 state 13). *@
+            <OdsButton id="nfi-rm-confirm" Variant="OdsButtonVariant.Danger" Icon="delete_outline" Loading="_removeImageBusy"
+                       AriaDisabled="_removeImageBusy" OnClick="RemoveImageAsync">Remove image</OdsButton>
         </Footer>
     </OdsModal>
 }

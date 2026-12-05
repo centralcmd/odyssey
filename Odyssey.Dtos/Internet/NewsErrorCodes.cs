@@ -122,4 +122,15 @@ public static class NewsErrorCodes
 
     /// <summary><c>429</c>: the household's AI extractions for today are used up.</summary>
     public const string AiExtractionDailyCap = "news-ai-extraction-daily-cap";
+
+    // ── Feed custom image (issue #647 §9) ─────────────────────────────────────────────────────────────────────
+
+    /// <summary><c>400</c>: not exactly one <c>file</c> part, or the bytes are not an accepted still image.</summary>
+    public const string CustomImageInvalid = "news-feed-custom-image-invalid";
+
+    /// <summary><c>413</c>: over <c>min(global upload cap, <see cref="NewsFeedCustomImageLimits.MaxImageBytes"/>)</c>.</summary>
+    public const string CustomImageTooLarge = "news-feed-custom-image-too-large";
+
+    /// <summary><c>409</c>: a concurrent replace or a concurrent first upload won.</summary>
+    public const string CustomImageChanged = "news-feed-custom-image-changed";
 }
