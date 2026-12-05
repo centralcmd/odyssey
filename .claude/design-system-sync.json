@@ -1095,10 +1095,6 @@
   "project/ui_kits/web/weather-data.js": "8faf04bf71526da86fb7b2250464beda74762269fb64724f3c86b4dae5cb1458",
   "project/ui_kits/web/weather.css": "5509254b87fa124ef10c560feb15cf6ce44840e09a324aabf52139234f3ce7fe"
  },
- "pending": [
-  "project/docs/components-books.md",
-  "project/ui_kits/web/Books.jsx",
-  "project/ui_kits/web/books-data.js"
- ],
- "pendingReason": "Sync of 1795995992-b52c on 2026-11-30 implemented the client side of every earlier pending file. Left for later because each needs a server change: the Books author filter offering only credited contacts (BookSummary carries no contributor ids), separate ISBN-10/ISBN-13/length errors (IsbnRules.TryNormalize returns only a bool), and the tag delete-blocked dialog with a book count (the 409 carries no count). Design-side corrections owed to the artifact (retired photo/file moves, three newer jobs, NewsFeeds vs NewsFeedFetch, filter-trigger icons, stale shell and github.md notes) are listed in the sync PR."
+ "pending": [],
+ "pendingReason": "Sync of 1795995992-b52c: the three Books items left over on 2026-11-30 are implemented on 2026-12-05 (credited-contact Author filter via GET /api/books/credited-contacts, separate ISBN length / prefix / check-digit errors via IsbnRules.Check, and the book-tag delete-blocked dialog with the 409's bookCount). Nothing pending."
 }

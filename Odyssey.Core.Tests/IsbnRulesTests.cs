@@ -41,6 +41,34 @@ public class IsbnRulesTests
     public void Invalid_inputs_are_refused(string input) => Assert.False(IsbnRules.TryNormalize(input, out _));
 
     [Theory]
+    [InlineData("12345", IsbnProblem.Length)]
+    [InlineData("97803064061", IsbnProblem.Length)]
+    [InlineData("978030640615a", IsbnProblem.Length)]
+    [InlineData("X306406152", IsbnProblem.Length)]
+    [InlineData("030640615X", IsbnProblem.Isbn10CheckDigit)]
+    [InlineData("9780306406158", IsbnProblem.Isbn13CheckDigit)]
+    [InlineData("1234567890128", IsbnProblem.Isbn13Prefix)]
+    [InlineData("978-0-306-40615-7", IsbnProblem.None)]
+    [InlineData("", IsbnProblem.None)]
+    public void Check_names_what_is_wrong(string input, IsbnProblem expected)
+    {
+        Assert.Equal(expected, IsbnRules.Check(input, out var normalized));
+        Assert.Equal(expected == IsbnProblem.None, IsbnRules.Message(expected) is null);
+        if (expected != IsbnProblem.None)
+        {
+            Assert.Null(normalized);
+        }
+    }
+
+    [Fact]
+    public void Every_problem_has_its_own_message()
+    {
+        var messages = Enum.GetValues<IsbnProblem>().Where(p => p != IsbnProblem.None).Select(IsbnRules.Message).ToList();
+        Assert.All(messages, m => Assert.False(string.IsNullOrWhiteSpace(m)));
+        Assert.Equal(messages.Count, messages.Distinct().Count());
+    }
+
+    [Theory]
     [InlineData("0306406152", "9780306406157")]
     [InlineData("9780306406157", "0306406152")]
     [InlineData("9791090636071", null)]

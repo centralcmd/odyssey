@@ -214,8 +214,50 @@ public class BooksClientTests
     {
         Assert.Equal(("9780441172719", null), BookVisuals.Isbn("978-0-441-17271-9"));
         Assert.Equal(("080442957X", null), BookVisuals.Isbn("0-8044-2957-x"));
-        Assert.NotNull(BookVisuals.Isbn("978-0-441-17271-8").Error);
+        Assert.Equal((null, "That ISBN-13’s check digit doesn’t match. Check for a typo."), BookVisuals.Isbn("978-0-441-17271-8"));
+        Assert.Equal((null, "That ISBN-10’s check digit doesn’t match. Check for a typo."), BookVisuals.Isbn("0-8044-2957-1"));
+        Assert.Equal((null, "An ISBN has 10 or 13 digits (ISBN-10 may end in X)."), BookVisuals.Isbn("978-0-441"));
+        Assert.Equal((null, "An ISBN-13 starts with 978 or 979."), BookVisuals.Isbn("123-4-567-89012-8"));
         Assert.Equal((null, null), BookVisuals.Isbn("  "));
+    }
+
+    // ── The Author filter ─────────────────────────────────────────────────────────────────────
+
+    private static ExistingContact Contact(string name) => new()
+    {
+        ContactId = Guid.NewGuid(),
+        ExternalUid = $"urn:uuid:{Guid.NewGuid()}",
+        NormalizedName = name.ToUpperInvariant(),
+        ResolvedDisplayName = name,
+        Type = ContactType.Person,
+    };
+
+    [Fact]
+    public void The_author_filter_offers_only_credited_contacts_by_name()
+    {
+        var (le_guin, herbert, stranger) = (Contact("Ursula Le Guin"), Contact("Frank Herbert"), Contact("Stranger"));
+
+        var options = BooksPage.AuthorOptions([le_guin, stranger, herbert], [le_guin.ContactId, herbert.ContactId], selected: null);
+
+        Assert.Equal([herbert.ContactId.ToString(), le_guin.ContactId.ToString()], options.Select(o => o.Value));
+    }
+
+    [Fact]
+    public void A_restored_selection_stays_offered_even_when_no_longer_credited()
+    {
+        var (credited, former) = (Contact("Credited"), Contact("Former"));
+
+        var options = BooksPage.AuthorOptions([credited, former], [credited.ContactId], selected: former.ContactId.ToString());
+
+        Assert.Equal(2, options.Count);
+    }
+
+    [Fact]
+    public void A_failed_credit_read_falls_back_to_every_contact()
+    {
+        var options = BooksPage.AuthorOptions([Contact("A"), Contact("B")], creditedIds: null, selected: null);
+
+        Assert.Equal(2, options.Count);
     }
 
     // ── The list row ──────────────────────────────────────────────────────────────────────────

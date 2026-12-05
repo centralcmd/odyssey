@@ -178,6 +178,11 @@ public partial class BooksPage
         _tagFilter = [.. _tagFilter.Where(id => _tagOptions.Any(o => o.Value == id))];
     }
 
+    /// <summary>
+    /// The Author filter offers only contacts credited on a book (main author or contributor), so every option matches
+    /// something. The server sends the ids; names come from the reader's own contact list. A failed id read falls back
+    /// to every contact rather than an empty filter, and a restored selection stays offered.
+    /// </summary>
     private async Task LoadAuthorsAsync()
     {
         if (!_canReadContacts)
@@ -185,10 +190,22 @@ public partial class BooksPage
             return;
         }
 
-        var contacts = await ReferenceData.ContactsAsync();
-        _authorOptions =
+        var contactsTask = ReferenceData.ContactsAsync();
+        var creditedTask = Books.CreditedContactIdsAsync();
+        await Task.WhenAll(contactsTask, creditedTask);
+        _authorOptions = AuthorOptions(await contactsTask, (await creditedTask) is { IsSuccess: true, Value: { } ids } ? ids : null, _authorFilter);
+    }
+
+    internal static IReadOnlyList<OdsOption> AuthorOptions(
+        IReadOnlyList<ExistingContact> contacts, IReadOnlyCollection<Guid>? creditedIds, string? selected)
+    {
+        var credited = creditedIds?.ToHashSet();
+        return
         [
-            .. contacts.OrderBy(c => c.ResolvedDisplayName, StringComparer.CurrentCultureIgnoreCase).Select(OdsContactOptions.From),
+            .. contacts
+                .Where(c => credited is null || credited.Contains(c.ContactId) || c.ContactId.ToString() == selected)
+                .OrderBy(c => c.ResolvedDisplayName, StringComparer.CurrentCultureIgnoreCase)
+                .Select(OdsContactOptions.From),
         ];
     }
 
@@ -359,6 +376,7 @@ public partial class BooksPage
             }
 
             await CheckFiltersAsync(book.BookId);
+            await LoadAuthorsAsync();
             StateHasChanged();
         }
     }
@@ -598,6 +616,7 @@ public partial class BooksPage
         }
 
         await CheckFiltersAsync(saved.BookId);
+        await LoadAuthorsAsync();
         if (index < 0)
         {
             _expandedId = saved.BookId;
@@ -648,6 +667,7 @@ public partial class BooksPage
             _expandedId = null;
         }
 
+        await LoadAuthorsAsync();
         Announce($"{b.Title} deleted.");
         return true;
     }

@@ -28,6 +28,15 @@ public sealed class BooksController(BookService service, IUserDisplayNameResolve
     public async Task<IActionResult> Get([FromQuery] BooksQueryParams query, CancellationToken cancellationToken = default) =>
         Ok(await service.ListAsync(query, Caller(string.Empty), cancellationToken));
 
+    [HttpGet("credited-contacts", Name = "GetBookCreditedContacts")]
+    [Authorize(Policy = PermissionClaims.BooksRead)]
+    [Authorize(Policy = PermissionClaims.ContactsRead)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(IReadOnlyList<Guid>))]
+    [ProducesResponseType(StatusCodes.Status403Forbidden, Type = typeof(ProblemDetails))]
+    [EndpointSummary("The ids of every contact credited on a book as main author or contributor, for the Author filter.")]
+    public async Task<IActionResult> GetCreditedContacts(CancellationToken cancellationToken = default) =>
+        Ok(await service.CreditedContactIdsAsync(cancellationToken));
+
     [HttpGet("{id}", Name = "GetBook")]
     [Authorize(Policy = PermissionClaims.BooksRead)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(ExistingBook))]

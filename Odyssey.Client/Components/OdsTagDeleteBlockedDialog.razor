@@ -1,0 +1,39 @@
+@*
+    OdsTagDeleteBlockedDialog — a tag delete refused because records still carry the tag (Odyssey Design System ·
+    TransactionTags.jsx · TagDeleteBlockedModal). One clause per blocker class, counts only: naming the records would
+    reach past what the tag's delete claim may read. Close is the only action and where focus starts; archiving is the
+    way out, and the foot says so. Names and clauses are rendered as auto-encoded text, never MarkupString.
+*@
+
+<OdsFormDialog Open="Open"
+               OpenChanged="OpenChanged"
+               Icon="block"
+               IconTone="OdsModalTone.Error"
+               Title="Unable to delete this tag"
+               RequiredLegend="false"
+               InitialFocus="OdsModalInitialFocus.Cancel"
+               CancelLabel="Close"
+               ShowSubmit="false">
+    <SubtitleContent>“<strong>@TagName</strong>” is still in use. Remove it where it is used, then delete it.</SubtitleContent>
+    <ChildContent>
+        <ul class="tag-block-list">
+            @foreach (var clause in Clauses)
+            {
+                <li><span class="material-icons" aria-hidden="true">link</span><span>@clause</span></li>
+            }
+        </ul>
+        <p class="tag-block-foot">Archiving it instead keeps every link intact and retires the tag from the pickers.</p>
+    </ChildContent>
+</OdsFormDialog>
+
+@code {
+    [Parameter] public bool Open { get; set; }
+
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+
+    /// <summary>The refused tag's name.</summary>
+    [Parameter, EditorRequired] public string TagName { get; set; } = string.Empty;
+
+    /// <summary>One sentence per blocker class, e.g. <i>3 books carry this tag. …</i></summary>
+    [Parameter, EditorRequired] public IReadOnlyList<string> Clauses { get; set; } = [];
+}

@@ -171,4 +171,10 @@
                                Invalid="@(_draftColorError is not null)" Error="@_draftColorError" />
         </OdsFieldShell>
     </OdsFormDialog>
+
+@if (_blockedTagName is not null)
+{
+    <OdsTagDeleteBlockedDialog @key="_blockedKey" Open="_blockedOpen" OpenChanged="OnBlockedOpenChanged"
+                               TagName="@_blockedTagName" Clauses="_blockedClauses" />
+}
 }

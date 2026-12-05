@@ -37,6 +37,18 @@ public sealed class BookService(
 {
     private readonly TimeProvider timeProvider = timeProvider ?? TimeProvider.System;
 
+    /// <summary>
+    /// The ids of every contact credited on a book — a main author or a contributor — for the list's Author filter, so
+    /// it offers only contacts that match something. Ids only: the caller resolves names from its own contact list,
+    /// which <c>contacts.read</c> already gates.
+    /// </summary>
+    public async Task<IReadOnlyList<Guid>> CreditedContactIdsAsync(CancellationToken cancellationToken = default)
+    {
+        var authors = await context.Books.AsNoTracking().Select(b => b.MainAuthorContactId).Distinct().ToListAsync(cancellationToken);
+        var contributors = await context.BookContributors.AsNoTracking().Select(c => c.ContactId).Distinct().ToListAsync(cancellationToken);
+        return [.. authors.Union(contributors)];
+    }
+
     public async Task<PagedResult<BookSummary>> ListAsync(
         BooksQueryParams query, BookCaller caller, CancellationToken cancellationToken = default)
     {
@@ -380,9 +392,9 @@ public sealed class BookService(
             throw new DomainUnprocessableException("There is no year 0; use 1 or -1 (1 BC).", "year");
         }
 
-        if (!IsbnRules.TryNormalize(request.Isbn, out var isbn))
+        if (IsbnRules.Message(IsbnRules.Check(request.Isbn, out var isbn)) is { } isbnError)
         {
-            throw new DomainUnprocessableException("This isn't a valid ISBN-10 or ISBN-13.", "isbn");
+            throw new DomainUnprocessableException(isbnError, "isbn");
         }
 
         return new BookFields(

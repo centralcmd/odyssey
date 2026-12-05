@@ -18,7 +18,14 @@ uploaded to the `Library` area, and `BookTags` are their own table. Rules that a
 - **`PUT` diffs children in place and checks `Version`** (`409 book-version-conflict`); never delete and re-insert a
   child, or the `(BookId, ContactId)`/`(BookId, PhotoId)` unique indexes fire on the ordinary path.
 - **A new link to an archived contact or tag is a `422`; a kept one stays.** Year is −9999…9999 except `0` (BC is
-  negative); an ISBN is stored normalised by `IsbnRules`, the one rule the client shares.
+  negative); an ISBN is stored normalised by `IsbnRules`, the one rule the client shares. `IsbnRules.Check` names
+  the problem (length, ISBN-13 prefix, ISBN-10 or ISBN-13 check digit) and `IsbnRules.Message` is the one sentence
+  both the `422` and the dialog's field error show.
+- **A book tag in use refuses delete with `409 book-tag-in-use` and `bookCount`** (`BookTagDeleteBlocked`), a count
+  only: `books.tags.delete` does not imply `books.read`. The client reads it into the shared tag admin's blocked
+  dialog (`OdsTagAdmin.DeleteBlockedClause`); any other refusal still toasts.
+- **`GET /api/books/credited-contacts`** (`books.read` + `contacts.read`) returns the ids of every main author and
+  contributor, ids only; the list's Author filter intersects it with the reader's own contacts.
 - **EPUB is accepted in every upload area** (stored `mimetype` first, `FileHeaderSignatures.HeaderLength` 64) and is
   download-only; parsing one server-side re-opens the upload review.
 

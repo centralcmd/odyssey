@@ -36,6 +36,9 @@ public interface IBooksApiClient
     /// <summary>Every page of <see cref="ListAsync"/> under one filter, for a scroll-loaded list that filters on the server.</summary>
     Task<ApiResult<List<BookSummary>>> ListAllAsync(BooksListFilter? filter = null, CancellationToken ct = default);
 
+    /// <summary>The ids of every contact credited on a book (main author or contributor); needs <c>contacts.read</c>.</summary>
+    Task<ApiResult<List<Guid>>> CreditedContactIdsAsync(CancellationToken ct = default);
+
     Task<ApiResult<ExistingBook>> GetAsync(Guid id, CancellationToken ct = default);
 
     Task<ApiResult<ExistingBook>> CreateAsync(NewBook book, CancellationToken ct = default);
@@ -71,6 +74,9 @@ public sealed class BooksApiClient(IOdysseyApi api) : IBooksApiClient
             .Add("sortBy", filter.SortBy)
             .Add("sortDir", filter.SortDir);
     }
+
+    public Task<ApiResult<List<Guid>>> CreditedContactIdsAsync(CancellationToken ct = default) =>
+        api.GetAsync<List<Guid>>($"{BasePath}/credited-contacts", ct);
 
     public Task<ApiResult<ExistingBook>> GetAsync(Guid id, CancellationToken ct = default) =>
         api.GetAsync<ExistingBook>($"{BasePath}/{id}", ct);
