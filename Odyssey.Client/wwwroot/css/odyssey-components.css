@@ -573,6 +573,8 @@
 
 /* ---------- File upload (dropzone + ready-file list) ---------- */
 .odc-upload { display: flex; flex-direction: column; gap: var(--space-4); }
+/* Containing block for MudFileUpload's drag overlay input, so it covers the dropzone only. */
+.odc-upload-input { position: relative; }
 .odc-upload-drop {
     display: flex; flex-direction: column; align-items: center; gap: var(--space-2);
     padding: var(--space-6) var(--space-5); text-align: center;

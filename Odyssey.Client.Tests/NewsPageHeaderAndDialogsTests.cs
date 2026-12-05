@@ -216,8 +216,13 @@ public class NewsPageHeaderAndDialogsTests
 
         cut.FindComponent<OdsTagMultiSelect>().Find("button.odc-tagms-trigger").Click();
         cut.WaitForElement(".odc-tagms-search input").Input("Climate");
-        cut.Find("button.odc-tagms-create").Click();
-        cut.FindAll(".ods-modal button").Single(b => b.TextContent.Contains("Save", StringComparison.Ordinal)).Click();
+        // The page's async loads and the background tag create re-render the dialog on their own, so a
+        // button found here and clicked later can be gone or carry a dead handler id. Wait for the create
+        // row, then find and click each button on the renderer's dispatcher, where no render can land
+        // between the two (the TableSaveOutcomeTests pattern).
+        cut.WaitForElement("button.odc-tagms-create");
+        await cut.InvokeAsync(() => cut.Find("button.odc-tagms-create").Click());
+        await cut.InvokeAsync(() => cut.FindAll(".ods-modal button").Single(b => b.TextContent.Contains("Save", StringComparison.Ordinal)).Click());
 
         cut.WaitForAssertion(() => Assert.Equal([tagId], sent));
         context.NewsTags.Verify(t => t.CreateAsync(It.Is<TagWrite>(w => w.Name == "Climate"), It.IsAny<CancellationToken>()), Times.Once);
