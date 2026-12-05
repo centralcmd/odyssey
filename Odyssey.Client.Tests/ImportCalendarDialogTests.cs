@@ -539,6 +539,7 @@ public class ImportCalendarDialogTests
     {
         await using var h = await UploadingAsync();
         h.Footer("Cancel upload").Click();
+        h.Cut.WaitForAssertion(() => Assert.True(h.ConfirmOpen));
         var restoresBefore = h.Js("odsRestoreFocusOwner").Count;
 
         h.Cut.FindAll(".cal-imp-stop-dialog button").Single(b => Harness.Label(b) == "Keep uploading").Click();
@@ -553,6 +554,7 @@ public class ImportCalendarDialogTests
     {
         await using var h = await UploadingAsync();
         h.Footer("Cancel upload").Click();
+        h.Cut.WaitForAssertion(() => Assert.True(h.ConfirmOpen));
 
         h.Cut.Find("#" + ImportCalendarDialog.StopUploadId).Click();
 
@@ -571,6 +573,7 @@ public class ImportCalendarDialogTests
     {
         await using var h = await UploadingAsync();
         h.Footer("Cancel upload").Click();
+        h.Cut.WaitForAssertion(() => Assert.True(h.ConfirmOpen));
         var restoresBefore = h.Js("odsRestoreFocusOwner").Count;
 
         await h.Cut.InvokeAsync(h.Transfer.CompleteUpload);
