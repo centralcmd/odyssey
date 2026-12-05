@@ -661,13 +661,17 @@ public class WeatherDayHoursTests : IDisposable
 
         // The cleared region shows for 50 ms only, so record every text the region renders rather than poll for
         // it: a poll that runs after the text is back never sees the clear (issue #634).
+        // Appended on the renderer's thread, read by the waiter on the test's: both under the lock.
         var spoken = new List<string>();
         announcer.OnMarkupUpdated += (_, _) =>
         {
             var text = announcer.Find("[role=status]").TextContent;
-            if (spoken.Count == 0 || spoken[^1] != text)
+            lock (spoken)
             {
-                spoken.Add(text);
+                if (spoken.Count == 0 || spoken[^1] != text)
+                {
+                    spoken.Add(text);
+                }
             }
         };
         await body.InvokeAsync(() => Cards(body)[1].Click());
@@ -676,8 +680,14 @@ public class WeatherDayHoursTests : IDisposable
         // empty, then the text once more.
         body.WaitForAssertion(() =>
         {
-            Assert.Equal(Message, spoken.LastOrDefault());
-            Assert.Contains("", spoken);
+            List<string> seen;
+            lock (spoken)
+            {
+                seen = [.. spoken];
+            }
+
+            Assert.Equal(Message, seen.LastOrDefault());
+            Assert.Contains("", seen);
         });
     }
 
