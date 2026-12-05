@@ -103,8 +103,10 @@ public sealed class TransactionTagsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status500InternalServerError, Type = typeof(ProblemDetails))]
     [EndpointSummary("Delete a transaction tag based on the transaction tag ID.")]
     [EndpointDescription(@"Delete a transaction tag based on the transaction tag ID. A tag that is planned for by a 
-                        budget item, configured as an account smart tag, or applied to a transaction is refused 
-                        with a 409 naming how many of each reference it.")]
+                        budget item, configured as an account, contract or property smart tag, or applied to a 
+                        transaction is refused with a 409 naming how many of each reference it: code 
+                        transaction-tag-in-use, with the counts budgetItemCount, accountCount, contractCount, 
+                        propertyCount and transactionCount.")]
     public async Task<IActionResult> Delete(
         [FromRoute(Name = "id")][Description(@"The ID for the transaction tag to delete.")] Guid id, CancellationToken cancellationToken = default)
     {

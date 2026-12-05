@@ -57,10 +57,11 @@ public partial class OdsTagAdmin<TRow>
     [Parameter] public Action? OnTagsChanged { get; set; }
 
     /// <summary>
-    /// Reads a delete's <c>409</c> problem into the blocked dialog's clause (<c>3 books carry this tag. …</c>), or
-    /// <c>null</c> when the problem is not the family's in-use refusal. Unset, a refused delete is a toast, as before.
+    /// Reads a delete's <c>409</c> problem into the blocked dialog's clauses, one per blocker class
+    /// (<c>3 books carry this tag. …</c>), or <c>null</c> (or none) when the problem is not the family's in-use
+    /// refusal. Unset, a refused delete is a toast, as before.
     /// </summary>
-    [Parameter] public Func<ApiProblem, string?>? DeleteBlockedClause { get; set; }
+    [Parameter] public Func<ApiProblem, IReadOnlyList<string>?>? DeleteBlockedClauses { get; set; }
 
     /// <summary>The Color field's help line — the same on all four tag pages (issue #394 [PO-1]).</summary>
     public const string ColorHelp = "Shown on this tag's chips and avatar.";
@@ -83,7 +84,7 @@ public partial class OdsTagAdmin<TRow>
     private bool _canUpdate;
     private bool _canDelete;
 
-    // The blocked-delete dialog (DeleteBlockedClause): the refused tag's name and the clauses it shows.
+    // The blocked-delete dialog (DeleteBlockedClauses): the refused tag's name and the clauses it shows.
     private string? _blockedTagName;
     private IReadOnlyList<string> _blockedClauses = [];
     private Guid _blockedKey;
@@ -563,20 +564,26 @@ public partial class OdsTagAdmin<TRow>
         StateHasChanged();
     }
 
-    /// <summary>The blocked dialog's clause for a delete result: only a <c>409</c> the family's reader recognises.</summary>
-    internal static string? BlockedClauseOf(ApiResult result, Func<ApiProblem, string?>? reader) =>
-        result.Status == HttpStatusCode.Conflict && result.Problem is { } problem && reader is not null ? reader(problem) : null;
+    /// <summary>
+    /// The blocked dialog's clauses for a delete result: only a <c>409</c> the family's reader recognises, with at least
+    /// one clause.
+    /// </summary>
+    internal static IReadOnlyList<string>? BlockedClausesOf(ApiResult result, Func<ApiProblem, IReadOnlyList<string>?>? reader) =>
+        result.Status == HttpStatusCode.Conflict && result.Problem is { } problem && reader is not null
+            && reader(problem) is { Count: > 0 } clauses
+            ? clauses
+            : null;
 
     /// <summary>A refused delete the family reads as "in use" opens the blocked dialog instead of a toast.</summary>
     private bool ShowDeleteBlocked(TRow tag, ApiResult result)
     {
-        if (BlockedClauseOf(result, DeleteBlockedClause) is not { } clause)
+        if (BlockedClausesOf(result, DeleteBlockedClauses) is not { } clauses)
         {
             return false;
         }
 
         _blockedTagName = Name(tag);
-        _blockedClauses = [clause];
+        _blockedClauses = clauses;
         _blockedKey = Guid.NewGuid();
         _blockedOpen = true;
         StateHasChanged();

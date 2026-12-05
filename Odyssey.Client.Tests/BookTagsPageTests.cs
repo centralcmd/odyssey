@@ -58,26 +58,26 @@ public class BookTagsPageTests
     }
 
     // OdsTagAdmin loads only in a browser (OperatingSystem.IsBrowser), so the delete flow is pinned in its parts: the
-    // decision (BlockedClauseOf), the page's reader, and the dialog it opens.
+    // decision (BlockedClausesOf), the page's reader, and the dialog it opens.
 
     [Fact]
     public void A_book_tag_in_use_conflict_becomes_the_count_clause()
     {
-        var clause = OdsTagAdmin<ExistingBookTag>.BlockedClauseOf(
-            ApiResult.Failure(HttpStatusCode.Conflict, InUse(3)), BookVisuals.TagDeleteBlockedClause);
+        var clauses = OdsTagAdmin<ExistingBookTag>.BlockedClausesOf(
+            ApiResult.Failure(HttpStatusCode.Conflict, InUse(3)), BookVisuals.TagDeleteBlockedClauses);
 
-        Assert.Equal("3 books carry this tag. Remove it from those books, or archive the tag.", clause);
+        Assert.Equal(["3 books carry this tag. Remove it from those books, or archive the tag."], clauses);
     }
 
     [Fact]
     public void Another_conflict_a_non_conflict_or_no_reader_is_no_clause_so_the_delete_toasts()
     {
-        Assert.Null(OdsTagAdmin<ExistingBookTag>.BlockedClauseOf(
-            ApiResult.Failure(HttpStatusCode.Conflict, InUse(3, code: "something-else")), BookVisuals.TagDeleteBlockedClause));
-        Assert.Null(OdsTagAdmin<ExistingBookTag>.BlockedClauseOf(
-            ApiResult.Failure(HttpStatusCode.UnprocessableEntity, InUse(3)), BookVisuals.TagDeleteBlockedClause));
-        Assert.Null(OdsTagAdmin<ExistingBookTag>.BlockedClauseOf(ApiResult.Failure(HttpStatusCode.Conflict, InUse(3)), reader: null));
-        Assert.Null(OdsTagAdmin<ExistingBookTag>.BlockedClauseOf(ApiResult.Success(HttpStatusCode.NoContent), BookVisuals.TagDeleteBlockedClause));
+        Assert.Null(OdsTagAdmin<ExistingBookTag>.BlockedClausesOf(
+            ApiResult.Failure(HttpStatusCode.Conflict, InUse(3, code: "something-else")), BookVisuals.TagDeleteBlockedClauses));
+        Assert.Null(OdsTagAdmin<ExistingBookTag>.BlockedClausesOf(
+            ApiResult.Failure(HttpStatusCode.UnprocessableEntity, InUse(3)), BookVisuals.TagDeleteBlockedClauses));
+        Assert.Null(OdsTagAdmin<ExistingBookTag>.BlockedClausesOf(ApiResult.Failure(HttpStatusCode.Conflict, InUse(3)), reader: null));
+        Assert.Null(OdsTagAdmin<ExistingBookTag>.BlockedClausesOf(ApiResult.Success(HttpStatusCode.NoContent), BookVisuals.TagDeleteBlockedClauses));
     }
 
     [Fact]
@@ -104,7 +104,7 @@ public class BookTagsPageTests
 
         var admin = ctx.Render<BookTagsPage>().FindComponent<OdsTagAdmin<ExistingBookTag>>().Instance;
 
-        Assert.Equal("1 book carries this tag. Remove it from that book, or archive the tag.", admin.DeleteBlockedClause!(InUse(1)));
+        Assert.Equal(["1 book carries this tag. Remove it from that book, or archive the tag."], admin.DeleteBlockedClauses!(InUse(1)));
     }
 
     [Fact]

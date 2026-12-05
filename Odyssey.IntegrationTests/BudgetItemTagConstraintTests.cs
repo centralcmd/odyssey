@@ -184,7 +184,7 @@ public class BudgetItemTagConstraintTests(MariaDbFixture fixture)
             });
             await context.SaveChangesAsync();
 
-            var conflict = await Assert.ThrowsAsync<DomainConflictException>(
+            var conflict = await Assert.ThrowsAsync<TransactionTagInUseException>(
                 () => new TransactionTagService(context).Delete(TagKept));
 
             Assert.Contains("1 budget item", conflict.Message);

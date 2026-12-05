@@ -127,6 +127,10 @@ public static class BookVisuals
             : $"{n.ToString(CultureInfo.CurrentCulture)} books carry this tag. Remove it from those books, or archive the tag.";
     }
 
+    /// <summary>The book family's reader for <c>OdsTagAdmin.DeleteBlockedClauses</c>: the one count clause, or <c>null</c>.</summary>
+    public static IReadOnlyList<string>? TagDeleteBlockedClauses(ApiProblem problem) =>
+        TagDeleteBlockedClause(problem) is { } clause ? [clause] : null;
+
     /// <summary>A contact reference's display name: <i>Name not available</i> without the claim, <i>Unavailable</i> when gone.</summary>
     public static string ContactName(BookContactReference? contact, bool canReadContacts) =>
         !canReadContacts ? "Name not available"
