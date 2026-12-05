@@ -43,8 +43,8 @@ public class NewsRelationalTests(MariaDbFixture fixture)
         var totals = await context.NewsStorageTotals.AsNoTracking().SingleAsync();
         Assert.Equal((NewsStorageTotal.SingletonId, 0L, 0L), (totals.Id, totals.ImageBytes, totals.TextAndSourceBytes));
         // Nine from AddNewsModule, two from AddNewsOpmlImportLimits (issue #508), one from AddNewsArticleExtraction and
-        // two from AddNewsAiExtraction (issue #605).
-        Assert.Equal(14L, await MigrationSeam.CountAsync(context, "SELECT COUNT(*) FROM `SystemSettings` WHERE `Key` LIKE 'News%'"));
+        // two from AddNewsAiExtraction (issue #605), one from AddNewsFeedMaxItemsPerFetch.
+        Assert.Equal(15L, await MigrationSeam.CountAsync(context, "SELECT COUNT(*) FROM `SystemSettings` WHERE `Key` LIKE 'News%'"));
     }
 
     /// <summary>§4.14: the job CHECKs admit 9 and the run subtype's counters, which may not go negative.</summary>

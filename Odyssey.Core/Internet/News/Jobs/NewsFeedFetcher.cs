@@ -175,7 +175,7 @@ public sealed class NewsFeedFetcher(
         }
 
         // The parse is synchronous CPU work on untrusted input: off the caller's thread, so a hang is observable.
-        var parse = await Task.Run(() => NewsFeedParser.Parse(http.Body, http.FinalUrl, http.Charset), cancellationToken);
+        var parse = await Task.Run(() => NewsFeedParser.Parse(http.Body, http.FinalUrl, http.Charset, settings.FeedMaxItemsPerFetch), cancellationToken);
         if (parse.Outcome != NewsFeedParseOutcome.Ok || parse.Feed is not { } feed)
         {
             return common with

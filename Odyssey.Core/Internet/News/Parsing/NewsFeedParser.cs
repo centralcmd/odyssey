@@ -20,14 +20,13 @@ namespace Odyssey.Core.Internet.News.Parsing;
 /// <c>DtdProcessing.Ignore</c>, no resolver and character caps, after <see cref="NewsEntityPrepass"/> has made every
 /// non-XML entity reference literal; no URL in the document (a DTD, an <c>rdf:resource</c>, an <c>xml:base</c>) is
 /// ever fetched. JSON is read with <c>MaxDepth = 32</c>. Items are streamed: at most <see cref="MaxItemsRead"/> are
-/// read, and the newest <see cref="MaxItemsKept"/> by date are returned.
+/// read, and the newest <c>maxItemsKept</c> by date are returned (the <c>NewsFeedMaxItemsPerFetch</c> setting).
 /// </para>
 /// </summary>
 public static class NewsFeedParser
 {
-    public const int MaxItemsRead = 500;
-
-    public const int MaxItemsKept = 200;
+    /// <summary>The items read from one body; the setting that bounds the items kept shares this ceiling.</summary>
+    public const int MaxItemsRead = SystemSettingsBounds.NewsFeedMaxItemsPerFetchMax;
 
     /// <summary>A source file's cap (§6.1): an item above it keeps no source file.</summary>
     public const int MaxSourceBytes = 1024 * 1024;
@@ -56,8 +55,14 @@ public static class NewsFeedParser
     /// <param name="body">The decompressed body (at most 10 MiB by the fetcher's cap).</param>
     /// <param name="documentUrl">The URL the body came from (after redirects): the last resort for relative URLs.</param>
     /// <param name="contentTypeCharset">The response's <c>charset</c> parameter, used only to decode.</param>
-    public static NewsFeedParseResult Parse(ReadOnlySpan<byte> body, Uri? documentUrl, string? contentTypeCharset = null)
+    /// <param name="maxItemsKept">The newest items kept by date, clamped to 1..<see cref="MaxItemsRead"/>.</param>
+    public static NewsFeedParseResult Parse(
+        ReadOnlySpan<byte> body,
+        Uri? documentUrl,
+        string? contentTypeCharset = null,
+        int maxItemsKept = SystemSettingsDefaults.NewsFeedMaxItemsPerFetch)
     {
+        var kept = Math.Clamp(maxItemsKept, 1, MaxItemsRead);
         var text = NewsFeedDecoder.Decode(body, contentTypeCharset);
         var start = 0;
         while (start < text.Length && char.IsWhiteSpace(text[start]))
@@ -74,8 +79,8 @@ public static class NewsFeedParser
         {
             return text[start] switch
             {
-                '{' => ParseJson(text[start..], documentUrl),
-                '<' => ParseXml(text[start..], documentUrl),
+                '{' => ParseJson(text[start..], documentUrl, kept),
+                '<' => ParseXml(text[start..], documentUrl, kept),
                 _ => NewsFeedParseResult.NotAFeed,
             };
         }
@@ -100,7 +105,7 @@ public static class NewsFeedParser
         CloseInput = true,
     };
 
-    private static NewsFeedParseResult ParseXml(string text, Uri? documentUrl)
+    private static NewsFeedParseResult ParseXml(string text, Uri? documentUrl, int maxItemsKept)
     {
         using var reader = new DepthCappedXmlReader(XmlReader.Create(new StringReader(NewsEntityPrepass.Apply(text)), ReaderSettings()));
         if (reader.MoveToContent() != XmlNodeType.Element)
@@ -111,12 +116,12 @@ public static class NewsFeedParser
         var rootName = XName.Get(reader.LocalName, reader.NamespaceURI);
         if (rootName == XName.Get("rss"))
         {
-            return Finish(new XmlFeedReader(reader, NewsFeedFormat.Rss, documentUrl).ReadRss());
+            return Finish(new XmlFeedReader(reader, NewsFeedFormat.Rss, documentUrl, maxItemsKept).ReadRss());
         }
 
         if (rootName == Atom + "feed")
         {
-            return Finish(new XmlFeedReader(reader, NewsFeedFormat.Atom, documentUrl).ReadAtom());
+            return Finish(new XmlFeedReader(reader, NewsFeedFormat.Atom, documentUrl, maxItemsKept).ReadAtom());
         }
 
         if (rootName == Rdf + "RDF")
@@ -127,7 +132,7 @@ public static class NewsFeedParser
                 : null;
             return itemNs is null
                 ? NewsFeedParseResult.NotAFeed
-                : Finish(new XmlFeedReader(reader, NewsFeedFormat.RssRdf, documentUrl).ReadRdf(itemNs));
+                : Finish(new XmlFeedReader(reader, NewsFeedFormat.RssRdf, documentUrl, maxItemsKept).ReadRdf(itemNs));
         }
 
         return NewsFeedParseResult.NotAFeed;
@@ -139,7 +144,7 @@ public static class NewsFeedParser
     /// Streams one XML feed: the container's children are read one at a time with <see cref="XNode.ReadFrom"/>
     /// (through the depth-capped reader), so only one item is ever materialised.
     /// </summary>
-    private sealed class XmlFeedReader(DepthCappedXmlReader reader, NewsFeedFormat format, Uri? documentUri)
+    private sealed class XmlFeedReader(DepthCappedXmlReader reader, NewsFeedFormat format, Uri? documentUri, int maxItemsKept)
     {
         private readonly Uri? documentUrl = documentUri;
         private readonly List<NewsParsedItem> items = [];
@@ -318,7 +323,7 @@ public static class NewsFeedParser
             Description = FeedDescription(description),
             Language = FeedLanguage(language),
             TtlMinutes = ttl,
-            Items = SelectNewest(items),
+            Items = SelectNewest(items, maxItemsKept),
             ItemsRead = items.Count,
             ItemLimitReached = limitReached,
             Podcast = podcast,
@@ -634,20 +639,20 @@ public static class NewsFeedParser
     }
 
     /// <summary>
-    /// The items kept (§3.4 step 4): the newest <see cref="MaxItemsKept"/> by date (published, else updated), dated items
+    /// The items kept (§3.4 step 4): the newest <paramref name="maxItemsKept"/> by date (published, else updated), dated items
     /// first, an undated one ranked by its place in the document. The sort is stable.
     /// </summary>
-    internal static IReadOnlyList<NewsParsedItem> SelectNewest(IReadOnlyList<NewsParsedItem> items) =>
+    internal static IReadOnlyList<NewsParsedItem> SelectNewest(IReadOnlyList<NewsParsedItem> items, int maxItemsKept) =>
         items
             .OrderBy(i => (i.PublishedAt ?? i.UpdatedAt) is null ? 1 : 0)
             .ThenByDescending(i => i.PublishedAt ?? i.UpdatedAt)
             .ThenBy(i => i.DocumentIndex)
-            .Take(MaxItemsKept)
+            .Take(maxItemsKept)
             .ToList();
 
     // ── JSON Feed ───────────────────────────────────────────────────────────────────────────────────────
 
-    private static NewsFeedParseResult ParseJson(string text, Uri? documentUrl)
+    private static NewsFeedParseResult ParseJson(string text, Uri? documentUrl, int maxItemsKept)
     {
         using var document = JsonDocument.Parse(text, new JsonDocumentOptions
         {
@@ -696,7 +701,7 @@ public static class NewsFeedParser
             SiteUrl = homePage,
             Description = FeedDescription(String(root, "description")),
             Language = FeedLanguage(String(root, "language")),
-            Items = SelectNewest(items),
+            Items = SelectNewest(items, maxItemsKept),
             ItemsRead = items.Count,
             ItemLimitReached = limitReached,
         });

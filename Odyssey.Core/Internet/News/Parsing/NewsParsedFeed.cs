@@ -137,7 +137,7 @@ public sealed record NewsParsedPodcastFeed
     public string? Type { get; init; }
 }
 
-/// <summary>A parsed feed: its channel-level fields (cleaned and clamped) and up to <see cref="NewsFeedParser.MaxItemsKept"/> items.</summary>
+/// <summary>A parsed feed: its channel-level fields (cleaned and clamped) and up to the <c>NewsFeedMaxItemsPerFetch</c> setting's items.</summary>
 public sealed record NewsParsedFeed
 {
     public required NewsFeedFormat Format { get; init; }
@@ -153,7 +153,7 @@ public sealed record NewsParsedFeed
     /// <summary>The publisher's suggested polling interval in minutes (RSS <c>ttl</c>, RDF <c>sy:*</c>), when given.</summary>
     public int? TtlMinutes { get; init; }
 
-    /// <summary>The newest items by date, at most <see cref="NewsFeedParser.MaxItemsKept"/>, newest first.</summary>
+    /// <summary>The newest items by date, at most the <c>NewsFeedMaxItemsPerFetch</c> setting, newest first.</summary>
     public IReadOnlyList<NewsParsedItem> Items { get; init; } = [];
 
     /// <summary>How many items were read (at most <see cref="NewsFeedParser.MaxItemsRead"/>).</summary>
