@@ -92,6 +92,51 @@ public class NewsFeed
 }
 
 /// <summary>
+/// A feed's one uploaded image (issue #647 §4), of any <see cref="NewsFeedKind"/>. 1:1 with <see cref="NewsFeed"/> (its key
+/// is the feed's, CASCADE), its bytes on the <c>NewsFeedCustomImages</c> storage feature (RESTRICT, unique). Named
+/// <c>CustomImage</c> because "news image" already means an ARTICLE image. Rules that are easy to get backwards:
+/// <list type="bullet">
+///   <item>A replace UPDATES this row in place, rotating <see cref="ImageVersion"/>; it never deletes and re-inserts.</item>
+///   <item><see cref="ImageVersion"/> is the concurrency token: it catches two concurrent replaces, the primary key two
+///   concurrent first uploads.</item>
+///   <item>No relationship to <c>FileMetadata</c>, <c>PodcastArtwork</c> or the Files store: no <c>files.*</c> claim reaches
+///   it, and fetched show artwork is never deleted by an upload, only hidden.</item>
+///   <item>The stored object is released only through <c>NewsFeedCustomImageRelease</c>, which checks its feature.</item>
+/// </list>
+/// </summary>
+public class NewsFeedCustomImage
+{
+    /// <summary>The feed's id: primary key and CASCADE key to <c>NewsFeeds</c>.</summary>
+    [Key]
+    public Guid NewsFeedId { get; set; }
+
+    /// <summary>RESTRICT to <c>StoredObjects</c>, unique; released only through the release rule.</summary>
+    public Guid StoredObjectId { get; set; }
+
+    [Required]
+    [StringLength(NewsLimits.MaxContentTypeLength)]
+    public string ContentType { get; set; } = string.Empty;
+
+    public long SizeBytes { get; set; }
+
+    public int Width { get; set; }
+
+    public int Height { get; set; }
+
+    /// <summary>SHA-256 of the stored (stripped) bytes: the strong <c>ETag</c>, never in a DTO.</summary>
+    [Required]
+    public byte[] Sha256 { get; set; } = [];
+
+    /// <summary>Rotated on every replace; the concurrency token and the version the client sees.</summary>
+    public Guid ImageVersion { get; set; }
+
+    public DateTime UploadedAtUtc { get; set; }
+
+    /// <summary>Attribution only: SET NULL to <c>AspNetUsers</c>, so the image survives its uploader.</summary>
+    public string? UploadedByUserId { get; set; }
+}
+
+/// <summary>
 /// The worker-owned fetch state of one feed (§4.2), inserted in the save that creates the feed. <see cref="FetchFence"/>
 /// is rotated only by the worker's claim, renewals, batch saves and completion. The API writes the four
 /// cross-boundary columns (<see cref="RefreshRequestedAtUtc"/>, <see cref="ValidatorsResetRequestedAtUtc"/>, the

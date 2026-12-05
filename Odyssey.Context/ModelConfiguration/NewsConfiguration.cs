@@ -53,6 +53,40 @@ internal sealed class NewsFeedConfiguration : IEntityTypeConfiguration<NewsFeed>
     }
 }
 
+/// <summary>
+/// A feed's uploaded image (issue #647 §4): CASCADE from the feed (its key is the feed's), RESTRICT and unique to its
+/// stored object (#346 consumer rule; a cascade-deleted row is caught by the store's hourly unreferenced sweep), SET NULL
+/// to its uploader (attribution only, so the row survives the user). <see cref="NewsFeedCustomImage.ImageVersion"/> is the
+/// concurrency token: a replace updates the row in place, so the key catches two concurrent first uploads and the token
+/// two concurrent replaces.
+/// </summary>
+internal sealed class NewsFeedCustomImageConfiguration : IEntityTypeConfiguration<NewsFeedCustomImage>
+{
+    public void Configure(EntityTypeBuilder<NewsFeedCustomImage> entity)
+    {
+        entity.HasOne<NewsFeed>()
+            .WithOne()
+            .HasForeignKey<NewsFeedCustomImage>(i => i.NewsFeedId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        entity.HasOne<StoredObject>()
+            .WithMany()
+            .HasForeignKey(i => i.StoredObjectId)
+            .OnDelete(DeleteBehavior.Restrict);
+        entity.HasIndex(i => i.StoredObjectId).IsUnique();
+
+        entity.HasOne<ApplicationUser>()
+            .WithMany()
+            .HasForeignKey(i => i.UploadedByUserId)
+            .OnDelete(DeleteBehavior.SetNull);
+        entity.HasIndex(i => i.UploadedByUserId);
+
+        entity.Property(i => i.ContentType).IsUnicode(false);
+        entity.Property(i => i.Sha256).Hash();
+        entity.Property(i => i.ImageVersion).IsConcurrencyToken();
+    }
+}
+
 internal sealed class NewsFeedFetchStateConfiguration : IEntityTypeConfiguration<NewsFeedFetchState>
 {
     public void Configure(EntityTypeBuilder<NewsFeedFetchState> entity)
