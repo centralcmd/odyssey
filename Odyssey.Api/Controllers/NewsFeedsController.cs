@@ -20,10 +20,13 @@ namespace Odyssey.Api.Controllers;
 [Route("api/news-feeds")]
 public sealed class NewsFeedsController(NewsFeedService feeds) : ControllerBase
 {
-    /// <summary>The declared content types an OPML upload may carry (issue #508 §6); empty is accepted too.</summary>
+    /// <summary>
+    /// The declared content types an OPML upload may carry (issue #508 §6); empty is accepted too.
+    /// <c>text/x-opml+xml</c> is what freedesktop shared-mime-info (most Linux desktops) assigns to <c>*.opml</c>.
+    /// </summary>
     private static readonly HashSet<string> OpmlContentTypes = new(StringComparer.OrdinalIgnoreCase)
     {
-        "text/x-opml", "text/xml", "application/xml", "application/octet-stream",
+        "text/x-opml", "text/x-opml+xml", "text/xml", "application/xml", "application/octet-stream",
     };
 
     private bool CanManage => User.HasPermission(PermissionClaims.NewsFeedsUpdate);

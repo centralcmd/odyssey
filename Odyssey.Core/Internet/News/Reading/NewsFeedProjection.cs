@@ -10,7 +10,8 @@ namespace Odyssey.Core.Internet.News.Reading;
 /// InMemory tier) reads as an unfetched feed with zero counts.
 /// </summary>
 public sealed record NewsFeedRow(
-    NewsFeed Feed, NewsFeedFetchState? State, NewsFeedCounter? Counter, IReadOnlyList<Guid> TagIds, NewsFeedPodcastFacts? Podcast = null)
+    NewsFeed Feed, NewsFeedFetchState? State, NewsFeedCounter? Counter, IReadOnlyList<Guid> TagIds, NewsFeedPodcastFacts? Podcast = null,
+    Guid? CustomImageVersion = null)
 {
     public NewsFeedHealth Health => NewsFeedProjection.Health(Feed, State);
 }
@@ -94,6 +95,7 @@ public static class NewsFeedProjection
             Podcast = feed.Kind == NewsFeedKind.Podcast ? Podcast(feed, row.Podcast) : null,
             ExtractionMode = feed.ExtractionMode,
             ExtractionThresholdChars = feed.ExtractionThresholdChars,
+            CustomImageVersion = row.CustomImageVersion,
         };
     }
 

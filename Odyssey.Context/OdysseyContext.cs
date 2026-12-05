@@ -657,6 +657,9 @@ public class OdysseyContext : IdentityDbContext<ApplicationUser>
 
     public DbSet<NewsAiExtractionUsage> NewsAiExtractionUsage => Set<NewsAiExtractionUsage>();
 
+    /// <summary>A feed's one uploaded image (issue #647); its bytes are on the NewsFeedCustomImages storage feature.</summary>
+    public DbSet<NewsFeedCustomImage> NewsFeedCustomImages => Set<NewsFeedCustomImage>();
+
     // ── Podcasts (issue #556) ───────────────────────────────────────────────────────────────────
     // A podcast is a news feed of kind Podcast; an episode extends its NewsArticle 1:1. Audio and artwork are files on
     // the PodcastAudio and PodcastArtwork storage features.

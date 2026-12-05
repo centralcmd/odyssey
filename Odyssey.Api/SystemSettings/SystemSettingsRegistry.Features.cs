@@ -492,6 +492,18 @@ internal static partial class SystemSettingsRegistry
             Write = (dto, v) => dto.NewsFeedMaxImageMbPerDay = v,
             CacheKeyToEvict = Odyssey.Core.Internet.News.NewsSettingsLookup.CacheKey,
         },
+        new IntSetting
+        {
+            Key = SystemSettingsKeys.NewsFeedMaxItemsPerFetch,
+            Min = SystemSettingsBounds.NewsFeedMaxItemsPerFetchMin,
+            Max = SystemSettingsBounds.NewsFeedMaxItemsPerFetchMax,
+            FieldName = nameof(SystemSettingsUpdate.NewsFeedMaxItemsPerFetch),
+            RequiredClaim = PermissionClaims.SystemSettingsUpdate,
+            DefaultValue = Int(SystemSettingsDefaults.NewsFeedMaxItemsPerFetch),
+            Read = r => r.NewsFeedMaxItemsPerFetch,
+            Write = (dto, v) => dto.NewsFeedMaxItemsPerFetch = v,
+            CacheKeyToEvict = Odyssey.Core.Internet.News.NewsSettingsLookup.CacheKey,
+        },
         new StringSetting
         {
             Key = SystemSettingsKeys.NewsPrivateHostAllowList,

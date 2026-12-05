@@ -52,6 +52,7 @@ public class UserAttributionForeignKeyTests(MariaDbFixture fixture)
         // both outlive the requester with only the name dropped.
         ("NewsArticleExtractions", "RequestedByUserId"),
         ("NewsAiExtractionTransfers", "RequestedByUserId"),
+        ("NewsFeedCustomImages", "UploadedByUserId"),
         ("RecurrencePatterns", "CreatedByUserId"), ("RecurrencePatterns", "UpdatedByUserId"),
         // Who deleted an occurrence of a series (issue #519 §4): shared calendar data, like the rows themselves.
         ("RecurrenceExclusions", "CreatedByUserId"),

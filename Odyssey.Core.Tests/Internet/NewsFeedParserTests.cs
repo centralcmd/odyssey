@@ -2,6 +2,7 @@ using System.Text;
 using System.Xml.Linq;
 using Odyssey.Context;
 using Odyssey.Core.Internet.News.Parsing;
+using Odyssey.Dtos;
 using Odyssey.Dtos.Internet;
 using Xunit;
 
@@ -444,18 +445,38 @@ public class NewsFeedParserTests
     // ── Item limits (§3.4 step 4) ───────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void At_most_500_items_are_read_and_the_200_newest_by_date_are_kept()
+    public void At_most_MaxItemsRead_items_are_read_and_the_newest_by_date_up_to_the_setting_are_kept()
     {
         var start = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
-        var items = string.Concat(Enumerable.Range(0, 600).Select(i =>
+        var count = NewsFeedParser.MaxItemsRead + 100;
+        var items = string.Concat(Enumerable.Range(0, count).Select(i =>
             $"<item><guid>g{i}</guid><pubDate>{start.AddHours(i % 2 == 0 ? i : -i):R}</pubDate></item>"));
-        var feed = Parse($"<rss><channel>{items}</channel></rss>");
+        var feed = NewsFeedParser.Parse(Encoding.UTF8.GetBytes($"<rss><channel>{items}</channel></rss>"), FeedUrl, null, 200).Feed!;
 
         Assert.Equal(NewsFeedParser.MaxItemsRead, feed.ItemsRead);
         Assert.True(feed.ItemLimitReached);
-        Assert.Equal(NewsFeedParser.MaxItemsKept, feed.Items.Count);
-        Assert.Equal("g498", feed.Items[0].Guid);
+        Assert.Equal(200, feed.Items.Count);
+        Assert.Equal($"g{NewsFeedParser.MaxItemsRead - 2}", feed.Items[0].Guid);
         Assert.True(feed.Items.Zip(feed.Items.Skip(1)).All(p => p.First.PublishedAt >= p.Second.PublishedAt));
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(3, 3)]
+    [InlineData(int.MaxValue, 5)]
+    public void The_kept_count_is_clamped_to_at_least_one_and_never_above_the_items_read(int maxItemsKept, int expected)
+    {
+        var items = string.Concat(Enumerable.Range(0, 5).Select(i => $"<item><guid>g{i}</guid></item>"));
+        var feed = NewsFeedParser.Parse(Encoding.UTF8.GetBytes($"<rss><channel>{items}</channel></rss>"), FeedUrl, null, maxItemsKept).Feed!;
+
+        Assert.Equal(expected, feed.Items.Count);
+    }
+
+    [Fact]
+    public void By_default_every_item_read_is_kept()
+    {
+        Assert.Equal(NewsFeedParser.MaxItemsRead, SystemSettingsDefaults.NewsFeedMaxItemsPerFetch);
+        Assert.Equal(NewsFeedParser.MaxItemsRead, SystemSettingsBounds.NewsFeedMaxItemsPerFetchMax);
     }
 
     [Fact]

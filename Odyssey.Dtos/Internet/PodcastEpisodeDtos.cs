@@ -105,6 +105,16 @@ public record PodcastEpisodeSummary
     /// <summary>The episode's artwork when stored, else the show's when stored, else <c>null</c>.</summary>
     public Guid? ArtworkId { get; set; }
 
+    /// <summary>
+    /// Which image the episode shows (issue #647 §5.5): its own artwork, the feed's uploaded image, the show's artwork, or
+    /// none. Server-set; never bound from a request.
+    /// </summary>
+    [EnumDataType(typeof(EpisodeArtworkSource))]
+    public EpisodeArtworkSource ArtworkSource { get; set; }
+
+    /// <summary>The feed's uploaded image version (<see cref="ExistingNewsFeed.CustomImageVersion"/>), whenever it has one.</summary>
+    public Guid? FeedCustomImageVersion { get; set; }
+
     public bool HasChapters { get; set; }
 
     public long? EnclosureDeclaredLength { get; set; }
@@ -191,4 +201,24 @@ public sealed record PodcastPlaybackUpdate : IValidatableObject
             yield return new ValidationResult("Send the position in seconds, or mark the listen completed.", [nameof(PositionSeconds)]);
         }
     }
+}
+
+/// <summary>
+/// What "Download all episodes" would queue for one podcast feed: every episode whose audio is not on the server
+/// (<c>None</c>) or whose download failed, outside the re-request cooldown. The size is the publishers' declared
+/// enclosure lengths, a hint only: episodes that declare none are counted in <see cref="UndeclaredSizeCount"/>.
+/// </summary>
+public sealed record PodcastBulkDownloadPreview
+{
+    public int EligibleCount { get; set; }
+
+    public long DeclaredBytes { get; set; }
+
+    public int UndeclaredSizeCount { get; set; }
+}
+
+/// <summary>What "Download all episodes" did: how many episodes it queued for a server download.</summary>
+public sealed record PodcastBulkDownloadResult
+{
+    public int QueuedCount { get; set; }
 }

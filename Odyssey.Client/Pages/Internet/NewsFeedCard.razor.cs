@@ -35,8 +35,11 @@ public partial class NewsFeedCard
     /// <summary>Raised with the copy's result text, for the page's announcer.</summary>
     [Parameter] public EventCallback<string> OnCopied { get; set; }
 
-    /// <summary>A podcast's show artwork (the 200 px rendition), built from its id only; null without stored artwork.</summary>
-    [Parameter] public string? ArtworkUrl { get; set; }
+    /// <summary>
+    /// The mark (issue #648 §5.2): the feed's uploaded image, contained, else a podcast's show artwork, cover; null
+    /// keeps the kind glyph. Resolved by <see cref="NewsFeedMarks.ForFeed"/>, because the fit differs by source.
+    /// </summary>
+    [Parameter] public OdsRecordImage? Mark { get; set; }
 
     private bool IsPodcast => Feed.Kind == NewsFeedKind.Podcast;
 
@@ -59,6 +62,12 @@ public partial class NewsFeedCard
     }
 
     public static string CardId(Guid id) => $"nf-{id}";
+
+    /// <summary>
+    /// The ⋯ menu's root id. Every dialog opened from it returns focus here (issue #648 §6.4): the item that opened
+    /// it unmounted, and Add image may have become Change image.
+    /// </summary>
+    public static string MenuTriggerId(Guid id) => $"nf-menu-{id:N}";
 
     private string QuotaId => $"nf-quota-{Feed.Id}";
 

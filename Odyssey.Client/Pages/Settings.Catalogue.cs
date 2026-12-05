@@ -1001,6 +1001,14 @@ public partial class Settings
                 Load: (p, dto) => p.SetIntLoaded("newsFeedMaxImageMbPerDay", dto.NewsFeedMaxImageMbPerDay),
                 Write: (p, req) => req.NewsFeedMaxImageMbPerDay = p.IntRequest("newsFeedMaxImageMbPerDay"),
                 Unit: "MB"),
+            new("newsFeedMaxItemsPerFetch", "rss_feed", "Items kept per fetch",
+                "Upper limit on the items, articles or episodes, one fetch takes from a feed: the newest by date. "
+                + "Older items in the feed are not imported.",
+                SettingClaim.Count, SettingControl.Number,
+                Min: SystemSettingsBounds.NewsFeedMaxItemsPerFetchMin, Max: SystemSettingsBounds.NewsFeedMaxItemsPerFetchMax,
+                Field: nameof(SystemSettingsUpdate.NewsFeedMaxItemsPerFetch),
+                Load: (p, dto) => p.SetIntLoaded("newsFeedMaxItemsPerFetch", dto.NewsFeedMaxItemsPerFetch),
+                Write: (p, req) => req.NewsFeedMaxItemsPerFetch = p.IntRequest("newsFeedMaxItemsPerFetch")),
             // Full-article extraction (issue #605 §8, #606 §3.1): the page download cap, a count cap like the per-feed ones.
             new("newsExtractionMaxPageMegabytes", "article", "Full-article page size limit",
                 "Largest article page the worker downloads to extract the full text. A larger page is not extracted "

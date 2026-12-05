@@ -398,6 +398,9 @@ public static class SystemSettingsDefaults
 
     public const int NewsFeedMaxImageMbPerDay = 200;
 
+    /// <summary>The newest items one fetch keeps from a feed, by date; the rest of the items read are dropped.</summary>
+    public const int NewsFeedMaxItemsPerFetch = 10000;
+
     /// <summary>Empty: every default-blocked address stays blocked. A degraded read resolves to this too.</summary>
     public const string NewsPrivateHostAllowList = "";
 

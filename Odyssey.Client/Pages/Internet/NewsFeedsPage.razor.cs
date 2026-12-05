@@ -89,6 +89,7 @@ public partial class NewsFeedsPage
     private bool _canReadSettings;
     private bool _canReadFileStorage;
     private bool _canCreateTags;
+    private bool _canRequestAudio;
 
     /// <summary>The storage status, for the Attention panel's quota rows (a <c>file-storage.read</c> holder only).</summary>
     private NewsStatus? _status;
@@ -137,8 +138,9 @@ public partial class NewsFeedsPage
             ? new FeedCount(f.Id, f.DisplayTitle, f.Podcast?.EpisodeCount ?? 0, "podcasts", ("episode", "episodes"))
             : new FeedCount(f.Id, f.DisplayTitle, f.ArticleCount, "rss_feed", ("article", "articles"))));
 
-    private string? ArtworkFor(ExistingNewsFeed feed) =>
-        feed.Podcast?.ArtworkId is { } art ? Podcasts.ArtworkUrl(art, PodcastArtworkSize.Small) : null;
+    /// <summary>The feed card's mark (issue #648 §5.2): the uploaded image, else a podcast's show artwork, else the glyph.</summary>
+    private OdsRecordImage? MarkFor(ExistingNewsFeed feed) =>
+        NewsFeedMarks.ForFeed(feed, News.FeedCustomImageUrl, art => Podcasts.ArtworkUrl(art, PodcastArtworkSize.Small));
 
     private int AttentionCount => _feeds.Count(f => OdsNewsFeedHealth.NeedsAttention(f.Health));
 
@@ -332,6 +334,7 @@ public partial class NewsFeedsPage
         _canCreateTags = user.HasPermission(PermissionClaims.NewsTagsCreate);
         _canUpdate = user.HasPermission(PermissionClaims.NewsFeedsUpdate);
         _canDelete = user.HasPermission(PermissionClaims.NewsFeedsDelete);
+        _canRequestAudio = user.HasPermission(PermissionClaims.PodcastAudioCreate);
         _canReadSettings = user.HasPermission(PermissionClaims.SystemSettingsRead);
         _canReadFileStorage = user.HasPermission(PermissionClaims.FileStorageRead);
     }
@@ -551,7 +554,7 @@ public partial class NewsFeedsPage
     // ── The row menu ───────────────────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// View articles first, then only what the caller can do now (§3.3, AC 14, 32): an action the claim or the feed's
+    /// View articles first (a podcast: View episodes, then Download all episodes), then only what the caller can do now (§3.3, AC 14, 32): an action the claim or the feed's
     /// state rules out is ABSENT, never dimmed. Delete… is offered on any feed — there is no archive-first step;
     /// Release only on a quarantined feed; Resume replaces Pause while paused and Unarchive replaces Archive while
     /// archived. The feed's tags are edited in its Edit dialog.
@@ -565,6 +568,11 @@ public partial class NewsFeedsPage
         items.Add(feed.Kind == NewsFeedKind.Podcast
             ? Item("podcasts", "View episodes", name, () => Nav.NavigateTo($"podcasts?feedId={id}"))
             : Item("feed", "View articles", name, () => Nav.NavigateTo($"news?feedId={id}")));
+        if (OffersDownloadAll(feed))
+        {
+            items.Add(Item("cloud_download", "Download all episodes", name, () => OpenDownloadAllAsync(feed)));
+        }
+
         items.Add(new OdsMenuItem { Divider = true });
         if (_canUpdate)
         {
@@ -572,6 +580,8 @@ public partial class NewsFeedsPage
             {
                 items.Add(Item("edit", "Edit", name, () => OpenEdit(feed)));
             }
+
+            AddImageItems(items, feed, name);
 
             if (!archived && feed.IsActive && feed.Health != NewsFeedHealth.Quarantined)
             {

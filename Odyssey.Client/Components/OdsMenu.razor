@@ -39,7 +39,8 @@
          AriaLabel="@AriaLabel"
          AnchorOrigin="@Anchor"
          TransformOrigin="@Transform"
-         Class="@Class">
+         Class="@Class"
+         id="@TriggerId">
     <ChildContent>
         @foreach (var item in VisibleItems)
         {
@@ -77,6 +78,13 @@
     [Parameter] public string AriaLabel { get; set; } = "Actions";
 
     [Parameter] public string? Class { get; set; }
+
+    /// <summary>
+    /// An id on the MudMenu ROOT, never on the button (the PageHeader <c>ActionMenuId</c> precedent): the built-in
+    /// icon activator stays one tab stop with its name and aria-haspopup, and a dialog's <c>ReturnFocusToId</c>
+    /// resolves the root to its first button (<c>odsRestoreFocusOwner</c>). <c>null</c> renders no id (issue #648 §4).
+    /// </summary>
+    [Parameter] public string? TriggerId { get; set; }
 
     /// <summary>The item's own content — one definition, so the two item shells cannot drift.</summary>
     private RenderFragment ItemContent(OdsMenuItem item) =>

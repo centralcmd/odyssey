@@ -306,6 +306,8 @@ public sealed record SystemSettingsDto
 
     public int NewsFeedMaxImageMbPerDay { get; set; }
 
+    public int NewsFeedMaxItemsPerFetch { get; set; }
+
     /// <summary>Comma-separated <c>host[:port]</c> grants; empty blocks every private address.</summary>
     public string NewsPrivateHostAllowList { get; set; } = string.Empty;
 

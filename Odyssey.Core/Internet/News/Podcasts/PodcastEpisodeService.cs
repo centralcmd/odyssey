@@ -185,7 +185,8 @@ public sealed class PodcastEpisodeService(
     private sealed record Row(
         PodcastEpisode Episode, PodcastEpisodeAudio? Audio, string Title, string Excerpt, DateTime? PublishedAtUtc,
         Guid FeedId, string? CustomTitle, string? FetchedTitle, string? SiteUrl, bool FeedArchived,
-        bool AutoDeleteEnabled, int AutoDeleteAfterDays, DateTime? AutoDeleteChangedAtUtc, Guid? ArtworkId, bool HasChapters, List<Guid> TagIds);
+        bool AutoDeleteEnabled, int AutoDeleteAfterDays, DateTime? AutoDeleteChangedAtUtc, Guid? ArtworkId, bool HasChapters, List<Guid> TagIds,
+        EpisodeArtworkSource ArtworkSource = EpisodeArtworkSource.None, Guid? FeedCustomImageVersion = null);
 
     private async Task<List<Row>> RowsAsync(IReadOnlyList<Guid> ids, CancellationToken cancellationToken)
     {
@@ -232,6 +233,8 @@ public sealed class PodcastEpisodeService(
         var tags = (await context.NewsArticleTags.AsNoTracking().News().Where(l => ids.Contains(l.NewsArticleId))
                 .Select(l => new { l.NewsArticleId, l.NewsTagId }).ToListAsync(cancellationToken))
             .ToLookup(l => l.NewsArticleId, l => l.NewsTagId);
+        var customImages = await NewsFeedService.CustomImageVersionsAsync(
+            context, [.. rows.Select(r => r.NewsFeedId).Distinct()], cancellationToken);
 
         var byId = rows.ToDictionary(r => r.Episode.NewsArticleId);
         var result = new List<Row>(ids.Count);
@@ -242,17 +245,29 @@ public sealed class PodcastEpisodeService(
                 continue;
             }
 
-            Guid? artwork = r.Episode.ArtworkId is { } own && storedArtwork.Contains(own) ? own
-                : r.ShowArtworkId is { } show && storedArtwork.Contains(show) ? show : null;
+            var ownArtwork = r.Episode.ArtworkId is { } own && storedArtwork.Contains(own) ? own : (Guid?)null;
+            var showArtwork = r.ShowArtworkId is { } show && storedArtwork.Contains(show) ? show : (Guid?)null;
+            Guid? customImage = customImages.TryGetValue(r.NewsFeedId, out var version) ? version : null;
             result.Add(new Row(
                 r.Episode, r.Audio, r.Title, r.Excerpt, r.PublishedAtUtc, r.NewsFeedId, r.CustomTitle, r.FetchedTitle, r.SiteUrl, r.Archived,
-                r.AutoDeleteEnabled, r.AutoDeleteAfterDays, r.AutoDeleteChangedAtUtc, artwork, withChapters.Contains(id), [.. tags[id].Order()]));
+                r.AutoDeleteEnabled, r.AutoDeleteAfterDays, r.AutoDeleteChangedAtUtc, ownArtwork ?? showArtwork, withChapters.Contains(id), [.. tags[id].Order()],
+                ArtworkSourceOf(ownArtwork, customImage, showArtwork), customImage));
         }
 
         return result;
     }
 
     private PodcastEpisodeSummary Summary(Row row) => Fill(new PodcastEpisodeSummary(), row);
+
+    /// <summary>
+    /// The one image slot's source (issue #647 §1, §5.5): the episode's own stored artwork, then the feed's uploaded image,
+    /// then the show's stored artwork, then none. <c>artworkId</c> is unchanged by it (own, else show).
+    /// </summary>
+    internal static EpisodeArtworkSource ArtworkSourceOf(Guid? ownArtwork, Guid? feedCustomImageVersion, Guid? showArtwork) =>
+        ownArtwork is not null ? EpisodeArtworkSource.Episode
+        : feedCustomImageVersion is not null ? EpisodeArtworkSource.FeedCustomImage
+        : showArtwork is not null ? EpisodeArtworkSource.Show
+        : EpisodeArtworkSource.None;
 
     private T Fill<T>(T summary, Row row) where T : PodcastEpisodeSummary
     {
@@ -270,6 +285,8 @@ public sealed class PodcastEpisodeService(
         summary.EpisodeType = e.EpisodeType;
         summary.Explicit = e.Explicit;
         summary.ArtworkId = row.ArtworkId;
+        summary.ArtworkSource = row.ArtworkSource;
+        summary.FeedCustomImageVersion = row.FeedCustomImageVersion;
         summary.HasChapters = row.HasChapters;
         summary.EnclosureDeclaredLength = e.EnclosureDeclaredLength;
         summary.TagIds = row.TagIds;
@@ -558,14 +575,7 @@ public sealed class PodcastEpisodeService(
         }
 
         EnsureStorage(PodcastAudioStorage.FeatureKey);
-        var quota = (await settings.GetAsync(cancellationToken)).PodcastAudioQuotaBytes;
-        var totals = await NewsQueryGuard.RunAsync(() => context.NewsStorageTotals.AsNoTracking().News()
-            .Where(t => t.Id == NewsStorageTotal.SingletonId)
-            .Select(t => new { t.AudioBytes, t.AudioPendingReleaseBytes }).FirstOrDefaultAsync(cancellationToken));
-        if (totals is not null && totals.AudioBytes + totals.AudioPendingReleaseBytes >= quota)
-        {
-            throw NewsErrors.PodcastAudioQuotaReached();
-        }
+        await EnsureAudioQuotaAsync(cancellationToken);
 
         if (await NewsQueryGuard.RunAsync(() => requests.RequestAsync(context, id, now, cancellationToken)) == 1)
         {
@@ -577,6 +587,88 @@ public sealed class PodcastEpisodeService(
         return current.State == PodcastAudioState.None || current.State == PodcastAudioState.Failed
             ? throw NewsErrors.PodcastAudioCooldown(id, (int)PodcastLimits.UserRequeueCooldown.TotalSeconds)
             : new PodcastAudioRequestOutcome(current.State == PodcastAudioState.Stored, AudioInfo(current));
+    }
+
+    // ── Download all episodes of a feed ───────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// What "Download all episodes" would queue (the confirmation's figures): <c>null</c> unless the feed is a podcast
+    /// feed not pending deletion. Eligible is <see cref="IPodcastAudioRequests.RequestAllForFeedAsync"/>'s predicate.
+    /// </summary>
+    public Task<PodcastBulkDownloadPreview?> BulkDownloadPreviewAsync(Guid feedId, CancellationToken cancellationToken) =>
+        NewsQueryGuard.RunAsync(async () =>
+        {
+            if (!await PodcastFeedExistsAsync(feedId, cancellationToken))
+            {
+                return null;
+            }
+
+            var cooldownStart = Now - PodcastLimits.UserRequeueCooldown;
+            var sizes = await (from audio in context.PodcastEpisodeAudio.AsNoTracking()
+                               join episode in context.PodcastEpisodes.AsNoTracking() on audio.NewsArticleId equals episode.NewsArticleId
+                               where audio.NewsFeedId == feedId
+                                   && (audio.State == PodcastAudioState.None || audio.State == PodcastAudioState.Failed)
+                                   && (audio.LastUserRequestAtUtc == null || audio.LastUserRequestAtUtc <= cooldownStart)
+                               select episode.EnclosureDeclaredLength).News().ToListAsync(cancellationToken);
+            return new PodcastBulkDownloadPreview
+            {
+                EligibleCount = sizes.Count,
+                DeclaredBytes = sizes.Sum(length => length is > 0 ? length.Value : 0),
+                UndeclaredSizeCount = sizes.Count(length => length is not > 0),
+            };
+        });
+
+    /// <summary>
+    /// "Download all episodes": queues every eligible episode of the feed for a server download, the same checks as one
+    /// episode's request — a paused or archived feed is refused, a full quota is a <c>507</c>, an unbound volume a
+    /// <c>503</c>. Downloads past the quota are not refused here: the worker defers them until space frees.
+    /// <c>null</c> for a feed that is not a podcast or is pending deletion.
+    /// </summary>
+    public async Task<PodcastBulkDownloadResult?> RequestAllAsync(Guid feedId, string userId, CancellationToken cancellationToken)
+    {
+        var feed = await NewsQueryGuard.RunAsync(() => context.NewsFeeds.AsNoTracking()
+            .Where(f => f.NewsFeedId == feedId && f.Kind == NewsFeedKind.Podcast && f.DeletionRequestedAtUtc == null)
+            .Select(f => new { f.ArchivedAtUtc, f.IsActive })
+            .News().FirstOrDefaultAsync(cancellationToken));
+        if (feed is null)
+        {
+            return null;
+        }
+
+        if (feed.ArchivedAtUtc is not null || !feed.IsActive)
+        {
+            throw NewsErrors.FeedInactive(feedId);
+        }
+
+        EnsureStorage(PodcastAudioStorage.FeatureKey);
+        await EnsureAudioQuotaAsync(cancellationToken);
+
+        var queued = await NewsQueryGuard.RunAsync(() => requests.RequestAllForFeedAsync(context, feedId, Now, cancellationToken));
+        context.ChangeTracker.Clear();
+        if (queued > 0)
+        {
+            logger.LogInformation("{Count} podcast episodes of feed {FeedId} were requested by user {UserId}.", queued, feedId, userId);
+        }
+
+        return new PodcastBulkDownloadResult { QueuedCount = queued };
+    }
+
+    private Task<bool> PodcastFeedExistsAsync(Guid feedId, CancellationToken cancellationToken) =>
+        context.NewsFeeds.AsNoTracking()
+            .Where(f => f.NewsFeedId == feedId && f.Kind == NewsFeedKind.Podcast && f.DeletionRequestedAtUtc == null)
+            .News().AnyAsync(cancellationToken);
+
+    /// <summary>A new request is refused only once stored and graced audio already fill the quota (§5.3 #9).</summary>
+    private async Task EnsureAudioQuotaAsync(CancellationToken cancellationToken)
+    {
+        var quota = (await settings.GetAsync(cancellationToken)).PodcastAudioQuotaBytes;
+        var totals = await NewsQueryGuard.RunAsync(() => context.NewsStorageTotals.AsNoTracking().News()
+            .Where(t => t.Id == NewsStorageTotal.SingletonId)
+            .Select(t => new { t.AudioBytes, t.AudioPendingReleaseBytes }).FirstOrDefaultAsync(cancellationToken));
+        if (totals is not null && totals.AudioBytes + totals.AudioPendingReleaseBytes >= quota)
+        {
+            throw NewsErrors.PodcastAudioQuotaReached();
+        }
     }
 
     /// <summary>

@@ -15,7 +15,7 @@ using static Odyssey.Client.Tests.SettingsPageHarness;
 namespace Odyssey.Client.Tests;
 
 /// <summary>
-/// System settings → News (issue #473 §3.6, §5.4, AC 23; issue #508 §8.5, AC 35; issue #606 §3.1): fourteen rows, twelve without the security
+/// System settings → News (issue #473 §3.6, §5.4, AC 23; issue #508 §8.5, AC 35; issue #606 §3.1): fifteen rows, eleven without the security
 /// claim, every bound from the API, the image size bounded by the published ceiling, and the allow-list's
 /// confirm-before-save. The two OPML import rows close the group (issue #509 §4.2, AC 20), the size cap first: the entry cap on the ordinary claim, the size
 /// cap on the security one (amendment v5).
@@ -26,6 +26,7 @@ public class NewsSettingsRowsTests
     [
         "newsDefaultFetchIntervalMinutes", "newsMaxFeeds", "newsImageMaxPerArticle", "newsImageMaxSizeKb",
         "newsImageStoreMaxGiB", "newsTextStoreMaxGiB", "newsFeedMaxArticlesPerDay", "newsFeedMaxImageMbPerDay",
+        "newsFeedMaxItemsPerFetch",
         "newsExtractionMaxPageMegabytes", "newsAiExtractionEnabled", "newsAiExtractionMaxPerDay", Settings.NewsAllowListKey, "newsOpmlMaxImportMegabytes", "newsOpmlMaxImportEntries",
     ];
 
@@ -33,7 +34,7 @@ public class NewsSettingsRowsTests
         [.. NewsKeys.Where(key => page.FindAll($"#ss-ttl-{key}").Count == 1)];
 
     [Fact]
-    public void The_news_group_declares_fourteen_rows_with_the_rss_icon()
+    public void The_news_group_declares_fifteen_rows_with_the_rss_icon()
     {
         var section = Settings.Sections.Single(s => s.Group == "News");
 
@@ -95,7 +96,7 @@ public class NewsSettingsRowsTests
     }
 
     [Fact]
-    public async Task An_administrator_sees_fourteen_rows()
+    public async Task An_administrator_sees_fifteen_rows()
     {
         await using var ctx = NewPageContext(SettingsClient(Valid()).Object);
 

@@ -4566,6 +4566,55 @@ namespace Odyssey.Context.Migrations
                     b.ToTable("NewsFeedCrashEvents");
                 });
 
+            modelBuilder.Entity("Odyssey.Context.NewsFeedCustomImage", b =>
+                {
+                    b.Property<Guid>("NewsFeedId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ImageVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("char(36)");
+
+                    b.Property<byte[]>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("binary(32)")
+                        .IsFixedLength();
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("StoredObjectId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("UploadedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("UploadedByUserId")
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("int");
+
+                    b.HasKey("NewsFeedId");
+
+                    b.HasIndex("StoredObjectId")
+                        .IsUnique();
+
+                    b.HasIndex("UploadedByUserId");
+
+                    b.ToTable("NewsFeedCustomImages");
+                });
+
             modelBuilder.Entity("Odyssey.Context.NewsFeedFetchState", b =>
                 {
                     b.Property<Guid>("NewsFeedId")
@@ -7469,6 +7518,12 @@ namespace Odyssey.Context.Migrations
                         },
                         new
                         {
+                            Key = "NewsFeedMaxItemsPerFetch",
+                            UpdatedAt = new DateTime(2000, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "10000"
+                        },
+                        new
+                        {
                             Key = "NewsPrivateHostAllowList",
                             UpdatedAt = new DateTime(2000, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Value = ""
@@ -10287,6 +10342,26 @@ namespace Odyssey.Context.Migrations
                         .HasForeignKey("Odyssey.Context.NewsFeedCounter", "NewsFeedId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Odyssey.Context.NewsFeedCustomImage", b =>
+                {
+                    b.HasOne("Odyssey.Context.NewsFeed", null)
+                        .WithOne()
+                        .HasForeignKey("Odyssey.Context.NewsFeedCustomImage", "NewsFeedId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Odyssey.Context.StoredObject", null)
+                        .WithMany()
+                        .HasForeignKey("StoredObjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Odyssey.Context.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UploadedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Odyssey.Context.NewsFeedFetchState", b =>

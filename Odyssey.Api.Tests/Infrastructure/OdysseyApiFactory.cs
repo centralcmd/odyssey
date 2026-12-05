@@ -171,6 +171,8 @@ public class OdysseyApiFactory(
                 // Podcasts (issue #556): two more features every API host registers.
                 settings["FileStorage:Bindings:PodcastAudio"] = "photos";
                 settings["FileStorage:Bindings:PodcastArtwork"] = "photos";
+                // A feed's uploaded image (issue #647): one more feature every API host registers.
+                settings["FileStorage:Bindings:NewsFeedCustomImages"] = "photos";
             }
 
             if (sharedAcrossTests)

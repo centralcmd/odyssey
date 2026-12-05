@@ -601,9 +601,29 @@ public sealed class NewsFeedService(
                 .Select(l => new { l.NewsFeedId, l.NewsTagId }).ToListAsync(cancellationToken))
             .ToLookup(l => l.NewsFeedId, l => l.NewsTagId);
         var podcasts = await LoadPodcastFactsAsync([.. list.Where(f => f.Kind == NewsFeedKind.Podcast).Select(f => f.NewsFeedId)], cancellationToken);
+        // The uploaded images' versions (issue #647 §5.5): one batched query for the whole projection, never one per row.
+        var customImages = await CustomImageVersionsAsync(context, ids, cancellationToken);
         return [.. list.Select(f => new NewsFeedRow(
             f, states.GetValueOrDefault(f.NewsFeedId), counters.GetValueOrDefault(f.NewsFeedId), [.. tags[f.NewsFeedId].Order()],
-            podcasts.GetValueOrDefault(f.NewsFeedId)))];
+            podcasts.GetValueOrDefault(f.NewsFeedId), customImages.TryGetValue(f.NewsFeedId, out var version) ? version : null))];
+    }
+
+    /// <summary>
+    /// The custom-image version of each of <paramref name="feedIds"/> that has one (issue #647 §5.5), in one query. Shared
+    /// by the feed, article and episode projections so the three read the same value.
+    /// </summary>
+    internal static async Task<Dictionary<Guid, Guid>> CustomImageVersionsAsync(
+        OdysseyContext context, IReadOnlyCollection<Guid> feedIds, CancellationToken cancellationToken)
+    {
+        if (feedIds.Count == 0)
+        {
+            return [];
+        }
+
+        return await context.NewsFeedCustomImages.AsNoTracking().News()
+            .Where(i => feedIds.Contains(i.NewsFeedId))
+            .Select(i => new { i.NewsFeedId, i.ImageVersion })
+            .ToDictionaryAsync(i => i.NewsFeedId, i => i.ImageVersion, cancellationToken);
     }
 
     /// <summary>

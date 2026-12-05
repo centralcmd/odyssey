@@ -16,6 +16,17 @@ starts at 0.16.0) is filed under *Before 0.16.0*.
 
 ## Unreleased
 
+### News feed images: bind `NewsFeedCustomImages` before upgrading (issue #647)
+
+A new storage feature, `NewsFeedCustomImages`, holds the image a feed manager uploads for a news feed or podcast.
+
+- **Bind it on both `api` and `worker` before you upgrade** if you run your own compose or override files:
+  `FileStorage__Bindings__NewsFeedCustomImages: primary` (any configured volume works). Without it both hosts refuse to
+  start with `UnboundFeature` (check B1). The shipped compose files and the AppHost already bind it.
+- The migration `AddNewsFeedCustomImages` is additive: one new table, no data changed.
+- **Rolling back** drops the table but leaves the uploaded files in `news-feed-custom-images/` on the volume, where a
+  build without the feature never sweeps them (check B4 only logs a Critical). Delete that folder by hand.
+
 ### Migration history rebaselined at v0.51.0: upgrade to v0.51.0 first
 
 The 95 migrations up to and including v0.51.0's `20261122104734_AddRecipes` were folded into one baseline that

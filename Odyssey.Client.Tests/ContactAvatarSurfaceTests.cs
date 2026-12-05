@@ -262,6 +262,8 @@ public class ContactAvatarSurfaceTests
             (Page("ContactAvatarDialog.razor"), "ContactAvatarLimits.MaxAvatarMegabytes"),
             (File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "AccountProfileSection.razor")),
                 "UserProfileImageLimits.MaxImageMegabytes"),
+            (File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Internet", "NewsFeedImageDialog.razor")),
+                "NewsFeedCustomImageLimits.MaxImageMegabytes"),
         })
         {
             Assert.Contains($"SurfaceMegabytes=\"{expected}\"", surface, StringComparison.Ordinal);

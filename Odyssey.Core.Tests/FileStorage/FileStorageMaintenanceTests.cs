@@ -152,9 +152,10 @@ public class FileStorageMaintenanceTests : FileStorageTestBase
              Odyssey.Core.Internet.News.Files.NewsArticleStorage.Feature,
              Odyssey.Core.Internet.News.Podcasts.Files.PodcastAudioStorage.Feature,
              Odyssey.Core.Internet.News.Podcasts.Files.PodcastArtworkStorage.Feature,
+             Odyssey.Core.Internet.News.CustomImages.Files.NewsFeedCustomImageStorage.Feature,
              .. Odyssey.Core.FileStorage.Files.StoredFileAreas.All]);
         Assert.Equal(
-            [nameof(FileMetadata), nameof(FileMetadata), nameof(FileMetadata), nameof(FileMetadata), nameof(NewsArticleFile), nameof(Photo), nameof(PhotoThumbnail),
+            [nameof(FileMetadata), nameof(FileMetadata), nameof(FileMetadata), nameof(FileMetadata), nameof(NewsArticleFile), nameof(NewsFeedCustomImage), nameof(Photo), nameof(PhotoThumbnail),
              nameof(PodcastArtworkFile), nameof(PodcastEpisodeAudio)],
             KeysTo(production.Model).Select(fk => fk.DeclaringEntityType.ClrType.Name).Order());
         Assert.Empty(ReferenceViolations(production.Model, productionCatalogue));
@@ -165,8 +166,9 @@ public class FileStorageMaintenanceTests : FileStorageTestBase
              Odyssey.Core.Internet.News.Files.NewsArticleStorage.Feature,
              Odyssey.Core.Internet.News.Podcasts.Files.PodcastAudioStorage.Feature,
              Odyssey.Core.Internet.News.Podcasts.Files.PodcastArtworkStorage.Feature,
+             Odyssey.Core.Internet.News.CustomImages.Files.NewsFeedCustomImageStorage.Feature,
              .. Odyssey.Core.FileStorage.Files.StoredFileAreas.All]);
-        Assert.Equal(12, KeysTo(test.Model).Count);
+        Assert.Equal(13, KeysTo(test.Model).Count);
         Assert.Empty(ReferenceViolations(test.Model, testCatalogue));
 
         // And it bites: drop a feature from the catalogue and its key is reported.
@@ -175,9 +177,10 @@ public class FileStorageMaintenanceTests : FileStorageTestBase
              Journal.Originals.PhotoOriginalStorage.Feature, Odyssey.Core.Internet.News.Files.NewsArticleStorage.Feature,
              Odyssey.Core.Internet.News.Podcasts.Files.PodcastAudioStorage.Feature,
              Odyssey.Core.Internet.News.Podcasts.Files.PodcastArtworkStorage.Feature,
+             Odyssey.Core.Internet.News.CustomImages.Files.NewsFeedCustomImageStorage.Feature,
              .. Odyssey.Core.FileStorage.Files.StoredFileAreas.All])));
-        Assert.Equal(8, ReferenceViolations(production.Model, new StorageFeatureCatalogue([Journal.Thumbnails.PhotoThumbnailStorage.Feature])).Count);
-        Assert.Equal(9, ReferenceViolations(production.Model, new StorageFeatureCatalogue([])).Count);
+        Assert.Equal(9, ReferenceViolations(production.Model, new StorageFeatureCatalogue([Journal.Thumbnails.PhotoThumbnailStorage.Feature])).Count);
+        Assert.Equal(10, ReferenceViolations(production.Model, new StorageFeatureCatalogue([])).Count);
     }
 
     internal static IReadOnlyList<IForeignKey> KeysTo(IModel model) =>
@@ -228,7 +231,7 @@ public class FileStorageMaintenanceTests : FileStorageTestBase
         Assert.Equal(
             [StoredFileAreas.ContactAvatarFeatureKey, StoredFileAreas.FinanceFeatureKey, StoredFileAreas.JournalFeatureKey,
              StoredFileAreas.LibraryFeatureKey,
-             NewsArticleStorage.FeatureKey, PhotoOriginalStorage.FeatureKey, PhotoThumbnailStorage.FeatureKey,
+             NewsArticleStorage.FeatureKey, Odyssey.Core.Internet.News.CustomImages.Files.NewsFeedCustomImageStorage.FeatureKey, PhotoOriginalStorage.FeatureKey, PhotoThumbnailStorage.FeatureKey,
              Odyssey.Core.Internet.News.Podcasts.Files.PodcastArtworkStorage.FeatureKey, Odyssey.Core.Internet.News.Podcasts.Files.PodcastAudioStorage.FeatureKey],
             features.Select(f => f.Key).Order(StringComparer.Ordinal));
         Assert.All(features, f => Assert.Equal(StorageReleaseMode.Graced, f.ReleaseMode));

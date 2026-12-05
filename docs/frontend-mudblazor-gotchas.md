@@ -45,6 +45,7 @@ Until then, treat **v9** as the truth.
 | A `<caption>` on `MudTable` | MudTable 9 has no caption slot; `ColGroup` lands inside `<colgroup>`, and splatted attributes land on the outer `<div>`, not the `<table>`. Inserting a `<caption>` from JS puts a node Blazor does not own at the front of a `<table>` whose children Blazor patches by position | Don't. `OdsTable` and `OdsRecordTable` are native `<table>` markup and render `Caption` / `RowHeader` themselves (issue #451, PR #457 review). A row header is `RowHeader`, never a hand-built `<th>` in a cell renderer |
 | A clickable row drawn as `<div role="button" tabindex="0">` | Space scrolls the page before the handler runs — `@onkeydown:preventDefault` is resolved *before* the handler, so it can only reflect the previous keystroke | Use a real `<button type="button">` and reset its styles in CSS; Enter, Space, focus and the role all come free |
 | Moving focus to a field inside an `OdsModal` body from the host's `OnAfterRenderAsync` (a wizard's next step, a row just added) with `odsFocusById` | Nothing is focused, no error — the body is teleported into `MudDialogProvider`, which renders *after* the host component, so on the host's after-render the new element is not in the DOM yet and `getElementById` finds nothing | Defer the move: `odsFocusFirstIn(id, true, 2)` (`wwwroot/index.html`) waits two animation frames, then focuses the first visible control inside the element, else the element itself (`RecipeDialog.OnAfterRenderAsync`) |
+| `OdsSpinner` on a brand-coloured ground (a busy play toggle), recoloured with `color:` | The spinner is invisible: `OdsSpinner` is `MudProgressCircular Color="Color.Primary"`, whose `.mud-primary-text` sets `color` with `!important`, so the stroke stays primary on primary | Set the stroke on the circle itself: `.my-host .mud-progress-circular-circle { stroke: var(--mud-palette-surface); }` (`.odc-mplayer-toggle`, `.odc-podplayer-toggle`) |
 
 ## Project conventions
 
@@ -188,7 +189,11 @@ Until then, treat **v9** as the truth.
 - **A dialog opened from a row's `⋯` menu passes `ReturnFocusToId="@ctx.MenuTriggerId"`.** The menu
   item that opened it unmounts with its popover, so the modal's captured opener is gone by close;
   the fallback chain is that id → the opener → the page `<h1>`. A destructive confirmation also
-  passes `InitialFocus="OdsModalInitialFocus.Cancel"`.
+  passes `InitialFocus="OdsModalInitialFocus.Cancel"`. A card that is not an `OdsRecordTable` row names its trigger
+  with `OdsMenu.TriggerId` (an id on the menu root, as `PageHeader.ActionMenuId`; `NewsFeedCard.MenuTriggerId`).
+- **Keep a closed dialog MOUNTED until the next open.** `OdsModal` restores focus on its own open→closed render; a host
+  that nulls the dialog's record in `OpenChanged(false)` unmounts it first, and focus falls to `<body>`. Guard the
+  close work with the previous `Open` value instead (issue #648, `NewsFeedsPage.Images.cs`).
 - **A dialog that closes because the page is navigating away passes `RestoreFocusOnClose="false"`** to `OdsModal`
   (issue #614: the OPML report's "Review them under Podcasts"). The route change's `FocusOnNavigate` places focus;
   a return to the trigger would race it and leave focus on a control of the page being left.

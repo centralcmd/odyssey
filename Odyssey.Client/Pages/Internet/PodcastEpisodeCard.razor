@@ -21,7 +21,7 @@
 <div class="pod-card-wrap">
 <OdsRecordCard Id="@CardId(Episode.Id)"
                Icon="podcasts"
-               Image="@(ArtworkUrl is null ? null : new OdsRecordImage(ArtworkUrl))"
+               Image="@Mark"
                Accent="@AccentColor"
                AccentSoft="@AccentSoftColor"
                HeadingLevel="3"
@@ -135,7 +135,8 @@
             <PodcastAudioActions Episode="Episode" CanRequest="CanRequest" CanDelete="CanDelete" Pending="Pending"
                                  PollTrouble="PollTrouble" WaitStopped="WaitStopped" Now="Now" TimeZone="TimeZone"
                                  OnAction="OnAction" OnCheckAgain="OnCheckAgain"
-                                 Session="Session" Unsupported="Unsupported" Lang="@Lang" />
+                                 Session="Session" Unsupported="Unsupported" Lang="@Lang"
+                                 Artwork="PlayerArtwork" Chapters="Detail?.Detail?.Chapters" />
             @switch (Detail?.Phase ?? NewsBodyPhase.Loading)
             {
                 case NewsBodyPhase.Loading:

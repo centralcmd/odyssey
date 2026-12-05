@@ -34,6 +34,10 @@ Part of the architecture rules split out of the root [`CLAUDE.md`](../../CLAUDE.
   turns it into `409 podcast-audio-busy`. Stored audio is
   released only through `PodcastAudioRelease` (graced, never immediate), by the user remove, the type-change cleanup,
   the retention job and the purge.
+- **"Download all episodes" is one conditional bulk update** (`IPodcastAudioRequests.RequestAllForFeedAsync`): the
+  single request's transition on every `None`/`Failed` row of the feed outside the cooldown, with an `EXISTS` re-check
+  that the feed is still an active, unarchived podcast. It refuses only an already-full quota (`507`); rows past the
+  quota are left to the worker to defer. Never loop the one-episode request instead.
 - **One download per feed and per host across replicas is the generated guard columns' unique indexes**
   (`FeedDownloadGuard`, `HostDownloadGuard`), MariaDB only; the claim's read-side exclusion is the InMemory fallback.
   An indexed generated column over a `CHAR` key needs `RTRIM(…)` or MariaDB refuses it (error 1901).
@@ -58,6 +62,22 @@ Part of the architecture rules split out of the root [`CLAUDE.md`](../../CLAUDE.
 - **Playback position is the household's, shared** (#593): `PlaybackPositionSeconds` and `LastListenedAtUtc` have no
   user, last write wins, and a position save inside `PodcastLimits.PlaybackCompletionGuardSeconds` after a finish is a
   deliberate no-op so a late flush cannot undo it.
+
+**A feed's uploaded image wins on the feed; an episode's own artwork wins on the episode** (issue #647; the image's
+own rules are in [images.md](images.md)). Rules that are easy to get backwards:
+
+- **The order is own artwork → uploaded feed image → show artwork → glyph.** `ExistingNewsFeed.CustomImageVersion` wins
+  over `podcast.artworkId` on the feed card; articles carry `feedCustomImageVersion`; an episode's `artworkSource`
+  (`EpisodeArtworkSource`) is the single discriminator for its one image slot, resolved by the server. `artworkId` is
+  unchanged (own, else show), so no older consumer breaks.
+- **An upload hides fetched artwork, never deletes it.** The worker keeps fetching and storing show artwork; removing the
+  image brings it back at once.
+- **One batched version lookup per page** (`NewsFeedService.CustomImageVersionsAsync`) for the feed, article and episode
+  projections — never one per row. `NewsFeedCustomImageQueryCountTests` (integration tier) pins it at one query per list
+  at page sizes 1 and 50; InMemory runs no interceptor, so no fast tier can.
+- **The client draws all three marks through `NewsFeedMarks`** (issue #648): an upload is `Contain` in a rounded square
+  (a logo is never cut), fetched artwork `Cover`; an episode follows `artworkSource`, never `artworkId` alone.
+- **These bytes are outside the news and podcast quotas.** They appear only in the store's per-feature usage.
 
 **Full-article extraction reads the article's linked page on request, in the worker, and is a copy beside the feed
 text, never a replacement** (issue #605; operator notes in `docs/deployment.md` → *Full-article extraction*):

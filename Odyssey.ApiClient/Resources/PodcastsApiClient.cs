@@ -45,6 +45,19 @@ public interface IPodcastsApiClient
     /// </summary>
     Task<ApiResult<PodcastEpisodeAudioInfo>> RequestAudioAsync(Guid id, CancellationToken ct = default);
 
+    /// <summary>
+    /// What "Download all episodes" of a podcast feed would queue (<c>GET /api/news-feeds/{id}/podcast-audio/download-all</c>):
+    /// the eligible episode count and their declared size.
+    /// </summary>
+    Task<ApiResult<PodcastBulkDownloadPreview>> GetDownloadAllPreviewAsync(Guid feedId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Queues a server download of every episode of the feed not on the server, failed ones included
+    /// (<c>POST …/download-all</c>). <c>422 news-feed-inactive</c> for a paused or archived feed; a full store is
+    /// <c>507 podcast-audio-quota-reached</c>.
+    /// </summary>
+    Task<ApiResult<PodcastBulkDownloadResult>> DownloadAllAsync(Guid feedId, CancellationToken ct = default);
+
     /// <summary>Removes stored audio or cancels a pending download; <c>409 podcast-audio-busy</c> while it downloads.</summary>
     Task<ApiResult> RemoveAudioAsync(Guid id, CancellationToken ct = default);
 
@@ -110,6 +123,12 @@ public sealed class PodcastsApiClient(IOdysseyApi api) : IPodcastsApiClient
     public Task<ApiResult<PodcastEpisodeAudioInfo>> RequestAudioAsync(Guid id, CancellationToken ct = default) =>
         api.SendAsync<PodcastEpisodeAudioInfo>(HttpMethod.Post, $"{Episodes}/{id}/audio", null, ct);
 
+    public Task<ApiResult<PodcastBulkDownloadPreview>> GetDownloadAllPreviewAsync(Guid feedId, CancellationToken ct = default) =>
+        api.GetAsync<PodcastBulkDownloadPreview>(DownloadAll(feedId), ct);
+
+    public Task<ApiResult<PodcastBulkDownloadResult>> DownloadAllAsync(Guid feedId, CancellationToken ct = default) =>
+        api.SendAsync<PodcastBulkDownloadResult>(HttpMethod.Post, DownloadAll(feedId), null, ct);
+
     public Task<ApiResult> RemoveAudioAsync(Guid id, CancellationToken ct = default) =>
         api.SendAsync(HttpMethod.Delete, $"{Episodes}/{id}/audio", null, ct);
 
@@ -122,6 +141,8 @@ public sealed class PodcastsApiClient(IOdysseyApi api) : IPodcastsApiClient
 
     public Task<ApiResult> SavePlaybackAsync(Guid id, int? positionSeconds, bool completed, CancellationToken ct = default) =>
         api.SendAsync(HttpMethod.Put, $"{Episodes}/{id}/playback", new PodcastPlaybackUpdate { PositionSeconds = positionSeconds, Completed = completed }, ct);
+
+    private static string DownloadAll(Guid feedId) => $"api/news-feeds/{feedId}/podcast-audio/download-all";
 
     public string ArtworkUrl(Guid artworkId, PodcastArtworkSize size = PodcastArtworkSize.Medium) =>
         new Uri(api.BaseAddress!, $"{Artwork}/{artworkId}/content?size={size}").ToString();

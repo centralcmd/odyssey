@@ -28,7 +28,8 @@ public sealed record NewsSettings(
     int PodcastAutoDownloadsPerFeedPerDay = SystemSettingsDefaults.PodcastAutoDownloadsPerFeedPerDay,
     int PodcastAutoDownloadMaxUnfetchedPerFeed = SystemSettingsDefaults.PodcastAutoDownloadMaxUnfetchedPerFeed,
     bool IsDegraded = false,
-    int ExtractionMaxPageMegabytes = SystemSettingsDefaults.NewsExtractionMaxPageMegabytes)
+    int ExtractionMaxPageMegabytes = SystemSettingsDefaults.NewsExtractionMaxPageMegabytes,
+    int FeedMaxItemsPerFetch = SystemSettingsDefaults.NewsFeedMaxItemsPerFetch)
 {
     /// <summary>The shipped defaults: what an unseeded store resolves to.</summary>
     public static NewsSettings Defaults { get; } = new(
@@ -108,6 +109,7 @@ public sealed class NewsSettingsLookup(
         SystemSettingsKeys.PodcastAutoDownloadsPerFeedPerDay,
         SystemSettingsKeys.PodcastAutoDownloadMaxUnfetchedPerFeed,
         SystemSettingsKeys.NewsExtractionMaxPageMegabytes,
+        SystemSettingsKeys.NewsFeedMaxItemsPerFetch,
     ];
 
     private static readonly IntSettingSpec DefaultInterval = new(
@@ -169,6 +171,10 @@ public sealed class NewsSettingsLookup(
         SystemSettingsKeys.NewsExtractionMaxPageMegabytes, SystemSettingsDefaults.NewsExtractionMaxPageMegabytes,
         SystemSettingsBounds.NewsExtractionMaxPageMegabytesMin, SystemSettingsBounds.NewsExtractionMaxPageMegabytesMax);
 
+    private static readonly IntSettingSpec FeedMaxItemsPerFetch = new(
+        SystemSettingsKeys.NewsFeedMaxItemsPerFetch, SystemSettingsDefaults.NewsFeedMaxItemsPerFetch,
+        SystemSettingsBounds.NewsFeedMaxItemsPerFetchMin, SystemSettingsBounds.NewsFeedMaxItemsPerFetchMax);
+
     private readonly IntSettingResolver resolver = new(cache, logger, CacheKey);
 
     public async Task<NewsSettings> GetAsync(CancellationToken cancellationToken = default)
@@ -193,11 +199,12 @@ public sealed class NewsSettingsLookup(
         var autoPerDay = resolver.Resolve(AutoDownloadsPerDay, values, readFailed);
         var autoUnfetched = resolver.Resolve(AutoDownloadMaxUnfetched, values, readFailed);
         var extractionPageMb = resolver.Resolve(ExtractionMaxPageMb, values, readFailed);
+        var itemsPerFetch = resolver.Resolve(FeedMaxItemsPerFetch, values, readFailed);
 
         var degraded = readFailed || new[]
             {
                 interval, maxFeeds, perArticle, sizeKb, imageStore, textStore, articlesPerDay, imageMbPerDay, opmlEntries,
-                audioStore, episodeMb, autoPerDay, autoUnfetched, extractionPageMb,
+                audioStore, episodeMb, autoPerDay, autoUnfetched, extractionPageMb, itemsPerFetch,
             }
             .Any(setting => setting.IsDegraded);
 
@@ -219,7 +226,8 @@ public sealed class NewsSettingsLookup(
             autoPerDay.Value,
             autoUnfetched.Value,
             degraded,
-            extractionPageMb.Value);
+            extractionPageMb.Value,
+            itemsPerFetch.Value);
         if (!degraded)
         {
             cache.Set(CacheKey, settings, IntSettingResolver.CacheTtl);

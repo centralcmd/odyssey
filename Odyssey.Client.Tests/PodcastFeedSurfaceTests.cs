@@ -189,6 +189,96 @@ public class PodcastFeedSurfaceTests
         Assert.Equal("View articles", page.MenuFor(article)[0].Label);
     }
 
+    private static NewsPageTestContext FeedsContext(IReadOnlyList<ExistingNewsFeed> feeds, IReadOnlyList<string> claims)
+    {
+        var context = new NewsPageTestContext(claims);
+        context.News.Setup(n => n.ListFeedsAsync(1, NewsLimits.MaxPageSize, null, null, NewsFeedState.All, null, null, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Ok(new PagedResult<ExistingNewsFeed> { Items = [.. feeds], TotalCount = feeds.Count }));
+        context.NewsTags.Setup(n => n.ListAllAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>())).ReturnsAsync(Ok(new List<ExistingNewsTag>()));
+        return context;
+    }
+
+    private static readonly string[] AudioClaims = [.. NewsPageTestContext.AllNewsClaims, Odyssey.Dtos.Authorization.PermissionClaims.PodcastAudioCreate];
+
+    [Fact]
+    public async Task Download_all_episodes_is_offered_only_on_an_active_podcast_to_a_podcast_audio_create_holder()
+    {
+        var podcast = PodcastsPageTests.Podcast("Tidewater Talks");
+        var paused = PodcastsPageTests.Podcast("Quiet Hour", f => f.IsActive = false);
+        var archived = PodcastsPageTests.Podcast("Old Show", f => f.ArchivedAtUtc = NewsPageTestContext.Now.UtcDateTime);
+        var article = NewsFeedsPageTests.Feed("Harbour Gazette");
+        await using (var context = FeedsContext([podcast, paused, archived, article], AudioClaims))
+        {
+            var cut = context.Render<NewsFeedsPage>();
+            cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".odc-record-name")));
+            var page = cut.FindComponent<NewsFeedsPage>().Instance;
+            Assert.Equal(["View episodes", "Download all episodes"], page.MenuFor(podcast).Take(2).Select(i => i.Label));
+            Assert.DoesNotContain(page.MenuFor(paused), i => i.Label == "Download all episodes");
+            Assert.DoesNotContain(page.MenuFor(archived), i => i.Label == "Download all episodes");
+            Assert.DoesNotContain(page.MenuFor(article), i => i.Label == "Download all episodes");
+        }
+
+        await using var without = FeedsContext([podcast], NewsPageTestContext.AllNewsClaims);
+        var plain = without.Render<NewsFeedsPage>();
+        plain.WaitForAssertion(() => Assert.NotEmpty(plain.FindAll(".odc-record-name")));
+        Assert.DoesNotContain(plain.FindComponent<NewsFeedsPage>().Instance.MenuFor(podcast), i => i.Label == "Download all episodes");
+    }
+
+    [Fact]
+    public async Task Download_all_episodes_confirms_with_the_servers_count_and_queues_them()
+    {
+        var podcast = PodcastsPageTests.Podcast("Tidewater Talks");
+        await using var context = FeedsContext([podcast], AudioClaims);
+        context.Podcasts.Setup(p => p.GetDownloadAllPreviewAsync(podcast.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Ok(new PodcastBulkDownloadPreview { EligibleCount = 12, DeclaredBytes = 10L * 1024 * 1024, UndeclaredSizeCount = 2 }));
+        context.Podcasts.Setup(p => p.DownloadAllAsync(podcast.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Ok(new PodcastBulkDownloadResult { QueuedCount = 12 }));
+        var cut = context.Render<NewsFeedsPage>();
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".odc-record-name")));
+        var page = cut.FindComponent<NewsFeedsPage>();
+
+        var item = page.Instance.MenuFor(podcast).Single(i => i.Label == "Download all episodes");
+        await cut.InvokeAsync(() => item.OnClick.InvokeAsync());
+
+        cut.WaitForAssertion(() => Assert.Contains("12 episodes aren’t on the server yet", cut.Find("#nf-dla-desc").TextContent, StringComparison.Ordinal));
+        Assert.Contains("(2 give no size)", cut.Find("#nf-dla-desc").TextContent, StringComparison.Ordinal);
+        cut.Find("#nf-dla-confirm").Click();
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#nf-dla-desc")));
+        context.Podcasts.Verify(p => p.DownloadAllAsync(podcast.Id, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Download_all_episodes_with_nothing_to_queue_offers_close_only_and_a_full_store_shows_in_place()
+    {
+        var podcast = PodcastsPageTests.Podcast("Tidewater Talks");
+        await using var context = FeedsContext([podcast], AudioClaims);
+        context.Podcasts.SetupSequence(p => p.GetDownloadAllPreviewAsync(podcast.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Ok(new PodcastBulkDownloadPreview { EligibleCount = 0 }))
+            .ReturnsAsync(Ok(new PodcastBulkDownloadPreview { EligibleCount = 1, DeclaredBytes = 1024 }));
+        context.Podcasts.Setup(p => p.DownloadAllAsync(podcast.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Odyssey.ApiClient.ApiResult<PodcastBulkDownloadResult>.Failure((HttpStatusCode)507,
+                new Odyssey.ApiClient.ApiProblem { Code = NewsErrorCodes.PodcastAudioQuotaReached }));
+        var cut = context.Render<NewsFeedsPage>();
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".odc-record-name")));
+        var page = cut.FindComponent<NewsFeedsPage>();
+        Task Open() => cut.InvokeAsync(() => page.Instance.MenuFor(podcast).Single(i => i.Label == "Download all episodes").OnClick.InvokeAsync());
+
+        await Open();
+        cut.WaitForAssertion(() => Assert.Contains("Every episode is already on the server", cut.Find("#nf-dla-desc").TextContent, StringComparison.Ordinal));
+        Assert.Empty(cut.FindAll("#nf-dla-confirm"));
+        var close = cut.FindAll("button").Single(b => b.TextContent.Trim() == "Close");
+        Assert.Equal("true", close.GetAttribute("data-dialog-cancel"));
+        close.Click();
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#nf-dla-desc")));
+
+        await Open();
+        cut.WaitForAssertion(() => Assert.Contains("1 episode isn’t on the server yet", cut.Find("#nf-dla-desc").TextContent, StringComparison.Ordinal));
+        cut.Find("#nf-dla-confirm").Click();
+        cut.WaitForAssertion(() => Assert.Contains("audio storage limit is reached", cut.Markup, StringComparison.Ordinal));
+        Assert.NotEmpty(cut.FindAll("#nf-dla-desc"));
+    }
+
     [Fact]
     public async Task An_expanded_podcast_card_shows_its_automation_tiles()
     {
