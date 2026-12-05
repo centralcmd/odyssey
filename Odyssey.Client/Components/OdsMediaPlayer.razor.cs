@@ -67,6 +67,9 @@ public partial class OdsMediaPlayer
 
     [Parameter] public bool Disabled { get; set; }
 
+    /// <summary>The volume button (card, comfortable strip). False while nothing is loaded: the level belongs to a session.</summary>
+    [Parameter] public bool ShowVolume { get; set; } = true;
+
     [Parameter] public EventCallback OnToggle { get; set; }
 
     /// <summary>A committed seek in whole seconds: a key press, the end of a drag, or a chapter when OnChapter is not set.</summary>

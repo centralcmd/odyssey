@@ -218,7 +218,7 @@ export function stop() {
 
 // ── The seek slider's keys ─────────────────────────────────────────────────────────────────────────
 // ←/→ and ↓/↑ step, PageUp/PageDown page, Home/End jump. A key-dependent preventDefault cannot be done from Blazor, so
-// the slider's value is set here and a change event hands the committed position back to OdsPodcastPlayer.
+// the slider's value is set here and a change event hands the committed position back to OdsMediaPlayer.
 const bound = new WeakMap();
 
 export function bindSeek(input, step, page) {

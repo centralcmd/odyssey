@@ -1,64 +1,38 @@
 @using Odyssey.Client.Components
 @*
-    PodcastAudioActions — the episode card's Audio panel (issue #559 §3.2.5; Odyssey Design System ·
-    ui_kits/web/Podcasts.jsx, PodcastAudioActions; podcasts.css .pod-audio). One outlined card: a status line (<p>,
-    text), then the actions the state allows. An action the caller lacks the claim for is ABSENT.
+    PodcastAudioActions — the episode card's Audio panel (issues #559 §3.2.5, #594; Odyssey Design System ·
+    docs/components-podcasts.md "The Audio panel", ui_kits/web/Podcasts.jsx PodcastAudioActions, 1796498057-2290).
+    ONE OdsMediaPlayer card in every audio state: the state is its status line, the request sits in play's place, the
+    other actions are in its ⋯. An action the caller lacks the claim for is ABSENT.
 
-      • While the page's playback session holds this episode, the OdsMediaPlayer card renders under the status line
-        (issue #594; design system docs/components-podcasts.md, "The next player"): artwork, the chapters, volume and ⋯
-        buttons, the toggle, the timeline split at the chapters. Play / Resume is absent, and Save to device and Remove
-        from server leave the button row for the player's ⋯ (secondary actions never sit on the player). Otherwise Play
-        is the filled lead and Save to device is outlined.
-      • Every action keeps its visible label first and adds the episode to its accessible name (WCAG 2.5.3).
-      • While the server's re-request cooldown runs, Download to server / Try again are aria-disabled (focusable, not
-        activatable) and "Available again at 14:32." describes them.
-      • Pending: the pressed action shows Loading and stays focusable (aria-disabled); the others are aria-disabled, except Play and Save to device, which are never
-        locked and so never changes under focus.
+      None         PrimaryAction Download to server · "Not downloaded to the server." · the card disabled
+      Queued       disabled · info status · Cancel download in ⋯
+      Downloading  disabled · info status with a spinner · no ⋯
+      Deferred     disabled · "Waiting: …" (info) · Cancel download in ⋯
+      Failed       PrimaryAction Try again · "Couldn't download: …" · Clear in ⋯
+      Stored       playable at the saved position ("Resume from 12:34, ‹title›"); a seek or chapter pick on the idle
+                   card starts playback there; Save to device · Remove from server in ⋯; volume only with a session
+      unsupported  disabled · an info error naming the type · ⋯ as Stored
+
+      • While the page's playback session holds this Stored episode, the card draws the session.
+      • While the server's re-request cooldown runs the primary action is aria-disabled and "Available again at
+        14:32." under the card describes it.
+      • Pending: a pending primary shows Loading (aria-disabled, focus kept); a pending Cancel / Clear spins the status;
+        other requests are ignored meanwhile. Save to device and the toggle are never locked.
       • After three failed polls an in-flight episode says "Couldn't refresh the download status." in a <p>, with Check
         again beside it, outside the <p>; the page announces that once.
 *@
 
 <div class="pod-audio">
-    <div class="pod-audio-head">
-        <span class="material-icons pod-audio-ic" aria-hidden="true">graphic_eq</span>
-        <p class="pod-audio-line" id="@StatusId(Episode.Id)" tabindex="-1">@StatusText</p>
-        @if (Episode.Audio.State == PodcastAudioState.Downloading)
-        {
-            <span class="pod-audio-spin"><OdsSpinner Size="OdsSize.Sm" Decorative="true" /></span>
-        }
-    </div>
-    @if (PlayerHere && Session is { } session)
-    {
-        <OdsMediaPlayer @key="Episode.Id" Layout="OdsMediaPlayerLayout.Card" Title="@Title" Subtitle="@Episode.FeedTitle" Lang="@Lang"
-                        Artwork="Artwork" ArtworkIcon="podcasts"
-                        State="PlayerState(session.State)" CurrentSeconds="session.CurrentSeconds" DurationSeconds="session.DurationSeconds"
-                        Chapters="PlayerChapters" Volume="session.Volume" Muted="session.Muted"
-                        Status="PlayerStatus(session)" Error="PlayerError(session.Error)" Actions="PlayerActions"
-                        ToggleId="@PlayerToggleId(Episode.Id)" RetryId="@PlayerRetryId(Episode.Id)" AlertId="@PlayerAlertId(Episode.Id)"
-                        ActionsId="@PlayerActionsId(Episode.Id)"
-                        OnToggle="session.ToggleAsync" OnSeek="session.SeekAsync" OnVolume="session.SetVolumeAsync"
-                        OnMute="session.ToggleMuteAsync" OnRetry="session.RetryAsync" />
-    }
-    @if (Unsupported && Episode.Audio.State == PodcastAudioState.Stored)
-    {
-        <div class="odc-alert info" id="@UnsupportedId(Episode.Id)" tabindex="-1">
-            <span class="material-icons" aria-hidden="true">info</span>
-            <div class="odc-alert-body">@OdsPodcastPlayback.ErrorText(OdsPodcastPlayerError.Unsupported, PodcastFormat.Type(Episode.Audio.ContentType))</div>
-        </div>
-    }
-    @if (Actions.Count > 0)
-    {
-        <div class="pod-audio-actions">
-            @foreach (var action in Actions)
-            {
-                <OdsButton @key="action.Kind" id="@ActionId(action.Kind, Episode.Id)" Variant="action.Variant" Size="OdsButtonSize.Sm"
-                           Icon="@action.Icon" AriaLabel="@($"{action.Label}, {Title}")"
-                           Loading="@(Pending == action.Kind)"
-                           AriaDisabled="@(IsLocked(action) || Pending == action.Kind)" aria-describedby="@(action.Cooled ? CooldownId : null)"
-                           OnClick="() => PressAsync(action)">@action.Label</OdsButton>
-            }
-        </div>
-    }
+    <OdsMediaPlayer @key="Episode.Id" Layout="OdsMediaPlayerLayout.Card" Title="@Title" Subtitle="@Episode.FeedTitle" Lang="@Lang"
+                    Artwork="Artwork" ArtworkIcon="podcasts" Chapters="PlayerChapters"
+                    State="CardState" CurrentSeconds="CardSeconds" DurationSeconds="CardDuration"
+                    Volume="@(PlayerSession?.Volume ?? 100)" Muted="@(PlayerSession?.Muted ?? false)" ShowVolume="@(PlayerSession is not null)"
+                    Status="CardStatus" Error="CardError" Actions="CardActions" PrimaryAction="CardPrimary"
+                    PlayLabel="@(PlayerSession is null ? PlayLabelText : null)" Disabled="CardDisabled"
+                    ToggleId="@PlayerToggleId(Episode.Id)" RetryId="@PlayerRetryId(Episode.Id)" ActionsId="@PlayerActionsId(Episode.Id)"
+                    AlertId="@(PlayerSession is null && NoPlay ? UnsupportedId(Episode.Id) : PlayerAlertId(Episode.Id))"
+                    OnToggle="ToggleAsync" OnSeek="SeekAsync" OnVolume="VolumeAsync" OnMute="MuteAsync" OnRetry="RetryAsync" />
     @if (CooldownUntil is { } until && ShowsCooldown)
     {
         <p class="pod-audio-sub" id="@CooldownId">Available again at <time datetime="@Iso(until)">@CooldownText</time>.</p>
