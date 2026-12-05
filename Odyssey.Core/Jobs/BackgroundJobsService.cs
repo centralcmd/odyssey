@@ -105,7 +105,7 @@ public sealed class BackgroundJobsService(
 
         overview.Totals = Totals(recent, now);
         overview.Running = open
-            .Where(r => r.Status == JobRunStatus.Running && IsLiveRunning(r, heartbeats, now))
+            .Where(r => IsActive(r, heartbeats, now))
             .Select(r => new RunningJobRun { Id = r.JobRunId, JobType = r.JobType, Trigger = r.Trigger, StartedAtUtc = r.StartedAtUtc })
             .ToList();
         overview.WorkerHealth = new BackgroundJobsWorkerHealth
@@ -150,7 +150,7 @@ public sealed class BackgroundJobsService(
         var openRows = open.Where(r => r.JobType == jobType).ToList();
         var liveHeld = openRows.FirstOrDefault(r => r.Status == JobRunStatus.Held
             && JobRunSweeper.IsLive(heartbeats, jobType, r.WorkerId, entry, now));
-        var liveRunning = openRows.Any(r => r.Status == JobRunStatus.Running && IsLiveRunning(r, heartbeats, now));
+        var active = openRows.Any(r => IsActive(r, heartbeats, now));
 
         var (notConfigured, nextExpected, cadence) = await ScheduleAsync(entry, now, cancellationToken);
         int? overdueAfter = cadence is { } every ? (int)(2 * every).TotalSeconds : null;
@@ -162,16 +162,17 @@ public sealed class BackgroundJobsService(
         }
 
         // NotConfigured is derived from the job's own data (weather points, volumes), so it is shown only to a caller
-        // holding the job's detail-read claim; anyone else sees the health the run log alone gives (NeverRun when the
-        // log is empty), which tells them nothing they cannot already read (security review on PR #418).
+        // holding the job's detail-read claim; anyone else sees the health the run log alone gives (Idle when the log
+        // holds no work), which tells them nothing they cannot already read (security review on PR #418).
+        // Activity is not a health: a job working right now is IsActive, so a failing or overdue job that keeps
+        // finding work still reads Failing or Overdue (it used to read Running around the clock).
         var health =
             !ticking ? JobHealth.NotTicking
             : liveHeld is not null ? JobHealth.Held
-            : liveRunning ? JobHealth.Running
             : notConfigured && canRead ? JobHealth.NotConfigured
             : lastDecisive == JobRunStatus.Failed ? JobHealth.Failing
             : overdueAfter is { } overdue && lastRun?.FinishedAtUtc is { } finished && finished < now.AddSeconds(-overdue) ? JobHealth.Overdue
-            : lastRun is null ? JobHealth.NeverRun
+            : lastRun is null ? JobHealth.Idle
             : JobHealth.Healthy;
 
         var cooldownEnds = lastManual + JobCatalogue.ManualRunCooldown;
@@ -179,6 +180,9 @@ public sealed class BackgroundJobsService(
         {
             JobType = jobType,
             Health = health,
+            IsActive = active,
+            CheckIntervalSeconds = Math.Max(1, (int)entry.Tick.TotalSeconds),
+            PendingCount = canRead ? await PendingCountAsync(jobType, cancellationToken) : null,
             LastRun = lastRun,
             LastSuccessAtUtc = lastSuccess,
             LastHeartbeatAtUtc = lastHeartbeat,
@@ -194,6 +198,25 @@ public sealed class BackgroundJobsService(
             Totals = Totals(recent.Where(r => r.JobType == jobType).ToList(), now),
         };
     }
+
+    /// <summary>
+    /// What waits in a queue job's queue (claimed rows not included); <c>null</c> for a job that has no queue. The
+    /// caller has already checked the job's detail-read claim: the counts are that job's domain data.
+    /// </summary>
+    private async Task<int?> PendingCountAsync(JobType jobType, CancellationToken cancellationToken) => jobType switch
+    {
+        JobType.PhotoThumbnails => await context.PhotoThumbnailJobs.AsNoTracking()
+            .CountAsync(j => j.State == PhotoThumbnailJobState.Pending, cancellationToken),
+        JobType.FileAnalysis => await context.FileAnalysisJobs.AsNoTracking()
+            .CountAsync(j => j.Status == Odyssey.Context.FileAnalysisJobStatus.Queued, cancellationToken),
+        JobType.RecipeImport => await context.RecipeImports.AsNoTracking()
+            .CountAsync(i => i.Status == Odyssey.Dtos.Recipes.RecipeImportStatus.Queued, cancellationToken),
+        JobType.NewsArticleExtraction => await context.NewsArticleExtractions.AsNoTracking()
+            .CountAsync(e => e.Status == Odyssey.Dtos.Internet.NewsExtractionStatus.Queued, cancellationToken),
+        JobType.PodcastAudioDownload => await context.PodcastEpisodeAudio.AsNoTracking()
+            .CountAsync(a => a.State == Odyssey.Dtos.Internet.PodcastAudioState.Queued, cancellationToken),
+        _ => null,
+    };
 
     /// <summary>Whether the job has anything to work on, when its next scheduled run is due, and its cadence.</summary>
     private async Task<(bool NotConfigured, DateTime? NextExpected, TimeSpan? Cadence)> ScheduleAsync(
@@ -273,6 +296,23 @@ public sealed class BackgroundJobsService(
         return run.ClaimedAtUtc is null
             ? run.StartedAtUtc >= now - JobCatalogue.UnclaimedRequestTimeout
             : run.LastActivityAtUtc >= now - entry.StaleAfter;
+    }
+
+    /// <summary>
+    /// A run doing work right now (<see cref="BackgroundJobSummary.IsActive"/>): a live <c>Running</c> row that is a
+    /// manual or API run, a job's exclusive scheduled pass, or a burst whose last work is within the job's
+    /// <see cref="JobCatalogueEntry.ActiveWindow"/>. A burst stays open until an idle tick closes it, so an open burst
+    /// alone does not mean the job is working.
+    /// </summary>
+    private static bool IsActive(OpenRun run, IReadOnlyList<JobHeartbeat> heartbeats, DateTime now)
+    {
+        if (run.Status != JobRunStatus.Running || !IsLiveRunning(run, heartbeats, now))
+        {
+            return false;
+        }
+
+        var entry = JobCatalogue.Get(run.JobType);
+        return run.Trigger != JobRunTrigger.Scheduled || !entry.RunsInBursts || run.LastActivityAtUtc >= now - entry.ActiveWindow;
     }
 
     private static JobRunTotals Totals(IReadOnlyCollection<RunFacts> runs, DateTime now) => new()

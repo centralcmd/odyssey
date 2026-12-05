@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Xml;
 using Odyssey.Core.Internet.News.Content;
+using Odyssey.Dtos.Internet;
 
 namespace Odyssey.Core.Internet.News.Opml;
 
@@ -14,7 +15,10 @@ public sealed record OpmlExportFeed(
     int? FetchIntervalMinutes,
     bool DownloadImages,
     bool Active,
-    IReadOnlyList<string> TagNames);
+    IReadOnlyList<string> TagNames,
+    NewsFeedKind? Kind = null,
+    bool AutoDownload = false,
+    int? AutoDeleteAfterDays = null);
 
 /// <summary>The loaded export: the feeds, and the folder names in their written order.</summary>
 public sealed record OpmlExportDocument(IReadOnlyList<OpmlExportFeed> Feeds, IReadOnlyList<string> Folders, DateTime CreatedAtUtc);
@@ -113,6 +117,24 @@ public static class OpmlDocumentWriter
 
         await writer.WriteAttributeStringAsync("odyssey", "downloadImages", OpmlDocumentReader.OdysseyNamespace, feed.DownloadImages ? "true" : "false");
         await writer.WriteAttributeStringAsync("odyssey", "active", OpmlDocumentReader.OdysseyNamespace, feed.Active ? "true" : "false");
+
+        // Issue #610 §8.3: the type for a decided feed only (an undecided one re-detects after a re-import), and the
+        // podcast automation for a podcast. type="rss" above is kept for every other reader.
+        if (feed.Kind is { } kind)
+        {
+            await writer.WriteAttributeStringAsync("odyssey", "kind", OpmlDocumentReader.OdysseyNamespace,
+                kind == NewsFeedKind.Podcast ? OpmlDocumentReader.KindPodcast : OpmlDocumentReader.KindArticle);
+            if (kind == NewsFeedKind.Podcast)
+            {
+                await writer.WriteAttributeStringAsync("odyssey", "autoDownload", OpmlDocumentReader.OdysseyNamespace, feed.AutoDownload ? "true" : "false");
+                if (feed.AutoDeleteAfterDays is { } days)
+                {
+                    await writer.WriteAttributeStringAsync("odyssey", "autoDeleteAfterDays", OpmlDocumentReader.OdysseyNamespace,
+                        days.ToString(CultureInfo.InvariantCulture));
+                }
+            }
+        }
+
         await writer.WriteEndElementAsync();
     }
 

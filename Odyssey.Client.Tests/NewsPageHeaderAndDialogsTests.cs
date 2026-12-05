@@ -247,7 +247,7 @@ public class NewsPageHeaderAndDialogsTests
 
         cut.FindComponent<OdsTagMultiSelect>().Find("button.odc-tagms-trigger").Click();
         cut.WaitForElement(".odc-tagms-search input").Input("Climate");
-        cut.Find("button.odc-tagms-create").Click();
+        cut.WaitForElement("button.odc-tagms-create").Click();
         cut.WaitForAssertion(() => Assert.Single(cut.FindComponent<OdsTagMultiSelect>().Instance.Value));
         release.SetResult();
         cut.WaitForAssertion(() => Assert.Empty(cut.FindComponent<OdsTagMultiSelect>().Instance.Value));

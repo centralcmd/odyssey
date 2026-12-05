@@ -41,6 +41,7 @@ public class NewsPageStatesTests
 
         Assert.Equal("true", cut.Find(".nw-loading").GetAttribute("aria-busy"));
         Assert.Contains("Loading articles…", cut.Find(".nw-loading [role=status]").TextContent, StringComparison.Ordinal);
+        Assert.Equal(5, cut.FindAll(".nw-loading .odc-skeleton").Count);
         await cut.InvokeAsync(() => catalogue.SetResult(Ok(new List<NewsFeedCatalogueEntry> { CatalogueFeed("Example News", id: FeedId) })));
         cut.WaitForAssertion(() => Assert.Single(CardNames(cut)));
     }

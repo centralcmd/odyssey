@@ -644,6 +644,105 @@ public class NewsFeedsPageTests
         Assert.Contains(cut.FindComponent<NewsFeedDialog>().Instance.Tags, t => t.NewsTagId == known.NewsTagId);
     }
 
+    [Fact]
+    public async Task An_edit_that_turns_a_podcast_into_articles_says_so()
+    {
+        var podcast = PodcastsPageTests.Podcast("Harbour Radio");
+        await using var context = Context([podcast]);
+        var cut = context.Render<NewsFeedsPage>();
+        cut.WaitForAssertion(() => Assert.Single(CardNames(cut)));
+
+        ClickMenu(cut, podcast, "Edit");
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindComponents<NewsFeedDialog>()));
+        var dialog = cut.FindComponent<NewsFeedDialog>();
+        var saved = podcast with { Kind = NewsFeedKind.Article, Podcast = null };
+        await cut.InvokeAsync(() => dialog.Instance.Saved.InvokeAsync(saved));
+
+        cut.WaitForAssertion(() => Assert.Contains("Feed saved as articles.", cut.Find(".mud-snackbar").TextContent, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task An_edit_that_keeps_the_kind_says_feed_saved()
+    {
+        var feed = Feed("Example News");
+        await using var context = Context([feed]);
+        context.News.Setup(n => n.UpdateFeedAsync(feed.Id, It.IsAny<UpdateNewsFeed>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Ok(feed with { Version = Guid.NewGuid() }));
+        var cut = context.Render<NewsFeedsPage>();
+        cut.WaitForAssertion(() => Assert.Single(CardNames(cut)));
+
+        ClickMenu(cut, feed, "Edit");
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindComponents<NewsFeedDialog>()));
+        Assert.True(await cut.InvokeAsync(() => cut.FindComponent<OdsFormDialog>().Instance.OnSubmit!()));
+
+        cut.WaitForAssertion(() => Assert.Equal(["Feed saved"], cut.FindAll(".mud-snackbar").Select(t => t.TextContent.Trim()).ToList()));
+    }
+
+    [Fact]
+    public async Task An_edit_that_turns_articles_into_a_podcast_says_episodes_follow_the_next_check()
+    {
+        var feed = Feed("Harbour Radio");
+        await using var context = Context([feed]);
+        var podcast = PodcastsPageTests.Podcast("Harbour Radio") with { Id = feed.Id };
+        context.News.Setup(n => n.UpdateFeedAsync(feed.Id, It.IsAny<UpdateNewsFeed>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Ok(podcast));
+        var cut = context.Render<NewsFeedsPage>();
+        cut.WaitForAssertion(() => Assert.Single(CardNames(cut)));
+
+        ClickMenu(cut, feed, "Edit");
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindComponents<NewsFeedDialog>()));
+        Assert.True(await cut.InvokeAsync(() => cut.FindComponent<OdsFormDialog>().Instance.OnSubmit!()));
+
+        cut.WaitForAssertion(() => Assert.Contains(cut.FindAll(".mud-snackbar"),
+            t => t.TextContent.Contains("Feed saved. Episodes appear after the next check.", StringComparison.Ordinal)));
+        Assert.DoesNotContain(cut.FindAll(".mud-snackbar"), t => t.TextContent.Contains("Feed saved as articles.", StringComparison.Ordinal));
+        Assert.DoesNotContain(cut.FindAll(".mud-snackbar"), t => t.TextContent.Trim() == "Feed saved");
+    }
+
+    // ── Card states (design system NewsFeeds.jsx NewsFeedRecord) ─────────────────────────────────
+
+    private static IRenderedComponent<Bunit.Rendering.ContainerFragment> RenderCard(NewsPageTestContext context, ExistingNewsFeed feed, bool busy = false, bool open = false) =>
+        context.Render<NewsFeedCard>(new Dictionary<string, object?>
+        {
+            [nameof(NewsFeedCard.Feed)] = feed,
+            [nameof(NewsFeedCard.Busy)] = busy,
+            [nameof(NewsFeedCard.Open)] = open,
+        });
+
+    [Fact]
+    public async Task A_busy_card_shows_a_saving_chip_beside_its_spinner()
+    {
+        await using var context = new NewsPageTestContext();
+        var feed = Feed("Example News");
+        var cut = RenderCard(context, feed, busy: true);
+
+        var chips = cut.FindAll(".odc-record-namerow .odc-chip").Select(c => c.TextContent.Trim()).ToList();
+        Assert.Contains("Saving…", chips);
+        Assert.NotNull(cut.Find(".nw-row-busy"));
+
+        await using var idleContext = new NewsPageTestContext();
+        var idle = RenderCard(idleContext, feed);
+        Assert.DoesNotContain(idle.FindAll(".odc-chip"), c => c.TextContent.Contains("Saving", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_card_sits_in_the_neutral_tile_wrapper_and_its_meta_uses_the_last_success()
+    {
+        await using var context = new NewsPageTestContext();
+        var cut = RenderCard(context, Feed("Never fetched", f => { f.LastSuccessAtUtc = null; f.LastCheckedAtUtc = NewsPageTestContext.Now.UtcDateTime; }));
+
+        Assert.NotNull(cut.Find($".nw-feed > .odc-record"));
+        Assert.Contains("Not fetched yet", cut.Find(".odc-record-meta").TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain("Checked", cut.Find(".odc-record-meta").TextContent, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("The site refused the request.", 403, "The site refused the request.")]
+    [InlineData(null, 200, "HTTP 200 — fetched")]
+    [InlineData(null, null, "Not fetched yet")]
+    public void The_last_result_tile_follows_the_design_system(string? message, int? status, string expected) =>
+        Assert.Equal(expected, NewsFeedCard.LastResult(new NewsFeedManagement { Url = "https://fetch.example/feed.xml", LastErrorMessage = message, LastHttpStatus = status }));
+
     private static async Task SaveThroughDialog(IRenderedComponent<Bunit.Rendering.ContainerFragment> cut, ExistingNewsFeed saved)
     {
         cut.FindAll("button").First(b => b.TextContent.Trim() == "New feed").Click();

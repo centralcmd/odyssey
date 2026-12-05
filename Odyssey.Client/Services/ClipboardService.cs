@@ -16,12 +16,25 @@ public interface IClipboardService
     /// unavailable) toasts an error. Returns whether the copy succeeded.
     /// </summary>
     Task<bool> CopyAsync(string text, string? successMessage = null);
+
+    /// <summary>
+    /// As <see cref="CopyAsync(string, string?)"/>, but toasts <paramref name="failureMessage"/>
+    /// instead of the generic error when the copy fails — for a surface whose design names its
+    /// own failure copy.
+    /// </summary>
+    Task<bool> CopyAsync(string text, string? successMessage, string failureMessage);
 }
 
 /// <inheritdoc cref="IClipboardService" />
 public sealed class ClipboardService(IJSRuntime js, ISnackbar snackbar) : IClipboardService
 {
-    public async Task<bool> CopyAsync(string text, string? successMessage = null)
+    public Task<bool> CopyAsync(string text, string? successMessage = null) =>
+        CopyCoreAsync(text, successMessage, null);
+
+    public Task<bool> CopyAsync(string text, string? successMessage, string failureMessage) =>
+        CopyCoreAsync(text, successMessage, failureMessage);
+
+    private async Task<bool> CopyCoreAsync(string text, string? successMessage, string? failureMessage)
     {
         try
         {
@@ -35,7 +48,7 @@ public sealed class ClipboardService(IJSRuntime js, ISnackbar snackbar) : IClipb
         }
         catch (Exception ex)
         {
-            snackbar.Add($"Unable to copy: {ex.Message}", Severity.Error);
+            snackbar.Add(failureMessage ?? $"Unable to copy: {ex.Message}", Severity.Error);
             return false;
         }
     }

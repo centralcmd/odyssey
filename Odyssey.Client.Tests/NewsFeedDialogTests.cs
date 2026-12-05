@@ -138,7 +138,7 @@ public class NewsFeedDialogTests
 
         Assert.False(await Submit(cut));
 
-        cut.WaitForAssertion(() => Assert.Contains("The limit has been reached. An administrator can raise it in Settings.", cut.Markup, StringComparison.Ordinal));
+        cut.WaitForAssertion(() => Assert.Contains("The feed limit has been reached. An administrator can raise it in Settings.", cut.Markup, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -391,5 +391,173 @@ public class NewsFeedDialogTests
         Assert.Equal("Close", form.Instance.CancelLabel);
         Assert.Contains(context.Ctx.JSInterop.Invocations, i => i.Identifier == "odsFocusDialogCancel");
         Assert.Equal([feed.Id], probe.Deleted);
+    }
+
+    // ── Feed type detection (issue #614 §3, over #610 §5) ──────────────────────────────────────────
+
+    private static IReadOnlyList<string> TypeValues(IRenderedComponent<Bunit.Rendering.ContainerFragment> cut) =>
+        [.. cut.FindAll($"#{NewsFeedDialog.KindId} input[type=radio]").Select(i => i.GetAttribute("value")!)];
+
+    private static string? CheckedType(IRenderedComponent<Bunit.Rendering.ContainerFragment> cut) =>
+        cut.FindComponent<OdsRadioGroup>().Instance.Value;
+
+    [Fact] // AC 1–3
+    public async Task New_feed_offers_automatic_first_and_selected_and_sends_it_without_automation()
+    {
+        await using var context = new NewsPageTestContext();
+        NewNewsFeed? sent = null;
+        context.News.Setup(n => n.CreateFeedAsync(It.IsAny<NewNewsFeed>(), It.IsAny<CancellationToken>()))
+            .Callback((NewNewsFeed f, CancellationToken _) => sent = f)
+            .ReturnsAsync(Ok(NewsFeedsPageTests.Feed("New")));
+        var (cut, _) = Render(context);
+
+        Assert.Equal(["Automatic", "Article", "Podcast"], TypeValues(cut));
+        Assert.Equal("Automatic", CheckedType(cut));
+        Assert.Empty(cut.FindAll("fieldset.pod-fieldset"));
+        var automatic = cut.Find($"#{NewsFeedDialog.KindId} input[value='Automatic']");
+        var description = cut.Find($"#{automatic.GetAttribute("aria-describedby")}").TextContent;
+        Assert.Contains("Podcast settings become available once it is a podcast.", description, StringComparison.Ordinal);
+
+        Input(cut, NewsFeedDialog.UrlId).Input("https://new.example/feed.xml");
+        Assert.True(await Submit(cut));
+
+        Assert.Equal((NewsFeedKindChoice.Automatic, false, false), (sent!.Kind, sent.AutoDownload, sent.AutoDeleteEnabled));
+    }
+
+    [Fact] // AC 1
+    public void New_podcast_keeps_articles_and_podcast_with_podcast_selected() =>
+        Assert.Equal(["Article", "Podcast"], NewsFeedDialog.TypeOptions(false, NewsFeedKind.Podcast, null).Select(o => o.Value));
+
+    [Fact] // AC 4
+    public async Task Editing_an_undecided_feed_offers_automatic_and_podcast_and_sends_automatic()
+    {
+        var feed = NewsFeedsPageTests.Feed("Pending", f => f.KindSource = NewsFeedKindSource.Pending);
+        await using var context = new NewsPageTestContext();
+        UpdateNewsFeed? sent = null;
+        context.News.Setup(n => n.UpdateFeedAsync(feed.Id, It.IsAny<UpdateNewsFeed>(), It.IsAny<CancellationToken>()))
+            .Callback((Guid _, UpdateNewsFeed u, CancellationToken _) => sent = u)
+            .ReturnsAsync(Ok(feed));
+        var (cut, _) = Render(context, feed);
+
+        Assert.Equal(["Automatic", "Podcast"], TypeValues(cut));
+        Assert.Equal("Automatic", CheckedType(cut));
+        Input(cut, NewsFeedDialog.TitleFieldId).Input("Renamed");
+        Assert.True(await Submit(cut));
+
+        Assert.Equal(NewsFeedKindChoice.Automatic, sent!.Kind);
+    }
+
+    [Theory] // AC 5
+    [InlineData(NewsFeedKindSource.User)]
+    [InlineData(NewsFeedKindSource.Import)]
+    [InlineData(NewsFeedKindSource.Detected)]
+    [InlineData(NewsFeedKindSource.Unknown)]
+    public void Editing_a_decided_feed_offers_articles_and_podcast(NewsFeedKindSource source) =>
+        Assert.Equal(["Article", "Podcast"], NewsFeedDialog.TypeOptions(true, NewsFeedKind.Article, source).Select(o => o.Value));
+
+    [Fact] // AC 19
+    public void An_unknown_source_with_articles_unchanged_sends_automatic_and_an_unchanged_podcast_sends_podcast()
+    {
+        var article = NewsFeedsPageTests.Feed("A", f => f.KindSource = NewsFeedKindSource.Unknown);
+        var podcast = article with { Kind = NewsFeedKind.Podcast };
+
+        Assert.Equal(NewsFeedKindChoice.Automatic, NewsFeedDialog.ChoiceToSend(article, NewsFeedKindChoice.Article));
+        Assert.Equal(NewsFeedKindChoice.Podcast, NewsFeedDialog.ChoiceToSend(podcast, NewsFeedKindChoice.Podcast));
+        Assert.Equal(NewsFeedKindChoice.Article, NewsFeedDialog.ChoiceToSend(article with { KindSource = NewsFeedKindSource.User }, NewsFeedKindChoice.Article));
+    }
+
+    [Theory] // AC 8
+    [InlineData(NewsFeedKind.Podcast, NewsFeedKindSource.Detected, "Reloaded. Updated from the server: Type (now Podcast, detected automatically).", "Podcast")]
+    [InlineData(NewsFeedKind.Article, NewsFeedKindSource.Detected, "Reloaded. Updated from the server: Type (now Articles, detected automatically).", "Article")]
+    public async Task A_reload_after_detection_names_the_type_drops_automatic_and_focuses_the_checked_radio(
+        NewsFeedKind kind, NewsFeedKindSource source, string status, string selected)
+    {
+        var feed = NewsFeedsPageTests.Feed("Pending", f => f.KindSource = NewsFeedKindSource.Pending);
+        var server = feed with { Version = Guid.NewGuid(), Kind = kind, KindSource = source };
+        await using var context = new NewsPageTestContext();
+        context.News.Setup(n => n.UpdateFeedAsync(feed.Id, It.IsAny<UpdateNewsFeed>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Fail<ExistingNewsFeed>(HttpStatusCode.Conflict, NewsErrorCodes.FeedChanged));
+        context.News.Setup(n => n.GetFeedAsync(feed.Id, It.IsAny<CancellationToken>())).ReturnsAsync(Ok(server));
+        var (cut, _) = Render(context, feed);
+
+        Assert.False(await Submit(cut));
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll($"#{NewsFeedDialog.ReloadId}")));
+        cut.Find($"#{NewsFeedDialog.ReloadId}").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains(status, cut.Markup, StringComparison.Ordinal));
+        Assert.Equal(["Article", "Podcast"], TypeValues(cut));
+        Assert.Equal(selected, CheckedType(cut));
+        Assert.Contains(context.Ctx.JSInterop.Invocations, i => i.Identifier == "odsFocusRadioGroup" && Equals(i.Arguments[0], NewsFeedDialog.KindId));
+    }
+
+    [Fact] // AC 8
+    public void The_reload_type_names_its_source()
+    {
+        Assert.Equal("Podcast, from import", NewsFeedDialog.TypeNowText(NewsFeedKind.Podcast, NewsFeedKindSource.Import));
+        Assert.Equal("Podcast", NewsFeedDialog.TypeNowText(NewsFeedKind.Podcast, NewsFeedKindSource.User));
+    }
+
+    [Fact] // AC 9
+    public async Task Automation_refused_on_an_undecided_feed_lands_on_the_type_group_without_a_snackbar()
+    {
+        var feed = NewsFeedsPageTests.Feed("Pending", f => f.KindSource = NewsFeedKindSource.Pending);
+        await using var context = new NewsPageTestContext();
+        context.News.Setup(n => n.UpdateFeedAsync(feed.Id, It.IsAny<UpdateNewsFeed>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Fail<ExistingNewsFeed>(HttpStatusCode.UnprocessableEntity, NewsErrorCodes.FeedAutomationNotPodcast,
+                errors: new Dictionary<string, string[]> { ["autoDeleteEnabled"] = ["Automation is for podcasts only."] }));
+        var (cut, _) = Render(context, feed);
+
+        Assert.False(await Submit(cut));
+
+        cut.WaitForAssertion(() => Assert.Equal("Automation is for podcasts only.", cut.FindComponent<OdsRadioGroup>().Instance.Error));
+        Assert.Empty(cut.FindAll(".mud-snackbar"));
+        Assert.Contains(context.Ctx.JSInterop.Invocations, i => i.Identifier == "odsFocusRadioGroup" && Equals(i.Arguments[0], NewsFeedDialog.KindId));
+    }
+
+    [Theory] // AC 7
+    [InlineData(NewsFeedKind.Podcast, NewsFeedKindSource.Detected, "Podcast · detected automatically")]
+    [InlineData(NewsFeedKind.Article, NewsFeedKindSource.Detected, "Articles · detected automatically")]
+    [InlineData(NewsFeedKind.Podcast, NewsFeedKindSource.Import, "Podcast · from import")]
+    [InlineData(NewsFeedKind.Article, NewsFeedKindSource.Import, "Articles · from import")]
+    [InlineData(NewsFeedKind.Podcast, NewsFeedKindSource.User, "Podcast")]
+    [InlineData(NewsFeedKind.Article, NewsFeedKindSource.Unknown, "Articles")]
+    public void The_type_tile_names_the_kind_and_where_it_came_from(NewsFeedKind kind, NewsFeedKindSource source, string text) =>
+        Assert.Equal(text, NewsFeedCard.TypeText(kind, source));
+
+    [Fact] // AC 4
+    public async Task Picking_podcast_on_an_undecided_feed_sends_podcast()
+    {
+        var feed = NewsFeedsPageTests.Feed("Pending", f => f.KindSource = NewsFeedKindSource.Pending);
+        await using var context = new NewsPageTestContext();
+        UpdateNewsFeed? sent = null;
+        context.News.Setup(n => n.UpdateFeedAsync(feed.Id, It.IsAny<UpdateNewsFeed>(), It.IsAny<CancellationToken>()))
+            .Callback((Guid _, UpdateNewsFeed u, CancellationToken _) => sent = u)
+            .ReturnsAsync(Ok(feed));
+        var (cut, _) = Render(context, feed);
+
+        cut.Find($"#{NewsFeedDialog.KindId} input[value='Podcast']").Change(true);
+        Assert.True(await Submit(cut));
+
+        Assert.Equal(NewsFeedKindChoice.Podcast, sent!.Kind);
+    }
+
+    [Fact] // AC 8
+    public async Task The_servers_type_wins_on_reload_even_when_the_reader_changed_it()
+    {
+        var feed = NewsFeedsPageTests.Feed("Pending", f => f.KindSource = NewsFeedKindSource.Pending);
+        var server = feed with { Version = Guid.NewGuid(), Kind = NewsFeedKind.Article, KindSource = NewsFeedKindSource.Import };
+        await using var context = new NewsPageTestContext();
+        context.News.Setup(n => n.UpdateFeedAsync(feed.Id, It.IsAny<UpdateNewsFeed>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Fail<ExistingNewsFeed>(HttpStatusCode.Conflict, NewsErrorCodes.FeedChanged));
+        context.News.Setup(n => n.GetFeedAsync(feed.Id, It.IsAny<CancellationToken>())).ReturnsAsync(Ok(server));
+        var (cut, _) = Render(context, feed);
+
+        cut.Find($"#{NewsFeedDialog.KindId} input[value='Podcast']").Change(true);
+        Assert.False(await Submit(cut));
+        cut.WaitForAssertion(() => Assert.Contains(context.Ctx.JSInterop.Invocations, i => i.Identifier == "odsFocusById" && Equals(i.Arguments[0], NewsFeedDialog.ConflictId)));
+        cut.Find($"#{NewsFeedDialog.ReloadId}").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("Reloaded. Updated from the server: Type (now Articles, from import).", cut.Markup, StringComparison.Ordinal));
+        Assert.Equal("Article", CheckedType(cut));
     }
 }

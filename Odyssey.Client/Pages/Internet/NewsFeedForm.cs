@@ -9,7 +9,7 @@ namespace Odyssey.Client.Pages.Internet;
 /// </summary>
 public static class NewsFeedForm
 {
-    public const string UrlMessage = "Enter the feed’s full address, starting with http:// or https://.";
+    public const string UrlMessage = "Enter the feed’s full web address, starting with http:// or https://.";
 
     public static readonly string TitleMessage = $"Keep it under {NewsLimits.MaxCustomTitleLength} characters.";
 

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Odyssey.Context;
 using Odyssey.Core.Internet.News.Reading;
+using Odyssey.Dtos.Internet;
 
 namespace Odyssey.Core.Internet.News.Opml;
 
@@ -81,7 +82,10 @@ public sealed class NewsOpmlExportService(OdysseyContext context, TimeProvider t
                         FetchIntervalMinutes: feed.FetchIntervalMinutes,
                         DownloadImages: feed.DownloadImages,
                         Active: feed.IsActive && feed.ArchivedAtUtc is null,
-                        TagNames: names);
+                        TagNames: names,
+                        Kind: feed.KindSource == NewsFeedKindSource.Pending ? null : feed.Kind,
+                        AutoDownload: feed.AutoDownload,
+                        AutoDeleteAfterDays: feed.AutoDeleteEnabled ? feed.AutoDeleteAfterDays : null);
                 })
                 .OrderBy(f => f.DisplayTitle, StringComparer.CurrentCultureIgnoreCase)
                 .ThenBy(f => f.Url, StringComparer.Ordinal)

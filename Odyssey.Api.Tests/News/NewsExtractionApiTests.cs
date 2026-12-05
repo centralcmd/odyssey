@@ -319,7 +319,7 @@ public class NewsExtractionApiTests(NewsExtractionApiTests.Host host) : SharedAp
             Url = created.Management!.Url,
             DownloadImages = true,
             IsActive = true,
-            Kind = NewsFeedKind.Article,
+            Kind = NewsFeedKindChoice.Article,
             AutoDownload = false,
             AutoDeleteEnabled = false,
             AutoDeleteAfterDays = 30,

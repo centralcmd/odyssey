@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.JSInterop;
 using MudBlazor;
 using Odyssey.ApiClient;
 using Odyssey.ApiClient.Resources;
@@ -33,9 +34,19 @@ public partial class BookDialog
     /// <summary>Raised with the saved book (created or updated).</summary>
     [Parameter] public EventCallback<ExistingBook> OnSaved { get; set; }
 
+    [Inject] private IJSRuntime Js { get; set; } = default!;
+
+    /// <summary>The conflict alert's Reload link: it takes focus when the alert appears, and the confirm returns there.</summary>
+    internal const string ReloadId = "bk-dlg-reload";
+
+    private const string FieldIdPrefix = "bk-f-";
+
     private bool IsEdit => Book is not null;
 
     private bool _shown;
+    private bool _saving;
+    private string? _focusId;
+    private OdsLiveAnnouncer? _announcer;
     private bool _discardOpen;
     private bool _reloadOpen;
     private bool _conflict;
@@ -179,19 +190,23 @@ public partial class BookDialog
 
     private string? YearError => BookVisuals.ParseYear(_year, out _);
 
+    private const string YearHelpText = "Use a minus sign for BC — −44 is 44 BC.";
+
     private string YearHelp =>
         BookVisuals.ParseYear(_year, out var year) is null && year is < 0
-            ? $"Shown as {BookVisuals.Year(year.Value)}."
-            : "Use a minus sign for BC — −44 is 44 BC.";
+            ? $"{YearHelpText} Shown as {BookVisuals.Year(year.Value)}."
+            : YearHelpText;
 
     private (string? Normalized, string? Error) IsbnCheck => BookVisuals.Isbn(_isbn);
 
     private string? IsbnError => string.IsNullOrWhiteSpace(_isbn) ? null : IsbnCheck.Error;
 
-    private string? IsbnHelp =>
-        IsbnCheck.Normalized is { } saved && saved != _isbn?.Trim()
-            ? $"Saved as {saved}."
-            : "Hyphens and spaces are fine; it is saved as digits.";
+    private const string IsbnHelpText = "ISBN-10 or ISBN-13; hyphens and spaces are fine.";
+
+    private string IsbnHelp =>
+        !string.IsNullOrWhiteSpace(_isbn) && IsbnCheck.Normalized is { } saved && saved != _isbn
+            ? $"{IsbnHelpText} Saved as {saved}."
+            : IsbnHelpText;
 
     private IReadOnlyList<OdsOption> TagOptions
     {
@@ -233,8 +248,51 @@ public partial class BookDialog
                 .Concat(_createdTags.Select(o => new TagNameEntry(o.Label, false))),
             text, TagNameRule.Pages.Book);
 
-    private string? TagHelp =>
-        _tagIds.Count >= BookLimits.MaxTags * 4 / 5 ? $"{_tagIds.Count} of {BookLimits.MaxTags} tags." : null;
+    /// <summary>The Tags divider's counter, from 80 % of the cap on (design system · Tags SectionDivider meta).</summary>
+    internal string? TagMeta =>
+        _tagIds.Count >= (int)Math.Ceiling(BookLimits.MaxTags * 0.8) ? $"{_tagIds.Count} of {BookLimits.MaxTags} tags" : null;
+
+    // ── Error summary and focus ─────────────────────────────────────────────────────────────
+
+    private static string F(string field) => FieldIdPrefix + field;
+
+    // Form order, so the summary lists problems top to bottom whatever order they were found in.
+    private static readonly string[] FieldOrder =
+        ["title", "publisher", "year", "isbn", "format", "status", "description", "notes", "mainAuthorContactId", "tagIds"];
+
+    /// <summary>The footer ErrorSummary's entries: each blocking message, jumping to its field.</summary>
+    internal IReadOnlyList<OdsErrorSummaryProblem> Problems =>
+        [.. FieldOrder.Where(_errors.ContainsKey).Select(f => new OdsErrorSummaryProblem(_errors[f], TargetId: F(f)))];
+
+    internal static string ProblemsAnnouncement(int count) => $"{count} problem{(count == 1 ? "" : "s")} to fix before saving.";
+
+    private Task Announce(string message) => _announcer?.Announce(message) ?? Task.CompletedTask;
+
+    private Task JumpAsync(OdsErrorSummaryProblem problem)
+    {
+        _focusId = problem.TargetId;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusId is not { } id)
+        {
+            return;
+        }
+
+        _focusId = null;
+        try
+        {
+            // The body is teleported into the dialog provider, which renders after this component: wait two frames.
+            await Js.InvokeVoidAsync("odsFocusFirstIn", id, true, 2);
+        }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException)
+        {
+            // No JS runtime (bUnit, teardown).
+        }
+    }
 
     // ── Save ────────────────────────────────────────────────────────────────────────────────
 
@@ -242,7 +300,7 @@ public partial class BookDialog
     {
         if (string.IsNullOrWhiteSpace(_title))
         {
-            _errors["title"] = "Enter a title.";
+            _errors["title"] = "Give the book a title.";
         }
 
         if (YearError is { } yearError)
@@ -262,7 +320,7 @@ public partial class BookDialog
 
         if (_tagIds.Count > BookLimits.MaxTags)
         {
-            _errors["tagIds"] = $"A book carries at most {BookLimits.MaxTags} tags.";
+            _errors["tagIds"] = $"A book can have {BookLimits.MaxTags} tags. Remove {_tagIds.Count - BookLimits.MaxTags}.";
         }
 
         return _errors.Count == 0;
@@ -318,11 +376,34 @@ public partial class BookDialog
 
     private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
+    /// <summary>The footer's primary action: re-entrancy and the busy state, then the save; a success closes.</summary>
+    private async Task SubmitAsync()
+    {
+        if (_saving)
+        {
+            return;
+        }
+
+        _saving = true;
+        try
+        {
+            if (await SaveAsync())
+            {
+                await OpenChanged.InvokeAsync(false);
+            }
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
     private async Task<bool> SaveAsync()
     {
         _errors.Clear();
         if (!Validate())
         {
+            await Announce(ProblemsAnnouncement(_errors.Count));
             StateHasChanged();
             return false;
         }
@@ -341,7 +422,9 @@ public partial class BookDialog
 
         if (!result.IsSuccess && result.Problem?.Code == BookRecord.VersionConflictCode)
         {
+            // Save stays available; the alert's Reload link takes focus (design system · the alert's autofocused fix).
             _conflict = true;
+            _focusId = ReloadId;
             StateHasChanged();
             return false;
         }
@@ -383,17 +466,12 @@ public partial class BookDialog
     // ── Close, discard and reload ───────────────────────────────────────────────────────────
 
     /// <summary>
-    /// The form closed (Cancel, Esc, the close button, or a save). With unsaved changes it reopens behind a confirm —
+    /// The form was asked to close (Cancel, Esc, the close button). With unsaved changes it reopens behind a confirm —
     /// the draft lives in this component, so <i>Keep editing</i> brings it back untouched.
     /// </summary>
-    private async Task OnShownChanged(bool shown)
+    private async Task RequestCloseAsync()
     {
-        _shown = shown;
-        if (shown)
-        {
-            return;
-        }
-
+        _shown = false;
         if (Dirty)
         {
             _discardOpen = true;
@@ -422,7 +500,7 @@ public partial class BookDialog
     }
 
     // The confirm stacks over the form, which stays open behind it with the draft.
-    private void AskReloadAsync() => _reloadOpen = true;
+    private void AskReload() => _reloadOpen = true;
 
     private async Task<bool> ReloadAsync()
     {
@@ -437,6 +515,9 @@ public partial class BookDialog
         {
             Seed(fresh);
             _authorOptions = [.. AuthorCandidates(fresh, _contacts).Select(OdsContactOptions.From)];
+            // The Reload link is gone with the alert: focus the first field rather than leave it on nothing.
+            _focusId = F("title");
+            await Announce("Loaded the latest version.");
         }
 
         StateHasChanged();

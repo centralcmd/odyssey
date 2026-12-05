@@ -71,11 +71,30 @@ public partial class NewsFeedDialog
     /// <summary>New feed only: the Type the dialog opens with — <c>Podcast</c> from the Podcasts page (issue #559 §3.4).</summary>
     [Parameter] public NewsFeedKind InitialKind { get; set; } = NewsFeedKind.Article;
 
-    internal static readonly IReadOnlyList<OdsRadioOption> KindOptions =
-    [
-        new(nameof(NewsFeedKind.Article), "Articles") { Description = "News and blog posts" },
-        new(nameof(NewsFeedKind.Podcast), "Podcast") { Description = "Episodes with downloadable audio" },
-    ];
+    internal static readonly OdsRadioOption AutomaticOption =
+        new(nameof(NewsFeedKindChoice.Automatic), "Automatic")
+        {
+            // The reason the Podcast settings are absent lives in the option's own description, read with the radio
+            // (a group-level help line is not re-read while arrowing between radios; issue #614 §6.2).
+            Description = "Odyssey picks Podcast or Articles after the first fetch. Podcast settings become available once it is a podcast.",
+        };
+
+    internal static readonly OdsRadioOption ArticlesOption = new(nameof(NewsFeedKindChoice.Article), "Articles") { Description = "News and blog posts" };
+
+    internal static readonly OdsRadioOption PodcastOption = new(nameof(NewsFeedKindChoice.Podcast), "Podcast") { Description = "Episodes with downloadable audio" };
+
+    /// <summary>
+    /// The Type options per context (issue #614 §3): New feed offers Automatic first; New podcast keeps Articles · Podcast;
+    /// an undecided feed's edit offers Automatic · Podcast (never Articles, which the server would keep undecided, so the
+    /// choice would silently do nothing); a decided feed — or one whose source this build does not know — keeps
+    /// Articles · Podcast.
+    /// </summary>
+    internal static IReadOnlyList<OdsRadioOption> TypeOptions(bool editing, NewsFeedKind initialKind, NewsFeedKindSource? source) =>
+        !editing
+            ? (initialKind == NewsFeedKind.Podcast ? [ArticlesOption, PodcastOption] : [AutomaticOption, ArticlesOption, PodcastOption])
+            : source == NewsFeedKindSource.Pending ? [AutomaticOption, PodcastOption] : [ArticlesOption, PodcastOption];
+
+    private IReadOnlyList<OdsRadioOption> KindOptions => TypeOptions(IsEdit, InitialKind, _base?.KindSource);
 
     /// <summary>Full-text extraction's three modes, each described (issue #606 §3.6).</summary>
     internal static readonly IReadOnlyList<OdsRadioOption> ExtractionModeOptions =
@@ -89,14 +108,17 @@ public partial class NewsFeedDialog
 
     private bool IsEdit => Feed is not null;
 
-    private bool IsPodcast => _kind == NewsFeedKind.Podcast;
+    private bool IsPodcast => _choice == NewsFeedKindChoice.Podcast;
 
     private string DialogTitle => IsEdit
         ? (_base?.Kind == NewsFeedKind.Podcast ? "Edit podcast" : "Edit feed")
         : (InitialKind == NewsFeedKind.Podcast ? "New podcast" : "New feed");
 
     private OdsRadioGroup? _kindGroup;
-    private NewsFeedKind _kind = NewsFeedKind.Article;
+    private NewsFeedKindChoice _choice = NewsFeedKindChoice.Automatic;
+
+    /// <summary>The server's type after a Reload that changed it: what the status line names (issue #614 §3 state 6).</summary>
+    private (NewsFeedKind Kind, NewsFeedKindSource Source)? _typeNow;
     private bool _autoDownload;
     private bool _autoDelete;
     private decimal? _autoDays = PodcastLimits.DefaultAutoDeleteDays;
@@ -149,7 +171,8 @@ public partial class NewsFeedDialog
 
     private void OnKindChanged(string value)
     {
-        _kind = Enum.TryParse<NewsFeedKind>(value, out var kind) ? kind : NewsFeedKind.Article;
+        // An unparseable value falls back to an option every context offers: Podcast is in each set, Articles is not.
+        _choice = Enum.TryParse<NewsFeedKindChoice>(value, out var choice) ? choice : NewsFeedKindChoice.Podcast;
         _kindError = null;
         _automationError = null;
     }
@@ -272,7 +295,27 @@ public partial class NewsFeedDialog
 
     internal string ReloadedText => _updatedFields.Count == 0
         ? "Reloaded. Nothing changed on the server."
-        : $"Reloaded. Updated from the server: {string.Join(", ", _updatedFields)}.";
+        : $"Reloaded. Updated from the server: {string.Join(", ", _updatedFields.Select(f => f == TypeField && _typeNow is { } now ? $"Type (now {TypeNowText(now.Kind, now.Source)})" : f))}.";
+
+    private const string TypeField = "Type";
+
+    /// <summary>"Podcast, detected automatically" · "Articles, from import" · "Podcast" for the user's own choice.</summary>
+    internal static string TypeNowText(NewsFeedKind kind, NewsFeedKindSource source)
+    {
+        var word = kind == NewsFeedKind.Podcast ? "Podcast" : "Articles";
+        return source switch
+        {
+            NewsFeedKindSource.Detected => $"{word}, detected automatically",
+            NewsFeedKindSource.Import => $"{word}, from import",
+            _ => word,
+        };
+    }
+
+    /// <summary>The Type a feed's edit opens with: Automatic while its type is undecided, else its kind.</summary>
+    internal static NewsFeedKindChoice ChoiceFor(ExistingNewsFeed feed) =>
+        feed.KindSource == NewsFeedKindSource.Pending ? NewsFeedKindChoice.Automatic
+        : feed.Kind == NewsFeedKind.Podcast ? NewsFeedKindChoice.Podcast
+        : NewsFeedKindChoice.Article;
 
     protected override void OnParametersSet()
     {
@@ -320,7 +363,8 @@ public partial class NewsFeedDialog
         _downloadImages = feed?.DownloadImages ?? true;
         _active = feed?.IsActive ?? true;
         _tagIds = feed is null ? [] : [.. feed.TagIds.Select(id => id.ToString())];
-        _kind = feed?.Kind is NewsFeedKind.Podcast or NewsFeedKind.Article ? feed.Kind : feed is null ? InitialKind : NewsFeedKind.Article;
+        _choice = feed is not null ? ChoiceFor(feed)
+            : InitialKind == NewsFeedKind.Podcast ? NewsFeedKindChoice.Podcast : NewsFeedKindChoice.Automatic;
         _autoDownload = feed?.Podcast?.AutoDownload ?? false;
         _autoDelete = feed?.Podcast?.AutoDeleteEnabled ?? false;
         _autoDays = feed?.Podcast?.AutoDeleteAfterDays ?? PodcastLimits.DefaultAutoDeleteDays;
@@ -359,12 +403,12 @@ public partial class NewsFeedDialog
         if (FirstInvalidField() is { } invalid)
         {
             StateHasChanged();
-            await FocusAsync(invalid);
+            await FocusFieldAsync(invalid);
             return false;
         }
 
         // Podcast → Articles is ALWAYS confirmed (§3.4, sec F2), with the stored-audio count from a fresh read.
-        if (Feed is { } editing && (_base ?? editing).Kind == NewsFeedKind.Podcast && _kind == NewsFeedKind.Article)
+        if (Feed is { } editing && (_base ?? editing).Kind == NewsFeedKind.Podcast && _choice == NewsFeedKindChoice.Article)
         {
             var fresh = await News.GetFeedAsync(editing.Id);
             _switchBackCount = fresh.IsSuccess ? fresh.Value?.Podcast?.StoredAudioCount : null;
@@ -408,7 +452,7 @@ public partial class NewsFeedDialog
             return;
         }
 
-        _kind = NewsFeedKind.Podcast;
+        _choice = NewsFeedKindChoice.Podcast;
         StateHasChanged();
         if (_kindGroup is { } group)
         {
@@ -439,7 +483,7 @@ public partial class NewsFeedDialog
                 TagIds = [.. _tagIds.Select(Guid.Parse)],
                 // A PUT is a full replacement (issue #556 §5.1 #2): all four are always sent. With Articles selected
                 // the automation goes as off — the server refuses it on an article feed — and the day count as kept.
-                Kind = _kind,
+                Kind = ChoiceToSend(current, _choice),
                 AutoDownload = IsPodcast && _autoDownload,
                 AutoDeleteEnabled = IsPodcast && _autoDelete,
                 AutoDeleteAfterDays = DaysToSend(current),
@@ -458,7 +502,7 @@ public partial class NewsFeedDialog
                 FetchIntervalMinutes = interval,
                 DownloadImages = _downloadImages,
                 TagIds = _tagIds.Count == 0 ? null : [.. _tagIds.Select(Guid.Parse)],
-                Kind = _kind,
+                Kind = _choice,
                 AutoDownload = IsPodcast && _autoDownload,
                 AutoDeleteEnabled = IsPodcast && _autoDelete,
                 AutoDeleteAfterDays = DaysToSend(null),
@@ -471,7 +515,7 @@ public partial class NewsFeedDialog
         {
             if (Feed is not null && (_base?.Kind ?? Feed.Kind) == NewsFeedKind.Article && saved.Kind == NewsFeedKind.Podcast)
             {
-                NewsFeedback.Success(Snackbar, "Saved as a podcast. Episodes appear after the next check.");
+                NewsFeedback.Success(Snackbar, "Feed saved. Episodes appear after the next check.");
             }
 
             await Saved.InvokeAsync(saved);
@@ -481,6 +525,15 @@ public partial class NewsFeedDialog
         await ShowFailureAsync(result);
         return false;
     }
+
+    /// <summary>
+    /// The kind an edit sends (issue #614 §3): the choice, except that a source this build does not know with Articles
+    /// unchanged sends Automatic, which leaves a decided feed as it is and can never read as an echo on the server.
+    /// </summary>
+    internal static NewsFeedKindChoice ChoiceToSend(ExistingNewsFeed current, NewsFeedKindChoice choice) =>
+        current.KindSource == NewsFeedKindSource.Unknown && choice == NewsFeedKindChoice.Article && current.Kind == NewsFeedKind.Article
+            ? NewsFeedKindChoice.Automatic
+            : choice;
 
     /// <summary>The kept day count: a valid draft, else the feed's own, else the default (a hidden field is never validated).</summary>
     private int DaysToSend(ExistingNewsFeed? current) =>
@@ -521,7 +574,7 @@ public partial class NewsFeedDialog
         }
         else if (NewsFeedback.Is(problem, NewsErrorCodes.FeedLimit))
         {
-            _formAlert = "The limit has been reached. An administrator can raise it in Settings.";
+            _formAlert = "The feed limit has been reached. An administrator can raise it in Settings.";
         }
         else if (NewsFeedback.Is(problem, NewsErrorCodes.TagNotUsable))
         {
@@ -569,12 +622,16 @@ public partial class NewsFeedDialog
         else if (NewsFeedback.Is(problem, NewsErrorCodes.FeedAutomationNotPodcast)
             || problem?.ErrorFor("autoDownload") is not null || problem?.ErrorFor("autoDeleteEnabled") is not null)
         {
-            // The server wins on the switch it names (§7): shown in the Podcast settings group.
-            _automationError = problem?.ErrorFor("autoDownload") ?? problem?.ErrorFor("autoDeleteEnabled") ?? problem!.Message;
-            if (!IsPodcast)
+            // The server wins on the switch it names (§7): shown in the Podcast settings group, or — with no podcast
+            // settings on screen (Automatic or Articles) — on the Type group itself (issue #614 §7).
+            var message = problem?.ErrorFor("autoDownload") ?? problem?.ErrorFor("autoDeleteEnabled") ?? problem!.Message;
+            if (IsPodcast)
             {
-                NewsFeedback.Failure(Snackbar, problem, "Couldn’t save the feed");
-                return;
+                _automationError = message;
+            }
+            else
+            {
+                _kindError = message;
             }
         }
         else
@@ -586,7 +643,7 @@ public partial class NewsFeedDialog
         StateHasChanged();
         if (FirstInvalidField() is { } field)
         {
-            await FocusAsync(field);
+            await FocusFieldAsync(field);
         }
     }
 
@@ -622,7 +679,14 @@ public partial class NewsFeedDialog
         _conflict = Conflict.Reloaded;
         await Refreshed.InvokeAsync(server);
         StateHasChanged();
-        await FocusAsync(FieldIdOf(updated.FirstOrDefault()) ?? UrlId);
+        if (updated.FirstOrDefault() == TypeField)
+        {
+            await FocusFieldAsync(KindId);
+        }
+        else
+        {
+            await FocusAsync(FieldIdOf(updated.FirstOrDefault()) ?? UrlId);
+        }
     }
 
     /// <summary>
@@ -663,10 +727,13 @@ public partial class NewsFeedDialog
         // Not a field here: the dialog only carries the server's value back unchanged.
         _active = server.IsActive;
 
-        if (before.Kind != server.Kind)
+        // The type changed when its kind OR its source did: Pending → Detected Article keeps the kind (issue #614 §3).
+        if (before.Kind != server.Kind || before.KindSource != server.KindSource)
         {
-            _kind = server.Kind is NewsFeedKind.Podcast ? NewsFeedKind.Podcast : NewsFeedKind.Article;
-            updated.Add("Type");
+            _choice = ChoiceFor(server);
+            _typeNow = (server.Kind, server.KindSource);
+            _kindError = null;
+            updated.Add(TypeField);
         }
 
         var a = before.Podcast;
@@ -724,6 +791,21 @@ public partial class NewsFeedDialog
         catch (JSException)
         {
         }
+    }
+
+    /// <summary>
+    /// Focuses a field by id. The Type group's id is a <c>fieldset</c>, which cannot take focus, so Type is always focused
+    /// through <see cref="OdsRadioGroup.FocusAsync"/>, which moves to its checked radio.
+    /// </summary>
+    private async Task FocusFieldAsync(string id)
+    {
+        if (id == KindId && _kindGroup is { } group)
+        {
+            await group.FocusAsync(frames: 2);
+            return;
+        }
+
+        await FocusAsync(id);
     }
 
     private async Task FocusAsync(string id)

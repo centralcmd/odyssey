@@ -160,11 +160,18 @@ public class NewsPageListTests
         cut.WaitForAssertion(() => Assert.Equal(2, calls.Count));
         // While the reset loads, the old rows stay under the refetch bar (§3.2.4).
         Assert.Equal(["Initial"], CardNames(cut));
-        Assert.NotEmpty(cut.FindAll(".mud-progress-linear"));
+        var strip = cut.Find(".nw-list > .nw-refetch");
+        Assert.Equal("progressbar", strip.GetAttribute("role"));
+        Assert.Equal("Refreshing articles", strip.GetAttribute("aria-label"));
+        // One strip: the list's own "Loading articles" status bar is not drawn as well.
+        Assert.Single(cut.FindAll(".mud-progress-linear"));
         Assert.Equal("true", cut.Find(".nw-list").GetAttribute("aria-busy"));
+        // The progressbar is silent, so the page announcer says the refresh once, politely (WCAG 4.1.3).
+        cut.WaitForAssertion(() => Assert.Contains(NewsPage.RefreshingText, Polite(cut), StringComparison.Ordinal));
 
         await cut.InvokeAsync(() => Select(cut, "Status").Instance.ValuesChanged.InvokeAsync([]));
         cut.WaitForAssertion(() => Assert.Equal(["Newest"], CardNames(cut)));
+        Assert.Empty(cut.FindAll(".nw-refetch"));
         Assert.True(calls[1].Token.IsCancellationRequested);
 
         await cut.InvokeAsync(() => slow.SetResult(Ok(Page([Article("Stale")]))));
@@ -261,7 +268,7 @@ public class NewsPageListTests
 
         cut.WaitForAssertion(() => Assert.Equal(NewsArticleSortBy.Newest, calls[^1].Filter.SortBy));
         Assert.Null(calls[^1].Filter.Search);
-        cut.WaitForAssertion(() => Assert.Contains("Sorted by newest, because the search was cleared", Polite(cut), StringComparison.Ordinal));
+        cut.WaitForAssertion(() => Assert.Contains("Sorted by published, newest first", Polite(cut), StringComparison.Ordinal));
     }
 
     [Fact]

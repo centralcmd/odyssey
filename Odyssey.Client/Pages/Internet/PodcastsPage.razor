@@ -122,7 +122,10 @@
                     }
                 </Description>
                 <Action>
-                    <OdsButton Variant="OdsButtonVariant.Outlined" Icon="close" OnClick="ClearFiltersAsync">Clear filters</OdsButton>
+                    @if (HasFilters)
+                    {
+                        <OdsButton Variant="OdsButtonVariant.Outlined" Icon="close" OnClick="ClearFiltersAsync">Clear filters</OdsButton>
+                    }
                 </Action>
             </OdsEmptyState>
         }
@@ -159,10 +162,11 @@
 {
     <OdsConfirmDialog @key="removeEpisode.Id" Open="_removeOpen" OpenChanged="OnRemoveOpenChanged"
                       Title="Remove audio from the server?"
-                      Body="The episode, its show notes and chapters stay. You can download the audio to the server again later."
                       ConfirmLabel="Remove" Icon="delete" SubmitIcon="delete"
                       ReturnFocusToId="@_removeReturnFocusId"
-                      OnConfirm="ConfirmRemoveAsync" />
+                      OnConfirm="ConfirmRemoveAsync">
+        <BodyContent><strong lang="@FeedLang(removeEpisode.FeedId.ToString())"><bdi>@PodcastEpisodeCard.TitleOf(removeEpisode)</bdi></strong>. The episode, its show notes and chapters stay. You can download the audio to the server again later.</BodyContent>
+    </OdsConfirmDialog>
 }
 
 @if (_feedDialogKey != Guid.Empty)

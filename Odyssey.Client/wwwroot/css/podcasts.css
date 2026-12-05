@@ -60,3 +60,7 @@
 .pod-switch-row { display: flex; flex-direction: column; gap: var(--space-1); }
 .pod-help { margin: 0; padding-inline-start: calc(var(--space-10) + var(--space-2)); font: var(--fw-regular) var(--fs-caption)/var(--lh-normal) var(--font-sans); color: var(--mud-palette-text-secondary); }
 @media (max-width: 600px) { .pod-help { padding-inline-start: 0; } }
+
+/* ---------- The collapsed card's header controls (#594) ----------
+   The play/pause icon button sits before the ⋯ menu, as one group. */
+.pod-head-actions { display: inline-flex; align-items: center; gap: var(--space-1); }

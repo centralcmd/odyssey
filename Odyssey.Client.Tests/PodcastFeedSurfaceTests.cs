@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Odyssey.Client.Components;
+using Odyssey.Client.Services;
 using Odyssey.Client.Pages.Internet;
 using Odyssey.Client.Pages.JobRuns;
 using Odyssey.Dtos;
@@ -67,7 +68,7 @@ public class PodcastFeedSurfaceTests
         cut.Find("input[type=url], input#nf-form-url, #nf-form-url input").Input("https://show.example/podcast.xml");
 
         Assert.True(await Submit(cut));
-        Assert.Equal((NewsFeedKind.Podcast, true, true, PodcastLimits.DefaultAutoDeleteDays),
+        Assert.Equal((NewsFeedKindChoice.Podcast, true, true, PodcastLimits.DefaultAutoDeleteDays),
             (sent!.Kind, sent.AutoDownload, sent.AutoDeleteEnabled, sent.AutoDeleteAfterDays));
     }
 
@@ -97,7 +98,7 @@ public class PodcastFeedSurfaceTests
 
         Assert.True(await Submit(cut));
 
-        Assert.Equal((NewsFeedKind.Article, false, false, 14), (sent!.Kind, sent.AutoDownload, sent.AutoDeleteEnabled, sent.AutoDeleteAfterDays));
+        Assert.Equal(((NewsFeedKindChoice?)NewsFeedKindChoice.Article, (bool?)false, (bool?)false, (int?)14), (sent!.Kind, sent.AutoDownload, sent.AutoDeleteEnabled, sent.AutoDeleteAfterDays));
     }
 
     [Fact]
@@ -142,7 +143,7 @@ public class PodcastFeedSurfaceTests
         Assert.Null(await cut.InvokeAsync(() => confirm.Instance.OnConfirm()));
         await cut.InvokeAsync(() => confirm.Instance.OpenChanged.InvokeAsync(false));
 
-        cut.WaitForAssertion(() => Assert.Contains("The limit has been reached.", cut.Markup, StringComparison.Ordinal));
+        cut.WaitForAssertion(() => Assert.Contains("The feed limit has been reached.", cut.Markup, StringComparison.Ordinal));
         Assert.Equal(nameof(NewsFeedKind.Article), cut.FindComponent<OdsRadioGroup>().Instance.Value);
         Assert.DoesNotContain(context.Ctx.JSInterop.Invocations, i => i.Identifier == "odsFocusRadioGroup");
     }
@@ -205,6 +206,29 @@ public class PodcastFeedSurfaceTests
         cut.WaitForAssertion(() => Assert.Contains("Auto-download", cut.Find($"#nf-{podcast.Id}").TextContent, StringComparison.Ordinal));
         Assert.Contains("After 30 days", cut.Find($"#nf-{podcast.Id}").TextContent, StringComparison.Ordinal);
         Assert.Contains("Audio on the server", cut.Find($"#nf-{podcast.Id}").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact] // issue #614 AC 6, AC 7
+    public async Task An_undecided_card_shows_detecting_type_and_a_decided_one_its_type_tile()
+    {
+        var pending = NewsFeedsPageTests.Feed("Pending feed", f => { f.KindSource = NewsFeedKindSource.Pending; f.Health = NewsFeedHealth.Pending; });
+        var detected = PodcastsPageTests.Podcast("Detected show", f => f.KindSource = NewsFeedKindSource.Detected);
+        await using var context = FeedsContext([pending, detected]);
+
+        var cut = context.Render<NewsFeedsPage>();
+        var card = cut.WaitForElement($"#nf-{pending.Id}");
+        var chips = card.QuerySelectorAll(".odc-chip").Select(c => c.TextContent.Trim()).ToList();
+        Assert.Contains(chips, c => c.EndsWith("Detecting type", StringComparison.Ordinal));
+        Assert.True(chips.FindIndex(c => c.EndsWith("Detecting type", StringComparison.Ordinal)) < chips.FindIndex(c => c.Contains("Pending first fetch", StringComparison.Ordinal)));
+
+        cut.Find($"#nf-{pending.Id} .odc-record-trigger").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Health", cut.Find($"#nf-{pending.Id}").TextContent, StringComparison.Ordinal));
+        // No Type tile while detecting: the chip already says it (it would read "Articles").
+        Assert.DoesNotContain(cut.Find($"#nf-{pending.Id}").QuerySelectorAll(".odc-infotile"), t => t.TextContent.Contains("Articles", StringComparison.Ordinal));
+
+        cut.Find($"#nf-{detected.Id} .odc-record-trigger").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Podcast · detected automatically", cut.Find($"#nf-{detected.Id}").TextContent, StringComparison.Ordinal));
+        Assert.DoesNotContain("Detecting type", cut.Find($"#nf-{detected.Id}").TextContent, StringComparison.Ordinal);
     }
 
     // ── News ───────────────────────────────────────────────────────────────────────────────────────
@@ -283,5 +307,40 @@ public class PodcastFeedSurfaceTests
         Assert.Contains($"{NewsStatusPanel.GiB(GiB)} GiB awaiting removal", cut.Markup, StringComparison.Ordinal);
         Assert.Contains("Largest podcasts by audio", cut.Markup, StringComparison.Ordinal);
         Assert.Contains("Artwork", cut.Markup, StringComparison.Ordinal);
+    }
+
+    /// <summary>Counts <see cref="INewsCatalogueCache.Invalidate"/> over the real cache.</summary>
+    private sealed class CountingCatalogue(NewsCatalogueCache inner) : INewsCatalogueCache
+    {
+        public int Invalidations { get; private set; }
+
+        public Task<Odyssey.ApiClient.ApiResult<List<NewsFeedCatalogueEntry>>> GetCatalogueAsync(CancellationToken ct = default) => inner.GetCatalogueAsync(ct);
+
+        public Task<Odyssey.ApiClient.ApiResult<List<ExistingNewsTag>>> GetTagsAsync(CancellationToken ct = default) => inner.GetTagsAsync(ct);
+
+        public void Invalidate()
+        {
+            Invalidations++;
+            inner.Invalidate();
+        }
+
+        public void InvalidateTags() => inner.InvalidateTags();
+    }
+
+    [Fact] // issue #614 AC 12
+    public async Task Leaving_the_import_for_podcasts_invalidates_the_catalogue_but_skips_the_reload_and_announcement()
+    {
+        await using var context = FeedsContext([NewsFeedsPageTests.Feed("Harbour Gazette")]);
+        CountingCatalogue? counting = null;
+        context.Ctx.Services.AddScoped<INewsCatalogueCache>(sp => counting = new CountingCatalogue(ActivatorUtilities.CreateInstance<NewsCatalogueCache>(sp)));
+        var cut = context.Render<NewsFeedsPage>();
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".odc-record")));
+        context.News.Invocations.Clear();
+
+        await cut.InvokeAsync(() => cut.FindComponent<NewsFeedsPage>().Instance.OnImportClosedForNavigation(sent: true));
+
+        Assert.Equal(1, counting!.Invalidations);
+        Assert.DoesNotContain(context.News.Invocations, i => i.Method.Name == nameof(Odyssey.ApiClient.Resources.INewsApiClient.ListFeedsAsync));
+        Assert.DoesNotContain("Feed list updated.", cut.Markup, StringComparison.Ordinal);
     }
 }

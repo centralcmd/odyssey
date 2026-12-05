@@ -21,7 +21,7 @@
         var img = image;
         var name = NameOf(img, index);
         var source = PhotoImageSources.For(img.PhotoId, img.ThumbnailsReady, ThumbnailSize.Small, new PhotoImageAccess(true), PhotosApi);
-        <li class="odc-photogrid2-item" @key="img.PhotoId">
+        <li class="odc-photogrid2-item" id="@ItemId(img.PhotoId)" @key="img.PhotoId">
             <OdsPhotoTile Id="@TileId(img.PhotoId)" Name="@name" Image="source"
                           Badges="@([img.IsCover ? "Cover" : null, img.Archived is not null ? "Archived" : null])"
                           OnOpen="() => OnOpen.InvokeAsync(img.PhotoId)"
@@ -53,6 +53,9 @@
 
     /// <summary>A tile's image-button id — the viewer's focus-return target.</summary>
     public string TileId(Guid photoId) => $"{IdPrefix}-{photoId:N}";
+
+    /// <summary>A tile's list-item id — the host reaches the tile's ⋯ trigger through it after a detach.</summary>
+    public string ItemId(Guid photoId) => $"{TileId(photoId)}-item";
 
     internal static string NameOf(BookImageDto image, int index) => PhotoMappers.Label(image.Title, image.FileName, $"Image {index + 1}");
 

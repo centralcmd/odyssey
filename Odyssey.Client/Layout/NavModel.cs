@@ -68,7 +68,7 @@ public static class NavModel
                 new("currencies", "Currencies", "attach_money", "currencies"),
                 new("exchange-rates", "Exchange rates", "currency_exchange", "exchange-rates"),
                 new("instruments", "Instruments", "candlestick_chart", "instruments", PermissionClaims.InstrumentsRead),
-                new("instrument-prices", "Instrument prices", "show_chart", "instrument-prices", PermissionClaims.InstrumentPricesRead),
+                new("instrument-prices", "Instrument prices", "query_stats", "instrument-prices", PermissionClaims.InstrumentPricesRead),
             ], NoDivider: true),
         ]),
         // The photo library and Contacts live under Journal (design-system app shell): the /photos page

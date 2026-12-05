@@ -66,7 +66,7 @@ public partial class NewsFeedsPage
     [
         new() { Key = "name", Label = "Name", Type = OdsSortType.Text, SortValue = f => f.DisplayTitle.ToLowerInvariant() },
         new() { Key = "unread", Label = "Unread", Type = OdsSortType.Number, SortValue = f => f.UnreadCount },
-        new() { Key = "checked", Label = "Last checked", Type = OdsSortType.Date, SortValue = f => f.LastCheckedAtUtc },
+        new() { Key = "checked", Label = "Last checked", Type = OdsSortType.Date, SortValue = f => f.LastSuccessAtUtc },
     ];
 
     private OdsLiveAnnouncer? _announcer;
@@ -814,11 +814,20 @@ public partial class NewsFeedsPage
 
             _openId = saved.Id;
             _revealId = saved.Id;
-            Say(NewsFeedback.Success(Snackbar, "Feed added. Odyssey will fetch it shortly."));
+            Say(NewsFeedback.Success(Snackbar, saved.KindSource == NewsFeedKindSource.Pending
+                ? "Feed added. Odyssey fetches it shortly and then sets its type."
+                : "Feed added. Odyssey will fetch it shortly."));
         }
         else
         {
-            Say(NewsFeedback.Success(Snackbar, "Feed saved"));
+            // An edit that turned a podcast into an article feed says so. The reverse is toasted by the dialog
+            // ("Feed saved. Episodes appear after the next check."), so the page adds nothing: one toast per save.
+            var toArticles = _dialogFeed is { Kind: NewsFeedKind.Podcast } && saved.Kind == NewsFeedKind.Article;
+            var toPodcast = _dialogFeed is { Kind: NewsFeedKind.Article } && saved.Kind == NewsFeedKind.Podcast;
+            if (!toPodcast)
+            {
+                Say(NewsFeedback.Success(Snackbar, toArticles ? "Feed saved as articles." : "Feed saved"));
+            }
         }
 
         StateHasChanged();
@@ -1056,6 +1065,19 @@ public partial class NewsFeedsPage
         if (_failure is null)
         {
             Say("Feed list updated.");
+        }
+    }
+
+    /// <summary>
+    /// "Review them under Podcasts" (issue #614 §3): the router is already leaving for /podcasts, which reads the same
+    /// catalogue cache, so the cache is still invalidated — but the list reload and "Feed list updated." are skipped.
+    /// </summary>
+    internal void OnImportClosedForNavigation(bool sent)
+    {
+        _importOpen = false;
+        if (sent)
+        {
+            Catalogue.Invalidate();
         }
     }
 

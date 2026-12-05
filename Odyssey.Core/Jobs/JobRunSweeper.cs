@@ -204,17 +204,20 @@ public sealed class JobRunSweeper(OdysseyContext context, IMemoryCache cache, Ti
 
     /// <summary>
     /// Deletes finished runs that started before the retention window, in batches of <see cref="PruneBatchSize"/>.
-    /// A <c>Running</c> row and an open held period are never pruned. Returns how many rows went.
+    /// A <c>Running</c> row and an open held period are never pruned, and neither is any run in
+    /// <see cref="KeptRunIdsAsync"/>: each job's last work, last success and last decisive outcome, which the overview
+    /// reads. Returns how many rows went.
     /// </summary>
     public async Task<int> PruneAsync(CancellationToken cancellationToken)
     {
         var days = await ResolveRetentionDaysAsync(cancellationToken);
         var cutoff = Now.AddDays(-days);
+        var kept = await KeptRunIdsAsync(cancellationToken);
         var total = 0;
         while (true)
         {
             var batch = await context.JobRuns
-                .Where(r => r.FinishedAtUtc != null && r.StartedAtUtc < cutoff)
+                .Where(r => r.FinishedAtUtc != null && r.StartedAtUtc < cutoff && !kept.Contains(r.JobRunId))
                 .OrderBy(r => r.StartedAtUtc)
                 .Take(PruneBatchSize)
                 .ToListAsync(cancellationToken);
@@ -253,6 +256,39 @@ public sealed class JobRunSweeper(OdysseyContext context, IMemoryCache cache, Ti
         }
 
         return total;
+    }
+
+    /// <summary>
+    /// The runs retention never prunes, per job: the last finished run that is not a held period (the overview's last
+    /// work done), the last success, and the last run with a decisive outcome (what Failing reads). Without them a job
+    /// that last did work before the window would read Idle, as if it had never done any. At most three rows per job.
+    /// </summary>
+    public async Task<List<Guid>> KeptRunIdsAsync(CancellationToken cancellationToken)
+    {
+        var kept = new HashSet<Guid>();
+        foreach (var entry in JobCatalogue.Entries)
+        {
+            var finished = context.JobRuns.AsNoTracking()
+                .Where(r => r.JobType == entry.JobType && r.FinishedAtUtc != null && r.Status != JobRunStatus.Held)
+                .OrderByDescending(r => r.FinishedAtUtc).ThenByDescending(r => r.StartedAtUtc);
+            var ids = new[]
+            {
+                await finished.Select(r => (Guid?)r.JobRunId).FirstOrDefaultAsync(cancellationToken),
+                await finished.Where(r => r.Status == JobRunStatus.Succeeded || r.Status == JobRunStatus.PartiallySucceeded)
+                    .Select(r => (Guid?)r.JobRunId).FirstOrDefaultAsync(cancellationToken),
+                await finished.Where(r => r.Status != JobRunStatus.Skipped)
+                    .Select(r => (Guid?)r.JobRunId).FirstOrDefaultAsync(cancellationToken),
+            };
+            foreach (var id in ids)
+            {
+                if (id is { } runId)
+                {
+                    kept.Add(runId);
+                }
+            }
+        }
+
+        return [.. kept];
     }
 }
 

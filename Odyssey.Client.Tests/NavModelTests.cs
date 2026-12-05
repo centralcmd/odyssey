@@ -216,7 +216,7 @@ public class NavModelTests
 
     [Theory]
     [InlineData("instruments", "Instruments", "candlestick_chart", "instruments", PermissionClaims.InstrumentsRead)]
-    [InlineData("instrument-prices", "Instrument prices", "show_chart", "instrument-prices", PermissionClaims.InstrumentPricesRead)]
+    [InlineData("instrument-prices", "Instrument prices", "query_stats", "instrument-prices", PermissionClaims.InstrumentPricesRead)]
     public void Instrument_pages_are_claim_gated(string key, string label, string icon, string href, string claim)
     {
         var page = Page(key);

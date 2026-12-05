@@ -33,8 +33,13 @@ public sealed class NewsJobTally
 
     public int FeedsQuarantined => feedsQuarantined;
 
-    public bool HasWork => feedsFetched + itemsStored + itemsRevised + imagesStored + feedsQuarantined
-        + artworkStored + artworkFailed + chaptersFetched > 0;
+    /// <summary>
+    /// The tick changed something: an item stored or revised, an image, artwork or chapter file stored, or a feed
+    /// quarantined. A fetch that found nothing new (a <c>304</c>, an unchanged body, a failure) and a failed artwork
+    /// attempt are checks, not work: counted when the tick also did work, but they neither open nor extend a burst.
+    /// With many feeds nearly every 30 s tick fetches one, so counting them kept the job's burst open around the clock.
+    /// </summary>
+    public bool HasWork => itemsStored + itemsRevised + imagesStored + feedsQuarantined + artworkStored + chaptersFetched > 0;
 
     /// <summary>The podcast phases' counts (issue #556 §3.8).</summary>
     public void Podcast(int artworkStoredNow, int artworkFailedNow, int chaptersFetchedNow)
@@ -339,6 +344,7 @@ public sealed class NewsFeedJob(
                 SuggestedUrl = state.SuggestedUrl,
                 ArticlesToday = state.ArticlesToday,
                 Kind = feed.Kind,
+                KindSource = feed.KindSource,
                 AutoDownload = feed.AutoDownload,
                 KindChangedAtUtc = feed.KindChangedAtUtc,
             };

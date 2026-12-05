@@ -17,7 +17,7 @@
 *@
 
 <OdsModal Open="Open" OpenChanged="OpenChanged" OnClose="CloseAsync" Dismissible="@(!Importing)"
-          Icon="upload_file" RequiredLegend="false" ReturnFocusToId="@ReturnFocusToId"
+          Icon="upload_file" RequiredLegend="false" ReturnFocusToId="@ReturnFocusToId" RestoreFocusOnClose="@(!_navigating)"
           Title="@TitleContent" Subtitle="@(_phase == Phase.Result ? null : SubtitleContent)" Class="cal-imp-dialog">
     <ChildContent>
         @* The dialog's announcer, mounted from its first render (§6.5). *@
@@ -25,7 +25,7 @@
 
         @if (_phase == Phase.Result && _result is { } result)
         {
-            <ImportNewsFeedsReport Result="result" FileName="@_fileName" />
+            <ImportNewsFeedsReport Result="result" FileName="@_fileName" ReviewPodcasts="ReviewPodcastsAsync" />
         }
         else
         {
@@ -51,13 +51,18 @@
                         <OdsFileUpload Id="@PickerId" Files="_files" FilesChanged="OnFilesChanged"
                                        Multiple="false" ShowKinds="false" Compact="true"
                                        Accept=".opml,.xml,text/x-opml,text/xml,application/xml"
-                                       Error="@_fieldError" Hint="@Hint" />
+                                       Error="@_fieldError" Hint="@Hint" DescribedBy="@AutomationHelpId" />
                     </OdsFieldShell>
                 </div>
 
                 <div class="cal-imp-note">
                     <span class="material-icons" aria-hidden="true">info</span>
                     <span>Folders and categories become tags. Feeds you already follow are left unchanged.</span>
+                </div>
+                @* Issue #614 §3 state 7: any file can declare Odyssey's format, so the report names what it turned on. *@
+                <div class="cal-imp-note">
+                    <span class="material-icons" aria-hidden="true">podcasts</span>
+                    <span id="@AutomationHelpId">@AutomationHelp</span>
                 </div>
             </div>
         }

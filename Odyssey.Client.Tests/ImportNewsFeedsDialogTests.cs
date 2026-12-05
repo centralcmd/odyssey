@@ -33,6 +33,8 @@ public class ImportNewsFeedsDialogTests
 
         public List<bool> Closed { get; } = [];
 
+        public List<bool> ClosedForNavigation { get; } = [];
+
         public List<bool> OpenChanges { get; } = [];
 
         public List<CancellationToken> Tokens { get; } = [];
@@ -44,6 +46,7 @@ public class ImportNewsFeedsDialogTests
                 [nameof(ImportNewsFeedsDialog.Open)] = true,
                 [nameof(ImportNewsFeedsDialog.OpenChanged)] = EventCallback.Factory.Create<bool>(this, v => OpenChanges.Add(v)),
                 [nameof(ImportNewsFeedsDialog.Closed)] = EventCallback.Factory.Create<bool>(this, v => Closed.Add(v)),
+                [nameof(ImportNewsFeedsDialog.ClosedForNavigation)] = EventCallback.Factory.Create<bool>(this, v => ClosedForNavigation.Add(v)),
                 [nameof(ImportNewsFeedsDialog.ReturnFocusToId)] = "news-feeds-actions",
             });
             Cut.WaitForElement("#" + ImportNewsFeedsDialog.ImportButtonId);
@@ -223,7 +226,7 @@ public class ImportNewsFeedsDialogTests
         h.ClickImport();
 
         h.Cut.WaitForAssertion(() => Assert.Equal("true", h.Dropzone.GetAttribute("aria-invalid")));
-        var described = h.Dropzone.GetAttribute("aria-describedby")!;
+        var described = ErrorIdOf(h.Dropzone);
         Assert.Equal("Choose an OPML file to import.", h.Cut.Find($"#{described}").TextContent.Trim());
         Assert.True(h.FocusedPicker());
         h.Context.News.Verify(n => n.ImportOpmlAsync(It.IsAny<ApiUpload>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -515,7 +518,7 @@ public class ImportNewsFeedsDialogTests
         h.ClickImport();
 
         h.Cut.WaitForAssertion(() => Assert.Equal("true", h.Dropzone.GetAttribute("aria-invalid")));
-        Assert.Equal(text, h.Cut.Find($"#{h.Dropzone.GetAttribute("aria-describedby")}").TextContent.Trim());
+        Assert.Equal(text, h.Cut.Find($"#{ErrorIdOf(h.Dropzone)}").TextContent.Trim());
         Assert.True(h.FocusedPicker());
         Assert.Empty(h.Cut.FindAll(".ods-modal [role=alert]"));
         Assert.Single(h.Cut.FindAll(".odc-upload-file"));
@@ -716,7 +719,7 @@ public class ImportNewsFeedsDialogTests
         Assert.Contains(notes, n => n.EndsWith("3 repeated entries for the same feed were combined. An Odyssey export lists a feed once per tag.", StringComparison.Ordinal));
         Assert.Contains(notes, n => n.EndsWith("Added 3 tags: Local, Tech, Økonomi", StringComparison.Ordinal));
         Assert.Contains(notes, n => n.EndsWith($"Some feeds named more than {NewsLimits.MaxTagIdsPerRequest} tags; the extra ones were left off.", StringComparison.Ordinal));
-        Assert.Contains(notes, n => n.EndsWith("New feeds show as Pending until their first fetch. Paused ones are listed under Status: Paused.", StringComparison.Ordinal));
+        Assert.Contains(notes, n => n.EndsWith("New feeds are checked for the first time shortly. Paused ones are listed under Status: Paused.", StringComparison.Ordinal));
         Assert.DoesNotContain(notes, n => n.Contains("Some lists are shortened", StringComparison.Ordinal));
         Assert.Equal(3, h.Cut.FindAll(".cal-imp-note .nw-opml-wrap bdi").Count);
     }
@@ -840,7 +843,7 @@ public class ImportNewsFeedsDialogTests
     }
 
     [Fact] // AC 19
-    public async Task When_every_feed_was_added_the_groups_give_way_to_one_line()
+    public async Task When_every_feed_was_added_one_line_leads_and_only_the_added_group_is_listed()
     {
         var result = new NewsOpmlImportResult
         {
@@ -852,7 +855,10 @@ public class ImportNewsFeedsDialogTests
         await using var _ = h;
 
         Assert.Contains("Every feed in the file was added.", h.Cut.Find(".cal-imp-clean").TextContent, StringComparison.Ordinal);
-        Assert.Empty(h.Cut.FindAll(".cal-imp-skip"));
+        // Issue #614 §3: the Added group stays listed (collapsed), so each feed's type line is reachable.
+        var groups = h.Cut.FindAll(".cal-imp-skip");
+        Assert.Single(groups);
+        Assert.Contains("Added feeds", groups[0].TextContent, StringComparison.Ordinal);
         Assert.Equal("check_circle", h.Cut.FindAll(".cal-imp-stat .material-icons")[2].TextContent.Trim());
     }
 
@@ -959,4 +965,108 @@ public class ImportNewsFeedsDialogTests
 
     private static Odyssey.Dtos.Application.ImportLimitsDto ImportLimitsCacheFallbackWith(int megabytes, int entries) =>
         Odyssey.Client.Services.ImportLimitsCache.Fallback with { NewsOpmlMaxImportMegabytes = megabytes, NewsOpmlMaxImportEntries = entries };
+
+    /// <summary>The picker's error id among its descriptions (it is also described by the automation help line).</summary>
+    private static string ErrorIdOf(AngleSharp.Dom.IElement dropzone) =>
+        dropzone.GetAttribute("aria-describedby")!.Split(' ', StringSplitOptions.RemoveEmptyEntries).Single(id => id != ImportNewsFeedsDialog.AutomationHelpId);
+
+    // ── Feed types (issue #614 §3, over #610 §5.4) ─────────────────────────────────────────────────
+
+    private static NewsOpmlImportItem Created(int position, string title, NewsFeedKind kind, NewsFeedKindSource source, bool autoDownload = false, int? days = null) =>
+        Item(position, $"https://{position}.example/rss", title, NewsOpmlImportOutcome.Created) with
+        {
+            Kind = kind,
+            KindSource = source,
+            AutoDownload = autoDownload,
+            AutoDeleteAfterDays = days,
+        };
+
+    [Fact] // AC 10
+    public async Task Compose_says_an_odyssey_file_can_turn_on_podcast_automation_and_the_picker_is_described_by_it()
+    {
+        await using var h = new Harness();
+
+        h.Start();
+
+        Assert.Equal(ImportNewsFeedsDialog.AutomationHelp, h.Cut.Find($"#{ImportNewsFeedsDialog.AutomationHelpId}").TextContent.Trim());
+        Assert.Contains(ImportNewsFeedsDialog.AutomationHelpId, h.Dropzone.GetAttribute("aria-describedby")!.Split(' '));
+    }
+
+    [Fact] // AC 11
+    public async Task Each_added_row_has_its_type_and_automation_lines_and_the_type_notes_count()
+    {
+        var result = new NewsOpmlImportResult
+        {
+            Feeds = 3,
+            Created = 3,
+            PodcastsImported = 1,
+            KindPending = 1,
+            AutomationEnabled = 1,
+            Items =
+            [
+                Created(1, "Show", NewsFeedKind.Podcast, NewsFeedKindSource.Import, autoDownload: true, days: 14),
+                Created(2, "Site", NewsFeedKind.Article, NewsFeedKindSource.Import),
+                Created(3, "Unknown", NewsFeedKind.Article, NewsFeedKindSource.Pending),
+            ],
+        };
+        var h = await ImportedAsync(result);
+        await using var _ = h;
+
+        GroupButton(h, ImportNewsFeedsDialog.CreatedGroupId).Click();
+
+        var rows = h.Cut.FindAll($"#{ImportNewsFeedsDialog.CreatedGroupId}-list li .nw-opml-row-main");
+        Assert.Equal(3, rows.Count);
+        string Lines(IElement row) => string.Join(" | ", row.QuerySelectorAll(".nw-opml-msg").Select(e => e.TextContent.Trim()));
+        Assert.Equal("Type: Podcast, from the file | Auto-download on · Auto-delete after 14 days", Lines(rows[0]));
+        Assert.Equal("Type: Articles, from the file", Lines(rows[1]));
+        Assert.Equal("Type: decided on first fetch", Lines(rows[2]));
+        var notes = h.Cut.FindAll(".cal-imp-note").Select(n => n.TextContent.Trim()).ToList();
+        Assert.Contains(notes, n => n.EndsWith("1 podcast kept its type from the file.", StringComparison.Ordinal));
+        Assert.Contains(notes, n => n.EndsWith("1 feed gets its type on its first fetch. Podcasts among them move to Podcasts.", StringComparison.Ordinal));
+    }
+
+    [Fact] // AC 11
+    public async Task The_type_notes_are_plural_and_absent_at_zero()
+    {
+        Assert.Equal("3 podcasts kept their type from the file.", ImportNewsFeedsDialog.PodcastsImportedNote(3));
+        Assert.Equal("3 feeds get their type on their first fetch. Podcasts among them move to Podcasts.", ImportNewsFeedsDialog.KindPendingNote(3));
+
+        var h = await ImportedAsync(new NewsOpmlImportResult
+        {
+            Feeds = 1,
+            AlreadySubscribed = 1,
+            Items = [Item(1, "https://a.example/rss", "A", NewsOpmlImportOutcome.AlreadySubscribed)],
+        });
+        await using var _ = h;
+
+        Assert.DoesNotContain("kept its type", h.Cut.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("on their first fetch", h.Cut.Markup, StringComparison.Ordinal);
+        Assert.Empty(h.Cut.FindAll(".nw-opml-auto"));
+    }
+
+    [Fact] // AC 12
+    public async Task The_automation_warning_is_static_lists_ten_titles_and_its_link_closes_for_navigation()
+    {
+        var items = Enumerable.Range(1, 12).Select(i => Created(i, $"Show {i}", NewsFeedKind.Podcast, NewsFeedKindSource.Import, autoDownload: true)).ToList();
+        var h = await ImportedAsync(new NewsOpmlImportResult { Feeds = 12, Created = 12, PodcastsImported = 12, AutomationEnabled = 12, Items = items });
+        await using var _ = h;
+
+        var alert = h.Cut.FindComponents<OdsAlert>().Single(a => a.Find(".nw-opml-auto") is not null);
+        Assert.Equal(OdsAlertLive.None, alert.Instance.Live);
+        Assert.Contains("12 podcasts came in with automatic download or removal turned on.", h.Cut.Find(".nw-opml-auto").TextContent, StringComparison.Ordinal);
+        var entries = h.Cut.FindAll(".nw-opml-auto-list > li");
+        Assert.Equal(11, entries.Count);
+        Assert.All(entries.Take(10), e => Assert.NotNull(e.QuerySelector("bdi")));
+        Assert.Equal("and 2 more", entries[10].TextContent.Trim());
+        var link = h.Cut.Find(".nw-opml-auto a");
+        Assert.Equal(("/podcasts", "Review them under Podcasts"), (link.GetAttribute("href"), link.TextContent.Trim()));
+
+        link.Click();
+
+        h.Cut.WaitForAssertion(() => Assert.Equal([true], h.ClosedForNavigation));
+        Assert.Empty(h.Closed);
+        Assert.Contains(false, h.OpenChanges);
+        // The close returns no focus to the ⋯ trigger: the route change places it on /podcasts' h1.
+        Assert.False(h.Cut.FindComponent<OdsModal>().Instance.RestoreFocusOnClose);
+    }
 }

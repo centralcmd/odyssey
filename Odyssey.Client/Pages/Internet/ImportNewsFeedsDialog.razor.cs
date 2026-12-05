@@ -64,6 +64,22 @@ public partial class ImportNewsFeedsDialog : IDisposable
     /// </summary>
     [Parameter] public EventCallback<bool> Closed { get; set; }
 
+    /// <summary>
+    /// Fires instead of <see cref="Closed"/> when the dialog closes because the person followed "Review them under
+    /// Podcasts" (issue #614 §3): the page still invalidates its cache, skips its reload and announcement, and navigates.
+    /// The argument is whether any request was sent.
+    /// </summary>
+    [Parameter] public EventCallback<bool> ClosedForNavigation { get; set; }
+
+    internal const string AutomationHelpId = "news-opml-automation-help";
+
+    internal const string AutomationHelp =
+        "An OPML file in Odyssey’s export format can also turn on automatic download and removal for podcasts. "
+        + "The report says how many podcasts it turned them on for, and names them.";
+
+    /// <summary>Set while closing for a navigation: the modal then returns no focus to its opener.</summary>
+    private bool _navigating;
+
     internal enum Phase { Compose, Importing, Rejected, Stopped, Result }
 
     private enum FocusTarget { None, Picker, Import, Heading }
@@ -376,6 +392,86 @@ public partial class ImportNewsFeedsDialog : IDisposable
         await Closed.InvokeAsync(sent);
     }
 
+    /// <summary>
+    /// "Review them under Podcasts": closes WITHOUT returning focus to the ⋯ trigger (the route change focuses
+    /// <c>/podcasts</c>' <c>h1</c>), then hands the page the navigation.
+    /// </summary>
+    private async Task ReviewPodcastsAsync()
+    {
+        var sent = _sent;
+        _navigating = true;
+        ClearReport();
+        _files = [];
+        _phase = Phase.Compose;
+        _sent = false;
+        _focus = FocusTarget.None;
+        StateHasChanged();
+        await OpenChanged.InvokeAsync(false);
+        await ClosedForNavigation.InvokeAsync(sent);
+    }
+
+    // ── Feed types (issue #610 §5.4, #614 §3) ───────────────────────────────────────────────────────
+
+    /// <summary>A created row's type line: from the file, or decided on the first fetch.</summary>
+    internal static string TypeLine(NewsOpmlImportItem row)
+    {
+        if (row.KindSource is null or NewsFeedKindSource.Pending || row.Kind is null)
+        {
+            return "Type: decided on first fetch";
+        }
+
+        var word = row.Kind == NewsFeedKind.Podcast ? "Podcast" : "Articles";
+        return row.KindSource == NewsFeedKindSource.Import ? $"Type: {word}, from the file" : $"Type: {word}";
+    }
+
+    /// <summary>The automation a created podcast came in with, from the stored feed; <see langword="null"/> when none.</summary>
+    internal static string? AutomationLine(NewsOpmlImportItem row)
+    {
+        if (row.Kind != NewsFeedKind.Podcast)
+        {
+            return null;
+        }
+
+        var parts = new List<string>();
+        if (row.AutoDownload == true)
+        {
+            parts.Add("Auto-download on");
+        }
+
+        if (row.AutoDeleteAfterDays is { } days)
+        {
+            parts.Add($"Auto-delete after {NewsFeedback.Count(days, "day", "days")}");
+        }
+
+        return parts.Count == 0 ? null : string.Join(" · ", parts);
+    }
+
+    internal const int AutomationListMax = 10;
+
+    internal static string PodcastsImportedNote(int n) =>
+        n == 1 ? "1 podcast kept its type from the file." : $"{Number(n)} podcasts kept their type from the file.";
+
+    internal static string KindPendingNote(int n) =>
+        (n == 1 ? "1 feed gets its type on its first fetch." : $"{Number(n)} feeds get their type on their first fetch.")
+        + " Podcasts among them move to Podcasts.";
+
+    internal static string AutomationSentence(int n) =>
+        n == 1 ? "1 podcast came in with automatic download or removal turned on."
+        : $"{Number(n)} podcasts came in with automatic download or removal turned on.";
+
+    /// <summary>The list's last line when it is cut: "and N more", or "and others" when the report rows were cut too.</summary>
+    internal static string? AutomationMore(NewsOpmlImportResult r, int listed)
+    {
+        var more = r.AutomationEnabled - listed;
+        if (more <= 0)
+        {
+            return null;
+        }
+
+        var rows = r.Items.Count(i => i.Outcome == NewsOpmlImportOutcome.Created && AutomationLine(i) is not null);
+        return r.ItemsTruncated && rows < AutomationListMax ? "and others" : $"and {Number(more)} more";
+    }
+
     // ── Report text ────────────────────────────────────────────────────────────────────────────────
 
     internal static int NotImported(NewsOpmlImportResult r) => r.Invalid + r.PendingDeletion + r.FeedLimit;
@@ -392,6 +488,8 @@ public partial class ImportNewsFeedsDialog : IDisposable
         return r.Created == 0 ? $"No feeds were added. {counts}" : counts;
     }
 
+    internal const string CreatedGroupId = "news-opml-g-created";
+
     internal sealed record OutcomeGroup(string Id, string Reason, int Count, IReadOnlyList<NewsOpmlImportItem> Rows, bool Neutral, string Icon, bool WithMessage);
 
     /// <summary>The groups in §3.4's order; a group whose count is 0 is left out. Each count is the server's counter.</summary>
@@ -401,7 +499,7 @@ public partial class ImportNewsFeedsDialog : IDisposable
         var unknown = r.Items.Where(i => !Enum.IsDefined(i.Outcome) || i.Outcome == NewsOpmlImportOutcome.Unknown).ToList();
         OutcomeGroup[] all =
         [
-            new("news-opml-g-created", "Added feeds", r.Created, Of(NewsOpmlImportOutcome.Created), true, "add_circle_outline", false),
+            new(CreatedGroupId, "Added feeds", r.Created, Of(NewsOpmlImportOutcome.Created), true, "add_circle_outline", false),
             new("news-opml-g-existing", "Already subscribed", r.AlreadySubscribed, Of(NewsOpmlImportOutcome.AlreadySubscribed), true, "bookmark_border", false),
             new("news-opml-g-invalid", "Address can’t be used", r.Invalid, Of(NewsOpmlImportOutcome.Invalid), false, "playlist_remove", true),
             new("news-opml-g-limit", "Over the feed limit", r.FeedLimit, Of(NewsOpmlImportOutcome.FeedLimit), false, "playlist_remove", false),

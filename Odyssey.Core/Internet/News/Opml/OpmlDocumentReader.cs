@@ -24,7 +24,10 @@ public sealed record OpmlFeedOutline(
     int? FetchIntervalMinutes,
     bool DownloadImages,
     bool IsActive,
-    IReadOnlyList<string> TagNames);
+    IReadOnlyList<string> TagNames,
+    NewsFeedKind? Kind = null,
+    bool AutoDownload = false,
+    int? AutoDeleteAfterDays = null);
 
 /// <summary>
 /// Reads an OPML 1.0, 1.1 or 2.0 upload as a stream (issue #508 §3, §6, §8.1–§8.3): the encoding from a byte-order
@@ -37,6 +40,11 @@ public static class OpmlDocumentReader
 {
     /// <summary>The namespace an Odyssey-written file declares on its root, under any prefix (§6 item 5).</summary>
     public const string OdysseyNamespace = "urn:odyssey:opml:1";
+
+    /// <summary>The two <c>odyssey:kind</c> values (issue #610 §8.3), exact and lowercase.</summary>
+    public const string KindArticle = "article";
+
+    public const string KindPodcast = "podcast";
 
     private const string XmlnsNamespace = "http://www.w3.org/2000/xmlns/";
 
@@ -222,6 +230,9 @@ public static class OpmlDocumentReader
         int? interval = null;
         var downloadImages = true;
         var active = true;
+        NewsFeedKind? kind = null;
+        var autoDownload = false;
+        int? autoDeleteAfterDays = null;
         if (odysseyFile)
         {
             if (int.TryParse(reader.GetAttribute("fetchIntervalMinutes", OdysseyNamespace)?.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var minutes)
@@ -232,6 +243,24 @@ public static class OpmlDocumentReader
 
             downloadImages = !string.Equals(reader.GetAttribute("downloadImages", OdysseyNamespace)?.Trim(), "false", StringComparison.Ordinal);
             active = !string.Equals(reader.GetAttribute("active", OdysseyNamespace)?.Trim(), "false", StringComparison.Ordinal);
+
+            // Issue #610 §7.5, §8.3: strict and fail-closed, unlike the two lenient flags above. Anything but an exact
+            // value is ignored as if absent — never an error, never echoed — and automation counts only for a podcast.
+            kind = reader.GetAttribute("kind", OdysseyNamespace)?.Trim() switch
+            {
+                KindArticle => NewsFeedKind.Article,
+                KindPodcast => NewsFeedKind.Podcast,
+                _ => null,
+            };
+            if (kind == NewsFeedKind.Podcast)
+            {
+                autoDownload = string.Equals(reader.GetAttribute("autoDownload", OdysseyNamespace)?.Trim(), "true", StringComparison.Ordinal);
+                if (int.TryParse(reader.GetAttribute("autoDeleteAfterDays", OdysseyNamespace)?.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var days)
+                    && days is >= PodcastLimits.MinAutoDeleteDays and <= PodcastLimits.MaxAutoDeleteDays)
+                {
+                    autoDeleteAfterDays = days;
+                }
+            }
         }
 
         var tags = new List<string>();
@@ -241,7 +270,7 @@ public static class OpmlDocumentReader
         }
 
         AddCategories(reader.GetAttribute("category"), odysseyFile, tags);
-        return new OpmlFeedOutline(url, reportTitle, customTitle, interval, downloadImages, active, tags);
+        return new OpmlFeedOutline(url, reportTitle, customTitle, interval, downloadImages, active, tags, kind, autoDownload, autoDeleteAfterDays);
     }
 
     /// <summary>

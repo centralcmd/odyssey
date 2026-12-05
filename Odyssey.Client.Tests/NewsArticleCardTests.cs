@@ -134,7 +134,7 @@ public class NewsArticleCardTests
         cut.WaitForAssertion(() => Assert.Contains(context.Ctx.JSInterop.Invocations, i => i.Identifier == "odsNewsOpenOriginal" && (string?)i.Arguments[0] == "https://example.org/a"));
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".mud-popover-open .mud-menu-item")));
         ClickMenu(cut, revised, "Copy link");
-        cut.WaitForAssertion(() => context.Clipboard.Verify(c => c.CopyAsync("https://example.org/a", NewsPage.LinkCopiedText), Times.Once));
+        cut.WaitForAssertion(() => context.Clipboard.Verify(c => c.CopyAsync("https://example.org/a", NewsPage.LinkCopiedText, NewsPage.LinkCopyFailedText), Times.Once));
     }
 
     [Fact]
@@ -266,6 +266,9 @@ public class NewsArticleCardTests
         Assert.DoesNotContain(buttons, t => t is "Mark read" or "Mark unread" or "Tags…");
         Assert.Equal(["Published", "First seen", "Read", "Original link"], TileLabels(cut));
         var panel = Assert.Single(card.QuerySelectorAll(".nw-reading"));
+        // The text is its own outlined card; the card sits in the neutral-tile wrapper (design system news.css).
+        Assert.Contains(panel.Children, c => c.ClassList.Contains("nw-reading-text"));
+        Assert.Equal("nw-card-wrap", card.ParentElement!.ClassName);
         Assert.Null(panel.GetAttribute("role"));
         Assert.Null(panel.GetAttribute("tabindex"));
         Assert.Contains("Updated by the publisher on", card.QuerySelector(".mud-alert")!.TextContent, StringComparison.Ordinal);
@@ -444,6 +447,9 @@ public class NewsArticleCardTests
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll($"#nwa-{article.Id} .nw-reading img")));
         Assert.Contains("has-images", cut.Find($"#nwa-{article.Id} .nw-reading").ClassList);
+        // Two outlined cards side by side: the text, then the carousel in its own media card.
+        Assert.Equal(["nw-reading-text", "nw-reading-media"], cut.Find($"#nwa-{article.Id} .nw-reading").Children.Select(c => c.ClassName).ToList());
+        Assert.NotNull(cut.Find($"#nwa-{article.Id} .nw-reading-media [aria-roledescription=carousel]"));
         var img = cut.Find($"#nwa-{article.Id} .nw-reading img[alt='Harbour']");
         Assert.Equal($"http://api.test/api/news-articles/{article.Id}/images/{first}/content", img.GetAttribute("src"));
         Assert.Equal("Images for “Story”", cut.Find($"#nwa-{article.Id} [aria-roledescription=carousel]").GetAttribute("aria-label"));

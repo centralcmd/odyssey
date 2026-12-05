@@ -3,7 +3,8 @@
 @*
     NewsFeedCard — one feed on /news-feeds (issue #473 §3.3; Odyssey Design System · ui_kits/web/NewsFeeds.jsx,
     NewsFeedRecord). An h3 record card: the display title (never a fetch host) in the feed's language, the HEALTH as a
-    text chip, its tags, and the meta line — the site host (from siteUrl only), "Checked 12 min ago" and the interval —
+    text chip, its tags (and an outline "Saving…" chip while busy), and the meta line — the site host (from siteUrl only),
+    "Checked 12 min ago" from the last success (else "Not fetched yet") and the interval —
     with unread and article counts. The feed glyph carries the health's colour (Paused amber); the chip's text is
     what says the state.
 
@@ -20,6 +21,7 @@
     Auto-download · Auto-delete · Audio on the server tiles.
 *@
 
+<div class="nw-feed">
 <OdsRecordCard Id="@CardId(Feed.Id)"
                Icon="@(IsPodcast ? "podcasts" : "rss_feed")"
                Image="@(IsPodcast && ArtworkUrl is { } art ? new OdsRecordImage(art) : null)"
@@ -37,7 +39,12 @@
     <Chips>
         @if (IsPodcast)
         {
-            <OdsChip Tone="OdsChipTone.Outline" Icon="podcasts" Class="sm">Podcast</OdsChip>
+            <OdsChip Tone="OdsChipTone.Outline" Icon="podcasts">Podcast</OdsChip>
+        }
+        @* Undecided type (issue #614 §3 state 3): its own words, never the health word "Pending". *@
+        @if (IsDetecting)
+        {
+            <OdsChip Tone="OdsChipTone.Outline" Icon="manage_search">Detecting type</OdsChip>
         }
         <NewsFeedHealthChip Health="Feed.Health" DescribedBy="@(QuotaText is null ? null : QuotaId)" />
         @if (QuotaText is { } quota)
@@ -46,7 +53,11 @@
         }
         @foreach (var tag in FeedTags)
         {
-            <OdsTagChip Name="@(tag.Archived is not null ? $"{tag.Name} (archived)" : tag.Name)" Icon="@tag.Icon" Color="@tag.Color" Class="sm" />
+            <OdsTagChip Name="@(tag.Archived is not null ? $"{tag.Name} (archived)" : tag.Name)" Icon="@tag.Icon" Color="@tag.Color" />
+        }
+        @if (Busy)
+        {
+            <OdsChip Tone="OdsChipTone.Outline">Saving…</OdsChip>
         }
     </Chips>
     <Actions>
@@ -83,6 +94,13 @@
             <OdsInfoTile Icon="monitor_heart" Label="Health" ValueVariant="OdsInfoTileVariant.Text">
                 <Value><NewsFeedHealthChip Health="Feed.Health" Compact="true" /></Value>
             </OdsInfoTile>
+            @* Type (issue #614 §3 state 4): a decided feed only — while detecting, the chip says it. Every news.read holder sees it. *@
+            @if (!IsDetecting)
+            {
+                <OdsInfoTile Icon="category" Label="Type" ValueVariant="OdsInfoTileVariant.Text">
+                    <Value>@TypeText(Feed.Kind, Feed.KindSource)</Value>
+                </OdsInfoTile>
+            }
             <OdsInfoTile Icon="schedule" Label="Last success" ValueVariant="OdsInfoTileVariant.Text">
                 <Value>@(Feed.LastSuccessAtUtc is { } success ? OdsRelativeTime.Absolute(Utc(success)) : "Never")</Value>
             </OdsInfoTile>
@@ -169,3 +187,4 @@
         }
     </Content>
 </OdsRecordCard>
+</div>

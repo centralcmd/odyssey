@@ -164,11 +164,12 @@ public class BackgroundJobsPageTests
         cut.WaitForAssertion(() => Assert.Equal(BackgroundJobPresentation.Jobs.Count, cut.FindAll("h3.bgj-tile-h").Count));
         Assert.NotNull(cut.Find("section[aria-label='Overview']"));
         Assert.NotNull(cut.Find("section[aria-label='Search']"));
-        Assert.Equal(["Jobs", "Totals", "Running now", "Run history"], cut.FindAll("h2.bgj-h2").Select(h => h.TextContent.Trim()));
+        Assert.Equal(["Jobs", "Totals", "Working now", "Run history"], cut.FindAll("h2.bgj-h2").Select(h => h.TextContent.Trim()));
         Assert.Equal("-1", cut.Find($"#{BackgroundJobs.HistoryHeadingId}").GetAttribute("tabindex"));
         Assert.DoesNotContain("Attention", cut.Markup);
-        Assert.Contains("Nothing running.", cut.Markup);
-        Assert.Contains(RunTime.Full(Now.UtcDateTime.AddMinutes(-11)), cut.Markup);
+        Assert.Contains("Nothing is working right now.", cut.Markup);
+        // The run took a minute, so Last work done shows its span rather than the one time it finished.
+        Assert.Contains($"{RunTime.Full(Now.UtcDateTime.AddMinutes(-12))} – {RunTime.Clock(Now.UtcDateTime.AddMinutes(-11))}", cut.Markup);
         Assert.Contains("11 minutes ago", cut.Markup);
     }
 
@@ -369,6 +370,23 @@ public class BackgroundJobsPageTests
         await cut.InvokeAsync(() => cut.FindComponent<OdsDateRangePicker>().Instance.FromChanged.InvokeAsync(new DateTime(2026, 11, 1)));
         cut.WaitForAssertion(() => Assert.Equal(4, f.Requests.Count));
         Assert.Equal("UTC", f.Requests[^1]!.TimeZone);
+    }
+
+    [Fact]
+    public async Task Started_days_end_at_today_in_the_zone_they_are_read_in()
+    {
+        await using var f = NewFixture();
+        // 23:30 UTC on 5 November is 00:30 on 6 November in Oslo, so the two zones disagree on "today".
+        f.Time.SetUtcNow(new DateTimeOffset(2026, 11, 5, 23, 30, 0, TimeSpan.Zero));
+        var cut = Render(f);
+
+        Assert.Equal(new DateTime(2026, 11, 6), cut.FindComponent<OdsDateRangePicker>().Instance.Max);
+
+        f.ListRuns(filter => filter?.TimeZone == "Europe/Oslo" ? BadRequest("tz") : Page(Run(JobType.Weather)));
+        await PickTo(cut, new DateTime(2026, 11, 5));
+        cut.WaitForAssertion(() => Assert.Contains("Days in UTC — your time zone wasn’t recognised", cut.Markup));
+
+        Assert.Equal(new DateTime(2026, 11, 5), cut.FindComponent<OdsDateRangePicker>().Instance.Max);
     }
 
     [Fact]

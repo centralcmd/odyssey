@@ -316,12 +316,12 @@ public partial class BackgroundJobs
         var name = JobOf(job.JobType).Name;
         return job.Health switch
         {
-            JobHealth.Failing => $"{name}’s last run failed{(job.LastRun is { } last ? $" at {RunTime.Clock(last.FinishedAtUtc ?? last.StartedAtUtc)}" : string.Empty)}.",
+            JobHealth.Failing => $"{name}’s last run failed{((job.LastRun is { } last ? last.FinishedAtUtc ?? last.StartedAtUtc : job.LastHeartbeatAtUtc) is { } failedAt ? $" at {RunTime.Clock(failedAt)}" : string.Empty)}.",
             JobHealth.NotTicking => $"{name} is not ticking. Last heartbeat {(job.LastHeartbeatAtUtc is { } beat ? RunTime.Clock(beat) : "never")}.",
             JobHealth.Held => HeldOf(job.HeldReason) is { } reason
                 ? $"{name} is held: {reason}{(job.HeldUntilUtc is { } until ? $" until {RunTime.Clock(until)}" : string.Empty)}."
                 : $"{name} is held.",
-            JobHealth.Overdue => $"{name} is overdue. {(job.LastRun is { } run ? $"Last run {RunTime.Full(run.StartedAtUtc)}" : "It has never run")}.",
+            JobHealth.Overdue => $"{name} is overdue. {(job.LastRun is { } run ? $"Last work done {RunTime.Full(run.StartedAtUtc)}" : "It has done no work yet")}.",
             _ => name,
         };
     }
@@ -331,6 +331,9 @@ public partial class BackgroundJobs
     private string DateCaption => _tzUtc
         ? "Format yyyy-mm-dd. Days in UTC — your time zone wasn’t recognised"
         : $"Format yyyy-mm-dd. Days in your time zone, {Time.LocalTimeZone.Id}";
+
+    /// <summary>Today in the zone the Started days are read in, so neither end can be picked in the future.</summary>
+    private DateTime StartedMax => (_tzUtc ? Time.GetUtcNow().UtcDateTime : Time.GetLocalNow().DateTime).Date;
 
     private string TimeZoneToSend => _tzUtc ? "UTC" : Time.LocalTimeZone.Id;
 

@@ -52,6 +52,9 @@ else
     /// <summary>The contributor tile's ⋯ menu; <c>null</c> or empty for none (the main author, or no <c>books.update</c>).</summary>
     [Parameter] public IReadOnlyList<OdsMenuItem>? Menu { get; set; }
 
+    /// <summary>The DOM id of the ⋯ trigger's wrapper — the focus target when the row above it is removed.</summary>
+    [Parameter] public string? MenuId { get; set; }
+
     private string Caption(string typeLabel) =>
         Contact?.Archived == true ? $"{typeLabel} · archived" : typeLabel;
 
@@ -60,7 +63,7 @@ else
         Menu is { Count: > 0 } menu
             ? @<text>
                   <span class="con-role"><span>@Role</span></span>
-                  <span class="con-tile-menu">
+                  <span class="con-tile-menu" id="@MenuId">
                       <OdsMenu Items="@menu" AriaLabel="@MenuLabel" />
                   </span>
               </text>

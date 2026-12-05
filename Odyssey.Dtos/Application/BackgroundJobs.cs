@@ -132,12 +132,18 @@ public enum JobHeldReason : byte
 public enum JobHealth : byte
 {
     Healthy = 0,
-    Running = 1,
+
+    // 1 (Running) is retired: activity is BackgroundJobSummary.IsActive, shown beside the health, never instead of it.
     Failing = 2,
     Overdue = 3,
     Held = 4,
     NotTicking = 5,
-    NeverRun = 6,
+
+    /// <summary>
+    /// Ticking, with no work done in the run log: the job checks and finds nothing to do. Was <c>NeverRun</c> (same
+    /// ordinal), which read as "the job has never been called".
+    /// </summary>
+    Idle = 6,
     NotConfigured = 7,
 
     Unknown = byte.MaxValue,
@@ -182,7 +188,25 @@ public sealed record BackgroundJobSummary
 
     public JobHealth Health { get; set; }
 
-    /// <summary>The last finished run that is not a held period.</summary>
+    /// <summary>
+    /// A run is doing work right now: an open manual or exclusive run, or a burst whose last work was within two
+    /// check intervals (at least a minute) — never a burst left open by a quiet stretch. Independent of
+    /// <see cref="Health"/>, so a failing or overdue job that is working shows both.
+    /// </summary>
+    public bool IsActive { get; set; }
+
+    /// <summary>How often a worker checks for work (the job's tick), in seconds.</summary>
+    public int CheckIntervalSeconds { get; set; }
+
+    /// <summary>
+    /// What waits in the job's queue (queue jobs only); <c>null</c> for any other job, or without the detail-read claim.
+    /// </summary>
+    public int? PendingCount { get; set; }
+
+    /// <summary>
+    /// The last finished run that is not a held period: the last work done. Kept past the run log's retention, so it is
+    /// <c>null</c> only when the job has never done work.
+    /// </summary>
     public JobRunReference? LastRun { get; set; }
 
     public DateTime? LastSuccessAtUtc { get; set; }

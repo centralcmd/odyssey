@@ -387,6 +387,17 @@ public class BackgroundJobsUnitTests
     }
 
     [Fact]
+    public void A_failing_attention_row_with_no_last_run_reads_the_last_heartbeat_time()
+    {
+        var beat = new DateTime(2026, 11, 30, 8, 15, 0, DateTimeKind.Utc);
+
+        Assert.Equal($"Weather’s last run failed at {RunTime.Clock(beat)}.", BackgroundJobs.ProblemText(
+            new BackgroundJobSummary { JobType = JobType.Weather, Health = JobHealth.Failing, LastHeartbeatAtUtc = beat }));
+        Assert.Equal("Weather’s last run failed.", BackgroundJobs.ProblemText(
+            new BackgroundJobSummary { JobType = JobType.Weather, Health = JobHealth.Failing }));
+    }
+
+    [Fact]
     public void A_null_worker_health_block_is_not_shown()
     {
         Assert.Empty(BackgroundJobs.WorkerHealthLines(new BackgroundJobsWorkerHealth()));
