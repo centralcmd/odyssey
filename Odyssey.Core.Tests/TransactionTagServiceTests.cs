@@ -195,7 +195,7 @@ public class TransactionTagServiceTests
         var tag = await service.Create(new NewTransactionTag { Name = "Groceries", Description = null, Archived = false });
         await SeedBudgetItem(context, tag.TransactionTagId);
 
-        var conflict = await Assert.ThrowsAsync<DomainConflictException>(
+        var conflict = await Assert.ThrowsAsync<TransactionTagInUseException>(
             () => service.Delete(tag.TransactionTagId));
 
         Assert.Contains("1 budget item", conflict.Message);
@@ -217,7 +217,7 @@ public class TransactionTagServiceTests
         var tag = await service.Create(new NewTransactionTag { Name = "Groceries", Description = null, Archived = false });
         await SeedContractSmartTagLink(context, tag.TransactionTagId, "Maple St lease");
 
-        var conflict = await Assert.ThrowsAsync<DomainConflictException>(
+        var conflict = await Assert.ThrowsAsync<TransactionTagInUseException>(
             () => service.Delete(tag.TransactionTagId));
 
         Assert.Contains("1 contract", conflict.Message);
@@ -236,7 +236,7 @@ public class TransactionTagServiceTests
         await SeedContractSmartTagLink(context, tag.TransactionTagId, "Maple St lease");
         await SeedContractSmartTagLink(context, tag.TransactionTagId, "Harbor Point parking");
 
-        var conflict = await Assert.ThrowsAsync<DomainConflictException>(
+        var conflict = await Assert.ThrowsAsync<TransactionTagInUseException>(
             () => service.Delete(tag.TransactionTagId));
 
         Assert.Contains("2 contracts", conflict.Message);
@@ -269,7 +269,7 @@ public class TransactionTagServiceTests
         var tag = await service.Create(new NewTransactionTag { Name = "Groceries", Description = null, Archived = false });
         await SeedSmartTagLink(context, tag.TransactionTagId, "Checking");
 
-        var conflict = await Assert.ThrowsAsync<DomainConflictException>(
+        var conflict = await Assert.ThrowsAsync<TransactionTagInUseException>(
             () => service.Delete(tag.TransactionTagId));
 
         Assert.Contains("1 account", conflict.Message);
@@ -288,7 +288,7 @@ public class TransactionTagServiceTests
         await SeedSmartTagLink(context, tag.TransactionTagId, "Checking");
         await SeedSmartTagLink(context, tag.TransactionTagId, "Savings");
 
-        var conflict = await Assert.ThrowsAsync<DomainConflictException>(
+        var conflict = await Assert.ThrowsAsync<TransactionTagInUseException>(
             () => service.Delete(tag.TransactionTagId));
 
         Assert.Contains("2 accounts", conflict.Message);
@@ -307,7 +307,7 @@ public class TransactionTagServiceTests
         await SeedBudgetItem(context, tag.TransactionTagId);
         await SeedSmartTagLink(context, tag.TransactionTagId, "Checking");
 
-        var conflict = await Assert.ThrowsAsync<DomainConflictException>(
+        var conflict = await Assert.ThrowsAsync<TransactionTagInUseException>(
             () => service.Delete(tag.TransactionTagId));
 
         Assert.Contains("1 budget item", conflict.Message);
@@ -330,7 +330,7 @@ public class TransactionTagServiceTests
 
         _ = await context.AccountSmartTags.ToListAsync();
 
-        await Assert.ThrowsAsync<DomainConflictException>(() => service.Delete(tag.TransactionTagId));
+        await Assert.ThrowsAsync<TransactionTagInUseException>(() => service.Delete(tag.TransactionTagId));
 
         Assert.Equal(1, context.TransactionTags.Count());
     }
@@ -368,7 +368,7 @@ public class TransactionTagServiceTests
         var tag = await service.Create(new NewTransactionTag { Name = "Groceries", Description = null, Archived = false });
         await SeedTaggedTransaction(context, tag.TransactionTagId, "Weekly shop");
 
-        var conflict = await Assert.ThrowsAsync<DomainConflictException>(
+        var conflict = await Assert.ThrowsAsync<TransactionTagInUseException>(
             () => service.Delete(tag.TransactionTagId));
 
         Assert.Contains("1 transaction", conflict.Message);
@@ -387,7 +387,7 @@ public class TransactionTagServiceTests
         await SeedTaggedTransaction(context, tag.TransactionTagId, "Weekly shop");
         await SeedTaggedTransaction(context, tag.TransactionTagId, "Top-up shop");
 
-        var conflict = await Assert.ThrowsAsync<DomainConflictException>(
+        var conflict = await Assert.ThrowsAsync<TransactionTagInUseException>(
             () => service.Delete(tag.TransactionTagId));
 
         Assert.Contains("2 transactions", conflict.Message);
@@ -416,13 +416,31 @@ public class TransactionTagServiceTests
         await SeedContractSmartTagLink(context, tag.TransactionTagId, "Maple St lease");
         await SeedTaggedTransaction(context, tag.TransactionTagId, "Weekly shop");
 
-        var conflict = await Assert.ThrowsAsync<DomainConflictException>(
+        var conflict = await Assert.ThrowsAsync<TransactionTagInUseException>(
             () => service.Delete(tag.TransactionTagId));
 
         Assert.Contains("1 budget item", conflict.Message);
         Assert.Contains("1 account", conflict.Message);
         Assert.Contains("1 contract", conflict.Message);
         Assert.Contains("1 transaction", conflict.Message);
+
+        // The client's blocked-delete dialog reads the counts, not the message.
+        Assert.Equal(TransactionTagDeleteBlocked.InUseCode, conflict.Code);
+        Assert.Equal(1, conflict.BudgetItemCount);
+        Assert.Equal(1, conflict.AccountCount);
+        Assert.Equal(1, conflict.ContractCount);
+        Assert.Equal(0, conflict.PropertyCount);
+        Assert.Equal(1, conflict.TransactionCount);
+        Assert.Equal(
+            new Dictionary<string, object?>
+            {
+                [TransactionTagDeleteBlocked.BudgetItemCountExtension] = 1,
+                [TransactionTagDeleteBlocked.AccountCountExtension] = 1,
+                [TransactionTagDeleteBlocked.ContractCountExtension] = 1,
+                [TransactionTagDeleteBlocked.PropertyCountExtension] = 0,
+                [TransactionTagDeleteBlocked.TransactionCountExtension] = 1,
+            },
+            conflict.Extensions);
     }
 
     [Fact]
@@ -433,7 +451,7 @@ public class TransactionTagServiceTests
         var tag = await service.Create(new NewTransactionTag { Name = "Groceries", Description = null, Archived = false });
         await SeedPropertySmartTagLink(context, tag.TransactionTagId, "Storgata 14");
 
-        var conflict = await Assert.ThrowsAsync<DomainConflictException>(
+        var conflict = await Assert.ThrowsAsync<TransactionTagInUseException>(
             () => service.Delete(tag.TransactionTagId));
 
         Assert.Contains("1 property", conflict.Message);
@@ -452,7 +470,7 @@ public class TransactionTagServiceTests
         await SeedPropertySmartTagLink(context, tag.TransactionTagId, "Storgata 14");
         await SeedPropertySmartTagLink(context, tag.TransactionTagId, "Family car");
 
-        var conflict = await Assert.ThrowsAsync<DomainConflictException>(
+        var conflict = await Assert.ThrowsAsync<TransactionTagInUseException>(
             () => service.Delete(tag.TransactionTagId));
 
         Assert.Contains("2 properties", conflict.Message);
@@ -477,7 +495,7 @@ public class TransactionTagServiceTests
         await SeedPropertySmartTagLink(context, tag.TransactionTagId, "Cabin");
         await SeedTaggedTransaction(context, tag.TransactionTagId, "Weekly shop");
 
-        var conflict = await Assert.ThrowsAsync<DomainConflictException>(
+        var conflict = await Assert.ThrowsAsync<TransactionTagInUseException>(
             () => service.Delete(tag.TransactionTagId));
 
         Assert.Contains("1 budget item", conflict.Message);

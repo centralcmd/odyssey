@@ -119,11 +119,9 @@ public class TransactionTagService
             return;
         }
 
-        var blockers = await CountDeleteBlockers(id, cancellationToken);
-
-        if (blockers.Count > 0)
+        if (await CountDeleteBlockers(id, cancellationToken) is { } inUse)
         {
-            throw new DomainConflictException(string.Join(" ", blockers));
+            throw inUse;
         }
 
         context.TransactionTags.Remove(transactionTag);
@@ -132,7 +130,9 @@ public class TransactionTagService
 
     /// <summary>
     /// Every reason the tag cannot be hard-deleted, one explaining clause per blocker class
-    /// (issues #75 §7.9, #165, #166, #167).
+    /// (issues #75 §7.9, #165, #166, #167), as the <see cref="TransactionTagInUseException"/> to throw —
+    /// or <c>null</c> when nothing blocks. The exception also carries each count, which the client's
+    /// blocked-delete dialog reads.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -159,7 +159,7 @@ public class TransactionTagService
     /// <c>transactions.tags.delete</c>'s own boundary.
     /// </para>
     /// </remarks>
-    private async Task<List<string>> CountDeleteBlockers(Guid id, CancellationToken cancellationToken)
+    private async Task<TransactionTagInUseException?> CountDeleteBlockers(Guid id, CancellationToken cancellationToken)
     {
         var blockers = new List<string>();
 
@@ -213,7 +213,10 @@ public class TransactionTagService
                 + "Remove it from those transactions first.");
         }
 
-        return blockers;
+        return blockers.Count == 0
+            ? null
+            : new TransactionTagInUseException(
+                string.Join(" ", blockers), plannedFor, watchedBy, watchedByContracts, watchedByProperties, appliedTo);
     }
 
     /// <summary>

@@ -23,7 +23,8 @@ uploaded to the `Library` area, and `BookTags` are their own table. Rules that a
   both the `422` and the dialog's field error show.
 - **A book tag in use refuses delete with `409 book-tag-in-use` and `bookCount`** (`BookTagDeleteBlocked`), a count
   only: `books.tags.delete` does not imply `books.read`. The client reads it into the shared tag admin's blocked
-  dialog (`OdsTagAdmin.DeleteBlockedClause`); any other refusal still toasts.
+  dialog (`OdsTagAdmin.DeleteBlockedClauses`); any other refusal still toasts. Transaction tags do the same with
+  `409 transaction-tag-in-use` and one count per blocker class (`TransactionTagDeleteBlocked`).
 - **`GET /api/books/credited-contacts`** (`books.read` + `contacts.read`) returns the ids of every main author and
   contributor, ids only and unpaged (bounded by the contact count); the list's Author filter intersects it with the
   reader's own contacts.
