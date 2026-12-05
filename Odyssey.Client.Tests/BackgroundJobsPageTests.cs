@@ -373,6 +373,23 @@ public class BackgroundJobsPageTests
     }
 
     [Fact]
+    public async Task Started_days_end_at_today_in_the_zone_they_are_read_in()
+    {
+        await using var f = NewFixture();
+        // 23:30 UTC on 5 November is 00:30 on 6 November in Oslo, so the two zones disagree on "today".
+        f.Time.SetUtcNow(new DateTimeOffset(2026, 11, 5, 23, 30, 0, TimeSpan.Zero));
+        var cut = Render(f);
+
+        Assert.Equal(new DateTime(2026, 11, 6), cut.FindComponent<OdsDateRangePicker>().Instance.Max);
+
+        f.ListRuns(filter => filter?.TimeZone == "Europe/Oslo" ? BadRequest("tz") : Page(Run(JobType.Weather)));
+        await PickTo(cut, new DateTime(2026, 11, 5));
+        cut.WaitForAssertion(() => Assert.Contains("Days in UTC — your time zone wasn’t recognised", cut.Markup));
+
+        Assert.Equal(new DateTime(2026, 11, 5), cut.FindComponent<OdsDateRangePicker>().Instance.Max);
+    }
+
+    [Fact]
     public async Task A_400_keyed_anything_else_never_retries_and_offers_reset()
     {
         await using var f = NewFixture();

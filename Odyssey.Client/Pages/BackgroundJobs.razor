@@ -7,9 +7,10 @@
 <PageTitle>Background jobs</PageTitle>
 
 @*
-    Background jobs — every job Odyssey.Worker runs (the ten in BackgroundJobPresentation.Jobs: exchange-rate and
-    instrument-price sync, weather, news feed fetch, file-storage maintenance, the photo and file moves, photo thumbnails,
-    file analysis and the recurrence-key backfill) and every run of each, from ONE shared run log (issue #410, over #409; Odyssey Design System ·
+    Background jobs — every job Odyssey.Worker runs (the thirteen in BackgroundJobPresentation.Jobs: exchange-rate and
+    instrument-price sync, weather, file-storage maintenance, photo thumbnails, file analysis, news feed fetch and article
+    extraction, the recurrence-key backfill, podcast downloads and audio clean-up, recipe import and its clean-up) and
+    every run of each, from ONE shared run log (issue #410, over #409; Odyssey Design System ·
     docs/components-background-jobs.md, ui_kits/web/BackgroundJobs.jsx). Gated on system-settings.read.
 
     PageHeader carries the three regions — Attention (only while a job is Failing, Not ticking, Held or Overdue),
@@ -123,7 +124,7 @@
                                the format and whose days they are (accessibility review on PR #418). *@
                             <OdsDateRangePicker Label="Started" AriaLabel="Started" FromPlaceholder="yyyy-mm-dd" ToPlaceholder="yyyy-mm-dd"
                                                 FromAriaLabel="Started from" ToAriaLabel="Started to"
-                                                FromDescribedBy="@DatesCaptionId" ToDescribedBy="@DatesCaptionId"
+                                                FromDescribedBy="@DatesCaptionId" ToDescribedBy="@DatesCaptionId" Max="StartedMax"
                                                 From="ToDateTime(_filters.StartedFrom)" FromChanged="OnStartedFromChanged"
                                                 To="ToDateTime(_filters.StartedTo)" ToChanged="OnStartedToChanged" />
                             <p class="bgj-caption" id="@DatesCaptionId">@DateCaption</p>

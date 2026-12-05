@@ -66,7 +66,7 @@ public partial class NewsFeedsPage
     [
         new() { Key = "name", Label = "Name", Type = OdsSortType.Text, SortValue = f => f.DisplayTitle.ToLowerInvariant() },
         new() { Key = "unread", Label = "Unread", Type = OdsSortType.Number, SortValue = f => f.UnreadCount },
-        new() { Key = "checked", Label = "Last checked", Type = OdsSortType.Date, SortValue = f => f.LastCheckedAtUtc },
+        new() { Key = "checked", Label = "Last checked", Type = OdsSortType.Date, SortValue = f => f.LastSuccessAtUtc },
     ];
 
     private OdsLiveAnnouncer? _announcer;
@@ -820,7 +820,14 @@ public partial class NewsFeedsPage
         }
         else
         {
-            Say(NewsFeedback.Success(Snackbar, "Feed saved"));
+            // An edit that turned a podcast into an article feed says so. The reverse is toasted by the dialog
+            // ("Feed saved. Episodes appear after the next check."), so the page adds nothing: one toast per save.
+            var toArticles = _dialogFeed is { Kind: NewsFeedKind.Podcast } && saved.Kind == NewsFeedKind.Article;
+            var toPodcast = _dialogFeed is { Kind: NewsFeedKind.Article } && saved.Kind == NewsFeedKind.Podcast;
+            if (!toPodcast)
+            {
+                Say(NewsFeedback.Success(Snackbar, toArticles ? "Feed saved as articles." : "Feed saved"));
+            }
         }
 
         StateHasChanged();

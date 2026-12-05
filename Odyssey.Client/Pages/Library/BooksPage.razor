@@ -114,8 +114,8 @@
                                Open="IsExpanded(b.BookId)"
                                OnToggle="@(_ => ToggleExpand(b.BookId))">
                     <Chips>
-                        <OdsChip Tone="status.ChipTone" Icon="@status.Icon" Class="sm">@status.Label</OdsChip>
-                        <OdsChip Tone="OdsChipTone.Outline" Icon="@format.Icon" Class="sm">@format.Label</OdsChip>
+                        <OdsChip Tone="status.ChipTone" Icon="@status.Icon">@status.Label</OdsChip>
+                        <OdsChip Tone="OdsChipTone.Outline" Icon="@format.Icon">@format.Label</OdsChip>
                         @if (tagChips.Count > 0)
                         {
                             <OdsTagChips Tags="tagChips" Max="2" />

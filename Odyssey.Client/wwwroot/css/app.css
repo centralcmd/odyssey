@@ -714,6 +714,7 @@ html:not([data-theme='dark']) { --user-text-l: min(l, 0.48); }
 .fan-xfer-s { font-size: 0.72rem; line-height: 1.3; color: var(--mud-palette-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fan-xfer-s.mono { font-family: 'Roboto Mono', monospace; font-size: 0.66rem; }
 .fan-xfer-arrow { color: var(--mud-palette-text-secondary); display: inline-flex; flex: none; }
+.fan-xfer-arrow .material-icons { font-size: var(--icon-md); }
 
 .fan-facts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
 .fan-facts li { display: flex; gap: 11px; align-items: flex-start; }

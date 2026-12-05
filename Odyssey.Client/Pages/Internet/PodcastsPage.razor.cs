@@ -248,8 +248,11 @@ public partial class PodcastsPage : IDisposable
     private string? FeedLang(string feedId) =>
         Guid.TryParse(feedId, out var id) && _feedsById.TryGetValue(id, out var feed) ? NewsArticleCard.LangOf(feed.Language) : null;
 
+    /// <summary>A podcast, status or search filter is narrowing the list.</summary>
+    private bool HasFilters => _feedFilter.Count > 0 || _statuses.Count > 0 || !string.IsNullOrWhiteSpace(_search);
+
     /// <summary>No episode has arrived yet, and no filter is narrowing the list.</summary>
-    private bool NoEpisodesYet => EpisodeTotal == 0 && _feedFilter.Count == 0 && _statuses.Count == 0 && string.IsNullOrWhiteSpace(_search);
+    private bool NoEpisodesYet => EpisodeTotal == 0 && !HasFilters;
 
     /// <summary>Navigation only: the audio actions live in the card's Audio panel (design decision, #559 doc).</summary>
     private IReadOnlyList<OdsMenuItem> MenuFor(PodcastEpisodeSummary episode)

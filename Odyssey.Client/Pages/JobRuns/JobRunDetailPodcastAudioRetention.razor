@@ -5,8 +5,8 @@
 @inherits JobRunDetailBodyBase
 
 <div class="odc-meta-grid bgj-detail-grid">
-    <OdsMetaTile Label="@Text("Audio files removed")">@N(Retention.AudioReleased)</OdsMetaTile>
-    <OdsMetaTile Label="@Text("Space freed")">@Size(Retention.AudioBytesReleased)</OdsMetaTile>
+    <OdsMetaTile Label="@Text("Episodes removed")">@N(Retention.AudioReleased)</OdsMetaTile>
+    <OdsMetaTile Label="@Text("Audio removed")">@Size(Retention.AudioBytesReleased)</OdsMetaTile>
     <JobRunDetailCommon Run="Run" CanReadDetail="CanReadDetail" />
 </div>
 

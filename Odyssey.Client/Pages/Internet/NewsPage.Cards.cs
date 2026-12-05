@@ -237,8 +237,8 @@ public partial class NewsPage
         return items;
     }
 
-    /// <summary>The shared clipboard service reports the result in a snackbar, success and failure alike.</summary>
-    private Task CopyLinkAsync(string link) => Clipboard.CopyAsync(link, LinkCopiedText);
+    /// <summary>The shared clipboard service reports the result in a snackbar; the failure uses the design's own copy.</summary>
+    private Task CopyLinkAsync(string link) => Clipboard.CopyAsync(link, LinkCopiedText, LinkCopyFailedText);
 
     private OdsMenuItem Item(string icon, string label, string title, Func<Task> action) => new()
     {

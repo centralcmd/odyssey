@@ -1,7 +1,7 @@
 {
  "artifact": "https://claude.ai/artifact/VkrcragM9HGn1cXKkANizr",
  "version": "1795995992-b52c",
- "syncedOn": "2026-11-29",
+ "syncedOn": "2026-11-30",
  "files": {
   "SKILL.md": "83ee4a3f3b161178c365761ce5662472d84575984dd2c7076f62692205238def",
   "index.html": "f1d6a857cc4468bafb3acf077c48c652470d1f8d13f406557a7ec4488dff88bc",
@@ -1096,36 +1096,9 @@
   "project/ui_kits/web/weather.css": "5509254b87fa124ef10c560feb15cf6ce44840e09a324aabf52139234f3ce7fe"
  },
  "pending": [
-  "project/README.md",
-  "project/_ds_manifest.json",
-  "project/components/PageNewsFeeds/preview.html",
-  "project/components/PagePodcasts/preview.html",
-  "project/components/PodcastAudioStateChip.jsx",
-  "project/components/PodcastAudioStateChip/PodcastAudioStateChip.d.ts",
-  "project/components/PodcastAudioStateChip/README.md",
-  "project/components/PodcastAudioStateChip/preview.html",
-  "project/components/bundle.css",
-  "project/components/bundle.js",
-  "project/components/index.d.ts",
   "project/docs/components-books.md",
-  "project/docs/components-podcasts.md",
-  "project/github.md",
-  "project/templates/kit-app.js",
-  "project/ui_kits/web/AddBookModal.jsx",
-  "project/ui_kits/web/BackgroundJobs.jsx",
   "project/ui_kits/web/Books.jsx",
-  "project/ui_kits/web/News.jsx",
-  "project/ui_kits/web/NewsFeeds.jsx",
-  "project/ui_kits/web/NewsTags.jsx",
-  "project/ui_kits/web/Podcasts.jsx",
-  "project/ui_kits/web/README.md",
-  "project/ui_kits/web/background-jobs-data.js",
-  "project/ui_kits/web/books-data.js",
-  "project/ui_kits/web/index.html",
-  "project/ui_kits/web/kit.css",
-  "project/ui_kits/web/news-data.js",
-  "project/ui_kits/web/podcasts-data.js",
-  "project/ui_kits/web/podcasts.css",
-  "project/ui_kits/web/system-settings-data.js"
- ]
+  "project/ui_kits/web/books-data.js"
+ ],
+ "pendingReason": "Sync of 1795995992-b52c on 2026-11-30 implemented the client side of every earlier pending file. Left for later because each needs a server change: the Books author filter offering only credited contacts (BookSummary carries no contributor ids), separate ISBN-10/ISBN-13/length errors (IsbnRules.TryNormalize returns only a bool), and the tag delete-blocked dialog with a book count (the 409 carries no count). Design-side corrections owed to the artifact (retired photo/file moves, three newer jobs, NewsFeeds vs NewsFeedFetch, filter-trigger icons, stale shell and github.md notes) are listed in the sync PR."
 }

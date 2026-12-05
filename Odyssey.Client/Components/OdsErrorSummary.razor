@@ -4,8 +4,9 @@
 
     It answers the one question a greyed-out Save can't: what is blocking it, and where.
     Required on any page long enough that the offending field can be off-screen when the
-    action is in view — the System settings catalogue is the reference case. On a
-    single-screen dialog the field-level error is enough; don't add this.
+    action is in view — the System settings catalogue is the reference case. A dialog
+    carries one only where the design system draws it in the footer (the Recipe and Book
+    dialogs, DS AddBookModal.jsx); elsewhere the field-level error is enough.
 
     It is a BUTTON, not a banner: pressing it moves focus to the first blocking field,
     which is what makes a disabled action recoverable by keyboard. With Problems supplied

@@ -1,4 +1,4 @@
-/* Ported from the Odyssey Design System artifact (v227), ui_kits/web/news.css — issue #473.
+/* Ported from the Odyssey Design System artifact (version 1795995992-b52c, synced 2026-11-30), ui_kits/web/news.css — issue #473.
    Page-level layout for the Internet module; every colour is a token. Keep in step with the artifact. */
 
 /* Record cards at phone width (1.4.10, centralcmd/odyssey#473 AC 6). The meta
@@ -17,6 +17,12 @@
 .nw-list { display: flex; flex-direction: column; gap: var(--space-2); position: relative; }
 .nw-list .odc-record { scroll-margin-top: calc(var(--appbar-h, var(--space-16)) + var(--space-6)); scroll-margin-bottom: var(--space-16); }
 .nw-loading { display: flex; flex-direction: column; gap: var(--space-3); }
+/* The refresh strip over the old rows while a reset loads (the kit's .nw-refetch), on MudProgressLinear. */
+.nw-list > .nw-refetch.mud-progress-linear { position: absolute; inset: 0 0 auto 0; z-index: 1; block-size: var(--space-1);
+  overflow: hidden; border-radius: var(--radius-pill); background: var(--mud-palette-action-default-hover); }
+@media (prefers-reduced-motion: reduce) {
+  .nw-refetch .mud-progress-linear-bar { animation: none; inset-inline: 0; opacity: 0.5; }
+}
 
 .nw-alert-line { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
 /* Long action labels wrap at 320px instead of overflowing their container (1.4.10). */
@@ -24,20 +30,20 @@
 
 /* ---------- Article body ---------- */
 .nw-content { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
-/* The text and the carousel sit together in one outlined card (the README's
-   outlined-card spec: surface, 1px divider border, --radius-md, no shadow), so the
-   article reads as one block apart from the tiles above it. Carousel beside the
-   text from md (960px; 8 / 4 of 12 columns), below it when narrower. */
-.nw-reading {
-  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start;
-  padding: var(--space-5); border: var(--border-thin) solid var(--mud-palette-divider);
+/* The text and the carousel are two outlined cards (the README's outlined-card
+   spec: surface, 1px divider border, --radius-md, no shadow), so the article
+   reads apart from the tiles above it. Side by side at half width each from md
+   (960px), stacked (text first) when narrower. The carousel fills its card. */
+.nw-reading { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+@media (min-width: 960px) {
+  .nw-reading.has-images { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+.nw-reading-text, .nw-reading-media {
+  min-width: 0; padding: var(--space-5); border: var(--border-thin) solid var(--mud-palette-divider);
   border-radius: var(--radius-md); background: var(--mud-palette-surface);
 }
-@media (max-width: 600px) { .nw-reading { padding: var(--space-4); } }
-@media (min-width: 960px) {
-  .nw-reading.has-images { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); }
-}
-.nw-reading-media { min-width: 0; }
+.nw-reading-media { padding: var(--space-3); }
+@media (max-width: 600px) { .nw-reading-text { padding: var(--space-4); } }
 /* 70ch is the one deliberate non-token unit: a typographic measure. */
 .nw-body { max-inline-size: 70ch; display: flex; flex-direction: column; gap: var(--space-3); overflow-wrap: anywhere; }
 .nw-body p { margin: 0; font: var(--fw-regular) var(--fs-body1)/var(--lh-loose) var(--font-sans); color: var(--mud-palette-text-primary); }
@@ -51,7 +57,6 @@
    own, so the width is set here — a bare border-style would draw the 3px default). The 1px comes off the padding
    so both chips are the same size. */
 .odc-chip.nw-inherited { border: var(--border-thin) dashed color-mix(in srgb, currentColor 60%, transparent); padding: 2px 9px; }
-.odc-chip.sm.nw-inherited { padding: 0 7px; }
 
 /* A detail tile with its own ⋯ menu, top-right (the Original link tile). */
 .nw-tile { position: relative; display: flex; min-width: 0; }
@@ -59,6 +64,10 @@
 .nw-tile > .odc-infotile { flex: 1; min-width: 0; }
 .nw-tile .odc-infotile-k { flex: 1; min-width: 0; padding-right: var(--space-6); }
 .nw-tile-menu { position: absolute; top: var(--space-1); right: var(--space-1); z-index: 1; }
+/* A feed card's icon carries its health colour, an article card's its read state (the record card's accent), but
+   the tiles inside stay neutral grey: the colour marks the row, not every fact in it. */
+.nw-feed .odc-infotile,
+.nw-card-wrap .odc-infotile { --odc-infotile-accent: var(--mud-palette-text-secondary); --odc-infotile-accent-soft: var(--mud-palette-action-default-hover); }
 
 /* A publisher link's URL (ltr, wraps anywhere). */
 .nw-link-url { font: var(--fw-regular) var(--fs-caption)/var(--lh-snug) var(--font-mono); color: var(--mud-palette-text-primary); overflow-wrap: anywhere; }

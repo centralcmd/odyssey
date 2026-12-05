@@ -140,7 +140,14 @@ public partial class NewsPage
         _loadingMore = false;
         _loadMoreFailed = false;
         _appendBusyRetried = false;
+        var wasRefetching = _refetching;
         _refetching = !_loading && _rows.Count > 0;
+        if (_refetching && !wasRefetching)
+        {
+            // The strip is a progressbar, which is not announced (WCAG 4.1.3): say the refresh once, politely.
+            Say(RefreshingText);
+        }
+
         var filter = BuildFilter();
         StateHasChanged();
 

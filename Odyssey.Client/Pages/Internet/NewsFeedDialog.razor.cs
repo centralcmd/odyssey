@@ -515,7 +515,7 @@ public partial class NewsFeedDialog
         {
             if (Feed is not null && (_base?.Kind ?? Feed.Kind) == NewsFeedKind.Article && saved.Kind == NewsFeedKind.Podcast)
             {
-                NewsFeedback.Success(Snackbar, "Saved as a podcast. Episodes appear after the next check.");
+                NewsFeedback.Success(Snackbar, "Feed saved. Episodes appear after the next check.");
             }
 
             await Saved.InvokeAsync(saved);
@@ -574,7 +574,7 @@ public partial class NewsFeedDialog
         }
         else if (NewsFeedback.Is(problem, NewsErrorCodes.FeedLimit))
         {
-            _formAlert = "The limit has been reached. An administrator can raise it in Settings.";
+            _formAlert = "The feed limit has been reached. An administrator can raise it in Settings.";
         }
         else if (NewsFeedback.Is(problem, NewsErrorCodes.TagNotUsable))
         {
