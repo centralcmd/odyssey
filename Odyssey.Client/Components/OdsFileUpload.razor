@@ -21,8 +21,14 @@
                    FilesChanged="OnFilesChanged"
                    DragAndDrop="true"
                    @bind-Dragging="_dragging"
-                   Class="ma-0 pa-0">
+                   Class="odc-upload-input ma-0 pa-0">
         <CustomContent Context="upload">
+            @* Drag-and-drop: MudFileUpload keeps its <input type=file> hidden and un-hides it over the
+               component (absolute, full-size, transparent) only while Dragging is true. Its own drag area
+               sets that flag; custom content has to, or the drop lands on this div and the browser opens
+               the file in a new tab. ondragenter raises the flag, the input then takes the drop and clears
+               it. The preventDefaults are the fallback: a drop that still reaches this div is swallowed
+               rather than navigating away. *@
             @* The error is LINKED to the dropzone, not merely rendered under it: a failure attributable
                to a control has to reach assistive tech through that control (aria-invalid +
                aria-describedby), or a caller that moves focus here announces a button with no stated
@@ -33,7 +39,10 @@
                  aria-invalid="@(string.IsNullOrEmpty(Error) ? null : "true")"
                  aria-describedby="@DropDescribedBy"
                  @onclick="@upload.OpenFilePickerAsync"
-                 @onkeydown="@(e => OnDropzoneKey(e, upload))">
+                 @onkeydown="@(e => OnDropzoneKey(e, upload))"
+                 @ondragenter="@(() => _dragging = true)"
+                 @ondragover:preventDefault="true"
+                 @ondrop:preventDefault="true">
                 <span class="odc-upload-drop-ic">
                     <span class="material-icons" aria-hidden="true" style="@(Compact ? "font-size:22px;" : "font-size:26px;")">cloud_upload</span>
                 </span>
