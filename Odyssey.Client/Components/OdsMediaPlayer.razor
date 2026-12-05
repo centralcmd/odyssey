@@ -1,8 +1,9 @@
 @*
     OdsMediaPlayer — the one player for anything Odyssey plays (Odyssey Design System · components/MediaPlayer,
-    1796494407-fd68): podcast episodes first, then voice notes, file attachments and music. A VIEW, like
-    OdsPodcastPlayer: it owns no <audio>, timer or request. The page's playback session owns the media element and
-    hands this the state to draw, so the player can unmount while playback continues.
+    1796498057-2290): podcast episodes first, then voice notes, file attachments and music. A VIEW: it owns no
+    <audio>, timer or request. The page's playback session owns the media element and hands this the state to draw, so
+    the player can unmount while playback continues. It never moves focus: ToggleId,
+    RetryId, ActionsId, AlertId, PrimaryAction.Id and Status.Id are the page's focus targets.
 
       Layout.Strip   Comfortable  play · elapsed · timeline · remaining · [chapters] · volume · [⋯]
                      Compact      small play · title + "0:00 / 2:41" over the timeline · [chapters] · [⋯]
@@ -145,7 +146,9 @@ else
     private RenderFragment Primary => __builder =>
     {
         var action = PrimaryAction!;
-        <OdsButton Class="odc-mplayer-primary" Icon="@action.Icon" OnClick="() => action.OnClick.InvokeAsync()"
+        <OdsButton Class="odc-mplayer-primary" Icon="@action.Icon" id="@action.Id" aria-describedby="@action.DescribedBy"
+                   Loading="@action.Loading" AriaDisabled="@PrimaryUnavailable(action)"
+                   OnClick="() => PrimaryUnavailable(action) ? Task.CompletedTask : action.OnClick.InvokeAsync()"
                    AriaLabel="@(action.AriaLabel ?? $"{action.Label}, {Name}")">@action.Label</OdsButton>
     };
 
@@ -220,7 +223,7 @@ else
 
     private RenderFragment Tools(bool withVolume) => __builder =>
     {
-        <OdsMediaPlayerTools Chapters="@Chs" Current="@CurrentChapter" WithVolume="@withVolume"
+        <OdsMediaPlayerTools Chapters="@Chs" Current="@CurrentChapter" WithVolume="@(withVolume && ShowVolume)"
                              Small="@(Layout == OdsMediaPlayerLayout.Strip)" Name="@Name" Lang="@Lang"
                              Volume="@Volume" Muted="@Muted" Actions="@Actions" ActionsId="@ActionsId"
                              OnPick="PickChapterAsync" OnVolume="OnVolume" OnMute="OnMute" />
@@ -228,7 +231,13 @@ else
 
     private RenderFragment? StatusLine => Status is null ? null : __builder =>
     {
-        <p class="@(Status.Info ? "odc-mplayer-status info" : "odc-mplayer-status")">@Status.Text</p>
+        <p class="@(Status.Info ? "odc-mplayer-status info" : "odc-mplayer-status")" id="@Status.Id" tabindex="@(Status.Id is null ? null : "-1")">
+            @if (Status.Busy)
+            {
+                <span class="odc-mplayer-status-spin" aria-hidden="true"></span>
+            }
+            <span>@Status.Text</span>
+        </p>
     };
 
     private RenderFragment? ErrorBlock => Error is null ? null : __builder =>

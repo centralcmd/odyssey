@@ -30,7 +30,7 @@ public partial class PodcastsPage : IPodcastPlaybackHost
     /// <summary>A Play press already starting: a second press (a double click) is ignored rather than starting twice.</summary>
     private bool _starting;
 
-    private async Task PlayAsync(PodcastEpisodeSummary episode)
+    private async Task PlayAsync(PodcastEpisodeSummary episode, int? startAt = null)
     {
         if (_starting)
         {
@@ -40,7 +40,7 @@ public partial class PodcastsPage : IPodcastPlaybackHost
         _starting = true;
         try
         {
-            await StartPlayAsync(episode);
+            await StartPlayAsync(episode, startAt);
         }
         finally
         {
@@ -48,7 +48,7 @@ public partial class PodcastsPage : IPodcastPlaybackHost
         }
     }
 
-    private async Task StartPlayAsync(PodcastEpisodeSummary episode)
+    private async Task StartPlayAsync(PodcastEpisodeSummary episode, int? startAt)
     {
         if (_session?.EpisodeId is { } playing && playing != episode.Id)
         {
@@ -65,14 +65,15 @@ public partial class PodcastsPage : IPodcastPlaybackHost
             _unsupported.Add(episode.Id);
             Say(OdsPodcastPlayback.ErrorText(OdsPodcastPlayerError.Unsupported, PodcastFormat.Type(episode.Audio.ContentType)));
             StateHasChanged();
-            await FocusAsync(PodcastAudioActions.ActionId(PodcastAudioAction.Save, episode.Id));
+            // Save to device is in the card's ⋯.
+            await FocusAsync(PodcastAudioActions.PlayerActionsId(episode.Id));
             return;
         }
 
         Say("Loading audio.");
-        // The player replaces the Play button, so focus follows to its toggle ("Pause, ‹title›") once it renders.
+        // Focus goes to the card's toggle ("Pause, ‹title›"), also after a seek or chapter pick started playback.
         _ = FocusAsync(PodcastAudioActions.PlayerToggleId(episode.Id));
-        await Session.StartAsync(episode, PodcastEpisodeCard.TitleOf(episode), _canSavePlayback);
+        await Session.StartAsync(episode, PodcastEpisodeCard.TitleOf(episode), _canSavePlayback, startAt);
     }
 
     /// <summary>Stops playback when the playing episode leaves the list (a filter change, a reload, a removal).</summary>

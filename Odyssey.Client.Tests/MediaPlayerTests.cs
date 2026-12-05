@@ -377,6 +377,70 @@ public class MediaPlayerTests : IAsyncDisposable
         Assert.Equal(1, clicks);
     }
 
+    [Fact] // the re-request cooldown: focusable, clicks swallowed, described by the line that says why
+    public void An_aria_disabled_primary_action_keeps_focus_swallows_clicks_and_is_described()
+    {
+        var clicks = 0;
+        var cut = Host(
+            (nameof(OdsMediaPlayer.Layout), OdsMediaPlayerLayout.Card),
+            (nameof(OdsMediaPlayer.PrimaryAction), new OdsMediaPlayerPrimaryAction("Download to server", "cloud_download",
+                EventCallback.Factory.Create(this, () => clicks++), Id: "dl", AriaDisabled: true, DescribedBy: "cooldown")));
+
+        var primary = cut.Find("#dl");
+        Assert.Equal("true", primary.GetAttribute("aria-disabled"));
+        Assert.Equal("cooldown", primary.GetAttribute("aria-describedby"));
+        Assert.False(primary.HasAttribute("disabled"));
+        primary.Click();
+        Assert.Equal(0, clicks);
+    }
+
+    [Fact]
+    public void A_loading_primary_action_is_busy_and_does_not_fire_again()
+    {
+        var clicks = 0;
+        var cut = Host(
+            (nameof(OdsMediaPlayer.Layout), OdsMediaPlayerLayout.Card),
+            (nameof(OdsMediaPlayer.PrimaryAction), new OdsMediaPlayerPrimaryAction("Try again", "refresh",
+                EventCallback.Factory.Create(this, () => clicks++), Id: "retry", Loading: true)));
+
+        var primary = cut.Find("#retry");
+        Assert.Equal("true", primary.GetAttribute("aria-busy"));
+        Assert.Equal("true", primary.GetAttribute("aria-disabled"));
+        primary.Click();
+        Assert.Equal(0, clicks);
+    }
+
+    [Fact]
+    public void A_busy_status_shows_a_decorative_spinner_and_an_id_makes_it_a_focus_target()
+    {
+        var cut = Host(
+            (nameof(OdsMediaPlayer.Layout), OdsMediaPlayerLayout.Card),
+            (nameof(OdsMediaPlayer.Status), new OdsMediaPlayerStatus("Downloading to the server…", Info: true, Busy: true, Id: "st")));
+
+        var status = cut.Find("#st");
+        Assert.Equal("-1", status.GetAttribute("tabindex"));
+        Assert.Equal("true", status.QuerySelector(".odc-mplayer-status-spin")!.GetAttribute("aria-hidden"));
+        Assert.Equal("Downloading to the server…", status.TextContent.Trim());
+    }
+
+    [Fact]
+    public void A_plain_status_is_not_a_focus_target_and_has_no_spinner()
+    {
+        var cut = Host(
+            (nameof(OdsMediaPlayer.Layout), OdsMediaPlayerLayout.Card),
+            (nameof(OdsMediaPlayer.Status), new OdsMediaPlayerStatus("Not downloaded to the server.")));
+        Assert.Null(cut.Find(".odc-mplayer-status").GetAttribute("tabindex"));
+        Assert.Empty(cut.FindAll(".odc-mplayer-status-spin"));
+    }
+
+    [Fact]
+    public void Show_volume_false_hides_the_volume_button()
+    {
+        var cut = Host((nameof(OdsMediaPlayer.Layout), OdsMediaPlayerLayout.Card), (nameof(OdsMediaPlayer.ShowVolume), false));
+        Assert.Empty(cut.FindAll("[aria-label^='Volume']"));
+        Assert.NotEmpty(cut.FindAll(".odc-mplayer-toggle"));
+    }
+
     [Fact]
     public void The_minimal_row_is_display_only_and_says_the_time_left()
     {

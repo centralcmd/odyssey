@@ -53,10 +53,8 @@ public partial class PodcastsPage
             case PodcastAudioAction.Remove:
                 _alerts.Remove(episode.Id);
                 _removal = new PodcastsPageRemoval(episode);
-                // With the player showing, Remove was chosen from its ⋯, so focus returns there.
-                _removeReturnFocusId = _session?.Is(episode.Id) == true
-                    ? PodcastAudioActions.PlayerActionsId(episode.Id)
-                    : PodcastAudioActions.ActionId(PodcastAudioAction.Remove, episode.Id);
+                // Remove was chosen from the player card's ⋯, so focus returns there.
+                _removeReturnFocusId = PodcastAudioActions.PlayerActionsId(episode.Id);
                 _removeOpen = true;
                 return;
         }
@@ -81,7 +79,10 @@ public partial class PodcastsPage
                     Say(OdsPodcastAudioState.StatusLine(audio));
                     _pending.Remove(episode.Id);
                     StateHasChanged();
-                    await FocusAfterAsync(episode.Id, _canDelete && OdsPodcastAudioState.InFlight(audio.State) ? PodcastAudioAction.Cancel : null);
+                    // Cancel download is in the card's ⋯ (Queued and Deferred only); without it the card's toggle.
+                    await FocusAfterAsync(_canDelete && HasCancelMenu(audio.State)
+                        ? PodcastAudioActions.PlayerActionsId(episode.Id)
+                        : PodcastAudioActions.PlayerToggleId(episode.Id));
                     SchedulePoll();
                     return;
                 }
@@ -98,7 +99,7 @@ public partial class PodcastsPage
                 Say(action == PodcastAudioAction.Cancel ? "Download cancelled." : "Cleared.");
                 _pending.Remove(episode.Id);
                 StateHasChanged();
-                await FocusAfterAsync(episode.Id, _canRequest ? PodcastAudioAction.Download : null);
+                await FocusAfterAsync(AfterReleaseFocusId(episode.Id));
                 return;
             }
 
@@ -201,26 +202,30 @@ public partial class PodcastsPage
         }
     }
 
-    /// <summary>Focus lands on <paramref name="action"/>'s button once it exists, else on the card's header.</summary>
-    private async Task FocusAfterAsync(Guid id, PodcastAudioAction? action)
+    /// <summary>
+    /// Focus lands on the element with <paramref name="elementId"/> once it renders: the first control inside it (the ⋯
+    /// id is on the menu's root), else the element itself (a button).
+    /// </summary>
+    private async Task FocusAfterAsync(string elementId)
     {
         await Task.Yield();
-        if (action is { } a)
-        {
-            await InvokeJsAsync("odsFocusById", PodcastAudioActions.ActionId(a, id));
-        }
-        else
-        {
-            await InvokeJsAsync("odsNewsFocusCard", PodcastEpisodeCard.CardId(id), RootId);
-        }
+        await InvokeJsAsync("odsFocusFirstIn", elementId, true, 0);
     }
+
+    /// <summary>
+    /// After Cancel download, Clear or Remove from server: Download to server in play's place (aria-disabled during the
+    /// cooldown), else the card's toggle.
+    /// </summary>
+    private string AfterReleaseFocusId(Guid id) => _canRequest
+        ? PodcastAudioActions.ActionId(PodcastAudioAction.Download, id)
+        : PodcastAudioActions.PlayerToggleId(id);
 
     // ── Remove from server ─────────────────────────────────────────────────────────────────────────
 
     /// <summary>
     /// The dialog stays open while the DELETE runs; a failure is shown in it. On success the card is refreshed, the
-    /// return target becomes Download to server (aria-disabled during the cooldown), the page renders it, and the
-    /// dialog closes onto an element that exists.
+    /// return target becomes Download to server in play's place (aria-disabled during the cooldown), else the card's
+    /// toggle; the page renders it, and the dialog closes onto an element that exists.
     /// </summary>
     private async Task<string?> ConfirmRemoveAsync()
     {
@@ -232,15 +237,9 @@ public partial class PodcastsPage
         var episode = removal.Episode;
         await StopIfPlayingAsync(episode.Id);
 
-        // Stopping unmounts the player and its ⋯, so a failed DELETE (the dialog stays open on its message) must not
-        // close back onto it: Remove from server is a button in the row again once the player is gone.
-        if (_removeReturnFocusId == PodcastAudioActions.PlayerActionsId(episode.Id))
-        {
-            _removeReturnFocusId = PodcastAudioActions.ActionId(PodcastAudioAction.Remove, episode.Id);
-
-            // StopAsync does not render; without this a refusal would leave the stopped player drawn, and no Remove button.
-            StateHasChanged();
-        }
+        // StopAsync does not render; without this a refusal (the dialog stays open on its message) would leave the
+        // stopped session drawn on the card. The card and its ⋯ stay, so the return target does too.
+        StateHasChanged();
 
         var result = await Podcasts.RemoveAudioAsync(episode.Id);
         if (!result.IsSuccess)
@@ -251,21 +250,13 @@ public partial class PodcastsPage
 
         await RefreshEpisodeAsync(episode.Id);
         NewsFeedback.Success(Snackbar, "Audio removed from the server.");
-        _removeReturnFocusId = _canRequest ? PodcastAudioActions.ActionId(PodcastAudioAction.Download, episode.Id) : null;
+        _removeReturnFocusId = AfterReleaseFocusId(episode.Id);
         StateHasChanged();
         await Task.Yield();
         return null;
     }
 
-    private async Task OnRemoveOpenChanged(bool open)
-    {
-        _removeOpen = open;
-        if (!open && _removal is { } removal && _removeReturnFocusId is null)
-        {
-            // Without podcast-audio.create there is no Download button: the card's own header takes focus.
-            await InvokeJsAsync("odsNewsFocusCard", PodcastEpisodeCard.CardId(removal.Episode.Id), RootId);
-        }
-    }
+    private void OnRemoveOpenChanged(bool open) => _removeOpen = open;
 
     // ── Announcements ──────────────────────────────────────────────────────────────────────────────
 
@@ -446,6 +437,9 @@ public partial class PodcastsPage
                 }
             }
 
+            // A card whose ⋯ held only Cancel download loses it on Queued/Deferred → Downloading: asked before the
+            // re-render, so focus inside it moves to the card's toggle instead of dropping to <body>.
+            var lostMenu = await FocusedLostMenuAsync(inFlight, changed);
             AnnounceTransitions(changed);
             if (wasTrouble && changed.Count == 0)
             {
@@ -454,11 +448,49 @@ public partial class PodcastsPage
 
             ScheduleCooldown();
             StateHasChanged();
+            if (lostMenu is { } episodeId)
+            {
+                await FocusAfterAsync(PodcastAudioActions.PlayerToggleId(episodeId));
+            }
         }
         finally
         {
             _polling = false;
             SchedulePoll();
+        }
+    }
+
+    /// <summary>Queued and Deferred: the states whose card ⋯ holds Cancel download (the only in-flight menu).</summary>
+    private static bool HasCancelMenu(PodcastAudioState state) =>
+        state is PodcastAudioState.Queued or PodcastAudioState.Deferred;
+
+    /// <summary>
+    /// The episode whose card ⋯ held focus and that this tick took out of Queued/Deferred into a state with no ⋯
+    /// (Downloading); <c>null</c> when focus is elsewhere.
+    /// </summary>
+    private async Task<Guid?> FocusedLostMenuAsync(IReadOnlyList<PodcastEpisodeSummary> before, IReadOnlyList<PodcastEpisodeSummary> changed)
+    {
+        var was = before.ToDictionary(r => r.Id, r => r.Audio.State);
+        var lost = changed
+            .Where(e => was.TryGetValue(e.Id, out var old) && HasCancelMenu(old) && e.Audio.State == PodcastAudioState.Downloading)
+            .ToDictionary(e => PodcastAudioActions.PlayerActionsId(e.Id), e => e.Id);
+        if (lost.Count == 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            var focused = await JS.InvokeAsync<string?>("odsFocusWithinAny", [lost.Keys.ToArray()]);
+            return focused is not null && lost.TryGetValue(focused, out var id) ? id : null;
+        }
+        catch (JSException)
+        {
+            return null;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
         }
     }
 

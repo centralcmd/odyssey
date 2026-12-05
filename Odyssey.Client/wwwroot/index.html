@@ -512,6 +512,22 @@
                 window.odsNewsFocusListStart(rootId);
             });
         };
+        window.odsFocusWithinAny = function (ids) {
+            // The Podcasts page asks, BEFORE a poll re-renders, which of these elements holds focus, so focus inside
+            // a card's ⋯ that the new state removes (Queued → Downloading) can be moved instead of dropping to <body>.
+            // "Inside" includes the OPEN menu's items: MudMenu portals its list, so an item is not in the host while
+            // the host's trigger reports aria-expanded (the odsRecFocusInMenu rule).
+            const active = document.activeElement;
+            if (!active || active === document.body) return null;
+            const inOpenMenu = !!active.closest && !!active.closest('[role="menu"]');
+            for (const id of ids || []) {
+                const host = document.getElementById(id);
+                if (!host) continue;
+                if (host.contains(active)) return id;
+                if (inOpenMenu && host.querySelector('[aria-expanded="true"]')) return id;
+            }
+            return null;
+        };
         window.odsPageHidden = function () {
             // The Podcasts page pauses its download-status polling while the tab is hidden (issue #559 §3.2.5).
             return document.hidden === true;

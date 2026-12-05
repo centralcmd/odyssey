@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Odyssey.Client.Components;
 
-/// <summary>What <see cref="OdsPodcastPlayer"/> draws (design system <c>PodcastPlayer</c> <c>state</c>). Idle is the panel's Play button, not a state.</summary>
+/// <summary>The playback session's state (design system <c>PodcastPlayerState</c>); the Audio panel maps it onto <see cref="OdsMediaPlayerState"/>. Idle is no state: the card draws the saved position.</summary>
 public enum OdsPodcastPlayerState
 {
     Loading,
@@ -39,9 +39,10 @@ public enum OdsPodcastPlayerSaveNote
 public sealed record OdsPodcastPlaybackChipMeta(string Label, string Tone, string Icon);
 
 /// <summary>
-/// The in-browser player's shared rules and wording (issue #594; the design system's <c>PodcastPlayer.jsx</c>
-/// exports). The keyboard steps and the resume-near-end window are design, so they live here once; the save cadence is
-/// behaviour and lives in <c>PodcastPlayerTiming</c>.
+/// The in-browser player's shared rules and wording (issue #594; the design system's playback helpers in
+/// <c>PodcastAudioStateChip.jsx</c> — <c>PODCAST_PLAYBACK</c>, the status, error and save-note texts — and the keyboard
+/// steps of <c>MEDIA_PLAYER</c>, which <see cref="OdsMediaPlayback"/> re-exports). The save cadence is behaviour and
+/// lives in <c>PodcastPlayerTiming</c>.
 /// </summary>
 public static class OdsPodcastPlayback
 {
