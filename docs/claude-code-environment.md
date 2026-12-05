@@ -101,7 +101,7 @@ The same staleness reaches Node consumers, differently. Where the image bakes br
 `/opt/pw-browsers`, the hook exports `PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers`, which redirects the `playwright` npm package away from
 `~/.cache/ms-playwright` — so the `run-odyssey` driver's pin has to equal the `Microsoft.Playwright`
 version in `Directory.Packages.props`, or it looks for a build that directory will never hold. Both
-are `1.65.1`; keep them in lockstep.
+are `1.65.2`; keep them in lockstep.
 
 ## The environment-configuration script
 
