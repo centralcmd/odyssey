@@ -413,7 +413,8 @@ public class ContractPartyTileTests
 
         cut.FindAll(".mud-menu-item").First(i => i.TextContent.Contains("View", StringComparison.Ordinal)).Click();
         var nav = cut.Services.GetRequiredService<NavigationManager>();
-        Assert.EndsWith("/accounts", nav.Uri, StringComparison.Ordinal);
+        // A menu item awaits its menu's close before it raises OnClick, so the navigation lands after Click returns.
+        cut.WaitForAssertion(() => Assert.EndsWith("/accounts", nav.Uri, StringComparison.Ordinal));
     }
 
     /// <summary>
