@@ -27,7 +27,7 @@ public sealed record PodcastAudioRequestOutcome(bool AlreadyStored, PodcastEpiso
 /// The podcast episode endpoints (issue #556 §5.2–§5.4): the list with its signed keyset cursor, the detail with its
 /// show notes and chapters, the audio content with last-played stamping, the user's download and remove, and the
 /// artwork content. An episode exists for the API only while its feed is a <c>Podcast</c> and not pending deletion; an
-/// archived feed's episodes are still read and served, but a new download is refused.
+/// archived or paused feed's episodes are still read and served, but a new download is refused (a queued one finishes).
 /// </summary>
 public sealed class PodcastEpisodeService(
     OdysseyContext context,
@@ -530,7 +530,7 @@ public sealed class PodcastEpisodeService(
         var row = await NewsQueryGuard.RunAsync(() => (from audio in context.PodcastEpisodeAudio.AsNoTracking()
                                                        join feed in context.NewsFeeds.AsNoTracking() on audio.NewsFeedId equals feed.NewsFeedId
                                                        where audio.NewsArticleId == id && feed.Kind == NewsFeedKind.Podcast && feed.DeletionRequestedAtUtc == null
-                                                       select new { Audio = audio, feed.NewsFeedId, feed.ArchivedAtUtc }).News().FirstOrDefaultAsync(cancellationToken));
+                                                       select new { Audio = audio, feed.NewsFeedId, feed.ArchivedAtUtc, feed.IsActive }).News().FirstOrDefaultAsync(cancellationToken));
         if (row is null)
         {
             return null;
@@ -544,7 +544,8 @@ public sealed class PodcastEpisodeService(
                 return new PodcastAudioRequestOutcome(false, AudioInfo(row.Audio));
         }
 
-        if (row.ArchivedAtUtc is not null)
+        // Pausing and archiving stop new work only: a new download is refused, a queued one still finishes.
+        if (row.ArchivedAtUtc is not null || !row.IsActive)
         {
             throw NewsErrors.FeedInactive(row.NewsFeedId);
         }

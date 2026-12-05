@@ -103,7 +103,7 @@ public sealed class PodcastAudioDownloadJob(
         join feed in context.NewsFeeds on audio.NewsFeedId equals feed.NewsFeedId
         where (audio.State == PodcastAudioState.Queued || audio.State == PodcastAudioState.Deferred)
             && (audio.NextAttemptAtUtc == null || audio.NextAttemptAtUtc <= now)
-            && feed.Kind == NewsFeedKind.Podcast && feed.ArchivedAtUtc == null && feed.DeletionRequestedAtUtc == null
+            && feed.Kind == NewsFeedKind.Podcast && feed.DeletionRequestedAtUtc == null
         select audio;
 
     // ── 1. Expired-lease recovery ─────────────────────────────────────────────────────────────────────
@@ -244,10 +244,7 @@ public sealed class PodcastAudioDownloadJob(
     private sealed class SourceReadException(Exception inner) : Exception("Reading the download failed.", inner);
 
     /// <summary>Why the download stopped from inside (a renewal saw the feed change, or lost the fence).</summary>
-    private sealed class DownloadStoppedException(bool requeue) : Exception("The download was stopped.")
-    {
-        public bool Requeue { get; } = requeue;
-    }
+    private sealed class DownloadStoppedException() : Exception("The download was stopped.");
 
     private async Task<Outcome> DownloadAsync(Claim claim, NewsSettings settings, JobRunRecorder recorder, CancellationToken stoppingToken)
     {
@@ -355,7 +352,7 @@ public sealed class PodcastAudioDownloadJob(
                 await AbandonAsync(written);
                 return ex switch
                 {
-                    DownloadStoppedException stopped => await StopAsync(claim, expected, stopped.Requeue),
+                    DownloadStoppedException => await StopAsync(claim, expected),
                     StoredObjectTooLargeException => await FailAsync(claim, PodcastAudioFailureKind.TooLarge, permanent: true, expected, CancellationToken.None),
                     NewsStreamAbortedException or SourceReadException { InnerException: NewsStreamAbortedException }
                         => await FailAsync(claim, PodcastAudioFailureKind.Timeout, permanent: false, expected, CancellationToken.None),
@@ -520,8 +517,9 @@ public sealed class PodcastAudioDownloadJob(
     // ── 7. Lease renewal ─────────────────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// A fenced save that re-reads the feed (§3.6 step 7): archived → stop and requeue; pending deletion or no longer a
-    /// podcast → stop, back to <c>None</c>; a lost fence (a user remove or cancel) → stop.
+    /// A fenced save that re-reads the feed (§3.6 step 7): pending deletion or no longer a podcast → stop, back to
+    /// <c>None</c>; a lost fence (a user remove or cancel) → stop. A paused or archived feed's download runs on: pausing
+    /// and archiving stop new work only, and what is already queued finishes.
     /// </summary>
     private async Task RenewAsync(Claim claim, JobRunRecorder recorder, CancellationToken cancellationToken)
     {
@@ -529,16 +527,11 @@ public sealed class PodcastAudioDownloadJob(
         var context = scope.ServiceProvider.GetRequiredService<OdysseyContext>();
         var row = await context.PodcastEpisodeAudio.FirstOrDefaultAsync(
             a => a.NewsArticleId == claim.EpisodeId && a.LeaseOwner == owner && a.AudioFence == claim.Fence, cancellationToken)
-            ?? throw new DownloadStoppedException(requeue: false);
+            ?? throw new DownloadStoppedException();
         var feed = await context.NewsFeeds.AsNoTracking().FirstOrDefaultAsync(f => f.NewsFeedId == claim.FeedId, cancellationToken);
         if (feed is null || feed.Kind != NewsFeedKind.Podcast || feed.DeletionRequestedAtUtc is not null)
         {
-            throw new DownloadStoppedException(requeue: false);
-        }
-
-        if (feed.ArchivedAtUtc is not null)
-        {
-            throw new DownloadStoppedException(requeue: true);
+            throw new DownloadStoppedException();
         }
 
         row.LeaseExpiresAtUtc = Now + PodcastTiming.AudioLease;
@@ -548,7 +541,7 @@ public sealed class PodcastAudioDownloadJob(
         }
         catch (DbUpdateConcurrencyException)
         {
-            throw new DownloadStoppedException(requeue: false);
+            throw new DownloadStoppedException();
         }
 
         await recorder.HeartbeatAsync(JobType.PodcastAudioDownload, cancellationToken);
@@ -708,26 +701,19 @@ public sealed class PodcastAudioDownloadJob(
         return new Outcome(OutcomeKind.Requeued);
     }
 
-    private async Task<Outcome> StopAsync(Claim claim, long reserved, bool requeue)
+    private async Task<Outcome> StopAsync(Claim claim, long reserved)
     {
         // A lost fence leaves the row, and its byte reservation, to whoever rotated it: the recovery and the purge both
         // return ReservedBytes themselves, so nothing is returned here.
         await EndAsync(claim, row =>
             {
-                if (requeue)
-                {
-                    Requeue(row, Now);
-                }
-                else
-                {
-                    row.State = PodcastAudioState.None;
-                    row.RequestedBy = null;
-                    row.RequestedAtUtc = null;
-                    row.NextAttemptAtUtc = null;
-                }
+                row.State = PodcastAudioState.None;
+                row.RequestedBy = null;
+                row.RequestedAtUtc = null;
+                row.NextAttemptAtUtc = null;
             }, reserved, CancellationToken.None);
 
-        logger.LogInformation("Podcast audio {EpisodeId}: download stopped ({Next}).", claim.EpisodeId, requeue ? "queued for later" : "cancelled");
+        logger.LogInformation("Podcast audio {EpisodeId}: download stopped (cancelled).", claim.EpisodeId);
         return new Outcome(OutcomeKind.Stopped);
     }
 

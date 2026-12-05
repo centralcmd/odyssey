@@ -352,7 +352,7 @@ public sealed class PodcastAudioDownloadTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task AC37_A_download_on_an_archived_feed_waits()
+    public async Task A_download_queued_before_the_feed_was_archived_still_finishes()
     {
         Serve(Audio1, Mp3());
         var feedId = await QueuedAsync(Audio1);
@@ -362,10 +362,26 @@ public sealed class PodcastAudioDownloadTests : IAsyncLifetime
             await c.SaveChangesAsync();
         });
 
+        Assert.True(await Job.HasWorkAsync(CancellationToken.None));
         await Job.RunOnceAsync(CancellationToken.None);
 
-        Assert.Equal(PodcastAudioState.Queued, Assert.Single(await AudioAsync()).State);
-        Assert.False(await Job.HasWorkAsync(CancellationToken.None));
+        Assert.Equal(PodcastAudioState.Stored, Assert.Single(await AudioAsync()).State);
+    }
+
+    [Fact]
+    public async Task A_download_queued_before_the_feed_was_paused_still_finishes()
+    {
+        Serve(Audio1, Mp3());
+        var feedId = await QueuedAsync(Audio1);
+        await news.WithContextAsync(async c =>
+        {
+            (await c.NewsFeeds.SingleAsync(f => f.NewsFeedId == feedId)).IsActive = false;
+            await c.SaveChangesAsync();
+        });
+
+        await Job.RunOnceAsync(CancellationToken.None);
+
+        Assert.Equal(PodcastAudioState.Stored, Assert.Single(await AudioAsync()).State);
     }
 
     private async Task RequestOneAsync(string enclosure)

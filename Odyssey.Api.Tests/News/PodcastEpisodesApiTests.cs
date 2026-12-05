@@ -235,7 +235,7 @@ public class PodcastEpisodesApiTests(PodcastEpisodesApiTests.Host host) : Shared
     }
 
     [Fact]
-    public async Task Stored_audio_is_a_200_an_archived_feed_is_422_and_a_full_quota_is_507()
+    public async Task Stored_audio_is_a_200_an_archived_or_paused_feed_is_422_and_a_full_quota_is_507()
     {
         var feed = await PodcastFeedAsync();
         var stored = await EpisodeAsync(feed, PodcastAudioState.Queued);
@@ -243,11 +243,20 @@ public class PodcastEpisodesApiTests(PodcastEpisodesApiTests.Host host) : Shared
         var waiting = await EpisodeAsync(feed, sortAt: Base.AddHours(1));
         var archivedFeed = await PodcastFeedAsync("https://old.example.org/podcast.xml", archived: true);
         var archived = await EpisodeAsync(archivedFeed);
+        var pausedFeed = await PodcastFeedAsync("https://paused.example.org/podcast.xml");
+        var paused = await EpisodeAsync(pausedFeed);
+        await Factory.WithContextAsync(async c =>
+        {
+            (await c.NewsFeeds.SingleAsync(f => f.NewsFeedId == pausedFeed)).IsActive = false;
+            await c.SaveChangesAsync();
+        });
         using var client = Factory.ForCaller(Listener).CreateClient();
 
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"{Episodes}/{stored}/audio", null)).StatusCode);
         var inactive = await client.PostAsync($"{Episodes}/{archived}/audio", null);
         Assert.Equal((HttpStatusCode.UnprocessableEntity, NewsErrorCodes.FeedInactive), (inactive.StatusCode, (await inactive.ProblemAsync()).Code()));
+        var pausedResponse = await client.PostAsync($"{Episodes}/{paused}/audio", null);
+        Assert.Equal((HttpStatusCode.UnprocessableEntity, NewsErrorCodes.FeedInactive), (pausedResponse.StatusCode, (await pausedResponse.ProblemAsync()).Code()));
 
         await Factory.WithContextAsync(async c =>
         {

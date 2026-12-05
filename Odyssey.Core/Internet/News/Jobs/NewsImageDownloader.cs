@@ -61,8 +61,8 @@ public sealed class NewsImageDownloader(
             .Where(t => t.Id == NewsStorageTotal.SingletonId).Select(t => t.ImageBytes + t.ArtworkBytes).FirstOrDefaultAsync(cancellationToken);
         var quotaHolds = imageBytes >= settings.ImageStoreQuotaBytes;
 
-        // A paused feed fetches no new articles, so it queues no new images, but the ones it already queued still
-        // download, as a paused podcast's queued audio does. Pausing stops new work only.
+        // A paused or archived feed is not fetched, so it queues no new images, but the ones it already queued still
+        // download, as its queued podcast audio does. Pausing and archiving stop new work only.
         var eligible = from image in context.NewsArticleImages.AsNoTracking()
                        join article in context.NewsArticles on image.NewsArticleId equals article.NewsArticleId
                        join feed in context.NewsFeeds on article.NewsFeedId equals feed.NewsFeedId
