@@ -84,7 +84,7 @@
     }
     @if (HasActions)
     {
-        <OdsMenu Items="Actions!" AriaLabel="@($"More actions, {Name}")" Class="odc-mplayer-actions" />
+        <OdsMenu Items="Actions!" AriaLabel="@($"More actions, {Name}")" Class="odc-mplayer-actions" TriggerId="@ActionsId" />
     }
 </div>
 
@@ -109,6 +109,9 @@
     [Parameter] public bool Muted { get; set; }
 
     [Parameter] public IReadOnlyList<OdsMenuItem>? Actions { get; set; }
+
+    /// <summary>The ⋯ menu's root id.</summary>
+    [Parameter] public string? ActionsId { get; set; }
 
     [Parameter] public EventCallback<OdsMediaChapterSpan> OnPick { get; set; }
 

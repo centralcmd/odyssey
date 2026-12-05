@@ -84,6 +84,9 @@ public partial class PodcastEpisodeCard
 
     private bool PlayingHere => Session?.Is(Episode.Id) == true;
 
+    /// <summary>The player card shows the card's own mark: the same server-resolved image, the same fit.</summary>
+    private OdsMediaArtwork? PlayerArtwork => Mark is { } mark ? new OdsMediaArtwork(mark.Src, mark.Fit) : null;
+
     /// <summary>
     /// The collapsed card's Playing / Paused chip and toggle: only while there is something to play or pause — not after
     /// the end and not with an error, which the open card's player explains.

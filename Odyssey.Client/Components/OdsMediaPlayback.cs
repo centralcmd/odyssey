@@ -51,6 +51,15 @@ public sealed record OdsMediaPlayerStatus(string Text, bool Info = false);
 /// <summary>The error block (design system <c>error</c>). <c>Retry</c> offers Try again; <c>Blocked</c> also blocks the toggle.</summary>
 public sealed record OdsMediaPlayerError(string Text, bool Info = false, bool Retry = false, bool Blocked = false);
 
+/// <summary>
+/// The card's artwork (design system <c>artwork</c>): an image the APP serves, already resolved by the module that owns
+/// the media — a podcast's stored artwork or its feed's uploaded image (<c>NewsFeedMarks</c>), later an album's cover
+/// from a stored file. Never a publisher's URL: the player draws <see cref="Src"/> as given, so the type exists to make
+/// the caller resolve first rather than pass whatever source the media named. <see cref="OdsAvatarFit.Contain"/> draws
+/// an uploaded logo whole, letterboxed; <see cref="OdsAvatarFit.Cover"/> fills the square, as artwork does.
+/// </summary>
+public sealed record OdsMediaArtwork(string Src, OdsAvatarFit Fit = OdsAvatarFit.Cover);
+
 /// <summary>A button that takes the play toggle's place (design system <c>primaryAction</c>): "Download to server".</summary>
 public sealed record OdsMediaPlayerPrimaryAction(string Label, string? Icon, EventCallback OnClick, string? AriaLabel = null);
 

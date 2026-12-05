@@ -437,7 +437,8 @@ public sealed class PodcastPlaybackSession(
                 return;
             case "3":
                 Error = OdsPodcastPlayerError.Decode;
-                _ = host.FocusAsync(PodcastAudioActions.ActionId(PodcastAudioAction.Save, id));
+                // Save to device is the way out; with the player showing it sits in the player's ⋯.
+                _ = host.FocusAsync(PodcastAudioActions.PlayerActionsId(id));
                 break;
             default:
                 if (await host.ClassifyFailureAsync(id) is not { } kind)

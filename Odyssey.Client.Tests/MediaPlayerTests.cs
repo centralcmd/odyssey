@@ -331,6 +331,32 @@ public class MediaPlayerTests : IAsyncDisposable
         Assert.Equal(2, cut.FindAll(".odc-mplayer-tools .odc-popmenu-trigger").Count); // chapters · volume
     }
 
+    [Theory] // the page resolves the artwork; the player draws it decoratively, a logo whole
+    [InlineData(OdsAvatarFit.Cover, false)]
+    [InlineData(OdsAvatarFit.Contain, true)]
+    public void The_card_draws_resolved_artwork_with_its_fit(OdsAvatarFit fit, bool contained)
+    {
+        var cut = Host(
+            (nameof(OdsMediaPlayer.Layout), OdsMediaPlayerLayout.Card),
+            (nameof(OdsMediaPlayer.Artwork), new OdsMediaArtwork("/api/news-feeds/1/custom-image?v=2", fit)));
+
+        var img = cut.Find(".odc-mplayer-art img");
+        Assert.Equal("/api/news-feeds/1/custom-image?v=2", img.GetAttribute("src"));
+        Assert.Equal(string.Empty, img.GetAttribute("alt"));
+        Assert.Equal("true", cut.Find(".odc-mplayer-art").GetAttribute("aria-hidden"));
+        Assert.Equal(contained, img.ClassList.Contains("contain"));
+        Assert.Empty(cut.FindAll(".odc-mplayer-art .material-icons"));
+    }
+
+    [Fact]
+    public void The_overflow_menu_takes_the_actions_id_on_its_root()
+    {
+        var cut = Host(
+            (nameof(OdsMediaPlayer.Actions), (IReadOnlyList<OdsMenuItem>)[new() { Label = "Save to device", Icon = "download" }]),
+            (nameof(OdsMediaPlayer.ActionsId), "player-actions"));
+        Assert.NotNull(cut.Find("#player-actions button"));
+    }
+
     [Fact]
     public void A_status_replaces_the_chapter_line_and_a_primary_action_replaces_play()
     {
