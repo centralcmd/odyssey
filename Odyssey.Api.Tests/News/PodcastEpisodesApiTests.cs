@@ -505,6 +505,116 @@ public class PodcastEpisodesApiTests(PodcastEpisodesApiTests.Host host) : Shared
         return null;
     }
 
+    private static string DownloadAll(Guid feedId) => $"/api/news-feeds/{feedId}/podcast-audio/download-all";
+
+    [Fact]
+    public async Task DownloadAll_queues_every_none_and_failed_episode_outside_the_cooldown_and_leaves_the_rest()
+    {
+        var feed = await PodcastFeedAsync();
+        var none = await EpisodeAsync(feed);
+        var failed = await EpisodeAsync(feed, PodcastAudioState.Failed, Base.AddHours(1));
+        var queued = await EpisodeAsync(feed, PodcastAudioState.Queued, Base.AddHours(2));
+        var downloading = await EpisodeAsync(feed, PodcastAudioState.Downloading, Base.AddHours(3));
+        var stored = await EpisodeAsync(feed, PodcastAudioState.Queued, Base.AddHours(4));
+        await StoreAudioAsync(feed, stored);
+        var cooling = await EpisodeAsync(feed, sortAt: Base.AddHours(5));
+        var otherFeed = await PodcastFeedAsync("https://other.example.org/podcast.xml");
+        var other = await EpisodeAsync(otherFeed);
+        await Factory.WithContextAsync(async c =>
+        {
+            (await c.PodcastEpisodeAudio.SingleAsync(a => a.NewsArticleId == cooling)).LastUserRequestAtUtc = DateTime.UtcNow;
+            (await c.PodcastEpisodes.SingleAsync(e => e.NewsArticleId == none)).EnclosureDeclaredLength = 1_000;
+            (await c.PodcastEpisodes.SingleAsync(e => e.NewsArticleId == failed)).EnclosureDeclaredLength = null;
+            await c.SaveChangesAsync();
+        });
+        using var client = Factory.ForCaller(Listener).CreateClient();
+
+        var preview = await client.GetFromJsonAsync<PodcastBulkDownloadPreview>(DownloadAll(feed));
+        Assert.Equal((2, 1_000L, 1), (preview!.EligibleCount, preview.DeclaredBytes, preview.UndeclaredSizeCount));
+
+        var response = await client.PostAsync(DownloadAll(feed), null);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(2, (await response.ReadAsync<PodcastBulkDownloadResult>()).QueuedCount);
+
+        foreach (var id in new[] { none, failed })
+        {
+            var row = await AudioRowAsync(id);
+            Assert.Equal((PodcastAudioState.Queued, PodcastAudioRequestedBy.User, 0), (row.State, row.RequestedBy, (int)row.Attempts));
+            Assert.Null(row.FailureKind);
+        }
+
+        Assert.Equal(PodcastAudioState.Queued, (await AudioRowAsync(queued)).State);
+        Assert.Equal(PodcastAudioState.Downloading, (await AudioRowAsync(downloading)).State);
+        Assert.Equal(PodcastAudioState.Stored, (await AudioRowAsync(stored)).State);
+        Assert.Equal(PodcastAudioState.None, (await AudioRowAsync(cooling)).State);
+        Assert.Equal(PodcastAudioState.None, (await AudioRowAsync(other)).State);
+
+        // A repeat finds nothing left to queue.
+        Assert.Equal(0, (await (await client.PostAsync(DownloadAll(feed), null)).ReadAsync<PodcastBulkDownloadResult>()).QueuedCount);
+        Assert.Equal(0, (await client.GetFromJsonAsync<PodcastBulkDownloadPreview>(DownloadAll(feed)))!.EligibleCount);
+    }
+
+    [Fact]
+    public async Task DownloadAll_on_a_paused_or_archived_feed_is_422_a_full_quota_507_and_an_article_or_unknown_feed_404()
+    {
+        var archivedFeed = await PodcastFeedAsync("https://old.example.org/podcast.xml", archived: true);
+        var archived = await EpisodeAsync(archivedFeed);
+        var pausedFeed = await PodcastFeedAsync("https://paused.example.org/podcast.xml");
+        await EpisodeAsync(pausedFeed);
+        await Factory.WithContextAsync(async c =>
+        {
+            (await c.NewsFeeds.SingleAsync(f => f.NewsFeedId == pausedFeed)).IsActive = false;
+            await c.SaveChangesAsync();
+        });
+        var articleFeed = await Factory.SeedFeedAsync("https://articles.example.org/feed.xml");
+        using var client = Factory.ForCaller(Listener).CreateClient();
+
+        foreach (var inactive in new[] { archivedFeed, pausedFeed })
+        {
+            var refused = await client.PostAsync(DownloadAll(inactive), null);
+            Assert.Equal((HttpStatusCode.UnprocessableEntity, NewsErrorCodes.FeedInactive), (refused.StatusCode, (await refused.ProblemAsync()).Code()));
+        }
+
+        Assert.Equal(PodcastAudioState.None, (await AudioRowAsync(archived)).State);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync(DownloadAll(articleFeed), null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(DownloadAll(articleFeed))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync(DownloadAll(Guid.NewGuid()), null)).StatusCode);
+
+        var feed = await PodcastFeedAsync();
+        var waiting = await EpisodeAsync(feed);
+        await Factory.WithContextAsync(async c =>
+        {
+            if (await c.NewsStorageTotals.FirstOrDefaultAsync() is { } totals)
+            {
+                totals.AudioPendingReleaseBytes = 50L * 1024 * 1024 * 1024;
+            }
+            else
+            {
+                c.NewsStorageTotals.Add(new NewsStorageTotal { Id = NewsStorageTotal.SingletonId, AudioPendingReleaseBytes = 50L * 1024 * 1024 * 1024 });
+            }
+
+            await c.SaveChangesAsync();
+        });
+        var full = await client.PostAsync(DownloadAll(feed), null);
+        Assert.Equal((HttpStatusCode.InsufficientStorage, NewsErrorCodes.PodcastAudioQuotaReached), (full.StatusCode, (await full.ProblemAsync()).Code()));
+        Assert.Equal(PodcastAudioState.None, (await AudioRowAsync(waiting)).State);
+    }
+
+    [Fact]
+    public async Task DownloadAll_needs_podcast_audio_create()
+    {
+        var feed = await PodcastFeedAsync();
+        await EpisodeAsync(feed);
+        using (var without = Factory.ForCaller(AllNewsClaims).CreateClient())
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, (await without.GetAsync(DownloadAll(feed))).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await without.PostAsync(DownloadAll(feed), null)).StatusCode);
+        }
+
+        using var with = Factory.ForCaller([.. AllNewsClaims, PermissionClaims.PodcastAudioCreate]).CreateClient();
+        Assert.Equal(HttpStatusCode.OK, (await with.PostAsync(DownloadAll(feed), null)).StatusCode);
+    }
+
     [Theory]
     [InlineData("POST", "audio", PermissionClaims.PodcastAudioCreate)]
     [InlineData("DELETE", "audio", PermissionClaims.PodcastAudioDelete)]

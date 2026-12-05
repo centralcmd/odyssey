@@ -20,6 +20,14 @@ public interface IPodcastAudioRequests
     /// </summary>
     Task<int> RequestAsync(OdysseyContext context, Guid episodeId, DateTime now, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Queues every episode of one podcast feed for a user download ("Download all episodes"): the same transition as
+    /// <see cref="RequestAsync"/> on every <c>None</c> or <c>Failed</c> row of the feed outside its cooldown, and only
+    /// while the feed is still an active, unarchived podcast feed not pending deletion — re-checked in the statement, so
+    /// a type change or pause racing the request queues nothing.
+    /// </summary>
+    Task<int> RequestAllForFeedAsync(OdysseyContext context, Guid feedId, DateTime now, CancellationToken cancellationToken);
+
     /// <summary>A user cancel or clear: <c>Queued</c>, <c>Deferred</c> or <c>Failed</c> → <c>None</c>, stamping the cooldown.</summary>
     Task<int> CancelAsync(OdysseyContext context, Guid episodeId, DateTime now, CancellationToken cancellationToken);
 
@@ -74,6 +82,61 @@ public sealed class PodcastAudioRequests : IPodcastAudioRequests
         row.AudioFence = Guid.NewGuid();
         await context.SaveChangesAsync(cancellationToken);
         return 1;
+    }
+
+    public async Task<int> RequestAllForFeedAsync(OdysseyContext context, Guid feedId, DateTime now, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var cooldownStart = now - PodcastLimits.UserRequeueCooldown;
+        const byte podcast = (byte)NewsFeedKind.Podcast;
+        if (context.Database.IsRelational())
+        {
+            // One fence for the whole set, as in CancelPendingForFeedAsync: no worker holds it.
+            return await context.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                UPDATE `PodcastEpisodeAudio`
+                SET `State` = {Queued}, `RequestedBy` = {User}, `RequestedAtUtc` = {now}, `LastUserRequestAtUtc` = {now},
+                    `Attempts` = 0, `NextAttemptAtUtc` = {now}, `FailureKind` = NULL, `DeferredReason` = NULL,
+                    `AudioFence` = {Guid.NewGuid()}
+                WHERE `NewsFeedId` = {feedId} AND `State` IN ({None}, {Failed})
+                  AND (`LastUserRequestAtUtc` IS NULL OR `LastUserRequestAtUtc` <= {cooldownStart})
+                  AND EXISTS (SELECT 1 FROM `NewsFeeds` AS f
+                              WHERE f.`NewsFeedId` = {feedId} AND f.`Kind` = {podcast} AND f.`IsActive`
+                                AND f.`ArchivedAtUtc` IS NULL AND f.`DeletionRequestedAtUtc` IS NULL)
+                """,
+                cancellationToken);
+        }
+
+        var feedOk = await context.NewsFeeds.AnyAsync(
+            f => f.NewsFeedId == feedId && f.Kind == NewsFeedKind.Podcast && f.IsActive
+                && f.ArchivedAtUtc == null && f.DeletionRequestedAtUtc == null,
+            cancellationToken);
+        if (!feedOk)
+        {
+            return 0;
+        }
+
+        var rows = await context.PodcastEpisodeAudio
+            .Where(a => a.NewsFeedId == feedId
+                && (a.State == PodcastAudioState.None || a.State == PodcastAudioState.Failed)
+                && (a.LastUserRequestAtUtc == null || a.LastUserRequestAtUtc <= cooldownStart))
+            .ToListAsync(cancellationToken);
+        var fence = Guid.NewGuid();
+        foreach (var row in rows)
+        {
+            row.State = PodcastAudioState.Queued;
+            row.RequestedBy = PodcastAudioRequestedBy.User;
+            row.RequestedAtUtc = now;
+            row.LastUserRequestAtUtc = now;
+            row.Attempts = 0;
+            row.NextAttemptAtUtc = now;
+            row.FailureKind = null;
+            row.DeferredReason = null;
+            row.AudioFence = fence;
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
+        return rows.Count;
     }
 
     public async Task<int> CancelAsync(OdysseyContext context, Guid episodeId, DateTime now, CancellationToken cancellationToken)

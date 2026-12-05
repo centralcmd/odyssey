@@ -172,6 +172,42 @@
     </OdsModal>
 }
 
+@if (_downloadAll is { } downloadAll)
+{
+    <OdsModal @key="_downloadAllKey" Open="_downloadAllOpen" OpenChanged="OnDownloadAllOpenChanged"
+              Icon="cloud_download" InitialFocus="OdsModalInitialFocus.Cancel" RequiredLegend="false" DescribedById="nf-dla-desc">
+        <Title>@($"Download all episodes of “{downloadAll.DisplayTitle}”?")</Title>
+        <ChildContent>
+            @if (_downloadAllError is { } error)
+            {
+                <OdsAlert Severity="Severity.Error" Live="OdsAlertLive.Alert">@error</OdsAlert>
+            }
+            <p class="nw-dialog-line" id="nf-dla-desc">
+                @if (_downloadAllLoading)
+                {
+                    @("Counting episodes…")
+                }
+                else if (_downloadAllPreview is { EligibleCount: 0 })
+                {
+                    @("Every episode is already on the server or on its way.")
+                }
+                else if (_downloadAllPreview is { } preview)
+                {
+                    @DownloadAllSummary(preview)
+                }
+            </p>
+        </ChildContent>
+        <Footer>
+            <OdsButton Variant="OdsButtonVariant.Text" OnClick="CloseDownloadAll" AriaDisabled="_downloadAllBusy" data-dialog-cancel="true">@(_downloadAllPreview is { EligibleCount: > 0 } ? "Cancel" : "Close")</OdsButton>
+            @if (_downloadAllPreview is { EligibleCount: > 0 } ready)
+            {
+                <OdsButton id="nf-dla-confirm" Variant="OdsButtonVariant.Filled" Icon="cloud_download" Loading="_downloadAllBusy"
+                           OnClick="DownloadAllAsync">@($"Download {NewsFeedback.Count(ready.EligibleCount, "episode", "episodes")}")</OdsButton>
+            }
+        </Footer>
+    </OdsModal>
+}
+
 @code {
     /// <summary>
     /// The header's ⋯ "Feed actions" menu (issue #509 §3.1): Export all, Export filtered (N), a divider, Import from

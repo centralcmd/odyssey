@@ -192,3 +192,23 @@ public sealed record PodcastPlaybackUpdate : IValidatableObject
         }
     }
 }
+
+/// <summary>
+/// What "Download all episodes" would queue for one podcast feed: every episode whose audio is not on the server
+/// (<c>None</c>) or whose download failed, outside the re-request cooldown. The size is the publishers' declared
+/// enclosure lengths, a hint only: episodes that declare none are counted in <see cref="UndeclaredSizeCount"/>.
+/// </summary>
+public sealed record PodcastBulkDownloadPreview
+{
+    public int EligibleCount { get; set; }
+
+    public long DeclaredBytes { get; set; }
+
+    public int UndeclaredSizeCount { get; set; }
+}
+
+/// <summary>What "Download all episodes" did: how many episodes it queued for a server download.</summary>
+public sealed record PodcastBulkDownloadResult
+{
+    public int QueuedCount { get; set; }
+}
