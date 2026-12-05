@@ -1,0 +1,248 @@
+@* DS parity — no consumer yet. OdsPodcastPlayer still draws the podcast Audio panel; the switch to this player is a
+   later change, and voice notes, attachments and music follow it (design system MediaPlayer, 1796485729-c413). *@
+@*
+    OdsMediaPlayer — the one player for anything Odyssey plays (Odyssey Design System · components/MediaPlayer,
+    1796485729-c413): podcast episodes first, then voice notes, file attachments and music. A VIEW, like
+    OdsPodcastPlayer: it owns no <audio>, timer or request. The page's playback session owns the media element and
+    hands this the state to draw, so the player can unmount while playback continues.
+
+      Layout.Strip   Comfortable  play · elapsed · timeline · remaining · [chapters] · volume · [⋯]
+                     Compact      small play · title + "0:00 / 2:41" over the timeline · [chapters] · [⋯]
+                     Minimal      a list row: outlined play · title over a display-only bar · "46 min left"
+      Layout.Card    header (artwork · title · subtitle · status or "Ch. N · title" · tools), the play toggle
+                     alone and centred (or PrimaryAction), the timeline at the bottom.
+
+      • Secondary actions never sit on the player: Actions render in the ⋯ menu (OdsMenu). None ⇒ no ⋯.
+      • Chapters (2+) split the line into segments while every segment is ≥ MinSegmentPx wide at the line's measured
+        width (media-player.js observeWidth), else one line; the chapters button (OdsMediaPlayerTools: OdsPopupMenu,
+        single-choice menuitemradio rows) navigates either way. Hovering the line names the chapter under the pointer.
+      • Volume is an icon button opening a non-modal dialog (OdsPopupMenu panel mode): Mute/Unmute and a slider.
+      • The seek slider is a native range over the drawn line: ←/→ 5 s, PageUp/PageDown 60 s, Home/End
+        (podcast-player.js bindSeek, re-exported by media-player.js); a drag commits on release. Its value text is
+        spoken, names the chapter, and refreshes on a seek, a pause, focus-in and a newly known length — never per tick.
+      • role="group" "Player, ‹title›"; the toggle's NAME carries the state. Visible times are aria-hidden.
+      • lang goes on the title, subtitle and chapter titles only, not on the group: the player's own labels are the
+        app's English (3.1.2; the same call as OdsPodcastPlayer — the DS puts it on the root).
+      • The component announces nothing: the page's polite region does.
+*@
+@implements IAsyncDisposable
+
+@if (Layout == OdsMediaPlayerLayout.Card)
+{
+    <section class="@RootClass("card")" role="group" aria-label="@($"Player, {Name}")">
+        <div class="odc-mplayer-head">
+            <div class="odc-mplayer-art lg" aria-hidden="true">
+                @if (!string.IsNullOrWhiteSpace(ArtworkUrl))
+                {
+                    <img src="@ArtworkUrl" alt="" />
+                }
+                else
+                {
+                    <span class="material-icons">@ArtworkIcon</span>
+                }
+            </div>
+            <div class="odc-mplayer-meta">
+                <div class="odc-mplayer-title" lang="@Lang"><bdi>@Name</bdi></div>
+                @if (!string.IsNullOrWhiteSpace(Subtitle))
+                {
+                    <div class="odc-mplayer-sub" lang="@Lang">@Subtitle</div>
+                }
+                @if (Status is not null)
+                {
+                    @StatusLine
+                }
+                else if (CurrentChapter is { } now)
+                {
+                    <div class="odc-mplayer-chapter-now">Ch. @now.Number · <bdi lang="@Lang">@now.Title</bdi></div>
+                }
+            </div>
+            @Tools(true)
+        </div>
+        <div class="odc-mplayer-controls">
+            @if (PrimaryAction is not null)
+            {
+                @Primary
+            }
+            else
+            {
+                @Toggle("lg")
+            }
+        </div>
+        @Timeline(false)
+        @ErrorBlock
+    </section>
+}
+else if (Density == OdsMediaPlayerDensity.Minimal)
+{
+    <div class="@RootClass("strip minimal")" role="group" aria-label="@($"Player, {Name}")">
+        <button type="button" id="@ToggleId" class="odc-mplayer-mini-toggle" aria-label="@ToggleName"
+                aria-disabled="@(Blocked ? "true" : null)" @onclick="ToggleAsync">
+            <span class="material-icons" aria-hidden="true">@(PlayingNow ? "pause" : "play_arrow")</span>
+        </button>
+        <div class="odc-mplayer-meta">
+            <div class="odc-mplayer-title" lang="@Lang"><bdi>@Name</bdi></div>
+            @Line(true)
+        </div>
+        <span class="odc-mplayer-time end">@OdsMediaPlayback.TimeLeft(Current, DurationSeconds)</span>
+    </div>
+}
+else if (Density == OdsMediaPlayerDensity.Compact)
+{
+    <div class="@RootClass("strip compact")" role="group" aria-label="@($"Player, {Name}")">
+        <div class="odc-mplayer-row">
+            @Toggle("sm")
+            <div class="odc-mplayer-meta">
+                <div class="odc-mplayer-compact-head">
+                    <span class="odc-mplayer-title" lang="@Lang"><bdi>@Name</bdi></span>
+                    <span class="odc-mplayer-time" aria-hidden="true">@OdsMediaPlayback.Clock(Shown) / @(Known ? OdsMediaPlayback.Clock(Total) : "--:--")</span>
+                </div>
+                <div class="@($"odc-mplayer-timeline bare{(TimelineOff ? " off" : null)}")">@Line(false)</div>
+            </div>
+            @Tools(false)
+        </div>
+        @StatusLine
+        @ErrorBlock
+    </div>
+}
+else
+{
+    <div class="@RootClass("strip comfortable")" role="group" aria-label="@($"Player, {Name}")">
+        <div class="odc-mplayer-row">
+            @if (PrimaryAction is not null)
+            {
+                @Primary
+            }
+            else
+            {
+                @Toggle("md")
+            }
+            @Timeline(false)
+            @Tools(true)
+        </div>
+        @StatusLine
+        @ErrorBlock
+    </div>
+}
+
+@code {
+    private RenderFragment Toggle(string size) => __builder =>
+    {
+        <button type="button" id="@ToggleId" class="@($"odc-mplayer-toggle {size}{(Busy ? " busy" : null)}")"
+                aria-label="@ToggleName" aria-busy="@(Busy ? "true" : null)" aria-disabled="@(Blocked ? "true" : null)"
+                @onclick="ToggleAsync">
+            @if (Busy)
+            {
+                <OdsSpinner Size="OdsSize.Md" Decorative="true" />
+            }
+            else
+            {
+                <span class="material-icons" aria-hidden="true">@(PlayingNow ? "pause" : "play_arrow")</span>
+            }
+        </button>
+    };
+
+    private RenderFragment Primary => __builder =>
+    {
+        var action = PrimaryAction!;
+        <OdsButton Class="odc-mplayer-primary" Icon="@action.Icon" OnClick="() => action.OnClick.InvokeAsync()"
+                   AriaLabel="@(action.AriaLabel ?? $"{action.Label}, {Name}")">@action.Label</OdsButton>
+    };
+
+    private RenderFragment Timeline(bool bare) => __builder =>
+    {
+        <div class="@($"odc-mplayer-timeline{(bare ? " bare" : null)}{(TimelineOff ? " off" : null)}")">
+            <span class="odc-mplayer-time" aria-hidden="true">@OdsMediaPlayback.Clock(Shown)</span>
+            @Line(false)
+            <span class="odc-mplayer-time end" aria-hidden="true">@(Known ? $"−{OdsMediaPlayback.Clock(Total - Shown)}" : "--:--")</span>
+        </div>
+    };
+
+    private RenderFragment Line(bool thin) => __builder =>
+    {
+        var segmented = !thin && Segmented;
+        var segs = segmented
+            ? Chs.Select(c => (c.Number, c.Start, End: c.End ?? Total)).ToList()
+            : [(0, 0d, Known ? (double)Total : 1d)];
+        var span = Known ? (double)Total : 1d;
+        var hoverChapter = HoverChapter;
+        if (thin)
+        {
+            <div class="odc-mplayer-line thin">
+                @Segments(segs, span, false, null)
+            </div>
+        }
+        else
+        {
+            <div class="@($"odc-mplayer-line{(segmented ? " segmented" : null)}")" @ref="_line"
+                 @onpointermove="OnLinePointerMove" @onpointerleave="OnLinePointerLeave">
+                @Segments(segs, span, segmented, hoverChapter)
+                @if (Known && !Disabled)
+                {
+                    <div class="odc-mplayer-thumb" aria-hidden="true" style="@($"left: {Pct(FillPercent)}%")"></div>
+                }
+                @if (_hover is { } h && Known)
+                {
+                    <div class="odc-mplayer-tip" aria-hidden="true" style="@($"left: {Pct(h.Fraction * 100)}%")">
+                        <span class="odc-mplayer-tip-time">@OdsMediaPlayback.Clock(hoverChapter?.Start ?? h.At)</span>
+                        @if (hoverChapter is not null)
+                        {
+                            <span lang="@Lang"> · @hoverChapter.Title</span>
+                        }
+                    </div>
+                }
+                <input @ref="_seek" type="range" class="odc-mplayer-seek" id="@SeekId"
+                       min="0" max="@(Known ? Total : 0)" step="1" value="@(Known ? Shown : 0)"
+                       aria-label="Position" aria-valuetext="@_valueText"
+                       aria-disabled="@(TimelineOff ? "true" : null)"
+                       @onfocus="OnSeekFocus" @oninput="OnScrub" @onchange="OnSeekCommitAsync" />
+            </div>
+        }
+    };
+
+    private RenderFragment Segments(List<(int Number, double Start, double End)> segs, double span, bool segmented, OdsMediaChapterSpan? hoverChapter) => __builder =>
+    {
+        <div class="odc-mplayer-segs" aria-hidden="true">
+            @foreach (var seg in segs)
+            {
+                var width = seg.End - seg.Start;
+                var lit = segmented && hoverChapter is not null && hoverChapter.Number == seg.Number;
+                <div @key="seg.Number" class="@(lit ? "odc-mplayer-seg lit" : "odc-mplayer-seg")" style="@($"flex-grow: {Pct(width / span)}")">
+                    @if (BufferedPercentKnown)
+                    {
+                        <div class="odc-mplayer-buf" style="@($"width: {Pct(SegmentPercent(BufferedSeconds!.Value, seg.Start, width))}%")"></div>
+                    }
+                    <div class="odc-mplayer-fill" style="@($"width: {Pct(SegmentPercent(Shown, seg.Start, width))}%")"></div>
+                </div>
+            }
+        </div>
+    };
+
+    private RenderFragment Tools(bool withVolume) => __builder =>
+    {
+        <OdsMediaPlayerTools Chapters="@Chs" Current="@CurrentChapter" WithVolume="@withVolume"
+                             Small="@(Layout == OdsMediaPlayerLayout.Strip)" Name="@Name" Lang="@Lang"
+                             Volume="@Volume" Muted="@Muted" Actions="@Actions"
+                             OnPick="PickChapterAsync" OnVolume="OnVolume" OnMute="OnMute" />
+    };
+
+    private RenderFragment? StatusLine => Status is null ? null : __builder =>
+    {
+        <p class="@(Status.Info ? "odc-mplayer-status info" : "odc-mplayer-status")">@Status.Text</p>
+    };
+
+    private RenderFragment? ErrorBlock => Error is null ? null : __builder =>
+    {
+        var error = Error;
+        <OdsAlert Severity="@(error.Info ? Severity.Info : Severity.Error)" Live="@(error.Info ? OdsAlertLive.Status : OdsAlertLive.Alert)"
+                  Class="odc-mplayer-alert" tabindex="-1" id="@AlertId">
+            <div class="odc-alert-body">
+                <span>@error.Text</span>
+                @if (error.Retry && OnRetry.HasDelegate)
+                {
+                    <OdsButton Variant="OdsButtonVariant.Outlined" Size="OdsButtonSize.Sm" id="@RetryId"
+                               AriaLabel="@($"Try again, {Name}")" OnClick="() => OnRetry.InvokeAsync()">Try again</OdsButton>
+                }
+            </div>
+        </OdsAlert>
+    };
+}

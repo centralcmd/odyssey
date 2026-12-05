@@ -1,0 +1,155 @@
+@*
+    OdsMediaPlayerTools — the icon buttons at the end of OdsMediaPlayer's strip and card header (Odyssey Design
+    System · components/MediaPlayer, `tools`): [chapters] · [volume] · [⋯]. A part of OdsMediaPlayer, not a
+    stand-alone atom; it owns only which popover is open.
+
+      • Chapters (2+): an OdsPopupMenu in single-choice mode — role="menu" of menuitemradio rows (start · title ·
+        check on the current one), ↑/↓/Home/End roving, Esc or a pick returns focus to the trigger.
+      • Volume: an OdsPopupMenu in panel mode — a non-modal dialog named "Volume" with Mute/Unmute and a slider.
+      • ⋯: OdsMenu over the caller's actions; absent when none is available.
+*@
+
+<div class="odc-mplayer-tools">
+    @if (Chapters.Count > 0)
+    {
+        <OdsPopupMenu @ref="_chaptersMenu"
+                      TriggerClass="@($"odc-mplayer-icon{Sm}{(_chaptersOpen ? " open" : null)}")"
+                      AriaLabel="@(Current is null ? "Chapters" : $"Chapters, {Current.Number} of {Chapters.Count}: {Current.Title}")"
+                      PanelLabel="Chapters"
+                      AnchorOrigin="Origin.BottomRight"
+                      TransformOrigin="Origin.TopRight"
+                      RelativeWidth="DropdownWidth.Ignore"
+                      PopoverClass="odc-mplayer-chapters"
+                      RowId="@ChapterRowId"
+                      RowCount="@Chapters.Count"
+                      SelectedRow="@(Current is null ? -1 : Current.Number - 1)"
+                      OpenChanged="@(open => _chaptersOpen = open)">
+            <TriggerContent>
+                <span class="material-icons" aria-hidden="true">format_list_bulleted</span>
+            </TriggerContent>
+            <ChildContent>
+                <div class="odc-mplayer-chapters-label" aria-hidden="true">Chapters</div>
+                @for (var i = 0; i < Chapters.Count; i++)
+                {
+                    var row = i;
+                    var chapter = Chapters[row];
+                    var on = Current is not null && Current.Number == chapter.Number;
+                    <button type="button"
+                            id="@ChapterRowId(row)"
+                            class="mud-menu-item mud-list-item-clickable odc-typesel-opt odc-mplayer-chapter"
+                            role="menuitemradio"
+                            aria-checked="@(on ? "true" : "false")"
+                            tabindex="-1"
+                            @onclick="() => PickAsync(chapter)"
+                            @onkeydown="e => _chaptersMenu!.RowKeyDownAsync(e, row)">
+                        <span class="@(on ? "mud-menu-item-text odc-typesel-item selected" : "mud-menu-item-text odc-typesel-item")">
+                            <span class="odc-mplayer-chapter-time">@OdsMediaPlayback.Clock(chapter.Start)</span>
+                            <span class="odc-mplayer-chapter-title" lang="@Lang">@chapter.Title</span>
+                            @if (on)
+                            {
+                                <span class="material-icons odc-mplayer-tick" aria-hidden="true">check</span>
+                            }
+                        </span>
+                    </button>
+                }
+            </ChildContent>
+        </OdsPopupMenu>
+    }
+    @if (WithVolume)
+    {
+        <OdsPopupMenu TriggerClass="@($"odc-mplayer-icon{Sm}{(_volumeOpen ? " open" : null)}")"
+                      AriaLabel="@($"Volume, {VolumeText}")"
+                      PanelLabel="Volume"
+                      AnchorOrigin="Origin.BottomRight"
+                      TransformOrigin="Origin.TopRight"
+                      RelativeWidth="DropdownWidth.Ignore"
+                      PopoverClass="odc-mplayer-volume-pop"
+                      OpenChanged="@(open => _volumeOpen = open)">
+            <TriggerContent>
+                <span class="material-icons" aria-hidden="true">@VolumeIcon</span>
+            </TriggerContent>
+            <ChildContent>
+                <div class="odc-mplayer-volume">
+                    <button type="button" class="odc-mplayer-icon sm" aria-label="@(Muted ? "Unmute" : "Mute")" @onclick="() => OnMute.InvokeAsync()">
+                        <span class="material-icons" aria-hidden="true">@VolumeIcon</span>
+                    </button>
+                    <input type="range" class="odc-range odc-mplayer-vol" min="0" max="100" step="@OdsMediaPlayback.VolumeStep" value="@VolumePercent"
+                           aria-label="Volume" aria-valuetext="@VolumeText"
+                           style="@($"--odc-mplayer-pct: {(Muted ? 0 : VolumePercent)}%")"
+                           @onchange="OnVolumeChangeAsync" />
+                    <span class="odc-mplayer-time end" aria-hidden="true">@(Muted ? "Muted" : $"{VolumePercent}%")</span>
+                </div>
+            </ChildContent>
+        </OdsPopupMenu>
+    }
+    @if (HasActions)
+    {
+        <OdsMenu Items="Actions!" AriaLabel="@($"More actions, {Name}")" Class="odc-mplayer-actions" />
+    }
+</div>
+
+@code {
+    /// <summary>From <see cref="OdsMediaPlayback.Chapters"/>; empty ⇒ no chapters button.</summary>
+    [Parameter] public IReadOnlyList<OdsMediaChapterSpan> Chapters { get; set; } = [];
+
+    [Parameter] public OdsMediaChapterSpan? Current { get; set; }
+
+    [Parameter] public bool WithVolume { get; set; }
+
+    /// <summary>The strip's smaller buttons.</summary>
+    [Parameter] public bool Small { get; set; }
+
+    /// <summary>The player's name, for the ⋯ button.</summary>
+    [Parameter] public string Name { get; set; } = string.Empty;
+
+    [Parameter] public string? Lang { get; set; }
+
+    [Parameter] public int Volume { get; set; } = 100;
+
+    [Parameter] public bool Muted { get; set; }
+
+    [Parameter] public IReadOnlyList<OdsMenuItem>? Actions { get; set; }
+
+    [Parameter] public EventCallback<OdsMediaChapterSpan> OnPick { get; set; }
+
+    [Parameter] public EventCallback<int> OnVolume { get; set; }
+
+    [Parameter] public EventCallback OnMute { get; set; }
+
+    private readonly string _uid = Guid.NewGuid().ToString("N")[..8];
+    private OdsPopupMenu? _chaptersMenu;
+    private bool _chaptersOpen;
+    private bool _volumeOpen;
+
+    private string? Sm => Small ? " sm" : null;
+
+    private string ChapterRowId(int row) => $"mplayer-{_uid}-ch-{row}";
+
+    private int VolumePercent => Math.Clamp(Volume, 0, 100);
+
+    private string VolumeText => OdsMediaPlayback.VolumeText(VolumePercent, Muted);
+
+    private string VolumeIcon => OdsMediaPlayback.VolumeIcon(VolumePercent, Muted);
+
+    private bool HasActions => Actions is not null && Actions.Any(a => !a.Disabled && !a.Divider && string.IsNullOrEmpty(a.Header));
+
+    private async Task PickAsync(OdsMediaChapterSpan chapter)
+    {
+        if (_chaptersMenu is not null)
+        {
+            await _chaptersMenu.CloseAsync();
+        }
+
+        await OnPick.InvokeAsync(chapter);
+    }
+
+    private async Task OnVolumeChangeAsync(ChangeEventArgs e)
+    {
+        if (e.Value is not null
+            && double.TryParse(e.Value.ToString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d)
+            && double.IsFinite(d))
+        {
+            await OnVolume.InvokeAsync(Math.Clamp((int)Math.Round(d), 0, 100));
+        }
+    }
+}
