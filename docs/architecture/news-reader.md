@@ -63,6 +63,19 @@ Part of the architecture rules split out of the root [`CLAUDE.md`](../../CLAUDE.
   user, last write wins, and a position save inside `PodcastLimits.PlaybackCompletionGuardSeconds` after a finish is a
   deliberate no-op so a late flush cannot undo it.
 
+**A feed's uploaded image wins on the feed; an episode's own artwork wins on the episode** (issue #647; the image's
+own rules are in [images.md](images.md)). Rules that are easy to get backwards:
+
+- **The order is own artwork → uploaded feed image → show artwork → glyph.** `ExistingNewsFeed.CustomImageVersion` wins
+  over `podcast.artworkId` on the feed card; articles carry `feedCustomImageVersion`; an episode's `artworkSource`
+  (`EpisodeArtworkSource`) is the single discriminator for its one image slot, resolved by the server. `artworkId` is
+  unchanged (own, else show), so no older consumer breaks.
+- **An upload hides fetched artwork, never deletes it.** The worker keeps fetching and storing show artwork; removing the
+  image brings it back at once.
+- **One batched version lookup per page** (`NewsFeedService.CustomImageVersionsAsync`) for the feed, article and episode
+  projections — never one per row.
+- **These bytes are outside the news and podcast quotas.** They appear only in the store's per-feature usage.
+
 **Full-article extraction reads the article's linked page on request, in the worker, and is a copy beside the feed
 text, never a replacement** (issue #605; operator notes in `docs/deployment.md` → *Full-article extraction*):
 

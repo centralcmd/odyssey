@@ -6,9 +6,10 @@ Part of the architecture rules split out of the root [`CLAUDE.md`](../../CLAUDE.
 Deploy-time volumes (`FileStorage:Volumes:<name>:RootPath`) hold the bytes; `StoredObjects` rows say what is
 where; code-declared *storage features* (`StorageFeature`, registered in DI, assembled into
 `StorageFeatureCatalogue`) are bound to a volume at deploy time (`FileStorage:Bindings:<Feature>`). **The production
-catalogue holds seven features, all `Graced`**: `PhotoOriginals` (#428), `PhotoThumbnails` (#362), the four file
-areas `FinanceFiles`, `JournalFiles`, `ContactAvatars` (#448) and `LibraryFiles` (#527), and `NewsArticles` (#470).
-Every host with volumes must bind all seven (check B1); `FileStorageMaintenanceTests` fails on an `Immediate` production feature. The three
+catalogue holds ten features, all `Graced`**: `PhotoOriginals` (#428), `PhotoThumbnails` (#362), the four file
+areas `FinanceFiles`, `JournalFiles`, `ContactAvatars` (#448) and `LibraryFiles` (#527), `NewsArticles` (#470),
+`PodcastAudio` and `PodcastArtwork` (#556), and `NewsFeedCustomImages` (#647).
+Every host with volumes must bind all ten (check B1); `FileStorageMaintenanceTests` fails on an `Immediate` production feature. The three
 `TestShared/FileStorage` features exercise the store's own tests.
 Every file and photo has its bytes on the store: the legacy database copy (`FileBlob`) is gone. Rules a consumer
 inherits, and that are easy to get backwards:
@@ -105,7 +106,7 @@ wrapped a Files-store file through `Photo.FileId`; every production system finis
 - **`JobType` 5 (`PhotoOriginalBackfill`) and 7 (`FileBlobBackfill`), and `JobHeldReason` 6 (`BackingOff`), are
   retired — permanent holes, never reused.** `RemoveLegacyFileBlobStorage` deleted their run and heartbeat rows (TPH has
   no branch left to materialise them) and the CHECKs refuse them.
-- **`OdysseyApiFactory` binds every production feature (both photo features, the four file areas and `NewsArticles`) to one
+- **`OdysseyApiFactory` binds every production feature (both photo features, the four file areas, `NewsArticles`, the two podcast features and `NewsFeedCustomImages`) to one
   per-factory temp volume** (`FileVolumeRoot`, `FileVolumeSpace`). A test that needs a host with no
   volume (the settings tests that read an unseeded InMemory store) sets `OdysseyApiFactory.NoFileVolumeKey`; on EF
   InMemory a host with volumes runs `EnsureCreated` before verifying, so `HasData` rows exist. A test file or photo is
