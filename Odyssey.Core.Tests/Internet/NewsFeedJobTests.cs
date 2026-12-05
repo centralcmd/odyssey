@@ -707,6 +707,30 @@ public sealed class NewsFeedJobTests : IAsyncLifetime
         Assert.Equal(NewsArticleImageState.Skipped, states[1]);
     }
 
+    [Fact]
+    public async Task A_paused_feed_still_downloads_the_images_it_already_queued()
+    {
+        news.Server.Bytes("https://img.example.com/a.jpg", ContactImageFixtures.BaselineJpeg(), "image/jpeg");
+        news.Server.Feed(FeedUrl, Rss(Story("i-1") with { Enclosure = "https://img.example.com/a.jpg" }));
+        var feedId = await news.AddFeedAsync(FeedUrl, downloadImages: true);
+        await TickAsync();
+        await news.WithContextAsync(async c =>
+        {
+            var image = await c.NewsArticleImages.SingleAsync();
+            image.State = NewsArticleImageState.Pending;
+            image.NewsArticleFileId = null;
+            image.NextAttemptAtUtc = null;
+            (await c.NewsFeeds.SingleAsync(f => f.NewsFeedId == feedId)).IsActive = false;
+            await c.SaveChangesAsync();
+        });
+        var requestsBefore = news.Server.CountFor("https://img.example.com/a.jpg");
+
+        await news.Host.Services.GetRequiredService<NewsImageDownloader>().RunAsync(Guid.NewGuid(), NewsSettings.Defaults, CancellationToken.None);
+
+        Assert.Equal(NewsArticleImageState.Stored, await news.WithContextAsync(c => c.NewsArticleImages.Select(i => i.State).SingleAsync()));
+        Assert.Equal(requestsBefore + 1, news.Server.CountFor("https://img.example.com/a.jpg"));
+    }
+
     // ── AC 54: image repair ──────────────────────────────────────────────────────────────────────────
 
     [Fact]
