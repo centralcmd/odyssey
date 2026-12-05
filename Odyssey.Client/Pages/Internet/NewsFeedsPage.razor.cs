@@ -622,7 +622,11 @@ public partial class NewsFeedsPage
         OnClick = EventCallback.Factory.Create(this, action),
     };
 
-    /// <summary>The <c>PUT</c> body for a feed as it stands, so a one-field change replays the rest unchanged.</summary>
+    /// <summary>
+    /// The <c>PUT</c> body for a feed as it stands, so a one-field change replays the rest unchanged. A <c>PUT</c> is a
+    /// full replacement: every <c>[Required]</c> field must be sent or model validation answers <c>400</c>.
+    /// <see cref="NewsFeedKindChoice.Automatic"/> keeps the stored kind and its source; null tags and extraction keep theirs.
+    /// </summary>
     internal static UpdateNewsFeed UpdateOf(ExistingNewsFeed feed) => new()
     {
         Version = feed.Version,
@@ -631,6 +635,10 @@ public partial class NewsFeedsPage
         FetchIntervalMinutes = feed.FetchIntervalMinutes,
         DownloadImages = feed.DownloadImages,
         IsActive = feed.IsActive,
+        Kind = NewsFeedKindChoice.Automatic,
+        AutoDownload = feed.Podcast?.AutoDownload ?? false,
+        AutoDeleteEnabled = feed.Podcast?.AutoDeleteEnabled ?? false,
+        AutoDeleteAfterDays = feed.Podcast?.AutoDeleteAfterDays ?? PodcastLimits.DefaultAutoDeleteDays,
     };
 
     private Task SetActiveAsync(ExistingNewsFeed feed, bool active)
