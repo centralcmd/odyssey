@@ -1,6 +1,6 @@
 {
  "artifact": "https://claude.ai/artifact/VkrcragM9HGn1cXKkANizr",
- "version": "1796439570-1bc5",
+ "version": "1796479578-ac03",
  "syncedOn": "2026-12-05",
  "files": {
   "SKILL.md": "83ee4a3f3b161178c365761ce5662472d84575984dd2c7076f62692205238def",
@@ -849,7 +849,7 @@
   "project/docs/components-locations.md": "001e3f8a57bb98acfda44334eca6931e8fb9fe46bafb75a85c0d1c80712bdf47",
   "project/docs/components-mail-transport-settings.md": "2886047404af125541d98bf8461b90d5e67f9b8db3db0eb25c046620e5d15f89",
   "project/docs/components-net-worth-history-chart.md": "d40fe0880aee111608346f6fc80bc55b7214df343dc12677d7c8b7164182dc52",
-  "project/docs/components-podcasts.md": "214275d4e15a0501b4ea47e5f9eaf7cc3ab9cb8bea0522649505ff511da3c9a3",
+  "project/docs/components-podcasts.md": "0c4d1a0ef404fab441d07f8f715c6cb5da0eac2477536dcb0008e08e3641a664",
   "project/docs/components-properties.md": "b9dc081d8e8581071eaa331ca45c5e813ab2161f9e8d15219bd5760995bc25b7",
   "project/docs/components-recipes.md": "3c6d3e3d8cf4f4df7c7f56843d8212cc73ab7c32a4736c06eecb9ba2b56da92e",
   "project/docs/components-server-pagination.md": "8461e80a0f4ce30833b8207a640d7940aa33eb6a77a6137ec8428c4416474f09",
@@ -1017,8 +1017,8 @@
   "project/ui_kits/web/Locations.jsx": "31e69d5b9c1dd7df4396dd1a2b0c98db447b89991e6fa6d249c89c9be1ba0cb9",
   "project/ui_kits/web/Login.jsx": "0e7d36b93126dd4dde3266c1898b58c87c49aad60e6ddcb248f0b09362770a5e",
   "project/ui_kits/web/ManageCalendarsModal.jsx": "18c529584c7a3043a923521abc810fc7b5056883cecb6fab488254d66b0ab758",
-  "project/ui_kits/web/News.jsx": "b37529e1f3ae5eaebd558801964cead1e20e3083bc73b0081d64eda8c84709cf",
-  "project/ui_kits/web/NewsFeeds.jsx": "d46f99ca2938da46d01be95b5cae475a777bf912940f3aac2368621552fdf333",
+  "project/ui_kits/web/News.jsx": "d9923c03f8c7d589bc61b57d0329f2dce4be5c084adc084d31b0562c0f62cc1f",
+  "project/ui_kits/web/NewsFeeds.jsx": "4f9082133466d6cebda40211f762881ba810d98008a3302469eeea689e9fee98",
   "project/ui_kits/web/NewsTags.jsx": "cd3618a2b60bcb8a08e341f08a11833534704820971325788fa5a265ff8aad7d",
   "project/ui_kits/web/Onboarding.jsx": "872353d26fbed7e792bab4fefba81dcd9eff66d874790299387ca9bccff19f8b",
   "project/ui_kits/web/Photos.jsx": "1a3187c4f16622608edc8b065966fc64aa1c306e84867f80dfa54ffaf817d778",

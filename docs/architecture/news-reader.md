@@ -34,6 +34,10 @@ Part of the architecture rules split out of the root [`CLAUDE.md`](../../CLAUDE.
   turns it into `409 podcast-audio-busy`. Stored audio is
   released only through `PodcastAudioRelease` (graced, never immediate), by the user remove, the type-change cleanup,
   the retention job and the purge.
+- **"Download all episodes" is one conditional bulk update** (`IPodcastAudioRequests.RequestAllForFeedAsync`): the
+  single request's transition on every `None`/`Failed` row of the feed outside the cooldown, with an `EXISTS` re-check
+  that the feed is still an active, unarchived podcast. It refuses only an already-full quota (`507`); rows past the
+  quota are left to the worker to defer. Never loop the one-episode request instead.
 - **One download per feed and per host across replicas is the generated guard columns' unique indexes**
   (`FeedDownloadGuard`, `HostDownloadGuard`), MariaDB only; the claim's read-side exclusion is the InMemory fallback.
   An indexed generated column over a `CHAR` key needs `RTRIM(…)` or MariaDB refuses it (error 1901).

@@ -195,6 +195,38 @@ public sealed class PodcastRelationalTests(MariaDbFixture fixture) : IAsyncDispo
         });
     }
 
+    /// <summary>
+    /// Download all episodes on MariaDB: the raw bulk update queues the feed's <c>None</c> and <c>Failed</c> rows outside
+    /// the cooldown, and its <c>EXISTS</c> over <c>NewsFeeds</c> queues nothing once the feed is paused.
+    /// </summary>
+    [SkippableFact]
+    public async Task Download_all_queues_the_feeds_eligible_rows_and_nothing_on_a_paused_feed()
+    {
+        Skip.IfNot(fixture.Available, fixture.SkipReason);
+        var harness = await HarnessAsync();
+        var feedId = await PodcastAsync(harness, Audio, "https://cdn.example.org/b.mp3", "https://cdn.example.org/c.mp3");
+        var now = clock.GetUtcNow().UtcDateTime;
+        var ids = await harness.WithContextAsync(c => c.PodcastEpisodeAudio.OrderBy(a => a.NewsArticleId).Select(a => a.NewsArticleId).ToListAsync());
+        Assert.Equal(3, ids.Count);
+        await harness.WithContextAsync(c => c.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE `PodcastEpisodeAudio` SET `State` = {(byte)PodcastAudioState.Failed}, `Attempts` = 3 WHERE `NewsArticleId` = {ids[0]}"));
+        await harness.WithContextAsync(c => c.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE `PodcastEpisodeAudio` SET `LastUserRequestAtUtc` = {now} WHERE `NewsArticleId` = {ids[2]}"));
+        var requests = new PodcastAudioRequests();
+
+        await harness.WithContextAsync(c => c.Database.ExecuteSqlInterpolatedAsync($"UPDATE `NewsFeeds` SET `IsActive` = 0 WHERE `NewsFeedId` = {feedId}"));
+        Assert.Equal(0, await harness.WithContextAsync(c => requests.RequestAllForFeedAsync(c, feedId, now, CancellationToken.None)));
+
+        await harness.WithContextAsync(c => c.Database.ExecuteSqlInterpolatedAsync($"UPDATE `NewsFeeds` SET `IsActive` = 1 WHERE `NewsFeedId` = {feedId}"));
+        Assert.Equal(2, await harness.WithContextAsync(c => requests.RequestAllForFeedAsync(c, feedId, now, CancellationToken.None)));
+
+        var rows = await harness.WithContextAsync(c => c.PodcastEpisodeAudio.AsNoTracking().ToDictionaryAsync(a => a.NewsArticleId));
+        Assert.Equal((PodcastAudioState.Queued, (byte)0), (rows[ids[0]].State, rows[ids[0]].Attempts));
+        Assert.Equal(PodcastAudioState.Queued, rows[ids[1]].State);
+        Assert.Equal(PodcastAudioRequestedBy.User, rows[ids[1]].RequestedBy);
+        Assert.Equal(PodcastAudioState.None, rows[ids[2]].State);
+    }
+
     /// <summary>AC 22 on MariaDB: the retention predicate's date arithmetic translates and releases the due row.</summary>
     [SkippableFact]
     public async Task Retention_releases_audio_past_its_countdown()
