@@ -39,6 +39,28 @@ env:
 # while the dispatched run is still testing. Same-repository only: a fork naming its branch release-please--
 # still gets the full run.
 jobs:
+  # A dispatched run's check runs are not attached to the PR page: GitHub shows only pull_request runs there, so
+  # the Release PR would wait forever on `build-and-test` even with this run green. A dispatched run therefore
+  # also reports `build-and-test` as a commit status on the head (as perf.yml does), pending now and the result
+  # from the gate below. Statuses written with the GITHUB_TOKEN come from the GitHub Actions app, which is the
+  # source the ruleset requires.
+  report-pending:
+    name: Report build-and-test as pending
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+
+    steps:
+      - name: Report build-and-test as pending
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA"
+          -f state=pending -f context=build-and-test -f description="Build, fast and MariaDB tests running"
+          -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
   # The fast suites and the MariaDB tier run as two parallel jobs rather than one serial job: the
   # Testcontainers tier is the longest single project, and putting it on its own runner lets the
   # rest of the solution finish beside it instead of queueing behind it.
@@ -196,7 +218,8 @@ jobs:
     needs: [fast-tests, integration-tests]
     if: always() && !(github.event_name == 'pull_request' && startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository)
     timeout-minutes: 5
-    permissions: {}
+    permissions:
+      statuses: write
 
     steps:
       - name: Require both test jobs to have passed
@@ -207,6 +230,25 @@ jobs:
           echo "Build and fast tests: $FAST"
           echo "Integration tests (MariaDB): $INTEGRATION"
           test "$FAST" = success && test "$INTEGRATION" = success
+
+      # See report-pending: only a dispatched run needs the commit status for the PR page to see the result.
+      - name: Report build-and-test result
+        if: always() && github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FAST: ${{ needs.fast-tests.result }}
+          INTEGRATION: ${{ needs.integration-tests.result }}
+        run: |
+          if [ "$FAST" = success ] && [ "$INTEGRATION" = success ]; then
+            state=success; text="Build, fast and MariaDB tests passed"
+          elif [ "$FAST" = cancelled ] || [ "$INTEGRATION" = cancelled ]; then
+            state=error; text="Build and tests cancelled"
+          else
+            state=failure; text="Build and tests failed (fast: $FAST, MariaDB: $INTEGRATION)"
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+            -f state="$state" -f context=build-and-test -f description="$text" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 
   coverage-badge:
     name: Coverage badge
