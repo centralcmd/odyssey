@@ -176,18 +176,23 @@ public partial class PodcastAudioActions
     };
 
     /// <summary>The session's status (or the state's own line), then a save note: one line, as OdsPodcastPlayer drew it.</summary>
-    internal static OdsMediaPlayerStatus? PlayerStatus(PodcastPlaybackSession session)
+    private static OdsMediaPlayerStatus? PlayerStatus(PodcastPlaybackSession session) =>
+        PlayerStatus(session.Status, session.State, session.SaveNote);
+
+    internal static OdsMediaPlayerStatus? PlayerStatus(string? status, OdsPodcastPlayerState state, OdsPodcastPlayerSaveNote? saveNote)
     {
-        var line = session.Status ?? OdsPodcastPlayback.StatusText(session.State);
-        var note = session.SaveNote is { } n ? OdsPodcastPlayback.SaveNoteText(n) : null;
+        var line = status ?? OdsPodcastPlayback.StatusText(state);
+        var note = saveNote is { } n ? OdsPodcastPlayback.SaveNoteText(n) : null;
         var text = string.Join(' ', new[] { line, note }.Where(t => !string.IsNullOrEmpty(t)));
         return text.Length == 0 ? null : new OdsMediaPlayerStatus(text);
     }
 
     /// <summary>The #594 error texts; only a network failure offers Try again, and every other error blocks the toggle.</summary>
-    private OdsMediaPlayerError? PlayerError(OdsPodcastPlayerError? error) => error is { } e
+    private OdsMediaPlayerError? PlayerError(OdsPodcastPlayerError? error) => PlayerError(error, PodcastFormat.Type(Episode.Audio.ContentType));
+
+    internal static OdsMediaPlayerError? PlayerError(OdsPodcastPlayerError? error, string? contentTypeLabel) => error is { } e
         ? new OdsMediaPlayerError(
-            OdsPodcastPlayback.ErrorText(e, PodcastFormat.Type(Episode.Audio.ContentType)),
+            OdsPodcastPlayback.ErrorText(e, contentTypeLabel),
             Info: e == OdsPodcastPlayerError.Unsupported,
             Retry: OdsPodcastPlayback.OffersRetry(e),
             Blocked: !OdsPodcastPlayback.OffersRetry(e))

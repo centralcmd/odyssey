@@ -237,6 +237,9 @@ public partial class PodcastsPage
         if (_removeReturnFocusId == PodcastAudioActions.PlayerActionsId(episode.Id))
         {
             _removeReturnFocusId = PodcastAudioActions.ActionId(PodcastAudioAction.Remove, episode.Id);
+
+            // StopAsync does not render; without this a refusal would leave the stopped player drawn, and no Remove button.
+            StateHasChanged();
         }
 
         var result = await Podcasts.RemoveAudioAsync(episode.Id);

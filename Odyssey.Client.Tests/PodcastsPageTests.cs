@@ -925,6 +925,80 @@ public class PodcastsPageTests
     public void Playback_session_states_map_onto_the_shared_player(OdsPodcastPlayerState from, OdsMediaPlayerState to) =>
         Assert.Equal(to, PodcastAudioActions.PlayerState(from));
 
+    [Theory] // only a network failure offers Try again; every other error blocks the toggle; unsupported is info
+    [InlineData(OdsPodcastPlayerError.Network, false, true, false)]
+    [InlineData(OdsPodcastPlayerError.Removed, false, false, true)]
+    [InlineData(OdsPodcastPlayerError.Decode, false, false, true)]
+    [InlineData(OdsPodcastPlayerError.Forbidden, false, false, true)]
+    [InlineData(OdsPodcastPlayerError.Unsupported, true, false, true)]
+    public void Playback_session_errors_map_onto_the_shared_player(OdsPodcastPlayerError error, bool info, bool retry, bool blocked)
+    {
+        var mapped = PodcastAudioActions.PlayerError(error, "OGG")!;
+        Assert.Equal(OdsPodcastPlayback.ErrorText(error, "OGG"), mapped.Text);
+        Assert.Equal((info, retry, blocked), (mapped.Info, mapped.Retry, mapped.Blocked));
+        Assert.Null(PodcastAudioActions.PlayerError(null, "OGG"));
+    }
+
+    [Fact]
+    public void Playback_the_players_status_is_the_line_then_the_save_note_or_nothing()
+    {
+        Assert.Null(PodcastAudioActions.PlayerStatus(null, OdsPodcastPlayerState.Playing, null));
+        Assert.Equal("Press play to start.", PodcastAudioActions.PlayerStatus(null, OdsPodcastPlayerState.Blocked, null)!.Text);
+        Assert.Equal("Finished. Listened just now. Couldn’t save your place.",
+            PodcastAudioActions.PlayerStatus("Finished. Listened just now.", OdsPodcastPlayerState.Ended, OdsPodcastPlayerSaveNote.Trouble)!.Text);
+        Assert.Equal("Your place isn’t being saved.", PodcastAudioActions.PlayerStatus(null, OdsPodcastPlayerState.Paused, OdsPodcastPlayerSaveNote.Off)!.Text);
+    }
+
+    [Fact] // a chapter's start is milliseconds on the wire and whole seconds at the player
+    public async Task Playback_picking_a_chapter_seeks_to_its_start_in_seconds()
+    {
+        var feed = Podcast("Tidewater Talks");
+        var stored = Episode(feed, "Logbooks", PodcastAudioState.Stored, e => e.DurationSeconds = 3127);
+        await using var page = new Harness([feed], [stored]);
+        page.Details[stored.Id] = Detail(stored, d => d.Chapters =
+        [
+            new() { StartMs = 0, Title = "Leaving port" },
+            new() { StartMs = 724_000, Title = "The winter of 1881" },
+        ]);
+        var module = PlayerModule(page);
+
+        var cut = page.Render();
+        Expand(cut, stored);
+        Play(cut, stored);
+        cut.WaitForElement($"#pod-{stored.Id} .odc-mplayer-tools .odc-popmenu-trigger").Click();
+        cut.WaitForElement(".odc-mplayer-chapter");
+        cut.FindAll(".odc-mplayer-chapter")[1].Click();
+
+        cut.WaitForAssertion(() => Assert.Contains(module.Invocations, i => i.Identifier == "seek" && Equals(i.Arguments[0], 724)));
+    }
+
+    [Theory] // Remove from server closes back onto where it was chosen: the player's ⋯, or the row's button
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Remove_returns_focus_to_where_it_was_chosen(bool playing)
+    {
+        var feed = Podcast("Tidewater Talks");
+        var stored = Episode(feed, "Logbooks", PodcastAudioState.Stored);
+        await using var page = new Harness([feed], [stored]);
+        PlayerModule(page);
+
+        var cut = page.Render();
+        Expand(cut, stored);
+        if (playing)
+        {
+            Play(cut, stored);
+            PlayerAction(cut, stored, "Remove from server");
+        }
+        else
+        {
+            Action(cut, PodcastAudioAction.Remove, stored).Click();
+        }
+
+        cut.WaitForAssertion(() => Assert.Contains("Remove audio from the server?", cut.Markup, StringComparison.Ordinal));
+        Assert.Equal(playing ? PodcastAudioActions.PlayerActionsId(stored.Id) : PodcastAudioActions.ActionId(PodcastAudioAction.Remove, stored.Id),
+            cut.FindComponent<OdsConfirmDialog>().Instance.ReturnFocusToId);
+    }
+
     [Fact]
     public async Task Playback_play_moves_focus_to_the_players_toggle()
     {
