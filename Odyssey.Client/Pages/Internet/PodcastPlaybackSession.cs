@@ -58,7 +58,7 @@ public interface IPodcastPlaybackHost
 }
 
 /// <summary>
-/// The page's ONE playback session (issue #594 §3): the playing episode, its state for <see cref="OdsPodcastPlayer"/>,
+/// The page's ONE playback session (issue #594 §3): the playing episode, its state for the Audio panel's <see cref="OdsMediaPlayer"/>,
 /// the serialized save queue and the bridge to <c>podcast-player.js</c>, which owns the &lt;audio&gt;. Owned by
 /// <see cref="PodcastsPage"/>, not a DI service; v3's floating player lifts it into a scoped service.
 /// </summary>
@@ -69,6 +69,9 @@ public sealed class PodcastPlaybackSession(
     TimeProvider time,
     IPodcastPlaybackHost host) : IAsyncDisposable
 {
+    /// <summary>The module that owns the detached &lt;audio&gt; element.</summary>
+    public const string ModulePath = "./js/podcast-player.js";
+
     private readonly SemaphoreSlim _saveGate = new(1, 1);
     private IJSObjectReference? _module;
     private DotNetObjectReference<PodcastPlaybackSession>? _self;
@@ -113,7 +116,7 @@ public sealed class PodcastPlaybackSession(
     private DateTimeOffset Now => time.GetUtcNow();
 
     private async Task<IJSObjectReference> ModuleAsync() =>
-        _module ??= await js.InvokeAsync<IJSObjectReference>("import", OdsPodcastPlayer.ModulePath);
+        _module ??= await js.InvokeAsync<IJSObjectReference>("import", ModulePath);
 
     /// <summary>Whether this browser can play the type at all (<c>canPlayType</c>).</summary>
     public async Task<bool> CanPlayAsync(string? contentType)
@@ -132,7 +135,7 @@ public sealed class PodcastPlaybackSession(
     /// Starts <paramref name="episode"/> (stopping any other first, with a save). <paramref name="canSave"/> is
     /// <c>news.update</c>. The source is read once here: later re-reads of the episode never restart or re-seek it.
     /// </summary>
-    public async Task StartAsync(PodcastEpisodeSummary episode, string title, bool canSave)
+    public async Task StartAsync(PodcastEpisodeSummary episode, string title, bool canSave, int? startAt = null)
     {
         await StopAsync();
         EpisodeId = episode.Id;
@@ -144,7 +147,7 @@ public sealed class PodcastPlaybackSession(
         Error = null;
         Status = null;
         DurationSeconds = episode.DurationSeconds;
-        CurrentSeconds = OdsPodcastPlayback.ResumeAt(episode.PlaybackPositionSeconds, null);
+        CurrentSeconds = startAt is { } at ? Math.Max(0, at) : OdsPodcastPlayback.ResumeAt(episode.PlaybackPositionSeconds, null);
         State = OdsPodcastPlayerState.Loading;
         _lastSaveAt = Now;
         _pendingPosition = null;

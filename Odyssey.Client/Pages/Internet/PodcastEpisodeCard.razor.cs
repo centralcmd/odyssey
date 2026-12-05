@@ -71,6 +71,9 @@ public partial class PodcastEpisodeCard
 
     [Parameter] public EventCallback OnCheckAgain { get; set; }
 
+    /// <summary>A seek or chapter pick on the idle player card: start playback there.</summary>
+    [Parameter] public EventCallback<int> OnPlayFrom { get; set; }
+
     [Parameter] public EventCallback<PodcastEpisodeSummary> OnRetryDetail { get; set; }
 
     /// <summary>The page's playback session (issue #594).</summary>

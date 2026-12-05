@@ -148,7 +148,7 @@
                                         CanRequest="_canRequest" CanDelete="_canDelete"
                                         Pending="@(_pending.TryGetValue(episode.Id, out var pending) ? pending : null)"
                                         PollTrouble="_poller.Trouble" WaitStopped="_poller.WaitStopped" Now="Now" TimeZone="LocalZone"
-                                        OnAction="action => OnActionAsync(episode, action)" OnCheckAgain="CheckAgainAsync"
+                                        OnAction="action => OnActionAsync(episode, action)" OnPlayFrom="at => PlayAsync(episode, at)" OnCheckAgain="CheckAgainAsync"
                                         OnRetryDetail="LoadDetailAsync"
                                         Session="_session" Unsupported="@_unsupported.Contains(episode.Id)" />
                 </RenderItem>

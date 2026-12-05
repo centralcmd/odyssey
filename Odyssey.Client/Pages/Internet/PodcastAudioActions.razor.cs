@@ -37,10 +37,10 @@ public partial class PodcastAudioActions
 
     [Parameter] public EventCallback OnCheckAgain { get; set; }
 
-    /// <summary>The page's playback session; the player renders here while it holds this episode (#594).</summary>
+    /// <summary>The page's playback session; the card draws it while it holds this episode (#594).</summary>
     [Parameter] public PodcastPlaybackSession? Session { get; set; }
 
-    /// <summary>This browser cannot play the episode's audio type: Play is removed and an info line says so.</summary>
+    /// <summary>This browser cannot play the episode's audio type: the card is disabled and an info error says so.</summary>
     [Parameter] public bool Unsupported { get; set; }
 
     /// <summary>The podcast's language, for the player's title.</summary>
@@ -52,10 +52,13 @@ public partial class PodcastAudioActions
     /// <summary>The episode's chapters once its detail is loaded; they split the player's line and fill its chapters menu.</summary>
     [Parameter] public IReadOnlyList<PodcastEpisodeChapterItem>? Chapters { get; set; }
 
-    /// <summary>The info line naming an unsupported format; the page moves focus here when Save to device is absent.</summary>
+    /// <summary>Playback from a position: a seek or chapter pick on the idle card starts the session there (#594).</summary>
+    [Parameter] public EventCallback<int> OnPlayFrom { get; set; }
+
+    /// <summary>The card's info error naming an unsupported format.</summary>
     public static string UnsupportedId(Guid episodeId) => $"pod-unsupported-{episodeId}";
 
-    /// <summary>The status line: focus lands here when the audio went away mid-listen.</summary>
+    /// <summary>The card's status line (without a session): focus lands here when the audio went away mid-listen.</summary>
     public static string StatusId(Guid episodeId) => $"pod-status-{episodeId}";
 
     public static string PlayerToggleId(Guid episodeId) => $"pod-player-toggle-{episodeId}";
@@ -64,16 +67,25 @@ public partial class PodcastAudioActions
 
     public static string PlayerAlertId(Guid episodeId) => $"pod-player-alert-{episodeId}";
 
-    /// <summary>The player's ⋯ menu, which holds Save to device and Remove from server while the player shows.</summary>
+    /// <summary>The card's ⋯ button: Cancel download, Clear, Save to device and Remove from server as the state allows.</summary>
     public static string PlayerActionsId(Guid episodeId) => $"pod-player-actions-{episodeId}";
 
-    private bool PlayerHere => Session?.Is(Episode.Id) == true;
-
-    /// <summary>The button id an action renders under — the page moves focus to it after a state change.</summary>
+    /// <summary>
+    /// The id of the button in play's place — <see cref="PodcastAudioAction.Download"/> or
+    /// <see cref="PodcastAudioAction.Retry"/>: the page moves focus to it after Cancel, Clear and Remove.
+    /// </summary>
     public static string ActionId(PodcastAudioAction action, Guid episodeId) =>
         $"pod-{action.ToString().ToLowerInvariant()}-{episodeId}";
 
-    private sealed record ActionSpec(PodcastAudioAction Kind, string Label, string Icon, OdsButtonVariant Variant, bool Cooled = false);
+    private bool Stored => Episode.Audio.State == PodcastAudioState.Stored;
+
+    /// <summary>The session holds this episode, whatever its audio state now (a removal shows its error here).</summary>
+    private bool SessionHere => Session?.Is(Episode.Id) == true;
+
+    /// <summary>The session, while it holds this episode and its audio is still on the server: the card draws it.</summary>
+    private PodcastPlaybackSession? PlayerSession => SessionHere && Stored ? Session : null;
+
+    private bool NoPlay => Stored && Unsupported;
 
     private string Title => PodcastEpisodeCard.TitleOf(Episode);
 
@@ -88,82 +100,115 @@ public partial class PodcastAudioActions
 
     private string CooldownText => CooldownUntil is { } at ? PodcastFormat.LocalTime(at, TimeZone) : string.Empty;
 
-    private string StatusText => Episode.Audio.State == PodcastAudioState.Stored
+    private string StatusText => Stored
         ? PodcastFormat.StoredLine(Episode.Audio) + (Episode.Audio.RequestedBy == PodcastAudioRequestedBy.Auto ? " Downloaded automatically." : string.Empty)
         : OdsPodcastAudioState.StatusLine(Episode.Audio);
 
-    private IReadOnlyList<ActionSpec> Actions
+    private string PlayLabelText => OdsPodcastPlayback.PlayActionLabel(Episode.PlaybackPositionSeconds, Episode.DurationSeconds);
+
+    private OdsMediaPlayerState CardState => PlayerSession is { } s ? PlayerState(s.State) : OdsMediaPlayerState.Paused;
+
+    private double CardSeconds => PlayerSession?.CurrentSeconds
+        ?? (Stored ? OdsPodcastPlayback.ResumeAt(Episode.PlaybackPositionSeconds, Episode.DurationSeconds) : 0);
+
+    private double? CardDuration => PlayerSession is { } s ? s.DurationSeconds : Episode.DurationSeconds;
+
+    /// <summary>Nothing to play: every state but Stored, and a Stored type this browser cannot play.</summary>
+    private bool CardDisabled => !Stored || NoPlay;
+
+    /// <summary>The session's line while it draws here; otherwise the audio state's, a focus target.</summary>
+    private OdsMediaPlayerStatus? CardStatus => PlayerSession is { } s
+        ? PlayerStatus(s)
+        : new OdsMediaPlayerStatus(
+            StatusText,
+            Info: OdsPodcastAudioState.InFlight(Episode.Audio.State),
+            Busy: Episode.Audio.State == PodcastAudioState.Downloading || Pending is PodcastAudioAction.Cancel or PodcastAudioAction.Clear,
+            Id: StatusId(Episode.Id));
+
+    private OdsMediaPlayerError? CardError => SessionHere && Session!.Error is { } error
+        ? PlayerError(error, PodcastFormat.Type(Episode.Audio.ContentType))
+        : NoPlay ? PlayerError(OdsPodcastPlayerError.Unsupported, PodcastFormat.Type(Episode.Audio.ContentType)) : null;
+
+    /// <summary>Download to server (None) or Try again (Failed) in play's place, for a <c>podcast-audio.create</c> holder.</summary>
+    private OdsMediaPlayerPrimaryAction? CardPrimary
     {
         get
         {
-            var cooled = CooldownUntil is not null;
-            var list = new List<ActionSpec>();
-            switch (Episode.Audio.State)
+            PodcastAudioAction? kind = Episode.Audio.State switch
             {
-                case PodcastAudioState.None when CanRequest:
-                    list.Add(new(PodcastAudioAction.Download, "Download to server", "cloud_download", OdsButtonVariant.Filled, cooled));
-                    break;
-                case PodcastAudioState.Queued or PodcastAudioState.Deferred when CanDelete:
-                    list.Add(new(PodcastAudioAction.Cancel, "Cancel", "close", OdsButtonVariant.Outlined));
-                    break;
-                case PodcastAudioState.Stored:
-                    // With the player here, Save and Remove are in its ⋯ (PlayerActions), so the row is empty.
-                    if (PlayerHere)
-                    {
-                        break;
-                    }
-
-                    // Play / Resume leads while this card has no player (#594 §3); Save to device turns outlined.
-                    if (!Unsupported)
-                    {
-                        list.Add(new(PodcastAudioAction.Play, OdsPodcastPlayback.PlayActionLabel(Episode.PlaybackPositionSeconds, Episode.DurationSeconds), "play_arrow", OdsButtonVariant.Filled));
-                    }
-
-                    list.Add(new(PodcastAudioAction.Save, "Save to device", "download", OdsButtonVariant.Outlined));
-                    if (CanDelete)
-                    {
-                        list.Add(new(PodcastAudioAction.Remove, "Remove from server", "delete", OdsButtonVariant.Outlined));
-                    }
-
-                    break;
-                case PodcastAudioState.Failed:
-                    if (CanRequest)
-                    {
-                        list.Add(new(PodcastAudioAction.Retry, "Try again", "refresh", OdsButtonVariant.Filled, cooled));
-                    }
-
-                    if (CanDelete)
-                    {
-                        list.Add(new(PodcastAudioAction.Clear, "Clear", "close", OdsButtonVariant.Outlined));
-                    }
-
-                    break;
+                PodcastAudioState.None => PodcastAudioAction.Download,
+                PodcastAudioState.Failed => PodcastAudioAction.Retry,
+                _ => null,
+            };
+            if (kind is not { } action || !CanRequest)
+            {
+                return null;
             }
 
-            return list;
+            var cooled = CooldownUntil is not null;
+            var download = action == PodcastAudioAction.Download;
+            return new OdsMediaPlayerPrimaryAction(
+                download ? "Download to server" : "Try again",
+                download ? "cloud_download" : "refresh",
+                EventCallback.Factory.Create(this, () => RequestAsync(action)),
+                Id: ActionId(action, Episode.Id),
+                Loading: Pending == action,
+                AriaDisabled: cooled || (Pending is { } pending && pending != action),
+                DescribedBy: cooled ? CooldownId : null);
         }
     }
 
-    /// <summary>The player's ⋯: Save to device always, Remove from server for a <c>podcast-audio.delete</c> holder.</summary>
-    private IReadOnlyList<OdsMenuItem> PlayerActions
+    /// <summary>The card's ⋯: the state's other actions. Requests are ignored while another is pending; Save never is.</summary>
+    private IReadOnlyList<OdsMenuItem> CardActions
     {
         get
         {
-            var items = new List<OdsMenuItem>
+            var items = new List<OdsMenuItem>();
+            switch (Episode.Audio.State)
             {
-                new() { Label = "Save to device", Icon = "download", OnClick = EventCallback.Factory.Create(this, () => OnAction.InvokeAsync(PodcastAudioAction.Save)) },
-            };
-            if (CanDelete)
-            {
-                items.Add(new() { Label = "Remove from server", Icon = "delete", Danger = true, OnClick = EventCallback.Factory.Create(this, () => OnAction.InvokeAsync(PodcastAudioAction.Remove)) });
+                case PodcastAudioState.Queued or PodcastAudioState.Deferred when CanDelete:
+                    items.Add(Item("Cancel download", "close", PodcastAudioAction.Cancel));
+                    break;
+                case PodcastAudioState.Stored:
+                    items.Add(new() { Label = "Save to device", Icon = "download", OnClick = EventCallback.Factory.Create(this, () => OnAction.InvokeAsync(PodcastAudioAction.Save)) });
+                    if (CanDelete)
+                    {
+                        items.Add(Item("Remove from server", "delete", PodcastAudioAction.Remove, danger: true));
+                    }
+
+                    break;
+                case PodcastAudioState.Failed when CanDelete:
+                    items.Add(Item("Clear", "close", PodcastAudioAction.Clear));
+                    break;
             }
 
             return items;
         }
     }
 
+    private OdsMenuItem Item(string label, string icon, PodcastAudioAction action, bool danger = false) =>
+        new() { Label = label, Icon = icon, Danger = danger, OnClick = EventCallback.Factory.Create(this, () => RequestAsync(action)) };
+
+    private Task RequestAsync(PodcastAudioAction action) =>
+        Pending is not null || (action is PodcastAudioAction.Download or PodcastAudioAction.Retry && CooldownUntil is not null)
+            ? Task.CompletedTask
+            : OnAction.InvokeAsync(action);
+
     private IReadOnlyList<OdsMediaChapter>? PlayerChapters =>
         Chapters is { Count: > 0 } list ? [.. list.Select(c => new OdsMediaChapter(c.StartMs / 1000.0, c.Title))] : null;
+
+    private Task ToggleAsync() => PlayerSession is { } s ? s.ToggleAsync() : OnAction.InvokeAsync(PodcastAudioAction.Play);
+
+    /// <summary>A seek on the idle card starts playback at that position; with a session it seeks.</summary>
+    private Task SeekAsync(int seconds) => PlayerSession is { } s
+        ? s.SeekAsync(seconds)
+        : Stored && !NoPlay ? OnPlayFrom.InvokeAsync(seconds) : Task.CompletedTask;
+
+    private Task VolumeAsync(int percent) => PlayerSession?.SetVolumeAsync(percent) ?? Task.CompletedTask;
+
+    private Task MuteAsync() => PlayerSession?.ToggleMuteAsync() ?? Task.CompletedTask;
+
+    private Task RetryAsync() => PlayerSession?.RetryAsync() ?? Task.CompletedTask;
 
     /// <summary>The session's states onto the shared player's: an autoplay refusal is a pause whose status says "Press play to start."</summary>
     internal static OdsMediaPlayerState PlayerState(OdsPodcastPlayerState state) => state switch
@@ -175,7 +220,7 @@ public partial class PodcastAudioActions
         _ => OdsMediaPlayerState.Paused,
     };
 
-    /// <summary>The session's status (or the state's own line), then a save note: one line, as OdsPodcastPlayer drew it.</summary>
+    /// <summary>The session's status (or the state's own line), then a save note: one line.</summary>
     private static OdsMediaPlayerStatus? PlayerStatus(PodcastPlaybackSession session) =>
         PlayerStatus(session.Status, session.State, session.SaveNote);
 
@@ -188,8 +233,6 @@ public partial class PodcastAudioActions
     }
 
     /// <summary>The #594 error texts; only a network failure offers Try again, and every other error blocks the toggle.</summary>
-    private OdsMediaPlayerError? PlayerError(OdsPodcastPlayerError? error) => PlayerError(error, PodcastFormat.Type(Episode.Audio.ContentType));
-
     internal static OdsMediaPlayerError? PlayerError(OdsPodcastPlayerError? error, string? contentTypeLabel) => error is { } e
         ? new OdsMediaPlayerError(
             OdsPodcastPlayback.ErrorText(e, contentTypeLabel),
@@ -197,13 +240,6 @@ public partial class PodcastAudioActions
             Retry: OdsPodcastPlayback.OffersRetry(e),
             Blocked: !OdsPodcastPlayback.OffersRetry(e))
         : null;
-
-    /// <summary>A cooled action, and every action but Save while another is pending, is aria-disabled (focus kept): Play waits for a removal in flight.</summary>
-    private bool IsLocked(ActionSpec action) =>
-        action.Cooled || (Pending is { } pending && pending != action.Kind && action.Kind != PodcastAudioAction.Save);
-
-    private Task PressAsync(ActionSpec action) =>
-        IsLocked(action) || Pending == action.Kind ? Task.CompletedTask : OnAction.InvokeAsync(action.Kind);
 
     private static string Iso(DateTime value) =>
         DateTime.SpecifyKind(value, DateTimeKind.Utc).ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
