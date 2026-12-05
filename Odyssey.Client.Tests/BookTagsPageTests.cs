@@ -107,6 +107,22 @@ public class BookTagsPageTests
         Assert.Equal("1 book carries this tag. Remove it from that book, or archive the tag.", admin.DeleteBlockedClause!(InUse(1)));
     }
 
+    [Fact]
+    public void The_blocked_dialog_is_a_sibling_of_the_form_and_stays_mounted_on_close()
+    {
+        var markup = File.ReadAllText(Path.Combine(ClientSource.Root, "Components", "OdsTagAdmin.razor"));
+        var code = File.ReadAllText(Path.Combine(ClientSource.Root, "Components", "OdsTagAdmin.razor.cs"));
+
+        // Nested in the form's `@if (_formKey != Guid.Empty)`, it would never render before New / Edit was opened.
+        var formBlock = markup.IndexOf("@if (_formKey != Guid.Empty)", StringComparison.Ordinal);
+        var formEnd = markup.IndexOf("</OdsFormDialog>\n}", formBlock, StringComparison.Ordinal);
+        Assert.True(formEnd > formBlock, "the form dialog's @if block should close right after </OdsFormDialog>");
+        Assert.True(markup.IndexOf("<OdsTagDeleteBlockedDialog", StringComparison.Ordinal) > formEnd);
+
+        // Unmounting on close would skip OdsModal's focus return to the opener.
+        Assert.Contains("private void OnBlockedOpenChanged(bool open) => _blockedOpen = open;", code, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]

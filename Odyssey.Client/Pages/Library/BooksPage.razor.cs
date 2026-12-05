@@ -34,6 +34,7 @@ public partial class BooksPage
     private Dictionary<Guid, ExistingBookTag> _tagById = [];
     private IReadOnlyList<OdsOption> _tagOptions = [];
     private IReadOnlyList<OdsOption> _authorOptions = [];
+    private int _authorsGeneration;
 
     /// <summary>Saved books that no longer match the filters: they keep their place until the list reloads.</summary>
     private readonly HashSet<Guid> _offFilter = [];
@@ -190,9 +191,16 @@ public partial class BooksPage
             return;
         }
 
+        // Reloaded after every write: only the latest read may land, so a slow earlier one never overwrites it.
+        var generation = ++_authorsGeneration;
         var contactsTask = ReferenceData.ContactsAsync();
         var creditedTask = Books.CreditedContactIdsAsync();
         await Task.WhenAll(contactsTask, creditedTask);
+        if (generation != _authorsGeneration)
+        {
+            return;
+        }
+
         _authorOptions = AuthorOptions(await contactsTask, (await creditedTask) is { IsSuccess: true, Value: { } ids } ? ids : null, _authorFilter);
     }
 

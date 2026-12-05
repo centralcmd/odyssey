@@ -583,14 +583,9 @@ public partial class OdsTagAdmin<TRow>
         return true;
     }
 
-    private void OnBlockedOpenChanged(bool open)
-    {
-        _blockedOpen = open;
-        if (!open)
-        {
-            _blockedTagName = null;
-        }
-    }
+    // Close only flips Open: the dialog stays mounted so OdsModal sees the open → closed edge and returns focus to
+    // the opener (WCAG 2.4.3). The next refusal replaces it under a fresh key.
+    private void OnBlockedOpenChanged(bool open) => _blockedOpen = open;
 
     private async Task RefreshCurrentPageAsync()
     {

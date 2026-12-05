@@ -171,10 +171,11 @@
                                Invalid="@(_draftColorError is not null)" Error="@_draftColorError" />
         </OdsFieldShell>
     </OdsFormDialog>
+}
 
+@* A delete refused while records carry the tag (DeleteBlockedClause): a sibling of the form dialog, never inside it. *@
 @if (_blockedTagName is not null)
 {
     <OdsTagDeleteBlockedDialog @key="_blockedKey" Open="_blockedOpen" OpenChanged="OnBlockedOpenChanged"
                                TagName="@_blockedTagName" Clauses="_blockedClauses" />
-}
 }

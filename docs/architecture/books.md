@@ -25,7 +25,8 @@ uploaded to the `Library` area, and `BookTags` are their own table. Rules that a
   only: `books.tags.delete` does not imply `books.read`. The client reads it into the shared tag admin's blocked
   dialog (`OdsTagAdmin.DeleteBlockedClause`); any other refusal still toasts.
 - **`GET /api/books/credited-contacts`** (`books.read` + `contacts.read`) returns the ids of every main author and
-  contributor, ids only; the list's Author filter intersects it with the reader's own contacts.
+  contributor, ids only and unpaged (bounded by the contact count); the list's Author filter intersects it with the
+  reader's own contacts.
 - **EPUB is accepted in every upload area** (stored `mimetype` first, `FileHeaderSignatures.HeaderLength` 64) and is
   download-only; parsing one server-side re-opens the upload review.
 
