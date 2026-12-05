@@ -362,10 +362,14 @@ public class ImportCalendarDialogTests
         Assert.NotNull(h.Cut.Find(".cal-imp-stats.cal-imp-stats--four"));
         Assert.Contains("Removed events", h.Cut.Find(".cal-imp-result").TextContent, StringComparison.Ordinal);
 
-        var group = h.Cut.Find(".cal-imp-skip.rm");
-        group.QuerySelector("button")!.Click();
-        Assert.Contains("Team offsite", h.Cut.Find(".cal-imp-skip.rm").TextContent, StringComparison.Ordinal);
-        Assert.Contains("Dentist", h.Cut.Find(".cal-imp-skip.rm").TextContent, StringComparison.Ordinal);
+        // The result phase keeps rendering (announce, refresh) after Phase flips, so expand the group on the
+        // renderer's dispatcher and wait for its titles rather than reading them straight after the click.
+        await h.Cut.InvokeAsync(() => h.Cut.Find(".cal-imp-skip.rm button").Click());
+        h.Cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("Team offsite", h.Cut.Find(".cal-imp-skip.rm").TextContent, StringComparison.Ordinal);
+            Assert.Contains("Dentist", h.Cut.Find(".cal-imp-skip.rm").TextContent, StringComparison.Ordinal);
+        });
 
         h.Cut.WaitForAssertion(() => Assert.Equal("0 imported, 0 updated, 1 skipped, 2 removed.", h.Announced));
         Assert.Equal(1, h.Changed);
@@ -379,9 +383,9 @@ public class ImportCalendarDialogTests
         h.Transfer.Respond(Ok(Imported(removed: 5, removedTitles: ["One", "Two"])));
         h.Cut.WaitForAssertion(() => Assert.Equal(ImportCalendarDialog.Phase.Result, h.Phase));
 
-        h.Cut.Find(".cal-imp-skip.rm button").Click();
+        await h.Cut.InvokeAsync(() => h.Cut.Find(".cal-imp-skip.rm button").Click());
 
-        Assert.Contains("+3 more", h.Cut.Find(".cal-imp-skip.rm").TextContent, StringComparison.Ordinal);
+        h.Cut.WaitForAssertion(() => Assert.Contains("+3 more", h.Cut.Find(".cal-imp-skip.rm").TextContent, StringComparison.Ordinal));
     }
 
     [Fact] // AC 11: with none removed, neither the tile nor the group appears
