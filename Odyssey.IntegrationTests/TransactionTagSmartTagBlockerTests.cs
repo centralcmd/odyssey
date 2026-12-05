@@ -46,7 +46,7 @@ public class TransactionTagSmartTagBlockerTests(MariaDbFixture fixture)
             await using (var context = New(connectionString))
             {
                 var service = new TransactionTagService(context);
-                var conflict = await Assert.ThrowsAsync<DomainConflictException>(
+                var conflict = await Assert.ThrowsAsync<TransactionTagInUseException>(
                     () => service.Delete(tagId));
 
                 Assert.Contains("1 account", conflict.Message);
@@ -178,7 +178,7 @@ public class TransactionTagSmartTagBlockerTests(MariaDbFixture fixture)
             await using (var context = New(connectionString))
             {
                 var service = new TransactionTagService(context);
-                var conflict = await Assert.ThrowsAsync<DomainConflictException>(
+                var conflict = await Assert.ThrowsAsync<TransactionTagInUseException>(
                     () => service.Delete(tagId));
 
                 Assert.Contains("1 transaction", conflict.Message);

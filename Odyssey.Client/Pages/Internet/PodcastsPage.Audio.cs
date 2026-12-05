@@ -150,7 +150,7 @@ public partial class PodcastsPage
 
         if (NewsFeedback.Is(problem, NewsErrorCodes.FeedInactive))
         {
-            return new("This podcast is archived. Unarchive it on the Feeds page to download audio.",
+            return new("This podcast is paused or archived. Resume or unarchive it on the Feeds page to download audio.",
                 "Go to Feeds", $"news-feeds?state=All&reveal={episode.FeedId}");
         }
 

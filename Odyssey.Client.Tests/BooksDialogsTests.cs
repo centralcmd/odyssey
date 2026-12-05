@@ -272,7 +272,7 @@ public class BooksDialogsTests
         Submit(cut, "Save");
 
         Assert.Contains("There is no year 0", cut.Markup, StringComparison.Ordinal);
-        Assert.Contains("valid ISBN-10 or ISBN-13", cut.Markup, StringComparison.Ordinal);
+        Assert.Contains("That ISBN-13’s check digit doesn’t match. Check for a typo.", cut.Markup, StringComparison.Ordinal);
         books.Verify(b => b.UpdateAsync(It.IsAny<Guid>(), It.IsAny<UpdateBook>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 

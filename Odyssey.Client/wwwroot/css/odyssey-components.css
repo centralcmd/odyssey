@@ -5375,3 +5375,9 @@ fieldset.odc-addrblock { margin: 0; padding: 0; border: 0; }
 .mud-icon-button-size-large .odc-iconbtn-spinner { width: 22px; height: 22px; }
 @keyframes odc-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .odc-iconbtn-spinner { animation-duration: 2.4s; } }
+
+/* OdsTagDeleteBlockedDialog — a tag delete refused while records carry it (DS kit.css · .tag-block-list). */
+.tag-block-list { list-style: none; margin: 0 0 var(--space-4); padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.tag-block-list li { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-3) var(--space-3); border: 1px solid var(--mud-palette-divider); border-radius: var(--radius-sm, 6px); background: var(--mud-palette-surface); font: 400 13px/1.5 var(--font-sans); color: var(--mud-palette-text-primary); }
+.tag-block-list li .material-icons { color: var(--mud-palette-text-secondary); flex: none; margin-top: 1px; font-size: var(--icon-sm, 16px); }
+.tag-block-foot { margin: 0; font: 400 12.5px/1.5 var(--font-sans); color: var(--mud-palette-text-secondary); }

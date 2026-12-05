@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Odyssey.Api.Tests.Infrastructure;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Authorization;
@@ -57,7 +58,11 @@ public class BookTagsApiTests(BookTagsApiTests.Host host) : SharedApiHostTests<B
 
         var listed = (await client.GetFromJsonAsync<PagedResult<ExistingBookTag>>(Path))!;
         Assert.Equal(1, listed.Items.Single().BookCount);
-        Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync($"{Path}/{tag.BookTagId}")).StatusCode);
+        var refused = await client.DeleteAsync($"{Path}/{tag.BookTagId}");
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        var problem = await refused.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(BookTagDeleteBlocked.InUseCode, problem.GetProperty("code").GetString());
+        Assert.Equal(1, problem.GetProperty(BookTagDeleteBlocked.BookCountExtension).GetInt32());
 
         var unused = (await (await client.PostAsJsonAsync(Path, new NewBookTag { Name = "Unused" })).Content.ReadFromJsonAsync<ExistingBookTag>())!;
         Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"{Path}/{unused.BookTagId}")).StatusCode);

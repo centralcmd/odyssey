@@ -1,6 +1,8 @@
+using System.Net;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using MudBlazor;
+using Odyssey.ApiClient;
 using Odyssey.ApiClient.Resources;
 using Odyssey.Client.Authorization;
 using Odyssey.Client.Services;
@@ -54,6 +56,13 @@ public partial class OdsTagAdmin<TRow>
     /// </summary>
     [Parameter] public Action? OnTagsChanged { get; set; }
 
+    /// <summary>
+    /// Reads a delete's <c>409</c> problem into the blocked dialog's clauses, one per blocker class
+    /// (<c>3 books carry this tag. …</c>), or <c>null</c> (or none) when the problem is not the family's in-use
+    /// refusal. Unset, a refused delete is a toast, as before.
+    /// </summary>
+    [Parameter] public Func<ApiProblem, IReadOnlyList<string>?>? DeleteBlockedClauses { get; set; }
+
     /// <summary>The Color field's help line — the same on all four tag pages (issue #394 [PO-1]).</summary>
     public const string ColorHelp = "Shown on this tag's chips and avatar.";
 
@@ -74,6 +83,12 @@ public partial class OdsTagAdmin<TRow>
     private bool _canCreate;
     private bool _canUpdate;
     private bool _canDelete;
+
+    // The blocked-delete dialog (DeleteBlockedClauses): the refused tag's name and the clauses it shows.
+    private string? _blockedTagName;
+    private IReadOnlyList<string> _blockedClauses = [];
+    private Guid _blockedKey;
+    private bool _blockedOpen;
 
     private bool _overviewOpen = true;
     private bool _searchOpen = true;
@@ -533,7 +548,13 @@ public partial class OdsTagAdmin<TRow>
             return;
         }
 
-        if (Invalidated((await Tags.DeleteAsync(Id(tag))).Toast(Snackbar, "Delete failed", "Tag deleted.")))
+        var result = await Tags.DeleteAsync(Id(tag));
+        if (ShowDeleteBlocked(tag, result))
+        {
+            return;
+        }
+
+        if (Invalidated(result.Toast(Snackbar, "Delete failed", "Tag deleted.")))
         {
             // Full refresh, not a local Remove: the delete changes the total, so the pager and the
             // current page have to be re-fetched or the page renders short against a stale count.
@@ -542,6 +563,36 @@ public partial class OdsTagAdmin<TRow>
 
         StateHasChanged();
     }
+
+    /// <summary>
+    /// The blocked dialog's clauses for a delete result: only a <c>409</c> the family's reader recognises, with at least
+    /// one clause.
+    /// </summary>
+    internal static IReadOnlyList<string>? BlockedClausesOf(ApiResult result, Func<ApiProblem, IReadOnlyList<string>?>? reader) =>
+        result.Status == HttpStatusCode.Conflict && result.Problem is { } problem && reader is not null
+            && reader(problem) is { Count: > 0 } clauses
+            ? clauses
+            : null;
+
+    /// <summary>A refused delete the family reads as "in use" opens the blocked dialog instead of a toast.</summary>
+    private bool ShowDeleteBlocked(TRow tag, ApiResult result)
+    {
+        if (BlockedClausesOf(result, DeleteBlockedClauses) is not { } clauses)
+        {
+            return false;
+        }
+
+        _blockedTagName = Name(tag);
+        _blockedClauses = clauses;
+        _blockedKey = Guid.NewGuid();
+        _blockedOpen = true;
+        StateHasChanged();
+        return true;
+    }
+
+    // Close only flips Open: the dialog stays mounted so OdsModal sees the open → closed edge and returns focus to
+    // the opener (WCAG 2.4.3). The next refusal replaces it under a fresh key.
+    private void OnBlockedOpenChanged(bool open) => _blockedOpen = open;
 
     private async Task RefreshCurrentPageAsync()
     {

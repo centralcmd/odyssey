@@ -6,8 +6,8 @@ name: Perf (Release PR)
 # small sibling does not, and run here on the release-please Release PR — the last gate before a release.
 #
 # Why workflow_dispatch and not pull_request: release-please opens and updates the Release PR with the default
-# GITHUB_TOKEN, and events that token causes start no workflow run — which is why ci.yml never runs on that PR
-# either. workflow_dispatch is the one exception, so release-please.yml dispatches this workflow on the Release
+# GITHUB_TOKEN, and the pull_request runs that token causes wait for a maintainer's approval instead of starting
+# (ci.yml is dispatched the same way). workflow_dispatch is exempt, so release-please.yml dispatches this workflow on the Release
 # PR's branch each time it updates the PR, and this run reports a `perf` commit status on that branch's head,
 # where it shows on the PR. It can also be started by hand on any branch. Setup mirrors ci.yml.
 on:

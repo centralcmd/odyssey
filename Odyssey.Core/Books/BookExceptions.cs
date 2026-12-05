@@ -1,4 +1,5 @@
 using System.Net;
+using Odyssey.Dtos.Books;
 
 namespace Odyssey.Core.Books;
 
@@ -18,6 +19,23 @@ public sealed class BookVersionConflictException : DomainException
     public override int StatusCode => (int)HttpStatusCode.Conflict;
 
     public override string? Code => VersionConflict;
+}
+
+/// <summary>
+/// A delete of a book tag that books still carry (<c>BookTagLinks</c> is <c>RESTRICT</c>): <c>409</c> with code
+/// <see cref="BookTagDeleteBlocked.InUseCode"/> and the count in <see cref="BookTagDeleteBlocked.BookCountExtension"/>.
+/// </summary>
+public sealed class BookTagInUseException(int bookCount)
+    : DomainException("Tag is in use by one or more books; archive it instead of deleting.")
+{
+    public int BookCount { get; } = bookCount;
+
+    public override int StatusCode => (int)HttpStatusCode.Conflict;
+
+    public override string? Code => BookTagDeleteBlocked.InUseCode;
+
+    public override IReadOnlyDictionary<string, object?>? Extensions =>
+        new Dictionary<string, object?> { [BookTagDeleteBlocked.BookCountExtension] = BookCount };
 }
 
 /// <summary>The fixed <c>403</c> messages (issue #527 §9). Fixed text, so a missing claim never echoes an id.</summary>

@@ -34,6 +34,7 @@ public partial class BooksPage
     private Dictionary<Guid, ExistingBookTag> _tagById = [];
     private IReadOnlyList<OdsOption> _tagOptions = [];
     private IReadOnlyList<OdsOption> _authorOptions = [];
+    private int _authorsGeneration;
 
     /// <summary>Saved books that no longer match the filters: they keep their place until the list reloads.</summary>
     private readonly HashSet<Guid> _offFilter = [];
@@ -178,6 +179,11 @@ public partial class BooksPage
         _tagFilter = [.. _tagFilter.Where(id => _tagOptions.Any(o => o.Value == id))];
     }
 
+    /// <summary>
+    /// The Author filter offers only contacts credited on a book (main author or contributor), so every option matches
+    /// something. The server sends the ids; names come from the reader's own contact list. A failed id read falls back
+    /// to every contact rather than an empty filter, and a restored selection stays offered.
+    /// </summary>
     private async Task LoadAuthorsAsync()
     {
         if (!_canReadContacts)
@@ -185,10 +191,37 @@ public partial class BooksPage
             return;
         }
 
-        var contacts = await ReferenceData.ContactsAsync();
-        _authorOptions =
+        // Reloaded after every write: only the latest read may land, so a slow earlier one never overwrites it.
+        var generation = ++_authorsGeneration;
+        var options = await ReadAuthorOptionsAsync(ReferenceData, Books, _authorFilter);
+        if (generation != _authorsGeneration)
+        {
+            return;
+        }
+
+        _authorOptions = options;
+    }
+
+    /// <summary>The two reads behind the Author filter, side by side; a failed credited-id read falls back to every contact.</summary>
+    internal static async Task<IReadOnlyList<OdsOption>> ReadAuthorOptionsAsync(
+        IReferenceDataCache referenceData, IBooksApiClient books, string? selected)
+    {
+        var contactsTask = referenceData.ContactsAsync();
+        var creditedTask = books.CreditedContactIdsAsync();
+        await Task.WhenAll(contactsTask, creditedTask);
+        return AuthorOptions(await contactsTask, (await creditedTask) is { IsSuccess: true, Value: { } ids } ? ids : null, selected);
+    }
+
+    internal static IReadOnlyList<OdsOption> AuthorOptions(
+        IReadOnlyList<ExistingContact> contacts, IReadOnlyCollection<Guid>? creditedIds, string? selected)
+    {
+        var credited = creditedIds?.ToHashSet();
+        return
         [
-            .. contacts.OrderBy(c => c.ResolvedDisplayName, StringComparer.CurrentCultureIgnoreCase).Select(OdsContactOptions.From),
+            .. contacts
+                .Where(c => credited is null || credited.Contains(c.ContactId) || c.ContactId.ToString() == selected)
+                .OrderBy(c => c.ResolvedDisplayName, StringComparer.CurrentCultureIgnoreCase)
+                .Select(OdsContactOptions.From),
         ];
     }
 
@@ -359,6 +392,7 @@ public partial class BooksPage
             }
 
             await CheckFiltersAsync(book.BookId);
+            await LoadAuthorsAsync();
             StateHasChanged();
         }
     }
@@ -598,6 +632,7 @@ public partial class BooksPage
         }
 
         await CheckFiltersAsync(saved.BookId);
+        await LoadAuthorsAsync();
         if (index < 0)
         {
             _expandedId = saved.BookId;
@@ -648,6 +683,7 @@ public partial class BooksPage
             _expandedId = null;
         }
 
+        await LoadAuthorsAsync();
         Announce($"{b.Title} deleted.");
         return true;
     }

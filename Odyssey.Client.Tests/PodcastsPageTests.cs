@@ -472,7 +472,7 @@ public class PodcastsPageTests
         Expand(cut, episode);
         Action(cut, PodcastAudioAction.Download, episode).Click();
 
-        cut.WaitForAssertion(() => Assert.Contains("This podcast is archived. Unarchive it on the Feeds page to download audio.",
+        cut.WaitForAssertion(() => Assert.Contains("This podcast is paused or archived. Resume or unarchive it on the Feeds page to download audio.",
             cut.Find($"#pod-{episode.Id} [role=alert]").TextContent, StringComparison.Ordinal));
         Assert.Equal($"news-feeds?state=All&reveal={feed.Id}", cut.Find($"#pod-{episode.Id} [role=alert] a").GetAttribute("href"));
     }

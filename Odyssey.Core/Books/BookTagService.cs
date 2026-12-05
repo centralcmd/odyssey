@@ -9,12 +9,11 @@ namespace Odyssey.Core.Books;
 
 /// <summary>
 /// CRUD for the book tags (issue #527 §5), the photo-tag contract: name search, archival filter, global
-/// case-insensitive name uniqueness across active and archived, and delete-if-unused (in use → 409, archive instead).
+/// case-insensitive name uniqueness across active and archived, and delete-if-unused (in use → 409 <see cref="BookTagInUseException"/> with the book count, archive instead).
 /// List rows carry <see cref="ExistingBookTag.BookCount"/>.
 /// </summary>
 public sealed class BookTagService(OdysseyContext context, TimeProvider? timeProvider = null)
 {
-    private const string InUseMessage = "Tag is in use by one or more books; archive it instead of deleting.";
     private const string NameTakenMessage = "A book tag with that name already exists.";
 
     private readonly TimeProvider timeProvider = timeProvider ?? TimeProvider.System;
@@ -119,9 +118,10 @@ public sealed class BookTagService(OdysseyContext context, TimeProvider? timePro
             return false;
         }
 
-        if (await context.BookTagLinks.AnyAsync(l => l.BookTagId == id, cancellationToken))
+        var inUse = await context.BookTagLinks.CountAsync(l => l.BookTagId == id, cancellationToken);
+        if (inUse > 0)
         {
-            throw new DomainConflictException(InUseMessage);
+            throw new BookTagInUseException(inUse);
         }
 
         context.BookTags.Remove(tag);
@@ -131,8 +131,10 @@ public sealed class BookTagService(OdysseyContext context, TimeProvider? timePro
         }
         catch (DbUpdateException exception) when (DbErrors.IsReferencedRow(exception))
         {
-            // A link added between the check and the delete: the RESTRICT key is the backstop.
-            throw new DomainConflictException(InUseMessage);
+            // A link added between the check and the delete: the RESTRICT key is the backstop, and a fresh count
+            // names how many books carry it now.
+            context.Entry(tag).State = EntityState.Unchanged;
+            throw new BookTagInUseException(await context.BookTagLinks.CountAsync(l => l.BookTagId == id, cancellationToken));
         }
 
         return true;

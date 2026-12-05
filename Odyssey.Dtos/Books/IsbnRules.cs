@@ -11,12 +11,20 @@ public static class IsbnRules
     /// The normalised value, <c>null</c> for an empty or whitespace input, or <c>false</c> when the input is not a valid
     /// ISBN. Never throws.
     /// </summary>
-    public static bool TryNormalize(string? input, out string? normalized)
+    public static bool TryNormalize(string? input, out string? normalized) =>
+        Check(input, out normalized) == IsbnProblem.None;
+
+    /// <summary>
+    /// Like <see cref="TryNormalize"/>, but says what is wrong: the length (or a character that is not a digit), the
+    /// ISBN-13 prefix, or the check digit of an ISBN-10 or ISBN-13. <see cref="Message"/> turns it into the sentence
+    /// both the server's <c>422</c> and the client's field error show. Never throws.
+    /// </summary>
+    public static IsbnProblem Check(string? input, out string? normalized)
     {
         normalized = null;
         if (string.IsNullOrWhiteSpace(input))
         {
-            return true;
+            return IsbnProblem.None;
         }
 
         var chars = new List<char>(input.Length);
@@ -36,20 +44,45 @@ public static class IsbnRules
         }
 
         var candidate = new string(chars.ToArray());
-        if (candidate.Length == 10 && IsValidIsbn10(candidate))
+        if (candidate.Length == 10 && IsIsbn10Shape(candidate))
         {
+            if (Isbn10CheckDigit(candidate[..9]) != candidate[9])
+            {
+                return IsbnProblem.Isbn10CheckDigit;
+            }
+
             normalized = candidate;
-            return true;
+            return IsbnProblem.None;
         }
 
-        if (candidate.Length == 13 && IsValidIsbn13(candidate))
+        if (candidate.Length == 13 && candidate.All(char.IsAsciiDigit))
         {
+            if (!candidate.StartsWith("978", StringComparison.Ordinal) && !candidate.StartsWith("979", StringComparison.Ordinal))
+            {
+                return IsbnProblem.Isbn13Prefix;
+            }
+
+            if (Isbn13CheckDigit(candidate[..12]) != candidate[12])
+            {
+                return IsbnProblem.Isbn13CheckDigit;
+            }
+
             normalized = candidate;
-            return true;
+            return IsbnProblem.None;
         }
 
-        return false;
+        return IsbnProblem.Length;
     }
+
+    /// <summary>The field error for <paramref name="problem"/>; <c>null</c> for <see cref="IsbnProblem.None"/>.</summary>
+    public static string? Message(IsbnProblem problem) => problem switch
+    {
+        IsbnProblem.Length => "An ISBN has 10 or 13 digits (ISBN-10 may end in X).",
+        IsbnProblem.Isbn10CheckDigit => "That ISBN-10’s check digit doesn’t match. Check for a typo.",
+        IsbnProblem.Isbn13CheckDigit => "That ISBN-13’s check digit doesn’t match. Check for a typo.",
+        IsbnProblem.Isbn13Prefix => "An ISBN-13 starts with 978 or 979.",
+        _ => null,
+    };
 
     /// <summary>Whether <paramref name="input"/> is empty or a valid ISBN — the client's field rule.</summary>
     public static bool IsValidOrEmpty(string? input) => TryNormalize(input, out _);
@@ -72,7 +105,7 @@ public static class IsbnRules
         return null;
     }
 
-    private static bool IsValidIsbn10(string value)
+    private static bool IsIsbn10Shape(string value)
     {
         for (var i = 0; i < 9; i++)
         {
@@ -82,27 +115,7 @@ public static class IsbnRules
             }
         }
 
-        var last = value[9];
-        if (!char.IsAsciiDigit(last) && last != 'X')
-        {
-            return false;
-        }
-
-        return Isbn10CheckDigit(value[..9]) == last;
-    }
-
-    private static bool IsValidIsbn13(string value)
-    {
-        foreach (var c in value)
-        {
-            if (!char.IsAsciiDigit(c))
-            {
-                return false;
-            }
-        }
-
-        return (value.StartsWith("978", StringComparison.Ordinal) || value.StartsWith("979", StringComparison.Ordinal))
-            && Isbn13CheckDigit(value[..12]) == value[12];
+        return char.IsAsciiDigit(value[9]) || value[9] == 'X';
     }
 
     private static char Isbn10CheckDigit(string nineDigits)
@@ -127,4 +140,14 @@ public static class IsbnRules
 
         return (char)('0' + ((10 - (sum % 10)) % 10));
     }
+}
+
+/// <summary>What <see cref="IsbnRules.Check"/> found wrong with an ISBN; <see cref="None"/> when it is valid or empty.</summary>
+public enum IsbnProblem
+{
+    None,
+    Length,
+    Isbn10CheckDigit,
+    Isbn13CheckDigit,
+    Isbn13Prefix,
 }

@@ -1,7 +1,9 @@
 name: CI
 
 # Runs post-merge on main, and on every pull request so outside contributions get
-# validated before review. Nothing auto-deploys (images publish on release tags,
+# validated before review. release-please.yml also dispatches it (workflow_dispatch) on the
+# Release PR's branch: that PR is written with the default GITHUB_TOKEN, so its pull_request
+# runs wait for a maintainer's approval (`action_required`) and never start on their own. Nothing auto-deploys (images publish on release tags,
 # deploys are on-demand), so a transiently-red main never reaches prod — it's fixed
 # forward before a release.
 #
@@ -13,6 +15,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 # One run per pull request, one per push to main. A pull_request run is cancelled when a
 # newer push supersedes it: this workflow does a full Release build plus the whole
@@ -22,7 +25,7 @@ on:
 # gets validated on its own.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 # Coverage is collected only on a push to main: the coverage-badge job is its only consumer, and
 # instrumentation roughly doubles the API tier's wall time (126 s to 257 s measured locally), so a PR
@@ -30,13 +33,41 @@ concurrency:
 env:
   COLLECT_COVERAGE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
 
+# The Release PR (release-please's branch) is tested by the run release-please.yml dispatches. Its own
+# pull_request run would test the same commit a second time, so every job below skips on it, and its gate
+# reports under another name so a skipped job can never stand in for the required `build-and-test` check
+# while the dispatched run is still testing. Same-repository only: a fork naming its branch release-please--
+# still gets the full run.
 jobs:
+  # A dispatched run's check runs are not attached to the PR page: GitHub shows only pull_request runs there, so
+  # the Release PR would wait forever on `build-and-test` even with this run green. A dispatched run therefore
+  # also reports `build-and-test` as a commit status on the head (as perf.yml does), pending now and the result
+  # from the gate below. Statuses written with the GITHUB_TOKEN come from the GitHub Actions app, which is the
+  # source the ruleset requires.
+  report-pending:
+    name: Report build-and-test as pending
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+
+    steps:
+      - name: Report build-and-test as pending
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA"
+          -f state=pending -f context=build-and-test -f description="Build, fast and MariaDB tests running"
+          -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
   # The fast suites and the MariaDB tier run as two parallel jobs rather than one serial job: the
   # Testcontainers tier is the longest single project, and putting it on its own runner lets the
   # rest of the solution finish beside it instead of queueing behind it.
   fast-tests:
     name: Build and fast tests
     runs-on: ubuntu-latest
+    if: ${{ !(github.event_name == 'pull_request' && startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository) }}
     # Without a ceiling a hung test holds the runner for GitHub's 6-hour default and every later PR
     # waits behind it (main from fa098ef on).
     timeout-minutes: 45
@@ -112,6 +143,7 @@ jobs:
   integration-tests:
     name: Integration tests (MariaDB)
     runs-on: ubuntu-latest
+    if: ${{ !(github.event_name == 'pull_request' && startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository) }}
     timeout-minutes: 45
     permissions:
       contents: read
@@ -175,6 +207,49 @@ jobs:
           path: "**/coverage.cobertura.xml"
           retention-days: 7
 
+  # The one check the `main` ruleset requires. It gates on both test jobs, so splitting or adding a job
+  # later never leaves the ruleset waiting on a name nothing reports (the old single `build-and-test` job
+  # was split in #558 and the required check stayed pending forever). `always()` is load-bearing: a
+  # skipped required check counts as passed, so a failed dependency must turn this job red, not skip it.
+  required-gate:
+    name: >-
+      ${{ !(github.event_name == 'pull_request' && startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository) && 'build-and-test' || 'build-and-test (skipped: tested by the dispatched run)' }}
+    runs-on: ubuntu-latest
+    needs: [fast-tests, integration-tests]
+    if: always() && !(github.event_name == 'pull_request' && startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository)
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+
+    steps:
+      - name: Require both test jobs to have passed
+        env:
+          FAST: ${{ needs.fast-tests.result }}
+          INTEGRATION: ${{ needs.integration-tests.result }}
+        run: |
+          echo "Build and fast tests: $FAST"
+          echo "Integration tests (MariaDB): $INTEGRATION"
+          test "$FAST" = success && test "$INTEGRATION" = success
+
+      # See report-pending: only a dispatched run needs the commit status for the PR page to see the result.
+      - name: Report build-and-test result
+        if: always() && github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FAST: ${{ needs.fast-tests.result }}
+          INTEGRATION: ${{ needs.integration-tests.result }}
+        run: |
+          if [ "$FAST" = success ] && [ "$INTEGRATION" = success ]; then
+            state=success; text="Build, fast and MariaDB tests passed"
+          elif [ "$FAST" = cancelled ] || [ "$INTEGRATION" = cancelled ]; then
+            state=error; text="Build and tests cancelled"
+          else
+            state=failure; text="Build and tests failed (fast: $FAST, MariaDB: $INTEGRATION)"
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+            -f state="$state" -f context=build-and-test -f description="$text" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
   coverage-badge:
     name: Coverage badge
     runs-on: ubuntu-latest
@@ -200,7 +275,7 @@ jobs:
         # SHA-pinned: this job holds GIST_TOKEN, so a moved tag on a community
         # action would run unreviewed code with a write-scoped credential.
         # Dependabot's github-actions ecosystem keeps the pin current.
-        uses: danielpalme/ReportGenerator-GitHub-Action@5f3701a41d14548c9b8e575a5c235230e515cbc0 # v5.6.0
+        uses: danielpalme/ReportGenerator-GitHub-Action@70c37c4d588cff5bf9cf190830c6f01dfcfb884b # v5.6.1
         with:
           reports: coverage/**/coverage.cobertura.xml
           targetdir: coverage-report

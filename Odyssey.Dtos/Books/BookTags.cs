@@ -78,3 +78,15 @@ public sealed class BookTagsQueryParams : QueryParams<BookTagSortBy>
 {
     public ArchivalStatus? Status { get; set; }
 }
+
+/// <summary>
+/// The <c>409</c> a delete of a book tag in use answers: code <see cref="InUseCode"/> and the extension
+/// <see cref="BookCountExtension"/>, how many books carry the tag. A count only, never a title: <c>books.tags.delete</c>
+/// does not imply <c>books.read</c>.
+/// </summary>
+public static class BookTagDeleteBlocked
+{
+    public const string InUseCode = "book-tag-in-use";
+
+    public const string BookCountExtension = "bookCount";
+}

@@ -139,7 +139,7 @@ public class PropertyRelationalTests(MariaDbFixture fixture)
         await Assert.ThrowsAnyAsync<DbException>(() => context.Database.ExecuteSqlRawAsync(
             $"DELETE FROM `TransactionTags` WHERE `TransactionTagId` = '{tagId}'"));
 
-        var conflict = await Assert.ThrowsAsync<DomainConflictException>(
+        var conflict = await Assert.ThrowsAsync<TransactionTagInUseException>(
             () => new TransactionTagService(context).Delete(tagId));
         Assert.Contains("1 property", conflict.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("Storgata 14", conflict.Message, StringComparison.Ordinal);

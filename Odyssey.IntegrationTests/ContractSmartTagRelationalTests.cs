@@ -144,7 +144,7 @@ public class ContractSmartTagRelationalTests(MariaDbFixture fixture)
 
     /// <summary>
     /// AC 17, the service half against a real engine — the pre-check refuses with a
-    /// <c>DomainConflictException</c> naming the COUNT and no contract names, before the engine ever
+    /// <c>TransactionTagInUseException</c> naming the COUNT and no contract names, before the engine ever
     /// sees the delete.
     /// </summary>
     [SkippableFact]
@@ -158,7 +158,7 @@ public class ContractSmartTagRelationalTests(MariaDbFixture fixture)
         var tagId = await SeedTagAsync(context, "Streaming");
         await SeedLinkAsync(context, contractId, tagId);
 
-        var exception = await Assert.ThrowsAsync<DomainConflictException>(
+        var exception = await Assert.ThrowsAsync<TransactionTagInUseException>(
             () => new TransactionTagService(context).Delete(tagId));
 
         Assert.Contains("1 contract", exception.Message, StringComparison.Ordinal);
