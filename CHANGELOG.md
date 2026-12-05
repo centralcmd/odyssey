@@ -8,6 +8,22 @@ automatically by [release-please](https://github.com/googleapis/release-please) 
 Entries start at 0.16.0; releases before it are recorded only in the
 [GitHub tags](https://github.com/centralcmd/odyssey/tags).
 
+## [0.54.1](https://github.com/centralcmd/odyssey/compare/v0.54.0...v0.54.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **client:** send the podcast fields when pausing or resuming a feed ([#639](https://github.com/centralcmd/odyssey/issues/639)) ([972c72e](https://github.com/centralcmd/odyssey/commit/972c72ee608e7ccc4d9cd550e8d0d7feae06a5be))
+* **core:** let a paused news feed finish downloading its queued images ([#638](https://github.com/centralcmd/odyssey/issues/638)) ([9f90817](https://github.com/centralcmd/odyssey/commit/9f90817f7da51b0af7eff76d4ea00dd4d990351b))
+* **core:** pausing or archiving a podcast stops new downloads but finishes queued ones ([#640](https://github.com/centralcmd/odyssey/issues/640)) ([a7b5972](https://github.com/centralcmd/odyssey/commit/a7b5972fc2fe8e8603839efda398170c67689e0e))
+
+
+### CI/CD
+
+* report build-and-test as a commit status from the dispatched run ([#641](https://github.com/centralcmd/odyssey/issues/641)) ([2537544](https://github.com/centralcmd/odyssey/commit/25375441a19a928bf5c839fbced20f5410afa9af))
+* run ci on the release pr and restore the required build-and-test check ([#635](https://github.com/centralcmd/odyssey/issues/635)) ([29164e8](https://github.com/centralcmd/odyssey/commit/29164e8842f25897da5ad431b1d656623fe2ad1a))
+* skip the duplicate pull_request run on the release pr ([#637](https://github.com/centralcmd/odyssey/issues/637)) ([a0e5a93](https://github.com/centralcmd/odyssey/commit/a0e5a93a92cd907fe20e16d3a1d122f0b2a17fe0))
+
 ## [0.54.0](https://github.com/centralcmd/odyssey/compare/v0.53.0...v0.54.0) (2026-12-05)
 
 
