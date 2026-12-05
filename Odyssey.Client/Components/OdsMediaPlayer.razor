@@ -147,8 +147,8 @@ else
     {
         var action = PrimaryAction!;
         <OdsButton Class="odc-mplayer-primary" Icon="@action.Icon" id="@action.Id" aria-describedby="@action.DescribedBy"
-                   Loading="@action.Loading" AriaDisabled="@(action.AriaDisabled || action.Loading)"
-                   OnClick="() => action.AriaDisabled || action.Loading ? Task.CompletedTask : action.OnClick.InvokeAsync()"
+                   Loading="@action.Loading" AriaDisabled="@PrimaryUnavailable(action)"
+                   OnClick="() => PrimaryUnavailable(action) ? Task.CompletedTask : action.OnClick.InvokeAsync()"
                    AriaLabel="@(action.AriaLabel ?? $"{action.Label}, {Name}")">@action.Label</OdsButton>
     };
 

@@ -131,6 +131,9 @@ public partial class OdsMediaPlayer
 
     private bool Busy => State == OdsMediaPlayerState.Loading;
 
+    /// <summary>A loading or aria-disabled primary action: announced unavailable, focus kept, clicks swallowed.</summary>
+    private static bool PrimaryUnavailable(OdsMediaPlayerPrimaryAction action) => action.AriaDisabled || action.Loading;
+
     private bool PlayingNow => State is OdsMediaPlayerState.Playing or OdsMediaPlayerState.Buffering;
 
     private bool Blocked => Busy || Disabled || Error is { Blocked: true };

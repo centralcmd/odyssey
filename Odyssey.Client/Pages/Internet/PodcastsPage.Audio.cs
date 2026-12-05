@@ -79,8 +79,8 @@ public partial class PodcastsPage
                     Say(OdsPodcastAudioState.StatusLine(audio));
                     _pending.Remove(episode.Id);
                     StateHasChanged();
-                    // Cancel download is in the card's ⋯; without it the card's toggle.
-                    await FocusAfterAsync(_canDelete && OdsPodcastAudioState.InFlight(audio.State)
+                    // Cancel download is in the card's ⋯ (Queued and Deferred only); without it the card's toggle.
+                    await FocusAfterAsync(_canDelete && HasCancelMenu(audio.State)
                         ? PodcastAudioActions.PlayerActionsId(episode.Id)
                         : PodcastAudioActions.PlayerToggleId(episode.Id));
                     SchedulePoll();
@@ -437,6 +437,9 @@ public partial class PodcastsPage
                 }
             }
 
+            // A card whose ⋯ held only Cancel download loses it on Queued/Deferred → Downloading: asked before the
+            // re-render, so focus inside it moves to the card's toggle instead of dropping to <body>.
+            var lostMenu = await FocusedLostMenuAsync(inFlight, changed);
             AnnounceTransitions(changed);
             if (wasTrouble && changed.Count == 0)
             {
@@ -445,11 +448,49 @@ public partial class PodcastsPage
 
             ScheduleCooldown();
             StateHasChanged();
+            if (lostMenu is { } episodeId)
+            {
+                await FocusAfterAsync(PodcastAudioActions.PlayerToggleId(episodeId));
+            }
         }
         finally
         {
             _polling = false;
             SchedulePoll();
+        }
+    }
+
+    /// <summary>Queued and Deferred: the states whose card ⋯ holds Cancel download (the only in-flight menu).</summary>
+    private static bool HasCancelMenu(PodcastAudioState state) =>
+        state is PodcastAudioState.Queued or PodcastAudioState.Deferred;
+
+    /// <summary>
+    /// The episode whose card ⋯ held focus and that this tick took out of Queued/Deferred into a state with no ⋯
+    /// (Downloading); <c>null</c> when focus is elsewhere.
+    /// </summary>
+    private async Task<Guid?> FocusedLostMenuAsync(IReadOnlyList<PodcastEpisodeSummary> before, IReadOnlyList<PodcastEpisodeSummary> changed)
+    {
+        var was = before.ToDictionary(r => r.Id, r => r.Audio.State);
+        var lost = changed
+            .Where(e => was.TryGetValue(e.Id, out var old) && HasCancelMenu(old) && e.Audio.State == PodcastAudioState.Downloading)
+            .ToDictionary(e => PodcastAudioActions.PlayerActionsId(e.Id), e => e.Id);
+        if (lost.Count == 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            var focused = await JS.InvokeAsync<string?>("odsFocusWithinAny", [lost.Keys.ToArray()]);
+            return focused is not null && lost.TryGetValue(focused, out var id) ? id : null;
+        }
+        catch (JSException)
+        {
+            return null;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
         }
     }
 

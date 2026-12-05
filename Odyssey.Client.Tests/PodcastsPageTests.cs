@@ -794,6 +794,37 @@ public class PodcastsPageTests
         cut.WaitForAssertion(() => Assert.Contains("Logbooks is on the server and ready to save.", Polite(cut), StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_poll_into_downloading_moves_focus_out_of_the_vanished_menu_only_when_it_held_focus(bool menuFocused)
+    {
+        var feed = Podcast("Tidewater Talks");
+        var queued = Episode(feed, "Logbooks", PodcastAudioState.Queued);
+        await using var page = new Harness([feed], [queued]);
+        page.PollResult = Ok(new PodcastEpisodePage { Items = [queued with { Audio = new PodcastEpisodeAudioInfo { State = PodcastAudioState.Downloading } }] });
+        var actionsId = PodcastAudioActions.PlayerActionsId(queued.Id);
+        page.Context.Ctx.JSInterop.Setup<string?>("odsFocusWithinAny", _ => true).SetResult(menuFocused ? actionsId : null);
+
+        var cut = page.Render();
+        Expand(cut, queued);
+        Assert.Single(cut.FindAll($"#{actionsId}"));
+        page.Context.Time.Advance(PodcastAudioPoller.ActiveInterval);
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll($"#{actionsId}")));
+        cut.WaitForAssertion(() => Assert.Contains(page.Context.Ctx.JSInterop.Invocations, i => i.Identifier == "odsFocusWithinAny"));
+        var toggle = PodcastAudioActions.PlayerToggleId(queued.Id);
+        if (menuFocused)
+        {
+            cut.WaitForAssertion(() => Assert.Contains(page.Context.Ctx.JSInterop.Invocations,
+                i => i.Identifier == "odsFocusFirstIn" && Equals(i.Arguments[0], toggle)));
+        }
+        else
+        {
+            Assert.DoesNotContain(page.Context.Ctx.JSInterop.Invocations, i => i.Identifier == "odsFocusFirstIn" && Equals(i.Arguments[0], toggle));
+        }
+    }
+
     [Fact]
     public async Task A_hidden_tab_pauses_polling_and_a_visible_one_resumes_it()
     {
@@ -889,6 +920,30 @@ public class PodcastsPageTests
         var start = module.Invocations.First(i => i.Identifier == "start");
         Assert.Contains("startAt = 1800", start.Arguments[1]!.ToString(), StringComparison.Ordinal);
         cut.WaitForAssertion(() => Assert.Equal("Pause, Logbooks", cut.Find($"#{PodcastAudioActions.PlayerToggleId(stored.Id)}").GetAttribute("aria-label")));
+    }
+
+    [Fact]
+    public async Task Playback_a_chapter_pick_on_the_idle_card_starts_playback_at_the_chapter()
+    {
+        var feed = Podcast("Tidewater Talks");
+        var stored = Episode(feed, "Logbooks", PodcastAudioState.Stored, e => e.DurationSeconds = 3127);
+        await using var page = new Harness([feed], [stored]);
+        page.Details[stored.Id] = Detail(stored, d => d.Chapters =
+        [
+            new() { StartMs = 0, Title = "Leaving port" },
+            new() { StartMs = 724_000, Title = "The winter of 1881" },
+        ]);
+        var module = PlayerModule(page);
+
+        var cut = page.Render();
+        Expand(cut, stored);
+        cut.WaitForElement($"#pod-{stored.Id} .odc-mplayer-tools .odc-popmenu-trigger").Click();
+        cut.WaitForElement("[role=menuitemradio]");
+        cut.FindAll("[role=menuitemradio]")[1].Click();
+
+        cut.WaitForAssertion(() => Assert.Contains(module.Invocations, i => i.Identifier == "start"));
+        var start = module.Invocations.First(i => i.Identifier == "start");
+        Assert.Contains("startAt = 724", start.Arguments[1]!.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1047,7 +1102,7 @@ public class PodcastsPageTests
         Expand(cut, stored);
         Play(cut, stored);
 
-        Assert.Empty(cut.FindAll($"#pod-{stored.Id} .pod-audio-actions"));
+        Assert.Empty(cut.FindAll($"#{PodcastAudioActions.ActionId(PodcastAudioAction.Download, stored.Id)}"));
         Assert.Equal("More actions, Logbooks", cut.Find($"#{PodcastAudioActions.PlayerActionsId(stored.Id)} button").GetAttribute("aria-label"));
         cut.Find($"#{PodcastAudioActions.PlayerActionsId(stored.Id)} button").Click();
         cut.WaitForElement("div.mud-menu-item");

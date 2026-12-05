@@ -4849,8 +4849,8 @@ tr:focus-within > .odc-rowactions.reveal,
 .odc-mplayer-compact-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); margin-bottom: 4px; }
 .odc-mplayer-status { margin: 0; font: var(--fw-regular) var(--fs-caption)/1.5 var(--font-sans); color: var(--mud-palette-text-secondary); }
 .odc-mplayer-status.info { color: var(--info-text); }
-/* The DS draws this with .odc-iconbtn-spinner, which the client has no rule for: its values are folded in here
-   (a <span>, so it can sit inside the status <p>, which OdsSpinner's <div> cannot). */
+/* The DS pairs this with .odc-iconbtn-spinner; that client rule is sized for icon buttons (14–22px), so the status's
+   12px ring is its own rule (a <span>, so it can sit inside the status <p>, which OdsSpinner's <div> cannot). */
 .odc-mplayer-status-spin {
   display: inline-block; box-sizing: border-box; width: 12px; height: 12px; margin-inline-end: 6px; vertical-align: -1px;
   border-radius: 50%; border: 2px solid var(--mud-palette-action-default-hover); border-top-color: var(--mud-palette-primary);
