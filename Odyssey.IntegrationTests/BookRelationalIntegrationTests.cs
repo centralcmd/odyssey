@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Odyssey.Context;
 using Odyssey.Core;
@@ -209,6 +210,71 @@ public class BookRelationalIntegrationTests(MariaDbFixture fixture)
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// The race behind a book-tag delete: the tag is unused at the service's count, a link lands before the delete
+    /// commits, and the <c>RESTRICT</c> key's <c>1451</c> surfaces as the same <c>409 book-tag-in-use</c> with a fresh
+    /// count — never a raw <c>DbUpdateException</c> — and the tag survives.
+    /// </summary>
+    [SkippableFact]
+    public async Task A_tag_linked_between_the_check_and_the_delete_is_refused_with_the_fresh_count()
+    {
+        Skip.IfNot(fixture.Available, fixture.SkipReason);
+        await using var host = await CreateHostAsync();
+
+        var author = await SeedContactAsync(host, "Tag Race Author");
+        var book = await CreateBookAsync(host, author);
+        string connection;
+        Guid tagId;
+        await using (var scope = host.Host.Scope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<OdysseyContext>();
+            connection = context.Database.GetConnectionString()!;
+            tagId = (await new BookTagService(context).CreateAsync(new NewBookTag { Name = $"Race {Guid.NewGuid():N}" })).BookTagId;
+        }
+
+        OdysseyContext NewContext(IInterceptor? interceptor = null)
+        {
+            var builder = new DbContextOptionsBuilder<OdysseyContext>().UseMySql(connection, ServerVersion.AutoDetect(connection));
+            return new OdysseyContext((interceptor is null ? builder : builder.AddInterceptors(interceptor)).Options);
+        }
+
+        var interloper = new RaceInterceptor(async () =>
+        {
+            await using var winner = NewContext();
+            winner.BookTagLinks.Add(new BookTagLink { BookId = book.BookId, BookTagId = tagId });
+            await winner.SaveChangesAsync();
+        });
+
+        await using (var loser = NewContext(interloper))
+        {
+            var refused = await Assert.ThrowsAsync<BookTagInUseException>(() => new BookTagService(loser).DeleteAsync(tagId));
+            Assert.True(interloper.Fired, "The interceptor never ran, so no race was produced.");
+            Assert.Equal(1, refused.BookCount);
+            Assert.Equal(BookTagDeleteBlocked.InUseCode, refused.Code);
+        }
+
+        await using var after = NewContext();
+        Assert.True(await after.BookTags.AnyAsync(t => t.BookTagId == tagId));
+    }
+
+    /// <summary>Runs one action on the last beat before the first save commits (the BudgetItemTagConstraintTests seam).</summary>
+    private sealed class RaceInterceptor(Func<Task> onFirstSave) : SaveChangesInterceptor
+    {
+        public bool Fired { get; private set; }
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (!Fired)
+            {
+                Fired = true;
+                await onFirstSave();
+            }
+
+            return result;
+        }
+    }
 
     private Task<PhotoStoreHost> CreateHostAsync() => PhotoStoreHost.CreateAsync(
         fixture.OdysseyConnectionString,

@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text.Json;
+using Odyssey.ApiClient;
 using Odyssey.Client.Components;
 using Odyssey.Client.Pages.Journal;
 using Odyssey.Client.Theme;
@@ -98,12 +100,32 @@ public static class BookVisuals
 
     /// <summary>
     /// The Saved-as preview and the field error for an ISBN, through the server's own rule (<see cref="IsbnRules"/>,
-    /// shared from <c>Odyssey.Dtos</c>) — never a client copy of it. Empty input is neither.
+    /// shared from <c>Odyssey.Dtos</c>) — never a client copy of it, and the same sentence the server's <c>422</c>
+    /// names: the length, the ISBN-13 prefix or which check digit. Empty input is neither.
     /// </summary>
     public static (string? Normalized, string? Error) Isbn(string? text) =>
-        IsbnRules.TryNormalize(text, out var normalized)
-            ? (normalized, null)
-            : (null, "This isn’t a valid ISBN-10 or ISBN-13 — check the digits.");
+        IsbnRules.Message(IsbnRules.Check(text, out var normalized)) is { } error ? (null, error) : (normalized, null);
+
+    /// <summary>
+    /// The blocked-delete clause for a book tag's <c>409 book-tag-in-use</c>: <i>3 books carry this tag. Remove it from
+    /// those books, or archive the tag.</i> <c>null</c> for any other problem, or one without a positive count.
+    /// </summary>
+    public static string? TagDeleteBlockedClause(ApiProblem problem)
+    {
+        if (problem.Code != BookTagDeleteBlocked.InUseCode
+            || problem.Extensions is null
+            || !problem.Extensions.TryGetValue(BookTagDeleteBlocked.BookCountExtension, out var element)
+            || element.ValueKind != JsonValueKind.Number
+            || !element.TryGetInt32(out var n)
+            || n < 1)
+        {
+            return null;
+        }
+
+        return n == 1
+            ? "1 book carries this tag. Remove it from that book, or archive the tag."
+            : $"{n.ToString(CultureInfo.CurrentCulture)} books carry this tag. Remove it from those books, or archive the tag.";
+    }
 
     /// <summary>A contact reference's display name: <i>Name not available</i> without the claim, <i>Unavailable</i> when gone.</summary>
     public static string ContactName(BookContactReference? contact, bool canReadContacts) =>

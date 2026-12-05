@@ -318,6 +318,52 @@ public class BooksApiTests(BooksApiTests.Host host) : SharedApiHostTests<BooksAp
     }
 
     [Theory]
+    [InlineData("12345", "An ISBN has 10 or 13 digits (ISBN-10 may end in X).")]
+    [InlineData("030640615X", "That ISBN-10’s check digit doesn’t match. Check for a typo.")]
+    [InlineData("9780306406158", "That ISBN-13’s check digit doesn’t match. Check for a typo.")]
+    [InlineData("1234567890128", "An ISBN-13 starts with 978 or 979.")]
+    public async Task Each_isbn_problem_has_its_own_message(string isbn, string expected)
+    {
+        var author = await PhotoTestSupport.SeedPersonAsync(Factory);
+        using var client = Factory.ForCaller(Full).CreateClient();
+        var response = await client.PostAsJsonAsync(Path, NewBook(author) with { Isbn = isbn });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var problem = await ProblemAsync(response);
+        Assert.Equal(expected, problem.GetProperty("errors").GetProperty("isbn")[0].GetString());
+        Assert.Equal(expected, problem.GetProperty("detail").GetString());
+    }
+
+    [Fact]
+    public async Task Credited_contacts_lists_main_authors_and_contributors_only()
+    {
+        var author = await PhotoTestSupport.SeedPersonAsync(Factory);
+        var translator = await PhotoTestSupport.SeedPersonAsync(Factory);
+        var uncredited = await PhotoTestSupport.SeedPersonAsync(Factory);
+        using var client = Factory.ForCaller(Full).CreateClient();
+        Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync(Path, NewBook(author) with
+        {
+            Contributors = [new() { ContactId = translator, Role = "Translator" }],
+        })).StatusCode);
+
+        var ids = (await client.GetFromJsonAsync<List<Guid>>($"{Path}/credited-contacts"))!;
+
+        Assert.Contains(author, ids);
+        Assert.Contains(translator, ids);
+        Assert.DoesNotContain(uncredited, ids);
+        Assert.Equal(ids.Count, ids.Distinct().Count());
+    }
+
+    [Theory]
+    [InlineData(PermissionClaims.ContactsRead)]
+    [InlineData(PermissionClaims.BooksRead)]
+    public async Task Credited_contacts_needs_both_books_and_contacts_read(string missing)
+    {
+        using var client = Factory.ForCaller(Without(missing)).CreateClient();
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"{Path}/credited-contacts")).StatusCode);
+    }
+
+    [Theory]
     [InlineData(-10000)]
     [InlineData(10000)]
     public async Task Year_outside_the_range_is_400(int year)

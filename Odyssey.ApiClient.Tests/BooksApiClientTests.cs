@@ -149,4 +149,16 @@ public class BooksApiClientTests
         Assert.True(string.IsNullOrEmpty(handler.LastBody));
         Assert.True(result.IsSuccess);
     }
+
+    [Fact]
+    public async Task CreditedContactIdsAsync_gets_the_id_list()
+    {
+        var (client, handler) = Create(new RecordingHttpHandler($"[\"{Author}\"]"));
+
+        var result = await client.CreditedContactIdsAsync();
+
+        Assert.Equal(HttpMethod.Get, handler.LastMethod);
+        Assert.Equal("/api/books/credited-contacts", handler.LastPath);
+        Assert.Equal([Author], result.Value);
+    }
 }
