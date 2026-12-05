@@ -201,4 +201,20 @@ public static class NewsErrors
     public static NewsException AiExtractionDailyCap(int retryAfterSeconds) => new(
         HttpStatusCode.TooManyRequests, NewsErrorCodes.AiExtractionDailyCap,
         "No AI extractions are left today.", retryAfterSeconds: retryAfterSeconds);
+
+    // ── Feed custom image (issue #647 §9) ──────────────────────────────────────────────────────────────
+
+    /// <summary><c>400</c> keyed <c>file</c>: the pipeline's own message, which names the limit or the accepted types.</summary>
+    public static NewsException CustomImageInvalid(string message) => new(
+        HttpStatusCode.BadRequest, NewsErrorCodes.CustomImageInvalid, message, "file");
+
+    /// <summary><c>413</c>, naming the cap actually in force.</summary>
+    public static NewsException CustomImageTooLarge(long effectiveMaxBytes) => new(
+        HttpStatusCode.RequestEntityTooLarge, NewsErrorCodes.CustomImageTooLarge,
+        $"The image must be {Math.Round(effectiveMaxBytes / (1024d * 1024d), 1).ToString(System.Globalization.CultureInfo.InvariantCulture)} MB "
+        + "or smaller. Crop a smaller area, or choose a different file.", "file");
+
+    public static NewsException CustomImageChanged(Guid feedId) => new(
+        HttpStatusCode.Conflict, NewsErrorCodes.CustomImageChanged,
+        $"The image of news feed {feedId} was changed by someone else; reload it and try again.");
 }

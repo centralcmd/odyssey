@@ -135,6 +135,22 @@ public enum PodcastType : byte
     Unknown = byte.MaxValue,
 }
 
+/// <summary>
+/// Which image fills an episode's one image slot (issue #647 §5.5), resolved by the server in this order: the episode's own
+/// stored artwork, the feed's uploaded custom image, the show's stored artwork, none. The single discriminator the client
+/// reads: <see cref="Episode"/> and <see cref="Show"/> draw <c>artworkId</c> through the podcast-artwork endpoint,
+/// <see cref="FeedCustomImage"/> the feed's custom image with <c>feedCustomImageVersion</c>, <see cref="None"/> the glyph.
+/// </summary>
+[JsonConverter(typeof(TolerantEnumConverter<EpisodeArtworkSource>))]
+public enum EpisodeArtworkSource : byte
+{
+    None = 0,
+    Episode = 1,
+    FeedCustomImage = 2,
+    Show = 3,
+    Unknown = byte.MaxValue,
+}
+
 /// <summary>An artwork rendition (§5.4 #11).</summary>
 public enum PodcastArtworkSize : byte
 {

@@ -25,6 +25,9 @@ public static class NewsServiceCollectionExtensions
         // Podcasts (issue #556 §3.2): two more features every host with volumes must bind.
         services.AddSingleton(Podcasts.Files.PodcastAudioStorage.Feature);
         services.AddSingleton(Podcasts.Files.PodcastArtworkStorage.Feature);
+        // A feed's uploaded image (issue #647 §3): one more feature every host with volumes must bind. The purge in the
+        // worker releases it, so both hosts declare it.
+        services.AddSingleton(CustomImages.Files.NewsFeedCustomImageStorage.Feature);
         services.TryAddScoped<INewsSettingsLookup, NewsSettingsLookup>();
         services.TryAddSingleton<INewsCounterWriter, NewsCounterWriter>();
         services.TryAddSingleton<INewsFetchStateFlags, NewsFetchStateFlags>();

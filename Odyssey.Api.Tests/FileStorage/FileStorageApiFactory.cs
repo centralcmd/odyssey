@@ -54,6 +54,7 @@ public class FileStorageApiFactory : OdysseyApiFactory
                 ["FileStorage:Bindings:NewsArticles"] = "primary",
                 ["FileStorage:Bindings:PodcastAudio"] = "primary",
                 ["FileStorage:Bindings:PodcastArtwork"] = "primary",
+                ["FileStorage:Bindings:NewsFeedCustomImages"] = "primary",
             },
             configureServices: services =>
             {

@@ -55,6 +55,7 @@ public sealed class NewsJobHarness : IAsyncDisposable
                 [NewsArticleStorage.FeatureKey] = "primary",
                 [Odyssey.Core.Internet.News.Podcasts.Files.PodcastAudioStorage.FeatureKey] = "primary",
                 [Odyssey.Core.Internet.News.Podcasts.Files.PodcastArtworkStorage.FeatureKey] = "primary",
+                [Odyssey.Core.Internet.News.CustomImages.Files.NewsFeedCustomImageStorage.FeatureKey] = "primary",
             },
             features: [],
             clock: clock,

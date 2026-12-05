@@ -198,6 +198,13 @@ public sealed record ExistingNewsFeed
     public NewsExtractionMode ExtractionMode { get; set; }
 
     public int ExtractionThresholdChars { get; set; }
+
+    /// <summary>
+    /// The uploaded image's version (issue #647 §5.5), else <c>null</c>. A random value that changes on every replace; the
+    /// client builds <c>/api/news-feeds/{id}/custom-image?v={customImageVersion}</c> from it. It wins over
+    /// <see cref="NewsFeedPodcast.ArtworkId"/> on the feed card. Server-set; never bound from a request.
+    /// </summary>
+    public Guid? CustomImageVersion { get; set; }
 }
 
 /// <summary>A podcast feed's details, automation and stored-audio figures (issue #556 §5.1 #3).</summary>

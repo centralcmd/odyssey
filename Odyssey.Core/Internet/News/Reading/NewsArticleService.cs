@@ -755,6 +755,7 @@ public sealed class NewsArticleService(
             .GroupBy(i => i.NewsArticleId)
             .Select(g => new { ArticleId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(g => g.ArticleId, g => g.Count, cancellationToken);
+        var customImages = await NewsFeedService.CustomImageVersionsAsync(context, feedIds, cancellationToken);
 
         var result = new List<NewsArticleSummary>(ids.Count);
         foreach (var id in ids)
@@ -785,6 +786,7 @@ public sealed class NewsArticleService(
                 FeedTagIds = [.. feedTags[a.NewsFeedId].Order()],
                 ImageCount = imageCounts.GetValueOrDefault(id),
                 Language = a.Language,
+                FeedCustomImageVersion = customImages.TryGetValue(a.NewsFeedId, out var version) ? version : null,
             });
         }
 
@@ -811,6 +813,7 @@ public sealed class NewsArticleService(
         FeedTagIds = s.FeedTagIds,
         ImageCount = s.ImageCount,
         Language = s.Language,
+        FeedCustomImageVersion = s.FeedCustomImageVersion,
     };
 
     /// <summary>

@@ -50,6 +50,12 @@ public abstract record NewsArticleFields
     /// <summary>The number of stored images.</summary>
     public int ImageCount { get; set; }
 
+    /// <summary>
+    /// The article's feed's uploaded image version (issue #647 §5.5), the same value as the feed's
+    /// <see cref="ExistingNewsFeed.CustomImageVersion"/>; <c>null</c> when the feed has none. Server-set.
+    /// </summary>
+    public Guid? FeedCustomImageVersion { get; set; }
+
     public string? Language { get; set; }
 }
 
