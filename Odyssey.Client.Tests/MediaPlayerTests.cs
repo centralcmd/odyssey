@@ -1,4 +1,5 @@
 using AngleSharp.Dom;
+using Microsoft.JSInterop;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -193,7 +194,7 @@ public class MediaPlayerTests : IAsyncDisposable
     // ── Chapters ───────────────────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void Chapters_split_the_line_only_when_the_measured_width_allows()
+    public async Task Chapters_split_the_line_only_when_the_measured_width_allows()
     {
         var cut = Host((nameof(OdsMediaPlayer.Chapters), SixChapters));
         var player = cut.FindComponent<OdsMediaPlayer>();
@@ -201,11 +202,11 @@ public class MediaPlayerTests : IAsyncDisposable
         // Before the width is known the line is one segment.
         Assert.Single(cut.FindAll(".odc-mplayer-seg"));
 
-        cut.InvokeAsync(() => player.Instance.OnLineWidth(400));
+        await cut.InvokeAsync(() => player.Instance.OnLineWidth(400));
         Assert.Equal(6, cut.FindAll(".odc-mplayer-seg").Count);
         Assert.Contains("segmented", cut.Find(".odc-mplayer-line").ClassList);
 
-        cut.InvokeAsync(() => player.Instance.OnLineWidth(60));
+        await cut.InvokeAsync(() => player.Instance.OnLineWidth(60));
         Assert.Single(cut.FindAll(".odc-mplayer-seg"));
     }
 
@@ -256,11 +257,11 @@ public class MediaPlayerTests : IAsyncDisposable
     }
 
     [Fact]
-    public void Hovering_the_line_names_the_chapter_under_the_pointer()
+    public async Task Hovering_the_line_names_the_chapter_under_the_pointer()
     {
         var cut = Host((nameof(OdsMediaPlayer.Chapters), SixChapters));
         var player = cut.FindComponent<OdsMediaPlayer>();
-        cut.InvokeAsync(() => player.Instance.OnLineWidth(400));
+        await cut.InvokeAsync(() => player.Instance.OnLineWidth(400));
 
         // 50 % of 3127 s is in chapter 3 (1200–1800 s).
         cut.Find(".odc-mplayer-line").TriggerEvent("onpointermove", new PointerEventArgs { OffsetX = 200 });
@@ -411,5 +412,226 @@ public class MediaPlayerTests : IAsyncDisposable
         Assert.Equal($"Try again, {Episode}", button.GetAttribute("aria-label"));
         button.Click();
         Assert.Equal(1, retries);
+    }
+
+    // ── Round 2 (PR review): rule boundaries ───────────────────────────────────────────────────────
+
+    [Fact]
+    public void Chapters_clean_bad_starts_keep_duplicates_in_input_order_and_sort_without_a_length()
+    {
+        var chs = OdsMediaPlayback.Chapters(
+            [new(double.NaN, "Nan start"), new(-30, "Negative"), new(120, "B"), new(120, "B too"), new(60, "A")], null);
+
+        Assert.Equal(["Nan start", "Negative", "A", "B", "B too"], chs.Select(c => c.Title));
+        Assert.Equal([0d, 0d, 60d, 120d, 120d], chs.Select(c => c.Start));
+        Assert.Equal([1, 2, 3, 4, 5], chs.Select(c => c.Number));
+        Assert.Null(chs[^1].End);
+        Assert.Empty(OdsMediaPlayback.Chapters(null, 3127));
+    }
+
+    [Fact]
+    public void ChapterAt_takes_the_first_chapter_before_its_start_and_the_later_one_on_a_boundary()
+    {
+        var chs = OdsMediaPlayback.Chapters([new(10, "One"), new(600, "Two")], 3127);
+
+        Assert.Equal("One", OdsMediaPlayback.ChapterAt(chs, 5)!.Title);
+        Assert.Equal("Two", OdsMediaPlayback.ChapterAt(chs, 600)!.Title);
+        Assert.Equal("One", OdsMediaPlayback.ChapterAt(chs, 599.9)!.Title);
+        Assert.Null(OdsMediaPlayback.ChapterAt([], 5));
+    }
+
+    // The design system's mediaPlayerTimeLeft rounds the same way (Math.ceil under a minute, Math.round above), so
+    // 59.5 s left reads "60 s left"; the client keeps parity rather than diverging on wording.
+    [Theory]
+    [InlineData(3067.5, 3127.0, "60 s left")]
+    [InlineData(3126.5, 3127.0, "Finished")]
+    [InlineData(double.NaN, 3127.0, "52 min left")]
+    [InlineData(-60, 3127.0, "53 min left")]
+    public void Time_left_edges_follow_the_design_system(double current, double? total, string expected) =>
+        Assert.Equal(expected, OdsMediaPlayback.TimeLeft(current, total));
+
+    // ── Round 2: identifiers, fallbacks and the rest of the states ─────────────────────────────────
+
+    [Fact]
+    public void Ids_and_class_land_on_their_elements_and_an_empty_title_reads_untitled()
+    {
+        var cut = Host(
+            (nameof(OdsMediaPlayer.Title), " "),
+            (nameof(OdsMediaPlayer.ToggleId), "ep-toggle"),
+            (nameof(OdsMediaPlayer.RetryId), "ep-retry"),
+            (nameof(OdsMediaPlayer.AlertId), "ep-alert"),
+            (nameof(OdsMediaPlayer.Class), "extra"),
+            (nameof(OdsMediaPlayer.Error), new OdsMediaPlayerError("Couldn't reach the server.", Retry: true)),
+            (nameof(OdsMediaPlayer.OnRetry), EventCallback.Factory.Create(this, () => { })));
+
+        Assert.Contains("extra", Root(cut).ClassList);
+        Assert.Equal("Player, (untitled)", Root(cut).GetAttribute("aria-label"));
+        Assert.Equal("Play, (untitled)", cut.Find("#ep-toggle").GetAttribute("aria-label"));
+        Assert.Equal("Try again, (untitled)", cut.Find("#ep-retry").GetAttribute("aria-label"));
+        Assert.Equal("-1", cut.Find("#ep-alert").GetAttribute("tabindex"));
+    }
+
+    [Fact]
+    public void Ended_offers_play_again_and_the_value_text_is_at_the_end()
+    {
+        var cut = Host((nameof(OdsMediaPlayer.State), OdsMediaPlayerState.Ended), (nameof(OdsMediaPlayer.CurrentSeconds), 3127d));
+
+        Assert.Equal($"Play, {Episode}", cut.Find(".odc-mplayer-toggle").GetAttribute("aria-label"));
+        Assert.Null(cut.Find(".odc-mplayer-toggle").GetAttribute("aria-disabled"));
+        Assert.Equal("52 minutes 7 seconds of 52 minutes 7 seconds", cut.Find(".odc-mplayer-seek").GetAttribute("aria-valuetext"));
+        Assert.Equal("−0:00", cut.Find(".odc-mplayer-time.end").TextContent);
+    }
+
+    [Fact]
+    public void Disabled_blocks_play_and_seek_and_hides_the_thumb()
+    {
+        var toggles = 0;
+        var seeks = new List<int>();
+        var cut = Host(
+            (nameof(OdsMediaPlayer.Disabled), true),
+            (nameof(OdsMediaPlayer.OnToggle), EventCallback.Factory.Create(this, () => toggles++)),
+            (nameof(OdsMediaPlayer.OnSeek), EventCallback.Factory.Create<int>(this, seeks.Add)));
+
+        var toggle = cut.Find(".odc-mplayer-toggle");
+        Assert.Equal("true", toggle.GetAttribute("aria-disabled"));
+        Assert.Null(toggle.GetAttribute("aria-busy"));
+        toggle.Click();
+        Assert.Equal("true", cut.Find(".odc-mplayer-seek").GetAttribute("aria-disabled"));
+        cut.Find(".odc-mplayer-seek").Change("100");
+        Assert.Equal(0, toggles);
+        Assert.Empty(seeks);
+        Assert.Empty(cut.FindAll(".odc-mplayer-thumb"));
+        Assert.Contains("off", cut.Find(".odc-mplayer-timeline").ClassList);
+    }
+
+    [Fact]
+    public void The_mute_button_reports_a_click()
+    {
+        var mutes = 0;
+        var cut = Host((nameof(OdsMediaPlayer.OnMute), EventCallback.Factory.Create(this, () => mutes++)));
+
+        cut.Find(".odc-mplayer-tools .odc-popmenu-trigger").Click();
+        cut.Find(".odc-mplayer-volume button").Click();
+
+        Assert.Equal(1, mutes);
+        Assert.Equal("Mute", cut.Find(".odc-mplayer-volume button").GetAttribute("aria-label"));
+    }
+
+    // ── Round 2: the seek slider ───────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void A_drag_shows_its_position_and_seeks_only_on_release()
+    {
+        var seeks = new List<int>();
+        var cut = Host((nameof(OdsMediaPlayer.OnSeek), EventCallback.Factory.Create<int>(this, seeks.Add)));
+
+        cut.Find(".odc-mplayer-seek").Input("100");
+
+        Assert.Equal("1:40", cut.Find(".odc-mplayer-timeline > .odc-mplayer-time").TextContent);
+        Assert.Empty(seeks);
+
+        cut.Find(".odc-mplayer-seek").Change("100");
+        Assert.Equal([100], seeks);
+        Assert.Equal("1 minute 40 seconds of 52 minutes 7 seconds", cut.Find(".odc-mplayer-seek").GetAttribute("aria-valuetext"));
+    }
+
+    [Theory]
+    [InlineData("abc", 3127.0)]
+    [InlineData("Infinity", 3127.0)]
+    [InlineData("100", null)]
+    public void A_bad_value_or_an_unknown_length_seeks_nowhere(string value, double? duration)
+    {
+        var seeks = new List<int>();
+        var cut = Host(
+            (nameof(OdsMediaPlayer.DurationSeconds), duration),
+            (nameof(OdsMediaPlayer.OnSeek), EventCallback.Factory.Create<int>(this, seeks.Add)));
+
+        cut.Find(".odc-mplayer-seek").Input(value);
+        cut.Find(".odc-mplayer-seek").Change(value);
+
+        Assert.Empty(seeks);
+    }
+
+    [Fact]
+    public void The_value_text_ignores_playback_ticks_and_follows_a_pause_a_known_length_and_new_chapters()
+    {
+        var cut = ctx.Render<OdsMediaPlayer>(p => p
+            .Add(x => x.Title, Episode)
+            .Add(x => x.State, OdsMediaPlayerState.Playing)
+            .Add(x => x.CurrentSeconds, 754d));
+        string Text() => cut.Find(".odc-mplayer-seek").GetAttribute("aria-valuetext")!;
+        Assert.Equal("12 minutes 34 seconds elapsed, length unknown", Text());
+
+        cut.Render(p => p.Add(x => x.CurrentSeconds, 760d));
+        Assert.Equal("12 minutes 34 seconds elapsed, length unknown", Text());
+
+        cut.Render(p => p.Add(x => x.DurationSeconds, (double?)3127));
+        Assert.Equal("12 minutes 40 seconds of 52 minutes 7 seconds", Text());
+
+        cut.Render(p => p.Add(x => x.CurrentSeconds, 770d));
+        Assert.Equal("12 minutes 40 seconds of 52 minutes 7 seconds", Text());
+
+        cut.Render(p => p.Add(x => x.Chapters, SixChapters));
+        Assert.Equal("12 minutes 50 seconds of 52 minutes 7 seconds, chapter 2 of 6, Leaving port", Text());
+
+        cut.Render(p => p.Add(x => x.CurrentSeconds, 800d));
+        cut.Render(p => p.Add(x => x.State, OdsMediaPlayerState.Paused));
+        Assert.Equal("13 minutes 20 seconds of 52 minutes 7 seconds, chapter 2 of 6, Leaving port", Text());
+    }
+
+    // ── Round 2: the JS module's lifecycle ─────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task The_module_observes_the_line_and_binds_the_seek_keys_and_releases_both()
+    {
+        var module = ctx.JSInterop.SetupModule(OdsMediaPlayer.ModulePath);
+        module.SetupVoid("observeWidth", _ => true).SetVoidResult();
+        module.SetupVoid("unobserveWidth", _ => true).SetVoidResult();
+        module.SetupVoid("bindSeek", _ => true).SetVoidResult();
+        module.SetupVoid("unbindSeek", _ => true).SetVoidResult();
+        var cut = ctx.Render<OdsMediaPlayer>(p => p.Add(x => x.Title, Episode).Add(x => x.DurationSeconds, (double?)3127));
+
+        var key = module.Invocations["observeWidth"].Single().Arguments[0];
+        Assert.Single(module.Invocations["bindSeek"]);
+        Assert.Equal([OdsMediaPlayback.SeekStepSeconds, OdsMediaPlayback.SeekPageSeconds], module.Invocations["bindSeek"].Single().Arguments.Skip(1));
+
+        // A layout change swaps the line: the old observer is released by key, the new line observed and re-bound.
+        cut.Render(p => p.Add(x => x.Layout, OdsMediaPlayerLayout.Card));
+        Assert.Equal(key, module.Invocations["unobserveWidth"].Single().Arguments[0]);
+        Assert.Equal(2, module.Invocations["observeWidth"].Count);
+        Assert.Equal(2, module.Invocations["bindSeek"].Count);
+
+        // The minimal row has no seekable line: nothing to observe or bind.
+        cut.Render(p => p.Add(x => x.Layout, OdsMediaPlayerLayout.Strip).Add(x => x.Density, OdsMediaPlayerDensity.Minimal));
+        Assert.Equal(2, module.Invocations["unobserveWidth"].Count);
+        Assert.Equal(2, module.Invocations["observeWidth"].Count);
+
+        await cut.Instance.DisposeAsync();
+        Assert.Equal(3, module.Invocations["unobserveWidth"].Count);
+    }
+
+    [Fact]
+    public async Task A_failing_module_call_leaves_the_player_working_and_disposal_finishes()
+    {
+        var module = ctx.JSInterop.SetupModule(OdsMediaPlayer.ModulePath);
+        module.SetupVoid("observeWidth", _ => true).SetException(new JSException("no ResizeObserver"));
+        module.SetupVoid("unobserveWidth", _ => true).SetException(new JSException("gone"));
+        module.SetupVoid("bindSeek", _ => true).SetVoidResult();
+        module.SetupVoid("unbindSeek", _ => true).SetVoidResult();
+        var seeks = new List<int>();
+        var cut = ctx.Render<OdsMediaPlayer>(p => p
+            .Add(x => x.Title, Episode)
+            .Add(x => x.DurationSeconds, (double?)3127)
+            .Add(x => x.Chapters, SixChapters)
+            .Add(x => x.OnSeek, EventCallback.Factory.Create<int>(this, seeks.Add)));
+
+        // No width ⇒ the line stays one segment, and the slider still seeks.
+        Assert.Single(cut.FindAll(".odc-mplayer-seg"));
+        cut.Find(".odc-mplayer-seek").Change("60");
+        Assert.Equal([60], seeks);
+
+        // A failed unobserve does not stop the unbind that follows it.
+        await cut.Instance.DisposeAsync();
+        Assert.NotEmpty(module.Invocations["unbindSeek"]);
     }
 }

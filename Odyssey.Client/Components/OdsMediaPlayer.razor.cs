@@ -96,9 +96,9 @@ public partial class OdsMediaPlayer
     private IJSObjectReference? _module;
     private DotNetObjectReference<OdsMediaPlayer>? _self;
     private (OdsMediaPlayerLayout, OdsMediaPlayerDensity)? _observed;
-    private ElementReference _observedLine;
     private ElementReference _boundSeek;
     private bool _seekBound;
+    private bool _skipRender;
     private double _lineWidth;
     private double? _scrub;
     private (double At, double Fraction)? _hover;
@@ -187,10 +187,11 @@ public partial class OdsMediaPlayer
             var key = (Layout, Density);
             if (_observed != key)
             {
+                // The old line and range are already gone from the DOM, so the observer is released by key (an
+                // ElementReference to a removed element reaches JS as null); the old range's key listener goes with it.
                 if (_observed is not null)
                 {
-                    await _module.InvokeVoidAsync("unobserveWidth", _observedLine);
-                    await _module.InvokeVoidAsync("unbindSeek", _boundSeek);
+                    await _module.InvokeVoidAsync("unobserveWidth", _uid);
                     _seekBound = false;
                 }
 
@@ -198,8 +199,7 @@ public partial class OdsMediaPlayer
                 _lineWidth = 0;
                 if (hasLine)
                 {
-                    _observedLine = _line;
-                    await _module.InvokeVoidAsync("observeWidth", _line, _self);
+                    await _module.InvokeVoidAsync("observeWidth", _uid, _line, _self);
                 }
             }
 
@@ -262,18 +262,43 @@ public partial class OdsMediaPlayer
     }
 
     // The pointer is over the transparent range that covers the line, so OffsetX is measured from the line's edge.
+    // Re-render only when the hovered whole second changes: a pointer move within the same second would redraw the
+    // whole player (its menus included) for nothing.
     private void OnLinePointerMove(PointerEventArgs e)
     {
         if (!Known || _lineWidth <= 0)
         {
+            _skipRender = true;
             return;
         }
 
         var f = Math.Clamp(e.OffsetX / _lineWidth, 0, 1);
-        _hover = (f * Total, f);
+        var at = Math.Floor(f * Total);
+        if (_hover is { } h && h.At == at)
+        {
+            _skipRender = true;
+            return;
+        }
+
+        _hover = (at, f);
     }
 
-    private void OnLinePointerLeave() => _hover = null;
+    private void OnLinePointerLeave()
+    {
+        _skipRender = _hover is null;
+        _hover = null;
+    }
+
+    protected override bool ShouldRender()
+    {
+        if (_skipRender)
+        {
+            _skipRender = false;
+            return false;
+        }
+
+        return true;
+    }
 
     private async Task PickChapterAsync(OdsMediaChapterSpan chapter)
     {
@@ -308,30 +333,36 @@ public partial class OdsMediaPlayer
         return true;
     }
 
+    private static async Task TryJsAsync(Func<ValueTask> call)
+    {
+        try
+        {
+            await call();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (JSException)
+        {
+        }
+    }
+
     public async ValueTask DisposeAsync()
     {
-        if (_module is not null)
+        if (_module is { } module)
         {
-            try
+            // Each call on its own: a failed unobserve or unbind must not skip the module's disposal.
+            if (_observed is not null)
             {
-                if (_observed is not null)
-                {
-                    await _module.InvokeVoidAsync("unobserveWidth", _observedLine);
-                }
+                await TryJsAsync(() => module.InvokeVoidAsync("unobserveWidth", _uid));
+            }
 
-                if (_seekBound)
-                {
-                    await _module.InvokeVoidAsync("unbindSeek", _boundSeek);
-                }
+            if (_seekBound)
+            {
+                await TryJsAsync(() => module.InvokeVoidAsync("unbindSeek", _boundSeek));
+            }
 
-                await _module.DisposeAsync();
-            }
-            catch (JSDisconnectedException)
-            {
-            }
-            catch (JSException)
-            {
-            }
+            await TryJsAsync(() => module.DisposeAsync());
         }
 
         _self?.Dispose();

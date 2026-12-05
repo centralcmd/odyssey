@@ -23,7 +23,8 @@
       • role="group" "Player, ‹title›"; the toggle's NAME carries the state. Visible times are aria-hidden.
       • lang goes on the title, subtitle and chapter titles only, not on the group: the player's own labels are the
         app's English (3.1.2; the same call as OdsPodcastPlayer — the DS puts it on the root).
-      • The component announces nothing: the page's polite region does.
+      • Playback changes are announced by the page's polite region, not here. The one exception is Error: it is an
+        OdsAlert (role="alert", or "status" for Info), so a page must not also announce the same error text.
 *@
 @implements IAsyncDisposable
 

@@ -4957,7 +4957,9 @@ tr:focus-within > .odc-rowactions.reveal,
 
 /* The timeline: line + times. */
 .odc-mplayer-timeline { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--space-3); }
-.odc-mplayer-timeline.off { opacity: 0.5; }
+/* Client: the DS dims the whole timeline; here only the line, so the elapsed and remaining times keep their
+   4.5:1 text contrast while the length is unknown (WCAG 1.4.3; PR review). */
+.odc-mplayer-timeline.off .odc-mplayer-line { opacity: 0.5; }
 .odc-mplayer-line { position: relative; flex: 1 1 auto; min-width: 5rem; height: 24px; display: flex; align-items: center; }
 .odc-mplayer-segs { display: flex; gap: 3px; width: 100%; height: 6px; }
 .odc-mplayer-seg { position: relative; min-width: 0; height: 100%; border-radius: 3px; background: var(--control-border); overflow: hidden; transition: background-color var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard); }
@@ -4973,7 +4975,7 @@ tr:focus-within > .odc-rowactions.reveal,
 .odc-mplayer-line.thin .odc-mplayer-segs { height: 3px; gap: 2px; }
 .odc-mplayer-line.thin .odc-mplayer-seg { border-radius: 2px; }
 .odc-mplayer-seek { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.odc-mplayer-seek[aria-disabled="true"] { cursor: default; }
+.odc-mplayer-seek[aria-disabled="true"] { cursor: default; pointer-events: none; }
 .odc-mplayer-line:has(.odc-mplayer-seek:focus-visible) { outline: var(--focus-ring-width) solid var(--focus-ring, var(--mud-palette-primary)); outline-offset: 2px; border-radius: var(--radius-sm); }
 .odc-mplayer-tip {
   position: absolute; bottom: calc(100% + 4px); transform: translateX(-50%); pointer-events: none; z-index: 2;

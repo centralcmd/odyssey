@@ -6,11 +6,15 @@
 // modified keys left to the browser). Importing that module starts nothing: its <audio> is created only by start().
 export { bindSeek, unbindSeek } from './podcast-player.js';
 
-const observers = new WeakMap();
+// Observers by the player's key, not by element: when a layout change replaces the line, the old element is already
+// out of the DOM and an ElementReference to it arrives here as null, so only the key can find its observer.
+const observers = new Map();
 
-// Reports the element's width (whole pixels) to owner.OnLineWidth now and on every change.
-export function observeWidth(el, owner) {
-    if (!el || !owner || observers.has(el)) {
+// Reports the element's width (whole pixels) to owner.OnLineWidth now and on every change. A second call for the
+// same key replaces the first.
+export function observeWidth(key, el, owner) {
+    unobserveWidth(key);
+    if (!el || !owner) {
         return;
     }
     let last = -1;
@@ -23,20 +27,17 @@ export function observeWidth(el, owner) {
     };
     report();
     if (typeof ResizeObserver === 'undefined') {
-        observers.set(el, null);
         return;
     }
     const ro = new ResizeObserver(report);
     ro.observe(el);
-    observers.set(el, ro);
+    observers.set(key, ro);
 }
 
-export function unobserveWidth(el) {
-    const ro = el && observers.get(el);
+export function unobserveWidth(key) {
+    const ro = observers.get(key);
     if (ro) {
         ro.disconnect();
-    }
-    if (el) {
-        observers.delete(el);
+        observers.delete(key);
     }
 }
