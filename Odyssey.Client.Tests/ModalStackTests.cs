@@ -74,9 +74,10 @@ public class ModalStackTests
         Assert.Equal(2, containers.Count);
         await PressEscape(cut, containers[^1].Instance);
 
-        cut.WaitForAssertion(() => Assert.False(cut.Instance.InnerOpen));
+        // OdsModal raises OpenChanged and then awaits before OnClose, so wait on the last effect.
+        cut.WaitForAssertion(() => Assert.Equal(1, cut.Instance.InnerClosed));
+        Assert.False(cut.Instance.InnerOpen);
         Assert.True(cut.Instance.OuterOpen);
-        Assert.Equal(1, cut.Instance.InnerClosed);
         Assert.Equal(0, cut.Instance.OuterClosed);
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".mud-dialog-container")));
         Assert.Single(cut.FindAll(".outer-probe"));

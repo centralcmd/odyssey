@@ -233,8 +233,8 @@ public class QuickCreateServiceTests
     [Fact]
     public async Task Resolve_created_rekeys_each_settled_option_to_its_real_id_and_drops_a_failed_one()
     {
-        var calls = 0;
-        var (creator, gate) = GatedTagCreator(() => ++calls == 1 ? Ok() : Fail(HttpStatusCode.BadRequest, "no"));
+        // Answer by name, not call order: both creates resume from one gate on the thread pool, in either order.
+        var (creator, gate) = GatedTagCreator(w => w.Name == "Made" ? Ok() : Fail(HttpStatusCode.BadRequest, "no"));
         var made = creator.Begin("Made")!;
         var failed = creator.Begin("Failed")!;
         gate.SetResult();
@@ -273,15 +273,15 @@ public class QuickCreateServiceTests
     /// A creator whose POST is still in flight when Begin returns — it answers only once the gate opens, as an
     /// HTTP call does. Deterministic, unlike a yield, which can finish on the thread pool before Begin returns.
     /// </summary>
-    private static (TagQuickCreate<ExistingTransactionTag> Creator, TaskCompletionSource Gate) GatedTagCreator(Func<ApiResult> respond)
+    private static (TagQuickCreate<ExistingTransactionTag> Creator, TaskCompletionSource Gate) GatedTagCreator(Func<TagWrite, ApiResult> respond)
     {
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var api = new Mock<ITagsApiClient<ExistingTransactionTag>>();
         api.Setup(a => a.CreateAsync(It.IsAny<TagWrite>(), It.IsAny<CancellationToken>()))
-            .Returns(async (TagWrite _, CancellationToken _) =>
+            .Returns(async (TagWrite write, CancellationToken _) =>
             {
                 await gate.Task;
-                return respond();
+                return respond(write);
             });
         return (new TagQuickCreate<ExistingTransactionTag>(api.Object, Mock.Of<IReferenceDataCache>(), Mock.Of<INewsCatalogueCache>(), Snackbar()), gate);
     }
@@ -388,7 +388,7 @@ public class QuickCreateServiceTests
     public async Task A_conflicting_tag_resolves_to_null_and_reports_its_temporary_id()
     {
         string? failed = null;
-        var (creator, gate) = GatedTagCreator(() => Fail(HttpStatusCode.Conflict, "taken"));
+        var (creator, gate) = GatedTagCreator(_ => Fail(HttpStatusCode.Conflict, "taken"));
         creator.OnCreateFailed = id => failed = id;
 
         var option = creator.Begin("Groceries")!;

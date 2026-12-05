@@ -589,7 +589,8 @@ public class PodcastsPageTests
         page.Details[episode.Id] = Detail(episode, d => d.LastPlayedAtUtc = Now.UtcDateTime);
         Action(cut, PodcastAudioAction.Save, episode).Click();
 
-        page.Context.Transfer.Verify(t => t.DownloadAsync(url), Times.Once);
+        // A menu item awaits its menu's close before it raises OnClick, so the download lands after Click returns.
+        cut.WaitForAssertion(() => page.Context.Transfer.Verify(t => t.DownloadAsync(url), Times.Once));
         page.Context.Podcasts.Verify(p => p.RequestAudioAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         cut.WaitForAssertion(() => Assert.Contains("Saved to a device", cut.Find($"#pod-{episode.Id}").TextContent, StringComparison.Ordinal));
     }

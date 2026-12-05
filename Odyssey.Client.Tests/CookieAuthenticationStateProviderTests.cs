@@ -364,6 +364,9 @@ public class CookieAuthenticationStateProviderTests
         api.HoldNextInfo = hold;
 
         var probe = provider.TryRefreshAsync();
+        // Both calls below reach /manage/info, so the refresh starts only once the probe holds the gate; were the
+        // refresh's call to take it, the refresh would wait on a hold released only after it returns (issue #634).
+        await api.InfoHeld.Task.WaitAsync(TimeSpan.FromSeconds(30));
         api.ClaimsBody = """[{"type":"permission","value":"weather.points.read"}]""";
         await provider.RefreshAsync();
         var refreshed = await provider.GetAuthenticationStateAsync();
@@ -462,6 +465,8 @@ public class CookieAuthenticationStateProviderTests
         /// <summary>When set, the next <c>/manage/info</c> call waits on it (once) before answering.</summary>
         public TaskCompletionSource? HoldNextInfo { get => holdNextInfo; set => holdNextInfo = value; }
         private TaskCompletionSource? holdNextInfo;
+        /// <summary>Completes when a call has taken <see cref="HoldNextInfo"/> and is waiting on it.</summary>
+        public TaskCompletionSource InfoHeld { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public string ClaimsBody { get; set; } = ClaimsJson;
         public int InfoCalls;
         public int ClaimsCalls;
@@ -475,6 +480,7 @@ public class CookieAuthenticationStateProviderTests
                     Interlocked.Increment(ref InfoCalls);
                     if (Interlocked.Exchange(ref holdNextInfo, null) is { } hold)
                     {
+                        InfoHeld.TrySetResult();
                         await hold.Task;
                     }
 
