@@ -1098,12 +1098,5 @@
   "project/components/MediaPlayer/MediaPlayer.d.ts": "3a93830d4da84b8621012bbe561416b286889d112b44f108d364e2ee9fe6d12f",
   "project/components/MediaPlayer/README.md": "f5fe354afd5df37c464923518f737b927fce6eea441b651fdd31032b467f6e9f",
   "project/components/MediaPlayer/preview.html": "523152c722c0a36ecd3169abf6fd516ea6cf38e3f816fb42532bfd1936bee8b0"
- },
- "pending": [
-  "project/components/MediaPlayer.jsx",
-  "project/components/MediaPlayer/MediaPlayer.d.ts",
-  "project/components/MediaPlayer/README.md",
-  "project/components/MediaPlayer/preview.html"
- ],
- "pendingReason": "Sync of 1796485729-c413 for the feed image (issue #648): the NewsFeeds, News and Podcasts screens, the feed-image dialog binding and the contact-image doc are implemented. The MediaPlayer atom, published to the artifact in the same window and unrelated to #648, is left for its own sync; its additions to README.md, _ds_manifest.json, components/bundle.css, bundle.js and index.d.ts are recorded here but belong to that sync too. Recorded from the artifact's own sha256 list, not a full download."
+ }
 }
