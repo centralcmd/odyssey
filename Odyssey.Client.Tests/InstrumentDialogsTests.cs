@@ -569,12 +569,14 @@ public sealed class InstrumentDialogsTests
         var cut = RenderPanel(ctx, Bindings(), Tiingo);
         cut.WaitForAssertion(() => Assert.Contains(cut.FindAll("button"), b => b.TextContent.Contains("Add source", StringComparison.Ordinal)));
 
-        cut.FindAll("button").First(b => b.TextContent.Contains("Add source", StringComparison.Ordinal)).Click();
+        // The panel's loads re-render it on their own, so an element found here and used later can carry a dead
+        // handler id. Find and use each one on the renderer's dispatcher, where no render can land between the two.
+        await cut.InvokeAsync(() => cut.FindAll("button").First(b => b.TextContent.Contains("Add source", StringComparison.Ordinal)).Click());
 
         cut.WaitForAssertion(() => Assert.Contains("The symbol as Tiingo writes it, e.g. BRK-B", cut.Markup));
-        cut.Find("input[id$='-add-symbol']").Input("BRK-B");
-        cut.Find("span[id$='-add-on'] input[type=checkbox]").Change(true);
-        cut.FindAll(".ins-src-add-actions button").Last().Click();
+        await cut.InvokeAsync(() => cut.Find("input[id$='-add-symbol']").Input("BRK-B"));
+        await cut.InvokeAsync(() => cut.Find("span[id$='-add-on'] input[type=checkbox]").Change(true));
+        await cut.InvokeAsync(() => cut.FindAll(".ins-src-add-actions button").Last().Click());
 
         cut.WaitForAssertion(() => Assert.Contains("Turn on Tiingo?", cut.Markup));
         var paragraphs = cut.FindAll("p.ins-dialog-body").Select(p => p.TextContent.Trim()).ToList();
