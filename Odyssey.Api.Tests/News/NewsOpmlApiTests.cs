@@ -299,6 +299,8 @@ public class NewsOpmlApiTests(NewsOpmlApiTests.Host host) : SharedApiHostTests<N
     [InlineData("feeds.OPML", "application/xml")]
     [InlineData("feeds.opml", "application/octet-stream")]
     [InlineData("feeds.opml", "text/x-opml; charset=utf-8")]
+    [InlineData("feeds.opml", "text/x-opml+xml")]
+    [InlineData("FEEDS.OPML", "text/x-opml+xml")]
     [InlineData("feeds.opml", null)]
     public async Task The_accepted_extensions_and_declared_types_import(string fileName, string? contentType)
     {
