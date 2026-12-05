@@ -9,10 +9,11 @@ namespace Odyssey.Api.ApiDocs;
 /// <c>Odyssey.Api.Tests</c> enforces both halves.
 /// </summary>
 /// <remarks>
-/// What each line closes, as found by inspecting the 3.1.1 bundle:
+/// What each line closes, as found by inspecting the 3.1.1 bundle (re-inspected for 3.4.3):
 /// <list type="bullet">
 /// <item>The bundle is served from the package itself; neither <c>CdnUrl</c> nor <c>BundleUrl</c> is set.</item>
-/// <item>Default fonts load from fonts.scalar.com — off.</item>
+/// <item>Default fonts loaded from fonts.scalar.com — off. Since 3.4 the bundle uses the system font stack and names
+/// no font host; the call stays as defence in depth.</item>
 /// <item>Agent Scalar (AI chat) is on without a key on localhost-like hosts and posts the whole document to
 /// api.scalar.com — off.</item>
 /// <item>MCP integration and telemetry — off.</item>
