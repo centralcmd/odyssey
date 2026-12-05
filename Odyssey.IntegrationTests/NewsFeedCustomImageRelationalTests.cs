@@ -1,12 +1,20 @@
+using MetadataExtractor;
+using MetadataExtractor.Formats.Exif;
+using MetadataExtractor.Formats.Icc;
+using MetadataExtractor.Formats.Iptc;
+using MetadataExtractor.Formats.Xmp;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Odyssey.Context;
 using Odyssey.Core.Finance;
 using Odyssey.Core.FileStorage;
+using Odyssey.Core.Imaging;
 using Odyssey.Core.Internet.News.CustomImages;
 using Odyssey.Core.Internet.News.CustomImages.Files;
+using Odyssey.Core.Internet.News.Podcasts.Files;
 using Odyssey.Core.Internet.News.Reading;
 using Odyssey.Dtos.Internet;
 using Odyssey.Testing.FileStorage;
@@ -32,7 +40,7 @@ public sealed class NewsFeedCustomImageRelationalTests(MariaDbFixture fixture) :
     private const string FeedUrl = "https://feeds.example.org/rss";
     private const string UploaderId = "feed-image-uploader";
 
-    private readonly DirectoryInfo volume = Directory.CreateTempSubdirectory("odyssey-it-feed-image-");
+    private readonly DirectoryInfo volume = System.IO.Directory.CreateTempSubdirectory("odyssey-it-feed-image-");
     private NewsJobHarness? news;
     private string connection = string.Empty;
 
@@ -236,7 +244,160 @@ public sealed class NewsFeedCustomImageRelationalTests(MariaDbFixture fixture) :
         Assert.Equal(StoredObjectState.PendingDelete, await StateAsync(harness, row!.StoredObjectId));
     }
 
+    // ── AC 4: the stored bytes, under a parser that shares no code with the stripper ─────────────────
+
+    public static TheoryData<string, byte[], string> Adversarial() => new()
+    {
+        { "EXIF and a COM comment", ContactImageFixtures.JpegWithExifAndComment(), "image/jpeg" },
+        { "an APP2/MPF second image", ContactImageFixtures.JpegWithMpfSecondImage(), "image/jpeg" },
+        { "a JFIF APP0 thumbnail and JFXX", ContactImageFixtures.JpegWithJfifThumbnail(), "image/jpeg" },
+        { "a ZIP trailer after EOI", ContactImageFixtures.JpegWithZipTrailer(), "image/jpeg" },
+        { "tEXt, eXIf and iCCP", ContactImageFixtures.PngWithTextAndProfile(), "image/png" },
+        { "EXIF, XMP and ICCP chunks", ContactImageFixtures.WebpWithMetadataChunks(), "image/webp" },
+    };
+
+    [SkippableTheory]
+    [MemberData(nameof(Adversarial))]
+    public async Task The_stored_image_carries_no_exif_xmp_icc_appn_or_trailer_under_a_third_party_parser(
+        string label, byte[] source, string contentType)
+    {
+        Skip.IfNot(fixture.Available, fixture.SkipReason);
+        var harness = await HarnessAsync();
+        var feedId = await harness.AddFeedAsync(FeedUrl);
+        var expected = ImageContainerWalk.Walk(source, contentType);
+
+        Assert.Equal(NewsFeedCustomImageUploadOutcome.Created, await UploadAsync(harness, feedId, source, contentType));
+        var stored = await StoredBytesAsync(harness, feedId);
+
+        // The oracle: MetadataExtractor shares no code with the stripper, so it can see what a second walk cannot.
+        var directories = ImageMetadataReader.ReadMetadata(new MemoryStream(stored)).ToList();
+        Assert.DoesNotContain(directories, d => d is ExifIfd0Directory or ExifSubIfdDirectory or GpsDirectory);
+        Assert.DoesNotContain(directories, d => d is IptcDirectory);
+        Assert.DoesNotContain(directories, d => d is XmpDirectory);
+        Assert.DoesNotContain(directories, d => d is IccDirectory);
+
+        // No APPn segment at all (APP0 included) in a JPEG, and nothing past the container terminator in any format.
+        if (contentType == "image/jpeg")
+        {
+            Assert.Empty(JpegAppSegments(stored));
+        }
+
+        var reWalked = ImageContainerWalk.Walk(stored, contentType);
+        Assert.Equal(ImageWalkOutcome.Ok, reWalked.Outcome);
+        Assert.Equal(expected.Width, reWalked.Width);
+        Assert.Equal(expected.Height, reWalked.Height);
+        Assert.Equal(stored.Length, reWalked.ConsumedLength);
+        Assert.True(stored.Length <= source.Length, $"{label}: the stored image grew.");
+    }
+
+    // ── AC 22: the release rule through the purge ───────────────────────────────────────────────────
+
+    [SkippableTheory]
+    [InlineData("artwork")]
+    [InlineData("files-store")]
+    public async Task A_purge_of_a_feed_whose_row_is_mis_pointed_detaches_logs_and_never_releases_the_foreign_object(string foreignKind)
+    {
+        Skip.IfNot(fixture.Available, fixture.SkipReason);
+        var harness = await HarnessAsync();
+        var feedId = await harness.AddFeedAsync(FeedUrl);
+        var otherFeedId = await harness.AddFeedAsync("https://other.example.org/rss");
+        await UploadAsync(harness, feedId, ContactImageFixtures.BaselinePng(), "image/png");
+        var row = await RowAsync(harness, feedId);
+        var foreign = foreignKind == "artwork"
+            ? await PutArtworkObjectAsync(harness, otherFeedId)
+            : await InsertFilesStoreObjectAsync(harness, row!.StoredObjectId);
+        var foreignFeature = await harness.WithContextAsync(c => c.StoredObjects.AsNoTracking()
+            .Where(o => o.Id == foreign).Select(o => o.FeatureKey).SingleAsync());
+        await harness.WithContextAsync(c => c.Database.ExecuteSqlRawAsync(
+            "UPDATE `NewsFeedCustomImages` SET `StoredObjectId` = {0} WHERE `NewsFeedId` = {1}", foreign, feedId));
+        await harness.WithContextAsync(c => c.Database.ExecuteSqlRawAsync(
+            "UPDATE `NewsFeeds` SET `DeletionRequestedAtUtc` = UTC_TIMESTAMP() WHERE `NewsFeedId` = {0}", feedId));
+
+        await harness.Job.RunOnceAsync(CancellationToken.None);
+
+        // Detached: the feed and its row are gone. Never released: the foreign object is exactly as it was.
+        Assert.False(await harness.WithContextAsync(c => c.NewsFeeds.AnyAsync(f => f.NewsFeedId == feedId)));
+        Assert.Null(await RowAsync(harness, feedId));
+        Assert.Equal(StoredObjectState.Committed, await StateAsync(harness, foreign));
+        var warning = Assert.Single(harness.Host.Logs.At(LogLevel.Warning), m => m.Contains(foreign.ToString(), StringComparison.Ordinal));
+        Assert.Contains(feedId.ToString(), warning, StringComparison.Ordinal);
+        Assert.Contains(foreignFeature, warning, StringComparison.Ordinal);
+        Assert.Contains("purge", warning, StringComparison.Ordinal);
+    }
+
     // ── Helpers ─────────────────────────────────────────────────────────────────────────────────────
+
+    private static async Task<byte[]> StoredBytesAsync(NewsJobHarness harness, Guid feedId)
+    {
+        var row = await RowAsync(harness, feedId);
+        await using var scope = harness.Scope();
+        var store = scope.ServiceProvider.GetRequiredService<IObjectStore>();
+        var content = await store.OpenReadAsync(NewsFeedCustomImageStorage.FeatureKey, row!.StoredObjectId, CancellationToken.None);
+        await using var stream = content.Content;
+        using var copy = new MemoryStream();
+        await stream.CopyToAsync(copy);
+        return copy.ToArray();
+    }
+
+    /// <summary>The APPn markers (0xFFE0–0xFFEF) before the scan, walked segment by segment from SOI.</summary>
+    private static List<byte> JpegAppSegments(byte[] jpeg)
+    {
+        var found = new List<byte>();
+        var at = 2;
+        while (at + 4 <= jpeg.Length && jpeg[at] == 0xFF)
+        {
+            var marker = jpeg[at + 1];
+            if (marker == 0xDA)
+            {
+                break;
+            }
+
+            if (marker is >= 0xE0 and <= 0xEF)
+            {
+                found.Add(marker);
+            }
+
+            at += 2 + ((jpeg[at + 2] << 8) | jpeg[at + 3]);
+        }
+
+        return found;
+    }
+
+    /// <summary>A committed PodcastArtwork object of ANOTHER feed: the purge's own artwork release never reaches it.</summary>
+    private static async Task<Guid> PutArtworkObjectAsync(NewsJobHarness harness, Guid otherFeedId)
+    {
+        await using var scope = harness.Scope();
+        var context = scope.ServiceProvider.GetRequiredService<OdysseyContext>();
+        var store = scope.ServiceProvider.GetRequiredService<IObjectStore>();
+        var bytes = ContactImageFixtures.BaselinePng();
+        var stored = await store.PutAsync(
+            PodcastArtworkStorage.FeatureKey, new PodcastArtworkLayout(otherFeedId), null, "o", "image/png", new MemoryStream(bytes),
+            bytes.Length + 1, CancellationToken.None);
+        await context.SaveChangesAsync();
+        return stored.Id;
+    }
+
+    /// <summary>A committed row of the Files store's feature, on the same volume: only its row matters to the rule.</summary>
+    private static Task<Guid> InsertFilesStoreObjectAsync(NewsJobHarness harness, Guid sameVolumeAs) =>
+        harness.WithContextAsync(async c =>
+        {
+            var template = await c.StoredObjects.AsNoTracking().SingleAsync(o => o.Id == sameVolumeAs);
+            var id = Guid.NewGuid();
+            c.StoredObjects.Add(new StoredObject
+            {
+                Id = id,
+                VolumeId = template.VolumeId,
+                FeatureKey = "FinanceFiles",
+                RelativePath = $"finance/{id:N}.pdf",
+                SizeBytes = 1,
+                Sha256Hash = new string('0', 64),
+                State = StoredObjectState.Committed,
+                CreatedAtUtc = template.CreatedAtUtc,
+            });
+            await c.SaveChangesAsync();
+            return id;
+        });
+
 
     private async Task<NewsJobHarness> HarnessAsync()
     {
@@ -306,7 +467,7 @@ public sealed class NewsFeedCustomImageRelationalTests(MariaDbFixture fixture) :
     private List<string> FilesOnDisk()
     {
         var root = Path.Combine(volume.FullName, NewsFeedCustomImageStorage.RootFolder);
-        return Directory.Exists(root) ? [.. Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)] : [];
+        return System.IO.Directory.Exists(root) ? [.. System.IO.Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)] : [];
     }
 
     private sealed class BeforeSave(Func<Task> interleave) : SaveChangesInterceptor

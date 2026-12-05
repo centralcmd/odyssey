@@ -9,6 +9,7 @@ using Odyssey.Context.Authorization;
 using Odyssey.Core.FileStorage;
 using Odyssey.Core.Internet.News.CustomImages.Files;
 using Odyssey.Core.Internet.News.Podcasts.Files;
+using Odyssey.Dtos.Application;
 using Odyssey.Dtos.Authorization;
 using Odyssey.Dtos.Internet;
 using Odyssey.Testing.Fixtures;
@@ -108,14 +109,36 @@ public class NewsFeedCustomImageApiTests(NewsFeedCustomImageApiTests.Host host) 
         Assert.Equal(NewsErrorCodes.CustomImageInvalid, (await response.ProblemAsync()).Code());
     }
 
-    [Fact]
-    public async Task An_animated_or_over_dimension_image_is_400()
+    public static TheoryData<string, string> RejectedImages => new()
+    {
+        { "animated-webp", "image/webp" },
+        { "apng", "image/png" },
+        { "over-dimension", "image/png" },
+        { "truncated-png", "image/png" },
+        { "truncated-jpeg", "image/jpeg" },
+    };
+
+    [Theory]
+    [MemberData(nameof(RejectedImages))]
+    public async Task An_animated_over_dimension_or_truncated_image_is_400_and_stores_nothing(string kind, string contentType)
     {
         var feedId = await Factory.SeedFeedAsync();
         using var client = Factory.ForCaller(Manager).CreateClient();
+        var bytes = kind switch
+        {
+            "animated-webp" => ContactImageFixtures.AnimatedWebp(),
+            "apng" => ContactImageFixtures.AnimatedPng(),
+            "over-dimension" => ContactImageFixtures.OverDimensionPng(),
+            "truncated-png" => Truncated(ContactImageFixtures.BaselinePng()),
+            _ => Truncated(ContactImageFixtures.BaselineJpeg()),
+        };
 
-        Assert.Equal(HttpStatusCode.BadRequest, (await UploadAsync(client, feedId, ContactImageFixtures.AnimatedWebp(), "image/webp")).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await UploadAsync(client, feedId, ContactImageFixtures.OverDimensionPng(), "image/png")).StatusCode);
+        var response = await UploadAsync(client, feedId, bytes, contentType);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(NewsErrorCodes.CustomImageInvalid, (await response.ProblemAsync()).Code());
+        Assert.Null(await ImageRowAsync(feedId));
+        Assert.Equal(0, await ObjectCountAsync());
     }
 
     [Fact]
@@ -158,6 +181,34 @@ public class NewsFeedCustomImageApiTests(NewsFeedCustomImageApiTests.Host host) 
     }
 
     [Fact]
+    public async Task A_global_cap_lowered_below_the_surface_cap_takes_effect_and_is_named()
+    {
+        var feedId = await Factory.SeedFeedAsync();
+        var factory = Factory.ForCaller(Manager);
+        using var client = factory.CreateClient();
+
+        // min(global, surface): an administrator's lower instance-wide cap binds this surface too.
+        await factory.SetSystemSettingAsync(SystemSettingsKeys.FileStorageMaxUploadMegabytes, "1");
+        var body = new byte[(1024 * 1024) + (512 * 1024)];
+
+        var response = await UploadAsync(client, feedId, body, "image/png");
+
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, response.StatusCode);
+        var problem = await response.ProblemAsync();
+        Assert.Equal(NewsErrorCodes.CustomImageTooLarge, problem.Code());
+        var detail = problem.GetProperty("detail").GetString();
+        Assert.Contains("1 MB", detail, StringComparison.Ordinal);
+        Assert.DoesNotContain($"{NewsFeedCustomImageLimits.MaxImageMegabytes} MB", detail, StringComparison.Ordinal);
+        Assert.Null(await ImageRowAsync(feedId));
+
+        // A cap raised above the surface's is still tightened to it.
+        await factory.SetSystemSettingAsync(SystemSettingsKeys.FileStorageMaxUploadMegabytes, "64");
+        var raised = await UploadAsync(client, feedId, new byte[NewsFeedCustomImageLimits.MaxImageBytes + 1], "image/png");
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, raised.StatusCode);
+        Assert.Equal(NewsErrorCodes.CustomImageTooLarge, (await raised.ProblemAsync()).Code());
+    }
+
+    [Fact]
     public async Task Uploading_to_a_missing_or_deleting_feed_is_404()
     {
         var deleting = await Factory.SeedFeedAsync(pendingDeletion: true);
@@ -177,6 +228,27 @@ public class NewsFeedCustomImageApiTests(NewsFeedCustomImageApiTests.Host host) 
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.NotNull((await response.ReadAsync<ExistingNewsFeed>()).CustomImageVersion);
+
+        // Remove is accepted on an archived feed too (§5.4a): archiving is a display state, not an access control.
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync(ImageUrl(feedId))).StatusCode);
+        Assert.Null(await ImageRowAsync(feedId));
+    }
+
+    [Fact]
+    public async Task The_upload_limits_endpoint_gains_no_feed_image_field()
+    {
+        using var client = Factory.ForCaller(Manager).CreateClient();
+
+        var response = await client.GetAsync("/api/upload-limits");
+
+        // §5.4: like the contact surface, the client tightens the global cap with NewsFeedCustomImageLimits itself.
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var members = json.RootElement.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal).ToList();
+        var expected = typeof(UploadLimitsDto).GetProperties().Select(p => System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(p.Name))
+            .Order(StringComparer.Ordinal).ToList();
+        Assert.Equal(expected, members);
+        Assert.DoesNotContain(members, m => m.Contains("feed", StringComparison.OrdinalIgnoreCase) || m.Contains("image", StringComparison.OrdinalIgnoreCase));
     }
 
     // ── The read path (§5.1) ────────────────────────────────────────────────────────────────────────
@@ -391,6 +463,33 @@ public class NewsFeedCustomImageApiTests(NewsFeedCustomImageApiTests.Host host) 
     // ── Precedence (§4) ─────────────────────────────────────────────────────────────────────────────
 
     [Fact]
+    public async Task A_podcast_with_stored_show_artwork_carries_both_and_keeps_its_artwork_after_remove()
+    {
+        var feedId = await SeedPodcastFeedAsync();
+        var showArtwork = await SeedServedArtworkAsync(feedId);
+        await SetShowArtworkAsync(feedId, showArtwork);
+        using var client = Factory.ForCaller(Manager).CreateClient();
+
+        var uploaded = await (await UploadAsync(client, feedId, ContactImageFixtures.BaselinePng(), "image/png")).ReadAsync<ExistingNewsFeed>();
+        var read = await (await client.GetAsync($"/api/news-feeds/{feedId}")).ReadAsync<ExistingNewsFeed>();
+
+        Assert.NotNull(uploaded.CustomImageVersion);
+        Assert.Equal(showArtwork, uploaded.Podcast?.ArtworkId);
+        Assert.Equal(uploaded.CustomImageVersion, read.CustomImageVersion);
+        Assert.Equal(showArtwork, read.Podcast?.ArtworkId);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync(ImageUrl(feedId))).StatusCode);
+        var after = await (await client.GetAsync($"/api/news-feeds/{feedId}")).ReadAsync<ExistingNewsFeed>();
+
+        // The upload hid the fetched artwork; removing it never touched it.
+        Assert.Null(after.CustomImageVersion);
+        Assert.Equal(showArtwork, after.Podcast?.ArtworkId);
+        var artwork = await client.GetAsync($"/api/podcast-artwork/{showArtwork}/content?size=Small");
+        Assert.Equal(HttpStatusCode.OK, artwork.StatusCode);
+        Assert.Equal(ArtworkBytes, await artwork.Content.ReadAsByteArrayAsync());
+    }
+
+    [Fact]
     public async Task Articles_carry_the_feed_image_version_in_the_list_and_the_detail()
     {
         var feedId = await Factory.SeedFeedAsync();
@@ -409,38 +508,62 @@ public class NewsFeedCustomImageApiTests(NewsFeedCustomImageApiTests.Host host) 
     }
 
     [Fact]
-    public async Task An_episode_names_its_image_source_own_artwork_before_the_feed_image()
+    public async Task An_episode_names_its_image_source_own_artwork_then_the_feed_image_then_the_show_artwork()
     {
-        var feedId = await Factory.SeedFeedAsync("https://show.example.org/podcast.xml");
-        await Factory.WithContextAsync(async c =>
-        {
-            (await c.NewsFeeds.SingleAsync(f => f.NewsFeedId == feedId)).Kind = NewsFeedKind.Podcast;
-            await c.SaveChangesAsync();
-        });
+        var feedId = await SeedPodcastFeedAsync();
         var plain = await PodcastFeedsApiTests.SeedEpisodeAsync(Factory, feedId, PodcastAudioState.None);
         var withArt = await PodcastFeedsApiTests.SeedEpisodeAsync(Factory, feedId, PodcastAudioState.None);
-        var artworkId = await SeedStoredArtworkAsync(feedId);
+        var ownArtwork = await SeedStoredArtworkAsync(feedId);
+        var showArtwork = await SeedStoredArtworkAsync(feedId);
+        await SetShowArtworkAsync(feedId, showArtwork);
         await Factory.WithContextAsync(async c =>
         {
-            (await c.PodcastEpisodes.SingleAsync(e => e.NewsArticleId == withArt)).ArtworkId = artworkId;
+            (await c.PodcastEpisodes.SingleAsync(e => e.NewsArticleId == withArt)).ArtworkId = ownArtwork;
             await c.SaveChangesAsync();
         });
         using var client = Factory.ForCaller(Manager).CreateClient();
 
-        var before = await client.GetFromJsonAsync<PodcastEpisodePage>($"/api/podcast-episodes?feedIds={feedId}", Json);
-        Assert.Equal(EpisodeArtworkSource.None, before!.Items.Single(i => i.Id == plain).ArtworkSource);
-        Assert.Equal(EpisodeArtworkSource.Episode, before.Items.Single(i => i.Id == withArt).ArtworkSource);
+        // No upload: own artwork, else the show's.
+        await AssertEpisodeAsync(client, feedId, plain, EpisodeArtworkSource.Show, showArtwork, null);
+        await AssertEpisodeAsync(client, feedId, withArt, EpisodeArtworkSource.Episode, ownArtwork, null);
+
+        // An upload sits between the two; artworkId is unchanged (own, else show).
+        var version = (await (await UploadAsync(client, feedId, ContactImageFixtures.BaselinePng(), "image/png")).ReadAsync<ExistingNewsFeed>()).CustomImageVersion;
+        Assert.NotNull(version);
+        await AssertEpisodeAsync(client, feedId, plain, EpisodeArtworkSource.FeedCustomImage, showArtwork, version);
+        await AssertEpisodeAsync(client, feedId, withArt, EpisodeArtworkSource.Episode, ownArtwork, version);
+
+        // Removing it falls back to the show's artwork.
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync(ImageUrl(feedId))).StatusCode);
+        await AssertEpisodeAsync(client, feedId, plain, EpisodeArtworkSource.Show, showArtwork, null);
+        await AssertEpisodeAsync(client, feedId, withArt, EpisodeArtworkSource.Episode, ownArtwork, null);
+    }
+
+    [Fact]
+    public async Task An_episode_with_no_artwork_and_no_upload_is_none_and_takes_the_upload_alone()
+    {
+        var feedId = await SeedPodcastFeedAsync();
+        var episode = await PodcastFeedsApiTests.SeedEpisodeAsync(Factory, feedId, PodcastAudioState.None);
+        using var client = Factory.ForCaller(Manager).CreateClient();
+
+        await AssertEpisodeAsync(client, feedId, episode, EpisodeArtworkSource.None, null, null);
 
         var version = (await (await UploadAsync(client, feedId, ContactImageFixtures.BaselinePng(), "image/png")).ReadAsync<ExistingNewsFeed>()).CustomImageVersion;
-        var after = await client.GetFromJsonAsync<PodcastEpisodePage>($"/api/podcast-episodes?feedIds={feedId}", Json);
+        await AssertEpisodeAsync(client, feedId, episode, EpisodeArtworkSource.FeedCustomImage, null, version);
+    }
 
-        var plainAfter = after!.Items.Single(i => i.Id == plain);
-        Assert.Equal(EpisodeArtworkSource.FeedCustomImage, plainAfter.ArtworkSource);
-        Assert.Equal(version, plainAfter.FeedCustomImageVersion);
-        Assert.Null(plainAfter.ArtworkId);
-        var ownAfter = after.Items.Single(i => i.Id == withArt);
-        Assert.Equal(EpisodeArtworkSource.Episode, ownAfter.ArtworkSource);
-        Assert.Equal(artworkId, ownAfter.ArtworkId);
+    /// <summary>The list and the detail path both carry the same slot (§5.5: <c>PodcastEpisodeService.Fill</c> serves both).</summary>
+    private static async Task AssertEpisodeAsync(
+        HttpClient client, Guid feedId, Guid episodeId, EpisodeArtworkSource source, Guid? artworkId, Guid? feedCustomImageVersion)
+    {
+        var page = await client.GetFromJsonAsync<PodcastEpisodePage>($"/api/podcast-episodes?feedIds={feedId}", Json);
+        var detail = await client.GetFromJsonAsync<PodcastEpisodeDetail>($"/api/podcast-episodes/{episodeId}", Json);
+        foreach (var episode in new PodcastEpisodeSummary[] { page!.Items.Single(i => i.Id == episodeId), detail! })
+        {
+            Assert.Equal(source, episode.ArtworkSource);
+            Assert.Equal(artworkId, episode.ArtworkId);
+            Assert.Equal(feedCustomImageVersion, episode.FeedCustomImageVersion);
+        }
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────────────────────────────
@@ -459,6 +582,72 @@ public class NewsFeedCustomImageApiTests(NewsFeedCustomImageApiTests.Host host) 
         response.Headers.TryGetValues(name, out var values) ? values.FirstOrDefault()
         : response.Content.Headers.TryGetValues(name, out var contentValues) ? contentValues.FirstOrDefault()
         : null;
+
+    private static readonly byte[] ArtworkBytes = [1, 2, 3, 4];
+
+    /// <summary>The first half of a valid image: the signature passes, the container does not.</summary>
+    private static byte[] Truncated(byte[] image) => image[..(image.Length / 2)];
+
+    private async Task<Guid> SeedPodcastFeedAsync()
+    {
+        var feedId = await Factory.SeedFeedAsync($"https://{Guid.NewGuid():N}.example.org/podcast.xml");
+        await Factory.WithContextAsync(async c =>
+        {
+            (await c.NewsFeeds.SingleAsync(f => f.NewsFeedId == feedId)).Kind = NewsFeedKind.Podcast;
+            await c.SaveChangesAsync();
+        });
+        return feedId;
+    }
+
+    private Task SetShowArtworkAsync(Guid feedId, Guid artworkId) =>
+        Factory.WithContextAsync(async c =>
+        {
+            var details = await c.PodcastFeedDetails.SingleOrDefaultAsync(d => d.NewsFeedId == feedId);
+            if (details is null)
+            {
+                c.PodcastFeedDetails.Add(new PodcastFeedDetails { NewsFeedId = feedId, ArtworkId = artworkId });
+            }
+            else
+            {
+                details.ArtworkId = artworkId;
+            }
+
+            await c.SaveChangesAsync();
+        });
+
+    /// <summary>Stored show artwork with a Small rendition in the store, so <c>/api/podcast-artwork/{id}/content</c> serves it.</summary>
+    private Task<Guid> SeedServedArtworkAsync(Guid feedId) =>
+        Task.Run(async () =>
+        {
+            using var scope = Factory.Services.CreateScope();
+            var context = scope.ServiceProvider.GetRequiredService<OdysseyContext>();
+            var store = scope.ServiceProvider.GetRequiredService<IObjectStore>();
+            var id = Guid.NewGuid();
+            context.PodcastArtwork.Add(new PodcastArtwork
+            {
+                PodcastArtworkId = id,
+                NewsFeedId = feedId,
+                SourceUrl = "https://a/show.png",
+                SourceUrlKeyHash = new byte[32],
+                State = PodcastArtworkState.Stored,
+                CreatedAtUtc = Base,
+            });
+            var file = await store.PutAsync(
+                PodcastArtworkStorage.FeatureKey, new PodcastArtworkLayout(feedId), null, "s", "image/webp", new MemoryStream(ArtworkBytes),
+                ArtworkBytes.Length + 1, CancellationToken.None);
+            context.PodcastArtworkFiles.Add(new PodcastArtworkFile
+            {
+                PodcastArtworkFileId = Guid.NewGuid(),
+                PodcastArtworkId = id,
+                Kind = PodcastArtworkFileKind.Small,
+                StoredObjectId = file.Id,
+                ContentType = "image/webp",
+                SizeBytes = ArtworkBytes.Length,
+                Sha256 = System.Security.Cryptography.SHA256.HashData(ArtworkBytes),
+            });
+            await context.SaveChangesAsync();
+            return id;
+        });
 
     private static ByteArrayContent Part(byte[] bytes, string contentType)
     {

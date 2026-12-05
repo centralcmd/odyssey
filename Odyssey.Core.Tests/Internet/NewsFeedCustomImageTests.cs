@@ -57,7 +57,10 @@ public class NewsFeedCustomImageTests
     [Theory]
     [InlineData("gif")]
     [InlineData("animated-webp")]
+    [InlineData("apng")]
     [InlineData("over-dimension")]
+    [InlineData("truncated-png")]
+    [InlineData("truncated-jpeg")]
     [InlineData("mismatch")]
     [InlineData("svg")]
     public void A_rejected_image_is_a_400_with_the_feed_image_code(string kind)
@@ -66,7 +69,10 @@ public class NewsFeedCustomImageTests
         {
             "gif" => (ContactImageFixtures.Gif(), "image/gif"),
             "animated-webp" => (ContactImageFixtures.AnimatedWebp(), "image/webp"),
+            "apng" => (ContactImageFixtures.AnimatedPng(), "image/png"),
             "over-dimension" => (ContactImageFixtures.OverDimensionPng(), "image/png"),
+            "truncated-png" => (ContactImageFixtures.BaselinePng()[..(ContactImageFixtures.BaselinePng().Length / 2)], "image/png"),
+            "truncated-jpeg" => (ContactImageFixtures.BaselineJpeg()[..(ContactImageFixtures.BaselineJpeg().Length / 2)], "image/jpeg"),
             "mismatch" => (ContactImageFixtures.BaselinePng(), "image/jpeg"),
             _ => ("<svg/>"u8.ToArray(), "image/svg+xml"),
         };

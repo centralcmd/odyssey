@@ -33,6 +33,7 @@ public sealed class NewsFeedCustomImageQueryCountTests(MariaDbFixture fixture) :
     private const string ArticleFeedA = "https://a.example.org/rss";
     private const string ArticleFeedB = "https://b.example.org/rss";
     private const string PodcastFeed = "https://show.example.org/podcast.xml";
+    private const string PodcastFeedB = "https://other.example.org/podcast.xml";
     private const string Cover = "https://show.example.org/cover.jpg";
     private const string UploaderId = "feed-image-count-uploader";
 
@@ -51,10 +52,12 @@ public sealed class NewsFeedCustomImageQueryCountTests(MariaDbFixture fixture) :
         volume.Delete(recursive: true);
     }
 
-    [SkippableTheory]
-    [InlineData(1)]
-    [InlineData(50)]
-    public async Task Each_list_reads_the_custom_images_in_one_query_whatever_the_page_size(int limit)
+    /// <summary>
+    /// One seed, two page sizes. The larger page returns strictly MORE rows and spans several feeds, so a read per row or per
+    /// feed would show as a higher count there; the count is one at both sizes.
+    /// </summary>
+    [SkippableFact]
+    public async Task Each_list_reads_the_custom_images_in_one_query_whatever_the_page_size()
     {
         Skip.IfNot(fixture.Available, fixture.SkipReason);
         var harness = await SeedAsync();
@@ -72,6 +75,26 @@ public sealed class NewsFeedCustomImageQueryCountTests(MariaDbFixture fixture) :
             new NewsCounterWriter(), services.GetRequiredService<INewsSettingsLookup>(), null!, volumes, harness.Clock,
             NullLogger<PodcastEpisodeService>.Instance);
 
+        var small = await MeasureAsync(feeds, articles, episodes, limit: 1);
+        var large = await MeasureAsync(feeds, articles, episodes, limit: 50);
+
+        // The larger page really is larger, across several feeds, and every row carried a version.
+        Assert.True(large.Feeds.Rows > small.Feeds.Rows, $"feeds: {large.Feeds.Rows} vs {small.Feeds.Rows}");
+        Assert.True(large.Articles.Rows > small.Articles.Rows, $"articles: {large.Articles.Rows} vs {small.Articles.Rows}");
+        Assert.True(large.Episodes.Rows > small.Episodes.Rows, $"episodes: {large.Episodes.Rows} vs {small.Episodes.Rows}");
+        Assert.True(large.Feeds.FeedsSpanned > 1 && large.Articles.FeedsSpanned > 1 && large.Episodes.FeedsSpanned > 1);
+        Assert.True(large.AllVersioned && small.AllVersioned);
+
+        Assert.Equal((1, 1, 1), (small.Feeds.Queries, small.Articles.Queries, small.Episodes.Queries));
+        Assert.Equal((1, 1, 1), (large.Feeds.Queries, large.Articles.Queries, large.Episodes.Queries));
+    }
+
+    private sealed record ListMeasure(int Rows, int FeedsSpanned, int Queries);
+
+    private sealed record PageMeasure(ListMeasure Feeds, ListMeasure Articles, ListMeasure Episodes, bool AllVersioned);
+
+    private async Task<PageMeasure> MeasureAsync(NewsFeedService feeds, NewsArticleService articles, PodcastEpisodeService episodes, int limit)
+    {
         counter.Reset();
         var feedPage = await feeds.ListAsync(new NewsFeedsQueryParams { Limit = limit }, canManage: true, CancellationToken.None);
         var feedQueries = counter.Count;
@@ -84,16 +107,16 @@ public sealed class NewsFeedCustomImageQueryCountTests(MariaDbFixture fixture) :
         var episodePage = await episodes.ListAsync(new PodcastEpisodesQueryParams { Limit = limit }, CancellationToken.None);
         var episodeQueries = counter.Count;
 
-        // The pages really carried the versions, so the one query is the one that resolved them.
-        Assert.Contains(feedPage.Items, f => f.CustomImageVersion is not null);
-        Assert.Contains(articlePage.Items, a => a.FeedCustomImageVersion is not null);
-        Assert.Contains(episodePage.Items, e => e.FeedCustomImageVersion is not null);
-        Assert.Equal(1, feedQueries);
-        Assert.Equal(1, articleQueries);
-        Assert.Equal(1, episodeQueries);
+        return new PageMeasure(
+            new ListMeasure(feedPage.Items.Count, feedPage.Items.Select(f => f.Id).Distinct().Count(), feedQueries),
+            new ListMeasure(articlePage.Items.Count, articlePage.Items.Select(a => a.FeedId).Distinct().Count(), articleQueries),
+            new ListMeasure(episodePage.Items.Count, episodePage.Items.Select(e => e.FeedId).Distinct().Count(), episodeQueries),
+            feedPage.Items.All(f => f.CustomImageVersion is not null)
+                && articlePage.Items.All(a => a.FeedCustomImageVersion is not null)
+                && episodePage.Items.All(e => e.FeedCustomImageVersion is not null));
     }
 
-    /// <summary>Two article feeds and a podcast, each with several items, each with an uploaded image.</summary>
+    /// <summary>Two article feeds and two podcasts, each with several items, each with an uploaded image.</summary>
     private async Task<NewsJobHarness> SeedAsync()
     {
         connection = await fixture.CreateMigratedDatabaseAsync($"odyssey_feedimgq_{Guid.NewGuid():N}"[..40]);
@@ -108,16 +131,18 @@ public sealed class NewsFeedCustomImageQueryCountTests(MariaDbFixture fixture) :
 
         news.Server.Feed(ArticleFeedA, Articles("a"));
         news.Server.Feed(ArticleFeedB, Articles("b"));
-        news.Server.Feed(PodcastFeed, Show());
+        news.Server.Feed(PodcastFeed, Show("show"));
+        news.Server.Feed(PodcastFeedB, Show("other"));
         news.Server.Bytes(Cover, ContactImageFixtures.BaselineJpeg(), "image/jpeg");
         var feedIds = new[]
         {
             await news.AddFeedAsync(ArticleFeedA),
             await news.AddFeedAsync(ArticleFeedB),
             await news.AddFeedAsync(PodcastFeed),
+            await news.AddFeedAsync(PodcastFeedB),
         };
         await news.WithContextAsync(c => c.Database.ExecuteSqlRawAsync(
-            $"UPDATE `NewsFeeds` SET `Kind` = 1 WHERE `NewsFeedId` = '{feedIds[2]}'"));
+            $"UPDATE `NewsFeeds` SET `Kind` = 1 WHERE `NewsFeedId` IN ('{feedIds[2]}', '{feedIds[3]}')"));
         await news.Job.RunOnceAsync(CancellationToken.None);
 
         foreach (var feedId in feedIds)
@@ -132,13 +157,13 @@ public sealed class NewsFeedCustomImageQueryCountTests(MariaDbFixture fixture) :
         [.. Enumerable.Range(0, 4).Select(i => new NewsFeedFixtures.Item(
             $"{prefix}-{i}", $"Story {prefix}{i}", $"https://{prefix}.example.org/{i}", "Body.", $"Mon, 2{i} Oct 2026 08:00:00 GMT"))]);
 
-    private static string Show() => $"""
+    private static string Show(string host) => $"""
         <?xml version="1.0" encoding="utf-8"?>
         <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
-        <channel><title>The Show</title><link>https://show.example.org/</link><itunes:image href="{Cover}"/>
+        <channel><title>The {host} show</title><link>https://{host}.example.org/</link><itunes:image href="{Cover}"/>
         {string.Concat(Enumerable.Range(0, 4).Select(i => $"""
-            <item><guid isPermaLink="false">ep-{i}</guid><title>Episode {i}</title><description>Notes.</description>
-            <pubDate>Sun, 2{i} Oct 2026 07:00:00 GMT</pubDate><enclosure url="https://cdn.example.org/{i}.mp3" type="audio/mpeg" length="10"/></item>
+            <item><guid isPermaLink="false">{host}-ep-{i}</guid><title>Episode {host} {i}</title><description>Notes.</description>
+            <pubDate>Sun, 2{i} Oct 2026 07:00:00 GMT</pubDate><enclosure url="https://cdn.example.org/{host}/{i}.mp3" type="audio/mpeg" length="10"/></item>
             """))}
         </channel></rss>
         """;

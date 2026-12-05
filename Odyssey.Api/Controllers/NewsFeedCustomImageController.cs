@@ -66,9 +66,11 @@ GET /api/podcast-artwork/{id}/content.")]
     [Authorize(Policy = PermissionClaims.NewsFeedsUpdate)]
     [EnableRateLimiting(FileUploadRateLimiting.UploadPolicy)]
     [Consumes("multipart/form-data")]
-    // The transport gate resolves the GLOBAL cap, not this surface's min: it is the coarse gate, and the action's own
-    // check is the binding one.
-    [UploadSizeLimit]
+    // The transport gate resolves the GLOBAL cap (plus envelope headroom), not this surface's min: it is the coarse gate,
+    // and the action's own check is the binding one. Not [UploadSizeLimit]: under it the multipart reader refuses a file
+    // just over a LOWERED admin cap inside model binding, a 400 with no cap in it, where §5.2 promises a 413 naming the
+    // cap in force (the photo upload's precedent, #428 §5.1).
+    [UploadTransportLimit]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(ExistingNewsFeed))]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status403Forbidden, Type = typeof(ProblemDetails))]
