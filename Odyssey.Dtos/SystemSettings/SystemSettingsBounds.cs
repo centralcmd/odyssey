@@ -373,6 +373,11 @@ public static class SystemSettingsBounds
 
     public const int NewsFeedMaxImageMbPerDayMax = 10240;
 
+    public const int NewsFeedMaxItemsPerFetchMin = 1;
+
+    /// <summary>Also the parser's read cap (<c>NewsFeedParser.MaxItemsRead</c>): it cannot keep more items than it reads.</summary>
+    public const int NewsFeedMaxItemsPerFetchMax = 10000;
+
     // ── News OPML import (issue #508 §8.5) ────────────────────────────────────────────────────────
 
     /// <summary>The shared import-size pair, as for the vCard and <c>.ics</c> caps.</summary>

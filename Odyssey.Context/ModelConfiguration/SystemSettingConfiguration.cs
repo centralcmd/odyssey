@@ -153,6 +153,7 @@ internal sealed class SystemSettingConfiguration : IEntityTypeConfiguration<Syst
             new SystemSetting { Key = SystemSettingsKeys.NewsTextStoreMaxGiB, Value = "20", UpdatedAt = seededAt },
             new SystemSetting { Key = SystemSettingsKeys.NewsFeedMaxArticlesPerDay, Value = "500", UpdatedAt = seededAt },
             new SystemSetting { Key = SystemSettingsKeys.NewsFeedMaxImageMbPerDay, Value = "200", UpdatedAt = seededAt },
+            new SystemSetting { Key = SystemSettingsKeys.NewsFeedMaxItemsPerFetch, Value = "10000", UpdatedAt = seededAt },
             new SystemSetting { Key = SystemSettingsKeys.NewsPrivateHostAllowList, Value = SystemSettingsDefaults.NewsPrivateHostAllowList, UpdatedAt = seededAt },
             // News OPML import (issue #508 §8.5).
             new SystemSetting { Key = SystemSettingsKeys.NewsOpmlMaxImportMegabytes, Value = "64", UpdatedAt = seededAt },

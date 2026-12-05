@@ -271,6 +271,7 @@ public static class SystemSettingsKeys
     public const string NewsTextStoreMaxGiB = "NewsTextStoreMaxGiB";
     public const string NewsFeedMaxArticlesPerDay = "NewsFeedMaxArticlesPerDay";
     public const string NewsFeedMaxImageMbPerDay = "NewsFeedMaxImageMbPerDay";
+    public const string NewsFeedMaxItemsPerFetch = "NewsFeedMaxItemsPerFetch";
     public const string NewsPrivateHostAllowList = "NewsPrivateHostAllowList";
 
     // News OPML import (issue #508 §8.5): the size cap (security claim, like every import size cap) and the entry cap.
@@ -380,6 +381,7 @@ public static class SystemSettingsKeys
         NewsTextStoreMaxGiB,
         NewsFeedMaxArticlesPerDay,
         NewsFeedMaxImageMbPerDay,
+        NewsFeedMaxItemsPerFetch,
         NewsPrivateHostAllowList,
         NewsOpmlMaxImportMegabytes,
         NewsOpmlMaxImportEntries,

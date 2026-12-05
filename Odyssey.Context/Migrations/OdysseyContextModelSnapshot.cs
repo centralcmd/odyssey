@@ -7469,6 +7469,12 @@ namespace Odyssey.Context.Migrations
                         },
                         new
                         {
+                            Key = "NewsFeedMaxItemsPerFetch",
+                            UpdatedAt = new DateTime(2000, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "10000"
+                        },
+                        new
+                        {
                             Key = "NewsPrivateHostAllowList",
                             UpdatedAt = new DateTime(2000, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Value = ""

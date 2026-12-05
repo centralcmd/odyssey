@@ -550,6 +550,9 @@ public sealed record SystemSettingsUpdate
     [Range(SystemSettingsBounds.NewsFeedMaxImageMbPerDayMin, SystemSettingsBounds.NewsFeedMaxImageMbPerDayMax)]
     public int? NewsFeedMaxImageMbPerDay { get; set; }
 
+    [Range(SystemSettingsBounds.NewsFeedMaxItemsPerFetchMin, SystemSettingsBounds.NewsFeedMaxItemsPerFetchMax)]
+    public int? NewsFeedMaxItemsPerFetch { get; set; }
+
     /// <summary><c>""</c> is a legal value — it empties the list — so <c>[Required]</c> is never used here.</summary>
     [StringLength(NewsPrivateHostAllowListRule.MaxLength)]
     public string? NewsPrivateHostAllowList { get; set; }
