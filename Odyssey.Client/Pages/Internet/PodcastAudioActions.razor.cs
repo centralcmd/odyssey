@@ -98,6 +98,15 @@ public partial class PodcastAudioActions
     private bool ShowsCooldown =>
         CanRequest && Episode.Audio.State is PodcastAudioState.None or PodcastAudioState.Failed;
 
+    /// <summary>The card's subtitle line after the podcast: "S1E23 · 1 Dec 2026", each part omitted when unknown.</summary>
+    private OdsMediaDetail?[] SubtitleDetails =>
+    [
+        PodcastFormat.SeasonEpisodeShort(Episode.SeasonNumber, Episode.EpisodeNumber) is { } se ? new OdsMediaDetail(se.Visible, se.Spoken) : null,
+        Episode.PublishedAtUtc is { } published
+            ? new OdsMediaDetail(PodcastFormat.Date(published, TimeZone), DateTime: DateTime.SpecifyKind(published, DateTimeKind.Utc).ToString("O", CultureInfo.InvariantCulture))
+            : null,
+    ];
+
     private string CooldownText => CooldownUntil is { } at ? PodcastFormat.LocalTime(at, TimeZone) : string.Empty;
 
     private string StatusText => Stored

@@ -331,6 +331,28 @@ public class MediaPlayerTests : IAsyncDisposable
         Assert.Equal(2, cut.FindAll(".odc-mplayer-tools .odc-popmenu-trigger").Count); // chapters · volume
     }
 
+    [Fact] // lang on the subtitle only; the details are the app's language, abbreviations spoken in full
+    public void The_card_subtitle_carries_its_details_after_middle_dots()
+    {
+        var cut = Host(
+            (nameof(OdsMediaPlayer.Layout), OdsMediaPlayerLayout.Card),
+            (nameof(OdsMediaPlayer.Subtitle), "Kystradioen"),
+            (nameof(OdsMediaPlayer.Lang), "nb"),
+            (nameof(OdsMediaPlayer.SubtitleDetails), (IReadOnlyList<OdsMediaDetail?>)
+            [
+                new OdsMediaDetail("S1E23", Spoken: "Season 1, episode 23"),
+                null,
+                new OdsMediaDetail("1 Dec 2026", DateTime: "2026-12-01T05:00:00.0000000Z"),
+            ]));
+
+        var sub = cut.Find(".odc-mplayer-sub");
+        Assert.Null(sub.GetAttribute("lang"));
+        Assert.Equal("nb", sub.QuerySelector("bdi")!.GetAttribute("lang"));
+        Assert.Equal("Kystradioen · S1E23Season 1, episode 23 · 1 Dec 2026", sub.TextContent.Trim());
+        Assert.Equal("Season 1, episode 23", sub.QuerySelector(".odc-sr-only")!.TextContent);
+        Assert.Equal("2026-12-01T05:00:00.0000000Z", sub.QuerySelector("time")!.GetAttribute("datetime"));
+    }
+
     [Theory] // the page resolves the artwork; the player draws it decoratively, a logo whole
     [InlineData(OdsAvatarFit.Cover, false)]
     [InlineData(OdsAvatarFit.Contain, true)]

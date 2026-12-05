@@ -24,6 +24,12 @@ public partial class OdsMediaPlayer
     /// <summary>The card's second line: the show, the album, the file name.</summary>
     [Parameter] public string? Subtitle { get; set; }
 
+    /// <summary>
+    /// The card: details after the subtitle, each after a " · ", in the app's language (no <see cref="Lang"/>) — a
+    /// podcast episode's "S1E23" and "1 Dec 2026". Null entries are skipped; shown only with a <see cref="Subtitle"/>.
+    /// </summary>
+    [Parameter] public IReadOnlyList<OdsMediaDetail?>? SubtitleDetails { get; set; }
+
     /// <summary>The media's language: set on the title, subtitle and chapter titles, never on the player's own labels.</summary>
     [Parameter] public string? Lang { get; set; }
 

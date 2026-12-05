@@ -52,6 +52,16 @@ public sealed record OdsMediaChapterSpan(int Index, int Number, string Title, do
 /// </summary>
 public sealed record OdsMediaPlayerStatus(string Text, bool Info = false, bool Busy = false, string? Id = null);
 
+/// <summary>
+/// One detail after the card's subtitle (design system <c>subtitleDetails</c>), in the app's language: plain text, a
+/// <c>&lt;time&gt;</c> when <see cref="DateTime"/> is set, or an abbreviation read as <see cref="Spoken"/>
+/// ("S1E23" ⇒ "Season 1, episode 23").
+/// </summary>
+/// <param name="Text">What the eye reads.</param>
+/// <param name="Spoken">Read in place of <see cref="Text"/>, which is then aria-hidden.</param>
+/// <param name="DateTime">An ISO 8601 value for <c>&lt;time datetime&gt;</c>.</param>
+public sealed record OdsMediaDetail(string Text, string? Spoken = null, string? DateTime = null);
+
 /// <summary>The error block (design system <c>error</c>). <c>Retry</c> offers Try again; <c>Blocked</c> also blocks the toggle.</summary>
 public sealed record OdsMediaPlayerError(string Text, bool Info = false, bool Retry = false, bool Blocked = false);
 
