@@ -644,22 +644,41 @@ public class WeatherDayHoursTests : IDisposable
     // ── Announcements ─────────────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void Every_selection_is_announced_once_even_a_repeat_of_the_same_day()
+    public async Task Every_selection_is_announced_once_even_a_repeat_of_the_same_day()
     {
+        const string Message = "Tomorrow: 24 rows below the day list.";
         var (ctx, weather) = Context();
         using var _ = ctx;
         var date = Today.AddDays(1);
         Setup(weather, date, Ok(FullDay(date)));
         var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTime(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
+        var announcer = body.FindComponent<OdsLiveAnnouncer>();
 
-        body.InvokeAsync(() => Cards(body)[1].Click());
-        body.WaitForAssertion(() => Assert.Equal("Tomorrow: 24 rows below the day list.", body.Find("[role=status]").TextContent));
-        body.InvokeAsync(() => Cards(body)[1].Click());
+        await body.InvokeAsync(() => Cards(body)[1].Click());
+        body.WaitForAssertion(() => Assert.Equal(Message, announcer.Find("[role=status]").TextContent));
+        await body.InvokeAsync(() => Cards(body)[1].Click());
         body.WaitForAssertion(() => Assert.True(body.Find(".wx-hours-host").HasAttribute("hidden")));
-        body.InvokeAsync(() => Cards(body)[1].Click());
-        // A repeat of the same text is cleared and set again by Announce(), so it is read twice.
-        body.WaitForAssertion(() => Assert.Equal("", body.Find("[role=status]").TextContent), TimeSpan.FromSeconds(2));
-        body.WaitForAssertion(() => Assert.Equal("Tomorrow: 24 rows below the day list.", body.Find("[role=status]").TextContent));
+
+        // The cleared region shows for 50 ms only, so record every text the region renders rather than poll for
+        // it: a poll that runs after the text is back never sees the clear (issue #634).
+        var spoken = new List<string>();
+        announcer.OnMarkupUpdated += (_, _) =>
+        {
+            var text = announcer.Find("[role=status]").TextContent;
+            if (spoken.Count == 0 || spoken[^1] != text)
+            {
+                spoken.Add(text);
+            }
+        };
+        await body.InvokeAsync(() => Cards(body)[1].Click());
+
+        // A repeat of the same text is cleared and set again by Announce(), so it is read twice: the region renders
+        // empty, then the text once more.
+        body.WaitForAssertion(() =>
+        {
+            Assert.Equal(Message, spoken.LastOrDefault());
+            Assert.Contains("", spoken);
+        });
     }
 
     // ── The cache ─────────────────────────────────────────────────────────────────────────────────
