@@ -21,23 +21,22 @@ namespace Odyssey.Api.Tests.ApiDocs;
 public partial class ScalarBundleIntegrityTests
 {
     /// <summary>
-    /// SHA-256 of each decompressed script Scalar.AspNetCore 3.1.1 embeds and the page loads: the bundle, and the
+    /// SHA-256 of each decompressed script Scalar.AspNetCore 3.4.3 embeds and the page loads: the bundle, and the
     /// small loader that reads the page configuration and calls it.
     /// </summary>
     private static readonly Dictionary<string, string> ScriptSha256 = new(StringComparer.Ordinal)
     {
-        ["ScalarStaticAssets.scalar.js"] = "68fb59b2835e3e9aaec45e7dc863ddb55ae78656365486eb96d73b98096ed7d8",
+        ["ScalarStaticAssets.scalar.js"] = "3741576b93012c57dea6454651bd9f008ef015ff1ffa899d25c86060898b5502",
         ["ScalarStaticAssets.scalar.aspnetcore.js"] = "33728da79ad3d2f92dd75d85e0cfc45c364bf412ad8b62a9737088b159492427",
     };
 
     /// <summary>
-    /// Every host the 3.1.1 scripts name, and why naming it is harmless. "CSP" means the docs page's
+    /// Every host the 3.4.3 scripts name, and why naming it is harmless. "CSP" means the docs page's
     /// <c>connect-src</c>/<c>img-src 'self'</c> refuses any request to it and <c>Referrer-Policy: no-referrer</c>
     /// strips a navigation; "inert" means documentation text, a link in Scalar's own help, or example data.
     /// </summary>
     private static readonly Dictionary<string, string> KnownHosts = new(StringComparer.Ordinal)
     {
-        ["fonts.scalar.com"] = "default fonts: off (DisableDefaultFonts)",
         ["api.scalar.com"] = "Agent Scalar chat and share upload: agent off (DisableAgent); upload CSP",
         ["proxy.scalar.com"] = "request proxy: no ProxyUrl set; CSP",
         ["client.scalar.com"] = "\"open in API client\": HideClientButton",
@@ -81,9 +80,11 @@ public partial class ScalarBundleIntegrityTests
         ["cloud.google.com"] = "OAuth documentation link: inert",
         ["developers.cloudflare.com"] = "documentation link: inert",
         ["www.ibm.com"] = "documentation link: inert",
+        ["www.apache.org"] = "Apache License text of a vendored parser: inert",
+        ["scalar.invalid"] = "internal URL-resolution base on the reserved .invalid TLD (RFC 2606): never resolves; CSP",
     };
 
-    /// <summary>The assemblies Scalar.AspNetCore 3.1.1 references: no networking, no process, no reflection emit.</summary>
+    /// <summary>The assemblies Scalar.AspNetCore 3.4.3 references: no networking, no process, no reflection emit.</summary>
     private static readonly string[] KnownAssemblyReferences =
     [
         "Microsoft.AspNetCore.Authorization.Policy",
