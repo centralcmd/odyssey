@@ -361,6 +361,38 @@ public class SystemSettingsApiTests(SystemSettingsApiTests.Host host) : SharedAp
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    /// <summary>Issue #665: the nearest weather point cutoff round-trips at both bounds and refuses either side.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(500)]
+    public async Task Put_WeatherNearestMaxDistanceKm_AtABound_RoundTrips(int km)
+    {
+        var factory = Factory.ForCaller(FullAccess);
+        using var client = factory.CreateClient();
+
+        var response = await client.PutAsJsonAsync(Path, new SystemSettingsUpdate { WeatherNearestMaxDistanceKm = km });
+
+        response.EnsureSuccessStatusCode();
+        Assert.Equal(km, (await response.Content.ReadFromJsonAsync<SystemSettingsDto>())!.WeatherNearestMaxDistanceKm);
+        var read = await client.GetFromJsonAsync<SystemSettingsDto>(Path);
+        Assert.Equal(km, read!.WeatherNearestMaxDistanceKm);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(501)]
+    public async Task Put_WeatherNearestMaxDistanceKm_OutsideItsBounds_ReturnsBadRequest_AndPersistsNothing(int km)
+    {
+        var factory = Factory.ForCaller(FullAccess);
+        using var client = factory.CreateClient();
+
+        var response = await client.PutAsJsonAsync(Path, new SystemSettingsUpdate { WeatherNearestMaxDistanceKm = km });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var read = await client.GetFromJsonAsync<SystemSettingsDto>(Path);
+        Assert.Equal(Odyssey.Dtos.SystemSettingsDefaults.WeatherNearestMaxDistanceKm, read!.WeatherNearestMaxDistanceKm);
+    }
+
     [Fact]
     public async Task Put_NullCosmeticField_NeverTriggersRangeCheck()
     {

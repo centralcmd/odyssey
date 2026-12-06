@@ -64,6 +64,8 @@ public class SystemSettingsSeedIntegrationTests(MariaDbFixture fixture)
         (SystemSettingsKeys.WeatherUserAgentContact, SystemSettingsDefaults.WeatherUserAgentContact),
         (SystemSettingsKeys.WeatherRefreshIntervalMinutes, $"{SystemSettingsDefaults.WeatherRefreshIntervalMinutes}"),
         (SystemSettingsKeys.WeatherMaxTrackedPoints, $"{SystemSettingsDefaults.WeatherMaxTrackedPoints}"),
+        // Issue #665: the nearest weather point cutoff, seeded by the migration that dropped the manual link.
+        (SystemSettingsKeys.WeatherNearestMaxDistanceKm, $"{SystemSettingsDefaults.WeatherNearestMaxDistanceKm}"),
         (SystemSettingsKeys.WeatherDefaultPointId, SystemSettingsDefaults.WeatherDefaultPointId),
         (SystemSettingsKeys.ExchangeRateHistoryStartDate, SystemSettingsDefaults.ExchangeRateHistoryStartDate),
         (SystemSettingsKeys.ExchangeRateSyncIntervalHours,

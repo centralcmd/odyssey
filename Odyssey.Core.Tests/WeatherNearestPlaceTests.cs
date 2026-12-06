@@ -319,6 +319,141 @@ public class WeatherNearestPlaceTests
             source.LocationId, target.LocationId, LocationClaims.Trusted, WeatherTestHarness.AdminId, CancellationToken.None));
     }
 
+    // ── Merge forwarding (issue #665 §8, one hop) ────────────────────────────────────────────────
+
+    [Fact]
+    public async Task An_event_and_an_entry_at_a_merged_away_place_resolve_through_the_survivor_single_and_batch()
+    {
+        using var h = new WeatherTestHarness();
+        var oslo = await h.EnableAsync("Oslo");
+        // The merged-away place lies far outside the cutoff; only its survivor is near the point.
+        var away = await h.AddLocationAsync("Merged away", latitude: 62m);
+        var survivor = await h.AddLocationAsync("Survivor", latitude: 59.92m);
+        await MergeAsync(h, away.LocationId, survivor.LocationId);
+        var eventId = await AddEventAsync(h, away.LocationId, Noon.AddDays(2));
+        var entryId = await AddEntryAsync(h, away.LocationId, Noon.AddDays(2));
+
+        var single = (await h.Read(h.NewContext()).CalendarEventAsync(eventId, null, "u1", CancellationToken.None))!;
+        var entry = (await h.Read(h.NewContext()).JournalEntryAsync(entryId, null, "u1", CancellationToken.None))!;
+        var events = await h.Batch(h.NewContext()).CalendarEventsAsync([eventId], "u1", CancellationToken.None);
+        var entries = await h.Batch(h.NewContext()).JournalEntriesAsync([entryId], "u1", CancellationToken.None);
+        var batchEvent = Assert.Single(events.Items);
+        var batchEntry = Assert.Single(entries.Items);
+
+        Assert.Equal((WeatherPlaceMatch.Nearest, oslo.Id, survivor.LocationId), (single.PlaceMatch!.Value, single.Point!.WeatherPointId, single.Place!.LocationId));
+        Assert.Equal((WeatherPlaceMatch.Nearest, oslo.Id, survivor.LocationId), (entry.PlaceMatch!.Value, entry.Point!.WeatherPointId, entry.Place!.LocationId));
+        Assert.Equal((WeatherPlaceMatch.Nearest, oslo.Id, survivor.LocationId), (batchEvent.PlaceMatch!.Value, batchEvent.Point!.WeatherPointId, batchEvent.Place!.LocationId));
+        Assert.Equal((WeatherPlaceMatch.Nearest, oslo.Id, survivor.LocationId), (batchEntry.PlaceMatch!.Value, batchEntry.Point!.WeatherPointId, batchEntry.Place!.LocationId));
+        Assert.Equal("Survivor", single.Place.Name);
+    }
+
+    [Fact]
+    public async Task A_survivor_without_coordinates_falls_through_to_the_household_default_single_and_batch()
+    {
+        using var h = new WeatherTestHarness();
+        var home = await h.EnableAsync("Home");
+        h.Settings.Value = h.Settings.Value with { HouseholdDefaultPointId = home.Id };
+        // The merged-away place keeps coordinates near Home; the survivor's (none) decide.
+        var away = await h.AddLocationAsync("Merged away", latitude: 59.92m);
+        var survivor = await BarePlaceAsync(h, "Bare survivor");
+        await MergeAsync(h, away.LocationId, survivor);
+        var eventId = await AddEventAsync(h, away.LocationId, Noon.AddDays(2));
+
+        var single = (await h.Read(h.NewContext()).CalendarEventAsync(eventId, null, "u1", CancellationToken.None))!;
+        var batch = Assert.Single((await h.Batch(h.NewContext()).CalendarEventsAsync([eventId], "u1", CancellationToken.None)).Items);
+
+        Assert.Equal((WeatherPlaceMatch.NoCoordinates, WeatherResolvedFrom.Household, survivor), (single.PlaceMatch!.Value, single.ResolvedFrom!.Value, single.Place!.LocationId));
+        Assert.Equal((WeatherPlaceMatch.NoCoordinates, WeatherResolvedFrom.Household, survivor), (batch.PlaceMatch!.Value, batch.ResolvedFrom!.Value, batch.Place!.LocationId));
+        Assert.Null(single.DistanceKm);
+    }
+
+    [Fact]
+    public async Task Forwarding_is_one_hop_so_a_chain_stops_at_the_first_survivor()
+    {
+        using var h = new WeatherTestHarness();
+        await h.EnableAsync("Oslo");
+        // A → B → C: A reads B's position (far away), never C's (near the point). Merge keeps forwarders one hop deep,
+        // so a chain is not a shape the app writes; this pins what the read does if one exists.
+        var a = await h.AddLocationAsync("A", latitude: 59.92m);
+        var b = await h.AddLocationAsync("B", latitude: 62m);
+        var c = await h.AddLocationAsync("C", latitude: 59.93m);
+        await MergeAsync(h, a.LocationId, b.LocationId);
+        await MergeAsync(h, b.LocationId, c.LocationId);
+        var eventId = await AddEventAsync(h, a.LocationId, Noon.AddDays(2));
+
+        var single = (await h.Read(h.NewContext()).CalendarEventAsync(eventId, null, "u1", CancellationToken.None))!;
+        var batch = Assert.Single((await h.Batch(h.NewContext()).CalendarEventsAsync([eventId], "u1", CancellationToken.None)).Items);
+
+        Assert.Equal((WeatherPlaceMatch.NoneWithinRange, b.LocationId), (single.PlaceMatch!.Value, single.Place!.LocationId));
+        Assert.Equal((WeatherPlaceMatch.NoneWithinRange, b.LocationId), (batch.PlaceMatch!.Value, batch.Place!.LocationId));
+    }
+
+    // ── Matcher edge cases ───────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void A_nearer_point_that_cannot_serve_the_kind_or_lies_beyond_the_cutoff_never_blocks_an_eligible_one_in_range()
+    {
+        var inRange = new WeatherCandidate(Guid.NewGuid(), "In range", 60.2m, 10m, "Europe/Oslo", true, true, false, false);
+        var nearerForecastOff = inRange with { WeatherPointId = Guid.NewGuid(), Name = "Nearer, forecast off", Latitude = 60.01m, ForecastEnabled = false };
+        var nearerHistoryOff = inRange with { WeatherPointId = Guid.NewGuid(), Name = "Nearer, history off", Latitude = 60.01m, HistoryEnabled = false };
+        var beyond = inRange with { WeatherPointId = Guid.NewGuid(), Name = "Beyond", Latitude = 61m };
+
+        // A 25 km cutoff: In range (22 km) is inside, Beyond (111 km) outside.
+        var forecast = NearestWeatherPoint.Nearest(60m, 10m, [beyond, nearerForecastOff, inRange], 25, WeatherDataKind.Forecast);
+        var history = NearestWeatherPoint.Nearest(60m, 10m, [beyond, nearerHistoryOff, inRange], 25, WeatherDataKind.History);
+
+        Assert.Equal(inRange, forecast!.Point);
+        Assert.Equal(inRange, history!.Point);
+        Assert.Null(NearestWeatherPoint.Nearest(60m, 10m, [beyond], 25, WeatherDataKind.Forecast));
+    }
+
+    [Fact]
+    public async Task A_point_being_purged_is_skipped_for_a_place_on_the_single_read_too()
+    {
+        using var h = new WeatherTestHarness();
+        var purging = await h.EnableAsync("Purging");
+        await using (var context = h.NewContext())
+        {
+            var row = await context.WeatherPoints.SingleAsync(p => p.WeatherPointId == purging.Id);
+            row.PurgeStartedAt = Noon;
+            row.PurgeMode = WeatherPurgeMode.Full;
+            await context.SaveChangesAsync();
+        }
+
+        var eventId = await AddEventAsync(h, purging.LocationId, Noon.AddDays(2));
+        var weather = (await h.Read(h.NewContext()).CalendarEventAsync(eventId, null, "u1", CancellationToken.None))!;
+
+        Assert.Equal((WeatherStatus.NoNearbyPoint, WeatherPlaceMatch.NoneWithinRange), (weather.Status, weather.PlaceMatch!.Value));
+        Assert.Null(weather.Point);
+    }
+
+    [Fact]
+    public async Task A_place_with_coordinates_but_no_time_zone_counts_as_without_coordinates()
+    {
+        using var h = new WeatherTestHarness();
+        var home = await h.EnableAsync("Home");
+        h.Settings.Value = h.Settings.Value with { HouseholdDefaultPointId = home.Id };
+        var place = new Odyssey.Context.Location
+        {
+            LocationId = Guid.NewGuid(),
+            Name = "No zone",
+            Latitude = 59.92m,
+            Longitude = 10.75m,
+            CreatedAt = Noon,
+            UpdatedAt = Noon,
+        };
+        h.Context.Locations.Add(place);
+        await h.Context.SaveChangesAsync();
+        h.Context.ChangeTracker.Clear();
+        var eventId = await AddEventAsync(h, place.LocationId, Noon.AddDays(2));
+
+        var single = (await h.Read(h.NewContext()).CalendarEventAsync(eventId, null, "u1", CancellationToken.None))!;
+        var batch = Assert.Single((await h.Batch(h.NewContext()).CalendarEventsAsync([eventId], "u1", CancellationToken.None)).Items);
+
+        Assert.Equal((WeatherPlaceMatch.NoCoordinates, WeatherResolvedFrom.Household), (single.PlaceMatch!.Value, single.ResolvedFrom!.Value));
+        Assert.Equal((WeatherPlaceMatch.NoCoordinates, WeatherResolvedFrom.Household), (batch.PlaceMatch!.Value, batch.ResolvedFrom!.Value));
+    }
+
     // ── nearby-locations (AC 20) ─────────────────────────────────────────────────────────────────
 
     [Fact]
@@ -394,6 +529,13 @@ public class WeatherNearestPlaceTests
         CreatedAt = Noon,
         UpdatedAt = Noon,
     };
+
+    private static async Task MergeAsync(WeatherTestHarness h, Guid from, Guid into)
+    {
+        await using var context = h.NewContext();
+        (await context.Locations.SingleAsync(l => l.LocationId == from)).MergedIntoLocationId = into;
+        await context.SaveChangesAsync();
+    }
 
     private static async Task<Guid> BarePlaceAsync(WeatherTestHarness h, string name)
     {

@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Odyssey.Context;
 using Odyssey.Context.Migrations;
 using Odyssey.MigrationService;
+using Odyssey.Testing.Logging;
 using Xunit;
 
 namespace Odyssey.IntegrationTests;
@@ -69,6 +70,108 @@ public class DropLocationWeatherPointLinkMigrationTests(MariaDbFixture fixture)
             await DropAsync();
         }
     }
+
+    [SkippableFact]
+    public async Task A_replay_after_an_interrupted_run_succeeds_and_the_pre_flight_skips_the_gone_column()
+    {
+        Skip.IfNot(fixture.Available, fixture.SkipReason);
+        await fixture.CreateDatabaseAtMigrationAsync(Database, Before);
+
+        try
+        {
+            await using var context = NewContext();
+            await MigrationRunner.MigrateAsync(context, CancellationToken.None);
+            // Every statement applied, the history row lost: what MariaDB's implicit DDL commit leaves behind.
+            await MigrationSeam.ForgetAsync(context, CoupledMigrationNames.DropLocationWeatherPointLinkAddNearestDistance);
+
+            var logger = new RecordingLogger();
+            await WeatherLinkPreflight.LogAsync(context, logger, CancellationToken.None);
+            Assert.Empty(logger.Entries);
+
+            await MigrationRunner.MigrateAsync(context, CancellationToken.None);
+
+            Assert.True(await MigrationSeam.HasRunAsync(context, CoupledMigrationNames.DropLocationWeatherPointLinkAddNearestDistance));
+            Assert.Equal(1, await context.SystemSettings.CountAsync(s => s.Key == SystemSettingsKeys.WeatherNearestMaxDistanceKm));
+
+            // Not pending any more: the pre-flight reads nothing and says nothing.
+            await WeatherLinkPreflight.LogAsync(context, logger, CancellationToken.None);
+            Assert.Empty(logger.Entries);
+        }
+        finally
+        {
+            await DropAsync();
+        }
+    }
+
+    [SkippableFact]
+    public async Task A_retry_after_a_run_interrupted_before_the_column_drop_completes_it()
+    {
+        Skip.IfNot(fixture.Available, fixture.SkipReason);
+        await fixture.CreateDatabaseAtMigrationAsync(Database, Before);
+
+        try
+        {
+            await using var context = NewContext();
+            // The first two statements ran, with an admin-edited cutoff; the index and the column are still there.
+            await context.Database.ExecuteSqlRawAsync(
+                "INSERT INTO `SystemSettings` (`Key`, `UpdatedAt`, `UpdatedBy`, `Value`) "
+                + "VALUES ('WeatherNearestMaxDistanceKm', '2026-12-01 00:00:00', NULL, '30')");
+            await context.Database.ExecuteSqlRawAsync(
+                "ALTER TABLE `Locations` DROP FOREIGN KEY `FK_Locations_WeatherPoints_WeatherPointId`");
+
+            await MigrationRunner.MigrateAsync(context, CancellationToken.None);
+
+            Assert.True(await MigrationSeam.HasRunAsync(context, CoupledMigrationNames.DropLocationWeatherPointLinkAddNearestDistance));
+            Assert.Equal(0L, await MigrationSeam.CountAsync(context, ColumnCount));
+            Assert.Equal(0L, await MigrationSeam.CountAsync(context,
+                "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() "
+                + "AND TABLE_NAME = 'Locations' AND INDEX_NAME = 'IX_Locations_WeatherPointId'"));
+            // INSERT IGNORE keeps the value already there.
+            Assert.Equal("30", (await context.SystemSettings.AsNoTracking()
+                .SingleAsync(s => s.Key == SystemSettingsKeys.WeatherNearestMaxDistanceKm)).Value);
+        }
+        finally
+        {
+            await DropAsync();
+        }
+    }
+
+    [SkippableFact]
+    public async Task Down_restores_the_column_empty_with_its_set_null_key_and_removes_the_setting()
+    {
+        Skip.IfNot(fixture.Available, fixture.SkipReason);
+        await fixture.CreateDatabaseAtMigrationAsync(Database, Before);
+
+        try
+        {
+            await using var context = NewContext();
+            var oslo = await PointAsync(context, "Oslo", 59.91273m, forecast: true);
+            await LinkAsync(context, await PlaceAsync(context, "Linked", 59.9128m), oslo);
+
+            await MigrationRunner.MigrateAsync(context, CancellationToken.None);
+            await MigrationSeam.MigrateToAsync(context, Before);
+
+            Assert.False(await MigrationSeam.HasRunAsync(context, CoupledMigrationNames.DropLocationWeatherPointLinkAddNearestDistance));
+            Assert.Equal(1L, await MigrationSeam.CountAsync(context, ColumnCount));
+            Assert.Equal(0L, await MigrationSeam.CountAsync(context, "SELECT COUNT(*) FROM `Locations` WHERE `WeatherPointId` IS NOT NULL"));
+            Assert.Equal("SET NULL", await MigrationSeam.ScalarAsync(context,
+                "SELECT DELETE_RULE FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() "
+                + "AND CONSTRAINT_NAME = 'FK_Locations_WeatherPoints_WeatherPointId'"));
+            Assert.False(await context.SystemSettings.AnyAsync(s => s.Key == SystemSettingsKeys.WeatherNearestMaxDistanceKm));
+
+            // And up again from the restored shape.
+            await MigrationRunner.MigrateAsync(context, CancellationToken.None);
+            Assert.Equal(0L, await MigrationSeam.CountAsync(context, ColumnCount));
+        }
+        finally
+        {
+            await DropAsync();
+        }
+    }
+
+    private const string ColumnCount =
+        "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() "
+        + "AND TABLE_NAME = 'Locations' AND COLUMN_NAME = 'WeatherPointId'";
 
     private static async Task<Guid> PointAsync(OdysseyContext context, string name, decimal latitude, bool forecast)
     {
