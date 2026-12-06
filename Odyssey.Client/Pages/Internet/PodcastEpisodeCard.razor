@@ -14,8 +14,8 @@
         cooldown and polling lines.
 
     Open, it follows the fixed order — the action alert → the tiles → the Audio panel (then the detail's loading or
-    error state) → About this episode · Chapters · Show notes · Images, each an h4 SectionDivider, each omitted when
-    empty. Every publisher string is encoded text.
+    error state) → the About this episode and Show notes description tiles (wide OdsInfoTiles) → Chapters · Images, each an h4
+    SectionDivider. Each is omitted when empty. Every publisher string is encoded text.
 *@
 
 <div class="pod-card-wrap">
@@ -164,43 +164,43 @@
     <Sections>
         @if (Detail is { Phase: NewsBodyPhase.Ready, Detail: { } detail })
         {
-            @if (!string.IsNullOrWhiteSpace(detail.Description))
+            @if (!string.IsNullOrWhiteSpace(detail.Description) || detail.ShowNotesUnavailable
+                 || detail.ShowNotesOmittedReason is not null || !string.IsNullOrWhiteSpace(detail.ShowNotes))
             {
-                <div class="pod-section">
-                    <OdsSectionDivider Label="About this episode" HeadingLevel="4" />
-                    <div class="nw-reading-text">
-                        <NewsArticleBody Body="@detail.Description" Lang="@Lang" IdPrefix="@($"pod-about-{Episode.Id:N}")" />
-                    </div>
-                </div>
+                @* About and Show notes are the record's description tiles (wide OdsInfoTile, as Books and Recipes),
+                   not h4 sections. *@
+                <OdsInfoTileGrid Class="pod-text-tiles">
+                    @if (!string.IsNullOrWhiteSpace(detail.Description))
+                    {
+                        <OdsInfoTile Icon="subject" Label="About this episode" Wide="true" WrapValue="true" ValueVariant="OdsInfoTileVariant.Text">
+                            <Value><NewsArticleBody Body="@detail.Description" Lang="@Lang" IdPrefix="@($"pod-about-{Episode.Id:N}")" /></Value>
+                        </OdsInfoTile>
+                    }
+                    @if (detail.ShowNotesUnavailable)
+                    {
+                        <OdsInfoTile Icon="sticky_note_2" Label="Show notes" Wide="true" WrapValue="true" ValueVariant="OdsInfoTileVariant.Text">
+                            <Value>@ShowNotesUnavailableText</Value>
+                        </OdsInfoTile>
+                    }
+                    else if (detail.ShowNotesOmittedReason is not null)
+                    {
+                        <OdsInfoTile Icon="sticky_note_2" Label="Show notes" Wide="true" WrapValue="true" ValueVariant="OdsInfoTileVariant.Text">
+                            <Value>@ShowNotesOmittedText</Value>
+                        </OdsInfoTile>
+                    }
+                    else if (!string.IsNullOrWhiteSpace(detail.ShowNotes))
+                    {
+                        <OdsInfoTile Icon="sticky_note_2" Label="Show notes" Wide="true" WrapValue="true" ValueVariant="OdsInfoTileVariant.Text">
+                            <Value><NewsArticleBody Body="@detail.ShowNotes" Lang="@Lang" IdPrefix="@($"pod-notes-{Episode.Id:N}")" /></Value>
+                        </OdsInfoTile>
+                    }
+                </OdsInfoTileGrid>
             }
             @if (detail.Chapters.Count > 0)
             {
                 <div class="pod-section">
                     <OdsSectionDivider Label="Chapters" Meta="@PodcastFormat.ChapterSource(detail.ChaptersSource)" HeadingLevel="4" />
                     <PodcastChapterList Chapters="detail.Chapters" Lang="@Lang" />
-                </div>
-            }
-            @if (detail.ShowNotesUnavailable)
-            {
-                <div class="pod-section">
-                    <OdsSectionDivider Label="Show notes" HeadingLevel="4" />
-                    <OdsAlert Severity="Severity.Info" Live="OdsAlertLive.None">@ShowNotesUnavailableText</OdsAlert>
-                </div>
-            }
-            else if (detail.ShowNotesOmittedReason is not null)
-            {
-                <div class="pod-section">
-                    <OdsSectionDivider Label="Show notes" HeadingLevel="4" />
-                    <OdsAlert Severity="Severity.Info" Live="OdsAlertLive.None">@ShowNotesOmittedText</OdsAlert>
-                </div>
-            }
-            else if (!string.IsNullOrWhiteSpace(detail.ShowNotes))
-            {
-                <div class="pod-section">
-                    <OdsSectionDivider Label="Show notes" HeadingLevel="4" />
-                    <div class="nw-reading-text">
-                        <NewsArticleBody Body="@detail.ShowNotes" Lang="@Lang" IdPrefix="@($"pod-notes-{Episode.Id:N}")" />
-                    </div>
                 </div>
             }
             @if (Images.Count > 0)
