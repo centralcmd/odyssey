@@ -8,6 +8,22 @@ automatically by [release-please](https://github.com/googleapis/release-please) 
 Entries start at 0.16.0; releases before it are recorded only in the
 [GitHub tags](https://github.com/centralcmd/odyssey/tags).
 
+## [0.56.0](https://github.com/centralcmd/odyssey/compare/v0.55.0...v0.56.0) (2026-12-06)
+
+
+### Features
+
+* **client:** show season, episode and published date in the podcast player ([#655](https://github.com/centralcmd/odyssey/issues/655)) ([36cf2a0](https://github.com/centralcmd/odyssey/commit/36cf2a04e8217dd5fdf2e7c94fbb637a02d91ad1))
+* **core:** delete a weather point or its history in one step ([#661](https://github.com/centralcmd/odyssey/issues/661)) ([63c5e0a](https://github.com/centralcmd/odyssey/commit/63c5e0a4593c52e281d8c66edf8c9c4cae83b6c9))
+* dashboard exchange-rate history chart ([#663](https://github.com/centralcmd/odyssey/issues/663)) ([129efe1](https://github.com/centralcmd/odyssey/commit/129efe1626daec625490e15fa20c2c9020fd22b0))
+* show the journal weather as a glyph and high in the date leaf ([#662](https://github.com/centralcmd/odyssey/issues/662)) ([c6abba0](https://github.com/centralcmd/odyssey/commit/c6abba058d2b73d884fbf745fbd675be7ffe0bec))
+* store and show weather station locations and per-day attribution ([#660](https://github.com/centralcmd/odyssey/issues/660)) ([8268077](https://github.com/centralcmd/odyssey/commit/8268077f95435efb94b79ed19876af089cc88baa))
+
+
+### Refactoring
+
+* **client:** show podcast about and show notes as description tiles ([#658](https://github.com/centralcmd/odyssey/issues/658)) ([6c91f81](https://github.com/centralcmd/odyssey/commit/6c91f816d06c8c54f8849216c02d55e1b47c6754))
+
 ## [0.55.0](https://github.com/centralcmd/odyssey/compare/v0.54.1...v0.55.0) (2026-12-05)
 
 
