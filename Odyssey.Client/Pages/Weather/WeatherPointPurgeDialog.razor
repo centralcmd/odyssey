@@ -5,8 +5,8 @@
 @inject IWeatherApiClient Weather
 @*
     WeatherPointPurgeDialog — Delete weather history / Delete weather point (issue #388 flow D; design system ·
-    Weather.jsx WeatherPointPurgeModal). History mode is offered only while historical data is off; point mode only
-    while both halves are off and the point is not the household default — and always for an interrupted purge,
+    Weather.jsx WeatherPointPurgeModal). History mode is offered only while historical data is off; point mode
+    whenever the point is not the household default (the server turns a forecast or history still on off itself) — and always for an interrupted purge,
     which only a point-mode delete can complete. A TYPED confirmation (the point's name) gates both: the danger
     button stays focusable and aria-disabled until the name matches, and pressing it early says so, in this dialog's
     own polite region. A 504 or a dropped connection means "may still be running": the point is re-read, and with
@@ -36,6 +36,10 @@
             {
                 <p class="wx-lede">This permanently deletes the weather point @Point.Name and everything Odyssey has stored for it:</p>
                 <ul class="wx-effects" id="@EffectsId">
+                    @if (!Resuming && (Point.ForecastEnabled || Point.HistoryEnabled))
+                    {
+                        <li>its @(Point.ForecastEnabled && Point.HistoryEnabled ? "forecast and historical data stop" : Point.ForecastEnabled ? "forecast stops" : "historical data stops") being fetched;</li>
+                    }
                     <li>every forecast fetched for it, and the daily summaries built from them;</li>
                     <li>its measured history and the MET stations it was matched to;</li>
                     <li>every position it has used, and its history windows.</li>

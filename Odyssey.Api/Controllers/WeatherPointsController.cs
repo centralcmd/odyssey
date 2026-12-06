@@ -158,7 +158,7 @@ public sealed class WeatherPointsController(WeatherPointService service) : Contr
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status429TooManyRequests, Type = typeof(ProblemDetails))]
-    [EndpointSummary("Delete a weather point and all its data once both halves are off. Its places become unlinked.")]
+    [EndpointSummary("Delete a weather point and all its data, turning its forecast and history off. Its places become unlinked.")]
     public async Task<IActionResult> Delete([FromRoute] Guid weatherPointId, CancellationToken cancellationToken = default)
     {
         if (User.ActingUserId() is not { } userId)

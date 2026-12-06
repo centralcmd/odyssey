@@ -901,20 +901,15 @@ public class WeatherServiceTests
     // ── Admin: purge ──────────────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task Delete_needs_both_halves_off_removes_every_row_and_unlinks_the_places()
+    public async Task Delete_with_both_halves_on_turns_them_off_removes_every_row_and_unlinks_the_places()
     {
         using var h = new WeatherTestHarness();
         var location = await h.EnableAsync();
         h.Forecasts.Respond = _ => Task.FromResult(WeatherTestHarness.Run(Noon.AddMinutes(-30), Noon, 24, 7));
         await h.Fetch().FetchForecastAsync(location.Id, WeatherFetchMode.Scheduled, CancellationToken.None);
+        var before = await h.NewContext().WeatherPoints.AsNoTracking().SingleAsync();
+        Assert.True(before.ForecastEnabled && before.HistoryEnabled);
 
-        var enabled = await Assert.ThrowsAsync<WeatherConflictException>(() => h.Admin(h.NewContext()).DeleteAsync(location.Id, WeatherTestHarness.AdminId, CancellationToken.None));
-        Assert.Equal(WeatherConflictException.StillEnabled, enabled.Code);
-        await h.Admin(h.NewContext()).SetAsync(location.Id, false, true, true);
-        var historyOn = await Assert.ThrowsAsync<WeatherConflictException>(() => h.Admin(h.NewContext()).DeleteAsync(location.Id, WeatherTestHarness.AdminId, CancellationToken.None));
-        Assert.Equal(WeatherConflictException.StillEnabled, historyOn.Code);
-
-        await h.Admin(h.NewContext()).SetAsync(location.Id, false, false, true);
         Assert.True(await h.Admin(h.NewContext()).DeleteAsync(location.Id, WeatherTestHarness.AdminId, CancellationToken.None));
 
         var check = h.NewContext();

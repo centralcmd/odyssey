@@ -470,8 +470,8 @@ public sealed class WeatherPointService
         PurgeAsync(pointId, WeatherPurgeMode.HistoryOnly, userId, cancellationToken);
 
     /// <summary>
-    /// Endpoint 8: deletes the point and every row keyed on it, once both halves are off and it is not the household
-    /// default. Its linked places are unlinked by the key's <c>SET NULL</c>. Completes any interrupted purge (a full
+    /// Endpoint 8: deletes the point and every row keyed on it, unless it is the household default. A forecast or
+    /// history still on is turned off in the fence's own save. Its linked places are unlinked by the key's <c>SET NULL</c>. Completes any interrupted purge (a full
     /// delete is a superset). False when the point is unknown.
     /// </summary>
     public Task<bool> DeleteAsync(Guid pointId, string userId, CancellationToken cancellationToken) =>
@@ -487,11 +487,9 @@ public sealed class WeatherPointService
 
         if (point.PurgeStartedAt is null)
         {
-            if (point.HistoryEnabled || (mode == WeatherPurgeMode.Full && point.ForecastEnabled))
+            if (mode == WeatherPurgeMode.HistoryOnly && point.HistoryEnabled)
             {
-                throw new WeatherConflictException(WeatherConflictException.StillEnabled, mode == WeatherPurgeMode.Full
-                    ? "Turn both the forecast and historical data off before deleting this weather point."
-                    : "Turn historical weather data off before deleting it.");
+                throw new WeatherConflictException(WeatherConflictException.StillEnabled, "Turn historical weather data off before deleting it.");
             }
 
             if (mode == WeatherPurgeMode.Full && (await settings.GetAsync(cancellationToken)).HouseholdDefaultPointId == pointId)
@@ -509,6 +507,13 @@ public sealed class WeatherPointService
 
             // Step 1: fence. From here no fetch can claim the point, a fenced ingest discards, and every write but a
             // repeat of a purge returns 409. A concurrent DELETE loses on a token and gets a 409.
+            // A full delete turns both halves off in the same save as the fence, so it is one step for the Admin.
+            if (mode == WeatherPurgeMode.Full)
+            {
+                point.ForecastEnabled = false;
+                point.HistoryEnabled = false;
+            }
+
             point.PurgeStartedAt = now;
             point.PurgeMode = mode;
             point.SettingsVersion = Guid.NewGuid();

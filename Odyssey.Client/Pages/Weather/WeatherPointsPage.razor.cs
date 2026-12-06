@@ -393,8 +393,8 @@ public partial class WeatherPointsPage
 
     /// <summary>
     /// The row menu, by claim (issue #388 §3; design system · wxPointMenuItems): Weather settings… · Refresh forecast
-    /// (forecast on) · divider · Delete weather history… (history off) · Delete weather point… (both off, not the
-    /// household default). An interrupted purge offers only Continue deleting…. Absent, never dimmed; every item names
+    /// (forecast on) · divider · Delete weather history… (history off) · Delete weather point… (not the household
+    /// default; a forecast or history still on is turned off by the delete itself). An interrupted purge offers only Continue deleting…. Absent, never dimmed; every item names
     /// the point.
     /// </summary>
     internal static IReadOnlyList<OdsMenuItem> BuildRowActions(
@@ -421,7 +421,7 @@ public partial class WeatherPointsPage
             }
         }
 
-        var canDeletePoint = !p.ForecastEnabled && !p.HistoryEnabled && !p.IsHouseholdDefault;
+        var canDeletePoint = !p.IsHouseholdDefault;
         if (canDelete && (!p.HistoryEnabled || canDeletePoint))
         {
             if (items.Count > 0)
