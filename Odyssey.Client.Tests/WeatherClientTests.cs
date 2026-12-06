@@ -30,18 +30,37 @@ public class WeatherClientTests : IDisposable
     // ── Symbols and units ────────────────────────────────────────────────────────────────────────
 
     [Theory]
-    [InlineData("clearsky_day", "Clear sky", "wb_sunny")]
-    [InlineData("clearsky_night", "Clear sky", "bedtime")]
-    [InlineData("partlycloudy_polartwilight", "Partly cloudy", "wb_twilight")]
-    [InlineData("cloudy", "Cloudy", "cloud")]
-    [InlineData("lightrain", "Light rain", "grain")]
-    [InlineData("heavysleetshowersandthunder_day", "Heavy sleet showers and thunder", "thunderstorm")]
-    [InlineData("tornado_day", "Unknown conditions", "cloud")]
-    public void Every_symbol_has_words_and_an_unknown_one_is_never_guessed(string code, string label, string icon)
+    [InlineData("clearsky_day", "Clear sky", "clearsky_day")]
+    [InlineData("clearsky_night", "Clear sky", "clearsky_night")]
+    [InlineData("partlycloudy_polartwilight", "Partly cloudy", "partlycloudy_polartwilight")]
+    [InlineData("cloudy", "Cloudy", "cloudy")]
+    [InlineData("lightrain", "Light rain", "lightrain")]
+    [InlineData("heavysleetshowersandthunder_day", "Heavy sleet showers and thunder", "heavysleetshowersandthunder_day")]
+    // A variant base without a variant draws its day glyph; a variant on a base that has none is ignored.
+    [InlineData("fair", "Fair", "fair_day")]
+    [InlineData("rainshowers_sometime", "Rain showers", "rainshowers_day")]
+    [InlineData("fog_night", "Fog", "fog")]
+    // MET spells two thunder bases with a doubled "s" and so do its files, whichever spelling arrives.
+    [InlineData("lightsleetshowersandthunder_night", "Light sleet showers and thunder", "lightssleetshowersandthunder_night")]
+    public void Every_symbol_has_words_and_mets_own_glyph(string code, string label, string file)
     {
         var symbol = WeatherVisuals.SymbolOf(code)!;
+        Assert.True(symbol.Known);
         Assert.Equal(label, symbol.Label);
-        Assert.Equal(icon, symbol.Icon);
+        Assert.Equal($"images/weather/{file}.svg", symbol.Image);
+    }
+
+    [Theory]
+    [InlineData("tornado_day")]
+    // Thunder only comes with rain, sleet or snow in MET's legend: a clear sky with thunder is not guessed at.
+    [InlineData("clearskyandthunder_day")]
+    public void An_unknown_symbol_is_never_guessed(string code)
+    {
+        var symbol = WeatherVisuals.SymbolOf(code)!;
+        Assert.False(symbol.Known);
+        Assert.Equal("Unknown conditions", symbol.Label);
+        Assert.Null(symbol.Image);
+        Assert.Equal("cloud", symbol.Icon);
     }
 
     [Theory]
@@ -52,7 +71,7 @@ public class WeatherClientTests : IDisposable
         var symbol = WeatherVisuals.SymbolOf(code)!;
         Assert.True(symbol.Known);
         Assert.Equal(label, symbol.Label);
-        Assert.Equal("thunderstorm", symbol.Icon);
+        Assert.Equal($"images/weather/{code}.svg", symbol.Image);
     }
 
     [Fact]

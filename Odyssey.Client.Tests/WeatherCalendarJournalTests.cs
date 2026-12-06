@@ -91,7 +91,9 @@ public class WeatherCalendarJournalTests : IDisposable
         Assert.Contains(VisibleName(button), button.GetAttribute("aria-label")!, StringComparison.Ordinal);
         Assert.Equal("dialog", button.GetAttribute("aria-haspopup"));
         Assert.Equal("false", button.GetAttribute("aria-expanded"));
-        Assert.Equal("water_drop", cut.Find(".wx-jl-ic .material-icons").TextContent.Trim());
+        var glyph = cut.Find(".wx-jl-ic img.wx-sym");
+        Assert.Equal("images/weather/rain.svg", glyph.GetAttribute("src"));
+        Assert.Equal("", glyph.GetAttribute("alt"));
     }
 
     [Fact]
@@ -545,7 +547,13 @@ public class WeatherCalendarJournalTests : IDisposable
         Assert.Equal("Weather", cut.Find($"#{group.GetAttribute("aria-labelledby")}").TextContent.Trim());
         Assert.Empty(cut.FindAll("h1, h2, h3, h4, h5, h6, [role=heading]"));
         Assert.Equal("Hourly weather for <img src=x onerror=alert(1)>", cut.Find("caption").TextContent);
-        Assert.Empty(cut.FindAll("img"));
+        // The title is text, never markup: the only pictures are MET's own glyphs.
+        Assert.All(cut.FindAll("img"), img =>
+        {
+            Assert.Contains("wx-sym", img.ClassList);
+            Assert.StartsWith("images/weather/", img.GetAttribute("src"), StringComparison.Ordinal);
+            Assert.Null(img.GetAttribute("onerror"));
+        });
         Assert.Contains("As forecast, issued", cut.Markup, StringComparison.Ordinal);
         Assert.Contains("Hourly weather is never measured.", cut.Markup, StringComparison.Ordinal);
         Assert.Contains("Weather at Oslo, your default weather point. This event has no place.", cut.Markup, StringComparison.Ordinal);

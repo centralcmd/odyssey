@@ -4,8 +4,14 @@ using Odyssey.Dtos.Journal;
 
 namespace Odyssey.Client.Pages.Weather;
 
-/// <summary>A MET symbol as the client shows it: a Material Icons glyph that only echoes the words.</summary>
-public sealed record WeatherSymbolInfo(string? Code, string Label, string Icon, bool Known);
+/// <summary>
+/// A MET symbol as the client shows it: MET Norway's own glyph (<see cref="Image"/>, a path under
+/// <c>wwwroot</c>), or, where MET has none (an unknown code, a dry day nobody measured the sky of), the Material
+/// Icons glyph <see cref="Icon"/>. <see cref="Icon"/> is drawn only when <see cref="Image"/> is null; for a
+/// symbol with an image it is the neutral <c>cloud</c> and means nothing. The words are always rendered beside the
+/// glyph or carried as its accessible name.
+/// </summary>
+public sealed record WeatherSymbolInfo(string? Code, string Label, string Icon, bool Known, string? Image = null);
 
 /// <summary>A <see cref="WeatherFetchFailureKind"/> in words, with its explanation.</summary>
 public sealed record WeatherFailureInfo(string Label, string Help);
@@ -49,52 +55,69 @@ public static class WeatherVisuals
             ? own.WeatherPointId.ToString("D")
             : FollowHouseholdDefault;
 
-    private sealed record Symbol(string Base, string Label, string Icon, string Night);
+    /// <summary>Where the vendored MET glyphs are served from (<c>wwwroot/images/weather/</c>, see its README).</summary>
+    public const string SymbolImageFolder = "images/weather/";
 
-    private static Symbol S(string b, string label, string icon, string? night = null) => new(b, label, icon, night ?? icon);
+    /// <summary>The Material glyph for a code the registry does not know: a neutral cloud, never a guess.</summary>
+    private const string UnknownIcon = "cloud";
 
-    // MET codes are a base name plus an optional _day / _night / _polartwilight variant. Material Icons has
-    // no sleet, no light-vs-heavy and few night glyphs, so several bases share a glyph and the words are
-    // always rendered beside it or carried as its accessible name.
-    private static readonly Dictionary<string, Symbol> Symbols = new Symbol[]
+    // MET codes are a base name plus an optional _day / _night / _polartwilight variant, and MET draws one glyph
+    // per code (https://github.com/metno/weathericons), so the file is the code itself. Only the clear-to-partly
+    // cloudy and the showers bases have variants.
+    private static readonly Dictionary<string, string> Labels = new(StringComparer.Ordinal)
     {
-        S("clearsky", "Clear sky", "wb_sunny", "bedtime"),
-        S("fair", "Fair", "wb_sunny", "nights_stay"),
-        S("partlycloudy", "Partly cloudy", "filter_drama", "nights_stay"),
-        S("cloudy", "Cloudy", "cloud"),
-        S("fog", "Fog", "foggy"),
-        S("lightrainshowers", "Light rain showers", "grain"),
-        S("rainshowers", "Rain showers", "water_drop"),
-        S("heavyrainshowers", "Heavy rain showers", "umbrella"),
-        S("lightrain", "Light rain", "grain"),
-        S("rain", "Rain", "water_drop"),
-        S("heavyrain", "Heavy rain", "umbrella"),
-        S("lightsleetshowers", "Light sleet showers", "cloudy_snowing"),
-        S("sleetshowers", "Sleet showers", "cloudy_snowing"),
-        S("heavysleetshowers", "Heavy sleet showers", "cloudy_snowing"),
-        S("lightsleet", "Light sleet", "cloudy_snowing"),
-        S("sleet", "Sleet", "cloudy_snowing"),
-        S("heavysleet", "Heavy sleet", "cloudy_snowing"),
-        S("lightsnowshowers", "Light snow showers", "sunny_snowing", "snowing"),
-        S("snowshowers", "Snow showers", "sunny_snowing", "snowing"),
-        S("heavysnowshowers", "Heavy snow showers", "ac_unit"),
-        S("lightsnow", "Light snow", "snowing"),
-        S("snow", "Snow", "ac_unit"),
-        S("heavysnow", "Heavy snow", "severe_cold"),
-    }.ToDictionary(s => s.Base, StringComparer.Ordinal);
+        ["clearsky"] = "Clear sky",
+        ["fair"] = "Fair",
+        ["partlycloudy"] = "Partly cloudy",
+        ["cloudy"] = "Cloudy",
+        ["fog"] = "Fog",
+        ["lightrainshowers"] = "Light rain showers",
+        ["rainshowers"] = "Rain showers",
+        ["heavyrainshowers"] = "Heavy rain showers",
+        ["lightrain"] = "Light rain",
+        ["rain"] = "Rain",
+        ["heavyrain"] = "Heavy rain",
+        ["lightsleetshowers"] = "Light sleet showers",
+        ["sleetshowers"] = "Sleet showers",
+        ["heavysleetshowers"] = "Heavy sleet showers",
+        ["lightsleet"] = "Light sleet",
+        ["sleet"] = "Sleet",
+        ["heavysleet"] = "Heavy sleet",
+        ["lightsnowshowers"] = "Light snow showers",
+        ["snowshowers"] = "Snow showers",
+        ["heavysnowshowers"] = "Heavy snow showers",
+        ["lightsnow"] = "Light snow",
+        ["snow"] = "Snow",
+        ["heavysnow"] = "Heavy snow",
+    };
 
     private const string Thunder = "andthunder";
 
-    // MET's own legend spells two thunder bases with a doubled "s"; they are real wire codes.
+    private static readonly string[] Variants = ["day", "night", "polartwilight"];
+
+    // MET's own legend spells two thunder bases with a doubled "s"; they are real wire codes, and MET's files
+    // carry the same spelling.
     private static readonly Dictionary<string, string> BaseAliases = new(StringComparer.Ordinal)
     {
         ["lightssleetshowers"] = "lightsleetshowers",
         ["lightssnowshowers"] = "lightsnowshowers",
     };
 
+    private static readonly Dictionary<string, string> ThunderFileBases =
+        BaseAliases.ToDictionary(a => a.Value, a => a.Key, StringComparer.Ordinal);
+
+    private static bool HasVariants(string key) =>
+        key is "clearsky" or "fair" or "partlycloudy" || key.EndsWith("showers", StringComparison.Ordinal);
+
+    /// <summary>Thunder only ever comes with rain, sleet or snow in MET's legend.</summary>
+    private static bool TakesThunder(string key) =>
+        key.Contains("rain", StringComparison.Ordinal) || key.Contains("sleet", StringComparison.Ordinal)
+        || key.Contains("snow", StringComparison.Ordinal);
+
     /// <summary>
-    /// The glyph and words for a MET code. An <c>…andthunder</c> code takes the thunder glyph and adds the
-    /// words; an unknown code is the neutral cloud and "Unknown conditions" — never a guess.
+    /// The glyph and words for a MET code. An <c>…andthunder</c> code adds the words; a code the registry does not
+    /// know is the neutral Material cloud and "Unknown conditions" — never a guess. A variant base without a
+    /// variant takes its day glyph; a variant on a base that has none is ignored.
     /// </summary>
     public static WeatherSymbolInfo? SymbolOf(string? code)
     {
@@ -109,23 +132,19 @@ public static class WeatherVisuals
         var thunder = raw.EndsWith(Thunder, StringComparison.Ordinal);
         var key = thunder ? raw[..^Thunder.Length] : raw;
         key = BaseAliases.GetValueOrDefault(key, key);
-        if (!Symbols.TryGetValue(key, out var symbol))
+        if (!Labels.TryGetValue(key, out var label) || (thunder && !TakesThunder(key)))
         {
-            return new WeatherSymbolInfo(code, "Unknown conditions", "cloud", false);
+            return new WeatherSymbolInfo(code, "Unknown conditions", UnknownIcon, false);
         }
 
-        if (thunder)
+        var file = thunder ? ThunderFileBases.GetValueOrDefault(key, key) + Thunder : key;
+        if (HasVariants(key))
         {
-            return new WeatherSymbolInfo(code, $"{symbol.Label} and thunder", "thunderstorm", true);
+            file += "_" + (Variants.Contains(variant) ? variant : "day");
         }
 
-        var icon = variant switch
-        {
-            "night" => symbol.Night,
-            "polartwilight" when symbol.Night != symbol.Icon => "wb_twilight",
-            _ => symbol.Icon,
-        };
-        return new WeatherSymbolInfo(code, symbol.Label, icon, true);
+        return new WeatherSymbolInfo(code, thunder ? $"{label} and thunder" : label, UnknownIcon, true,
+            $"{SymbolImageFolder}{file}.svg");
     }
 
     /// <summary>The neutral glyph for a dry measured day whose sky nobody measured.</summary>

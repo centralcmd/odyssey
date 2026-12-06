@@ -40,7 +40,7 @@
                             }@WeatherDayHours.VisibleTime(step, Day)</span>
                         <span class="sr-only">@WeatherDayHours.SpokenTime(step, Day, now)</span>
                     </th>
-                    <td><span class="wx-hours-cond"><span aria-hidden="true"><OdsMIcon Name="@(symbol?.Icon ?? "cloud")" Size="20" /></span>@(symbol?.Label ?? "Unknown conditions")</span></td>
+                    <td><span class="wx-hours-cond"><span aria-hidden="true"><WeatherSymbolIcon Symbol="symbol" Size="20" /></span>@(symbol?.Label ?? "Unknown conditions")</span></td>
                     <td class="wx-hours-num">@Measure(step.AirTemperatureC, WeatherVisuals.Temp)</td>
                     <td>
                         <span aria-hidden="true">@WeatherVisuals.Mm(step.PrecipitationMm)<span class="wx-muted"> · </span>@WeatherVisuals.Pct(step.PrecipitationProbabilityPct)</span>
