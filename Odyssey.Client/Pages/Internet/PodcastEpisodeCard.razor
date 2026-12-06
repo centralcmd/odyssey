@@ -178,13 +178,13 @@
                     }
                     @if (detail.ShowNotesUnavailable)
                     {
-                        <OdsInfoTile Icon="sticky_note_2" Label="Show notes" Wide="true" WrapValue="true" ValueVariant="OdsInfoTileVariant.Text" Tone="OdsInfoTileTone.Muted">
+                        <OdsInfoTile Icon="sticky_note_2" Label="Show notes" Wide="true" WrapValue="true" ValueVariant="OdsInfoTileVariant.Text">
                             <Value>@ShowNotesUnavailableText</Value>
                         </OdsInfoTile>
                     }
                     else if (detail.ShowNotesOmittedReason is not null)
                     {
-                        <OdsInfoTile Icon="sticky_note_2" Label="Show notes" Wide="true" WrapValue="true" ValueVariant="OdsInfoTileVariant.Text" Tone="OdsInfoTileTone.Muted">
+                        <OdsInfoTile Icon="sticky_note_2" Label="Show notes" Wide="true" WrapValue="true" ValueVariant="OdsInfoTileVariant.Text">
                             <Value>@ShowNotesOmittedText</Value>
                         </OdsInfoTile>
                     }
