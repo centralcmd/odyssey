@@ -343,7 +343,9 @@ public class PodcastsPageTests
         Assert.Contains("On the server · 47.0 MB · MP3.", card.QuerySelector(".odc-mplayer-status")!.TextContent, StringComparison.Ordinal);
         Assert.Contains("Last saved to a device", card.TextContent, StringComparison.Ordinal);
         var headings = card.QuerySelectorAll("[aria-level='4']").Select(h => h.TextContent.Trim()).ToList();
-        Assert.Equal(["About this episode", "Chapters", "Show notes"], headings);
+        Assert.Equal(["Chapters"], headings);
+        var tiles = card.QuerySelectorAll(".pod-text-tiles .odc-infotile.wide .odc-infotile-k").Select(k => k.TextContent.Trim()).ToList();
+        Assert.Equal(["About this episode", "Show notes"], tiles);
         Assert.Contains("From the publisher’s chapter file", card.TextContent, StringComparison.Ordinal);
         Assert.Equal("PT12M4S", card.QuerySelector(".pod-chapter time")!.GetAttribute("datetime"));
     }

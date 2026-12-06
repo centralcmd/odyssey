@@ -27,7 +27,9 @@
 .pod-audio-sub { margin: 0; font: var(--fw-regular) var(--fs-body2)/var(--lh-normal) var(--font-sans); color: var(--mud-palette-text-secondary); }
 .pod-audio-trouble { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
 
-/* ---------- Sections (About · Chapters · Show notes · Images) ---------- */
+/* ---------- Description tiles (About · Show notes) and sections (Chapters · Images) ----------
+   min-width: 0 lets a long unbroken run (a URL) wrap inside the wide tile instead of widening the grid track. */
+.pod-text-tiles .odc-infotile { min-width: 0; }
 .pod-section { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .pod-media { max-inline-size: 40rem; }
 
