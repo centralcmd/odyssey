@@ -372,14 +372,37 @@
 .wx-where { display: flex; align-items: flex-start; gap: 6px; margin: 0; font: var(--fw-regular) var(--fs-body2)/1.45 var(--font-sans); color: var(--mud-palette-text-secondary); }
 .wx-where .material-icons { margin-top: 2px; flex: none; }
 
-/* Journal — the disclosure is its own full-width row below .jec-meta. */
-.wx-jw { width: 100%; }
-.wx-jw .odc-collapsible-trigger { min-height: 24px; padding-block: 4px; font: var(--fw-regular) var(--fs-caption)/1.4 var(--font-sans); color: var(--mud-palette-text-secondary); text-align: left; }
-.wx-jw .odc-collapsible-trigger:hover { color: var(--mud-palette-text-primary); }
-.wx-jw .odc-collapsible-title { white-space: normal; overflow-wrap: anywhere; }
-.wx-jw-line { display: inline-flex; align-items: flex-start; gap: 6px; }
-.wx-jw-ic { display: inline-flex; color: var(--brand-text); margin-top: 1px; }
-.wx-jw-body { display: flex; flex-direction: column; gap: 10px; padding: 6px 0 4px 26px; }
+/* Journal — the day's weather anchored to the BOTTOM of the card's date leaf (.jec-leaf; the card's
+   .jec-weather wrapper carries the margin-top: auto). A short hairline (10 px below the month at the least)
+   sits above the conditions glyph over the day's high in °C. The figure is an OdsPopupMenu trigger; its details
+   open in the panel (.wx-jpop). */
+.wx-jl { position: relative; display: flex; justify-content: center; align-self: stretch; margin-top: auto; padding-top: 22px; }
+.wx-jl::before { content: ''; position: absolute; top: 10px; left: 50%; width: 24px; transform: translateX(-50%); border-top: 1px solid var(--mud-palette-divider); }
+.wx-jl-btn { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; min-width: 56px; min-height: 44px; padding: 6px 6px 5px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--mud-palette-text-primary); font: inherit; }
+.wx-jl-btn:hover, .wx-jl-btn[aria-expanded='true'] { background: var(--mud-palette-action-default-hover); }
+.wx-jl-btn:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring); outline-offset: var(--focus-ring-offset); }
+.wx-jl-ic { display: inline-flex; color: var(--brand-text); }
+.wx-jl-t { font: var(--fw-medium) var(--fs-body2)/1.2 var(--font-sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* The popover panel — on the shared .odc-popmenu-paper surface, wider and padded for prose. */
+.mud-popover.wx-jpop-paper { width: min(380px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto; }
+/* A phone has no room beside the leaf: MudPopover flips vertically only, so the panel would run off the right edge and
+   widen the page. Pin it to the viewport's gutters instead (its top still follows the figure). */
+@media (max-width: 599.98px) {
+  .mud-popover.wx-jpop-paper { left: 8px !important; width: calc(100vw - 16px); }
+}
+/* .mud-list's own padding (MudBlazor loads after this sheet) would win at equal specificity. */
+.mud-popover.wx-jpop-paper .wx-jpop { display: block; padding: 14px 16px 12px; color: var(--mud-palette-text-primary); font-family: var(--font-sans); }
+.wx-jpop-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--mud-palette-divider); }
+.wx-jpop-ic { display: inline-flex; flex: none; color: var(--brand-text); }
+.wx-jpop-hd { flex: 1; min-width: 0; }
+.wx-jpop-t { margin: 0; font: var(--fw-medium) var(--fs-body1)/1.3 var(--font-sans); }
+.wx-jpop-date { font-weight: var(--fw-regular); color: var(--mud-palette-text-secondary); }
+.wx-jpop-sub { margin: 2px 0 0; font: var(--fw-regular) var(--fs-caption)/1.4 var(--font-sans); font-variant-numeric: tabular-nums; color: var(--mud-palette-text-secondary); }
+.wx-jpop-x { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; margin: -6px -8px 0 0; border: 0; border-radius: 50%; background: transparent; color: var(--mud-palette-text-secondary); cursor: pointer; }
+.wx-jpop-x:hover { background: var(--mud-palette-action-default-hover); color: var(--mud-palette-text-primary); }
+.wx-jpop-x:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring); outline-offset: var(--focus-ring-offset); }
+.wx-jw-body { display: flex; flex-direction: column; gap: 10px; }
 .wx-jw-halves { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px 24px; }
 .wx-jw-half-t { margin: 0 0 4px; font: var(--fw-medium) var(--fs-caption)/1.3 var(--font-sans); letter-spacing: .04em; text-transform: uppercase; color: var(--mud-palette-text-secondary); }
 .wx-jw-dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; font: var(--fw-regular) var(--fs-body2)/1.4 var(--font-sans); }
@@ -414,13 +437,13 @@
 @media (max-width: 600px) {
   .cal-agenda-row { flex-wrap: wrap; }
   .cal-agenda-row .wx-evs { flex-basis: 100%; padding-left: 0; }
-  .wx-jw-body { padding-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .wx-jw .odc-collapsible-chev, .wx-ev-skel .odc-skeleton { transition: none; animation: none; }
+  .wx-ev-skel .odc-skeleton { transition: none; animation: none; }
 }
 @media (forced-colors: active) {
-  .wx-jw-ic, .wx-evs .wx-glyph-ic, .wx-where .material-icons { color: CanvasText; }
+  .wx-jl-ic, .wx-jpop-ic, .wx-evs .wx-glyph-ic, .wx-where .material-icons { color: CanvasText; }
+  .wx-jl::before { border-top-color: CanvasText; }
 }
 
 /* ---------- Stations list (#659 §3.2) ----------

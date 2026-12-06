@@ -24,11 +24,18 @@ public sealed class FrostObservationSource(HttpClient http) : IWeatherObservatio
 
     private static readonly TimeSpan Budget = TimeSpan.FromSeconds(10);
 
+    /// <summary>Daily mean cloud area fraction, in oktas (0 clear to 8 overcast).</summary>
+    internal const string CloudElement = "mean(cloud_area_fraction P1D)";
+
+    /// <summary>One okta is an eighth of the sky.</summary>
+    private const decimal PercentPerOkta = 12.5m;
+
     /// <summary>The element a station must report to serve a group — the one the lookup filters on.</summary>
     public static string LookupElement(WeatherMeasureGroup group) => group switch
     {
         WeatherMeasureGroup.Precipitation => "sum(precipitation_amount P1D)",
         WeatherMeasureGroup.Wind => "mean(wind_speed P1D)",
+        WeatherMeasureGroup.Cloud => CloudElement,
         _ => "mean(air_temperature P1D)",
     };
 
@@ -37,6 +44,7 @@ public sealed class FrostObservationSource(HttpClient http) : IWeatherObservatio
     {
         WeatherMeasureGroup.Precipitation => ["sum(precipitation_amount P1D)"],
         WeatherMeasureGroup.Wind => ["mean(wind_speed P1D)", "max(wind_speed_of_gust P1D)"],
+        WeatherMeasureGroup.Cloud => [CloudElement],
         _ => ["mean(air_temperature P1D)", "min(air_temperature P1D)", "max(air_temperature P1D)"],
     };
 
@@ -246,12 +254,14 @@ public sealed class FrostObservationSource(HttpClient http) : IWeatherObservatio
                 Temp(day.Value, "max(air_temperature P1D)"),
                 Wind(day.Value, "mean(wind_speed P1D)"),
                 Wind(day.Value, "max(wind_speed_of_gust P1D)"),
-                Get(day.Value, "sum(precipitation_amount P1D)", 0, 500))
+                Get(day.Value, "sum(precipitation_amount P1D)", 0, 500),
+                Get(day.Value, CloudElement, 0, 8) is { } oktas ? Math.Round(oktas * PercentPerOkta, 1) : null)
             {
                 StationId = day.Key.Station,
             })
             .Where(day => day.MeanTempC is not null || day.MinTempC is not null || day.MaxTempC is not null
-                || day.PrecipitationMm is not null || day.MeanWindSpeedMps is not null || day.MaxWindGustMps is not null)
+                || day.PrecipitationMm is not null || day.MeanWindSpeedMps is not null || day.MaxWindGustMps is not null
+                || day.MeanCloudCoverPct is not null)
             .ToList();
     }
 

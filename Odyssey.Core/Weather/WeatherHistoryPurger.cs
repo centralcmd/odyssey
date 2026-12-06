@@ -124,12 +124,14 @@ public sealed class RelationalWeatherHistoryPurger(OdysseyContext context) : IWe
                 .SetProperty(d => d.ObservedMeanTempC, (decimal?)null)
                 .SetProperty(d => d.ObservedMeanWindSpeedMps, (decimal?)null)
                 .SetProperty(d => d.ObservedMaxWindGustMps, (decimal?)null)
+                .SetProperty(d => d.ObservedMeanCloudCoverPct, (decimal?)null)
                 .SetProperty(d => d.ObservedPrecipitationMm, (decimal?)null)
                 .SetProperty(d => d.ObservedFetchedAtUtc, (DateTime?)null)
                 .SetProperty(d => d.ObservedSiteVersion, (int?)null)
                 .SetProperty(d => d.ObservedTemperatureStationId, (string?)null)
                 .SetProperty(d => d.ObservedPrecipitationStationId, (string?)null)
-                .SetProperty(d => d.ObservedWindStationId, (string?)null), cancellationToken);
+                .SetProperty(d => d.ObservedWindStationId, (string?)null)
+                .SetProperty(d => d.ObservedCloudStationId, (string?)null), cancellationToken);
 
         // The final transaction: forget the station and the observation markers, then lift the fence.
         var strategy = context.Database.CreateExecutionStrategy();
@@ -245,12 +247,14 @@ public sealed class TrackedWeatherHistoryPurger(OdysseyContext context) : IWeath
             day.ObservedMeanTempC = null;
             day.ObservedMeanWindSpeedMps = null;
             day.ObservedMaxWindGustMps = null;
+            day.ObservedMeanCloudCoverPct = null;
             day.ObservedPrecipitationMm = null;
             day.ObservedFetchedAtUtc = null;
             day.ObservedSiteVersion = null;
             day.ObservedTemperatureStationId = null;
             day.ObservedPrecipitationStationId = null;
             day.ObservedWindStationId = null;
+            day.ObservedCloudStationId = null;
             days++;
         }
 

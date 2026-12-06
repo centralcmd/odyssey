@@ -537,7 +537,7 @@ public class LocationMapTests : IAsyncLifetime
     }
 
     [Fact]
-    public void Valid_markers_keep_usable_unique_nearby_markers_up_to_three()
+    public void Valid_markers_keep_usable_unique_nearby_markers_up_to_four()
     {
         const decimal lat = 61.5m;
         const decimal lng = 10.1m;
@@ -546,8 +546,8 @@ public class LocationMapTests : IAsyncLifetime
         Assert.Empty(OdsLocationMap.ValidMarkers([Marker("A")], 91m, lng));
 
         var kept = OdsLocationMap.ValidMarkers(
-            [Marker("A"), Marker("A", 61.4m), Marker("B", 95m), Marker("C"), Marker("D"), Marker("E")], lat, lng);
-        Assert.Equal(["A", "C", "D"], kept.Select(m => m.Id));
+            [Marker("A"), Marker("A", 61.4m), Marker("B", 95m), Marker("C"), Marker("D"), Marker("E"), Marker("F")], lat, lng);
+        Assert.Equal(["A", "C", "D", "E"], kept.Select(m => m.Id));
         Assert.Equal(61.6m, kept[0].Latitude);
 
         // One marker beyond a degree of the point drops the set: the data is wrong, not just far.

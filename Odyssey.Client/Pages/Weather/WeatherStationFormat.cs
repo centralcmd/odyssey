@@ -49,7 +49,7 @@ internal static class WeatherStationFormat
     public sealed record DistinctStation(WeatherPointStation Station, IReadOnlyList<WeatherMeasureGroup> Groups);
 
     private static readonly WeatherMeasureGroup[] GroupOrder =
-        [WeatherMeasureGroup.Temperature, WeatherMeasureGroup.Precipitation, WeatherMeasureGroup.Wind];
+        [WeatherMeasureGroup.Temperature, WeatherMeasureGroup.Precipitation, WeatherMeasureGroup.Wind, WeatherMeasureGroup.Cloud];
 
     /// <summary>One entry per DISTINCT station id, in group order — a station serving two groups is one entry.</summary>
     public static IReadOnlyList<DistinctStation> Distinct(IReadOnlyList<WeatherPointStation>? stations)
@@ -178,7 +178,8 @@ internal static class WeatherStationFormat
             {
                 WeatherMeasureGroup.Temperature => entry.TemperatureStationId,
                 WeatherMeasureGroup.Precipitation => entry.PrecipitationStationId,
-                _ => entry.WindStationId,
+                WeatherMeasureGroup.Wind => entry.WindStationId,
+                _ => entry.CloudStationId,
             };
             if (id is null)
             {

@@ -2,33 +2,63 @@
 @using Odyssey.Dtos.Journal
 @*
     JournalEntryWeather — the weather for a journal entry's day (issue #363 §3.2; design system ·
-    WeatherCalendarJournal.jsx). A flush disclosure on its OWN full-width row below the card's meta row; its
-    details open below it, inside the card. Renders nothing unless the item is Ok with a day.
+    WeatherCalendarJournal.jsx). It sits at the foot of the card's date leaf, anchored to its bottom edge: the
+    conditions glyph over the day's high in °C ("12°C"). An entry is about a day, so the leaf carries the day's
+    weather the way it carries the date. Renders nothing unless the item is Ok with a day.
 
-    The button text is the whole accessible name — "Weather: Rain, high 8°, low 4°, 7.4 mm of rain, measured" —
-    and expanded/collapsed is aria-expanded alone, so the name never says "show" or "hide". The entry's date is
-    the card's leaf, so it is not repeated; any date here comes from the item, never the client's reading of
-    EntryDate.
+    The figure is the trigger of an OdsPopupMenu in panel mode: a non-modal role="dialog" portalled out of the
+    card, opening beside the leaf and growing upward from the figure's foot, over the card body (MudPopover flips it where
+    that does not fit). Its accessible name —
+    "Weather: Clear sky, high 12°C, measured" — contains the visible "12°C"; the glyph is aria-hidden. The panel
+    holds the details: where, the forecast and measured halves, the stale line and MET's attribution. Esc, Tab
+    out and the close button return focus to the figure; an outside click closes it where focus now is.
+
+    A measured-only day has no MET symbol, so its glyph is derived from Frost's measurements
+    (WeatherVisuals.DayConditions); the thermometer stands in only when nothing says anything.
 *@
 
 @if (Item is { Status: WeatherStatus.Ok, Day: { } day })
 {
-    var symbol = WeatherVisuals.SymbolOf(day.Forecast?.SymbolCode);
-    <div class="wx-jw">
-        <OdsCollapsible HeadingLevel="0" Flush="true" Open="Open" OnToggle="OnToggle">
-            <Title>
-                <span class="wx-jw-line">
-                    <span class="wx-jw-ic" aria-hidden="true"><OdsMIcon Name="@(symbol?.Icon ?? "thermostat")" Size="16" /></span>
-                    <span>@WeatherEventText.JournalLine(day)</span>
-                </span>
-            </Title>
+    var conditions = WeatherVisuals.DayConditions(day);
+    var icon = conditions?.Icon ?? "thermostat";
+    var label = conditions?.Label ?? "Weather";
+    var measuredConditions = WeatherVisuals.MeasuredConditions(day.Observed);
+    <div class="wx-jl">
+        <OdsPopupMenu @ref="_popup"
+                      TriggerClass="wx-jl-btn"
+                      AriaLabel="@WeatherEventText.JournalLeafName(day)"
+                      PanelLabel="@(DateLabel is null ? $"Weather: {label}" : $"Weather: {label}, {DateLabel}")"
+                      PopoverClass="wx-jpop-paper"
+                      ListClass="wx-jpop"
+                      AnchorOrigin="Origin.BottomRight"
+                      TransformOrigin="Origin.BottomLeft"
+                      RelativeWidth="DropdownWidth.Ignore"
+                      OpenChanged="OnToggle">
+            <TriggerContent>
+                <span class="wx-jl-ic" aria-hidden="true"><OdsMIcon Name="@icon" Size="22" /></span>
+                <span class="wx-jl-t">@WeatherEventText.JournalLeafFigure(day)</span>
+            </TriggerContent>
             <ChildContent>
+                <div class="wx-jpop-head">
+                    <span class="wx-jpop-ic" aria-hidden="true"><OdsMIcon Name="@icon" Size="28" /></span>
+                    <div class="wx-jpop-hd">
+                        <p class="wx-jpop-t">@label@if (DateLabel is not null)
+                            {
+                                <span class="wx-jpop-date"> · @DateLabel</span>
+                            }</p>
+                        <p class="wx-jpop-sub">@WeatherEventText.JournalLeafSummary(day)</p>
+                    </div>
+                    <button type="button" class="wx-jpop-x" aria-label="Close weather" @onclick="CloseAsync">
+                        <OdsMIcon Name="close" Size="18" />
+                    </button>
+                </div>
                 <div class="wx-jw-body">
                     <WeatherWhereLine ResolvedFrom="Item.ResolvedFrom" Point="Item.Point" LinkedLocation="Item.LinkedLocation"
                                       DistanceKm="Item.DistanceKm" Noun="entry" />
                     <div class="wx-jw-halves">
                         @if (day.Forecast is { } f)
                         {
+                            var symbol = WeatherVisuals.SymbolOf(f.SymbolCode);
                             <div class="wx-jw-half">
                                 <p class="wx-jw-half-t">Forecast</p>
                                 <dl class="wx-jw-dl">
@@ -60,10 +90,19 @@
                             <div class="wx-jw-half">
                                 <p class="wx-jw-half-t">Measured</p>
                                 <dl class="wx-jw-dl">
+                                    @if (measuredConditions is not null)
+                                    {
+                                        <dt>Conditions</dt>
+                                        <dd><span class="wx-glyph labelled"><span class="wx-glyph-ic" aria-hidden="true"><OdsMIcon Name="@measuredConditions.Icon" Size="18" /></span><span class="wx-glyph-label">@measuredConditions.Label (from measurements)</span></span></dd>
+                                    }
                                     <dt>High / low / mean</dt>
                                     <dd>@WeatherVisuals.Temp(o.MaxTempC) / @WeatherVisuals.Temp(o.MinTempC) / @WeatherVisuals.Temp(o.MeanTempC)</dd>
                                     <dt>Precipitation</dt><dd>@WeatherVisuals.Mm(o.PrecipitationMm)</dd>
                                     <dt>Wind</dt><dd><WeatherWind Speed="o.MeanWindSpeedMps" Gust="o.MaxWindGustMps" /></dd>
+                                    @if (o.MeanCloudCoverPct is not null)
+                                    {
+                                        <dt>Cloud cover</dt><dd>@WeatherVisuals.Pct(o.MeanCloudCoverPct)</dd>
+                                    }
                                 </dl>
                                 <p class="wx-jw-note">Measured values are UTC days; rain is counted 06:00–06:00 UTC.</p>
                             </div>
@@ -76,17 +115,23 @@
                     <p class="wx-jw-foot"><WeatherAttributionLine Attribution="Attribution" /></p>
                 </div>
             </ChildContent>
-        </OdsCollapsible>
+        </OdsPopupMenu>
     </div>
 }
 
 @code {
+    private OdsPopupMenu? _popup;
+
     [Parameter] public JournalEntryWeatherItem? Item { get; set; }
 
     /// <summary>MET's attribution as the batch response carried it.</summary>
     [Parameter] public WeatherAttribution? Attribution { get; set; }
 
-    [Parameter] public bool Open { get; set; }
+    /// <summary>The leaf's own date words ("Tue 14 Oct 26"), for the popover title; never re-derived here.</summary>
+    [Parameter] public string? DateLabel { get; set; }
 
+    /// <summary>Raised when the popover opens or closes.</summary>
     [Parameter] public EventCallback<bool> OnToggle { get; set; }
+
+    private Task CloseAsync() => _popup?.CloseAsync(restoreFocus: true) ?? Task.CompletedTask;
 }
