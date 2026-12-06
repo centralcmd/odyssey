@@ -1924,7 +1924,7 @@
       }
     },
     "DELETE /api/weather/points/{weatherPointId}": {
-      "summary": "Delete a weather point and all its data once both halves are off. Its places become unlinked.",
+      "summary": "Delete a weather point and all its data, turning its forecast and history off. Its places become unlinked.",
       "tags": [
         "WeatherPoints"
       ],
