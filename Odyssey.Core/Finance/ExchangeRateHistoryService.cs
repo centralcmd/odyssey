@@ -18,7 +18,7 @@ namespace Odyssey.Core.Finance;
 /// period's last day (UTC), or at <c>now</c> for today. A period before the currency's first rate has no point.
 /// </para>
 /// <para>
-/// The picker's list (<see cref="ExchangeRateHistory.AvailableCurrencyCodes"/>) is the latest-rate resolution over
+/// The picker's list (<see cref="ExchangeRateHistory.Available"/>) is the latest-rate resolution over
 /// every active currency, so it offers exactly the currencies a conversion into the main currency would find a
 /// rate for now.
 /// </para>
@@ -52,8 +52,8 @@ public class ExchangeRateHistoryService(
             .Select(currency => currency.CurrencyCode)
             .ToListAsync(cancellationToken);
         var available = (await conversionService.GetLatestRatesToAsync(main, active, cancellationToken: cancellationToken))
-            .Keys
-            .Order(StringComparer.Ordinal)
+            .OrderBy(pair => pair.Key, StringComparer.Ordinal)
+            .Select(pair => new ExchangeRateHistoryAvailable { CurrencyCode = pair.Key, LatestRate = pair.Value })
             .ToList();
 
         // `to` is a whole UTC day; a rate counts when it took effect before that day ended, and never after now
@@ -96,7 +96,7 @@ public class ExchangeRateHistoryService(
             From = from,
             To = to,
             Interval = interval,
-            AvailableCurrencyCodes = available,
+            Available = available,
             Series = series,
             Attribution = fetched ? ExchangeRateSyncConstants.Attribution : null,
         };

@@ -179,7 +179,7 @@ public class ExchangeRateHistoryServiceTests
 
         var history = await Service(context).GetAsync(new ExchangeRateHistoryQuery());
 
-        Assert.Equal(["USD"], history.AvailableCurrencyCodes);
+        Assert.Equal([("USD", 10m)], history.Available.Select(available => (available.CurrencyCode, available.LatestRate)));
         Assert.Empty(history.Series);
         Assert.Equal("Norges Bank (NLOD 2.0)", history.Attribution);
     }

@@ -147,8 +147,8 @@ public class ExchangeRateInversionRelationalTests(MariaDbFixture fixture)
 
             Assert.Equal(DateOnly.FromDateTime(asOf), history.From);
             Assert.Equal(ExchangeRateHistoryInterval.Daily, history.Interval);
-            Assert.Contains("USD", history.AvailableCurrencyCodes);
-            Assert.Contains("NOK", history.AvailableCurrencyCodes);
+            Assert.Equal(await conversion.ConvertAsync(1m, "USD", "EUR"), history.Available.Single(a => a.CurrencyCode == "USD").LatestRate);
+            Assert.Equal(await conversion.ConvertAsync(1m, "NOK", "EUR"), history.Available.Single(a => a.CurrencyCode == "NOK").LatestRate);
             Assert.Equal(await conversion.ConvertAsync(1m, "USD", "EUR"), history.Series[0].Points[^1].Rate);
             Assert.Equal(await conversion.ConvertAsync(1m, "NOK", "EUR"), history.Series[1].Points[^1].Rate);
         }

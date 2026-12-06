@@ -38,7 +38,7 @@ public sealed class ExchangeRateHistoryQuery
 
     /// <summary>
     /// The currencies to chart, as repeated <c>codes=</c> keys. Empty is valid: the response then carries only
-    /// <see cref="ExchangeRateHistory.AvailableCurrencyCodes"/>, for the picker.
+    /// <see cref="ExchangeRateHistory.Available"/>, for the picker.
     /// </summary>
     public List<string> Codes { get; set; } = [];
 

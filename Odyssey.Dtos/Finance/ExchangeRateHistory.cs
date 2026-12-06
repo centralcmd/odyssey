@@ -29,16 +29,25 @@ public sealed record ExchangeRateHistory
     public ExchangeRateHistoryInterval Interval { get; set; }
 
     /// <summary>
-    /// Every active currency other than the main one with a rate into it in force now — what the chart's picker
-    /// offers — ordered by code. Returned on every call, also when no code was requested.
+    /// Every active currency other than the main one with a rate into it in force now, with that rate — what the
+    /// chart's picker offers — ordered by code. Returned on every call, also when no code was requested.
     /// </summary>
-    public List<string> AvailableCurrencyCodes { get; set; } = [];
+    public List<ExchangeRateHistoryAvailable> Available { get; set; } = [];
 
     /// <summary>One entry per requested code (other than the main currency), in request order.</summary>
     public List<ExchangeRateHistorySeries> Series { get; set; } = [];
 
     /// <summary>The provider attribution; null when no fetched row exists.</summary>
     public string? Attribution { get; set; }
+}
+
+/// <summary>A currency the chart can plot, and the rate into the main currency in force now.</summary>
+public sealed record ExchangeRateHistoryAvailable
+{
+    public string CurrencyCode { get; set; } = string.Empty;
+
+    /// <summary>Units of the main currency per 1 unit of <see cref="CurrencyCode"/>, unrounded.</summary>
+    public decimal LatestRate { get; set; }
 }
 
 /// <summary>One currency's sampled history. Empty when it had no rate into the main currency in the window.</summary>

@@ -78,8 +78,8 @@ public class ExchangeRateHistoryApiTests(ExchangeRateHistoryApiTests.Host host) 
         var body = (await response.Content.ReadFromJsonAsync<ExchangeRateHistory>())!;
         Assert.Equal("NOK", body.MainCurrencyCode);
         Assert.Equal(ExchangeRateHistoryInterval.Daily, body.Interval);
-        Assert.Contains("USD", body.AvailableCurrencyCodes);
-        Assert.Contains("EUR", body.AvailableCurrencyCodes);
+        Assert.Contains(body.Available, available => available is { CurrencyCode: "USD", LatestRate: 10.5m });
+        Assert.Contains(body.Available, available => available.CurrencyCode == "EUR");
         Assert.Equal(["USD", "EUR"], body.Series.Select(series => series.CurrencyCode));
         Assert.All(body.Series[0].Points, point => Assert.Equal(10.5m, point.Rate));
         Assert.NotEmpty(body.Series[0].Points);
