@@ -1,0 +1,56 @@
+@using Odyssey.Dtos.Journal
+@*
+    WeatherStationList — the Stations list under a weather point's map (issue #659 §3.2; design system · Weather.jsx
+    WeatherStationList): a heading one level below the record section's, then a <dl>, one group per measure group
+    looked up. The text equivalent of the station pins, so it never depends on the map: it renders while the map
+    loads, fails or cannot draw. Plain markup, no widget behaviour; every station string is text in a <bdi>.
+*@
+
+@if (Rows.Count > 0)
+{
+    <div class="wx-stations">
+        <h4 class="wx-stations-h">Stations</h4>
+        <dl class="wx-stations-dl">
+            @foreach (var s in Rows)
+            {
+                <div class="wx-stations-row">
+                    <dt>@WeatherMeasures.GroupLabel(s.Group)</dt>
+                    <dd>
+                        @if (s.StationId is not null)
+                        {
+                            var parts = WeatherStationFormat.ListParts(s, PointName);
+                            @for (var i = 0; i < parts.Count; i++)
+                            {
+                                var part = parts[i];
+                                @if (i > 0)
+                                {
+                                    <span class="sr-only">, </span><span class="wx-stations-sep" aria-hidden="true">·</span>
+                                }
+                                <bdi class="@(part == WeatherStationFormat.NotOnMap ? "wx-muted" : null)">@part</bdi>
+                            }
+                        }
+                        else
+                        {
+                            <span class="wx-muted">No station within @s.MaxDistanceKm km</span>
+                        }
+                    </dd>
+                </div>
+            }
+        </dl>
+    </div>
+}
+
+@code {
+    /// <summary>The point's current stations, one per measure group (the point read's <c>stations</c>).</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<WeatherPointStation> Stations { get; set; } = [];
+
+    /// <summary>The point's name, for "3 km from {Point}".</summary>
+    [Parameter, EditorRequired] public string PointName { get; set; } = "";
+
+    private static readonly WeatherMeasureGroup[] Order =
+        [WeatherMeasureGroup.Temperature, WeatherMeasureGroup.Precipitation, WeatherMeasureGroup.Wind];
+
+    /// <summary>Groups not looked up yet are absent; with none, the block is omitted.</summary>
+    private IReadOnlyList<WeatherPointStation> Rows =>
+        [.. Order.Select(g => Stations.FirstOrDefault(s => s.Group == g)).OfType<WeatherPointStation>()];
+}

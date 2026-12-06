@@ -49,6 +49,23 @@ public partial class OdsLocationMap
     /// <summary>A full sentence naming the location, for the page's polite announcer (§6.9).</summary>
     [Parameter] public EventCallback<string> OnStatus { get; set; }
 
+    /// <summary>
+    /// Secondary pins (issue #659): at most <see cref="MaxMarkers"/> are drawn, each with a usable position within
+    /// <see cref="MarkerReachDegrees"/> of the main pin, de-duplicated by id. Compared by value, so a list rebuilt
+    /// with the same content changes nothing.
+    /// </summary>
+    [Parameter] public IReadOnlyList<OdsMapMarker> Markers { get; set; } = [];
+
+    /// <summary>The words for the secondary pins in the Re-centre label and the announcements.</summary>
+    [Parameter] public OdsMapMarkerNoun MarkerNoun { get; set; } = OdsMapMarkerNoun.Pins;
+
+    /// <summary>The most secondary pins the map draws.</summary>
+    public const int MaxMarkers = 3;
+
+    /// <summary>A marker further than this from the main pin, on either axis, drops the whole set: the view could
+    /// not fit it without losing the main pin's street-level detail, so the map keeps today's view instead.</summary>
+    public const decimal MarkerReachDegrees = 1m;
+
     private readonly string _uid = Guid.NewGuid().ToString("N")[..8];
     private readonly CancellationTokenSource _cts = new();
     private OdsLocationMapState _state = OdsLocationMapState.Loading;
@@ -66,6 +83,7 @@ public partial class OdsLocationMap
     private int _styleGeneration;
     private string? _appliedStyleUrl;
     private (decimal Lat, decimal Lng, string Name) _shown;
+    private IReadOnlyList<OdsMapMarker> _shownMarkers = [];
     private bool _announceReady;
     private FocusTarget _focusAfterRender;
 
@@ -81,6 +99,12 @@ public partial class OdsLocationMap
     internal string? AppliedStyleUrl => _appliedStyleUrl;
 
     internal int Generation => _generation;
+
+    /// <summary>The secondary pins drawn now, after validation.</summary>
+    internal IReadOnlyList<OdsMapMarker> ShownMarkers => _shownMarkers;
+
+    /// <summary>The pan pad's centre button: the point alone, or the point and its secondary pins (#659 §3.1 step 4).</summary>
+    internal string RecentreLabel => _shownMarkers.Count > 0 ? $"Re-centre on {MarkerNoun.Main} and {MarkerNoun.Other}" : "Re-centre on pin";
 
     private string DescriptionId => $"loc-map-{_uid}-desc";
 
@@ -107,15 +131,63 @@ public partial class OdsLocationMap
     public static bool AreUsable(decimal latitude, decimal longitude) =>
         latitude is >= -90m and <= 90m && longitude is >= -180m and <= 180m;
 
+    /// <summary>
+    /// The markers the map draws (#659 §8): usable positions only, first of each id, at most <see cref="MaxMarkers"/>,
+    /// and none at all when one is beyond <see cref="MarkerReachDegrees"/> of the main pin. Never throws.
+    /// </summary>
+    internal static IReadOnlyList<OdsMapMarker> ValidMarkers(IReadOnlyList<OdsMapMarker>? markers, decimal latitude, decimal longitude)
+    {
+        if (markers is null || !AreUsable(latitude, longitude))
+        {
+            return [];
+        }
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var valid = new List<OdsMapMarker>();
+        foreach (var m in markers)
+        {
+            if (valid.Count >= MaxMarkers)
+            {
+                break;
+            }
+
+            if (m?.Id is null || !AreUsable(m.Latitude, m.Longitude) || !seen.Add(m.Id))
+            {
+                continue;
+            }
+
+            valid.Add(m);
+        }
+
+        return valid.Any(m => Math.Abs(m.Latitude - latitude) > MarkerReachDegrees || Math.Abs(m.Longitude - longitude) > MarkerReachDegrees)
+            ? []
+            : valid;
+    }
+
+    private string MarkerCount(int n) => n == 0 ? $"no {MarkerNoun.Other}" : $"{n} {(n == 1 ? MarkerNoun.One : MarkerNoun.Other)}";
+
+    private static object MarkersForJs(IReadOnlyList<OdsMapMarker> markers) =>
+        markers.Select(m => new
+        {
+            id = m.Id,
+            lat = (double)m.Latitude,
+            lng = (double)m.Longitude,
+            pinName = m.PinName,
+            heading = m.Heading,
+            lines = m.Lines,
+        }).ToArray();
+
     protected override void OnInitialized()
     {
         _dark = Preferences.Current.DarkModeEnabled;
         Preferences.DarkModeChanged += OnDarkModeChanged;
         _shown = (Latitude, Longitude, Name);
+        _shownMarkers = ValidMarkers(Markers, Latitude, Longitude);
     }
 
     protected override async Task OnParametersSetAsync()
     {
+        await SyncMarkersAsync();
         if ((Latitude, Longitude, Name) == _shown)
         {
             return;
@@ -173,6 +245,35 @@ public partial class OdsLocationMap
         }
     }
 
+    /// <summary>
+    /// Brings the secondary pins up to date when the set differs BY VALUE (#659 §3.1 step 9): the pins are rebuilt,
+    /// the view re-fits only when the set goes from empty to non-empty, and a change on a shown map is announced
+    /// once with the pin count.
+    /// </summary>
+    private async Task SyncMarkersAsync()
+    {
+        var next = ValidMarkers(Markers, Latitude, Longitude);
+        if (next.SequenceEqual(_shownMarkers))
+        {
+            return;
+        }
+
+        var refit = _shownMarkers.Count == 0 && next.Count > 0;
+        _shownMarkers = next;
+        if (_handle is not { } handle || _module is null)
+        {
+            // A create in flight is brought up to date when it returns.
+            return;
+        }
+
+        await SafeInvokeAsync(() => _module.InvokeVoidAsync("setMarkers", handle, MarkersForJs(next), refit, RecentreLabel));
+        if (_state is OdsLocationMapState.Ready or OdsLocationMapState.Degraded)
+        {
+            var noun = MarkerNoun.Other;
+            await AnnounceAsync($"{char.ToUpperInvariant(noun[0])}{noun[1..]} on the map of {Name} changed: {MarkerCount(next.Count)} shown.");
+        }
+    }
+
     /// <summary>The create sequence (§4): import → isSupported → styles → create. Each await re-checks disposal.</summary>
     private async Task CreateAsync()
     {
@@ -222,6 +323,7 @@ public partial class OdsLocationMap
             _selfRef ??= DotNetObjectReference.Create(this);
             var styleUrl = StyleUrlFor(_dark);
             var created = (Latitude, Longitude, Name);
+            var createdMarkers = _shownMarkers;
             _createPending = true;
             int handle;
             try
@@ -237,6 +339,8 @@ public partial class OdsLocationMap
                     styleUrl,
                     name = created.Name,
                     describedBy = $"{DescriptionId} {KeysId}",
+                    markers = MarkersForJs(createdMarkers),
+                    recentreLabel = RecentreLabel,
                 }, _selfRef, generation);
             }
             finally
@@ -276,6 +380,12 @@ public partial class OdsLocationMap
                     lng = (double)Longitude,
                     name = Name,
                 }));
+            }
+
+            if (!_shownMarkers.SequenceEqual(createdMarkers))
+            {
+                var current = _shownMarkers;
+                await SafeInvokeAsync(() => _module.InvokeVoidAsync("setMarkers", handle, MarkersForJs(current), createdMarkers.Count == 0, RecentreLabel));
             }
         }
         catch (Exception ex) when (ex is OperationCanceledException or JSDisconnectedException or ObjectDisposedException)
@@ -352,7 +462,9 @@ public partial class OdsLocationMap
         StateHasChanged();
         if (announce)
         {
-            await AnnounceAsync($"Map of {Name} loaded.");
+            await AnnounceAsync(_shownMarkers.Count > 0
+                ? $"Map of {Name} loaded, with {MarkerCount(_shownMarkers.Count)}."
+                : $"Map of {Name} loaded.");
         }
     }
 
