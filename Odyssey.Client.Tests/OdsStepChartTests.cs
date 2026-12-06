@@ -282,4 +282,96 @@ public class OdsStepChartTests
 
         Assert.Equal("", cut.Markup.Trim());
     }
+
+    // ── AllowEmpty, a seeded selection and the host's actions (the dashboard's exchange-rate card) ──
+
+    [Fact]
+    public void With_allow_empty_the_last_line_can_be_removed_and_a_pick_starts_from_nothing()
+    {
+        Assert.Empty(OdsTermHistoryChart.NextSelection(["rent"], [], List, cap: 4, allowEmpty: true));
+        Assert.Equal(["fee-eur"], OdsTermHistoryChart.NextSelection([], ["fee-eur"], List, cap: 4, allowEmpty: true));
+    }
+
+    [Fact]
+    public async Task With_allow_empty_nothing_is_plotted_until_the_reader_picks()
+    {
+        await using var ctx = NewContext();
+        var cut = ctx.Render<OdsTermHistoryChart>(p => p
+            .Add(c => c.Series, [S("rent", "amt:USD"), S("parking", "amt:USD")])
+            .Add(c => c.AllowEmpty, true)
+            .Add(c => c.EmptyLabel, "Choose a currency.")
+            .Add(c => c.Actions, b => b.AddMarkupContent(0, "<button class=\"host-action\">Settings</button>"))
+            .Add(c => c.Now, Now));
+
+        Assert.Contains("Choose a currency.", cut.Markup);
+        Assert.Empty(cut.FindAll(".odc-sc-leg"));
+        Assert.All(cut.FindAll(".odc-ms-trigger .odc-ms-count"), count => Assert.Equal("0", count.TextContent));
+        // No line, no axis to switch: only the host's action stays at the end.
+        Assert.DoesNotContain("Change", cut.Find(".odc-thc-end").TextContent);
+        Assert.Single(cut.FindAll(".odc-thc-end .host-action"));
+    }
+
+    [Fact]
+    public async Task With_allow_empty_and_no_series_the_card_still_renders_its_empty_label()
+    {
+        await using var ctx = NewContext();
+        var cut = ctx.Render<OdsTermHistoryChart>(p => p
+            .Add(c => c.Series, [])
+            .Add(c => c.AllowEmpty, true)
+            .Add(c => c.EmptyLabel, "No currency has a rate yet.")
+            .Add(c => c.Now, Now));
+
+        Assert.Contains("No currency has a rate yet.", cut.Markup);
+    }
+
+    [Fact]
+    public async Task A_seeded_selection_obeys_the_rules_and_is_plotted()
+    {
+        await using var ctx = NewContext();
+        var cut = ctx.Render<OdsTermHistoryChart>(p => p
+            .Add(c => c.Series, List)
+            .Add(c => c.AllowEmpty, true)
+            // Unknown keys drop; the first valid key's group wins; the cap of two holds.
+            .Add(c => c.DefaultSelected, ["gone", "parking", "arrears", "rent", "water"])
+            .Add(c => c.Palette, ["var(--chart-1)", "var(--chart-2)"])
+            .Add(c => c.Now, Now));
+
+        Assert.Equal("2", cut.Find(".odc-ms-trigger .odc-ms-count").TextContent);
+        var legend = cut.Find(".odc-sc-legend").TextContent;
+        Assert.Contains("parking", legend, StringComparison.Ordinal);
+        Assert.Contains("rent", legend, StringComparison.Ordinal);
+        Assert.DoesNotContain("arrears", legend, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_pick_is_reported_to_the_host()
+    {
+        await using var ctx = NewContext();
+        IReadOnlyList<string>? reported = null;
+        var cut = ctx.Render<AllowEmptyHost>(p => p.Add(h => h.OnChange, keys => reported = keys));
+
+        cut.Find(".odc-ms-trigger").Click();
+        cut.FindAll(".odc-ms-opt input")[1].Change(true);
+
+        Assert.Equal(["parking"], reported);
+    }
+
+    private sealed class AllowEmptyHost : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        [Microsoft.AspNetCore.Components.Parameter] public Action<IReadOnlyList<string>>? OnChange { get; set; }
+
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder builder)
+        {
+            builder.OpenComponent<MudBlazor.MudPopoverProvider>(0);
+            builder.CloseComponent();
+            builder.OpenComponent<OdsTermHistoryChart>(1);
+            builder.AddComponentParameter(2, nameof(OdsTermHistoryChart.Series),
+                (IReadOnlyList<OdsTermHistorySeries>)[S("rent", "amt:USD"), S("parking", "amt:USD")]);
+            builder.AddComponentParameter(3, nameof(OdsTermHistoryChart.AllowEmpty), true);
+            builder.AddComponentParameter(4, nameof(OdsTermHistoryChart.SelectedChanged),
+                Microsoft.AspNetCore.Components.EventCallback.Factory.Create<IReadOnlyList<string>>(this, keys => OnChange?.Invoke(keys)));
+            builder.AddComponentParameter(5, nameof(OdsTermHistoryChart.Now), (DateTime?)Now);
+            builder.CloseComponent();
+        }
+    }
 }

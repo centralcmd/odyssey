@@ -18,22 +18,28 @@
         outlive deselection, so a line never repaints when another joins, leaves or returns.
       • A cap. Palette.Count lines at most — past it no hue is both neutral and distinct.
 
-    Renders nothing when no series has a point.
+    AllowEmpty lifts the first rule: nothing is picked until the reader picks, and the card stays with
+    EmptyLabel in the plot. DefaultSelected / SelectedChanged let a host keep the selection between
+    visits; Actions adds the host's own controls after the axis toggle.
+
+    Renders nothing when no series has a point, unless AllowEmpty.
 *@
 
-@if (_list.Count > 0)
+@if (_list.Count > 0 || AllowEmpty)
 {
+    var head = _picked.Count > 0 ? _picked[0] : null;
     <div class="@($"odc-thc{(string.IsNullOrEmpty(Class) ? "" : " " + Class)}")">
-        <OdsStepChart Controls="@(_list.Count > 1 ? Picker : null)"
-                      ControlsEnd="AxisToggle"
+        <OdsStepChart Controls="@(_list.Count > 1 || AllowEmpty ? Picker : null)"
+                      ControlsEnd="@(head is not null || Actions is not null ? End : null)"
                       Lines="_lines"
                       ShowFigure="false"
                       Scale="@(_scale ?? OdsStepScale.Auto)"
                       Curve="Curve"
-                      Color="@(_lines[0].Color ?? "var(--chart-1)")"
-                      Format="@(_picked[0].Format ?? DefaultFormat)"
-                      AxisFormat="_picked[0].AxisFormat"
-                      AriaLabel="@($"{string.Join(", ", _picked.Select(x => x.Label))} — value over time")"
+                      Color="@(_lines.Count > 0 ? _lines[0].Color ?? "var(--chart-1)" : "var(--chart-1)")"
+                      Format="@(head?.Format ?? DefaultFormat)"
+                      AxisFormat="head?.AxisFormat"
+                      EmptyLabel="@(EmptyLabel ?? "No entries yet.")"
+                      AriaLabel="@(head is null ? null : $"{string.Join(", ", _picked.Select(x => x.Label))} — value over time")"
                       TextEquivalent="true"
                       TextEquivalentLabel="@TextEquivalentLabel"
                       Now="Now" />
@@ -58,6 +64,15 @@
             }
         </OptionContent>
     </OdsMultiSelect>;
+
+    // Nothing plotted: no axis to switch, so only the host's actions remain.
+    private RenderFragment End => @<span class="odc-thc-end">
+        @if (_picked.Count > 0)
+        {
+            @AxisToggle
+        }
+        @Actions
+    </span>;
 
     private RenderFragment AxisToggle => @<OdsSegmentedControl AriaLabel="Y-axis"
                                                                Value="@ScaleValue"

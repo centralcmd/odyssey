@@ -451,6 +451,7 @@
    in its direction's colour, the direction named after it, muted. */
 .odc-thc-val { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .odc-thc-dir { color: var(--mud-palette-text-secondary); }
+.odc-thc-end { display: inline-flex; align-items: center; gap: 8px; }
 .odc-lc-num { font: var(--fw-medium) var(--fs-h6)/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--mud-palette-text-primary); white-space: nowrap; }
 .odc-lc-delta { font: var(--fw-medium) var(--fs-caption)/1 var(--font-mono); white-space: nowrap; }
 .odc-lc-delta.income  { color: var(--finance-income); }

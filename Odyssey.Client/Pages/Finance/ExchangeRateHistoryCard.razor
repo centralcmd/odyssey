@@ -1,0 +1,67 @@
+@using Odyssey.Dtos.Finance
+@inject IExchangeRatesApiClient ExchangeRates
+@inject IReferenceDataCache ReferenceData
+@inject IPageStateService PageState
+@inject TimeProvider Time
+
+@*
+    ExchangeRateHistoryCard — what one unit of each chosen currency has been worth in the reader's main currency
+    (Odyssey Design System · Dashboard.jsx ExchangeRateHistoryCard; docs/components-exchange-rate-sync.md
+    "Dashboard — exchange-rate history card"). Home renders it only for exchangerates.read holders and hands it
+    the main currency once resolved; the card makes no request before that.
+
+    An OdsTermHistoryChart in its AllowEmpty mode: nothing is plotted until the reader picks, and with no rate
+    against the main currency at all the same card stays, empty, saying so. The picker offers every currency the
+    server can resolve into the main one now (the ones the reader's accounts hold first); the selection and the
+    period (ChartRangeDialog, default last 12 months) are kept per user in their own page state. The server picks
+    the sampling from the window, and the foot names it with the unit and the attribution.
+*@
+
+@if (_state == ExchangeRateHistoryState.Loading)
+{
+    <OdsCard Class="ods-outline" Style="padding:var(--space-5);">
+        <span class="odc-sr-only" role="status">Loading exchange rates</span>
+        <OdsSkeleton Variant="OdsSkeletonVariant.Block" Height="300px" />
+    </OdsCard>
+}
+else if (_state == ExchangeRateHistoryState.Error)
+{
+    <OdsCard Class="ods-outline">
+        <OdsCardHeader Title="Exchange rates" />
+        <OdsCardBody>
+            <div class="fxh-msg" role="alert">
+                <span>Couldn’t load the exchange-rate history.</span>
+                <OdsButton Variant="OdsButtonVariant.Text" Size="OdsButtonSize.Sm" Icon="refresh" OnClick="LoadAsync">Retry</OdsButton>
+            </div>
+        </OdsCardBody>
+    </OdsCard>
+}
+else
+{
+    <div class="fxh">
+        <OdsTermHistoryChart Series="_series"
+                             PickerLabel="Currencies"
+                             Glyph="¤"
+                             Curve="OdsStepCurve.Linear"
+                             TextEquivalentLabel="@TextEquivalentLabel"
+                             AllowEmpty="true"
+                             EmptyLabel="@EmptyLabel"
+                             DefaultSelected="_selection"
+                             SelectedChanged="OnSelectedChanged">
+            <Actions>
+                <OdsIconButton Icon="@Icons.Material.Filled.Settings" Size="OdsSize.Sm" AriaLabel="Chart settings"
+                               OnClick="@(() => _rangeDialogOpen = true)" />
+            </Actions>
+        </OdsTermHistoryChart>
+        <div class="fxh-foot">
+            <span>@FootText</span>
+            @if (!string.IsNullOrEmpty(_history?.Attribution))
+            {
+                <span class="fxh-attr">Rates from @_history.Attribution</span>
+            }
+        </div>
+    </div>
+
+    <ChartRangeDialog Title="Exchange rates chart" @bind-Open="_rangeDialogOpen" Value="_range" OnApply="ApplyRangeAsync"
+                      MaxDate="@Today.ToDateTime(TimeOnly.MinValue)" />
+}

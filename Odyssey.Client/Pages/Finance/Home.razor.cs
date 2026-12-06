@@ -45,6 +45,7 @@ public partial class Home
     private bool _canReadWeather;
     private bool _canReadTransactions;
     private bool _canReadInstrumentPrices;
+    private bool _canReadExchangeRates;
 
     // The display currency, once resolved (issue #452 §3.5): null until then, so the Watchlist card makes no
     // request with a currency the reader has not got.
@@ -73,8 +74,8 @@ public partial class Home
         }
 
         // The currency is resolved once, before the fan-out, for every surface that prices in it: the net-worth
-        // figures and the Watchlist. A failed lookup costs the minor units, never the code.
-        if (_canReadAccounts || _canReadInstrumentPrices)
+        // figures, the exchange-rate chart and the Watchlist. A failed lookup costs the minor units, never the code.
+        if (_canReadAccounts || _canReadInstrumentPrices || _canReadExchangeRates)
         {
             _mainCurrencyMinorUnits = await ResolveMainCurrencyMinorUnitsAsync();
             _resolvedMainCurrency = _mainCurrencyCode;
@@ -118,6 +119,7 @@ public partial class Home
         _canReadWeather = user.HasPermission(PermissionClaims.WeatherRead);
         _canReadTransactions = user.HasPermission(PermissionClaims.TransactionsRead);
         _canReadInstrumentPrices = user.HasPermission(PermissionClaims.InstrumentPricesRead);
+        _canReadExchangeRates = user.HasPermission(PermissionClaims.ExchangeRatesRead);
 
         var name = user.FindFirst(ClaimTypes.Name)?.Value ?? user.Identity?.Name ?? string.Empty;
         _firstName = FirstNameFrom(name);
@@ -147,6 +149,7 @@ public partial class Home
             _accounts = (await listTask).ValueOr([]);
         }
 
+        _heldCurrencyCodes = ActiveAccounts.Select(a => a.CurrencyCode).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         _isLoadingAccounts = false;
     }
 
@@ -286,6 +289,10 @@ public partial class Home
     // The account list still drives the count and the chart's span; the FIGURE comes from
     // the server, which is the only place the exchange rates and the estimate replace
     // policy live.
+    // The currencies the reader's live accounts hold — the exchange-rate chart offers them first. A new list only
+    // when the accounts load, so the card reorders once rather than on every render.
+    private IReadOnlyCollection<string> _heldCurrencyCodes = [];
+
     private List<ExistingAccount> ActiveAccounts => _accounts.Where(a => a.Archived is null).ToList();
     private decimal? NetWorth => _totals?.NetWorth;
 
