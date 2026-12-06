@@ -300,6 +300,9 @@ public class WeatherObservation
     [StringLength(WeatherRules.StationIdMaxLength)]
     public string? WindStationId { get; set; }
 
+    [StringLength(WeatherRules.StationIdMaxLength)]
+    public string? CloudStationId { get; set; }
+
     public DateOnly LocalDate { get; set; }
 
     [Precision(4, 1)] public decimal? MeanTempC { get; set; }
@@ -308,6 +311,9 @@ public class WeatherObservation
     [Precision(4, 1)] public decimal? MeanWindSpeedMps { get; set; }
     [Precision(4, 1)] public decimal? MaxWindGustMps { get; set; }
     [Precision(5, 1)] public decimal? PrecipitationMm { get; set; }
+
+    /// <summary>Daily mean cloud cover, 0–100 %.</summary>
+    [Precision(4, 1)] public decimal? MeanCloudCoverPct { get; set; }
 
     public DateTime FetchedAtUtc { get; set; }
 }
@@ -344,6 +350,7 @@ public class WeatherDay
     [Precision(4, 1)] public decimal? ObservedMeanWindSpeedMps { get; set; }
     [Precision(4, 1)] public decimal? ObservedMaxWindGustMps { get; set; }
     [Precision(5, 1)] public decimal? ObservedPrecipitationMm { get; set; }
+    [Precision(4, 1)] public decimal? ObservedMeanCloudCoverPct { get; set; }
 
     public DateTime? ObservedFetchedAtUtc { get; set; }
 
@@ -361,6 +368,9 @@ public class WeatherDay
 
     [StringLength(WeatherRules.StationIdMaxLength)]
     public string? ObservedWindStationId { get; set; }
+
+    [StringLength(WeatherRules.StationIdMaxLength)]
+    public string? ObservedCloudStationId { get; set; }
 
     public DateTime UpdatedAtUtc { get; set; }
 }

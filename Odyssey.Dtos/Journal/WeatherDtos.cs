@@ -135,12 +135,14 @@ public static partial class WeatherRules
     /// <summary>
     /// How far a station may be for each measure group. They differ because the measures do: temperature holds
     /// over tens of kilometres on level ground, precipitation is local (showers especially) and MET's gauges are
-    /// dense, and wind stations are few — mostly airports and the coast.
+    /// dense, and wind stations are few — mostly airports and the coast. Cloud cover is a regional measure taken
+    /// at fewer stations still, so it reaches farthest.
     /// </summary>
     public static double StationMaxDistanceKm(WeatherMeasureGroup group) => group switch
     {
         WeatherMeasureGroup.Precipitation => 15,
         WeatherMeasureGroup.Wind => 30,
+        WeatherMeasureGroup.Cloud => 50,
         _ => 25,
     };
 
@@ -399,6 +401,12 @@ public sealed record WeatherDayObserved
     public decimal? PrecipitationMm { get; set; }
     public decimal? MeanWindSpeedMps { get; set; }
     public decimal? MaxWindGustMps { get; set; }
+
+    /// <summary>
+    /// The day's mean cloud cover, 0–100 % (Frost reports oktas; one okta is 12.5 %). Null where no station in
+    /// reach measures cloud. The client derives a dry measured day's sky from it.
+    /// </summary>
+    public decimal? MeanCloudCoverPct { get; set; }
     public DateTime? FetchedAtUtc { get; set; }
 }
 
@@ -474,7 +482,7 @@ public sealed record WeatherHistoryBounds
     public bool ObservationsConfigured { get; set; }
 }
 
-/// <summary>The three kinds of measured values, each fetched from its own nearest suitable station.</summary>
+/// <summary>The kinds of measured values, each fetched from its own nearest suitable station.</summary>
 public enum WeatherMeasureGroup
 {
     /// <summary>Daily mean, minimum and maximum air temperature.</summary>
@@ -485,6 +493,12 @@ public enum WeatherMeasureGroup
 
     /// <summary>Daily mean wind speed and strongest gust.</summary>
     Wind = 2,
+
+    /// <summary>
+    /// Daily mean cloud cover. Only used to tell a dry measured day's sky (clear, fair, partly cloudy, cloudy);
+    /// it has no chart of its own.
+    /// </summary>
+    Cloud = 3,
 }
 
 /// <summary>
@@ -558,6 +572,9 @@ public sealed record WeatherObservedDayStations
 
     [StringLength(WeatherRules.StationIdMaxLength)]
     public string? WindStationId { get; set; }
+
+    [StringLength(WeatherRules.StationIdMaxLength)]
+    public string? CloudStationId { get; set; }
 }
 
 /// <summary>

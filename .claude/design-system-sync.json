@@ -1094,22 +1094,5 @@
   "project/ui_kits/web/tweaks-panel.jsx": "6591467622edc7b2425def3fcf6447556fa698a1d10090583ebb9e782da064b5",
   "project/ui_kits/web/weather-data.js": "8ec9622dadc7288d4b3efec23444449aa23022e7bd9cc7ae9ab518ace3c6aa03",
   "project/ui_kits/web/weather.css": "e92205687a5bef5ad32c513404d614e85e52260188617b44529cce47ee53d0f0"
- },
- "pending": [
-  "project/README.md",
-  "project/components/LocationMap/README.md",
-  "project/components/WeatherCalendarJournal/preview.html",
-  "project/components/bundle.css",
-  "project/components/bundle.js",
-  "project/docs/components-locations.md",
-  "project/docs/components-weather.md",
-  "project/github.md",
-  "project/ui_kits/web/Journal.jsx",
-  "project/ui_kits/web/Locations.jsx",
-  "project/ui_kits/web/Weather.jsx",
-  "project/ui_kits/web/WeatherCalendarJournal.jsx",
-  "project/ui_kits/web/index.html",
-  "project/ui_kits/web/weather-data.js",
-  "project/ui_kits/web/weather.css"
- ]
+ }
 }

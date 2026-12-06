@@ -74,6 +74,31 @@ public class WeatherStationsUiTests
     }
 
     [Fact]
+    public void A_cloud_station_is_pinned_and_named_last_in_group_order()
+    {
+        var markers = WeatherStationFormat.Markers(
+            [Station(WeatherMeasureGroup.Cloud), Station(WeatherMeasureGroup.Temperature)], "Cabin point");
+
+        Assert.Equal("Oslo - Blindern station pin, measures temperature and cloud cover", Assert.Single(markers).PinName);
+    }
+
+    [Fact]
+    public void Four_groups_with_four_stations_give_four_pins_and_the_map_keeps_them_all()
+    {
+        var markers = WeatherStationFormat.Markers(
+            [
+                Station(WeatherMeasureGroup.Temperature, "SN1", lat: 59.90m, lng: 10.70m),
+                Station(WeatherMeasureGroup.Precipitation, "SN2", lat: 59.91m, lng: 10.71m),
+                Station(WeatherMeasureGroup.Wind, "SN3", lat: 59.92m, lng: 10.72m),
+                Station(WeatherMeasureGroup.Cloud, "SN4", lat: 59.93m, lng: 10.73m),
+            ],
+            "Cabin point");
+
+        Assert.Equal(["SN1", "SN2", "SN3", "SN4"], markers.Select(m => m.Id));
+        Assert.Equal(4, OdsLocationMap.ValidMarkers(markers, 59.92m, 10.72m).Count);
+    }
+
+    [Fact]
     public void Three_groups_join_with_commas_and_a_final_and()
     {
         Assert.Equal(

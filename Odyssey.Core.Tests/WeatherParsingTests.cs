@@ -240,6 +240,9 @@ public class WeatherParsingTests
     [InlineData(WeatherMeasureGroup.Wind, 28.0, "SN99999")]
     [InlineData(WeatherMeasureGroup.Precipitation, 20.0, null)]
     [InlineData(WeatherMeasureGroup.Precipitation, 14.0, "SN99999")]
+    // Cloud cover is measured at few stations, so it reaches farthest: 50 km.
+    [InlineData(WeatherMeasureGroup.Cloud, 48.0, "SN99999")]
+    [InlineData(WeatherMeasureGroup.Cloud, 52.0, null)]
     public async Task Frost_station_lookup_keeps_each_group_within_its_own_reach(WeatherMeasureGroup group, double km, string? expected)
     {
         HttpRequestMessage? sent = null;
@@ -272,6 +275,67 @@ public class WeatherParsingTests
         Assert.Equal("SN1", FrostObservationSource.Choose(candidates, WeatherMeasureGroup.Precipitation, 120)?.Id);
         Assert.Equal("SN1", FrostObservationSource.Choose(candidates, WeatherMeasureGroup.Temperature, null)?.Id);
     }
+
+    [Theory]
+    // Frost reports cloud cover in oktas; one okta is 12.5 %. Outside 0–8 the value is dropped.
+    [InlineData(0.0, 0.0)]
+    [InlineData(3.0, 37.5)]
+    [InlineData(6.4, 80.0)]
+    [InlineData(8.0, 100.0)]
+    [InlineData(9.0, null)]
+    [InlineData(-1.0, null)]
+    public void Frost_cloud_cover_oktas_become_a_percentage(double oktas, double? expected)
+    {
+        using var json = JsonDocument.Parse($$"""
+            { "data": [
+              { "sourceId": "SN1:0", "referenceTime": "2026-10-21T00:00:00.000Z", "observations": [
+                { "elementId": "mean(cloud_area_fraction P1D)", "value": {{oktas.ToString(System.Globalization.CultureInfo.InvariantCulture)}}, "timeOffset": "PT0H" },
+                { "elementId": "mean(air_temperature P1D)", "value": 6.8, "timeOffset": "PT0H" } ] } ] }
+            """);
+
+        var day = Assert.Single(FrostObservationSource.Parse(json.RootElement));
+
+        Assert.Equal(expected is { } pct ? (decimal)pct : null, day.MeanCloudCoverPct);
+    }
+
+    [Fact]
+    public void A_frost_day_with_only_cloud_cover_is_kept()
+    {
+        using var json = JsonDocument.Parse("""
+            { "data": [
+              { "sourceId": "SN4:0", "referenceTime": "2026-10-21T00:00:00.000Z", "observations": [
+                { "elementId": "mean(cloud_area_fraction P1D)", "value": 2, "timeOffset": "PT0H" } ] } ] }
+            """);
+
+        var day = Assert.Single(FrostObservationSource.Parse(json.RootElement));
+
+        Assert.Equal((new DateOnly(2026, 10, 21), "SN4", 25m), (day.Date, day.StationId, day.MeanCloudCoverPct));
+        Assert.Null(day.MaxTempC);
+    }
+
+    [Fact]
+    public void Compose_takes_cloud_cover_only_from_the_cloud_station()
+    {
+        ObservationDayData[] days =
+        [
+            new(new DateOnly(2026, 10, 21), 6.8m, 3.6m, 10.1m, null, null, null, 25m) { StationId = "SN1" },
+            new(new DateOnly(2026, 10, 21), null, null, null, null, null, null, 87.5m) { StationId = "SN2" },
+        ];
+        var chosen = new Dictionary<WeatherMeasureGroup, string>
+        {
+            [WeatherMeasureGroup.Temperature] = "SN1",
+            [WeatherMeasureGroup.Cloud] = "SN2",
+        };
+
+        var day = Assert.Single(WeatherFetchService.Compose(chosen, days));
+
+        Assert.Equal(10.1m, day.MaxTempC);
+        Assert.Equal(87.5m, day.MeanCloudCoverPct);
+    }
+
+    [Fact]
+    public void Frost_cloud_group_asks_for_the_daily_mean_cloud_area_fraction() =>
+        Assert.Equal(["mean(cloud_area_fraction P1D)"], FrostObservationSource.Elements(WeatherMeasureGroup.Cloud));
 
     [Fact]
     public void Frost_days_say_which_station_they_came_from()

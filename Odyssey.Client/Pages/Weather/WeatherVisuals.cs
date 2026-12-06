@@ -128,6 +128,64 @@ public static class WeatherVisuals
         return new WeatherSymbolInfo(code, symbol.Label, icon, true);
     }
 
+    /// <summary>The neutral glyph for a dry measured day whose sky nobody measured.</summary>
+    private static readonly WeatherSymbolInfo Dry = new(null, "Dry", "format_color_reset", true);
+
+    /// <summary>
+    /// The conditions of a measured day, derived from what Frost measured, since measured days carry no MET symbol
+    /// (design system · WeatherCalendarJournal.jsx, <c>wxMeasuredConditions</c>). Wet (at least 0.5 mm): snow when the
+    /// high is at most 0°, sleet when it is at most 2°, else rain (also when the high is unknown) — light under 2 mm,
+    /// heavy from 10 mm. Dry: the
+    /// day's mean cloud cover picks clear sky (≤ 12.5 %), fair (≤ 37.5 %), partly cloudy (≤ 75 %) or cloudy; dry
+    /// with no cloud measurement is <i>Dry</i>. Null when there is nothing to go on.
+    /// </summary>
+    public static WeatherSymbolInfo? MeasuredConditions(WeatherDayObserved? observed)
+    {
+        if (observed is null)
+        {
+            return null;
+        }
+
+        var mm = observed.PrecipitationMm;
+        var high = observed.MaxTempC;
+        string code;
+        if (mm is >= 0.5m)
+        {
+            var kind = high is <= 0m ? "snow" : high is <= 2m ? "sleet" : "rain";
+            code = (mm >= 10m ? "heavy" : mm < 2m ? "light" : "") + kind;
+        }
+        else if (observed.MeanCloudCoverPct is { } cloud)
+        {
+            code = cloud switch
+            {
+                <= 12.5m => "clearsky_day",
+                <= 37.5m => "fair_day",
+                <= 75m => "partlycloudy_day",
+                _ => "cloudy",
+            };
+        }
+        else if (mm is not null)
+        {
+            return Dry;
+        }
+        else
+        {
+            return null;
+        }
+
+        return SymbolOf(code);
+    }
+
+    /// <summary>
+    /// A day's conditions: MET's forecast symbol when the store kept one for the day, else derived from the
+    /// measurements (<see cref="MeasuredConditions"/>); null when neither says anything.
+    /// </summary>
+    public static WeatherSymbolInfo? DayConditions(WeatherDaySummary day)
+    {
+        var forecast = SymbolOf(day.Forecast?.SymbolCode);
+        return forecast is { Known: true } ? forecast : MeasuredConditions(day.Observed) ?? forecast;
+    }
+
     private static readonly Dictionary<WeatherFetchFailureKind, WeatherFailureInfo> Failures = new()
     {
         [WeatherFetchFailureKind.Timeout] = new("Timed out", "MET Norway did not answer in time. Odyssey backs off and retries on its own."),
@@ -159,6 +217,9 @@ public static class WeatherVisuals
         var rounded = (int)Math.Round(v, MidpointRounding.AwayFromZero);
         return rounded < 0 ? $"−{-rounded}°" : $"{rounded}°";
     }
+
+    /// <summary>Whole degrees Celsius with the unit: <c>12°C</c>, <c>−3°C</c>; <c>—</c> when unknown.</summary>
+    public static string TempC(decimal? value) => value is null ? "—" : $"{Temp(value)}C";
 
     /// <summary>High then low, as the design writes it: <c>12° / 6°</c>.</summary>
     public static string TempRange(decimal? low, decimal? high) => $"{Temp(high)} / {Temp(low)}";

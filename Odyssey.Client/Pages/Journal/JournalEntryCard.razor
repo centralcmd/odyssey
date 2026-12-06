@@ -18,7 +18,7 @@
     opens rather than for every card on the page.
 *@
 
-@* tabindex -1: the article is the last focus fallback when a focused weather disclosure goes (issue #363 §3.6). *@
+@* tabindex -1: the article is the last focus fallback when a focused weather figure or popover goes (issue #363 §3.6). *@
 <article id="@Id" class="jec-card @(Archived ? "archived" : "")" tabindex="-1">
     @* The date leaf, in the reader's local zone. EntryDate is stored date-only in UTC, so two entries
        on one date simply repeat it — the leaf anchors, it does not group. *@
@@ -27,6 +27,16 @@
         <span class="jec-day" aria-hidden="true">@_leafDay</span>
         <span class="jec-mon" aria-hidden="true">@_leafMon</span>
         <span class="sr-only">@_leafAccessible</span>
+        @* The weather for the entry's day (issue #363 §3.2): glyph + the day's high in °C, anchored to the leaf's
+           bottom edge; its details open in a popover. Only for an Ok item; the host passes nothing without
+           weather.read. *@
+        @if (Weather is { Status: WeatherStatus.Ok, Day: not null })
+        {
+            <div class="jec-weather" @ref="_weatherRow">
+                <JournalEntryWeather Item="Weather" Attribution="WeatherAttribution" DateLabel="@($"{_leafDow} {_leafDay} {_leafMon}")"
+                                     OnToggle="v => _weatherOpen = v" />
+            </div>
+        }
     </div>
 
     <div class="jec-body">
@@ -62,15 +72,6 @@
                 </span>
             }
         </div>
-
-        @* The weather for the entry's day (issue #363 §3.2): its own full-width row below the meta row, only for an
-           Ok item. The host passes nothing without weather.read. *@
-        @if (Weather is { Status: WeatherStatus.Ok, Day: not null })
-        {
-            <div class="jec-weather" @ref="_weatherRow">
-                <JournalEntryWeather Item="Weather" Attribution="WeatherAttribution" Open="_weatherOpen" OnToggle="v => _weatherOpen = v" />
-            </div>
-        }
 
         @* Never clamped: this card IS the detail. *@
         @if (!string.IsNullOrWhiteSpace(Entry.Content))

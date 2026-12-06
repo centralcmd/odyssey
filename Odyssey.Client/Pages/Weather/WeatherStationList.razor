@@ -48,7 +48,7 @@
     [Parameter, EditorRequired] public string PointName { get; set; } = "";
 
     private static readonly WeatherMeasureGroup[] Order =
-        [WeatherMeasureGroup.Temperature, WeatherMeasureGroup.Precipitation, WeatherMeasureGroup.Wind];
+        [WeatherMeasureGroup.Temperature, WeatherMeasureGroup.Precipitation, WeatherMeasureGroup.Wind, WeatherMeasureGroup.Cloud];
 
     /// <summary>Groups not looked up yet are absent; with none, the block is omitted.</summary>
     private IReadOnlyList<WeatherPointStation> Rows =>

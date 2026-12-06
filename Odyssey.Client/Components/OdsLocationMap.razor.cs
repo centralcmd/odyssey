@@ -59,8 +59,9 @@ public partial class OdsLocationMap
     /// <summary>The words for the secondary pins in the Re-centre label and the announcements.</summary>
     [Parameter] public OdsMapMarkerNoun MarkerNoun { get; set; } = OdsMapMarkerNoun.Pins;
 
-    /// <summary>The most secondary pins the map draws.</summary>
-    public const int MaxMarkers = 3;
+    /// <summary>The most secondary pins the map draws: one per weather measure group (temperature, precipitation, wind,
+    /// cloud cover) when each has its own station.</summary>
+    public const int MaxMarkers = 4;
 
     /// <summary>A marker further than this from the main pin, on either axis, drops the whole set: the view could
     /// not fit it without losing the main pin's street-level detail, so the map keeps today's view instead.</summary>
