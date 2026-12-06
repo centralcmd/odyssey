@@ -17,7 +17,7 @@
         IReadOnlyList<WeatherDaySummary> coming, WeatherDaySummary? yesterday) => @<div class="wx-body">
         <section class="wx-now" aria-label="@($"Now at {point.Name}")">
             <div class="wx-now-main">
-                <span class="wx-now-glyph" aria-hidden="true"><OdsMIcon Name="@(WeatherVisuals.SymbolOf(step.SymbolCode)?.Icon ?? "cloud")" Size="52" /></span>
+                <span class="wx-now-glyph" aria-hidden="true"><WeatherSymbolIcon Symbol="WeatherVisuals.SymbolOf(step.SymbolCode)" Size="52" /></span>
                 <div class="wx-now-text">
                     <div class="wx-now-temp">@WeatherVisuals.Temp(step.AirTemperatureC)</div>
                     <div class="wx-now-label">@(WeatherVisuals.SymbolOf(step.SymbolCode)?.Label ?? "Unknown conditions")</div>

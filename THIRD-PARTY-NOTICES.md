@@ -66,6 +66,19 @@ by the configured attribution caption under the map — see `docs/deployment.md`
 
 ---
 
+## Bundled images: MET Norway weather icons
+
+The weather glyphs are **MET Norway weather icons** (the symbols yr.no uses), 83 SVGs redistributed unmodified in
+[`Odyssey.Client/wwwroot/images/weather/`](Odyssey.Client/wwwroot/images/weather/), one per MET `symbol_code`.
+They are served from the deployment itself, never from MET's site. Source commit and checks are in that folder's
+`README.md`.
+
+| Component | Copyright | License |
+|---|---|---|
+| MET Norway weather icons (`metno/weathericons`, `weather/svg/`) | Copyright (c) 2015-2017 Yr | MIT License. `Odyssey.Client/wwwroot/images/weather/LICENSE.txt` carries the full text |
+
+---
+
 ## NuGet dependencies
 
 All package versions are pinned centrally in

@@ -1,8 +1,7 @@
 @using Odyssey.Client.Components
 @*
-    WeatherGlyph — one MET symbol (design system · Weather.jsx). The glyph only echoes the words:
-    Material Icons cannot tell light rain from heavy, or sleet from snow. With Labelled the words render
-    beside it; otherwise they are its accessible name.
+    WeatherGlyph — one MET symbol (design system · Weather.jsx): MET Norway's own glyph for the code
+    (WeatherSymbolIcon). With Labelled the words render beside it; otherwise they are its accessible name.
 *@
 
 @if (_symbol is { } symbol)
@@ -10,12 +9,12 @@
     <span class="wx-glyph @(Labelled ? "labelled" : null) @Class">
         @if (Labelled)
         {
-            <span class="wx-glyph-ic" aria-hidden="true"><OdsMIcon Name="@symbol.Icon" Size="@Size" /></span>
+            <span class="wx-glyph-ic" aria-hidden="true"><WeatherSymbolIcon Symbol="symbol" Size="@Size" /></span>
             <span class="wx-glyph-label">@symbol.Label</span>
         }
         else
         {
-            <span class="wx-glyph-ic" role="img" aria-label="@(Name ?? symbol.Label)"><OdsMIcon Name="@symbol.Icon" Size="@Size" /></span>
+            <span class="wx-glyph-ic" role="img" aria-label="@(Name ?? symbol.Label)"><WeatherSymbolIcon Symbol="symbol" Size="@Size" /></span>
         }
     </span>
 }

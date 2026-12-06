@@ -20,7 +20,6 @@
 @if (Item is { Status: WeatherStatus.Ok, Day: { } day })
 {
     var conditions = WeatherVisuals.DayConditions(day);
-    var icon = conditions?.Icon ?? "thermostat";
     var label = conditions?.Label ?? "Weather";
     var measuredConditions = WeatherVisuals.MeasuredConditions(day.Observed);
     <div class="wx-jl">
@@ -35,12 +34,12 @@
                       RelativeWidth="DropdownWidth.Ignore"
                       OpenChanged="OnToggle">
             <TriggerContent>
-                <span class="wx-jl-ic" aria-hidden="true"><OdsMIcon Name="@icon" Size="22" /></span>
+                <span class="wx-jl-ic" aria-hidden="true"><WeatherSymbolIcon Symbol="conditions" Fallback="thermostat" Size="22" /></span>
                 <span class="wx-jl-t">@WeatherEventText.JournalLeafFigure(day)</span>
             </TriggerContent>
             <ChildContent>
                 <div class="wx-jpop-head">
-                    <span class="wx-jpop-ic" aria-hidden="true"><OdsMIcon Name="@icon" Size="28" /></span>
+                    <span class="wx-jpop-ic" aria-hidden="true"><WeatherSymbolIcon Symbol="conditions" Fallback="thermostat" Size="28" /></span>
                     <div class="wx-jpop-hd">
                         <p class="wx-jpop-t">@label@if (DateLabel is not null)
                             {
@@ -93,7 +92,7 @@
                                     @if (measuredConditions is not null)
                                     {
                                         <dt>Conditions</dt>
-                                        <dd><span class="wx-glyph labelled"><span class="wx-glyph-ic" aria-hidden="true"><OdsMIcon Name="@measuredConditions.Icon" Size="18" /></span><span class="wx-glyph-label">@measuredConditions.Label (from measurements)</span></span></dd>
+                                        <dd><span class="wx-glyph labelled"><span class="wx-glyph-ic" aria-hidden="true"><WeatherSymbolIcon Symbol="measuredConditions" Size="18" /></span><span class="wx-glyph-label">@measuredConditions.Label (from measurements)</span></span></dd>
                                     }
                                     <dt>High / low / mean</dt>
                                     <dd>@WeatherVisuals.Temp(o.MaxTempC) / @WeatherVisuals.Temp(o.MinTempC) / @WeatherVisuals.Temp(o.MeanTempC)</dd>
