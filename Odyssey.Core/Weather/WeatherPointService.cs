@@ -462,7 +462,7 @@ public sealed class WeatherPointService
     // ── Purge (endpoints 7–8) ─────────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Endpoint 7: deletes the point's measured data only. Allowed once history is off. Resumable: an interrupted
+    /// Endpoint 7: deletes the point's measured data only, turning historical data off in the fence's own save. Resumable: an interrupted
     /// history purge is completed by a repeat; an interrupted <b>full</b> delete is refused here
     /// (<c>purge-in-progress</c>) — endpoint 8 completes it. False when the point is unknown.
     /// </summary>
@@ -470,8 +470,8 @@ public sealed class WeatherPointService
         PurgeAsync(pointId, WeatherPurgeMode.HistoryOnly, userId, cancellationToken);
 
     /// <summary>
-    /// Endpoint 8: deletes the point and every row keyed on it, once both halves are off and it is not the household
-    /// default. Its linked places are unlinked by the key's <c>SET NULL</c>. Completes any interrupted purge (a full
+    /// Endpoint 8: deletes the point and every row keyed on it, unless it is the household default. A forecast or
+    /// history still on is turned off in the fence's own save. Its linked places are unlinked by the key's <c>SET NULL</c>. Completes any interrupted purge (a full
     /// delete is a superset). False when the point is unknown.
     /// </summary>
     public Task<bool> DeleteAsync(Guid pointId, string userId, CancellationToken cancellationToken) =>
@@ -487,13 +487,6 @@ public sealed class WeatherPointService
 
         if (point.PurgeStartedAt is null)
         {
-            if (point.HistoryEnabled || (mode == WeatherPurgeMode.Full && point.ForecastEnabled))
-            {
-                throw new WeatherConflictException(WeatherConflictException.StillEnabled, mode == WeatherPurgeMode.Full
-                    ? "Turn both the forecast and historical data off before deleting this weather point."
-                    : "Turn historical weather data off before deleting it.");
-            }
-
             if (mode == WeatherPurgeMode.Full && (await settings.GetAsync(cancellationToken)).HouseholdDefaultPointId == pointId)
             {
                 throw new WeatherConflictException(WeatherConflictException.HouseholdDefault,
@@ -509,6 +502,14 @@ public sealed class WeatherPointService
 
             // Step 1: fence. From here no fetch can claim the point, a fenced ingest discards, and every write but a
             // repeat of a purge returns 409. A concurrent DELETE loses on a token and gets a 409.
+            // Each delete turns off what it removes in the same save as the fence, so it is one step for the Admin:
+            // a history purge turns historical data off, a full delete both halves.
+            point.HistoryEnabled = false;
+            if (mode == WeatherPurgeMode.Full)
+            {
+                point.ForecastEnabled = false;
+            }
+
             point.PurgeStartedAt = now;
             point.PurgeMode = mode;
             point.SettingsVersion = Guid.NewGuid();
@@ -605,6 +606,13 @@ public sealed class WeatherPointService
             .ToDictionaryAsync(s => s.WeatherPointId, cancellationToken);
         var stations = (await context.WeatherStations.AsNoTracking().Where(st => ids.Contains(st.WeatherPointId)).ToListAsync(cancellationToken))
             .ToLookup(st => st.WeatherPointId);
+        // The station catalogue for the page's stations: one query by id set, never one per point (issue #657 §10).
+        var stationIds = stations.SelectMany(g => g).Select(st => st.StationId).OfType<string>().Distinct().ToList();
+        var catalogue = stationIds.Count == 0
+            ? new Dictionary<string, WeatherObservationStation>(StringComparer.Ordinal)
+            : await context.WeatherObservationStations.AsNoTracking()
+                .Where(c => stationIds.Contains(c.StationId))
+                .ToDictionaryAsync(c => c.StationId, StringComparer.Ordinal, cancellationToken);
         // One aggregate read for the page, whatever the window counts (#436 §5.2).
         var windowRows = await context.WeatherPointHistoryWindows.AsNoTracking()
             .Where(w => ids.Contains(w.WeatherPointId))
@@ -652,7 +660,7 @@ public sealed class WeatherPointService
                 LinkedLocationCount = linked?.GetValueOrDefault(point.WeatherPointId),
                 // As on the daily response: no station only once every lookup came back empty, never before one ran.
                 HasObservationStation = WeatherStationGroups.HasAny(point.StationResolvedAtUtc, pointStations),
-                Stations = WeatherStationGroups.Refs(pointStations),
+                Stations = WeatherStationGroups.PointStations(pointStations, catalogue),
                 LastForecastSuccessUtc = Utc(schedule?.LastForecastSuccessUtc),
                 ForecastFailureKind = schedule?.ForecastFailureKind,
                 LastObservationSuccessUtc = Utc(schedule?.LastObservationSuccessUtc),

@@ -57,6 +57,72 @@ public class CurrenciesApiClientTests
     // ── Exchange rates ────────────────────────────────────────────────────────
 
     [Fact]
+    public async Task Rates_GetHistoryAsync_repeats_codes_and_sends_iso_dates_without_paging_keys()
+    {
+        var (client, handler) = Create(api => new ExchangeRatesApiClient(api));
+        handler.Response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}") };
+
+        await client.GetHistoryAsync("NOK", ["USD", "EUR"], new DateOnly(2025, 12, 6), new DateOnly(2026, 12, 6));
+
+        Assert.Equal("/api/exchange-rates/history", handler.LastRequest!.RequestUri!.AbsolutePath);
+        Assert.Equal(
+            "?mainCurrency=NOK&codes=USD&codes=EUR&from=2025-12-06&to=2026-12-06",
+            handler.LastRequest.RequestUri.Query);
+    }
+
+    [Fact]
+    public async Task Rates_GetHistoryAsync_omits_an_open_window()
+    {
+        var (client, handler) = Create(api => new ExchangeRatesApiClient(api));
+        handler.Response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}") };
+
+        await client.GetHistoryAsync("NOK", [], null, null);
+
+        Assert.Equal("?mainCurrency=NOK", handler.LastRequest!.RequestUri!.Query);
+    }
+
+    [Fact]
+    public async Task Rates_GetHistoryAsync_reads_the_body()
+    {
+        var (client, handler) = Create(api => new ExchangeRatesApiClient(api));
+        handler.Response = new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("""
+                {"mainCurrencyCode":"NOK","from":"2026-01-01","to":"2026-12-06","interval":1,
+                 "available":[{"currencyCode":"USD","latestRate":10.488}],
+                 "series":[{"currencyCode":"USD","points":[{"date":"2026-12-06","rate":10.488}]}],
+                 "attribution":"Norges Bank (NLOD 2.0)"}
+                """, System.Text.Encoding.UTF8, "application/json"),
+        };
+
+        var result = await client.GetHistoryAsync("NOK", ["USD"], null, null);
+
+        Assert.True(result.IsSuccess);
+        var history = result.Value!;
+        Assert.Equal(ExchangeRateHistoryInterval.Weekly, history.Interval);
+        Assert.Equal(new DateOnly(2026, 1, 1), history.From);
+        Assert.Equal(("USD", 10.488m), (history.Available[0].CurrencyCode, history.Available[0].LatestRate));
+        Assert.Equal((new DateOnly(2026, 12, 6), 10.488m), (history.Series[0].Points[0].Date, history.Series[0].Points[0].Rate));
+    }
+
+    [Fact]
+    public async Task Rates_GetHistoryAsync_keeps_a_400_and_its_field_errors()
+    {
+        var (client, handler) = Create(api => new ExchangeRatesApiClient(api));
+        handler.Response = new HttpResponseMessage(HttpStatusCode.BadRequest)
+        {
+            Content = new StringContent("""{"title":"One or more validation errors occurred.","errors":{"From":["'from' must not be after 'to'."]}}""",
+                                        System.Text.Encoding.UTF8, "application/problem+json"),
+        };
+
+        var result = await client.GetHistoryAsync("NOK", ["USD"], new DateOnly(2026, 2, 1), new DateOnly(2026, 1, 1));
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(HttpStatusCode.BadRequest, result.Status);
+        Assert.NotNull(result.Problem?.ErrorFor("From"));
+    }
+
+    [Fact]
     public async Task Rates_ListAsync_composes_target_and_status_filters()
     {
         var (client, handler) = Create(api => new ExchangeRatesApiClient(api));

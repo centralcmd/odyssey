@@ -240,6 +240,9 @@ public class WeatherParsingTests
     [InlineData(WeatherMeasureGroup.Wind, 28.0, "SN99999")]
     [InlineData(WeatherMeasureGroup.Precipitation, 20.0, null)]
     [InlineData(WeatherMeasureGroup.Precipitation, 14.0, "SN99999")]
+    // Cloud cover is measured at few stations, so it reaches farthest: 50 km.
+    [InlineData(WeatherMeasureGroup.Cloud, 48.0, "SN99999")]
+    [InlineData(WeatherMeasureGroup.Cloud, 52.0, null)]
     public async Task Frost_station_lookup_keeps_each_group_within_its_own_reach(WeatherMeasureGroup group, double km, string? expected)
     {
         HttpRequestMessage? sent = null;
@@ -273,6 +276,67 @@ public class WeatherParsingTests
         Assert.Equal("SN1", FrostObservationSource.Choose(candidates, WeatherMeasureGroup.Temperature, null)?.Id);
     }
 
+    [Theory]
+    // Frost reports cloud cover in oktas; one okta is 12.5 %. Outside 0–8 the value is dropped.
+    [InlineData(0.0, 0.0)]
+    [InlineData(3.0, 37.5)]
+    [InlineData(6.4, 80.0)]
+    [InlineData(8.0, 100.0)]
+    [InlineData(9.0, null)]
+    [InlineData(-1.0, null)]
+    public void Frost_cloud_cover_oktas_become_a_percentage(double oktas, double? expected)
+    {
+        using var json = JsonDocument.Parse($$"""
+            { "data": [
+              { "sourceId": "SN1:0", "referenceTime": "2026-10-21T00:00:00.000Z", "observations": [
+                { "elementId": "mean(cloud_area_fraction P1D)", "value": {{oktas.ToString(System.Globalization.CultureInfo.InvariantCulture)}}, "timeOffset": "PT0H" },
+                { "elementId": "mean(air_temperature P1D)", "value": 6.8, "timeOffset": "PT0H" } ] } ] }
+            """);
+
+        var day = Assert.Single(FrostObservationSource.Parse(json.RootElement));
+
+        Assert.Equal(expected is { } pct ? (decimal)pct : null, day.MeanCloudCoverPct);
+    }
+
+    [Fact]
+    public void A_frost_day_with_only_cloud_cover_is_kept()
+    {
+        using var json = JsonDocument.Parse("""
+            { "data": [
+              { "sourceId": "SN4:0", "referenceTime": "2026-10-21T00:00:00.000Z", "observations": [
+                { "elementId": "mean(cloud_area_fraction P1D)", "value": 2, "timeOffset": "PT0H" } ] } ] }
+            """);
+
+        var day = Assert.Single(FrostObservationSource.Parse(json.RootElement));
+
+        Assert.Equal((new DateOnly(2026, 10, 21), "SN4", 25m), (day.Date, day.StationId, day.MeanCloudCoverPct));
+        Assert.Null(day.MaxTempC);
+    }
+
+    [Fact]
+    public void Compose_takes_cloud_cover_only_from_the_cloud_station()
+    {
+        ObservationDayData[] days =
+        [
+            new(new DateOnly(2026, 10, 21), 6.8m, 3.6m, 10.1m, null, null, null, 25m) { StationId = "SN1" },
+            new(new DateOnly(2026, 10, 21), null, null, null, null, null, null, 87.5m) { StationId = "SN2" },
+        ];
+        var chosen = new Dictionary<WeatherMeasureGroup, string>
+        {
+            [WeatherMeasureGroup.Temperature] = "SN1",
+            [WeatherMeasureGroup.Cloud] = "SN2",
+        };
+
+        var day = Assert.Single(WeatherFetchService.Compose(chosen, days));
+
+        Assert.Equal(10.1m, day.MaxTempC);
+        Assert.Equal(87.5m, day.MeanCloudCoverPct);
+    }
+
+    [Fact]
+    public void Frost_cloud_group_asks_for_the_daily_mean_cloud_area_fraction() =>
+        Assert.Equal(["mean(cloud_area_fraction P1D)"], FrostObservationSource.Elements(WeatherMeasureGroup.Cloud));
+
     [Fact]
     public void Frost_days_say_which_station_they_came_from()
     {
@@ -294,6 +358,140 @@ public class WeatherParsingTests
     public void Site_query_never_prints_its_coordinates()
     {
         Assert.DoesNotContain("59.913", Oslo.ToString(), StringComparison.Ordinal);
+    }
+
+    // ── Station catalogue (issue #657) ──────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Frost_lookup_asks_for_position_and_municipality_and_swaps_geojson_order()
+    {
+        HttpRequestMessage? sent = null;
+        var source = new FrostObservationSource(Client(request =>
+        {
+            sent = request;
+            return Json("""
+                { "data": [ { "id": "SN18700", "name": "OSLO - BLINDERN", "distance": 3.1, "masl": 94.4,
+                  "municipality": "OSLO", "geometry": { "@type": "Point", "coordinates": [10.72045, 59.94235] } } ] }
+                """);
+        }, FrostObservationSource.BaseAddress));
+
+        var result = await source.FindStationAsync(Oslo, WeatherMeasureGroup.Temperature, "ops@example.org", "client-id", CancellationToken.None);
+
+        var station = Assert.IsType<FoundStation>(result.Station);
+        Assert.Equal(59.942m, station.Latitude);
+        Assert.Equal(10.720m, station.Longitude);
+        Assert.Equal("OSLO", station.Municipality);
+        Assert.Equal(94, station.AltitudeMeters);
+        Assert.Contains("fields=id,name,distance,masl,geometry,municipality", Uri.UnescapeDataString(sent!.RequestUri!.Query), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("""{ "@type": "Point", "coordinates": [10.7, 91.0] }""")]
+    [InlineData("""{ "@type": "Point", "coordinates": [181.0, 59.9] }""")]
+    [InlineData("""{ "@type": "Polygon", "coordinates": [10.7, 59.9] }""")]
+    [InlineData("""{ "@type": "Point", "coordinates": [10.7] }""")]
+    [InlineData("""{ "@type": "Point", "coordinates": ["10.7", "59.9"] }""")]
+    [InlineData("null")]
+    public void An_unusable_geometry_is_no_position_and_never_a_rejected_station(string geometry)
+    {
+        using var json = System.Text.Json.JsonDocument.Parse(
+            $$"""{ "data": [ { "id": "SN1", "name": "A", "municipality": "B", "masl": 3, "geometry": {{geometry}} } ] }""");
+
+        var station = Assert.Single(FrostObservationSource.ParseSources(json.RootElement, new HashSet<string> { "SN1" }));
+
+        Assert.Null(station.Latitude);
+        Assert.Null(station.Longitude);
+        Assert.Equal("A", station.Name);
+        Assert.Equal("B", station.Municipality);
+        Assert.Equal(3, station.AltitudeMeters);
+    }
+
+    [Theory]
+    [InlineData("SN18700", true)]
+    [InlineData("SN1", true)]
+    [InlineData("SN123456789012", true)]
+    [InlineData("SN1234567890123", false)]
+    [InlineData("SN", false)]
+    [InlineData("sn123", false)]
+    [InlineData("SN1,SN2", false)]
+    [InlineData("SN1&x=1", false)]
+    [InlineData("SN1\n", false)]
+    [InlineData("ABC", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void Only_frost_shaped_ids_are_station_ids(string? id, bool valid)
+    {
+        Assert.Equal(valid, WeatherRules.IsStationId(id));
+    }
+
+    [Fact]
+    public void A_lookup_never_chooses_an_id_that_is_not_frost_shaped()
+    {
+        FoundStation[] candidates = [new("SN1&x=1", "A", 1, null), new("sn2", "B", 2, null), new("SN3", "C", 3, null)];
+
+        Assert.Equal("SN3", FrostObservationSource.Choose(candidates, WeatherMeasureGroup.Precipitation, null)?.Id);
+    }
+
+    [Fact]
+    public async Task Frost_describe_joins_only_valid_ids_and_keeps_only_asked_ones()
+    {
+        HttpRequestMessage? sent = null;
+        var source = new FrostObservationSource(Client(request =>
+        {
+            sent = request;
+            return Json("""
+                { "data": [
+                  { "id": "SN2", "name": "TWO", "geometry": { "@type": "Point", "coordinates": [10.0, 60.0] } },
+                  { "id": "SN9", "name": "NOT ASKED" },
+                  { "id": "SN1,SN2", "name": "BAD" } ] }
+                """);
+        }, FrostObservationSource.BaseAddress));
+
+        var result = await source.DescribeStationsAsync(["SN2", "SN1", "SN1&x=1", "ABC"], "ops@example.org", "client-id", CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal("SN2", Assert.Single(result.Stations).StationId);
+        var query = Uri.UnescapeDataString(sent!.RequestUri!.Query);
+        Assert.Contains("ids=SN1,SN2&", query, StringComparison.Ordinal);
+        Assert.DoesNotContain("ABC", query, StringComparison.Ordinal);
+        Assert.DoesNotContain("x=1", query, StringComparison.Ordinal);
+        Assert.Equal("Basic", sent.Headers.Authorization?.Scheme);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.NotFound, true)]
+    [InlineData(HttpStatusCode.PreconditionFailed, true)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, false)]
+    public async Task Frost_describe_reads_404_and_412_as_an_empty_answer(HttpStatusCode status, bool succeeded)
+    {
+        var source = new FrostObservationSource(Client(_ => new HttpResponseMessage(status), FrostObservationSource.BaseAddress));
+
+        var result = await source.DescribeStationsAsync(["SN1"], "ops@example.org", "client-id", CancellationToken.None);
+
+        Assert.Equal(succeeded, result.Succeeded);
+        Assert.Empty(result.Stations);
+    }
+
+    [Fact]
+    public void Observation_rows_from_a_station_id_that_is_not_frost_shaped_are_dropped()
+    {
+        using var json = System.Text.Json.JsonDocument.Parse("""
+            { "data": [
+              { "sourceId": "SN1&x=1:0", "referenceTime": "2026-10-21T00:00:00.000Z", "observations": [
+                { "elementId": "mean(air_temperature P1D)", "value": 6.8, "timeOffset": "PT0H" } ] } ] }
+            """);
+
+        Assert.Empty(FrostObservationSource.Parse(json.RootElement));
+    }
+
+    [Fact]
+    public void Station_text_loses_controls_bidi_overrides_and_separators()
+    {
+        Assert.Equal("OSLO - BLINDERN", WeatherStationText.Clean("\u202EOSLO\u0007 - BLIND\u2028ERN\u200F ", 128));
+        Assert.Null(WeatherStationText.Clean("\u202E\u0000 ", 128));
+        Assert.Equal("ABC", WeatherStationText.Clean("ABCDEF", 3));
+        // A cut never leaves half a surrogate pair.
+        Assert.Equal("A", WeatherStationText.Clean("A\U0001F600B", 2));
     }
 
     private static HttpResponseMessage Json(string body) =>

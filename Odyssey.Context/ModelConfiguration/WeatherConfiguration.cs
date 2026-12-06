@@ -64,7 +64,7 @@ internal sealed class WeatherStationConfiguration : IEntityTypeConfiguration<Wea
             .OnDelete(DeleteBehavior.Cascade);
 
         entity.Property(station => station.Group).HasConversion<int>();
-        entity.ToTable(tb => tb.HasCheckConstraint("CK_WeatherStations_GroupKnown", "`Group` IN (0, 1, 2)"));
+        entity.ToTable(tb => tb.HasCheckConstraint("CK_WeatherStations_GroupKnown", "`Group` IN (0, 1, 2, 3)"));
     }
 }
 
@@ -141,5 +141,22 @@ internal sealed class WeatherObservationCoverageConfiguration : IEntityTypeConfi
             .WithMany()
             .HasForeignKey(coverage => coverage.WeatherPointId)
             .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class WeatherObservationStationConfiguration : IEntityTypeConfiguration<WeatherObservationStation>
+{
+    public void Configure(EntityTypeBuilder<WeatherObservationStation> entity)
+    {
+        // Public reference data shared by every point (issue #657 §4): no keys in or out, so neither a point delete
+        // nor a purge can be blocked by it or reach into it.
+        entity.ToTable(tb =>
+        {
+            // The IS NOT NULL terms matter: a CHECK passes when it is unknown, and BETWEEN on a NULL is unknown.
+            tb.HasCheckConstraint("CK_WeatherObservationStations_Position",
+                "(`Latitude` IS NULL AND `Longitude` IS NULL) OR (`Latitude` IS NOT NULL AND `Longitude` IS NOT NULL AND `Latitude` BETWEEN -90 AND 90 AND `Longitude` BETWEEN -180 AND 180)");
+            tb.HasCheckConstraint("CK_WeatherObservationStations_Placeholder",
+                "`FetchedAtUtc` IS NOT NULL OR (`Name` IS NULL AND `Municipality` IS NULL AND `Latitude` IS NULL AND `Longitude` IS NULL AND `AltitudeMeters` IS NULL)");
+        });
     }
 }

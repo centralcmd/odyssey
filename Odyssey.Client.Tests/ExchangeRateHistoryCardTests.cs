@@ -1,0 +1,289 @@
+using System.Net;
+using Bunit;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+using Moq;
+using Odyssey.ApiClient;
+using Odyssey.ApiClient.Resources;
+using Odyssey.Client.Pages.Finance;
+using Odyssey.Client.Services;
+using Odyssey.Dtos.Authorization;
+using Odyssey.Dtos.Finance;
+using Xunit;
+
+namespace Odyssey.Client.Tests;
+
+/// <summary>
+/// The dashboard's exchange-rate history card (Odyssey Design System · Dashboard.jsx ExchangeRateHistoryCard):
+/// no request before Home resolves the main currency, nothing plotted until the reader picks, the picker's
+/// list and order, the kept selection and period, the request's window and cap, the foot, and the error state.
+/// </summary>
+public class ExchangeRateHistoryCardTests
+{
+    static ExchangeRateHistoryCardTests() => BunitContext.DefaultWaitTimeout = TimeSpan.FromSeconds(10);
+
+    private static readonly DateOnly Today = new(2026, 11, 9);
+
+    private static ExchangeRateHistory History(params (string Code, decimal Rate)[] available) => new()
+    {
+        MainCurrencyCode = "NOK",
+        From = Today.AddMonths(-12),
+        To = Today,
+        Interval = ExchangeRateHistoryInterval.Weekly,
+        Available = [.. available.Select(a => new ExchangeRateHistoryAvailable { CurrencyCode = a.Code, LatestRate = a.Rate })],
+        Attribution = "Norges Bank (NLOD 2.0)",
+    };
+
+    private static ExchangeRateHistorySeries Sampled(string code, params decimal[] rates) => new()
+    {
+        CurrencyCode = code,
+        Points = [.. rates.Select((rate, i) => new ExchangeRateHistoryPoint { Date = Today.AddDays(-7 * (rates.Length - 1 - i)), Rate = rate })],
+    };
+
+    private sealed record Harness(BunitContext Ctx, Mock<IExchangeRatesApiClient> Api, Mock<IPageStateService> State);
+
+    private static Harness NewContext(ApiResult<ExchangeRateHistory> answer, ExchangeRateHistoryPageState? kept = null)
+    {
+        var ctx = PageTestContext.Create(PermissionClaims.ExchangeRatesRead);
+        var api = new Mock<IExchangeRatesApiClient>();
+        api.Setup(a => a.GetHistoryAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(),
+                It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(answer);
+        var state = new Mock<IPageStateService>();
+        state.Setup(s => s.LoadAsync<ExchangeRateHistoryPageState>(ExchangeRateHistoryCard.PageStateKey)).ReturnsAsync(kept);
+        var reference = new Mock<IReferenceDataCache>();
+        reference.Setup(r => r.CurrenciesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(
+        [
+            new ExistingCurrency { CurrencyCode = "USD", Name = "US Dollar", Symbol = "$" },
+            new ExistingCurrency { CurrencyCode = "EUR", Name = "Euro", Symbol = "€" },
+        ]);
+        ctx.Services.AddSingleton(api.Object);
+        ctx.Services.AddSingleton(state.Object);
+        ctx.Services.AddSingleton(reference.Object);
+        ctx.Services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(2026, 11, 9, 12, 0, 0, TimeSpan.Zero)));
+        return new Harness(ctx, api, state);
+    }
+
+    private static ApiResult<ExchangeRateHistory> Ok(ExchangeRateHistory history) =>
+        ApiResult<ExchangeRateHistory>.Success(history, HttpStatusCode.OK);
+
+    private static IRenderedComponent<ExchangeRateHistoryCard> Render(BunitContext ctx, string? main = "NOK", IReadOnlyCollection<string>? held = null) =>
+        ctx.Render<ExchangeRateHistoryCard>(p => p
+            .Add(c => c.MainCurrencyCode, main)
+            .Add(c => c.HeldCurrencyCodes, held ?? []));
+
+    [Fact]
+    public async Task No_request_is_made_until_the_main_currency_is_resolved()
+    {
+        var h = NewContext(Ok(History(("USD", 10m))));
+        await using var _ = h.Ctx;
+
+        var cut = Render(h.Ctx, main: null);
+        Assert.NotEmpty(cut.FindAll(".odc-skeleton"));
+        h.Api.Verify(a => a.GetHistoryAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(),
+            It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()), Times.Never);
+
+        cut.Render(p => p.Add(c => c.MainCurrencyCode, "NOK"));
+        cut.WaitForAssertion(() => Assert.Contains("Choose one or more currencies", cut.Markup));
+    }
+
+    [Fact]
+    public async Task Nothing_is_plotted_until_the_reader_picks_and_the_first_request_asks_twelve_months_of_nothing()
+    {
+        var h = NewContext(Ok(History(("USD", 10m), ("EUR", 11.5m))));
+        await using var _ = h.Ctx;
+
+        var cut = Render(h.Ctx);
+
+        cut.WaitForAssertion(() => Assert.Contains("Choose one or more currencies to see what each is worth in NOK over time.", cut.Markup));
+        Assert.Empty(cut.FindAll(".odc-sc-leg"));
+        Assert.Contains("NOK per 1 unit · weekly · last 12 months", cut.Find(".fxh-foot").TextContent);
+        Assert.Contains("Rates from Norges Bank (NLOD 2.0)", cut.Find(".fxh-attr").TextContent);
+        h.Api.Verify(a => a.GetHistoryAsync("NOK", It.Is<IReadOnlyCollection<string>>(c => c.Count == 0),
+            Today.AddMonths(-12), null, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task With_no_rate_against_the_main_currency_the_card_stays_and_says_so()
+    {
+        var h = NewContext(Ok(History() with { Attribution = null }));
+        await using var _ = h.Ctx;
+
+        var cut = Render(h.Ctx);
+
+        cut.WaitForAssertion(() => Assert.Contains("No currency has an exchange rate against NOK yet.", cut.Markup));
+        Assert.Empty(cut.FindAll(".fxh-attr"));
+    }
+
+    [Fact]
+    public async Task A_kept_selection_and_period_are_requested_and_plotted()
+    {
+        var history = History(("USD", 10m), ("EUR", 11.5m)) with
+        {
+            Interval = ExchangeRateHistoryInterval.Daily,
+            Series = [Sampled("EUR", 11.2m, 11.5m)],
+        };
+        var h = NewContext(Ok(history), new ExchangeRateHistoryPageState
+        {
+            Codes = ["EUR"],
+            Range = new NetWorthRange(NetWorthRangePreset.SixMonths),
+        });
+        await using var _ = h.Ctx;
+
+        var cut = Render(h.Ctx);
+
+        cut.WaitForAssertion(() => Assert.Contains("EUR · Euro", cut.Find(".odc-sc-leg").TextContent));
+        h.Api.Verify(a => a.GetHistoryAsync("NOK", It.Is<IReadOnlyCollection<string>>(c => c.SequenceEqual(new[] { "EUR" })),
+            Today.AddMonths(-6), null, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Contains("NOK per 1 unit · daily · last 6 months", cut.Find(".fxh-foot").TextContent);
+    }
+
+    [Fact]
+    public async Task A_pick_is_kept_and_fetches_its_history()
+    {
+        var h = NewContext(Ok(History(("USD", 10m))));
+        await using var _ = h.Ctx;
+        var card = h.Ctx.Render<PopoverHost>();
+
+        card.WaitForAssertion(() => card.Find(".odc-ms-trigger"));
+        card.Find(".odc-ms-trigger").Click();
+        card.Find(".odc-ms-opt input").Change(true);
+
+        h.State.Verify(s => s.QueueSave(ExchangeRateHistoryCard.PageStateKey,
+            It.Is<ExchangeRateHistoryPageState>(k => k.Codes!.SequenceEqual(new[] { "USD" }))), Times.Once);
+        h.Api.Verify(a => a.GetHistoryAsync("NOK", It.Is<IReadOnlyCollection<string>>(c => c.SequenceEqual(new[] { "USD" })),
+            It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    private sealed class PopoverHost : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder builder)
+        {
+            builder.OpenComponent<MudBlazor.MudPopoverProvider>(0);
+            builder.CloseComponent();
+            builder.OpenComponent<ExchangeRateHistoryCard>(1);
+            builder.AddComponentParameter(2, nameof(ExchangeRateHistoryCard.MainCurrencyCode), "NOK");
+            builder.CloseComponent();
+        }
+    }
+
+    [Fact]
+    public async Task A_failed_load_offers_a_retry()
+    {
+        var h = NewContext(ApiResult<ExchangeRateHistory>.Failure(new HttpRequestException("down")));
+        await using var _ = h.Ctx;
+
+        var cut = Render(h.Ctx);
+
+        cut.WaitForAssertion(() => Assert.Contains("Couldn’t load the exchange-rate history.", cut.Find("[role=alert]").TextContent));
+        h.Api.Setup(a => a.GetHistoryAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(),
+                It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Ok(History(("USD", 10m))));
+        cut.Find("[role=alert] button").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Choose one or more currencies", cut.Markup));
+    }
+
+    [Fact]
+    public async Task A_kept_selection_past_the_cap_requests_only_the_first_four_and_a_gone_code_is_not_plotted()
+    {
+        var h = NewContext(Ok(History(("USD", 10m), ("EUR", 11.5m))), new ExchangeRateHistoryPageState
+        {
+            Codes = ["GONE", "USD", "EUR", "SEK", "GBP"],
+        });
+        await using var _ = h.Ctx;
+
+        var cut = Render(h.Ctx);
+
+        cut.WaitForAssertion(() => Assert.Contains("USD", cut.Find(".odc-sc-legend").TextContent));
+        h.Api.Verify(a => a.GetHistoryAsync("NOK",
+            It.Is<IReadOnlyCollection<string>>(c => c.Count == ExchangeRateHistoryQuery.MaxCurrencies && c.SequenceEqual(new[] { "GONE", "USD", "EUR", "SEK" })),
+            It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()), Times.Once);
+        // USD and EUR are still offered and plotted; GONE is no longer offered, so it is dropped from the plot.
+        Assert.DoesNotContain("GONE", cut.Markup);
+    }
+
+    [Fact]
+    public async Task A_failed_redraw_keeps_the_chart_and_says_so_inline()
+    {
+        var h = NewContext(Ok(History(("USD", 10m))));
+        await using var _ = h.Ctx;
+        var card = h.Ctx.Render<PopoverHost>();
+        card.WaitForAssertion(() => card.Find(".odc-ms-trigger"));
+        h.Api.Setup(a => a.GetHistoryAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(),
+                It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResult<ExchangeRateHistory>.Failure(new HttpRequestException("down")));
+
+        card.Find(".odc-ms-trigger").Click();
+        card.Find(".odc-ms-opt input").Change(true);
+
+        card.WaitForAssertion(() => Assert.Contains("Couldn’t update the chart.", card.Find(".fxh-refetch[role=alert]").TextContent));
+        Assert.NotEmpty(card.FindAll(".odc-ms-trigger"));
+        Assert.Empty(card.FindAll(".odc-skeleton"));
+    }
+
+    [Fact]
+    public async Task The_live_region_stays_and_announces_loading_then_the_redraw()
+    {
+        var h = NewContext(Ok(History(("USD", 10m))));
+        await using var _ = h.Ctx;
+        var slow = new TaskCompletionSource<ApiResult<ExchangeRateHistory>>();
+        h.Api.Setup(a => a.GetHistoryAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(),
+                It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()))
+            .Returns(slow.Task);
+
+        var cut = Render(h.Ctx, main: null);
+        var region = cut.Find("[role=status]");
+        Assert.Equal("", region.TextContent);
+
+        cut.Render(p => p.Add(c => c.MainCurrencyCode, "NOK"));
+        cut.WaitForAssertion(() => Assert.Equal("Loading exchange rates", cut.Find("[role=status]").TextContent));
+        slow.SetResult(Ok(History(("USD", 10m))));
+        cut.WaitForAssertion(() => Assert.Equal("", cut.Find("[role=status]").TextContent));
+    }
+
+    [Fact]
+    public void The_picker_offers_held_currencies_first_each_with_its_rate_now()
+    {
+        var history = History(("CHF", 12m), ("EUR", 11.5m), ("USD", 10.25m)) with { Series = [Sampled("USD", 10m, 10.25m)] };
+
+        var series = ExchangeRateHistoryCard.BuildSeries(history, ["USD", "EUR"], new Dictionary<string, string> { ["USD"] = "US Dollar" });
+
+        Assert.Equal(["EUR", "USD", "CHF"], series.Select(s => s.Key));
+        var usd = series[1];
+        Assert.Equal("USD · US Dollar", usd.Label);
+        Assert.Equal("1 USD = 10.2500 NOK", usd.Value);
+        Assert.Equal("rate:NOK", usd.Group);
+        Assert.Equal([10m, 10.25m], usd.Points.Select(p => p.Value));
+        // Not requested: only its rate now, enough for the picker's row.
+        Assert.Equal([(Today, (decimal?)12m)], series[2].Points.Select(p => (p.Date, p.Value)));
+    }
+
+    [Theory]
+    [InlineData(NetWorthRangePreset.SixMonths, "2026-05-09", null)]
+    [InlineData(NetWorthRangePreset.TwelveMonths, "2025-11-09", null)]
+    [InlineData(NetWorthRangePreset.All, null, null)]
+    public void A_preset_sends_only_its_start(NetWorthRangePreset preset, string? from, string? to)
+    {
+        var window = ExchangeRateHistoryCard.RequestWindow(new NetWorthRange(preset), Today);
+
+        Assert.Equal(from is null ? null : DateOnly.Parse(from), window.From);
+        Assert.Equal(to is null ? null : DateOnly.Parse(to), window.To);
+    }
+
+    [Fact]
+    public void A_custom_range_sends_its_ends_and_the_foot_names_the_dates()
+    {
+        var range = new NetWorthRange(NetWorthRangePreset.Custom, new DateOnly(2025, 1, 1), new DateOnly(2025, 6, 30));
+
+        Assert.Equal((range.From, range.To), ExchangeRateHistoryCard.RequestWindow(range, Today));
+        var history = History() with { From = new DateOnly(2025, 1, 1), To = new DateOnly(2025, 6, 30), Interval = ExchangeRateHistoryInterval.Weekly };
+        Assert.Equal("NOK per 1 unit · weekly · 2025-01-01 – 2025-06-30", ExchangeRateHistoryCard.FootTextFor(history, range));
+    }
+
+    [Theory]
+    [InlineData(10.488, "10.5")]
+    [InlineData(1.23456, "1.23")]
+    [InlineData(0.0956123, "0.0956")]
+    public void Axis_ticks_carry_fewer_decimals_the_larger_the_rate(double value, string expected) =>
+        Assert.Equal(expected, ExchangeRateHistoryCard.AxisFormat((decimal)value));
+}

@@ -85,8 +85,10 @@
 .jec-card.archived .jec-archived-at { color: var(--mud-palette-text-primary); }
 .jec-archived-at { margin-left: 6px; }
 
-/* The weather disclosure is its own full-width row below the meta row (issue #363 §3.2). */
-.jec-weather { width: 100%; min-width: 0; }
+/* The day's weather, anchored to the BOTTOM of the date leaf (issue #363 §3.2; design system ·
+   WeatherCalendarJournal): the leaf is a flex column the card's grid row stretches to full height, so
+   margin-top: auto pushes the figure down — just under the month on a short entry, at the foot of a long one. */
+.jec-weather { margin-top: auto; align-self: stretch; display: flex; flex-direction: column; }
 
 /* The article is the last focus fallback when a focused weather disclosure goes (issue #363 §3.6 step 6), so it
    carries a visible ring (WCAG 2.4.7 / 2.4.11) — from the existing focus tokens. */

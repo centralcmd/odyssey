@@ -376,6 +376,7 @@ builder.Services.AddScoped<CurrencyConversionService>();
 Odyssey.Core.Finance.Instruments.InstrumentPriceSyncServiceCollectionExtensions.AddProductionInstrumentPriceSources(builder.Services);
 builder.Services.AddScoped<AccountTotalsService>();
 builder.Services.AddScoped<NetWorthHistoryService>();
+builder.Services.AddScoped<ExchangeRateHistoryService>();
 builder.Services.AddScoped<FileService>();
 
 // File upload size cap lives in one place (the "FileStorage" config section) and is applied at

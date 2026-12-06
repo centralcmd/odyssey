@@ -58,8 +58,9 @@ public partial class JournalEntryCard
 
     private bool _filesOpen;
 
-    // The weather disclosure (issue #363 §3.6 step 6). When a re-request turns the item non-Ok while its button
-    // holds focus, the row is about to disappear: focus goes to the card's ⋯ button, else to the article.
+    // The leaf's weather figure (issue #363 §3.6 step 6). When a re-request turns the item non-Ok while its button
+    // or its open popover holds focus, both are about to disappear: focus goes to the card's ⋯ button, else to the
+    // article.
     private bool _weatherOpen;
     private bool _weatherShown;
     private bool _pendingWeatherFocus;
@@ -112,8 +113,9 @@ public partial class JournalEntryCard
         var shows = Weather is { Status: WeatherStatus.Ok, Day: not null };
         if (_weatherShown && !shows)
         {
+            // The popover is portalled out of the card, so an open one counts as holding focus.
+            _pendingWeatherFocus = _weatherOpen || await WeatherHoldsFocusAsync();
             _weatherOpen = false;
-            _pendingWeatherFocus = await WeatherHoldsFocusAsync();
         }
 
         _weatherShown = shows;

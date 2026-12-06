@@ -233,6 +233,11 @@ Until then, treat **v9** as the truth.
   `icon` to a filter multi-select (Background jobs): `DropdownConsistencyTests` fails on a trigger glyph.
 - **`OdsFieldShell.ErrorIsAlert="false"`** keeps an error line out of `role="alert"` when the surface
   announces it another way (the tag colour picker's submit-time errors, which focus the field instead).
+- **`MudPopover` flips vertically, never sideways.** A panel anchored beside a narrow element runs off the right
+  edge of a phone and widens the page. Below 600 px pin it to the gutters with `left: 8px !important` and a
+  `calc(100vw - 16px)` width on its `PopoverClass` (the journal weather popover, `weather.css`); `!important` is what
+  beats the inline position MudPopover writes. MudBlazor's sheet also loads after ours, so a panel's padding goes on
+  `.mud-popover.<paper-class> .<panel-class>`, or `.mud-list` wins at equal specificity.
 
 ## Running the client while iterating
 

@@ -70,6 +70,33 @@
     background: var(--mud-palette-surface);
 }
 
+/* ── Secondary pins (#659) ───────────────────────────────────────────────────────────────────────────
+   A rounded square centred on its coordinate, text-secondary fill, surface glyph, inside the main pin's two
+   rings: told apart from the main pin by shape and glyph, never by colour alone. The button stays 2 rem square,
+   so its hit area is at least 24 × 24 px whatever the visual size. */
+.loc-map-pin.secondary {
+    height: var(--loc-map-ctrl);
+    align-items: center;
+}
+
+.loc-map-pin-station {
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: var(--radius-sm);
+    display: grid;
+    place-items: center;
+    background: var(--mud-palette-text-secondary);
+    color: var(--mud-palette-surface);
+    box-shadow: 0 0 0 2px var(--mud-palette-surface), 0 0 0 3px var(--mud-palette-text-primary), var(--mud-elevation-2);
+}
+
+.loc-map-pin-station .material-icons { font-size: var(--icon-xs); }
+
+/* The focused pin, or the one whose popup is open, is raised above every other: an overlapping pin never hides
+   its focus ring or covers its popup. MapLibre positions the marker element itself, so z-index applies to it. */
+.loc-map-pin:focus-visible,
+.loc-map-pin[aria-expanded="true"] { z-index: 2; }
+
 /* ── Controls: a 3×3 pan pad top-left (corners empty), a joined zoom column top-right ─────────────── */
 .loc-map-dpad {
     position: absolute;
@@ -165,6 +192,24 @@
     max-width: 18rem;
 }
 
+.loc-map-popup-body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0.375rem 0;
+    min-width: 0;
+    max-width: 18rem;
+}
+
+.loc-map-popup .loc-map-popup-body h3 { padding: 0; }
+
+.loc-map-popup-line {
+    margin: 0;
+    font: var(--fw-regular) var(--fs-caption)/1.5 var(--font-sans);
+    color: var(--mud-palette-text-secondary);
+    overflow-wrap: anywhere;
+}
+
 .loc-map-popup-close {
     flex: none;
     width: 1.75rem;
@@ -217,6 +262,7 @@
     .loc-map-popup,
     .loc-map-host .maplibregl-cooperative-gesture-screen { border-color: CanvasText; background: ButtonFace; color: ButtonText; }
     .loc-map-pin-shape { background: Highlight; box-shadow: 0 0 0 2px ButtonFace, 0 0 0 3px ButtonText; forced-color-adjust: none; }
+    .loc-map-pin-station { background: ButtonText; color: ButtonFace; box-shadow: 0 0 0 2px ButtonFace, 0 0 0 3px Highlight; forced-color-adjust: none; }
     .loc-map-btn:focus-visible,
     .loc-map-pin:focus-visible,
     .loc-map-popup-close:focus-visible { outline-color: Highlight; }

@@ -246,6 +246,37 @@ public class WeatherStation
     public DateTime ResolvedAtUtc { get; set; }
 }
 
+/// <summary>
+/// The station catalogue (issue #657 §4): public MET Norway metadata per Frost station, keyed on its id and shared by
+/// every point. It holds no point, user or location data, and no foreign key reaches into or out of it — a point delete
+/// or purge never touches it, and every read tolerates a missing row. A row with no <see cref="FetchedAtUtc"/> is a
+/// placeholder Frost has not described yet; <see cref="LastFailedAtUtc"/> is when a by-id description last came back
+/// without it, which holds it out of the fill for a week.
+/// </summary>
+[Index(nameof(FetchedAtUtc), nameof(LastFailedAtUtc), nameof(StationId))]
+public class WeatherObservationStation
+{
+    [Key]
+    [StringLength(WeatherRules.StationIdMaxLength)]
+    public required string StationId { get; set; }
+
+    [StringLength(WeatherRules.StationNameMaxLength)]
+    public string? Name { get; set; }
+
+    [StringLength(WeatherRules.StationMunicipalityMaxLength)]
+    public string? Municipality { get; set; }
+
+    [Precision(6, 3)] public decimal? Latitude { get; set; }
+
+    [Precision(7, 3)] public decimal? Longitude { get; set; }
+
+    public int? AltitudeMeters { get; set; }
+
+    public DateTime? FetchedAtUtc { get; set; }
+
+    public DateTime? LastFailedAtUtc { get; set; }
+}
+
 /// <summary>One measured day from a Frost station. Append-only; a changed value inserts a new row.</summary>
 [Index(nameof(WeatherPointId), nameof(LocalDate), nameof(SiteVersion), nameof(FetchedAtUtc))]
 public class WeatherObservation
@@ -269,6 +300,9 @@ public class WeatherObservation
     [StringLength(WeatherRules.StationIdMaxLength)]
     public string? WindStationId { get; set; }
 
+    [StringLength(WeatherRules.StationIdMaxLength)]
+    public string? CloudStationId { get; set; }
+
     public DateOnly LocalDate { get; set; }
 
     [Precision(4, 1)] public decimal? MeanTempC { get; set; }
@@ -277,6 +311,9 @@ public class WeatherObservation
     [Precision(4, 1)] public decimal? MeanWindSpeedMps { get; set; }
     [Precision(4, 1)] public decimal? MaxWindGustMps { get; set; }
     [Precision(5, 1)] public decimal? PrecipitationMm { get; set; }
+
+    /// <summary>Daily mean cloud cover, 0–100 %.</summary>
+    [Precision(4, 1)] public decimal? MeanCloudCoverPct { get; set; }
 
     public DateTime FetchedAtUtc { get; set; }
 }
@@ -313,10 +350,27 @@ public class WeatherDay
     [Precision(4, 1)] public decimal? ObservedMeanWindSpeedMps { get; set; }
     [Precision(4, 1)] public decimal? ObservedMaxWindGustMps { get; set; }
     [Precision(5, 1)] public decimal? ObservedPrecipitationMm { get; set; }
+    [Precision(4, 1)] public decimal? ObservedMeanCloudCoverPct { get; set; }
 
     public DateTime? ObservedFetchedAtUtc { get; set; }
 
     public int? ObservedSiteVersion { get; set; }
+
+    /// <summary>
+    /// The station each group's measured values came from, copied from the observation the day was composed from
+    /// (issue #657 §4); null where the group had no station. Set and cleared with the other <c>Observed*</c> columns.
+    /// </summary>
+    [StringLength(WeatherRules.StationIdMaxLength)]
+    public string? ObservedTemperatureStationId { get; set; }
+
+    [StringLength(WeatherRules.StationIdMaxLength)]
+    public string? ObservedPrecipitationStationId { get; set; }
+
+    [StringLength(WeatherRules.StationIdMaxLength)]
+    public string? ObservedWindStationId { get; set; }
+
+    [StringLength(WeatherRules.StationIdMaxLength)]
+    public string? ObservedCloudStationId { get; set; }
 
     public DateTime UpdatedAtUtc { get; set; }
 }

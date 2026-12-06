@@ -1,0 +1,278 @@
+using System.Globalization;
+using Microsoft.AspNetCore.Components;
+using Odyssey.Client.Components;
+using Odyssey.Dtos.Finance;
+
+namespace Odyssey.Client.Pages.Finance;
+
+/// <summary>What the dashboard's exchange-rate card is showing.</summary>
+public enum ExchangeRateHistoryState
+{
+    Loading,
+    Ready,
+    Error,
+}
+
+/// <summary>The exchange-rate card's persisted state (<see cref="ExchangeRateHistoryCard.PageStateKey"/>).</summary>
+public sealed class ExchangeRateHistoryPageState
+{
+    /// <summary>The currencies the reader chose, in the order they chose them.</summary>
+    public List<string>? Codes { get; set; }
+
+    public NetWorthRange? Range { get; set; }
+}
+
+public partial class ExchangeRateHistoryCard
+{
+    /// <summary>The card's own page state, kept apart from the net-worth chart's <c>home-page</c>.</summary>
+    internal const string PageStateKey = "home-exchange-rates-page";
+
+    /// <summary>The design's default period: the last 12 months.</summary>
+    internal static readonly NetWorthRange DefaultRange = new(NetWorthRangePreset.TwelveMonths);
+
+    /// <summary>The main currency, as Home resolved it. Null until then: the card shows its skeleton and asks nothing.</summary>
+    [Parameter] public string? MainCurrencyCode { get; set; }
+
+    /// <summary>The currencies the reader's accounts hold, offered first.</summary>
+    [Parameter] public IReadOnlyCollection<string> HeldCurrencyCodes { get; set; } = [];
+
+    private ExchangeRateHistoryState _state = ExchangeRateHistoryState.Loading;
+    private ExchangeRateHistory? _history;
+    private IReadOnlyDictionary<string, string> _names = new Dictionary<string, string>();
+    private List<OdsTermHistorySeries> _series = [];
+    private List<string> _selection = [];
+    private NetWorthRange _range = DefaultRange;
+    private bool _stateLoaded;
+    private bool _rangeDialogOpen;
+    private string? _requested;
+    private int _request;
+    private IReadOnlyCollection<string> _orderedBy = [];
+    private string _status = string.Empty;
+    private bool _busy;
+    private bool _refetchFailed;
+    private bool _focusChart;
+    private ElementReference _chartRef;
+
+    private DateOnly Today => DateOnly.FromDateTime(Time.GetUtcNow().UtcDateTime);
+
+    private string Main => _history?.MainCurrencyCode ?? MainCurrencyCode ?? string.Empty;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!ReferenceEquals(_orderedBy, HeldCurrencyCodes) && _history is not null)
+        {
+            BuildSeries();
+        }
+
+        if (string.IsNullOrWhiteSpace(MainCurrencyCode) || MainCurrencyCode == _requested)
+        {
+            return;
+        }
+
+        if (!_stateLoaded)
+        {
+            _stateLoaded = true;
+            if (await PageState.LoadAsync<ExchangeRateHistoryPageState>(PageStateKey) is { } kept)
+            {
+                _selection = kept.Codes ?? [];
+                if (kept.Range is { Error: null } range && Enum.IsDefined(range.Preset))
+                {
+                    _range = range.Normalized;
+                }
+            }
+
+            _names = (await ReferenceData.CurrenciesAsync())
+                .GroupBy(c => c.CurrencyCode, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First().Name, StringComparer.OrdinalIgnoreCase);
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (string.IsNullOrWhiteSpace(MainCurrencyCode))
+        {
+            return;
+        }
+
+        _requested = MainCurrencyCode;
+        _state = ExchangeRateHistoryState.Loading;
+        _history = null;
+        _status = "Loading exchange rates";
+        await FetchAsync();
+    }
+
+    /// <summary>Asks again after a failure. The failed card stays up, busy, until the answer is in.</summary>
+    private async Task RetryAsync()
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        _status = "Loading exchange rates";
+        await FetchAsync();
+        _busy = false;
+        if (_state == ExchangeRateHistoryState.Ready && !_refetchFailed)
+        {
+            _focusChart = true;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusChart)
+        {
+            _focusChart = false;
+            try
+            {
+                await _chartRef.FocusAsync();
+            }
+            catch (InvalidOperationException)
+            {
+                // Not rendered after all (a newer request won); nothing to move focus to.
+            }
+        }
+    }
+
+    /// <summary>
+    /// Asks for the chosen currencies over the chosen period. A newer request supersedes one in flight, so a slow
+    /// reply for an older selection never overwrites the newer one.
+    /// </summary>
+    private async Task FetchAsync()
+    {
+        var request = ++_request;
+        var (from, to) = RequestWindow(_range, Today);
+        var result = await ExchangeRates.GetHistoryAsync(
+            _requested!, _selection.Take(ExchangeRateHistoryQuery.MaxCurrencies).ToList(), from, to);
+        if (request != _request)
+        {
+            return;
+        }
+
+        var redraw = _history is not null;
+        if (result is { IsSuccess: true, Value: { } history })
+        {
+            _history = history;
+            BuildSeries();
+            _state = ExchangeRateHistoryState.Ready;
+            _refetchFailed = false;
+            _status = redraw ? "Exchange-rate chart updated" : string.Empty;
+        }
+        else if (redraw)
+        {
+            // Keep what is on screen; the inline alert says the redraw failed.
+            _refetchFailed = true;
+            _status = string.Empty;
+        }
+        else
+        {
+            _state = ExchangeRateHistoryState.Error;
+            _status = string.Empty;
+        }
+
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// The window a range asks for. A preset sends only its start and leaves "today" to the server (a <c>to</c>
+    /// built from local time can be tomorrow in UTC, which the server refuses); All time sends neither, and the
+    /// server opens the window at the earliest rate.
+    /// </summary>
+    internal static (DateOnly? From, DateOnly? To) RequestWindow(NetWorthRange range, DateOnly today) => range.Preset switch
+    {
+        NetWorthRangePreset.SixMonths => (today.AddMonths(-6), null),
+        NetWorthRangePreset.TwelveMonths => (today.AddMonths(-12), null),
+        NetWorthRangePreset.Custom => (range.From, range.To),
+        _ => (null, null),
+    };
+
+    /// <summary>
+    /// One series per currency the picker offers. A requested currency carries its sampled history; any other
+    /// carries only its rate in force now — enough for the picker's row, and replaced by its history once picked.
+    /// </summary>
+    private void BuildSeries()
+    {
+        _orderedBy = HeldCurrencyCodes;
+        _series = _history is null ? [] : BuildSeries(_history, HeldCurrencyCodes, _names);
+    }
+
+    internal static List<OdsTermHistorySeries> BuildSeries(
+        ExchangeRateHistory history, IReadOnlyCollection<string> held, IReadOnlyDictionary<string, string> names)
+    {
+        var main = history.MainCurrencyCode;
+        var sampled = history.Series.ToDictionary(s => s.CurrencyCode, StringComparer.OrdinalIgnoreCase);
+        var heldSet = new HashSet<string>(held, StringComparer.OrdinalIgnoreCase);
+        string Format(decimal n) => $"{FormatRate(n)} {main}";
+
+        return history.Available
+            .OrderBy(a => heldSet.Contains(a.CurrencyCode) ? 0 : 1)
+            .ThenBy(a => a.CurrencyCode, StringComparer.Ordinal)
+            .Select(a => new OdsTermHistorySeries
+            {
+                Key = a.CurrencyCode,
+                Label = names.TryGetValue(a.CurrencyCode, out var name) ? $"{a.CurrencyCode} · {name}" : a.CurrencyCode,
+                Value = $"1 {a.CurrencyCode} = {Format(a.LatestRate)}",
+                Group = $"rate:{main}",
+                Format = Format,
+                AxisFormat = AxisFormat,
+                Points = sampled.TryGetValue(a.CurrencyCode, out var series)
+                    ? series.Points.Select(p => new OdsStepPoint(p.Date, p.Rate)).ToList()
+                    : [new OdsStepPoint(history.To, a.LatestRate)],
+            })
+            .ToList();
+    }
+
+    /// <summary>A rate to four decimals: "10.4880".</summary>
+    internal static string FormatRate(decimal n) => n.ToString("#,##0.0000", CultureInfo.InvariantCulture);
+
+    /// <summary>A compact tick: fewer decimals the larger the rate.</summary>
+    internal static string AxisFormat(decimal n) =>
+        n.ToString(Math.Abs(n) >= 10 ? "#,##0.#" : Math.Abs(n) >= 1 ? "#,##0.##" : "#,##0.####", CultureInfo.InvariantCulture);
+
+    private string EmptyLabel => _series.Count > 0
+        ? $"Choose one or more currencies to see what each is worth in {Main} over time."
+        : $"No currency has an exchange rate against {Main} yet. Rates recorded by hand or synced from Norges Bank appear here.";
+
+    private string TextEquivalentLabel => _history?.Interval switch
+    {
+        ExchangeRateHistoryInterval.Weekly => "Week ending",
+        ExchangeRateHistoryInterval.Monthly => "Month ending",
+        _ => "Date",
+    };
+
+    /// <summary>The unit, the sampling and the period: "NOK per 1 unit · weekly · last 12 months".</summary>
+    internal string FootText => _history is null ? string.Empty : FootTextFor(_history, _range);
+
+    internal static string FootTextFor(ExchangeRateHistory history, NetWorthRange range)
+    {
+        var step = history.Interval switch
+        {
+            ExchangeRateHistoryInterval.Daily => "daily",
+            ExchangeRateHistoryInterval.Weekly => "weekly",
+            _ => "monthly",
+        };
+        var period = range.Preset == NetWorthRangePreset.Custom
+            ? $"{history.From:yyyy-MM-dd} – {history.To:yyyy-MM-dd}"
+            : NetWorthRange.Options.First(o => o.Preset == range.Preset).Label.ToLowerInvariant();
+        return $"{history.MainCurrencyCode} per 1 unit · {step} · {period}";
+    }
+
+    private async Task OnSelectedChanged(IReadOnlyList<string> keys)
+    {
+        _status = "Loading exchange rates";
+        _selection = [.. keys];
+        PageState.QueueSave(PageStateKey, new ExchangeRateHistoryPageState { Codes = _selection, Range = _range });
+        await FetchAsync();
+    }
+
+    private async Task ApplyRangeAsync(NetWorthRange range)
+    {
+        _status = "Loading exchange rates";
+        _range = range;
+        PageState.QueueSave(PageStateKey, new ExchangeRateHistoryPageState { Codes = _selection, Range = _range });
+        await FetchAsync();
+    }
+}

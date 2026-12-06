@@ -38,3 +38,8 @@ first map. Rules that are easy to get backwards:
   header at start (V1–V11) and fails closed. `BasemapNginxTests` exercises the template in the real image.
 - **The service worker must not precache the map's files** (`offlineAssetsExclude`), or the first visit
   downloads MapLibre for a page the user may never open.
+- **Secondary pins (issue #659) are data, not markup.** `OdsLocationMap.Markers` takes at most four
+  `OdsMapMarker`s, one per weather measure group (id, position, pin name, heading, popup lines); `ValidMarkers`
+  drops unusable or duplicate ones and the whole set when one lies more than 1° from the main pin, and `location-map.js` re-validates the
+  same before any MapLibre call. The weather point's station pins are built by `WeatherStationFormat` alone;
+  `LocationMapSourceLintTests` scans those files for the same HTML sinks as the map.

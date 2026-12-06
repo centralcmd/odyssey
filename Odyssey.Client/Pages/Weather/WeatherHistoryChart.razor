@@ -154,9 +154,17 @@
                         }
                     </div>
                 }
-                else
+                else if (NoStationLine(col) is null)
                 {
                     <div class="wx-hist-tip-gap">Not measured — the station didn’t report this day</div>
+                }
+                @if (MeasuredDay(col) && StationLine(col) is { } line)
+                {
+                    <div class="@(line.None ? "wx-hist-tip-gap" : "wx-hist-tip-st")"><bdi>@line.Text</bdi></div>
+                }
+                else if (NoStationLine(col) is { } none)
+                {
+                    <div class="wx-hist-tip-gap"><bdi>@none.Text</bdi></div>
                 }
             </div>
         }
@@ -207,6 +215,7 @@
                         <th scope="col">@m.Label</th>
                     }
                 }
+                <th scope="col">Measured at</th>
             </tr>
         </thead>
         <tbody>
@@ -230,6 +239,11 @@
                                 <td>@Cell(m, o)</td>
                             }
                         }
+                        <td><bdi>@(StationLine(c)?.Text ?? "—")</bdi></td>
+                    }
+                    else if (NoStationLine(c) is { } none)
+                    {
+                        <td colspan="@ColumnCount"><bdi>@none.Text</bdi></td>
                     }
                     else
                     {

@@ -10,10 +10,10 @@ using Xunit;
 namespace Odyssey.Client.Tests;
 
 /// <summary>
-/// NetWorthRangeDialog (Odyssey Design System · Dashboard · NetWorthRangeDialog): the draft is seeded
+/// ChartRangeDialog (Odyssey Design System · Dashboard · ChartRangeDialog): the draft is seeded
 /// on open, a too-short custom span is refused on Apply, and Apply hands back the stored form.
 /// </summary>
-public class NetWorthRangeDialogTests
+public class ChartRangeDialogTests
 {
     private static readonly DateTime Today = new(2026, 9, 28);
 
@@ -29,14 +29,15 @@ public class NetWorthRangeDialogTests
             builder.CloseComponent();
             builder.OpenComponent<MudPopoverProvider>(1);
             builder.CloseComponent();
-            builder.OpenComponent<NetWorthRangeDialog>(2);
-            builder.AddComponentParameter(3, nameof(NetWorthRangeDialog.Open), true);
-            builder.AddComponentParameter(4, nameof(NetWorthRangeDialog.Value), Value);
-            builder.AddComponentParameter(5, nameof(NetWorthRangeDialog.MaxDate), Today);
-            builder.AddComponentParameter(6, nameof(NetWorthRangeDialog.OnApply),
+            builder.OpenComponent<ChartRangeDialog>(2);
+            builder.AddComponentParameter(3, nameof(ChartRangeDialog.Open), true);
+            builder.AddComponentParameter(4, nameof(ChartRangeDialog.Value), Value);
+            builder.AddComponentParameter(5, nameof(ChartRangeDialog.MaxDate), Today);
+            builder.AddComponentParameter(6, nameof(ChartRangeDialog.OnApply),
                 EventCallback.Factory.Create<NetWorthRange>(this, r => Applied.Add(r)));
-            builder.AddComponentParameter(7, nameof(NetWorthRangeDialog.OpenChanged),
+            builder.AddComponentParameter(7, nameof(ChartRangeDialog.OpenChanged),
                 EventCallback.Factory.Create<bool>(this, o => OpenChanges.Add(o)));
+            builder.AddComponentParameter(8, nameof(ChartRangeDialog.Title), "Exchange rates chart");
             builder.CloseComponent();
         }
     }
@@ -154,5 +155,15 @@ public class NetWorthRangeDialogTests
         Assert.Single(names);
         Assert.False(string.IsNullOrEmpty(names[0]));
         Assert.Empty(cut.FindAll("fieldset.odc-radiofield input[type=radio][tabindex]"));
+    }
+
+    [Fact]
+    public async Task The_title_names_the_chart_it_sets()
+    {
+        var (ctx, cut, _, _) = Render(NetWorthRange.Default);
+        await using var _ctx = ctx;
+
+        Assert.Contains("Exchange rates chart", cut.Markup);
+        Assert.DoesNotContain("Net worth chart", cut.Markup);
     }
 }

@@ -1,0 +1,80 @@
+@using Odyssey.Dtos.Finance
+@inject IExchangeRatesApiClient ExchangeRates
+@inject IReferenceDataCache ReferenceData
+@inject IPageStateService PageState
+@inject TimeProvider Time
+
+@*
+    ExchangeRateHistoryCard — what one unit of each chosen currency has been worth in the reader's main currency
+    (Odyssey Design System · Dashboard.jsx ExchangeRateHistoryCard; docs/components-exchange-rate-sync.md
+    "Dashboard — exchange-rate history card"). Home renders it only for exchangerates.read holders and hands it
+    the main currency once resolved; the card makes no request before that.
+
+    An OdsTermHistoryChart in its AllowEmpty mode: nothing is plotted until the reader picks, and with no rate
+    against the main currency at all the same card stays, empty, saying so. The picker offers every currency the
+    server can resolve into the main one now (the ones the reader's accounts hold first); the selection and the
+    period (ChartRangeDialog, default last 12 months) are kept per user in their own page state. The server picks
+    the sampling from the window, and the foot names it with the unit and the attribution.
+*@
+
+@* One live region for the card's whole life, so a change of its text is announced: loading, and a redraw
+   after a pick or a new period. A region inserted already holding its text is often not read. *@
+<span class="odc-sr-only" role="status">@_status</span>
+
+@if (_state == ExchangeRateHistoryState.Loading)
+{
+    <OdsCard Class="ods-outline" Style="padding:var(--space-5);">
+        <OdsSkeleton Variant="OdsSkeletonVariant.Block" Height="300px" />
+    </OdsCard>
+}
+else if (_state == ExchangeRateHistoryState.Error)
+{
+    @* Retry keeps this card mounted (busy) until the answer is in, so the focused button never vanishes
+       under the reader; on success focus moves to the chart. *@
+    <OdsCard Class="ods-outline">
+        <OdsCardHeader Title="Exchange rates" />
+        <OdsCardBody>
+            <div class="fxh-msg" role="alert" aria-busy="@(_busy ? "true" : null)">
+                <span>Couldn’t load the exchange-rate history.</span>
+                <OdsButton Variant="OdsButtonVariant.Text" Size="OdsButtonSize.Sm" Icon="refresh" OnClick="RetryAsync">Retry</OdsButton>
+            </div>
+        </OdsCardBody>
+    </OdsCard>
+}
+else
+{
+    <div class="fxh" tabindex="-1" aria-label="Exchange rates" role="region" @ref="_chartRef">
+        <OdsTermHistoryChart Series="_series"
+                             PickerLabel="Currencies"
+                             Glyph="¤"
+                             Curve="OdsStepCurve.Linear"
+                             TextEquivalentLabel="@TextEquivalentLabel"
+                             AllowEmpty="true"
+                             EmptyLabel="@EmptyLabel"
+                             DefaultSelected="_selection"
+                             SelectedChanged="OnSelectedChanged">
+            <Actions>
+                <OdsIconButton Icon="@Icons.Material.Filled.Settings" Size="OdsSize.Sm" AriaLabel="Exchange rates chart settings"
+                               OnClick="@(() => _rangeDialogOpen = true)" />
+            </Actions>
+        </OdsTermHistoryChart>
+        @* A failed redraw keeps the chart and the picker the reader was using, and says so here. *@
+        @if (_refetchFailed)
+        {
+            <div class="fxh-msg fxh-refetch" role="alert" aria-busy="@(_busy ? "true" : null)">
+                <span>Couldn’t update the chart.</span>
+                <OdsButton Variant="OdsButtonVariant.Text" Size="OdsButtonSize.Sm" Icon="refresh" OnClick="RetryAsync">Retry</OdsButton>
+            </div>
+        }
+        <div class="fxh-foot">
+            <span>@FootText</span>
+            @if (!string.IsNullOrEmpty(_history?.Attribution))
+            {
+                <span class="fxh-attr">Rates from @_history.Attribution</span>
+            }
+        </div>
+    </div>
+
+    <ChartRangeDialog Title="Exchange rates chart" @bind-Open="_rangeDialogOpen" Value="_range" OnApply="ApplyRangeAsync"
+                      MaxDate="@Today.ToDateTime(TimeOnly.MinValue)" />
+}

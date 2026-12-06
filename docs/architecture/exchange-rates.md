@@ -36,3 +36,10 @@ had its `X → NOK` partner (manual and partnerless rows were kept), and readers
 - **A fetched row is never edited in place nor deleted on its own** (both `422` keyed `source`, for
   every caller) — the sync fills only beyond its fetched extents, so a row removed from inside them is
   never refetched. Fetched rates leave only through the per-currency purge.
+- **The rate history (`GET /api/exchange-rates/history`, the dashboard's exchange-rate chart) resolves
+  nothing itself.** `ExchangeRateHistoryService` samples `CurrencyConversionService.GetRateTimelineToAsync`
+  — the same direct / inverted / NOK-hop step series conversions use — at each period's close (business
+  day, ISO week or month, chosen from the window's length by `ExchangeRateHistoryQuery.IntervalFor`), and
+  its picker list is the latest-rate resolution over every active currency. Don't add a second resolution
+  path there; change the timeline. The code cap (`ExchangeRateHistoryQuery.MaxCurrencies`) and the sampling
+  rule live in `Odyssey.Dtos` so the client names them instead of copying them.

@@ -8266,6 +8266,10 @@ namespace Odyssey.Context.Migrations
                         .HasMaxLength(48)
                         .HasColumnType("varchar(48)");
 
+                    b.Property<string>("ObservedCloudStationId")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
                     b.Property<DateTime?>("ObservedFetchedAtUtc")
                         .HasColumnType("datetime(6)");
 
@@ -8274,6 +8278,10 @@ namespace Odyssey.Context.Migrations
                         .HasColumnType("decimal(4,1)");
 
                     b.Property<decimal?>("ObservedMaxWindGustMps")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("decimal(4,1)");
+
+                    b.Property<decimal?>("ObservedMeanCloudCoverPct")
                         .HasPrecision(4, 1)
                         .HasColumnType("decimal(4,1)");
 
@@ -8293,8 +8301,20 @@ namespace Odyssey.Context.Migrations
                         .HasPrecision(5, 1)
                         .HasColumnType("decimal(5,1)");
 
+                    b.Property<string>("ObservedPrecipitationStationId")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
                     b.Property<int?>("ObservedSiteVersion")
                         .HasColumnType("int");
+
+                    b.Property<string>("ObservedTemperatureStationId")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("ObservedWindStationId")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
 
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("datetime(6)");
@@ -8450,6 +8470,10 @@ namespace Odyssey.Context.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("char(36)");
 
+                    b.Property<string>("CloudStationId")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
                     b.Property<DateTime>("FetchedAtUtc")
                         .HasColumnType("datetime(6)");
 
@@ -8461,6 +8485,10 @@ namespace Odyssey.Context.Migrations
                         .HasColumnType("decimal(4,1)");
 
                     b.Property<decimal?>("MaxWindGustMps")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("decimal(4,1)");
+
+                    b.Property<decimal?>("MeanCloudCoverPct")
                         .HasPrecision(4, 1)
                         .HasColumnType("decimal(4,1)");
 
@@ -8527,6 +8555,49 @@ namespace Odyssey.Context.Migrations
                     b.ToTable("WeatherObservationCoverages", null, t =>
                         {
                             t.HasCheckConstraint("CK_WeatherObservationCoverages_Order", "`ToDate` >= `FromDate`");
+                        });
+                });
+
+            modelBuilder.Entity("Odyssey.Context.WeatherObservationStation", b =>
+                {
+                    b.Property<string>("StationId")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<int?>("AltitudeMeters")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("FetchedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("LastFailedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<decimal?>("Latitude")
+                        .HasPrecision(6, 3)
+                        .HasColumnType("decimal(6,3)");
+
+                    b.Property<decimal?>("Longitude")
+                        .HasPrecision(7, 3)
+                        .HasColumnType("decimal(7,3)");
+
+                    b.Property<string>("Municipality")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.HasKey("StationId");
+
+                    b.HasIndex("FetchedAtUtc", "LastFailedAtUtc", "StationId");
+
+                    b.ToTable("WeatherObservationStations", t =>
+                        {
+                            t.HasCheckConstraint("CK_WeatherObservationStations_Placeholder", "`FetchedAtUtc` IS NOT NULL OR (`Name` IS NULL AND `Municipality` IS NULL AND `Latitude` IS NULL AND `Longitude` IS NULL AND `AltitudeMeters` IS NULL)");
+
+                            t.HasCheckConstraint("CK_WeatherObservationStations_Position", "(`Latitude` IS NULL AND `Longitude` IS NULL) OR (`Latitude` IS NOT NULL AND `Longitude` IS NOT NULL AND `Latitude` BETWEEN -90 AND 90 AND `Longitude` BETWEEN -180 AND 180)");
                         });
                 });
 
@@ -8745,7 +8816,7 @@ namespace Odyssey.Context.Migrations
 
                     b.ToTable("WeatherStations", t =>
                         {
-                            t.HasCheckConstraint("CK_WeatherStations_GroupKnown", "`Group` IN (0, 1, 2)");
+                            t.HasCheckConstraint("CK_WeatherStations_GroupKnown", "`Group` IN (0, 1, 2, 3)");
                         });
                 });
 

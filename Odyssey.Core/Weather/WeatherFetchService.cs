@@ -89,6 +89,7 @@ public sealed class WeatherFetchService
     private readonly ISecretSettingsReader secrets;
     private readonly TimeProvider time;
     private readonly ILogger<WeatherFetchService> logger;
+    private readonly IWeatherStationCatalogue? catalogue;
 
     public WeatherFetchService(
         OdysseyContext context,
@@ -97,8 +98,10 @@ public sealed class WeatherFetchService
         IWeatherSettingsLookup settings,
         ISecretSettingsReader secrets,
         TimeProvider? time = null,
-        ILogger<WeatherFetchService>? logger = null)
+        ILogger<WeatherFetchService>? logger = null,
+        IWeatherStationCatalogue? catalogue = null)
     {
+        this.catalogue = catalogue;
         this.context = context;
         this.forecasts = forecasts;
         this.observations = observations;
@@ -450,6 +453,11 @@ public sealed class WeatherFetchService
             }
 
             var found = lookup.Station;
+            if (found is not null)
+            {
+                await DescribeInCatalogueAsync(found, now, cancellationToken);
+            }
+
             var changed = row.StationId != found?.Id;
             row.StationId = found?.Id;
             row.Name = found?.Name;
@@ -671,12 +679,14 @@ public sealed class WeatherFetchService
                 var temperature = From(WeatherMeasureGroup.Temperature, date);
                 var precipitation = From(WeatherMeasureGroup.Precipitation, date);
                 var wind = From(WeatherMeasureGroup.Wind, date);
+                var cloud = From(WeatherMeasureGroup.Cloud, date);
                 return new ObservationDayData(date,
                     temperature?.MeanTempC, temperature?.MinTempC, temperature?.MaxTempC,
-                    wind?.MeanWindSpeedMps, wind?.MaxWindGustMps, precipitation?.PrecipitationMm);
+                    wind?.MeanWindSpeedMps, wind?.MaxWindGustMps, precipitation?.PrecipitationMm, cloud?.MeanCloudCoverPct);
             })
             .Where(day => day.MeanTempC is not null || day.MinTempC is not null || day.MaxTempC is not null
-                || day.PrecipitationMm is not null || day.MeanWindSpeedMps is not null || day.MaxWindGustMps is not null)];
+                || day.PrecipitationMm is not null || day.MeanWindSpeedMps is not null || day.MaxWindGustMps is not null
+                || day.MeanCloudCoverPct is not null)];
     }
 
     /// <summary>
@@ -695,6 +705,7 @@ public sealed class WeatherFetchService
         var temperatureStation = chosen.GetValueOrDefault(WeatherMeasureGroup.Temperature);
         var precipitationStation = chosen.GetValueOrDefault(WeatherMeasureGroup.Precipitation);
         var windStation = chosen.GetValueOrDefault(WeatherMeasureGroup.Wind);
+        var cloudStation = chosen.GetValueOrDefault(WeatherMeasureGroup.Cloud);
         var first = days.Min(day => day.Date);
         var last = days.Max(day => day.Date);
         var existing = (await context.WeatherObservations.AsNoTracking()
@@ -710,9 +721,9 @@ public sealed class WeatherFetchService
             if (existing.TryGetValue(day.Date, out var current)
                 && current.MeanTempC == day.MeanTempC && current.MinTempC == day.MinTempC && current.MaxTempC == day.MaxTempC
                 && current.MeanWindSpeedMps == day.MeanWindSpeedMps && current.MaxWindGustMps == day.MaxWindGustMps
-                && current.PrecipitationMm == day.PrecipitationMm
+                && current.PrecipitationMm == day.PrecipitationMm && current.MeanCloudCoverPct == day.MeanCloudCoverPct
                 && current.TemperatureStationId == temperatureStation && current.PrecipitationStationId == precipitationStation
-                && current.WindStationId == windStation)
+                && current.WindStationId == windStation && current.CloudStationId == cloudStation)
             {
                 continue;
             }
@@ -726,6 +737,7 @@ public sealed class WeatherFetchService
                 TemperatureStationId = temperatureStation,
                 PrecipitationStationId = precipitationStation,
                 WindStationId = windStation,
+                CloudStationId = cloudStation,
                 LocalDate = day.Date,
                 MeanTempC = day.MeanTempC,
                 MinTempC = day.MinTempC,
@@ -733,6 +745,7 @@ public sealed class WeatherFetchService
                 MeanWindSpeedMps = day.MeanWindSpeedMps,
                 MaxWindGustMps = day.MaxWindGustMps,
                 PrecipitationMm = day.PrecipitationMm,
+                MeanCloudCoverPct = day.MeanCloudCoverPct,
                 FetchedAtUtc = now,
             });
             inserted.Add(day.Date);
@@ -786,6 +799,28 @@ public sealed class WeatherFetchService
         {
             context.ChangeTracker.Clear();
             return false;
+        }
+    }
+
+    /// <summary>
+    /// Describes the chosen station in the station catalogue BEFORE the fenced save (issue #657 §3 step 1). The writer
+    /// works on its own context, so this call's tracked schedule, point and station rows are never touched. A failure
+    /// is logged and passed over: the catalogue fill places a placeholder for the station and describes it later.
+    /// </summary>
+    private async Task DescribeInCatalogueAsync(FoundStation found, DateTime now, CancellationToken cancellationToken)
+    {
+        if (catalogue is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await catalogue.UpsertAsync(found.Describe(), now, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "The station catalogue write after a station lookup failed; the catalogue fill retries it.");
         }
     }
 
@@ -904,8 +939,13 @@ public sealed class WeatherFetchService
             day.ObservedMeanWindSpeedMps = observed?.MeanWindSpeedMps;
             day.ObservedMaxWindGustMps = observed?.MaxWindGustMps;
             day.ObservedPrecipitationMm = observed?.PrecipitationMm;
+            day.ObservedMeanCloudCoverPct = observed?.MeanCloudCoverPct;
             day.ObservedFetchedAtUtc = observed?.FetchedAtUtc;
             day.ObservedSiteVersion = observed?.SiteVersion;
+            day.ObservedTemperatureStationId = observed?.TemperatureStationId;
+            day.ObservedPrecipitationStationId = observed?.PrecipitationStationId;
+            day.ObservedWindStationId = observed?.WindStationId;
+            day.ObservedCloudStationId = observed?.CloudStationId;
             day.UpdatedAtUtc = now;
         }
 

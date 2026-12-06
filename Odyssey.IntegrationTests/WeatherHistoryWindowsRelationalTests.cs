@@ -371,7 +371,7 @@ internal static class WindowFetching
         await using (context)
         {
             (await context.WeatherPoints.SingleAsync(p => p.WeatherPointId == id)).StationResolvedAtUtc = now;
-            foreach (var group in new[] { WeatherMeasureGroup.Temperature, WeatherMeasureGroup.Precipitation, WeatherMeasureGroup.Wind })
+            foreach (var group in WeatherStationGroups.All)
             {
                 context.WeatherStations.Add(new WeatherStation { WeatherPointId = id, Group = group, StationId = "SN18700", ResolvedAtUtc = now });
             }
@@ -410,6 +410,10 @@ internal sealed class WindowObservations : IWeatherObservationSource
     public Task<StationLookupResult> FindStationAsync(
         WeatherSiteQuery site, WeatherMeasureGroup group, string contact, string clientId, CancellationToken cancellationToken) =>
         Task.FromResult(new StationLookupResult(true, new FoundStation("SN18700", "STATION", 4.2, 90)));
+
+    public Task<StationDescribeResult> DescribeStationsAsync(
+        IReadOnlyCollection<string> stationIds, string contact, string clientId, CancellationToken cancellationToken) =>
+        Task.FromResult(new StationDescribeResult(true, []));
 
     public async Task<ObservationFetchResult> FetchDailyAsync(
         IReadOnlyCollection<string> stationIds, IReadOnlyCollection<string> elements, DateOnly from, DateOnly to,

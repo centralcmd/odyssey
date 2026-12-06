@@ -10,7 +10,7 @@ namespace Odyssey.ApiClient.Resources;
 /// </summary>
 /// <remarks>
 /// Failures callers branch on: <c>409</c> with a <c>code</c> (<c>stale</c>, <c>duplicate-name</c>,
-/// <c>location-changed</c>, <c>fetch-in-progress</c>, <c>purge-in-progress</c>, <c>still-enabled</c>,
+/// <c>location-changed</c>, <c>fetch-in-progress</c>, <c>purge-in-progress</c>,
 /// <c>household-default</c>), <c>422</c> keyed <c>isTracked</c> at the tracked cap, <c>429</c> on refresh, purge
 /// and delete, and <c>503</c> <c>weather-not-configured</c> on refresh. A <c>504</c> from a proxy on refresh,
 /// purge or delete means the work may still be running — re-read rather than report a failure.

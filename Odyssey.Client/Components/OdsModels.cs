@@ -727,3 +727,27 @@ public sealed record OdsSortableItem<TItem>(TItem Item, int Index);
 /// <summary>A reorder from <see cref="OdsSortableList{TItem}"/>: move the row at <paramref name="From"/> to
 /// <paramref name="To"/> (both indexes into the list before the move).</summary>
 public sealed record OdsSortMove(int From, int To);
+
+/// <summary>
+/// A secondary pin on <see cref="OdsLocationMap"/> (issue #659; design system · components/LocationMap): the
+/// consumer's extra points next to the main pin, which stays on the map's own position and name. Generic — it carries
+/// no feature vocabulary; the consumer composes the pin's accessible name, the popup heading and its lines as text.
+/// </summary>
+public sealed record OdsMapMarker(string Id, decimal Latitude, decimal Longitude, string PinName, string Heading, IReadOnlyList<string> Lines)
+{
+    /// <summary>Value equality, the list included: a set rebuilt on a render with the same content is the same set.</summary>
+    public bool Equals(OdsMapMarker? other) =>
+        other is not null && Id == other.Id && Latitude == other.Latitude && Longitude == other.Longitude
+        && PinName == other.PinName && Heading == other.Heading && Lines.SequenceEqual(other.Lines);
+
+    public override int GetHashCode() => HashCode.Combine(Id, Latitude, Longitude, PinName, Heading, Lines.Count);
+}
+
+/// <summary>
+/// The map's words for its secondary pins, in the Re-centre label and the announcements: "Re-centre on
+/// <see cref="Main"/> and <see cref="Other"/>", "2 <see cref="Other"/>", "1 <see cref="One"/>".
+/// </summary>
+public sealed record OdsMapMarkerNoun(string One, string Other, string Main)
+{
+    public static readonly OdsMapMarkerNoun Pins = new("pin", "pins", "pin");
+}

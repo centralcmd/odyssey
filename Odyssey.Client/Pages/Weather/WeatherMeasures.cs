@@ -56,6 +56,7 @@ internal static class WeatherMeasures
     {
         WeatherMeasureGroup.Precipitation => "Precipitation",
         WeatherMeasureGroup.Wind => "Wind",
+        WeatherMeasureGroup.Cloud => "Cloud cover",
         _ => "Temperature",
     };
 
