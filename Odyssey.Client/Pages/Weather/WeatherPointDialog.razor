@@ -5,17 +5,17 @@
     WeatherPointDialog — New weather point and Weather settings, one shell (issue #388 flows A and C; design system ·
     Weather.jsx WeatherPointDialog). It replaces WeatherSettingsDialog and absorbs the former Apply-the-new-position
     dialog: moving a point is editing its position, and the old → new comparison shows inline. Creating from a place
-    COPIES its position and links nothing; the request carries that place's fingerprint, so a move made while the
+    COPIES its position and keeps no tie to the place; the request carries that place's fingerprint, so a move made while the
     dialog was open is a 409 rather than a silent snapshot of something nobody reviewed. Searching an address reuses
     the location dialog's LocationSearch: a pick only prefills the coordinates fields, and the create is the
-    coordinates one — no place is saved and nothing is linked.
+    coordinates one — no place is saved. Places use their nearest point (issue #665).
     While a save is in flight the dialog cannot be dismissed (OnClose is withheld and a close is refused).
 *@
 
 <OdsModal Open="Open" OpenChanged="OnOpenChanged" OnClose="@(_saving ? default : EventCallback.Factory.Create(this, CancelAsync))"
           Icon="wb_sunny" RequiredLegend="false" Class="wx-dialog" ReturnFocusToId="@ReturnFocusToId"
           Title="@(b => b.AddContent(0, Creating ? "New weather point" : "Weather settings"))"
-          Subtitle="@(b => b.AddContent(0, Creating ? "A place weather is fetched for; locations link to it" : Point!.Name))">
+          Subtitle="@(b => b.AddContent(0, Creating ? "A place weather is fetched for; places near it use it" : Point!.Name))">
     <ChildContent>
         <div class="ods-modal-body wx-form" aria-busy="@(_saving ? "true" : null)">
             <OdsLiveAnnouncer Message="@_announce" />
@@ -129,10 +129,6 @@
                         {
                             <li>Days before today keep their own time zone, @Point.Site.TimeZoneId. From today, dates use @_tz.</li>
                         }
-                        @if (Point.LinkedLocationCount is > 0 and var linked)
-                        {
-                            <li>@(linked == 1 ? "1 linked location uses" : $"{linked} linked locations use") the new position too, and their distances change with it.</li>
-                        }
                         <li>If MET Norway has paused fetching for this point, the pause still runs out first.</li>
                     </ul>
                     <WeatherDisclosure />
@@ -238,7 +234,7 @@
     private RenderFragment NameField => @<OdsTextInputField Id="@NameId" Label="Name" Value="@_name" ValueChanged="OnNameChanged"
                                                            Required="@(!FromLocation)" MaxLength="WeatherRules.PointNameMaxLength"
                                                            Error="@Err("name")"
-                                                           Help="Everyone who can see weather sees this name. Use a place name, not a street address." />;
+                                                           Help="Shown to everyone who sees weather. Use a place name, not a person’s address." />;
 
     private RenderFragment PositionFields => @<div class="wx-form">
         <div id="@CoordsId" tabindex="-1">

@@ -5,8 +5,8 @@ using Odyssey.Dtos.Journal;
 namespace Odyssey.Client.Pages.Weather;
 
 /// <summary>
-/// One page's forecast reads, de-duplicated per <c>weatherPointId</c> (issue #388 §5, §10): two open records linked
-/// to one point share one <c>current</c> and one <c>daily</c> request, and an open record reuses its answer while it
+/// One page's forecast reads, de-duplicated per <c>weatherPointId</c> (issue #388 §5, §10): two open records served
+/// by one point share one <c>current</c> and one <c>daily</c> request, and an open record reuses its answer while it
 /// stays open. A failure is never kept, so <b>Try again</b> asks again; <see cref="Forget"/> drops a point's answers
 /// when no open record needs them any more.
 /// </summary>

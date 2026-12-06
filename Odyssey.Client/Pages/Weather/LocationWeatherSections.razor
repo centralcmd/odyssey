@@ -1,37 +1,37 @@
 @using Odyssey.Dtos.Journal
 @*
-    The weather sections of a location's record (issue #388 flow E; design system · Locations.jsx): the Weather point
-    section, then — when linked — the point's forecast and its Weather history, each labelled with where the weather
-    comes from. The forecast and history mount with the open record, so a long list makes no weather request, and
-    which of them draw is decided by the link's four flags alone (#387 Draft v4), never an options read.
+    The weather sections of a location's record (issue #668 §3.2–3.3; design system · Locations.jsx): the Weather
+    source section, then the nearest forecast point's forecast and the nearest history point's Weather history, each
+    labelled with where the weather comes from. Everything arrives on ExistingLocation.Weather (issue #665 §5.2), so a
+    long list makes no weather request. Each section is keyed on its matched point, so it remounts only when a record
+    reload changes the match.
 *@
 
-<LocationWeatherPointSection Location="Location" CanLink="CanLink" CanOpenPoints="CanOpenPoints" Advisories="Advisories" />
-@if (Location.WeatherPoint is { PurgeInProgress: false } wp)
+@if (Location.Weather is { } weather)
 {
-    @if (wp.ForecastEnabled)
+    <LocationWeatherSourceSection Weather="weather" PlaceName="@Location.Name" LocationId="Location.LocationId"
+                                  CanOpenPoints="CanOpenPoints" CanOpenSettings="CanOpenSettings" />
+    @if (weather.Forecast is { } f)
     {
-        <LocationWeatherForecastSection @key="@($"f:{wp.WeatherPointId}")" Point="wp" DistanceKm="Location.WeatherPointDistanceKm"
-                                        Reads="Reads" OnAnnounce="OnAnnounce" />
+        <LocationWeatherForecastSection @key="@($"f:{f.WeatherPointId}")" Point="f" Reads="Reads" OnAnnounce="OnAnnounce" />
     }
-    @if (wp.HistoryEnabled || wp.HasStoredHistory)
+    @if (weather.History is { } h)
     {
-        <WeatherHistorySection @key="@($"h:{wp.WeatherPointId}")" WeatherPointId="wp.WeatherPointId" PointName="@wp.Name"
-                               HistoryOff="@(!wp.HistoryEnabled)" Meta="@WeatherVisuals.SourceLine(wp.Name, Location.WeatherPointDistanceKm)"
+        <WeatherHistorySection @key="@($"h:{h.WeatherPointId}")" WeatherPointId="h.WeatherPointId" PointName="@h.Name"
+                               HistoryOff="@(!h.HistoryEnabled)" Meta="@WeatherVisuals.SourceLine(h.Name, h.DistanceKm)"
                                CanSetUp="CanSetUp" CanOpenSettings="CanOpenSettings" />
     }
 }
 
 @code {
     [Parameter, EditorRequired] public ExistingLocation Location { get; set; } = default!;
-    [Parameter] public bool CanLink { get; set; }
     [Parameter] public bool CanOpenPoints { get; set; }
-    [Parameter] public IReadOnlyList<WeatherAdvisory> Advisories { get; set; } = [];
     [Parameter, EditorRequired] public WeatherPointReads Reads { get; set; } = default!;
     [Parameter] public EventCallback<string> OnAnnounce { get; set; }
 
     /// <summary>weather.points.update — with <see cref="CanOpenSettings"/>, the history section names the missing setting.</summary>
     [Parameter] public bool CanSetUp { get; set; }
 
+    /// <summary>system-settings.update: the settings links.</summary>
     [Parameter] public bool CanOpenSettings { get; set; }
 }

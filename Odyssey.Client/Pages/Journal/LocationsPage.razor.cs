@@ -95,10 +95,8 @@ public partial class LocationsPage
     private bool _canDelete;
     // Weather (issue #388 §3 control-to-claim map).
     private bool _canReadWeatherData;
-    private bool _canLink;
     private bool _canOpenPoints;
     private bool _canUpdatePoints;
-    private bool _canCreatePoints;
     private bool _canOpenSettings;
 
     // ── Dialogs ──────────────────────────────────────────────────────────────────
@@ -153,10 +151,8 @@ public partial class LocationsPage
         // Weather data on a place follows weather.read, which every role holds; linking needs locations.update
         // too; only an Admin (weather.points.read) is pointed at the Weather points page. No weather setup is here.
         _canReadWeatherData = user.HasPermission(PermissionClaims.WeatherRead);
-        _canLink = _canUpdate && _canReadWeatherData;
         _canOpenPoints = user.HasPermission(PermissionClaims.WeatherPointsRead);
         _canUpdatePoints = user.HasPermission(PermissionClaims.WeatherPointsUpdate);
-        _canCreatePoints = _canOpenPoints && _canUpdatePoints;
         _canOpenSettings = user.HasPermission(PermissionClaims.SystemSettingsUpdate);
         _weatherReads = new WeatherPointReads(Weather, ClockOrNull);
 
@@ -299,15 +295,10 @@ public partial class LocationsPage
 
     private void ToggleExpand(Guid id)
     {
-        // A record's link advisories are transient: they go when it closes (issue #388 flow B step 5), and its
-        // forecast reads are released with it.
+        // A record's forecast reads are released when it closes.
         if (_expandedId is { } open)
         {
-            _linkAdvisories.Remove(open);
-            if (FindRow(open)?.WeatherPoint is { } wp)
-            {
-                _weatherReads.Forget(wp.WeatherPointId);
-            }
+            ForgetWeather(FindRow(open));
         }
 
         _expandedId = _expandedId == id ? null : id;
@@ -322,24 +313,20 @@ public partial class LocationsPage
         copyId: EventCallback.Factory.Create(this, () => CopyAsync(l.LocationId.ToString(), OdsCopied.Id("Location"))),
         toggleArchive: EventCallback.Factory.Create(this, () => SetArchived(l, l.Archived is null)),
         merge: EventCallback.Factory.Create(this, () => MergeClicked(l)),
-        delete: EventCallback.Factory.Create(this, () => DeleteClicked(l)),
-        weather: BuildWeatherLinkActions(l, _canLink,
-            link: EventCallback.Factory.Create(this, () => LinkClicked(l)),
-            unlink: EventCallback.Factory.Create(this, () => UnlinkClicked(l))));
+        delete: EventCallback.Factory.Create(this, () => DeleteClicked(l)));
 
     /// <summary>The two claims beyond <c>locations.read</c> that decide the row menu (issue #383 §3.6).</summary>
     internal sealed record LocationRowClaims(bool CanUpdate, bool CanDelete);
 
     /// <summary>
-    /// The row menu, by claim (issue #383 §3.6, SEC F7; issue #388): Edit location · Copy coordinates (only with them) ·
-    /// Copy ID · (weather point) · Merge into… · divider · Archive / Restore · Delete. A merged-away row offers only
+    /// The row menu, by claim (issue #383 §3.6, SEC F7; no weather items since #668): Edit location · Copy coordinates (only with them) ·
+    /// Copy ID · Merge into… · divider · Archive / Restore · Delete. A merged-away row offers only
     /// Copy ID and Delete; Merge is absent on an archived row. Unavailable actions are ABSENT, never dimmed,
     /// and every item names the place in its accessible name.
     /// </summary>
     internal static IReadOnlyList<OdsMenuItem> BuildRowActions(
         ExistingLocation l, LocationRowClaims claims, EventCallback edit, EventCallback copyCoordinates, EventCallback copyId,
-        EventCallback toggleArchive, EventCallback merge = default, EventCallback delete = default,
-        IReadOnlyList<OdsMenuItem>? weather = null)
+        EventCallback toggleArchive, EventCallback merge = default, EventCallback delete = default)
     {
         var merged = l.MergedIntoLocationId is not null;
         var items = new List<OdsMenuItem>();
@@ -361,12 +348,6 @@ public partial class LocationsPage
         }
 
         items.Add(OdsMenuItem.CopyId(copyId, $"Copy ID of {l.Name}"));
-
-        // The weather-point items sit directly after Copy ID (issue #388 §3).
-        if (weather is { Count: > 0 } && !merged)
-        {
-            items.AddRange(weather);
-        }
 
         if (claims.CanUpdate && !merged && l.Archived is null)
         {
@@ -664,7 +645,16 @@ public partial class LocationsPage
         var index = _locations.FindIndex(l => l.LocationId == saved.LocationId);
         if (index >= 0)
         {
+            // New coordinates may match other points (issue #668 §3.6): the old matches' reads are dropped, and the
+            // saved row carries its fresh weather.
+            ForgetWeather(_locations[index]);
             _locations[index] = saved;
+        }
+
+        if (_pinned?.LocationId == saved.LocationId)
+        {
+            ForgetWeather(_pinned);
+            _pinned = saved;
         }
 
         Credits = LocationVisuals.Credits(_locations);
@@ -761,126 +751,23 @@ public partial class LocationsPage
         }
     : OdsInfoTile.Caption("no third-party data")!;
 
-    // ── Weather point link (issue #388 flow B) ──────────────────────────────────────────────────────
+    // ── Weather (issues #388, #668) ───────────────────────────────────────────────────────────────────
 
     private WeatherPointReads _weatherReads = default!;
 
-    /// <summary>The warnings each place's last link returned — transient, never stored on the location.</summary>
-    private readonly Dictionary<Guid, IReadOnlyList<WeatherAdvisory>> _linkAdvisories = [];
-
-    /// <summary>
-    /// Link weather point… (unlinked) or Change weather point… · Unlink weather point (linked), for a
-    /// <c>locations.update</c> + <c>weather.read</c> holder; never on a merged-away row. Absent, never dimmed.
-    /// </summary>
-    internal static IReadOnlyList<OdsMenuItem> BuildWeatherLinkActions(ExistingLocation l, bool canLink, EventCallback link, EventCallback unlink)
+    /// <summary>Releases the cached reads of both points a row matched (forecast and history).</summary>
+    private void ForgetWeather(ExistingLocation? row)
     {
-        if (!canLink || l.MergedIntoLocationId is not null)
+        if (row?.Weather is not { } weather)
         {
-            return [];
+            return;
         }
 
-        return l.WeatherPoint is null
-            ? [new OdsMenuItem { Icon = "wb_sunny", Label = "Link weather point…", AriaLabel = $"Link a weather point to {l.Name}", OnClick = link }]
-            :
-            [
-                new OdsMenuItem { Icon = "wb_sunny", Label = "Change weather point…", AriaLabel = $"Change weather point of {l.Name}", OnClick = link },
-                new OdsMenuItem { Icon = "link_off", Label = "Unlink weather point", AriaLabel = $"Unlink weather point from {l.Name}", OnClick = unlink },
-            ];
-    }
-
-    private ExistingLocation? _linkTarget;
-    private Guid _linkKey;
-    private bool _linkOpen;
-    private ExistingLocation? _unlinkTarget;
-    private Guid _unlinkKey;
-    private bool _unlinkOpen;
-    private bool _goneToast;
-
-    internal const string GoneMessage = "This place was merged or removed. Reload Locations.";
-
-    private void LinkClicked(ExistingLocation l)
-    {
-        _linkTarget = l;
-        _linkKey = Guid.NewGuid();
-        _linkOpen = true;
-    }
-
-    private void UnlinkClicked(ExistingLocation l)
-    {
-        _unlinkTarget = l;
-        _unlinkKey = Guid.NewGuid();
-        _unlinkOpen = true;
-    }
-
-    /// <summary>
-    /// The link saved: the record updates in place and opens, the advisories show in its section, and ONE
-    /// announcement carries the outcome and every advisory. Focus returns to the row's ⋯ through the dialog.
-    /// </summary>
-    private async Task OnLinkedAsync(LocationWeatherPointLink link)
-    {
-        var place = _linkTarget!;
-        await ApplyLinkAsync(place, link);
-        _expandedId = place.LocationId;
-        _linkAdvisories[place.LocationId] = link.Warnings;
-        Announce(LinkAnnouncement(place.Name, link));
-    }
-
-    /// <summary><i>Storgata 1 now uses weather from Oslo (2 km).</i> plus every advisory, as one message.</summary>
-    internal static string LinkAnnouncement(string place, LocationWeatherPointLink link)
-    {
-        var point = link.WeatherPoint?.Name ?? "its weather point";
-        var km = link.DistanceKm is { } d ? $" ({WeatherVisuals.Km(d)})" : "";
-        var extra = string.Join(' ', link.Warnings.Select(w => WeatherVisuals.AdvisoryText(w, point)).OfType<string>());
-        return $"{place} now uses weather from {point}{km}.{(extra.Length > 0 ? $" {extra}" : "")}";
-    }
-
-    private async Task OnUnlinkedAsync(LocationWeatherPointLink link)
-    {
-        var place = _unlinkTarget!;
-        await ApplyLinkAsync(place, link);
-        _linkAdvisories.Remove(place.LocationId);
-        Announce($"Weather point unlinked from {place.Name}.");
-    }
-
-    /// <summary>
-    /// The link response names the point but not its four flags, so the row is re-read; a failed re-read keeps the
-    /// response's name and distance with the flags off, which draws the point section without guessing.
-    /// </summary>
-    private async Task ApplyLinkAsync(ExistingLocation place, LocationWeatherPointLink link)
-    {
-        var fresh = (await Locations.GetAsync(place.LocationId)).Value;
-        if (fresh is null)
+        foreach (var id in new[] { weather.Forecast?.WeatherPointId, weather.History?.WeatherPointId }.OfType<Guid>().Distinct())
         {
-            fresh = place;
-            fresh.WeatherPoint = link.WeatherPoint is { } p
-                ? new LinkedWeatherPointRef { WeatherPointId = p.WeatherPointId, Name = p.Name }
-                : null;
-            fresh.WeatherPointDistanceKm = link.DistanceKm;
+            _weatherReads.Forget(id);
         }
-
-        var index = _locations.FindIndex(l => l.LocationId == place.LocationId);
-        if (index >= 0)
-        {
-            _locations[index] = fresh;
-        }
-
-        if (_pinned?.LocationId == place.LocationId)
-        {
-            _pinned = fresh;
-        }
-
-        StateHasChanged();
     }
-
-    /// <summary>The place was merged or removed: a persistent, quiet warning toast, announced once by the page.</summary>
-    private void OnPlaceGone()
-    {
-        _goneToast = true;
-        Announce(GoneMessage);
-    }
-
-    /// <summary>The no-points link: the dialog has closed first; now the page navigates.</summary>
-    private void GoToWeatherPoints() => Nav.NavigateTo("/weather-points");
 
     // ── Deep link (issue #388 §3) ─────────────────────────────────────────────────────────────────────
     private ExistingLocation? _pinned;

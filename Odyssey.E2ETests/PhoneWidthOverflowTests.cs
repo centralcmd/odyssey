@@ -86,7 +86,7 @@ public sealed class PhoneWidthOverflowTests(StackFixture fixture) : IAsyncLifeti
                 await RecordAsync(page, width, route, offenders);
             }
 
-            // Issue #389: a location's expanded record (its weather point, weather and history sections) too.
+            // Issue #389: a location's expanded record (its weather source, weather and history sections) too.
             if (width < 420)
             {
                 await page.GotoAsync("/locations", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });

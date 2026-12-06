@@ -8,7 +8,7 @@
 @*
     /weather-points (issue #388; design system · ui_kits/web/WeatherPoints.jsx, components/PageWeatherPoints). Admin
     only. Every weather-setup surface the Locations page used to carry: list, create, settings (including moving the
-    position), refresh, delete history, delete point, and each point's linked locations. The Locations page pattern
+    position), refresh, delete history, delete point, and each point's nearby places. The Locations page pattern
     with nothing new in it: PageHeader with search, sort and New weather point; an expandable OdsRecordCard list, one
     card open at a time; every action in the row ⋯ menu. Every control is absent without its claim, never dimmed.
     One page-level instance of each dialog, re-targeted per row. Rows are never dimmed: a Weather off point's state
@@ -63,7 +63,7 @@
                              HasFilters="@(!string.IsNullOrWhiteSpace(_searchString))" OnClearFilters="ClearSearch"
                              EmptyIcon="wb_sunny"
                              EmptyTitle="No weather points yet"
-                             EmptyDescription="A weather point is a place weather is fetched for; locations link to it."
+                             EmptyDescription="A weather point is a place weather is fetched for; each place uses the nearest one."
                              FilteredEmptyTitle="No weather points match your search.">
                 <RenderItem Context="p">@Row(p)</RenderItem>
                 <CreateAction>
@@ -76,7 +76,7 @@
                     @if (_canUpdate)
                     {
                         <OdsAddRow Title="New weather point"
-                                   Sub="From a saved place, an address search, or by coordinates. Locations link to it afterwards."
+                                   Sub="From a saved place, an address search, or by coordinates."
                                    OnClick="NewClicked" />
                     }
                 </Trailing>
@@ -102,7 +102,6 @@
 @if (_dialogKey != Guid.Empty && _dialog == Dialog.Purge && _target is not null)
 {
     <WeatherPointPurgeDialog @key="_dialogKey" @bind-Open="_dialogOpen" Point="_target" Mode="_purgeMode"
-                             LinkedLocationCount="_target.LinkedLocationCount"
                              ReturnFocusToId="@PurgeReturnFocus"
                              OnDone="OnPurgedAsync" OnInterrupted="OnInterruptedAsync" OnStatus="OnStatusAsync" />
 }
@@ -137,10 +136,6 @@
                 </span>
             </Actions>
             <Details>
-                @if (_moveNotes.TryGetValue(p.WeatherPointId, out var note))
-                {
-                    <OdsAlert Severity="Severity.Info" Live="OdsAlertLive.None">@note</OdsAlert>
-                }
                 <OdsRecordSection Class="acct-section wx-section" Label="Weather" Meta="@($"position v{p.Site.Version}")">
                     <WeatherPointTiles Row="p" />
                 </OdsRecordSection>
@@ -151,25 +146,26 @@
                    in text, whatever state the map is in. *@
                 <OdsRecordSection Class="acct-section loc-map-section" Label="Map">
                     <OdsLocationMap @key="@($"m:{p.WeatherPointId}")" Latitude="p.Site.Latitude" Longitude="p.Site.Longitude"
-                                    Name="@p.Name" OnStatus="@((string m) => AnnounceLinked(p.WeatherPointId, m))"
+                                    Name="@p.Name" OnStatus="@((string m) => AnnounceSection(p.WeatherPointId, m))"
                                     Markers="WeatherStationFormat.Markers(p.Stations, p.Name)" MarkerNoun="WeatherStationFormat.Noun" />
                     <WeatherStationList Stations="p.Stations" PointName="@p.Name" />
                 </OdsRecordSection>
                 @if (_canReadLocations)
                 {
-                    <WeatherPointLinkedSection @key="p.WeatherPointId" WeatherPointId="p.WeatherPointId" PointName="@p.Name"
-                                               OnAnnounce="@((string m) => AnnounceLinked(p.WeatherPointId, m))" OnStatus="OnStatusAsync" />
+                    <WeatherPointNearbySection @key="@($"n:{p.WeatherPointId}")" WeatherPointId="p.WeatherPointId" PointName="@p.Name"
+                                               ReloadToken="_nearbyReload.GetValueOrDefault(p.WeatherPointId)"
+                                               OnAnnounce="@((string m) => AnnounceSection(p.WeatherPointId, m))" OnStatus="OnStatusAsync" />
                 }
                 @* History windows (#437): from the single-point read; keyed on the settings token so a save reloads it. Shown
                    during a purge too, every window Paused — the windows are kept by a history purge. *@
                 <WeatherHistoryWindowsSection @key="@($"w:{p.WeatherPointId}:{p.SettingsVersion}")" Row="p" OnStatus="OnStatusAsync" />
-                @* The point's forecast — the section a linked location shows, labelled Forecast; only while the forecast
+                @* The point's forecast — the section a nearby place shows, labelled Forecast; only while the forecast
                    is on. Refresh forecast re-keys it so it reads the new issue. *@
                 @if (p.ForecastEnabled && !p.PurgeInProgress)
                 {
                     <WeatherForecastSection @key="@($"f:{p.WeatherPointId}:{_forecastGeneration.GetValueOrDefault(p.WeatherPointId)}")"
                                             WeatherPointId="p.WeatherPointId" PointName="@p.Name" Label="Forecast" RecordNoun="weather point"
-                                            Reads="_weatherReads" OnAnnounce="@((string m) => AnnounceLinked(p.WeatherPointId, m))" />
+                                            Reads="_weatherReads" OnAnnounce="@((string m) => AnnounceSection(p.WeatherPointId, m))" />
                 }
                 @if (!p.PurgeInProgress)
                 {

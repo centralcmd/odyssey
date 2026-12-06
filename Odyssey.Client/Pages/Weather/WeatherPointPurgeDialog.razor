@@ -44,15 +44,6 @@
                     <li>its measured history and the MET stations it was matched to;</li>
                     <li>every position it has used, and its history windows.</li>
                 </ul>
-                @* A null count (no locations.read) is never "0": the countless sentence says it instead. *@
-                @if (LinkedLocationCount is > 0 and var linked)
-                {
-                    <p class="wx-lede"><b>@(linked == 1 ? "1 location uses" : $"{linked} locations use") this point and will be unlinked.</b> The locations themselves are kept, and can be linked to another point.</p>
-                }
-                else if (LinkedLocationCount is null)
-                {
-                    <p class="wx-lede">Locations that use this point will be unlinked. The locations themselves are kept, and can be linked to another point.</p>
-                }
                 <p class="wx-lede">Anyone who picked @Point.Name on the dashboard goes back to the household default. Backups follow the deployment’s own retention.</p>
             }
             else
@@ -66,7 +57,7 @@
                     <li>every measured day — temperature, precipitation and wind;</li>
                     <li>the MET stations it was matched to, which are looked up again if historical data is turned back on.</li>
                 </ul>
-                <p class="wx-lede">The weather point, its settings@(Point.ForecastEnabled ? ", its forecast" : "") and its linked locations are kept. Backups follow the deployment’s own retention.</p>
+                <p class="wx-lede">The weather point, its settings@(Point.ForecastEnabled ? ", its forecast" : "") are kept. Backups follow the deployment’s own retention.</p>
                 <p class="wx-lede">History windows are kept. Remove them in Weather settings if you no longer want them.</p>
             }
             <OdsTextInputField Id="@FieldId" Label="@($"Type {Point.Name} to confirm")" Value="@_typed" ValueChanged="OnTyped"
@@ -95,9 +86,6 @@
 
     /// <summary>History only, or the whole point. An interrupted purge always resumes as the whole point.</summary>
     [Parameter] public WeatherPurgeMode Mode { get; set; } = WeatherPurgeMode.HistoryOnly;
-
-    /// <summary>The point's linked-location count, or null when the caller cannot read locations.</summary>
-    [Parameter] public int? LinkedLocationCount { get; set; }
 
     [Parameter] public string? ReturnFocusToId { get; set; }
 

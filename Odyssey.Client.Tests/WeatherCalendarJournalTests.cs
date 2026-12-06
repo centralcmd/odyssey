@@ -276,13 +276,36 @@ public class WeatherCalendarJournalTests : IDisposable
     // ── Where (AC 5) ──────────────────────────────────────────────────────────────────────────────
 
     [Theory]
-    [InlineData(WeatherResolvedFrom.Linked, 4, "Weather at Oslo, 4 km from Cabin.")]
-    [InlineData(WeatherResolvedFrom.Linked, 0, "Weather at Oslo, less than 1 km from Cabin.")]
-    [InlineData(WeatherResolvedFrom.Linked, null, "Weather at Oslo. The distance from Cabin is unknown.")]
+    [InlineData(WeatherResolvedFrom.Nearest, 4, "Weather at Oslo, the nearest weather point, 4 km from Cabin.")]
+    [InlineData(WeatherResolvedFrom.Nearest, 0, "Weather at Oslo, the nearest weather point, less than 1 km from Cabin.")]
+    [InlineData(WeatherResolvedFrom.Nearest, null, "Weather at Oslo, the nearest weather point to Cabin.")]
     [InlineData(WeatherResolvedFrom.Preferred, null, "Weather at Oslo, your default weather point. This entry has no place.")]
     [InlineData(WeatherResolvedFrom.Household, null, "Weather at Oslo, the household default. This entry has no place.")]
-    public void The_where_sentence_follows_resolvedFrom(WeatherResolvedFrom from, int? km, string expected) =>
-        Assert.Equal(expected, WeatherEventText.Where(from, Oslo, new WeatherLinkedLocationRef { Name = "Cabin" }, km, "entry"));
+    [InlineData(WeatherResolvedFrom.Linked, null, "Weather at Oslo.")]
+    public void The_where_sentence_follows_resolvedFrom(WeatherResolvedFrom from, int? km, string expected)
+    {
+        var place = from is WeatherResolvedFrom.Nearest ? new WeatherPlaceRef { Name = "Cabin" } : null;
+        Assert.Equal(expected, WeatherEventText.Where(WeatherStatus.Ok, from, Oslo, place, place is null ? null : WeatherPlaceMatch.Nearest, km, 50, "entry"));
+    }
+
+    [Fact]
+    public void A_place_without_coordinates_says_so_and_falls_back()
+    {
+        var place = new WeatherPlaceRef { Name = "Cabin" };
+        Assert.Equal("Weather at Oslo, your default weather point. Cabin has no map coordinates.",
+            WeatherEventText.Where(WeatherStatus.Ok, WeatherResolvedFrom.Preferred, Oslo, place, WeatherPlaceMatch.NoCoordinates, null, 50, "event"));
+    }
+
+    [Fact]
+    public void No_nearby_point_names_the_cutoff_and_fails_closed_on_an_inconsistent_payload()
+    {
+        var place = new WeatherPlaceRef { Name = "Cabin" };
+        Assert.Equal("No weather point is within 30 km of Cabin, so this event has no weather.",
+            WeatherEventText.Where(WeatherStatus.NoNearbyPoint, null, null, place, WeatherPlaceMatch.NoneWithinRange, null, 30, "event"));
+        Assert.Null(WeatherEventText.Where(WeatherStatus.NoNearbyPoint, null, Oslo, place, WeatherPlaceMatch.NoneWithinRange, null, 30, "event"));
+        Assert.Null(WeatherEventText.Where(WeatherStatus.NoNearbyPoint, null, null, place, WeatherPlaceMatch.NoneWithinRange, null, null, "event"));
+        Assert.Null(WeatherEventText.Where(WeatherStatus.Ok, WeatherResolvedFrom.Nearest, null, place, WeatherPlaceMatch.Nearest, 2, 30, "event"));
+    }
 
     // ── Agenda (AC 6, 7) ──────────────────────────────────────────────────────────────────────────
 
@@ -295,6 +318,7 @@ public class WeatherCalendarJournalTests : IDisposable
             .Add(c => c.Item, new CalendarEventWeatherItem
             {
                 Status = WeatherStatus.Ok,
+                Point = Oslo,
                 Summary = new WeatherEventSummary { Basis = WeatherSummaryBasis.Hourly, SymbolCode = "partlycloudy_day", MinTempC = -2, MaxTempC = 3, PrecipitationMm = 0.8m, PrecipitationHours = 6 },
             })
             .Add(c => c.Start, start).Add(c => c.End, start.AddHours(1)).Add(c => c.UtcNow, UtcNow));

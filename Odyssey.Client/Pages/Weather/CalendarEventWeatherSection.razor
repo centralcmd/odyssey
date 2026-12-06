@@ -36,16 +36,16 @@
                 </table>
                 break;
             case Phase.RateLimited:
-                @Message("status", "hourglass_bottom", "Weather is resting for a moment. You can try again in a few seconds.", RetryButton)
+                <WeatherEventMessage Role="status" Icon="hourglass_bottom" Text="Weather is resting for a moment. You can try again in a few seconds." Action="RetryButton" />
                 break;
             case Phase.Forbidden:
-                @Message("alert", "lock", "You no longer have access to weather.", null)
+                <WeatherEventMessage Role="alert" Icon="lock" Text="You no longer have access to weather." />
                 break;
             case Phase.NotFound:
-                @Message("alert", "event_busy", "This event no longer exists.", null)
+                <WeatherEventMessage Role="alert" Icon="event_busy" Text="This event no longer exists." />
                 break;
             case Phase.Error:
-                @Message("alert", "cloud_off", "Weather couldn’t be loaded. The event is unaffected.", RetryButton)
+                <WeatherEventMessage Role="alert" Icon="cloud_off" Text="Weather couldn’t be loaded. The event is unaffected." Action="RetryButton" />
                 break;
             default:
                 @Ready
@@ -65,32 +65,41 @@
         {
             case WeatherStatus.NoPlace:
                 var noPlace = _canReadPoints ? Action("Go to Weather points", "/weather-points") : Text("An administrator can set one up.");
-                @Message("status", "location_off", "No weather point covers this event’s place, and no default is set.", noPlace)
+                <WeatherEventMessage Role="status" Icon="location_off" Text="No weather point covers this event’s place, and no default is set." Action="noPlace" />
                 break;
             case WeatherStatus.NoData:
             case WeatherStatus.Ok when r.IsAllDay ? r.Days.Count == 0 : r.Steps.Count == 0:
                 var hint = Past && _canReadPoints && _canUpdatePoints && r.Point is not null ? HistoryHint(PointHref(r.Point)) : null;
-                @Message("status", "cloud_queue", $"No weather is stored for {name} on this date.", hint)
+                <WeatherEventMessage Role="status" Icon="cloud_queue" Text="@($"No weather is stored for {name} on this date.")" Action="hint" />
                 break;
             case WeatherStatus.NotConfigured:
                 if (_canReadSettings)
                 {
-                    @Message("status", "settings", "Weather needs a contact address for MET Norway.", Action("Open System settings", "/settings"))
+                    <WeatherEventMessage Role="status" Icon="settings" Text="Weather needs a contact address for MET Norway." Action="@(Action("Open System settings", "/settings"))" />
                 }
                 else
                 {
-                    @Message("status", "settings", "Weather isn’t set up yet.", null)
+                    <WeatherEventMessage Role="status" Icon="settings" Text="Weather isn’t set up yet." />
                 }
                 break;
             case WeatherStatus.OutOfRange:
-                @Message("status", "event_upcoming", "The forecast reaches about 10 days ahead. Check back closer to the date.", null)
+                <WeatherEventMessage Role="status" Icon="event_upcoming" Text="The forecast reaches about 10 days ahead. Check back closer to the date." />
                 break;
             case WeatherStatus.WeatherDisabled:
                 var open = _canReadPoints && r.Point is not null ? Action("Open in Weather points", PointHref(r.Point)) : null;
-                @Message("status", "cloud_off", $"{name}’s forecast is turned off.", open)
+                <WeatherEventMessage Role="status" Icon="cloud_off" Text="@($"{name}’s forecast is turned off.")" Action="open" />
                 break;
-            default:
-                <WeatherWhereLine ResolvedFrom="r.ResolvedFrom" Point="r.Point" LinkedLocation="r.LinkedLocation" DistanceKm="r.DistanceKm" Noun="event" />
+            case WeatherStatus.NoNearbyPoint:
+                @* Static text where the weather would be (issue #668 §3.4): no forecast, no tiles, never an alert. *@
+                <WeatherWhereLine Status="r.Status" Place="r.Place" PlaceMatch="r.PlaceMatch" MaxDistanceKm="r.MaxDistanceKm" Noun="event" />
+                if (r.Point is not null || r.Place is null || r.MaxDistanceKm is null)
+                {
+                    <p class="wx-ev-line">Weather isn’t available for this event.</p>
+                }
+                break;
+            case WeatherStatus.Ok when r.Point is not null:
+                <WeatherWhereLine Status="r.Status" ResolvedFrom="r.ResolvedFrom" Point="r.Point" Place="r.Place" PlaceMatch="r.PlaceMatch"
+                                  DistanceKm="r.DistanceKm" MaxDistanceKm="r.MaxDistanceKm" Noun="event" />
                 if (!r.IsAllDay)
                 {
                     <p class="wx-ev-line">@IssuedLine(r)</p>
@@ -123,26 +132,11 @@
                 }
                 <p class="wx-jw-foot"><WeatherAttributionLine Attribution="r.Attribution" /></p>
                 break;
+            default:
+                @* A status this client does not know, or an Ok without a point: fail closed (issue #668 §3.5). *@
+                <p class="wx-ev-line">Weather isn’t available for this event.</p>
+                break;
         }
-    };
-
-    private static RenderFragment Message(string role, string icon, string text, RenderFragment? action) => __builder =>
-    {
-        <div class="wx-ev-msg" role="@role">
-            <span aria-hidden="true"><OdsMIcon Name="@icon" Size="18" /></span>
-            <div>
-                <p>@text</p>
-                @if (action is not null)
-                {
-                    <div class="wx-ev-act">@action</div>
-                }
-            </div>
-        </div>
-    };
-
-    private static RenderFragment Text(string text) => __builder =>
-    {
-        <span>@text</span>
     };
 
     private RenderFragment RetryButton => __builder =>

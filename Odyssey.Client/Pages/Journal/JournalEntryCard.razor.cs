@@ -110,7 +110,7 @@ public partial class JournalEntryCard
 
     protected override async Task OnParametersSetAsync()
     {
-        var shows = Weather is { Status: WeatherStatus.Ok, Day: not null };
+        var shows = Weather is { Status: WeatherStatus.Ok, Point: not null, Day: not null };
         if (_weatherShown && !shows)
         {
             // The popover is portalled out of the card, so an open one counts as holding focus.

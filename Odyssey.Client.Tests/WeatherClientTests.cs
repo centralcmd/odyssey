@@ -113,28 +113,16 @@ public class WeatherClientTests : IDisposable
 
     // ── Row menus by claim (issue #388 §3) ───────────────────────────────────────────────────────
 
-    private static IReadOnlyList<string?> LinkLabels(ExistingLocation l, bool canLink) =>
-        [.. LocationsPage.BuildWeatherLinkActions(l, canLink, default, default).Select(i => i.Label)];
-
     [Fact]
-    public void Linking_is_offered_to_a_linker_only_and_never_on_a_merged_away_row()
-    {
-        Assert.Equal(["Link weather point…"], LinkLabels(Location(), canLink: true));
-        Assert.Equal(["Change weather point…", "Unlink weather point"], LinkLabels(Linked(Location()), canLink: true));
-        Assert.Empty(LinkLabels(Location(), canLink: false));
-        Assert.Empty(LinkLabels(Linked(Location()) with { MergedIntoLocationId = Guid.NewGuid() }, canLink: true));
-    }
-
-    [Fact]
-    public void The_link_items_sit_directly_after_copy_id()
+    public void A_location_row_menu_offers_no_weather_point_item()
     {
         var labels = LocationsPage.BuildRowActions(Location(), new LocationsPage.LocationRowClaims(true, true),
-                default, default, default, default, default, default,
-                LocationsPage.BuildWeatherLinkActions(Location(), true, default, default))
+                default, default, default, default, default, default)
             .Where(i => !i.Divider).Select(i => i.Label).ToList();
 
-        Assert.Equal(labels.IndexOf("Copy ID") + 1, labels.IndexOf("Link weather point…"));
-        Assert.True(labels.IndexOf("Merge into…") > labels.IndexOf("Link weather point…"));
+        // A place uses its nearest weather point (issue #665); nothing links one by hand.
+        Assert.DoesNotContain(labels, l => l is not null && l.Contains("weather", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(labels.IndexOf("Copy ID") + 1, labels.IndexOf("Merge into…"));
     }
 
     private static IReadOnlyList<string?> PointLabels(ExistingWeatherPoint p, bool canUpdate = true, bool canDelete = true) =>
@@ -341,12 +329,6 @@ public class WeatherClientTests : IDisposable
         AltitudeMeters = 12,
         TimeZoneId = "Europe/Oslo",
         Archived = archived ? DateTime.UtcNow : null,
-    };
-
-    private static ExistingLocation Linked(ExistingLocation l) => l with
-    {
-        WeatherPoint = new LinkedWeatherPointRef { WeatherPointId = Guid.NewGuid(), Name = "Oslo", ForecastEnabled = true, HistoryEnabled = true },
-        WeatherPointDistanceKm = 2,
     };
 
     private static WeatherPointOption Option(WeatherPointRef point) =>

@@ -215,11 +215,11 @@ public partial class WeatherPointDialog
         Point is { IsHouseholdDefault: true }
             ? "This is the household’s default weather point, so its forecast can’t be turned off. Choose another default in System settings → Weather first."
         : _forecast
-            ? "MET Norway’s forecast is fetched for this point; it can be picked on the dashboard, and linked places show it."
-            : "No forecast is fetched, the point can’t be picked on the dashboard, and linked places show only stored history. Stored forecasts are kept.";
+            ? "MET Norway’s forecast is fetched for this point; it can be picked on the dashboard, and places it is nearest to show it."
+            : "No forecast is fetched and the point can’t be picked on the dashboard; places near it use the nearest point that has a forecast. Stored forecasts are kept.";
 
     private string HistoryToggleHelp => _history
-        ? "Measured daily weather is fetched from MET’s Frost service and shown in the point’s Weather history and on linked places."
+        ? "Measured daily weather is fetched from MET’s Frost service and shown in the point’s Weather history and on the places it is nearest to."
         : "No measured data is fetched. Everything already stored is kept until you delete it.";
 
     private bool WindowsBlocked => _history && _windowsLoad != WindowsLoad.Ready;

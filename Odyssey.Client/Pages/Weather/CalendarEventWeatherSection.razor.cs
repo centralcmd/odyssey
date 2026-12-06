@@ -257,4 +257,11 @@ public partial class CalendarEventWeatherSection : IAsyncDisposable
             }
         }
     }
+
+    private static RenderFragment Text(string text) => b =>
+    {
+        b.OpenElement(0, "span");
+        b.AddContent(1, text);
+        b.CloseElement();
+    };
 }
