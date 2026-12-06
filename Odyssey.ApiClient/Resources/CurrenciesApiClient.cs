@@ -1,3 +1,4 @@
+using System.Globalization;
 using Odyssey.Dtos.Finance;
 using Odyssey.Dtos;
 
@@ -91,6 +92,13 @@ public interface IExchangeRatesApiClient
     /// <summary>The unfiltered counts, currencies and attribution (issue #349 §5.10).</summary>
     Task<ApiResult<ExchangeRateSummary>> GetSummaryAsync(CancellationToken ct = default);
 
+    /// <summary>
+    /// What each of <paramref name="codes"/> has been worth in <paramref name="mainCurrency"/> over a window, sampled
+    /// by its length, plus the currencies the chart can offer. An empty <paramref name="codes"/> returns the list alone.
+    /// </summary>
+    Task<ApiResult<ExchangeRateHistory>> GetHistoryAsync(
+        string mainCurrency, IReadOnlyCollection<string> codes, DateOnly? from, DateOnly? to, CancellationToken ct = default);
+
     Task<ApiResult> CreateAsync(NewExchangeRate rate, CancellationToken ct = default);
 
     Task<ApiResult> UpdateAsync(Guid id, UpdateExchangeRate rate, CancellationToken ct = default);
@@ -121,6 +129,28 @@ public sealed class ExchangeRatesApiClient(IOdysseyApi api) : IExchangeRatesApiC
 
     public Task<ApiResult<ExchangeRateSummary>> GetSummaryAsync(CancellationToken ct = default) =>
         api.GetAsync<ExchangeRateSummary>($"{Base}/summary", ct);
+
+    public Task<ApiResult<ExchangeRateHistory>> GetHistoryAsync(
+        string mainCurrency, IReadOnlyCollection<string> codes, DateOnly? from, DateOnly? to, CancellationToken ct = default) =>
+        api.GetAsync<ExchangeRateHistory>($"{Base}/history?{HistoryQuery(mainCurrency, codes, from, to)}", ct);
+
+    /// <summary>The history query string: mainCurrency, one codes= per code, and the window's ISO dates.</summary>
+    internal static string HistoryQuery(string mainCurrency, IReadOnlyCollection<string> codes, DateOnly? from, DateOnly? to)
+    {
+        var parts = new List<string> { $"mainCurrency={Uri.EscapeDataString(mainCurrency)}" };
+        parts.AddRange(codes.Select(code => $"codes={Uri.EscapeDataString(code)}"));
+        if (from is { } lower)
+        {
+            parts.Add($"from={lower.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
+        }
+
+        if (to is { } upper)
+        {
+            parts.Add($"to={upper.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
+        }
+
+        return string.Join("&", parts);
+    }
 
     public Task<ApiResult> CreateAsync(NewExchangeRate rate, CancellationToken ct = default) =>
         api.SendAsync(HttpMethod.Post, Base, rate, ct);

@@ -57,6 +57,31 @@ public class CurrenciesApiClientTests
     // ── Exchange rates ────────────────────────────────────────────────────────
 
     [Fact]
+    public async Task Rates_GetHistoryAsync_repeats_codes_and_sends_iso_dates_without_paging_keys()
+    {
+        var (client, handler) = Create(api => new ExchangeRatesApiClient(api));
+        handler.Response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}") };
+
+        await client.GetHistoryAsync("NOK", ["USD", "EUR"], new DateOnly(2025, 12, 6), new DateOnly(2026, 12, 6));
+
+        Assert.Equal("/api/exchange-rates/history", handler.LastRequest!.RequestUri!.AbsolutePath);
+        Assert.Equal(
+            "?mainCurrency=NOK&codes=USD&codes=EUR&from=2025-12-06&to=2026-12-06",
+            handler.LastRequest.RequestUri.Query);
+    }
+
+    [Fact]
+    public async Task Rates_GetHistoryAsync_omits_an_open_window()
+    {
+        var (client, handler) = Create(api => new ExchangeRatesApiClient(api));
+        handler.Response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}") };
+
+        await client.GetHistoryAsync("NOK", [], null, null);
+
+        Assert.Equal("?mainCurrency=NOK", handler.LastRequest!.RequestUri!.Query);
+    }
+
+    [Fact]
     public async Task Rates_ListAsync_composes_target_and_status_filters()
     {
         var (client, handler) = Create(api => new ExchangeRatesApiClient(api));

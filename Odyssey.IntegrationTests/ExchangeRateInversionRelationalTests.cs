@@ -99,6 +99,65 @@ public class ExchangeRateInversionRelationalTests(MariaDbFixture fixture)
         }
     }
 
+    /// <summary>
+    /// The dashboard chart's history on the real engine: the open window's 1900 lower bound, the picker's
+    /// latest-rate resolution over every active currency and the timeline's carry-in all translate, and a
+    /// charted rate equals the conversion rate — inverted fetched row and NOK hop alike.
+    /// </summary>
+    [SkippableFact]
+    public async Task The_exchange_rate_history_translates_and_matches_the_conversion()
+    {
+        Skip.IfNot(fixture.Available, fixture.SkipReason);
+        await RecreateAsync();
+
+        try
+        {
+            await using (var context = NewContext())
+            {
+                await MigrationRunner.MigrateAsync(context, CancellationToken.None);
+            }
+
+            var asOf = DateTime.UtcNow.Date.AddDays(-40).AddHours(14);
+            await using (var context = NewContext())
+            {
+                foreach (var (code, rate) in new[] { ("USD", 10m), ("EUR", 11m) })
+                {
+                    for (var day = 0; day < 40; day += 5)
+                    {
+                        context.ExchangeRates.Add(new ExchangeRate
+                        {
+                            ExchangeRateId = Guid.NewGuid(),
+                            FromCurrencyCode = code,
+                            ToCurrencyCode = "NOK",
+                            Rate = rate + day / 100m,
+                            AsOf = asOf.AddDays(day),
+                            CreatedAt = asOf.AddDays(day),
+                            Provider = ExchangeRateProvider.NorgesBank,
+                        });
+                    }
+                }
+
+                await context.SaveChangesAsync();
+            }
+
+            await using var check = NewContext();
+            var conversion = new CurrencyConversionService(check);
+            var history = await new ExchangeRateHistoryService(check, conversion)
+                .GetAsync(new ExchangeRateHistoryQuery { MainCurrency = "EUR", Codes = ["USD", "NOK"] });
+
+            Assert.Equal(DateOnly.FromDateTime(asOf), history.From);
+            Assert.Equal(ExchangeRateHistoryInterval.Daily, history.Interval);
+            Assert.Contains("USD", history.AvailableCurrencyCodes);
+            Assert.Contains("NOK", history.AvailableCurrencyCodes);
+            Assert.Equal(await conversion.ConvertAsync(1m, "USD", "EUR"), history.Series[0].Points[^1].Rate);
+            Assert.Equal(await conversion.ConvertAsync(1m, "NOK", "EUR"), history.Series[1].Points[^1].Rate);
+        }
+        finally
+        {
+            await DropAsync();
+        }
+    }
+
     private async Task SeedDualWriteAsync(IEnumerable<string> codes, int days)
     {
         var asOf = DateTime.UtcNow.AddDays(-1);
