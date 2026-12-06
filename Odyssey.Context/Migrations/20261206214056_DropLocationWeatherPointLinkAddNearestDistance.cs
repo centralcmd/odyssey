@@ -17,22 +17,19 @@ namespace Odyssey.Context.Migrations
         /// </remarks>
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.InsertData(
-                table: "SystemSettings",
-                columns: new[] { "Key", "UpdatedAt", "UpdatedBy", "Value" },
-                values: new object[] { "WeatherNearestMaxDistanceKm", new DateTime(2000, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc), null, "50" });
+            // Every statement is idempotent on purpose. MariaDB commits DDL implicitly, so a run interrupted part-way
+            // leaves the earlier statements applied, and MigrationRunner's drift guard only detects objects a migration
+            // CREATES. A retry must therefore skip whatever already happened rather than fail on it (issue #665).
+            migrationBuilder.Sql(
+                "INSERT IGNORE INTO `SystemSettings` (`Key`, `UpdatedAt`, `UpdatedBy`, `Value`) "
+                + "VALUES ('WeatherNearestMaxDistanceKm', '2000-01-01 00:00:00', NULL, '50');");
 
-            migrationBuilder.DropForeignKey(
-                name: "FK_Locations_WeatherPoints_WeatherPointId",
-                table: "Locations");
+            migrationBuilder.Sql(
+                "ALTER TABLE `Locations` DROP FOREIGN KEY IF EXISTS `FK_Locations_WeatherPoints_WeatherPointId`;");
 
-            migrationBuilder.DropIndex(
-                name: "IX_Locations_WeatherPointId",
-                table: "Locations");
+            migrationBuilder.Sql("DROP INDEX IF EXISTS `IX_Locations_WeatherPointId` ON `Locations`;");
 
-            migrationBuilder.DropColumn(
-                name: "WeatherPointId",
-                table: "Locations");
+            migrationBuilder.Sql("ALTER TABLE `Locations` DROP COLUMN IF EXISTS `WeatherPointId`;");
         }
 
         /// <inheritdoc />

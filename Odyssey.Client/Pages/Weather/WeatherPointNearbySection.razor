@@ -2,8 +2,6 @@
 @using Odyssey.ApiClient.Resources
 @using Odyssey.Client.Components
 @using Odyssey.Dtos.Journal
-@inject IWeatherApiClient Weather
-@implements IDisposable
 @*
     WeatherPointNearbySection — a weather point's Nearby places (issue #668 §3.7; design system · Weather.jsx
     WeatherPointNearbySection): the places whose nearest forecast or history point within the cutoff is this one,
@@ -17,19 +15,22 @@
 @switch (_phase)
 {
     case Phase.Loading:
-        <OdsRecordSection Class="acct-section wx-section" Label="Nearby places">
-            <div class="wx-nearby-skel" aria-busy="true" aria-label="Loading nearby places">
-                <OdsSkeleton Variant="OdsSkeletonVariant.Text" Width="52%" />
-                <OdsSkeleton Variant="OdsSkeletonVariant.Text" Width="38%" />
+        <OdsRecordSection Class="acct-section wx-section" Label="Nearby places" HeadingId="@HeadingId">
+            <div class="wx-nearby-skel" role="status" aria-busy="true">
+                <span class="sr-only">Loading nearby places</span>
+                <div aria-hidden="true">
+                    <OdsSkeleton Variant="OdsSkeletonVariant.Text" Width="52%" />
+                    <OdsSkeleton Variant="OdsSkeletonVariant.Text" Width="38%" />
+                </div>
             </div>
         </OdsRecordSection>
         break;
     case Phase.Forbidden:
-        <OdsRecordSection Class="acct-section wx-section" Label="Nearby places" Empty="true"
+        <OdsRecordSection Class="acct-section wx-section" Label="Nearby places" HeadingId="@HeadingId" Empty="true"
                           EmptyText="@(b => b.AddContent(0, "Nearby places aren’t available to you."))" />
         break;
     case Phase.RateLimited:
-        <OdsRecordSection Class="acct-section wx-section" Label="Nearby places">
+        <OdsRecordSection Class="acct-section wx-section" Label="Nearby places" HeadingId="@HeadingId">
             <div class="wx-sec-empty" role="alert">
                 <span>Too many weather requests. Try again in a moment.</span>
                 <OdsButton Variant="OdsButtonVariant.Text" Icon="refresh" OnClick="RetryAsync"
@@ -38,7 +39,7 @@
         </OdsRecordSection>
         break;
     case Phase.Error:
-        <OdsRecordSection Class="acct-section wx-section" Label="Nearby places">
+        <OdsRecordSection Class="acct-section wx-section" Label="Nearby places" HeadingId="@HeadingId">
             <div class="wx-sec-empty" role="alert">
                 <span>The nearby places couldn’t be loaded.</span>
                 <OdsButton Variant="OdsButtonVariant.Text" Icon="refresh" OnClick="RetryAsync">Try again</OdsButton>
@@ -48,12 +49,12 @@
     default:
         @if (_nearby.Items.Count == 0)
         {
-            <OdsRecordSection Class="acct-section wx-section" Label="Nearby places" Empty="true"
+            <OdsRecordSection Class="acct-section wx-section" Label="Nearby places" HeadingId="@HeadingId" Empty="true"
                               EmptyText="@(b => b.AddContent(0, EmptyText(_nearby)))" />
         }
         else
         {
-            <OdsRecordSection Class="acct-section wx-section" Label="Nearby places" Meta="@Count(_nearby.Items.Count)">
+            <OdsRecordSection Class="acct-section wx-section" Label="Nearby places" HeadingId="@HeadingId" Meta="@Count(_nearby.Items.Count)">
                 @if (_nearby.Truncated)
                 {
                     <div class="wx-note"><OdsMIcon Name="info" Size="15" /><span>@($"Showing the nearest {_nearby.Limit}.")</span></div>
@@ -77,147 +78,4 @@
             </OdsRecordSection>
         }
         break;
-}
-
-@code {
-    [Parameter, EditorRequired] public Guid WeatherPointId { get; set; }
-
-    [Parameter] public string PointName { get; set; } = "";
-
-    /// <summary>
-    /// Bumped by the page after a successful write to this point (a move, a switch, a create): the section reloads
-    /// once, silently — the write's own announcement is the only message (§3.6). A failed reload still alerts.
-    /// </summary>
-    [Parameter] public int ReloadToken { get; set; }
-
-    /// <summary>The page's polite region: one message per expand (§6).</summary>
-    [Parameter] public EventCallback<string> OnAnnounce { get; set; }
-
-    /// <summary>A 403 from the point endpoint — the page hands it to the claims refresher.</summary>
-    [Parameter] public EventCallback<HttpStatusCode> OnStatus { get; set; }
-
-    internal enum Phase { Loading, Ready, Error, RateLimited, Forbidden }
-
-    private Phase _phase = Phase.Loading;
-    private WeatherPointNearbyLocations _nearby = new();
-    private Guid _loadedFor;
-    private int _loadedToken;
-    private CancellationTokenSource? _coolDown;
-
-    protected override async Task OnParametersSetAsync()
-    {
-        if (_loadedFor != WeatherPointId)
-        {
-            _loadedFor = WeatherPointId;
-            _loadedToken = ReloadToken;
-            await LoadAsync(silent: false);
-        }
-        else if (_loadedToken != ReloadToken)
-        {
-            _loadedToken = ReloadToken;
-            await LoadAsync(silent: true);
-        }
-    }
-
-    /// <summary><i>12 places</i>.</summary>
-    internal static string Count(int count) => $"{count} {(count == 1 ? "place" : "places")}";
-
-    /// <summary><i>forecast</i>, <i>history</i> or <i>forecast and history</i>: the kinds in words, never colour.</summary>
-    internal static string Tag(WeatherPointNearbyLocation place) =>
-        place.ServesForecast && place.ServesHistory ? "forecast and history" : place.ServesForecast ? "forecast" : "history";
-
-    internal static string EmptyText(WeatherPointNearbyLocations nearby) =>
-        $"No place is within {nearby.MaxDistanceKm} km of this point.";
-
-    /// <summary>The one polite message of an expand: <i>12 nearby places, showing the nearest 200</i>, or the empty line.</summary>
-    internal static string Announcement(WeatherPointNearbyLocations nearby) =>
-        nearby.Items.Count == 0
-            ? EmptyText(nearby)
-            : $"{nearby.Items.Count} nearby {(nearby.Items.Count == 1 ? "place" : "places")}{(nearby.Truncated ? $", showing the nearest {nearby.Limit}" : "")}";
-
-    private async Task RetryAsync()
-    {
-        if (_coolDown is not null)
-        {
-            return;
-        }
-
-        await LoadAsync(silent: false);
-    }
-
-    private async Task LoadAsync(bool silent)
-    {
-        _phase = Phase.Loading;
-        StateHasChanged();
-        var result = await Weather.NearbyLocationsAsync(WeatherPointId);
-        await OnStatus.InvokeAsync(result.Status);
-        if (result.Status == HttpStatusCode.Forbidden)
-        {
-            _phase = Phase.Forbidden;
-            return;
-        }
-
-        if (result.Status == HttpStatusCode.TooManyRequests)
-        {
-            _phase = Phase.RateLimited;
-            StartCoolDown();
-            return;
-        }
-
-        if (!result.IsSuccess || result.Value is null)
-        {
-            _phase = Phase.Error;
-            return;
-        }
-
-        _nearby = result.Value;
-        _phase = Phase.Ready;
-        if (!silent)
-        {
-            await OnAnnounce.InvokeAsync(Announcement(_nearby));
-        }
-    }
-
-    private void StartCoolDown()
-    {
-        StopCoolDown();
-        var coolDown = new CancellationTokenSource();
-        _coolDown = coolDown;
-        _ = EndCoolDownAsync(coolDown);
-    }
-
-    private async Task EndCoolDownAsync(CancellationTokenSource coolDown)
-    {
-        try
-        {
-            await Task.Delay(WeatherRetry.CoolDown, coolDown.Token);
-        }
-        catch (TaskCanceledException)
-        {
-            return;
-        }
-
-        if (ReferenceEquals(_coolDown, coolDown))
-        {
-            _coolDown = null;
-            coolDown.Dispose();
-            await OnAnnounce.InvokeAsync("You can try again now.");
-            await InvokeAsync(StateHasChanged);
-        }
-    }
-
-    private void StopCoolDown()
-    {
-        var coolDown = _coolDown;
-        _coolDown = null;
-        if (coolDown is null)
-        {
-            return;
-        }
-
-        coolDown.Cancel();
-        coolDown.Dispose();
-    }
-
-    public void Dispose() => StopCoolDown();
 }

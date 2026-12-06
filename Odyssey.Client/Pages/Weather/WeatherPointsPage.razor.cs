@@ -73,14 +73,12 @@ public partial class WeatherPointsPage
     private static readonly OdsTableSort DefaultSort = new("name", OdsSortDirection.Asc);
     private OdsTableSort _sort = DefaultSort;
 
-    private static readonly OdsSortField<ExistingWeatherPoint>[] AllSortFields =
+    /// <summary>A stored sort this list no longer offers (the retired <i>Linked locations</i>) falls back to Name.</summary>
+    private static readonly OdsSortField<ExistingWeatherPoint>[] SortFields =
     [
         new() { Key = "name", Label = "Name", Type = OdsSortType.Text, SortValue = p => p.Name.ToLowerInvariant() },
         new() { Key = "enabled", Label = "Created", Type = OdsSortType.Date, SortValue = p => p.EnabledAt },
     ];
-
-    /// <summary>A stored sort this list no longer offers (the retired <i>Linked locations</i>) falls back to Name.</summary>
-    private static OdsSortField<ExistingWeatherPoint>[] SortFields => AllSortFields;
 
     internal static string SortByFor(string key) => key switch
     {

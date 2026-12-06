@@ -26,13 +26,13 @@
                 {
                     @Group("history", "History", history)
                 }
-                @if (Weather.History is null)
-                {
-                    <div class="wx-sec-empty"><span>@($"No weather point with measured history within {Weather.MaxDistanceKm} km.")</span></div>
-                }
                 @if (Weather.Forecast is null)
                 {
                     <div class="wx-sec-empty"><span>@($"No weather point with a forecast within {Weather.MaxDistanceKm} km.")</span></div>
+                }
+                @if (Weather.History is null)
+                {
+                    <div class="wx-sec-empty"><span>@($"No weather point with measured history within {Weather.MaxDistanceKm} km.")</span></div>
                 }
             }
         </OdsRecordSection>

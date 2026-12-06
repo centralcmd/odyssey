@@ -236,6 +236,63 @@ public partial class WeatherPointsUiTests
     }
 
     [Fact]
+    public async Task Try_again_moves_focus_to_the_section_label_before_the_button_leaves_the_dom()
+    {
+        var weather = Weather(Point("Oslo", OsloId));
+        var pending = new TaskCompletionSource<ApiResult<WeatherPointNearbyLocations>>();
+        weather.SetupSequence(w => w.NearbyLocationsAsync(OsloId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResult<WeatherPointNearbyLocations>.Failure(HttpStatusCode.InternalServerError, new ApiProblem { Status = 500 }))
+            .Returns(pending.Task);
+        await using var ctx = PageContext(weather, AdminClaims);
+        var section = ctx.Render<WeatherPointNearbySection>(p => p.Add(s => s.WeatherPointId, OsloId));
+        section.WaitForAssertion(() => Assert.Single(section.FindAll("[role=alert]")));
+        var heading = section.Instance.HeadingId;
+        Assert.Equal("-1", section.Find($"#{heading}").GetAttribute("tabindex"));
+
+        await section.InvokeAsync(() => section.FindAll("button").Single(b => b.TextContent.Contains("Try again", StringComparison.Ordinal)).Click());
+
+        Assert.Contains(ctx.JSInterop.Invocations, i => i.Identifier == "focusById" && Equals(i.Arguments[0], heading));
+        // While the retry loads, the skeleton is a busy status with a text name; its bars are hidden.
+        var skeleton = section.Find(".wx-nearby-skel");
+        Assert.Equal(("status", "true"), (skeleton.GetAttribute("role"), skeleton.GetAttribute("aria-busy")));
+        Assert.Equal("Loading nearby places", skeleton.QuerySelector(".sr-only")!.TextContent);
+        Assert.NotNull(skeleton.QuerySelector("[aria-hidden=true]"));
+        pending.SetResult(Ok(new WeatherPointNearbyLocations { Limit = 200, MaxDistanceKm = 50 }));
+        section.WaitForAssertion(() => Assert.Contains("No place is within 50 km of this point.", section.Markup));
+    }
+
+    [Fact]
+    public async Task A_silent_reload_keeps_the_list_on_screen_and_only_the_newest_answer_lands()
+    {
+        var weather = Weather(Point("Oslo", OsloId));
+        var slow = new TaskCompletionSource<ApiResult<WeatherPointNearbyLocations>>();
+        var fast = new TaskCompletionSource<ApiResult<WeatherPointNearbyLocations>>();
+        static WeatherPointNearbyLocations One(string name) => new()
+        {
+            Items = [new() { LocationId = Guid.NewGuid(), Name = name, DistanceKm = 1, ServesForecast = true }],
+            Limit = 200,
+            MaxDistanceKm = 50,
+        };
+        weather.SetupSequence(w => w.NearbyLocationsAsync(OsloId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Ok(One("First")))
+            .Returns(slow.Task)
+            .Returns(fast.Task);
+        await using var ctx = PageContext(weather, AdminClaims);
+        var section = ctx.Render<WeatherPointNearbySection>(p => p.Add(s => s.WeatherPointId, OsloId).Add(s => s.ReloadToken, 0));
+        section.WaitForAssertion(() => Assert.Contains("First", section.Markup));
+
+        section.Render(p => p.Add(s => s.ReloadToken, 1));
+        Assert.Contains("First", section.Markup);
+        Assert.Empty(section.FindAll(".wx-nearby-skel"));
+        section.Render(p => p.Add(s => s.ReloadToken, 2));
+
+        await section.InvokeAsync(() => fast.SetResult(Ok(One("Newest"))));
+        section.WaitForAssertion(() => Assert.Contains("Newest", section.Markup));
+        await section.InvokeAsync(() => slow.SetResult(Ok(One("Stale"))));
+        Assert.DoesNotContain("Stale", section.Markup);
+    }
+
+    [Fact]
     public async Task A_rate_limited_nearby_read_keeps_try_again_focusable_but_aria_disabled()
     {
         var weather = Weather(Point("Oslo", OsloId));
