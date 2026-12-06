@@ -146,10 +146,14 @@
                 </OdsRecordSection>
                 @* The Map band — the Locations record's map, pinned at the point's current position (design system ·
                    Weather → The record). One card is open at a time, so the page holds at most one map. Keyed on the
-                   point alone: a moved position moves the pin and keeps the viewer's zoom (OdsLocationMap). *@
+                   point alone: a moved position moves the pin and keeps the viewer's zoom (OdsLocationMap). Its MET
+                   stations (#659) are secondary pins beside it, and the Stations list under the caption says the same
+                   in text, whatever state the map is in. *@
                 <OdsRecordSection Class="acct-section loc-map-section" Label="Map">
                     <OdsLocationMap @key="@($"m:{p.WeatherPointId}")" Latitude="p.Site.Latitude" Longitude="p.Site.Longitude"
-                                    Name="@p.Name" OnStatus="@((string m) => AnnounceLinked(p.WeatherPointId, m))" />
+                                    Name="@p.Name" OnStatus="@((string m) => AnnounceLinked(p.WeatherPointId, m))"
+                                    Markers="WeatherStationFormat.Markers(p.Stations, p.Name)" MarkerNoun="WeatherStationFormat.Noun" />
+                    <WeatherStationList Stations="p.Stations" PointName="@p.Name" />
                 </OdsRecordSection>
                 @if (_canReadLocations)
                 {

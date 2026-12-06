@@ -22,6 +22,7 @@ public static class WeatherServiceCollectionExtensions
     {
         services.AddScoped<IWeatherSettingsLookup, WeatherSettingsLookup>();
         services.AddSingleton<IWeatherPointRules, WeatherPointRules>();
+        services.AddSingleton<IWeatherStationCatalogue, WeatherStationCatalogue>();
         services.AddScoped<WeatherFetchService>();
         services.AddJobRunRecording();
 

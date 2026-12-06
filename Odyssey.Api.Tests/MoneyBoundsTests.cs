@@ -106,6 +106,10 @@ public class MoneyBoundsTests(MoneyBoundsTests.Host host) : SharedApiHostTests<M
         ..WeatherValueColumns(typeof(Context.WeatherObservation)),
         // A station's distance comes from Frost's lookup response, never from a request body.
         (typeof(Context.WeatherStation), nameof(Context.WeatherStation.DistanceKm)),
+        // A catalogue station's position comes from Frost's by-id answer, range-checked by the parser and by the
+        // table's CHECK (issue #657); never from a request body.
+        (typeof(Context.WeatherObservationStation), nameof(Context.WeatherObservationStation.Latitude)),
+        (typeof(Context.WeatherObservationStation), nameof(Context.WeatherObservationStation.Longitude)),
         ..WeatherValueColumns(typeof(Context.WeatherDay)),
     ];
 

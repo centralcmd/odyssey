@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace Odyssey.Dtos.Journal;
 
@@ -106,10 +107,30 @@ public enum WeatherAdvisoryCode
 /// The shared limits and rules of the weather contract — one declaration named by the DTO attributes, the
 /// services, the settings descriptors and the client (issue #348).
 /// </summary>
-public static class WeatherRules
+public static partial class WeatherRules
 {
     public const int StationIdMaxLength = 32;
     public const int StationNameMaxLength = 128;
+
+    /// <summary>A station's municipality as Frost names it (issue #657 §4).</summary>
+    public const int StationMunicipalityMaxLength = 100;
+
+    /// <summary>
+    /// The shape of a Frost station id, <c>SN</c> and 1–12 digits (issue #657 §8, S#3). The migrations and the
+    /// catalogue fill name the same pattern in SQL (<c>REGEXP BINARY</c>), so it stays one literal here.
+    /// </summary>
+    public const string StationIdPattern = "^SN[0-9]{1,12}$";
+
+    /// <summary>
+    /// Whether <paramref name="stationId"/> is a Frost station id. Applied wherever an id enters from Frost, so a
+    /// provider-supplied value can never shape an outbound URL or a stored key.
+    /// </summary>
+    public static bool IsStationId(string? stationId) =>
+        stationId is { Length: > 2 and <= StationIdMaxLength } && StationId().IsMatch(stationId);
+
+    // \z rather than $: a .NET $ also matches before a trailing newline.
+    [GeneratedRegex(@"\ASN[0-9]{1,12}\z", RegexOptions.CultureInvariant)]
+    private static partial Regex StationId();
 
     /// <summary>
     /// How far a station may be for each measure group. They differ because the measures do: temperature holds
@@ -484,6 +505,90 @@ public sealed record WeatherStationRef
     public int MaxDistanceKm { get; set; }
 }
 
+/// <summary>
+/// One measure group's station on the Admin point read (issue #657 §5.1): the <see cref="WeatherStationRef"/> fields,
+/// plus the MET station id and, from the station catalogue, the municipality and position. <see cref="StationId"/>
+/// is null exactly when <see cref="Name"/> is; the position and municipality are null until the catalogue describes
+/// the station.
+/// </summary>
+public sealed record WeatherPointStation
+{
+    [EnumDataType(typeof(WeatherMeasureGroup))]
+    public WeatherMeasureGroup Group { get; set; }
+
+    [StringLength(WeatherRules.StationNameMaxLength)]
+    public string? Name { get; set; }
+
+    public int? DistanceKm { get; set; }
+
+    public int MaxDistanceKm { get; set; }
+
+    [StringLength(WeatherRules.StationIdMaxLength)]
+    public string? StationId { get; set; }
+
+    [StringLength(WeatherRules.StationMunicipalityMaxLength)]
+    public string? Municipality { get; set; }
+
+    [Range(-90, 90)]
+    public decimal? Latitude { get; set; }
+
+    [Range(-180, 180)]
+    public decimal? Longitude { get; set; }
+
+    /// <summary>The height the station was chosen on (the point's station row).</summary>
+    public int? AltitudeMeters { get; set; }
+}
+
+/// <summary>
+/// Which station measured each group on one measured day (issue #657 §5.2). Present for every measured day; a null
+/// id means the group had no station that day.
+/// </summary>
+public sealed record WeatherObservedDayStations
+{
+    public DateOnly Date { get; set; }
+
+    /// <summary>The point's site version the day was measured for.</summary>
+    public int SiteVersion { get; set; }
+
+    [StringLength(WeatherRules.StationIdMaxLength)]
+    public string? TemperatureStationId { get; set; }
+
+    [StringLength(WeatherRules.StationIdMaxLength)]
+    public string? PrecipitationStationId { get; set; }
+
+    [StringLength(WeatherRules.StationIdMaxLength)]
+    public string? WindStationId { get; set; }
+}
+
+/// <summary>
+/// A station named by <see cref="WeatherDailyResponse.ObservedDayStations"/>, for one site version (issue #657 §5.2):
+/// the catalogue's metadata and the whole-km distance from that site version's position. Everything but the id and
+/// the version is null while the catalogue has not described the station (the name may still come from the point).
+/// </summary>
+public sealed record WeatherHistoryStation
+{
+    [StringLength(WeatherRules.StationIdMaxLength)]
+    public string StationId { get; set; } = string.Empty;
+
+    public int SiteVersion { get; set; }
+
+    [StringLength(WeatherRules.StationNameMaxLength)]
+    public string? Name { get; set; }
+
+    [StringLength(WeatherRules.StationMunicipalityMaxLength)]
+    public string? Municipality { get; set; }
+
+    [Range(-90, 90)]
+    public decimal? Latitude { get; set; }
+
+    [Range(-180, 180)]
+    public decimal? Longitude { get; set; }
+
+    public int? AltitudeMeters { get; set; }
+
+    public int? DistanceKm { get; set; }
+}
+
 public sealed record WeatherDailyResponse
 {
     public WeatherPointRef? Point { get; set; }
@@ -497,6 +602,13 @@ public sealed record WeatherDailyResponse
 
     /// <summary>Null when no point resolved or the range is out of range; otherwise always filled.</summary>
     public WeatherHistoryBounds? History { get; set; }
+
+    /// <summary>One entry per measured day among <see cref="Days"/>, in date order (issue #657 §5.2).</summary>
+    public IReadOnlyList<WeatherObservedDayStations> ObservedDayStations { get; set; } = [];
+
+    /// <summary>One entry per distinct (station id, site version) named by <see cref="ObservedDayStations"/>.</summary>
+    public IReadOnlyList<WeatherHistoryStation> ObservationStations { get; set; } = [];
+
     public WeatherAttribution Attribution { get; set; } = WeatherAttribution.MetNorway;
 }
 
@@ -713,8 +825,11 @@ public sealed record ExistingWeatherPoint
     /// <summary>False only once every measure group was looked up and none found a station; an unresolved position reads as true.</summary>
     public bool HasObservationStation { get; set; }
 
-    /// <summary>The station per measure group looked up so far; see <see cref="WeatherHistoryBounds.Stations"/>.</summary>
-    public IReadOnlyList<WeatherStationRef> Stations { get; set; } = [];
+    /// <summary>
+    /// The station per measure group looked up so far (see <see cref="WeatherHistoryBounds.Stations"/>), with its
+    /// MET id and, once the station catalogue describes it, its municipality and position (issue #657 §5.1).
+    /// </summary>
+    public IReadOnlyList<WeatherPointStation> Stations { get; set; } = [];
     public DateTime? LastForecastSuccessUtc { get; set; }
     public WeatherFetchFailureKind? ForecastFailureKind { get; set; }
     public DateTime? LastObservationSuccessUtc { get; set; }

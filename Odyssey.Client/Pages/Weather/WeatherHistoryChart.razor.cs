@@ -29,6 +29,12 @@ public partial class WeatherHistoryChart : IAsyncDisposable
     /// <summary>Closes the ledger row on the right — the section puts the data attribution there.</summary>
     [Parameter] public RenderFragment? LegendEnd { get; set; }
 
+    /// <summary>Which station measured each group on each measured day (the daily read's <c>observedDayStations</c>, #659).</summary>
+    [Parameter] public IReadOnlyList<WeatherObservedDayStations> ObservedDayStations { get; set; } = [];
+
+    /// <summary>The stations those days name, per site version (the daily read's <c>observationStations</c>).</summary>
+    [Parameter] public IReadOnlyList<WeatherHistoryStation> ObservationStations { get; set; } = [];
+
     [Inject] private IJSRuntime JS { get; set; } = default!;
 
     internal sealed record Column(int Index, DateOnly Date, WeatherDayObserved? Observed)
@@ -55,6 +61,9 @@ public partial class WeatherHistoryChart : IAsyncDisposable
     private double _yMin, _yMax;
     private int? _hover;
     private bool _hoverByKey;
+    private WeatherStationFormat.DayStations _dayStations = new([], []);
+    private IReadOnlyList<WeatherObservedDayStations>? _dayStationsFrom;
+    private IReadOnlyList<WeatherHistoryStation>? _stationsFrom;
 
     private int N => _cols.Length;
     private double ColW => (X1 - X0) / N;
@@ -81,6 +90,14 @@ public partial class WeatherHistoryChart : IAsyncDisposable
         if (_shown.Length == 0)
         {
             _shown = [WeatherMeasures.Of(WeatherMeasures.Temperature)];
+        }
+
+        // Built once per response, never searched per render (§10).
+        if (!ReferenceEquals(ObservedDayStations, _dayStationsFrom) || !ReferenceEquals(ObservationStations, _stationsFrom))
+        {
+            _dayStationsFrom = ObservedDayStations;
+            _stationsFrom = ObservationStations;
+            _dayStations = new WeatherStationFormat.DayStations(ObservedDayStations, ObservationStations);
         }
 
         // The domain: every plotted value. An amount (millimetres, metres per second) starts at zero — a bar or
@@ -169,7 +186,18 @@ public partial class WeatherHistoryChart : IAsyncDisposable
 
     private static string Cell(WeatherMeasure m, WeatherDayObserved o) => m.Pick(o) is { } v ? m.Format(v) : "—";
 
-    private int ColumnCount => _shown.Sum(m => m.Key == WeatherMeasures.Temperature ? 3 : 1);
+    /// <summary>Every value column plus the Measured at column, so a not-measured row still spans the table.</summary>
+    private int ColumnCount => _shown.Sum(m => m.Key == WeatherMeasures.Temperature ? 3 : 1) + 1;
+
+    /// <summary>
+    /// The day's Measured at line for the plotted group (#659 §3.3). The picker plots one unit group at a time, so a
+    /// chart shows one station group and the tooltip one line. Null when the response names no station for the day.
+    /// </summary>
+    private WeatherStationFormat.DayLine? StationLine(Column c) => _dayStations.For(c.Date, _shown[0].StationGroup);
+
+    /// <summary>A day with no value whose group had no station: that, not "not measured", is what it says.</summary>
+    private WeatherStationFormat.DayLine? NoStationLine(Column c) =>
+        !MeasuredDay(c) && StationLine(c) is { None: true } line ? line : null;
 
     private string Names => string.Join(" and ", _shown.Select(m => m.Label.ToLowerInvariant()));
 
@@ -318,11 +346,20 @@ public partial class WeatherHistoryChart : IAsyncDisposable
     private string TipEdge(Column c) => OdsLineChart.TipEdge(Cx(c.Index) / _vbW * 100);
 
     /// <summary>The live region's sentence for the day the keyboard is on.</summary>
-    private string? TipText => _hover is { } h && h < N
-        ? MeasuredDay(_cols[h])
-            ? $"{WeatherVisuals.DayLong(_cols[h].Date)}: " + string.Join(", ", _shown.Select(m => m.Key == WeatherMeasures.Temperature
-                ? $"high {WeatherVisuals.Temp(_cols[h].Observed!.MaxTempC)}, low {WeatherVisuals.Temp(_cols[h].Observed!.MinTempC)}, mean {WeatherVisuals.Temp(_cols[h].Observed!.MeanTempC)}"
-                : $"{m.Label.ToLowerInvariant()} {Cell(m, _cols[h].Observed!)}"))
-            : $"{WeatherVisuals.DayLong(_cols[h].Date)}: not measured"
-        : null;
+    private string? TipText => _hover is { } h && h < N ? ReadoutFor(_cols[h]) : null;
+
+    /// <summary>"Friday 4 Dec: high 3.4 °C, low −2.1 °C, mean 0.6 °C. Measured at Oslo - Blindern, 3 km."</summary>
+    private string ReadoutFor(Column c)
+    {
+        var day = WeatherVisuals.DayLong(c.Date);
+        if (!MeasuredDay(c))
+        {
+            return NoStationLine(c) is { } none ? $"{day}: {none.Text}" : $"{day}: not measured";
+        }
+
+        var values = $"{day}: " + string.Join(", ", _shown.Select(m => m.Key == WeatherMeasures.Temperature
+            ? $"high {WeatherVisuals.Temp(c.Observed!.MaxTempC)}, low {WeatherVisuals.Temp(c.Observed!.MinTempC)}, mean {WeatherVisuals.Temp(c.Observed!.MeanTempC)}"
+            : $"{m.Label.ToLowerInvariant()} {Cell(m, c.Observed!)}"));
+        return StationLine(c) is { } line ? $"{values}. {line.Text}." : values;
+    }
 }

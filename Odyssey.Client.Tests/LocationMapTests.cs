@@ -410,6 +410,152 @@ public class LocationMapTests : IAsyncLifetime
         Assert.Empty(announced);
     }
 
+    // ── Station markers (issue #659) ────────────────────────────────────────────────────────────
+    private static OdsMapMarker Marker(string id, decimal lat = 61.6m, decimal lng = 10.2m) =>
+        new(id, lat, lng, $"{id} station pin, measures temperature", id, ["Measures temperature", $"MET Norway station {id}"]);
+
+    private static readonly OdsMapMarkerNoun Stations = new("station", "stations", "point");
+
+    private IRenderedComponent<OdsLocationMap> RenderWithMarkers(IReadOnlyList<OdsMapMarker> markers) =>
+        ctx.Render<OdsLocationMap>(p => p
+            .Add(c => c.Latitude, 61.52914m)
+            .Add(c => c.Longitude, 10.13802m)
+            .Add(c => c.Name, "Cabin")
+            .Add(c => c.Markers, markers)
+            .Add(c => c.MarkerNoun, Stations)
+            .Add(c => c.OnStatus, (string s) => announced.Add(s)));
+
+    [Fact]
+    public void The_create_call_carries_the_markers_and_the_recentre_label()
+    {
+        cache.Next = Styles;
+        SetupCreate();
+
+        var cut = RenderWithMarkers([Marker("SN1"), Marker("SN2", 61.4m, 10.0m)]);
+        cut.WaitForAssertion(() => Assert.Single(module.Invocations["create"]));
+
+        var options = module.Invocations["create"][0].Arguments[1]!;
+        Assert.Equal("Re-centre on point and stations", Read<string>(options, "recentreLabel"));
+        var markers = (Array)Read<object>(options, "markers");
+        Assert.Equal(2, markers.Length);
+        var first = markers.GetValue(0)!;
+        Assert.Equal("SN1", Read<string>(first, "id"));
+        Assert.Equal(61.6, Read<double>(first, "lat"));
+        Assert.Equal("SN1 station pin, measures temperature", Read<string>(first, "pinName"));
+        Assert.Equal(["Measures temperature", "MET Norway station SN1"], Read<IReadOnlyList<string>>(first, "lines"));
+    }
+
+    [Fact]
+    public void Without_markers_the_label_stays_the_pin_label()
+    {
+        cache.Next = Styles;
+        SetupCreate();
+
+        var cut = Render();
+        cut.WaitForAssertion(() => Assert.Single(module.Invocations["create"]));
+
+        var options = module.Invocations["create"][0].Arguments[1]!;
+        Assert.Equal("Re-centre on pin", Read<string>(options, "recentreLabel"));
+        Assert.Empty((Array)Read<object>(options, "markers"));
+    }
+
+    [Fact]
+    public async Task An_equal_rerender_sends_nothing_and_a_change_is_sent_and_announced_once()
+    {
+        cache.Next = Styles;
+        SetupCreate();
+        module.SetupVoid("setMarkers", _ => true).SetVoidResult();
+        var cut = RenderWithMarkers([Marker("SN1")]);
+        cut.WaitForAssertion(() => Assert.Single(module.Invocations["create"]));
+        await cut.InvokeAsync(() => cut.Instance.OnReady(cut.Instance.Generation));
+        announced.Clear();
+
+        // A fresh list with the same values is no change: the record compares the lines by value.
+        cut.Render(p => p.Add(c => c.Markers, [Marker("SN1")]));
+        Assert.Empty(module.Invocations["setMarkers"]);
+        Assert.Empty(announced);
+
+        cut.Render(p => p.Add(c => c.Markers, [Marker("SN1"), Marker("SN2")]));
+        var call = Assert.Single(module.Invocations["setMarkers"]);
+        Assert.Equal(2, ((Array)call.Arguments[1]!).Length);
+        Assert.Equal(false, call.Arguments[2]);
+        Assert.Equal("Re-centre on point and stations", call.Arguments[3]);
+        Assert.Equal(["Stations on the map of Cabin changed: 2 stations shown."], announced);
+
+        cut.Render(p => p.Add(c => c.Markers, Array.Empty<OdsMapMarker>()));
+        Assert.Equal(2, module.Invocations["setMarkers"].Count);
+        Assert.Equal("Re-centre on pin", module.Invocations["setMarkers"][1].Arguments[3]);
+        Assert.Equal("Stations on the map of Cabin changed: no stations shown.", announced[^1]);
+    }
+
+    [Fact]
+    public void A_move_and_new_markers_in_one_render_move_the_main_pin_first()
+    {
+        cache.Next = Styles;
+        SetupCreate();
+        module.SetupVoid("setMarkers", _ => true).SetVoidResult();
+        var cut = RenderWithMarkers([Marker("SN1")]);
+        cut.WaitForAssertion(() => Assert.Single(module.Invocations["create"]));
+
+        // The station is within a degree of the new position only: the JS checks it against the centre it holds.
+        cut.Render(p => p
+            .Add(c => c.Latitude, 62.9m)
+            .Add(c => c.Markers, [Marker("SN9", 63.2m, 10.2m)]));
+
+        var order = module.Invocations.Select(i => i.Identifier).Where(i => i is "update" or "setMarkers").ToList();
+        Assert.Equal(["update", "setMarkers"], order);
+    }
+
+    [Fact]
+    public void Markers_arriving_on_an_empty_map_refit_the_view()
+    {
+        cache.Next = Styles;
+        SetupCreate();
+        module.SetupVoid("setMarkers", _ => true).SetVoidResult();
+        var cut = RenderWithMarkers([]);
+        cut.WaitForAssertion(() => Assert.Single(module.Invocations["create"]));
+
+        cut.Render(p => p.Add(c => c.Markers, [Marker("SN1")]));
+
+        Assert.Equal(true, Assert.Single(module.Invocations["setMarkers"]).Arguments[2]);
+    }
+
+    [Fact]
+    public async Task Ready_after_try_again_names_the_count()
+    {
+        cache.Next = Styles;
+        SetupCreate();
+        var cut = RenderWithMarkers([Marker("SN1")]);
+        cut.WaitForAssertion(() => Assert.Single(module.Invocations["create"]));
+        await cut.InvokeAsync(() => cut.Instance.OnFailed(cut.Instance.Generation, "tiles"));
+
+        cut.Find("button").Click();
+        cut.WaitForAssertion(() => Assert.Equal(2, module.Invocations["create"].Count));
+        await cut.InvokeAsync(() => cut.Instance.OnReady(cut.Instance.Generation));
+
+        Assert.Equal("Map of Cabin loaded, with 1 station.", announced[^1]);
+    }
+
+    [Fact]
+    public void Valid_markers_keep_usable_unique_nearby_markers_up_to_three()
+    {
+        const decimal lat = 61.5m;
+        const decimal lng = 10.1m;
+
+        Assert.Empty(OdsLocationMap.ValidMarkers(null, lat, lng));
+        Assert.Empty(OdsLocationMap.ValidMarkers([Marker("A")], 91m, lng));
+
+        var kept = OdsLocationMap.ValidMarkers(
+            [Marker("A"), Marker("A", 61.4m), Marker("B", 95m), Marker("C"), Marker("D"), Marker("E")], lat, lng);
+        Assert.Equal(["A", "C", "D"], kept.Select(m => m.Id));
+        Assert.Equal(61.6m, kept[0].Latitude);
+
+        // One marker beyond a degree of the point drops the set: the data is wrong, not just far.
+        Assert.Empty(OdsLocationMap.ValidMarkers([Marker("A"), Marker("F", 62.6m)], lat, lng));
+        Assert.Empty(OdsLocationMap.ValidMarkers([Marker("A"), Marker("G", 61.5m, 11.2m)], lat, lng));
+        Assert.Single(OdsLocationMap.ValidMarkers([Marker("H", 62.5m, 11.1m)], lat, lng));
+    }
+
     private int FocusCalls() => ctx.JSInterop.Invocations["Blazor._internal.domWrapper.focus"].Count;
 
     private static T Read<T>(object anonymous, string property) =>
