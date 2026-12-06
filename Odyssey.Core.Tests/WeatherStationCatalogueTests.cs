@@ -384,7 +384,90 @@ public sealed class WeatherStationCatalogueTests
             (day.ObservedTemperatureStationId, day.ObservedPrecipitationStationId, day.ObservedWindStationId, day.ObservedCloudStationId));
     }
 
-    /// <summary>The cloud-cover group is credited like the other three: its station rides on the day and is listed.</summary>
+    /// <summary>
+    /// The upgrade path: a point that resolved its three stations before the Cloud group existed looks Cloud up on its
+    /// next history tick, and the station it finds clears the current site's coverage so the history is measured again.
+    /// </summary>
+    [Fact]
+    public async Task A_point_resolved_before_cloud_cover_existed_looks_it_up_and_measures_its_history_again()
+    {
+        using var h = new WeatherTestHarness(Start);
+        h.Secrets.Frost = SecretResult.Found("client-id");
+        var point = await h.EnableAsync();
+        h.Observations.Daily = (_, _) => new ObservationFetchResult(true,
+            [new ObservationDayData(new DateOnly(2026, 12, 4), 1m, -2m, 3m, 2m, 8m, 0.4m)]);
+        for (var i = 0; i <= WeatherStationGroups.All.Count; i++)
+        {
+            await h.Fetch(h.NewContext()).FetchObservationsAsync(point.Id, CancellationToken.None);
+        }
+
+        // Rewind to the pre-upgrade shape: three resolved groups, no Cloud row, history checked and covered.
+        await using (var seed = h.NewContext())
+        {
+            seed.WeatherStations.Remove(await seed.WeatherStations.SingleAsync(st => st.Group == WeatherMeasureGroup.Cloud));
+            await seed.SaveChangesAsync();
+        }
+
+        await using (var before = h.NewContext())
+        {
+            Assert.NotNull((await before.WeatherPointSchedules.SingleAsync()).ObservationsCheckedThroughDate);
+            Assert.NotEmpty(await before.WeatherObservationCoverages.Where(c => c.WeatherPointId == point.Id).ToListAsync());
+        }
+
+        h.Observations.Stations[WeatherMeasureGroup.Cloud] = "SN-C";
+        h.Time.Advance(TimeSpan.FromHours(25));
+        await h.Fetch(h.NewContext()).FetchObservationsAsync(point.Id, CancellationToken.None);
+
+        Assert.Equal(WeatherMeasureGroup.Cloud, h.Observations.LookedUp[^1]);
+        await using var check = h.NewContext();
+        Assert.Equal("SN-C", (await check.WeatherStations.SingleAsync(st => st.Group == WeatherMeasureGroup.Cloud)).StationId);
+        Assert.Null((await check.WeatherPointSchedules.SingleAsync()).ObservationsCheckedThroughDate);
+        Assert.Empty(await check.WeatherObservationCoverages.Where(c => c.WeatherPointId == point.Id).ToListAsync());
+    }
+
+    /// <summary>A changed cloud-cover value is a new observation and reaches the day; the same value again is not.</summary>
+    [Fact]
+    public async Task A_changed_cloud_cover_is_stored_again_and_an_unchanged_one_is_not()
+    {
+        using var h = new WeatherTestHarness(Start);
+        h.Secrets.Frost = SecretResult.Found("client-id");
+        var point = await h.EnableAsync();
+        var date = new DateOnly(2026, 12, 4);
+        var cloud = 50m;
+        h.Observations.Daily = (_, _) => new ObservationFetchResult(true,
+            [new ObservationDayData(date, 1m, -2m, 3m, 2m, 8m, 0.4m, cloud)]);
+        for (var i = 0; i <= WeatherStationGroups.All.Count; i++)
+        {
+            await h.Fetch(h.NewContext()).FetchObservationsAsync(point.Id, CancellationToken.None);
+        }
+
+        Assert.Equal(1, await h.NewContext().WeatherObservations.CountAsync());
+
+        async Task RefetchAsync()
+        {
+            await using (var reset = h.NewContext())
+            {
+                reset.WeatherObservationCoverages.RemoveRange(await reset.WeatherObservationCoverages.ToListAsync());
+                var schedule = await reset.WeatherPointSchedules.SingleAsync();
+                schedule.ObservationsCheckedThroughDate = null;
+                schedule.NextObservationFetchAfterUtc = null;
+                await reset.SaveChangesAsync();
+            }
+
+            h.Time.Advance(TimeSpan.FromMinutes(5));
+            await h.Fetch(h.NewContext()).FetchObservationsAsync(point.Id, CancellationToken.None);
+        }
+
+        cloud = 87.5m;
+        await RefetchAsync();
+        Assert.Equal(2, await h.NewContext().WeatherObservations.CountAsync());
+        Assert.Equal(87.5m, (await h.NewContext().WeatherDays.SingleAsync(d => d.LocalDate == date)).ObservedMeanCloudCoverPct);
+
+        await RefetchAsync();
+        Assert.Equal(2, await h.NewContext().WeatherObservations.CountAsync());
+    }
+
+    /// <summary>The cloud-cover group is credited like the other three, and its value reaches the daily read.</summary>
     [Fact]
     public async Task A_days_cloud_station_is_named_with_the_others()
     {
@@ -395,6 +478,7 @@ public sealed class WeatherStationCatalogueTests
         {
             var row = Measured(point.Id, day, 1, "SN1", "SN1", null);
             row.ObservedCloudStationId = "SN4";
+            row.ObservedMeanCloudCoverPct = 62.5m;
             seed.WeatherDays.Add(row);
             await seed.SaveChangesAsync();
         }
@@ -403,6 +487,8 @@ public sealed class WeatherStationCatalogueTests
             new WeatherDailyQuery { WeatherPointId = point.Id, From = day, To = day }, "u1", CancellationToken.None);
 
         Assert.Equal("SN4", Assert.Single(daily.ObservedDayStations).CloudStationId);
+        // The measured cloud cover reaches the read; without it a dry day would read as "Dry".
+        Assert.Equal(62.5m, Assert.Single(daily.Days).Observed!.MeanCloudCoverPct);
         Assert.Equal(["SN1", "SN4"], daily.ObservationStations.Select(s => s.StationId));
     }
 

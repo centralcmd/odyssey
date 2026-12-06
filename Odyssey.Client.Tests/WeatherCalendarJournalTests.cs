@@ -88,7 +88,7 @@ public class WeatherCalendarJournalTests : IDisposable
         var button = cut.Find(".jec-leaf .wx-jl-btn");
         Assert.Equal(figure, VisibleName(button));
         Assert.Equal(expected, button.GetAttribute("aria-label"));
-        Assert.Contains(figure, expected, StringComparison.Ordinal);
+        Assert.Contains(VisibleName(button), button.GetAttribute("aria-label")!, StringComparison.Ordinal);
         Assert.Equal("dialog", button.GetAttribute("aria-haspopup"));
         Assert.Equal("false", button.GetAttribute("aria-expanded"));
         Assert.Equal("water_drop", cut.Find(".wx-jl-ic .material-icons").TextContent.Trim());
@@ -116,6 +116,29 @@ public class WeatherCalendarJournalTests : IDisposable
         Assert.NotNull(provider.Find(".wx-jpop-x[aria-label='Close weather']"));
         // The measured half names the conditions it derived.
         Assert.Equal("Rain (from measurements)", Normalize(provider.FindAll(".wx-jpop .wx-glyph-label")[^1].TextContent));
+        // No cloud cover was measured, so there is no row for it.
+        Assert.DoesNotContain(provider.FindAll(".wx-jpop dt"), dt => dt.TextContent.Trim() == "Cloud cover");
+
+        // The close button closes the dialog.
+        await provider.Find(".wx-jpop-x").ClickAsync(new());
+        cut.WaitForAssertion(() => Assert.Equal("false", cut.Find(".wx-jl-btn").GetAttribute("aria-expanded")));
+    }
+
+    [Fact]
+    public async Task The_measured_half_shows_the_cloud_cover_when_it_was_measured()
+    {
+        await using var ctx = Context();
+        var provider = ctx.Render<MudPopoverProvider>();
+        var item = JournalItem(Guid.NewGuid());
+        item = item with { Day = item.Day! with { Observed = item.Day.Observed! with { PrecipitationMm = 0, MeanCloudCoverPct = 62.5m } } };
+        var cut = ctx.Render<JournalEntryCard>(p => p.Add(c => c.Entry, Entry()).Add(c => c.Weather, item));
+
+        await cut.Find(".wx-jl-btn").ClickAsync(new());
+
+        provider.WaitForAssertion(() => Assert.NotNull(provider.Find(".wx-jpop[role=dialog]")));
+        var cloudRow = provider.FindAll(".wx-jpop dt").Single(dt => dt.TextContent.Trim() == "Cloud cover");
+        Assert.Equal("63 %", Normalize(cloudRow.NextElementSibling!.TextContent));
+        Assert.Equal("Partly cloudy (from measurements)", Normalize(provider.FindAll(".wx-jpop .wx-glyph-label")[^1].TextContent));
     }
 
     [Fact]
@@ -192,12 +215,31 @@ public class WeatherCalendarJournalTests : IDisposable
     [InlineData(0.0, 8.4, 87.5, "Cloudy")]
     [InlineData(0.0, 8.4, null, "Dry")]
     [InlineData(null, 8.4, null, null)]
-    public void A_measured_day_derives_its_conditions(double? mm, double high, double? cloud, string? expected)
+    // The boundaries: 0.5 mm is wet, 2 mm is no longer light, 10 mm is heavy; a high of exactly 0° snows and 2° sleets;
+    // 12.5 % is still clear and 75 % still partly cloudy.
+    [InlineData(0.49, 8.4, null, "Dry")]
+    [InlineData(0.5, 8.4, null, "Light rain")]
+    [InlineData(1.99, 8.4, null, "Light rain")]
+    [InlineData(2.0, 8.4, null, "Rain")]
+    [InlineData(9.99, 8.4, null, "Rain")]
+    [InlineData(10.0, 8.4, null, "Heavy rain")]
+    [InlineData(4.0, 0.0, null, "Snow")]
+    [InlineData(4.0, 0.1, null, "Sleet")]
+    [InlineData(4.0, 2.0, null, "Sleet")]
+    [InlineData(4.0, 2.1, null, "Rain")]
+    [InlineData(4.0, null, null, "Rain")]
+    [InlineData(0.0, 8.4, 12.5, "Clear sky")]
+    [InlineData(0.0, 8.4, 12.6, "Fair")]
+    [InlineData(0.0, 8.4, 75.0, "Partly cloudy")]
+    [InlineData(0.0, 8.4, 75.1, "Cloudy")]
+    // Cloud cover alone, with no precipitation value, still names the sky.
+    [InlineData(null, 8.4, 50.0, "Partly cloudy")]
+    public void A_measured_day_derives_its_conditions(double? mm, double? high, double? cloud, string? expected)
     {
         var observed = new WeatherDayObserved
         {
             PrecipitationMm = (decimal?)mm,
-            MaxTempC = (decimal)high,
+            MaxTempC = (decimal?)high,
             MeanCloudCoverPct = (decimal?)cloud,
         };
 
@@ -213,6 +255,10 @@ public class WeatherCalendarJournalTests : IDisposable
         var measuredOnly = DayWith(true) with { Forecast = null };
         Assert.Equal("Rain", WeatherVisuals.DayConditions(measuredOnly)!.Label);
         Assert.Equal("Weather: Rain, high 8°C, measured", WeatherEventText.JournalLeafName(measuredOnly));
+
+        // A forecast symbol the client does not know gives way to the measured conditions.
+        var unknownForecast = DayWith(true, "not_a_met_symbol") with { Observed = DayWith(true).Observed! with { PrecipitationMm = 0, MeanCloudCoverPct = 5 } };
+        Assert.Equal("Clear sky", WeatherVisuals.DayConditions(unknownForecast)!.Label);
     }
 
     [Fact]

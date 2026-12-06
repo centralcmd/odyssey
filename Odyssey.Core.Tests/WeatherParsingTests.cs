@@ -299,6 +299,21 @@ public class WeatherParsingTests
     }
 
     [Fact]
+    public void A_frost_day_with_only_cloud_cover_is_kept()
+    {
+        using var json = JsonDocument.Parse("""
+            { "data": [
+              { "sourceId": "SN4:0", "referenceTime": "2026-10-21T00:00:00.000Z", "observations": [
+                { "elementId": "mean(cloud_area_fraction P1D)", "value": 2, "timeOffset": "PT0H" } ] } ] }
+            """);
+
+        var day = Assert.Single(FrostObservationSource.Parse(json.RootElement));
+
+        Assert.Equal((new DateOnly(2026, 10, 21), "SN4", 25m), (day.Date, day.StationId, day.MeanCloudCoverPct));
+        Assert.Null(day.MaxTempC);
+    }
+
+    [Fact]
     public void Compose_takes_cloud_cover_only_from_the_cloud_station()
     {
         ObservationDayData[] days =

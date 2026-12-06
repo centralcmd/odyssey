@@ -159,6 +159,26 @@ public class WeatherStationCatalogueRelationalTests(MariaDbFixture fixture)
         await ExecuteAsync(context, "INSERT INTO `WeatherObservationStations` (`StationId`, `Latitude`, `Longitude`, `FetchedAtUtc`) VALUES ('SN1', 59.9, 10.7, '2026-12-05')");
     }
 
+    /// <summary>The group CHECK admits the Cloud group (3) the cloud-cover migration added, and still refuses a fifth.</summary>
+    [SkippableFact]
+    public async Task The_group_check_admits_cloud_cover_and_refuses_an_unknown_group()
+    {
+        Skip.IfNot(fixture.Available, fixture.SkipReason);
+        await MigratedAsync();
+        var pointId = await PointAsync();
+
+        await using (var accepted = NewContext())
+        {
+            accepted.WeatherStations.Add(Station(pointId, WeatherMeasureGroup.Cloud, "SN4"));
+            await accepted.SaveChangesAsync();
+        }
+
+        await using var refused = NewContext();
+        refused.WeatherStations.Add(Station(pointId, (WeatherMeasureGroup)4, "SN5"));
+        var error = await Assert.ThrowsAsync<DbUpdateException>(() => refused.SaveChangesAsync());
+        Assert.Contains("CK_WeatherStations_GroupKnown", error.InnerException?.Message, StringComparison.Ordinal);
+    }
+
     /// <summary>AC 15, 16: the batched purge clears every measured column of a kept day; a full purge leaves the catalogue.</summary>
     [SkippableFact]
     public async Task The_relational_purge_clears_every_observed_column_and_keeps_the_catalogue()

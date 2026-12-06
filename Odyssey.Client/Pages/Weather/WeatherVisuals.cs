@@ -134,7 +134,8 @@ public static class WeatherVisuals
     /// <summary>
     /// The conditions of a measured day, derived from what Frost measured, since measured days carry no MET symbol
     /// (design system · WeatherCalendarJournal.jsx, <c>wxMeasuredConditions</c>). Wet (at least 0.5 mm): snow when the
-    /// high is at most 0°, sleet when it is at most 2°, else rain — light under 2 mm, heavy from 10 mm. Dry: the
+    /// high is at most 0°, sleet when it is at most 2°, else rain (also when the high is unknown) — light under 2 mm,
+    /// heavy from 10 mm. Dry: the
     /// day's mean cloud cover picks clear sky (≤ 12.5 %), fair (≤ 37.5 %), partly cloudy (≤ 75 %) or cloudy; dry
     /// with no cloud measurement is <i>Dry</i>. Null when there is nothing to go on.
     /// </summary>
