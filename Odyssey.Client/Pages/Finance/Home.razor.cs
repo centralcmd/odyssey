@@ -47,6 +47,10 @@ public partial class Home
     private bool _canReadInstrumentPrices;
     private bool _canReadExchangeRates;
 
+    // The currencies the reader's live accounts hold — the exchange-rate chart offers them first. A new list only
+    // when the accounts load, so the card reorders once rather than on every render.
+    private IReadOnlyCollection<string> _heldCurrencyCodes = [];
+
     // The display currency, once resolved (issue #452 §3.5): null until then, so the Watchlist card makes no
     // request with a currency the reader has not got.
     private string? _resolvedMainCurrency;
@@ -289,10 +293,6 @@ public partial class Home
     // The account list still drives the count and the chart's span; the FIGURE comes from
     // the server, which is the only place the exchange rates and the estimate replace
     // policy live.
-    // The currencies the reader's live accounts hold — the exchange-rate chart offers them first. A new list only
-    // when the accounts load, so the card reorders once rather than on every render.
-    private IReadOnlyCollection<string> _heldCurrencyCodes = [];
-
     private List<ExistingAccount> ActiveAccounts => _accounts.Where(a => a.Archived is null).ToList();
     private decimal? NetWorth => _totals?.NetWorth;
 

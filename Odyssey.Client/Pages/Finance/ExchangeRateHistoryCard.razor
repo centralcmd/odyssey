@@ -17,28 +17,33 @@
     the sampling from the window, and the foot names it with the unit and the attribution.
 *@
 
+@* One live region for the card's whole life, so a change of its text is announced: loading, and a redraw
+   after a pick or a new period. A region inserted already holding its text is often not read. *@
+<span class="odc-sr-only" role="status">@_status</span>
+
 @if (_state == ExchangeRateHistoryState.Loading)
 {
     <OdsCard Class="ods-outline" Style="padding:var(--space-5);">
-        <span class="odc-sr-only" role="status">Loading exchange rates</span>
         <OdsSkeleton Variant="OdsSkeletonVariant.Block" Height="300px" />
     </OdsCard>
 }
 else if (_state == ExchangeRateHistoryState.Error)
 {
+    @* Retry keeps this card mounted (busy) until the answer is in, so the focused button never vanishes
+       under the reader; on success focus moves to the chart. *@
     <OdsCard Class="ods-outline">
         <OdsCardHeader Title="Exchange rates" />
         <OdsCardBody>
-            <div class="fxh-msg" role="alert">
+            <div class="fxh-msg" role="alert" aria-busy="@(_busy ? "true" : null)">
                 <span>Couldn’t load the exchange-rate history.</span>
-                <OdsButton Variant="OdsButtonVariant.Text" Size="OdsButtonSize.Sm" Icon="refresh" OnClick="LoadAsync">Retry</OdsButton>
+                <OdsButton Variant="OdsButtonVariant.Text" Size="OdsButtonSize.Sm" Icon="refresh" OnClick="RetryAsync">Retry</OdsButton>
             </div>
         </OdsCardBody>
     </OdsCard>
 }
 else
 {
-    <div class="fxh">
+    <div class="fxh" tabindex="-1" aria-label="Exchange rates" role="region" @ref="_chartRef">
         <OdsTermHistoryChart Series="_series"
                              PickerLabel="Currencies"
                              Glyph="¤"
@@ -49,10 +54,18 @@ else
                              DefaultSelected="_selection"
                              SelectedChanged="OnSelectedChanged">
             <Actions>
-                <OdsIconButton Icon="@Icons.Material.Filled.Settings" Size="OdsSize.Sm" AriaLabel="Chart settings"
+                <OdsIconButton Icon="@Icons.Material.Filled.Settings" Size="OdsSize.Sm" AriaLabel="Exchange rates chart settings"
                                OnClick="@(() => _rangeDialogOpen = true)" />
             </Actions>
         </OdsTermHistoryChart>
+        @* A failed redraw keeps the chart and the picker the reader was using, and says so here. *@
+        @if (_refetchFailed)
+        {
+            <div class="fxh-msg fxh-refetch" role="alert" aria-busy="@(_busy ? "true" : null)">
+                <span>Couldn’t update the chart.</span>
+                <OdsButton Variant="OdsButtonVariant.Text" Size="OdsButtonSize.Sm" Icon="refresh" OnClick="RetryAsync">Retry</OdsButton>
+            </div>
+        }
         <div class="fxh-foot">
             <span>@FootText</span>
             @if (!string.IsNullOrEmpty(_history?.Attribution))

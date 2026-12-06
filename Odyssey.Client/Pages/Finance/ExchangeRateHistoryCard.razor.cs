@@ -47,6 +47,11 @@ public partial class ExchangeRateHistoryCard
     private string? _requested;
     private int _request;
     private IReadOnlyCollection<string> _orderedBy = [];
+    private string _status = string.Empty;
+    private bool _busy;
+    private bool _refetchFailed;
+    private bool _focusChart;
+    private ElementReference _chartRef;
 
     private DateOnly Today => DateOnly.FromDateTime(Time.GetUtcNow().UtcDateTime);
 
@@ -93,7 +98,43 @@ public partial class ExchangeRateHistoryCard
 
         _requested = MainCurrencyCode;
         _state = ExchangeRateHistoryState.Loading;
+        _history = null;
+        _status = "Loading exchange rates";
         await FetchAsync();
+    }
+
+    /// <summary>Asks again after a failure. The failed card stays up, busy, until the answer is in.</summary>
+    private async Task RetryAsync()
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        _status = "Loading exchange rates";
+        await FetchAsync();
+        _busy = false;
+        if (_state == ExchangeRateHistoryState.Ready && !_refetchFailed)
+        {
+            _focusChart = true;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusChart)
+        {
+            _focusChart = false;
+            try
+            {
+                await _chartRef.FocusAsync();
+            }
+            catch (InvalidOperationException)
+            {
+                // Not rendered after all (a newer request won); nothing to move focus to.
+            }
+        }
     }
 
     /// <summary>
@@ -111,15 +152,25 @@ public partial class ExchangeRateHistoryCard
             return;
         }
 
+        var redraw = _history is not null;
         if (result is { IsSuccess: true, Value: { } history })
         {
             _history = history;
             BuildSeries();
             _state = ExchangeRateHistoryState.Ready;
+            _refetchFailed = false;
+            _status = redraw ? "Exchange-rate chart updated" : string.Empty;
+        }
+        else if (redraw)
+        {
+            // Keep what is on screen; the inline alert says the redraw failed.
+            _refetchFailed = true;
+            _status = string.Empty;
         }
         else
         {
             _state = ExchangeRateHistoryState.Error;
+            _status = string.Empty;
         }
 
         StateHasChanged();
@@ -211,6 +262,7 @@ public partial class ExchangeRateHistoryCard
 
     private async Task OnSelectedChanged(IReadOnlyList<string> keys)
     {
+        _status = "Loading exchange rates";
         _selection = [.. keys];
         PageState.QueueSave(PageStateKey, new ExchangeRateHistoryPageState { Codes = _selection, Range = _range });
         await FetchAsync();
@@ -218,6 +270,7 @@ public partial class ExchangeRateHistoryCard
 
     private async Task ApplyRangeAsync(NetWorthRange range)
     {
+        _status = "Loading exchange rates";
         _range = range;
         PageState.QueueSave(PageStateKey, new ExchangeRateHistoryPageState { Codes = _selection, Range = _range });
         await FetchAsync();

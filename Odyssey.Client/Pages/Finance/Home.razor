@@ -126,8 +126,8 @@
             </OdsLineChart>
 
             <ChartRangeDialog Title="Net worth chart" @bind-Open="_rangeDialogOpen" Value="_range" OnApply="ApplyRangeAsync"
-                                 MinDate="@(EarliestOpened?.ToDateTime(TimeOnly.MinValue))"
-                                 MaxDate="@TodayUtc.ToDateTime(TimeOnly.MinValue)" />
+                              MinDate="@(EarliestOpened?.ToDateTime(TimeOnly.MinValue))"
+                              MaxDate="@TodayUtc.ToDateTime(TimeOnly.MinValue)" />
         }
 
         @* 2b · Asset / liability allocation — accounts plus, when the figure includes it, owned

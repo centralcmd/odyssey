@@ -79,7 +79,7 @@ public class ExchangeRateHistoryCardTests
         await using var _ = h.Ctx;
 
         var cut = Render(h.Ctx, main: null);
-        Assert.Contains("Loading exchange rates", cut.Markup);
+        Assert.NotEmpty(cut.FindAll(".odc-skeleton"));
         h.Api.Verify(a => a.GetHistoryAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(),
             It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()), Times.Never);
 
@@ -181,6 +181,64 @@ public class ExchangeRateHistoryCardTests
             .ReturnsAsync(Ok(History(("USD", 10m))));
         cut.Find("[role=alert] button").Click();
         cut.WaitForAssertion(() => Assert.Contains("Choose one or more currencies", cut.Markup));
+    }
+
+    [Fact]
+    public async Task A_kept_selection_past_the_cap_requests_only_the_first_four_and_a_gone_code_is_not_plotted()
+    {
+        var h = NewContext(Ok(History(("USD", 10m), ("EUR", 11.5m))), new ExchangeRateHistoryPageState
+        {
+            Codes = ["GONE", "USD", "EUR", "SEK", "GBP"],
+        });
+        await using var _ = h.Ctx;
+
+        var cut = Render(h.Ctx);
+
+        cut.WaitForAssertion(() => Assert.Contains("USD", cut.Find(".odc-sc-legend").TextContent));
+        h.Api.Verify(a => a.GetHistoryAsync("NOK",
+            It.Is<IReadOnlyCollection<string>>(c => c.Count == ExchangeRateHistoryQuery.MaxCurrencies && c.SequenceEqual(new[] { "GONE", "USD", "EUR", "SEK" })),
+            It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()), Times.Once);
+        // USD and EUR are still offered and plotted; GONE is no longer offered, so it is dropped from the plot.
+        Assert.DoesNotContain("GONE", cut.Markup);
+    }
+
+    [Fact]
+    public async Task A_failed_redraw_keeps_the_chart_and_says_so_inline()
+    {
+        var h = NewContext(Ok(History(("USD", 10m))));
+        await using var _ = h.Ctx;
+        var card = h.Ctx.Render<PopoverHost>();
+        card.WaitForAssertion(() => card.Find(".odc-ms-trigger"));
+        h.Api.Setup(a => a.GetHistoryAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(),
+                It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResult<ExchangeRateHistory>.Failure(new HttpRequestException("down")));
+
+        card.Find(".odc-ms-trigger").Click();
+        card.Find(".odc-ms-opt input").Change(true);
+
+        card.WaitForAssertion(() => Assert.Contains("Couldn’t update the chart.", card.Find(".fxh-refetch[role=alert]").TextContent));
+        Assert.NotEmpty(card.FindAll(".odc-ms-trigger"));
+        Assert.Empty(card.FindAll(".odc-skeleton"));
+    }
+
+    [Fact]
+    public async Task The_live_region_stays_and_announces_loading_then_the_redraw()
+    {
+        var h = NewContext(Ok(History(("USD", 10m))));
+        await using var _ = h.Ctx;
+        var slow = new TaskCompletionSource<ApiResult<ExchangeRateHistory>>();
+        h.Api.Setup(a => a.GetHistoryAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(),
+                It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()))
+            .Returns(slow.Task);
+
+        var cut = Render(h.Ctx, main: null);
+        var region = cut.Find("[role=status]");
+        Assert.Equal("", region.TextContent);
+
+        cut.Render(p => p.Add(c => c.MainCurrencyCode, "NOK"));
+        cut.WaitForAssertion(() => Assert.Equal("Loading exchange rates", cut.Find("[role=status]").TextContent));
+        slow.SetResult(Ok(History(("USD", 10m))));
+        cut.WaitForAssertion(() => Assert.Equal("", cut.Find("[role=status]").TextContent));
     }
 
     [Fact]

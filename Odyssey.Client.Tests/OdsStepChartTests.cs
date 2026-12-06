@@ -356,9 +356,29 @@ public class OdsStepChartTests
         Assert.Equal(["parking"], reported);
     }
 
+    [Fact]
+    public async Task Emptying_the_plot_survives_a_rerender_with_the_old_seed()
+    {
+        await using var ctx = NewContext();
+        IReadOnlyList<string>? reported = null;
+        var cut = ctx.Render<AllowEmptyHost>(p => p
+            .Add(h => h.Seed, ["rent"])
+            .Add(h => h.OnChange, keys => reported = keys));
+        Assert.Single(cut.FindAll(".odc-sc-leg"));
+
+        cut.Find(".odc-ms-trigger").Click();
+        cut.FindAll(".odc-ms-opt input")[0].Change(false);
+        cut.Render(p => p.Add(h => h.Seed, ["rent"]));
+
+        Assert.Empty(reported!);
+        Assert.Empty(cut.FindAll(".odc-sc-leg"));
+    }
+
     private sealed class AllowEmptyHost : Microsoft.AspNetCore.Components.ComponentBase
     {
         [Microsoft.AspNetCore.Components.Parameter] public Action<IReadOnlyList<string>>? OnChange { get; set; }
+
+        [Microsoft.AspNetCore.Components.Parameter] public IReadOnlyList<string>? Seed { get; set; }
 
         protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder builder)
         {
@@ -371,6 +391,7 @@ public class OdsStepChartTests
             builder.AddComponentParameter(4, nameof(OdsTermHistoryChart.SelectedChanged),
                 Microsoft.AspNetCore.Components.EventCallback.Factory.Create<IReadOnlyList<string>>(this, keys => OnChange?.Invoke(keys)));
             builder.AddComponentParameter(5, nameof(OdsTermHistoryChart.Now), (DateTime?)Now);
+            builder.AddComponentParameter(6, nameof(OdsTermHistoryChart.DefaultSelected), Seed);
             builder.CloseComponent();
         }
     }
