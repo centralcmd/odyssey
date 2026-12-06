@@ -18,9 +18,6 @@ public sealed class WeatherConflictException : DomainException
     public const string PurgeInProgress = "purge-in-progress";
     public const string HouseholdDefault = "household-default";
 
-    /// <summary>A purge or delete was asked for while a half it would delete is still on.</summary>
-    public const string StillEnabled = "still-enabled";
-
     /// <summary>Another point has this name (keyed <c>name</c>).</summary>
     public const string DuplicateName = "duplicate-name";
 

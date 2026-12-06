@@ -393,9 +393,9 @@ public partial class WeatherPointsPage
 
     /// <summary>
     /// The row menu, by claim (issue #388 §3; design system · wxPointMenuItems): Weather settings… · Refresh forecast
-    /// (forecast on) · divider · Delete weather history… (history off) · Delete weather point… (both off, not the
-    /// household default). An interrupted purge offers only Continue deleting…. Absent, never dimmed; every item names
-    /// the point.
+    /// (forecast on) · divider · Delete weather history… · Delete weather point… (not the household default). Each delete
+    /// turns off what it removes itself, so neither waits for a half to be switched off. An interrupted purge offers only
+    /// Continue deleting…. Absent, never dimmed; every item names the point.
     /// </summary>
     internal static IReadOnlyList<OdsMenuItem> BuildRowActions(
         ExistingWeatherPoint p, bool canUpdate, bool canDelete,
@@ -421,20 +421,15 @@ public partial class WeatherPointsPage
             }
         }
 
-        var canDeletePoint = !p.ForecastEnabled && !p.HistoryEnabled && !p.IsHouseholdDefault;
-        if (canDelete && (!p.HistoryEnabled || canDeletePoint))
+        if (canDelete)
         {
             if (items.Count > 0)
             {
                 items.Add(new OdsMenuItem { Divider = true });
             }
 
-            if (!p.HistoryEnabled)
-            {
-                items.Add(new OdsMenuItem { Icon = "delete_sweep", Label = "Delete weather history…", AriaLabel = $"Delete weather history of {p.Name}", Danger = true, OnClick = purgeHistory });
-            }
-
-            if (canDeletePoint)
+            items.Add(new OdsMenuItem { Icon = "delete_sweep", Label = "Delete weather history…", AriaLabel = $"Delete weather history of {p.Name}", Danger = true, OnClick = purgeHistory });
+            if (!p.IsHouseholdDefault)
             {
                 items.Add(new OdsMenuItem { Icon = "delete_forever", Label = "Delete weather point…", AriaLabel = $"Delete weather point {p.Name}", Danger = true, OnClick = delete });
             }

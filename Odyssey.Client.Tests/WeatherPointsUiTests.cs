@@ -658,6 +658,43 @@ public partial class WeatherPointsUiTests
         cut.WaitForAssertion(() => Assert.True(done));
     }
 
+    [Theory]
+    [InlineData(true, true, "its forecast and historical data stop being fetched;")]
+    [InlineData(true, false, "its forecast stops being fetched;")]
+    [InlineData(false, true, "its historical data stops being fetched;")]
+    [InlineData(false, false, null)]
+    public async Task Deleting_a_point_with_weather_still_on_says_it_stops_in_the_same_step(bool forecast, bool history, string? expected)
+    {
+        var point = Point("Oslo", OsloId) with { ForecastEnabled = forecast, HistoryEnabled = history };
+        await using var ctx = PageContext(Weather(point), AdminClaims);
+        var cut = ctx.Render<ProvidersHost>(p => p.AddChildContent<WeatherPointPurgeDialog>(d => d
+            .Add(x => x.Open, true).Add(x => x.Point, point).Add(x => x.Mode, WeatherPurgeMode.Full)));
+
+        var effects = cut.Find("ul.wx-effects").TextContent;
+        if (expected is null)
+        {
+            Assert.DoesNotContain("being fetched", effects, StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.Contains(expected, effects, StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Deleting_history_while_it_is_on_says_it_stops_in_the_same_step(bool history)
+    {
+        var point = Point("Oslo", OsloId) with { HistoryEnabled = history };
+        await using var ctx = PageContext(Weather(point), AdminClaims);
+        var cut = ctx.Render<ProvidersHost>(p => p.AddChildContent<WeatherPointPurgeDialog>(d => d
+            .Add(x => x.Open, true).Add(x => x.Point, point).Add(x => x.Mode, WeatherPurgeMode.HistoryOnly)));
+
+        var effects = cut.Find("ul.wx-effects").TextContent;
+        Assert.Equal(history, effects.Contains("historical data stops being fetched", StringComparison.Ordinal));
+    }
+
     // A user presses the <button>, not the wrapper span: MudButton stops click propagation unless told
     // otherwise, so a click on the button must still reach the dialog's handler.
     [Theory]
