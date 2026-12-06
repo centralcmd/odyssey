@@ -39,7 +39,7 @@ public class WeatherHistoryWindowServiceTests
     {
         await using var context = h.NewContext();
         (await context.WeatherPoints.SingleAsync(p => p.WeatherPointId == pointId)).StationResolvedAtUtc = h.Time.GetUtcNow().UtcDateTime;
-        foreach (var group in new[] { WeatherMeasureGroup.Temperature, WeatherMeasureGroup.Precipitation, WeatherMeasureGroup.Wind })
+        foreach (var group in WeatherStationGroups.All)
         {
             context.WeatherStations.Add(new WeatherStation
             {
@@ -304,6 +304,7 @@ public class WeatherHistoryWindowServiceTests
             context.WeatherStations.Add(new WeatherStation { WeatherPointId = id, Group = WeatherMeasureGroup.Precipitation, StationId = "SN18700", ResolvedAtUtc = old });
             // Wind found nothing two days ago, so it is due for another lookup — which now finds a station.
             context.WeatherStations.Add(new WeatherStation { WeatherPointId = id, Group = WeatherMeasureGroup.Wind, StationId = null, ResolvedAtUtc = old });
+            context.WeatherStations.Add(new WeatherStation { WeatherPointId = id, Group = WeatherMeasureGroup.Cloud, StationId = "SN18700", ResolvedAtUtc = old });
             // Part of the trip is still unchecked, so the run has work and looks the due group up first.
             context.WeatherObservationCoverages.Add(new WeatherObservationCoverage
             {

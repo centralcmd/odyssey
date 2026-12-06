@@ -6,9 +6,12 @@ namespace Odyssey.Core.Weather;
 /// <summary>The measure groups a place looks a station up for, and which of them is due a lookup.</summary>
 public static class WeatherStationGroups
 {
-    /// <summary>In lookup order: temperature first, since it is what the section opens on.</summary>
+    /// <summary>
+    /// In lookup order: temperature first, since it is what the section opens on; cloud cover last, since it only
+    /// names a dry measured day's sky.
+    /// </summary>
     public static readonly IReadOnlyList<WeatherMeasureGroup> All =
-        [WeatherMeasureGroup.Temperature, WeatherMeasureGroup.Precipitation, WeatherMeasureGroup.Wind];
+        [WeatherMeasureGroup.Temperature, WeatherMeasureGroup.Precipitation, WeatherMeasureGroup.Wind, WeatherMeasureGroup.Cloud];
 
     /// <summary>A group that found nothing in reach is asked again after this long.</summary>
     public static readonly TimeSpan NoneRetry = TimeSpan.FromHours(24);

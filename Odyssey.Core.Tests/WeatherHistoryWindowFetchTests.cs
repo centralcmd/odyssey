@@ -44,7 +44,7 @@ public class WeatherHistoryWindowFetchTests
     {
         await using var context = h.NewContext();
         (await context.WeatherPoints.SingleAsync(p => p.WeatherPointId == pointId)).StationResolvedAtUtc = h.Time.GetUtcNow().UtcDateTime;
-        foreach (var group in new[] { WeatherMeasureGroup.Temperature, WeatherMeasureGroup.Precipitation, WeatherMeasureGroup.Wind })
+        foreach (var group in WeatherStationGroups.All)
         {
             context.WeatherStations.Add(new WeatherStation
             {
@@ -357,6 +357,7 @@ public class WeatherHistoryWindowFetchTests
             context.WeatherStations.Add(new WeatherStation { WeatherPointId = id, Group = WeatherMeasureGroup.Temperature, StationId = "SN50540", ResolvedAtUtc = old });
             context.WeatherStations.Add(new WeatherStation { WeatherPointId = id, Group = WeatherMeasureGroup.Precipitation, StationId = "SN50540", ResolvedAtUtc = old });
             context.WeatherStations.Add(new WeatherStation { WeatherPointId = id, Group = WeatherMeasureGroup.Wind, StationId = null, ResolvedAtUtc = old });
+            context.WeatherStations.Add(new WeatherStation { WeatherPointId = id, Group = WeatherMeasureGroup.Cloud, StationId = "SN50540", ResolvedAtUtc = old });
             context.WeatherObservationCoverages.Add(new WeatherObservationCoverage
             {
                 WeatherPointId = id,

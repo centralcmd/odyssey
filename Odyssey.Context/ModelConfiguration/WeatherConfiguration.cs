@@ -64,7 +64,7 @@ internal sealed class WeatherStationConfiguration : IEntityTypeConfiguration<Wea
             .OnDelete(DeleteBehavior.Cascade);
 
         entity.Property(station => station.Group).HasConversion<int>();
-        entity.ToTable(tb => tb.HasCheckConstraint("CK_WeatherStations_GroupKnown", "`Group` IN (0, 1, 2)"));
+        entity.ToTable(tb => tb.HasCheckConstraint("CK_WeatherStations_GroupKnown", "`Group` IN (0, 1, 2, 3)"));
     }
 }
 

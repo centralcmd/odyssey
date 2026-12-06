@@ -8277,6 +8277,10 @@ namespace Odyssey.Context.Migrations
                         .HasPrecision(4, 1)
                         .HasColumnType("decimal(4,1)");
 
+                    b.Property<decimal?>("ObservedMeanCloudCoverPct")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("decimal(4,1)");
+
                     b.Property<decimal?>("ObservedMeanTempC")
                         .HasPrecision(4, 1)
                         .HasColumnType("decimal(4,1)");
@@ -8450,6 +8454,10 @@ namespace Odyssey.Context.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("char(36)");
 
+                    b.Property<string>("CloudStationId")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
                     b.Property<DateTime>("FetchedAtUtc")
                         .HasColumnType("datetime(6)");
 
@@ -8461,6 +8469,10 @@ namespace Odyssey.Context.Migrations
                         .HasColumnType("decimal(4,1)");
 
                     b.Property<decimal?>("MaxWindGustMps")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("decimal(4,1)");
+
+                    b.Property<decimal?>("MeanCloudCoverPct")
                         .HasPrecision(4, 1)
                         .HasColumnType("decimal(4,1)");
 
@@ -8745,7 +8757,7 @@ namespace Odyssey.Context.Migrations
 
                     b.ToTable("WeatherStations", t =>
                         {
-                            t.HasCheckConstraint("CK_WeatherStations_GroupKnown", "`Group` IN (0, 1, 2)");
+                            t.HasCheckConstraint("CK_WeatherStations_GroupKnown", "`Group` IN (0, 1, 2, 3)");
                         });
                 });
 

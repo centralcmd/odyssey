@@ -9,55 +9,56 @@ namespace Odyssey.Client.Pages.Weather;
 /// </summary>
 internal static class WeatherEventText
 {
-    /// <summary>Snow and sleet are precipitation, not rain.</summary>
-    public static string PrecipitationNoun(string? symbolCode) =>
-        WeatherVisuals.SymbolOf(symbolCode)?.Label is { } label
-        && (label.Contains("snow", StringComparison.OrdinalIgnoreCase) || label.Contains("sleet", StringComparison.OrdinalIgnoreCase))
-            ? "precipitation"
-            : "rain";
+    /// <summary>
+    /// The half the journal leaf states: the measured one when Frost has the day's high, else the forecast's.
+    /// </summary>
+    private static (decimal? High, decimal? Low, bool Measured) LeafHalf(WeatherDaySummary day) =>
+        day.Observed is { MaxTempC: not null } || day.Forecast?.MaxTempC is null
+            ? (day.Observed?.MaxTempC, day.Observed?.MinTempC, day.Observed is not null)
+            : (day.Forecast.MaxTempC, day.Forecast.MinTempC, false);
 
-    /// <summary><i>7.4 mm of rain</i>, <i>no rain</i>, or null when the amount is unknown.</summary>
-    public static string? PrecipitationWords(decimal? mm, string? symbolCode) => mm switch
-    {
-        null => null,
-        > 0 => $"{WeatherVisuals.Mm(mm)} of {PrecipitationNoun(symbolCode)}",
-        _ => $"no {PrecipitationNoun(symbolCode)}",
-    };
+    /// <summary>The figure on the journal leaf: the day's high, <i>12°C</i>.</summary>
+    public static string JournalLeafFigure(WeatherDaySummary day) => WeatherVisuals.TempC(LeafHalf(day).High);
 
     /// <summary>
-    /// The journal disclosure's text, which is also its whole accessible name: <i>Weather: Rain, high 8°, low 4°,
-    /// 7.4 mm of rain, measured</i>. The measured half wins when Frost has the day; the condition words always come
-    /// from the forecast's symbol, since measured days carry none.
+    /// The journal leaf button's accessible name, which contains its visible figure: <i>Weather: Rain, high 8°C,
+    /// measured</i>. The conditions come from <see cref="WeatherVisuals.DayConditions"/>.
     /// </summary>
-    public static string JournalLine(WeatherDaySummary day)
+    public static string JournalLeafName(WeatherDaySummary day)
     {
-        var forecast = day.Forecast;
-        var (min, max, mm) = day.Observed is { } o
-            ? (o.MinTempC, o.MaxTempC, o.PrecipitationMm)
-            : (forecast?.MinTempC, forecast?.MaxTempC, forecast?.PrecipitationMm);
+        var (high, _, measured) = LeafHalf(day);
         var parts = new List<string>();
-        if (WeatherVisuals.SymbolOf(forecast?.SymbolCode) is { } symbol)
+        if (WeatherVisuals.DayConditions(day) is { } conditions)
         {
-            parts.Add(symbol.Label);
+            parts.Add(conditions.Label);
         }
 
-        if (max is not null)
+        if (high is not null)
         {
-            parts.Add($"high {WeatherVisuals.Temp(max)}");
+            parts.Add($"high {WeatherVisuals.TempC(high)}");
         }
 
-        if (min is not null)
-        {
-            parts.Add($"low {WeatherVisuals.Temp(min)}");
-        }
-
-        if (PrecipitationWords(mm, forecast?.SymbolCode) is { } rain)
-        {
-            parts.Add(rain);
-        }
-
-        parts.Add(day.Observed is not null ? "measured" : "forecast");
+        parts.Add(measured ? "measured" : "forecast");
         return $"Weather: {string.Join(", ", parts)}";
+    }
+
+    /// <summary>The popover's line under its title: <i>High 8°C · low 4°C · measured</i>.</summary>
+    public static string JournalLeafSummary(WeatherDaySummary day)
+    {
+        var (high, low, measured) = LeafHalf(day);
+        var parts = new List<string>();
+        if (high is not null)
+        {
+            parts.Add($"High {WeatherVisuals.TempC(high)}");
+        }
+
+        if (low is not null)
+        {
+            parts.Add($"low {WeatherVisuals.TempC(low)}");
+        }
+
+        parts.Add(measured ? "measured" : "forecast");
+        return string.Join(" · ", parts);
     }
 
     /// <summary>Where the weather comes from, in one sentence. <paramref name="noun"/> is <i>entry</i> or <i>event</i>.</summary>

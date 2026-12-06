@@ -61,7 +61,8 @@ public sealed record ObservationDayData(
     decimal? MaxTempC,
     decimal? MeanWindSpeedMps,
     decimal? MaxWindGustMps,
-    decimal? PrecipitationMm)
+    decimal? PrecipitationMm,
+    decimal? MeanCloudCoverPct = null)
 {
     /// <summary>The station the values were measured at, as the fetch request named it.</summary>
     public string StationId { get; init; } = "";

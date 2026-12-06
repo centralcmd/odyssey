@@ -314,14 +314,14 @@ public class WeatherServiceTests
             [new ObservationDayData(new DateOnly(2026, 10, 22), 6.8m, 3.6m, 10.1m, 4.9m, 15.2m, 7.4m)]);
 
         // One lookup per call, a group at a time, so the scheduler stays at one request per call.
-        for (var i = 1; i <= 3; i++)
+        for (var i = 1; i <= WeatherStationGroups.All.Count; i++)
         {
             await h.Fetch(h.NewContext()).FetchObservationsAsync(location.Id, CancellationToken.None);
             Assert.Equal(i, h.Observations.StationCalls);
             Assert.Empty(h.Observations.DailyCalls);
         }
 
-        Assert.Equal([WeatherMeasureGroup.Temperature, WeatherMeasureGroup.Precipitation, WeatherMeasureGroup.Wind], h.Observations.LookedUp);
+        Assert.Equal([WeatherMeasureGroup.Temperature, WeatherMeasureGroup.Precipitation, WeatherMeasureGroup.Wind, WeatherMeasureGroup.Cloud], h.Observations.LookedUp);
         Assert.NotNull((await h.NewContext().WeatherPoints.SingleAsync()).StationResolvedAtUtc);
 
         await h.Fetch(h.NewContext()).FetchObservationsAsync(location.Id, CancellationToken.None);
@@ -342,21 +342,24 @@ public class WeatherServiceTests
         h.Observations.Stations[WeatherMeasureGroup.Temperature] = "SN-T";
         h.Observations.Stations[WeatherMeasureGroup.Precipitation] = "SN-P";
         h.Observations.Stations[WeatherMeasureGroup.Wind] = null;
+        h.Observations.Stations[WeatherMeasureGroup.Cloud] = "SN-C";
         // Every station reports every value; only each group's own station may supply it.
         h.Observations.Daily = (_, _) => new ObservationFetchResult(true,
-            [new ObservationDayData(new DateOnly(2026, 10, 22), 6.8m, 3.6m, 10.1m, 4.9m, 15.2m, 7.4m)]);
-        for (var i = 0; i < 4; i++)
+            [new ObservationDayData(new DateOnly(2026, 10, 22), 6.8m, 3.6m, 10.1m, 4.9m, 15.2m, 7.4m, 62.5m)]);
+        for (var i = 0; i <= WeatherStationGroups.All.Count; i++)
         {
             await h.Fetch(h.NewContext()).FetchObservationsAsync(location.Id, CancellationToken.None);
         }
 
-        Assert.Equal(["SN-T", "SN-P"], Assert.Single(h.Observations.DailyStations));
+        Assert.Equal(["SN-T", "SN-P", "SN-C"], Assert.Single(h.Observations.DailyStations));
         var check = h.NewContext();
         var observation = await check.WeatherObservations.SingleAsync();
-        Assert.Equal(("SN-T", "SN-P", (string?)null), (observation.TemperatureStationId, observation.PrecipitationStationId, observation.WindStationId));
+        Assert.Equal(("SN-T", "SN-P", (string?)null, "SN-C"),
+            (observation.TemperatureStationId, observation.PrecipitationStationId, observation.WindStationId, observation.CloudStationId));
         var day = await check.WeatherDays.SingleAsync(d => d.LocalDate == new DateOnly(2026, 10, 22));
         Assert.Equal(6.8m, day.ObservedMeanTempC);
         Assert.Equal(7.4m, day.ObservedPrecipitationMm);
+        Assert.Equal(62.5m, day.ObservedMeanCloudCoverPct);
         // No wind station: no wind, even though the other stations report it.
         Assert.Null(day.ObservedMeanWindSpeedMps);
         Assert.Null(day.ObservedMaxWindGustMps);
@@ -367,7 +370,8 @@ public class WeatherServiceTests
         Assert.Collection(daily.History.Stations,
             t => Assert.Equal((WeatherMeasureGroup.Temperature, "Station Sn-T", 4, 25), (t.Group, t.Name, t.DistanceKm!.Value, t.MaxDistanceKm)),
             p => Assert.Equal((WeatherMeasureGroup.Precipitation, 15), (p.Group, p.MaxDistanceKm)),
-            w => Assert.Equal((WeatherMeasureGroup.Wind, (string?)null, (int?)null, 30), (w.Group, w.Name, w.DistanceKm, w.MaxDistanceKm)));
+            w => Assert.Equal((WeatherMeasureGroup.Wind, (string?)null, (int?)null, 30), (w.Group, w.Name, w.DistanceKm, w.MaxDistanceKm)),
+            c => Assert.Equal((WeatherMeasureGroup.Cloud, 50), (c.Group, c.MaxDistanceKm)));
     }
 
     [Fact]
@@ -377,12 +381,12 @@ public class WeatherServiceTests
         h.Secrets.Frost = SecretResult.Found("client-id");
         var location = await h.EnableAsync();
         h.Observations.Stations[WeatherMeasureGroup.Wind] = null;
-        for (var i = 0; i < 4; i++)
+        for (var i = 0; i <= WeatherStationGroups.All.Count; i++)
         {
             await h.Fetch(h.NewContext()).FetchObservationsAsync(location.Id, CancellationToken.None);
         }
 
-        Assert.Equal(3, h.Observations.StationCalls);
+        Assert.Equal(WeatherStationGroups.All.Count, h.Observations.StationCalls);
         Assert.NotNull((await h.NewContext().WeatherPointSchedules.SingleAsync()).ObservationsCheckedThroughDate);
 
         // A day later the wind lookup runs again, and a station found now starts its history from the beginning.
@@ -409,12 +413,12 @@ public class WeatherServiceTests
         h.Context.ChangeTracker.Clear();
         h.Observations.Daily = (_, _) => new ObservationFetchResult(true, []);
 
-        for (var i = 0; i < 3; i++)
+        for (var i = 0; i < WeatherStationGroups.All.Count; i++)
         {
             await h.Fetch(h.NewContext()).FetchObservationsAsync(location.Id, CancellationToken.None);
         }
 
-        Assert.Equal(3, h.Observations.StationCalls);
+        Assert.Equal(WeatherStationGroups.All.Count, h.Observations.StationCalls);
 
         await h.Fetch(h.NewContext()).FetchObservationsAsync(location.Id, CancellationToken.None);
         var first = Assert.Single(h.Observations.DailyCalls);
@@ -510,7 +514,7 @@ public class WeatherServiceTests
             row.StationResolvedAtUtc = h.Time.GetUtcNow().UtcDateTime;
             // A window from inside the first daily range, so no backfill is owed after it.
             (await context.WeatherPointHistoryWindows.SingleAsync()).FromDate = new DateOnly(2026, 10, 18);
-            foreach (var group in new[] { WeatherMeasureGroup.Temperature, WeatherMeasureGroup.Precipitation, WeatherMeasureGroup.Wind })
+            foreach (var group in WeatherStationGroups.All)
             {
                 context.WeatherStations.Add(new Odyssey.Context.WeatherStation
                 {

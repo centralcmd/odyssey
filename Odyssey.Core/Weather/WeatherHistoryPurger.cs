@@ -124,6 +124,7 @@ public sealed class RelationalWeatherHistoryPurger(OdysseyContext context) : IWe
                 .SetProperty(d => d.ObservedMeanTempC, (decimal?)null)
                 .SetProperty(d => d.ObservedMeanWindSpeedMps, (decimal?)null)
                 .SetProperty(d => d.ObservedMaxWindGustMps, (decimal?)null)
+                .SetProperty(d => d.ObservedMeanCloudCoverPct, (decimal?)null)
                 .SetProperty(d => d.ObservedPrecipitationMm, (decimal?)null)
                 .SetProperty(d => d.ObservedFetchedAtUtc, (DateTime?)null)
                 .SetProperty(d => d.ObservedSiteVersion, (int?)null), cancellationToken);
@@ -242,6 +243,7 @@ public sealed class TrackedWeatherHistoryPurger(OdysseyContext context) : IWeath
             day.ObservedMeanTempC = null;
             day.ObservedMeanWindSpeedMps = null;
             day.ObservedMaxWindGustMps = null;
+            day.ObservedMeanCloudCoverPct = null;
             day.ObservedPrecipitationMm = null;
             day.ObservedFetchedAtUtc = null;
             day.ObservedSiteVersion = null;

@@ -612,6 +612,7 @@ public sealed class WeatherReadService
                 PrecipitationMm = day.ObservedPrecipitationMm,
                 MeanWindSpeedMps = day.ObservedMeanWindSpeedMps,
                 MaxWindGustMps = day.ObservedMaxWindGustMps,
+                MeanCloudCoverPct = day.ObservedMeanCloudCoverPct,
                 FetchedAtUtc = DateTime.SpecifyKind(fetched, DateTimeKind.Utc),
             }
             : null,

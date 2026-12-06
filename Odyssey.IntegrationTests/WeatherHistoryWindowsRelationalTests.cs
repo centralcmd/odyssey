@@ -371,7 +371,7 @@ internal static class WindowFetching
         await using (context)
         {
             (await context.WeatherPoints.SingleAsync(p => p.WeatherPointId == id)).StationResolvedAtUtc = now;
-            foreach (var group in new[] { WeatherMeasureGroup.Temperature, WeatherMeasureGroup.Precipitation, WeatherMeasureGroup.Wind })
+            foreach (var group in WeatherStationGroups.All)
             {
                 context.WeatherStations.Add(new WeatherStation { WeatherPointId = id, Group = group, StationId = "SN18700", ResolvedAtUtc = now });
             }

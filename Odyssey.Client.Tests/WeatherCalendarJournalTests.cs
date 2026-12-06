@@ -71,12 +71,12 @@ public class WeatherCalendarJournalTests : IDisposable
                 [.. permissions.Select(p => new Claim(PermissionClaims.Type, p))], "test"))));
     }
 
-    // ── Journal disclosure (AC 3, 4, 6) ──────────────────────────────────────────────────────────
+    // ── Journal leaf figure (AC 3, 4, 6) ──────────────────────────────────────────────────────────
 
     [Theory]
-    [InlineData(true, "Weather: Rain, high 8°, low 4°, 7.4 mm of rain, measured")]
-    [InlineData(false, "Weather: Rain, high 9°, low 4°, 6.2 mm of rain, forecast")]
-    public async Task The_disclosure_is_named_by_its_visible_text_and_only_its_state_changes(bool observed, string expected)
+    [InlineData(true, "8°C", "Weather: Rain, high 8°C, measured")]
+    [InlineData(false, "9°C", "Weather: Rain, high 9°C, forecast")]
+    public async Task The_leaf_figure_shows_the_days_high_and_its_name_contains_it(bool observed, string figure, string expected)
     {
         await using var ctx = Context();
         var cut = ctx.Render<JournalEntryCard>(p => p
@@ -85,28 +85,47 @@ public class WeatherCalendarJournalTests : IDisposable
             .Add(c => c.Weather, JournalItem(Guid.NewGuid(), observed: observed))
             .Add(c => c.WeatherAttribution, WeatherAttribution.MetNorway));
 
-        var button = cut.Find(".jec-weather .odc-collapsible-trigger");
-        Assert.Equal(expected, VisibleName(button));
-        Assert.Null(button.GetAttribute("aria-label"));
+        var button = cut.Find(".jec-leaf .wx-jl-btn");
+        Assert.Equal(figure, VisibleName(button));
+        Assert.Equal(expected, button.GetAttribute("aria-label"));
+        Assert.Contains(figure, expected, StringComparison.Ordinal);
+        Assert.Equal("dialog", button.GetAttribute("aria-haspopup"));
         Assert.Equal("false", button.GetAttribute("aria-expanded"));
-
-        button.Click();
-        button = cut.Find(".jec-weather .odc-collapsible-trigger");
-        Assert.Equal("true", button.GetAttribute("aria-expanded"));
-        Assert.Equal(expected, VisibleName(button));
-        Assert.NotNull(cut.Find(".wx-jw-body .wx-attr a"));
-        Assert.Empty(cut.FindAll(".wx-jw [role=region], .wx-jw [role=heading]"));
+        Assert.Equal("water_drop", cut.Find(".wx-jl-ic .material-icons").TextContent.Trim());
     }
 
     [Fact]
-    public async Task The_disclosure_is_its_own_row_below_the_meta_row_not_inside_it()
+    public async Task The_figure_opens_a_dialog_with_the_details_and_the_attribution()
+    {
+        await using var ctx = Context();
+        // The panel portals into the popover provider, as MudPopover does in the app.
+        var provider = ctx.Render<MudPopoverProvider>();
+        var cut = ctx.Render<JournalEntryCard>(p => p
+            .Add(c => c.Entry, Entry())
+            .Add(c => c.Weather, JournalItem(Guid.NewGuid()))
+            .Add(c => c.WeatherAttribution, WeatherAttribution.MetNorway));
+
+        await cut.Find(".wx-jl-btn").ClickAsync(new());
+
+        Assert.Equal("true", cut.Find(".wx-jl-btn").GetAttribute("aria-expanded"));
+        provider.WaitForAssertion(() => Assert.NotNull(provider.Find(".wx-jpop[role=dialog]")));
+        var panel = provider.Find(".wx-jpop[role=dialog]");
+        Assert.StartsWith("Weather: Rain, ", panel.GetAttribute("aria-label"), StringComparison.Ordinal);
+        Assert.Equal("High 8°C · low 4°C · measured", Normalize(provider.Find(".wx-jpop-sub").TextContent));
+        Assert.NotNull(provider.Find(".wx-jpop .wx-attr a"));
+        Assert.NotNull(provider.Find(".wx-jpop-x[aria-label='Close weather']"));
+        // The measured half names the conditions it derived.
+        Assert.Equal("Rain (from measurements)", Normalize(provider.FindAll(".wx-jpop .wx-glyph-label")[^1].TextContent));
+    }
+
+    [Fact]
+    public async Task The_figure_sits_in_the_date_leaf_not_the_card_body()
     {
         await using var ctx = Context();
         var cut = ctx.Render<JournalEntryCard>(p => p.Add(c => c.Entry, Entry()).Add(c => c.Weather, JournalItem(Guid.NewGuid())));
 
-        var meta = cut.Find(".jec-meta");
-        Assert.Empty(meta.QuerySelectorAll(".wx-jw"));
-        Assert.Equal("jec-weather", meta.NextElementSibling!.ClassName);
+        Assert.Empty(cut.Find(".jec-body").QuerySelectorAll(".jec-weather, .wx-jl"));
+        Assert.Equal("jec-weather", cut.Find(".jec-leaf").LastElementChild!.ClassName);
     }
 
     [Theory]
@@ -119,12 +138,12 @@ public class WeatherCalendarJournalTests : IDisposable
         await using var ctx = Context();
         var cut = ctx.Render<JournalEntryCard>(p => p.Add(c => c.Entry, Entry()).Add(c => c.Weather, JournalItem(Guid.NewGuid(), status)));
 
-        Assert.Empty(cut.FindAll(".jec-weather, .wx-jw"));
+        Assert.Empty(cut.FindAll(".jec-weather, .wx-jl"));
         Assert.DoesNotContain("Weather", cut.Markup, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task A_focused_disclosure_that_goes_away_sends_focus_to_the_menu_then_the_article()
+    public async Task A_focused_figure_that_goes_away_sends_focus_to_the_menu_then_the_article()
     {
         await using var ctx = Context();
         var weatherJs = ctx.JSInterop.SetupModule("./js/weather-hours.js");
@@ -145,11 +164,65 @@ public class WeatherCalendarJournalTests : IDisposable
     }
 
     [Fact]
-    public void Snow_is_precipitation_not_rain_and_a_dry_day_says_so()
+    public async Task An_open_popover_that_goes_away_also_sends_focus_back_to_the_card()
     {
-        Assert.EndsWith("6.2 mm of precipitation, forecast", WeatherEventText.JournalLine(DayWith(false, "snow")), StringComparison.Ordinal);
-        var dry = DayWith(false) with { Forecast = DayWith(false).Forecast! with { PrecipitationMm = 0 } };
-        Assert.EndsWith("no rain, forecast", WeatherEventText.JournalLine(dry), StringComparison.Ordinal);
+        await using var ctx = Context();
+        var focusJs = ctx.JSInterop.SetupModule("./js/focus-return.js");
+        focusJs.SetupVoid("focusFirst", _ => true).SetVoidResult();
+        var id = Guid.NewGuid();
+        var cut = ctx.Render<JournalEntryCard>(p => p.Add(c => c.Entry, Entry()).Add(c => c.Id, "je-1").Add(c => c.Weather, JournalItem(id)));
+        await cut.Find(".wx-jl-btn").ClickAsync(new());
+
+        cut.Render(p => p.Add(c => c.Weather, JournalItem(id, WeatherStatus.NoData)));
+
+        cut.WaitForAssertion(() => Assert.Single(focusJs.Invocations, i => i.Identifier == "focusFirst"));
+    }
+
+    // ── Measured conditions (design system · wxMeasuredConditions) ───────────────────────────────
+
+    [Theory]
+    [InlineData(7.4, 8.4, null, "Rain")]
+    [InlineData(1.2, 8.4, null, "Light rain")]
+    [InlineData(12.0, 8.4, null, "Heavy rain")]
+    [InlineData(4.0, 1.5, null, "Sleet")]
+    [InlineData(4.0, -1.0, null, "Snow")]
+    [InlineData(0.0, 8.4, 0.0, "Clear sky")]
+    [InlineData(0.2, 8.4, 37.5, "Fair")]
+    [InlineData(0.0, 8.4, 62.5, "Partly cloudy")]
+    [InlineData(0.0, 8.4, 87.5, "Cloudy")]
+    [InlineData(0.0, 8.4, null, "Dry")]
+    [InlineData(null, 8.4, null, null)]
+    public void A_measured_day_derives_its_conditions(double? mm, double high, double? cloud, string? expected)
+    {
+        var observed = new WeatherDayObserved
+        {
+            PrecipitationMm = (decimal?)mm,
+            MaxTempC = (decimal)high,
+            MeanCloudCoverPct = (decimal?)cloud,
+        };
+
+        Assert.Equal(expected, WeatherVisuals.MeasuredConditions(observed)?.Label);
+    }
+
+    [Fact]
+    public void A_stored_forecast_symbol_wins_over_the_derived_one_and_a_measured_only_day_is_not_a_thermometer()
+    {
+        var sunnyForecastRainyMeasure = DayWith(true, "clearsky_day");
+        Assert.Equal("Clear sky", WeatherVisuals.DayConditions(sunnyForecastRainyMeasure)!.Label);
+
+        var measuredOnly = DayWith(true) with { Forecast = null };
+        Assert.Equal("Rain", WeatherVisuals.DayConditions(measuredOnly)!.Label);
+        Assert.Equal("Weather: Rain, high 8°C, measured", WeatherEventText.JournalLeafName(measuredOnly));
+    }
+
+    [Fact]
+    public void The_leaf_figure_uses_a_true_minus_and_a_dash_when_the_high_is_unknown()
+    {
+        var cold = DayWith(false) with { Forecast = DayWith(false).Forecast! with { MaxTempC = -3.4m } };
+        Assert.Equal("−3°C", WeatherEventText.JournalLeafFigure(cold));
+
+        var none = DayWith(false) with { Forecast = DayWith(false).Forecast! with { MaxTempC = null } };
+        Assert.Equal("—", WeatherEventText.JournalLeafFigure(none));
     }
 
     // ── Where (AC 5) ──────────────────────────────────────────────────────────────────────────────
