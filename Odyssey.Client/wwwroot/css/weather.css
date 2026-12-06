@@ -375,11 +375,10 @@
 .wx-where .material-icons { margin-top: 2px; flex: none; }
 
 /* Journal — the day's weather anchored to the BOTTOM of the card's date leaf (.jec-leaf; the card's
-   .jec-weather wrapper carries the margin-top: auto). A short hairline (10 px below the month at the least)
-   sits above the conditions glyph over the day's high in °C. The figure is an OdsPopupMenu trigger; its details
+   .jec-weather wrapper carries the margin-top: auto). No divider: the conditions glyph over the day's high
+   in °C sits 10 px below the month at the least. The figure is an OdsPopupMenu trigger; its details
    open in the panel (.wx-jpop). */
-.wx-jl { position: relative; display: flex; justify-content: center; align-self: stretch; margin-top: auto; padding-top: 22px; }
-.wx-jl::before { content: ''; position: absolute; top: 10px; left: 50%; width: 24px; transform: translateX(-50%); border-top: 1px solid var(--mud-palette-divider); }
+.wx-jl { position: relative; display: flex; justify-content: center; align-self: stretch; margin-top: auto; padding-top: 10px; }
 .wx-jl-btn { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; min-width: 56px; min-height: 44px; padding: 6px 6px 5px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--mud-palette-text-primary); font: inherit; }
 .wx-jl-btn:hover, .wx-jl-btn[aria-expanded='true'] { background: var(--mud-palette-action-default-hover); }
 .wx-jl-btn:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring); outline-offset: var(--focus-ring-offset); }
@@ -445,7 +444,6 @@
 }
 @media (forced-colors: active) {
   .wx-jl-ic, .wx-jpop-ic, .wx-evs .wx-glyph-ic, .wx-where .material-icons { color: CanvasText; }
-  .wx-jl::before { border-top-color: CanvasText; }
 }
 
 /* ---------- Stations list (#659 §3.2) ----------
