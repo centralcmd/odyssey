@@ -172,40 +172,6 @@ public class CalendarIcsGroupedImportTests
     }
 
     [Fact]
-    public async Task The_import_spills_to_the_upload_spool_and_sweeps_a_crashed_imports_leftovers()
-    {
-        var spool = Directory.CreateTempSubdirectory("odyssey-spool-").FullName;
-        var previous = Environment.GetEnvironmentVariable("ASPNETCORE_TEMP");
-        try
-        {
-            Environment.SetEnvironmentVariable("ASPNETCORE_TEMP", spool);
-            await using var context = TestContextFactory.CreateJournal();
-            var service = Service(context, new FakeImportExportLimitsLookup());
-
-            // The import_spool volume behind ASPNETCORE_TEMP, never the OS temp directory (a tmpfs in production).
-            Assert.Equal(spool, service.SpillDirectory);
-            Assert.Equal(spool, ImportSpool.Directory());
-
-            var stale = Path.Combine(spool, IcsImportGrouper.SpillFilePrefix + "crashed.run");
-            var fresh = Path.Combine(spool, IcsImportGrouper.SpillFilePrefix + "live.upload");
-            await File.WriteAllTextAsync(stale, "x");
-            await File.WriteAllTextAsync(fresh, "x");
-            File.SetLastWriteTimeUtc(stale, DateTime.UtcNow - ImportSpool.StaleAfter - TimeSpan.FromHours(1));
-            var calendar = await SeedCalendarAsync(context);
-
-            await ImportAsync(service, calendar, Calendar("BEGIN:VEVENT\r\nUID:a\r\nDTSTART:20300101T090000Z\r\nSUMMARY:A\r\nEND:VEVENT\r\n"));
-
-            Assert.False(File.Exists(stale));
-            Assert.True(File.Exists(fresh));
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable("ASPNETCORE_TEMP", previous);
-            Directory.Delete(spool, recursive: true);
-        }
-    }
-
-    [Fact]
     public void A_volume_whose_free_space_cannot_be_read_is_refused_rather_than_assumed_unlimited() =>
         Assert.Throws<FileStorageFullException>(() =>
             IcsSpillReservation.Reserve("/tmp", 1024, _ => throw new IOException("unreadable")));
@@ -339,7 +305,7 @@ public class CalendarIcsGroupedImportTests
 
     // ------------------------------------------------------------------ helpers
 
-    private static string Calendar(string body, bool close = true) =>
+    internal static string Calendar(string body, bool close = true) =>
         "BEGIN:VCALENDAR\r\n" + body + (close ? "END:VCALENDAR\r\n" : string.Empty);
 
     // "BEGIN:VEVENT\r\nUID:" (19) + uid + "\r\nX:" + padding + "\r\nEND:VEVENT\r\n" (14) = 64 bytes.
@@ -352,15 +318,15 @@ public class CalendarIcsGroupedImportTests
     private static async Task<IcsImportGrouper> BuildAsync(string file) =>
         await IcsImportGrouper.BuildAsync(new MemoryStream(Encoding.UTF8.GetBytes(file)), Path.GetTempPath(), null, default);
 
-    private static CalendarIcsService Service(OdysseyContext context, FakeImportExportLimitsLookup limits) =>
+    internal static CalendarIcsService Service(OdysseyContext context, FakeImportExportLimitsLookup limits) =>
         new(context, NullLogger<CalendarIcsService>.Instance, limits, new ClientDateHandlingTests.StubJournalLimits(),
             new FakeTimeProvider(Now));
 
-    private static Task<Odyssey.Dtos.Journal.IcsImportResult> ImportAsync(CalendarIcsService service, Guid calendarId, string file) =>
+    internal static Task<Odyssey.Dtos.Journal.IcsImportResult> ImportAsync(CalendarIcsService service, Guid calendarId, string file) =>
         service.ImportAsync(calendarId, new MemoryStream(Encoding.UTF8.GetBytes(file)), Encoding.UTF8.GetByteCount(file),
             "text/calendar", "user");
 
-    private static async Task<Guid> SeedCalendarAsync(OdysseyContext context)
+    internal static async Task<Guid> SeedCalendarAsync(OdysseyContext context)
     {
         var calendar = new Odyssey.Context.Calendar { Name = $"Cal {Guid.NewGuid():N}" };
         context.Calendars.Add(calendar);

@@ -658,6 +658,40 @@ public partial class WeatherPointsUiTests
         cut.WaitForAssertion(() => Assert.True(done));
     }
 
+    // A user presses the <button>, not the wrapper span: MudButton stops click propagation unless told
+    // otherwise, so a click on the button must still reach the dialog's handler.
+    [Theory]
+    [InlineData(WeatherPurgeMode.HistoryOnly)]
+    [InlineData(WeatherPurgeMode.Full)]
+    public async Task Pressing_the_danger_button_itself_confirms_the_delete(WeatherPurgeMode mode)
+    {
+        var point = Point("Oslo", OsloId) with { ForecastEnabled = false, HistoryEnabled = false };
+        var weather = Weather(point);
+        weather.Setup(w => w.DeletePointAsync(OsloId, It.IsAny<CancellationToken>())).ReturnsAsync(ApiResult.Success(HttpStatusCode.NoContent));
+        weather.Setup(w => w.PurgePointHistoryAsync(OsloId, It.IsAny<CancellationToken>())).ReturnsAsync(ApiResult.Success(HttpStatusCode.NoContent));
+        await using var ctx = PageContext(weather, AdminClaims);
+        var done = false;
+        var cut = ctx.Render<ProvidersHost>(p => p.AddChildContent<WeatherPointPurgeDialog>(d => d
+            .Add(x => x.Open, true).Add(x => x.Point, point).Add(x => x.Mode, mode)
+            .Add(x => x.OnDone, () => done = true)));
+
+        await cut.InvokeAsync(() => DangerButton(cut).Click());
+        cut.WaitForAssertion(() => Assert.Contains("Type Oslo exactly to confirm.", cut.Markup));
+
+        await cut.InvokeAsync(() => cut.FindComponent<OdsTextInputField>().Instance.ValueChanged.InvokeAsync("Oslo"));
+        await cut.InvokeAsync(() => DangerButton(cut).Click());
+
+        cut.WaitForAssertion(() => Assert.True(done));
+        if (mode == WeatherPurgeMode.Full)
+        {
+            weather.Verify(w => w.DeletePointAsync(OsloId, It.IsAny<CancellationToken>()), Times.Once);
+        }
+        else
+        {
+            weather.Verify(w => w.PurgePointHistoryAsync(OsloId, It.IsAny<CancellationToken>()), Times.Once);
+        }
+    }
+
     [Theory]
     [InlineData(null, "Locations that use this point will be unlinked.")]
     [InlineData(0, null)]

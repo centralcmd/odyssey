@@ -45,8 +45,22 @@ public sealed record OdsMediaChapter(double StartSeconds, string? Title);
 /// <param name="End">The next chapter's start, else the length; null when the length is unknown.</param>
 public sealed record OdsMediaChapterSpan(int Index, int Number, string Title, double Start, double? End);
 
-/// <summary>The status line under the title (design system <c>status</c>). <c>Info</c> draws it in the info colour.</summary>
-public sealed record OdsMediaPlayerStatus(string Text, bool Info = false);
+/// <summary>
+/// The status line under the title (design system <c>status</c>). <c>Info</c> draws it in the info colour; <c>Busy</c>
+/// adds a decorative spinner (downloading); <c>Id</c> makes the line a focus target (<c>tabindex=-1</c>) for a page
+/// that moves focus to the status after a state change.
+/// </summary>
+public sealed record OdsMediaPlayerStatus(string Text, bool Info = false, bool Busy = false, string? Id = null);
+
+/// <summary>
+/// One detail after the card's subtitle (design system <c>subtitleDetails</c>), in the app's language: plain text, a
+/// <c>&lt;time&gt;</c> when <see cref="DateTime"/> is set, or an abbreviation read as <see cref="Spoken"/>
+/// ("S1E23" ⇒ "Season 1, episode 23").
+/// </summary>
+/// <param name="Text">What the eye reads.</param>
+/// <param name="Spoken">Read in place of <see cref="Text"/>, which is then aria-hidden.</param>
+/// <param name="DateTime">An ISO 8601 value for <c>&lt;time datetime&gt;</c>.</param>
+public sealed record OdsMediaDetail(string Text, string? Spoken = null, string? DateTime = null);
 
 /// <summary>The error block (design system <c>error</c>). <c>Retry</c> offers Try again; <c>Blocked</c> also blocks the toggle.</summary>
 public sealed record OdsMediaPlayerError(string Text, bool Info = false, bool Retry = false, bool Blocked = false);
@@ -60,8 +74,21 @@ public sealed record OdsMediaPlayerError(string Text, bool Info = false, bool Re
 /// </summary>
 public sealed record OdsMediaArtwork(string Src, OdsAvatarFit Fit = OdsAvatarFit.Cover);
 
-/// <summary>A button that takes the play toggle's place (design system <c>primaryAction</c>): "Download to server".</summary>
-public sealed record OdsMediaPlayerPrimaryAction(string Label, string? Icon, EventCallback OnClick, string? AriaLabel = null);
+/// <summary>
+/// A button that takes the play toggle's place (design system <c>primaryAction</c>): "Download to server". The
+/// <see cref="OdsButton"/> states: <c>Loading</c> while its request runs, and <c>AriaDisabled</c> (focusable, clicks
+/// swallowed) with <c>DescribedBy</c> naming the line that says why — the re-request cooldown's "Available again at
+/// 14:32.". <c>Id</c> is the page's focus target.
+/// </summary>
+public sealed record OdsMediaPlayerPrimaryAction(
+    string Label,
+    string? Icon,
+    EventCallback OnClick,
+    string? AriaLabel = null,
+    string? Id = null,
+    bool Loading = false,
+    bool AriaDisabled = false,
+    string? DescribedBy = null);
 
 /// <summary>
 /// The shared player's rules and wording (the design system's <c>MediaPlayer.jsx</c> exports). The clock and the spoken

@@ -153,8 +153,52 @@ public class PodcastsPageTests
         cut.WaitForElement($"#pod-{episode.Id} .pod-audio");
     }
 
-    private static AngleSharp.Dom.IElement Action(IRenderedComponent<Bunit.Rendering.ContainerFragment> cut, PodcastAudioAction action, PodcastEpisodeSummary episode) =>
-        cut.Find($"#{PodcastAudioActions.ActionId(action, episode.Id)}");
+    /// <summary>
+    /// The element that performs <paramref name="action"/> on the episode's player card: Download to server and Try again
+    /// sit in play's place, Play is the card's toggle, and the other actions are items of its ⋯ (opened here).
+    /// </summary>
+    private static AngleSharp.Dom.IElement Action(IRenderedComponent<Bunit.Rendering.ContainerFragment> cut, PodcastAudioAction action, PodcastEpisodeSummary episode)
+    {
+        switch (action)
+        {
+            case PodcastAudioAction.Download or PodcastAudioAction.Retry:
+                return cut.Find($"#{PodcastAudioActions.ActionId(action, episode.Id)}");
+            case PodcastAudioAction.Play:
+                return cut.Find($"#{PodcastAudioActions.PlayerToggleId(episode.Id)}");
+        }
+
+        var label = MenuLabel(action);
+        if (!cut.FindAll(".mud-menu-item").Any(i => i.TextContent.Contains(label, StringComparison.Ordinal)))
+        {
+            cut.Find($"#{PodcastAudioActions.PlayerActionsId(episode.Id)} button").Click();
+            cut.WaitForElement("div.mud-menu-item");
+        }
+
+        return cut.FindAll(".mud-menu-item").First(i => i.TextContent.Contains(label, StringComparison.Ordinal));
+    }
+
+    private static string MenuLabel(PodcastAudioAction action) => action switch
+    {
+        PodcastAudioAction.Cancel => "Cancel download",
+        PodcastAudioAction.Clear => "Clear",
+        PodcastAudioAction.Save => "Save to device",
+        PodcastAudioAction.Remove => "Remove from server",
+        _ => throw new ArgumentOutOfRangeException(nameof(action)),
+    };
+
+    /// <summary>The labels in the episode's player ⋯, opening it; empty when the card has no ⋯.</summary>
+    private static List<string> MenuLabels(IRenderedComponent<Bunit.Rendering.ContainerFragment> cut, PodcastEpisodeSummary episode)
+    {
+        var trigger = cut.FindAll($"#{PodcastAudioActions.PlayerActionsId(episode.Id)} button");
+        if (trigger.Count == 0)
+        {
+            return [];
+        }
+
+        trigger[0].Click();
+        cut.WaitForElement("div.mud-menu-item");
+        return [.. cut.FindAll(".mud-menu-item .odc-menu-item-body > span:first-child").Select(e => e.TextContent.Trim())];
+    }
 
     // ── Header and overview ────────────────────────────────────────────────────────────────────────
 
@@ -296,10 +340,12 @@ public class PodcastsPageTests
 
         cut.WaitForAssertion(() => Assert.Contains("Chapters", cut.Markup, StringComparison.OrdinalIgnoreCase));
         var card = cut.Find($"#pod-{episode.Id}");
-        Assert.Contains("On the server · 47.0 MB · MP3.", card.QuerySelector(".pod-audio-line")!.TextContent, StringComparison.Ordinal);
+        Assert.Contains("On the server · 47.0 MB · MP3.", card.QuerySelector(".odc-mplayer-status")!.TextContent, StringComparison.Ordinal);
         Assert.Contains("Last saved to a device", card.TextContent, StringComparison.Ordinal);
         var headings = card.QuerySelectorAll("[aria-level='4']").Select(h => h.TextContent.Trim()).ToList();
-        Assert.Equal(["About this episode", "Chapters", "Show notes"], headings);
+        Assert.Equal(["Chapters"], headings);
+        var tiles = card.QuerySelectorAll(".pod-text-tiles .odc-infotile.wide .odc-infotile-k").Select(k => k.TextContent.Trim()).ToList();
+        Assert.Equal(["About this episode", "Show notes"], tiles);
         Assert.Contains("From the publisher’s chapter file", card.TextContent, StringComparison.Ordinal);
         Assert.Equal("PT12M4S", card.QuerySelector(".pod-chapter time")!.GetAttribute("datetime"));
     }
@@ -330,9 +376,9 @@ public class PodcastsPageTests
         var cut = page.Render();
         Expand(cut, stored);
 
-        var buttons = cut.FindAll($"#pod-{stored.Id} .pod-audio-actions button").Select(b => b.GetAttribute("aria-label")).ToList();
         // Play is news.read, like the stream it loads (#594 §3); a guest plays but never saves.
-        Assert.Equal(["Play, Stored", "Save to device, Stored"], buttons);
+        Assert.Equal("Play, Stored", Action(cut, PodcastAudioAction.Play, stored).GetAttribute("aria-label"));
+        Assert.Equal(["Save to device"], MenuLabels(cut, stored));
         Assert.DoesNotContain("Last saved to a device", cut.Find($"#pod-{stored.Id}").TextContent, StringComparison.Ordinal);
     }
 
@@ -394,7 +440,7 @@ public class PodcastsPageTests
     // ── Audio actions ──────────────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task Download_to_server_queues_moves_focus_to_cancel_and_says_so()
+    public async Task Download_to_server_queues_moves_focus_to_the_menu_holding_cancel_and_says_so()
     {
         var feed = Podcast("Tidewater Talks");
         var episode = Episode(feed, "Ferry timetables");
@@ -407,10 +453,10 @@ public class PodcastsPageTests
         Assert.Equal("Download to server, Ferry timetables", Action(cut, PodcastAudioAction.Download, episode).GetAttribute("aria-label"));
         Action(cut, PodcastAudioAction.Download, episode).Click();
 
-        cut.WaitForAssertion(() => Assert.Contains("Queued for download to the server.", cut.Find($"#pod-{episode.Id} .pod-audio-line").TextContent, StringComparison.Ordinal));
+        cut.WaitForAssertion(() => Assert.Contains("Queued for download to the server.", cut.Find($"#pod-{episode.Id} .odc-mplayer-status").TextContent, StringComparison.Ordinal));
         cut.WaitForAssertion(() => Assert.Contains("Queued for download to the server.", Polite(cut), StringComparison.Ordinal));
-        Assert.Contains(page.Context.Ctx.JSInterop.Invocations, i => i.Identifier == "odsFocusById"
-            && Equals(i.Arguments[0], PodcastAudioActions.ActionId(PodcastAudioAction.Cancel, episode.Id)));
+        Assert.Contains(page.Context.Ctx.JSInterop.Invocations, i => i.Identifier == "odsFocusFirstIn"
+            && Equals(i.Arguments[0], PodcastAudioActions.PlayerActionsId(episode.Id)));
     }
 
     [Fact]
@@ -545,7 +591,8 @@ public class PodcastsPageTests
         page.Details[episode.Id] = Detail(episode, d => d.LastPlayedAtUtc = Now.UtcDateTime);
         Action(cut, PodcastAudioAction.Save, episode).Click();
 
-        page.Context.Transfer.Verify(t => t.DownloadAsync(url), Times.Once);
+        // A menu item awaits its menu's close before it raises OnClick, so the download lands after Click returns.
+        cut.WaitForAssertion(() => page.Context.Transfer.Verify(t => t.DownloadAsync(url), Times.Once));
         page.Context.Podcasts.Verify(p => p.RequestAudioAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         cut.WaitForAssertion(() => Assert.Contains("Saved to a device", cut.Find($"#pod-{episode.Id}").TextContent, StringComparison.Ordinal));
     }
@@ -618,8 +665,81 @@ public class PodcastsPageTests
 
         cut.WaitForAssertion(() => Assert.Contains("Download cancelled.", Polite(cut), StringComparison.Ordinal));
         cut.WaitForAssertion(() => Assert.Contains("Not downloaded", cut.Find($"#pod-{episode.Id} .odc-podaudio").TextContent, StringComparison.Ordinal));
-        Assert.Contains(page.Context.Ctx.JSInterop.Invocations, i => i.Identifier == "odsFocusById"
+        Assert.Contains(page.Context.Ctx.JSInterop.Invocations, i => i.Identifier == "odsFocusFirstIn"
             && Equals(i.Arguments[0], PodcastAudioActions.ActionId(PodcastAudioAction.Download, episode.Id)));
+    }
+
+    [Theory] // the Audio panel is one player card in every state (design system docs/components-podcasts.md)
+    [InlineData(PodcastAudioState.None, "Not downloaded to the server.", false, false, "Download to server", new string[0])]
+    [InlineData(PodcastAudioState.Queued, "Queued for download to the server.", true, false, null, new[] { "Cancel download" })]
+    [InlineData(PodcastAudioState.Downloading, "Downloading to the server…", true, true, null, new string[0])]
+    [InlineData(PodcastAudioState.Deferred, "Waiting: the audio storage limit is reached.", true, false, null, new[] { "Cancel download" })]
+    [InlineData(PodcastAudioState.Failed, "Couldn’t download:", false, false, "Try again", new[] { "Clear" })]
+    public async Task Each_audio_state_is_the_player_cards_status_primary_action_and_menu(
+        PodcastAudioState state, string status, bool info, bool busy, string? primary, string[] menu)
+    {
+        var feed = Podcast("Tidewater Talks");
+        var episode = Episode(feed, "Logbooks", state, e =>
+        {
+            e.Audio.DeferredReason = state == PodcastAudioState.Deferred ? PodcastAudioDeferredReason.AudioQuota : null;
+            e.Audio.FailureKind = state == PodcastAudioState.Failed ? PodcastAudioFailureKind.TooLarge : null;
+        });
+        await using var page = new Harness([feed], [episode]);
+
+        var cut = page.Render();
+        Expand(cut, episode);
+
+        var line = cut.Find($"#{PodcastAudioActions.StatusId(episode.Id)}");
+        Assert.Contains(status, line.TextContent, StringComparison.Ordinal);
+        Assert.Equal(info, line.ClassList.Contains("info"));
+        Assert.Equal(busy, line.QuerySelector(".odc-mplayer-status-spin") is not null);
+        if (primary is null)
+        {
+            Assert.Empty(cut.FindAll($"#pod-{episode.Id} .odc-mplayer-primary"));
+            Assert.Equal("true", cut.Find($"#{PodcastAudioActions.PlayerToggleId(episode.Id)}").GetAttribute("aria-disabled"));
+        }
+        else
+        {
+            Assert.Equal($"{primary}, Logbooks", cut.Find($"#pod-{episode.Id} .odc-mplayer-primary").GetAttribute("aria-label"));
+        }
+
+        Assert.Equal(menu, MenuLabels(cut, episode));
+    }
+
+    [Fact] // without podcast-audio.create / .delete the requests are absent, not disabled
+    public async Task A_guest_sees_a_failed_download_with_no_request_and_no_menu()
+    {
+        var feed = Podcast("Tidewater Talks");
+        var episode = Episode(feed, "Logbooks", PodcastAudioState.Failed, e => e.Audio.FailureKind = PodcastAudioFailureKind.TooLarge);
+        await using var page = new Harness([feed], [episode], Guest);
+
+        var cut = page.Render();
+        Expand(cut, episode);
+
+        Assert.Empty(cut.FindAll($"#pod-{episode.Id} .odc-mplayer-primary"));
+        Assert.Empty(MenuLabels(cut, episode));
+    }
+
+    [Fact] // a pending Cancel spins the status line; a second request meanwhile is ignored
+    public async Task A_pending_cancel_spins_the_status_and_ignores_other_requests()
+    {
+        var feed = Podcast("Tidewater Talks");
+        var episode = Episode(feed, "Logbooks", PodcastAudioState.Queued);
+        await using var page = new Harness([feed], [episode]);
+        var release = new TaskCompletionSource<ApiResult>();
+        page.Context.Podcasts.Setup(p => p.RemoveAudioAsync(episode.Id, It.IsAny<CancellationToken>())).Returns(release.Task);
+
+        var cut = page.Render();
+        Expand(cut, episode);
+        Action(cut, PodcastAudioAction.Cancel, episode).Click();
+
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find($"#{PodcastAudioActions.StatusId(episode.Id)} .odc-mplayer-status-spin")));
+        Action(cut, PodcastAudioAction.Cancel, episode).Click();
+        page.Context.Podcasts.Verify(p => p.RemoveAudioAsync(episode.Id, It.IsAny<CancellationToken>()), Times.Once);
+
+        page.Details[episode.Id] = Detail(episode, d => d.Audio = new PodcastEpisodeAudioInfo { State = PodcastAudioState.None });
+        release.SetResult(ApiResult.Success(HttpStatusCode.NoContent));
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll($"#{PodcastAudioActions.StatusId(episode.Id)} .odc-mplayer-status-spin")));
     }
 
     [Fact]
@@ -649,7 +769,7 @@ public class PodcastsPageTests
 
         var cut = page.Render();
         Expand(cut, episode);
-        Assert.Contains("Couldn’t download: the file is larger than the server allows.", cut.Find($"#pod-{episode.Id} .pod-audio-line").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Couldn’t download: the file is larger than the server allows.", cut.Find($"#pod-{episode.Id} .odc-mplayer-status").TextContent, StringComparison.Ordinal);
         Action(cut, PodcastAudioAction.Retry, episode).Click();
 
         cut.WaitForAssertion(() => Assert.Contains("Queued", cut.Find($"#pod-{episode.Id} .odc-podaudio").TextContent, StringComparison.Ordinal));
@@ -675,6 +795,37 @@ public class PodcastsPageTests
         Assert.Equal([feed.Id], poll.FeedIds);
         Assert.Equal(PodcastAudioPoller.PolledStates, poll.AudioStates);
         cut.WaitForAssertion(() => Assert.Contains("Logbooks is on the server and ready to save.", Polite(cut), StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_poll_into_downloading_moves_focus_out_of_the_vanished_menu_only_when_it_held_focus(bool menuFocused)
+    {
+        var feed = Podcast("Tidewater Talks");
+        var queued = Episode(feed, "Logbooks", PodcastAudioState.Queued);
+        await using var page = new Harness([feed], [queued]);
+        page.PollResult = Ok(new PodcastEpisodePage { Items = [queued with { Audio = new PodcastEpisodeAudioInfo { State = PodcastAudioState.Downloading } }] });
+        var actionsId = PodcastAudioActions.PlayerActionsId(queued.Id);
+        page.Context.Ctx.JSInterop.Setup<string?>("odsFocusWithinAny", _ => true).SetResult(menuFocused ? actionsId : null);
+
+        var cut = page.Render();
+        Expand(cut, queued);
+        Assert.Single(cut.FindAll($"#{actionsId}"));
+        page.Context.Time.Advance(PodcastAudioPoller.ActiveInterval);
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll($"#{actionsId}")));
+        cut.WaitForAssertion(() => Assert.Contains(page.Context.Ctx.JSInterop.Invocations, i => i.Identifier == "odsFocusWithinAny"));
+        var toggle = PodcastAudioActions.PlayerToggleId(queued.Id);
+        if (menuFocused)
+        {
+            cut.WaitForAssertion(() => Assert.Contains(page.Context.Ctx.JSInterop.Invocations,
+                i => i.Identifier == "odsFocusFirstIn" && Equals(i.Arguments[0], toggle)));
+        }
+        else
+        {
+            Assert.DoesNotContain(page.Context.Ctx.JSInterop.Invocations, i => i.Identifier == "odsFocusFirstIn" && Equals(i.Arguments[0], toggle));
+        }
     }
 
     [Fact]
@@ -726,7 +877,7 @@ public class PodcastsPageTests
     {
         // The view's own module (seek keys, line width): loose, as it returns nothing the page reads.
         page.Context.Ctx.JSInterop.SetupModule(Odyssey.Client.Components.OdsMediaPlayer.ModulePath).Mode = JSRuntimeMode.Loose;
-        var module = page.Context.Ctx.JSInterop.SetupModule(Odyssey.Client.Components.OdsPodcastPlayer.ModulePath);
+        var module = page.Context.Ctx.JSInterop.SetupModule(Odyssey.Client.Pages.Internet.PodcastPlaybackSession.ModulePath);
         module.Setup<bool>("canPlay", _ => true).SetResult(canPlay);
         module.Setup<string>("start", _ => true).SetResult("ok");
         module.Setup<string>("play", _ => true).SetResult("ok");
@@ -737,7 +888,7 @@ public class PodcastsPageTests
     }
 
     [Fact]
-    public async Task Playback_a_stored_episode_leads_with_resume_and_save_to_device_turns_outlined()
+    public async Task Playback_an_idle_stored_card_sits_at_the_saved_position_and_offers_resume()
     {
         var feed = Podcast("Tidewater Talks");
         var stored = Episode(feed, "Logbooks", PodcastAudioState.Stored, e => { e.PlaybackPositionSeconds = 754; e.DurationSeconds = 3127; });
@@ -747,10 +898,55 @@ public class PodcastsPageTests
         var cut = page.Render();
         Expand(cut, stored);
 
-        var buttons = cut.FindAll($"#pod-{stored.Id} .pod-audio-actions button");
-        Assert.Equal("Resume from 12:34, Logbooks", buttons[0].GetAttribute("aria-label"));
-        Assert.Contains("Save to device", buttons[1].TextContent, StringComparison.Ordinal);
-        Assert.Contains("outlined", buttons[1].ClassName, StringComparison.OrdinalIgnoreCase);
+        var toggle = Action(cut, PodcastAudioAction.Play, stored);
+        Assert.Equal("Resume from 12:34, Logbooks", toggle.GetAttribute("aria-label"));
+        Assert.Null(toggle.GetAttribute("aria-disabled"));
+        Assert.Equal("754", cut.Find($"#pod-{stored.Id} .odc-mplayer-seek").GetAttribute("value"));
+        // No session yet: the level belongs to one, so there is no volume button.
+        Assert.Empty(cut.FindAll($"#pod-{stored.Id} [aria-label^='Volume']"));
+        Assert.Equal(["Save to device", "Remove from server"], MenuLabels(cut, stored));
+    }
+
+    [Fact] // a seek on the idle card starts the session at that position, not at the saved one
+    public async Task Playback_a_seek_on_the_idle_card_starts_playback_there()
+    {
+        var feed = Podcast("Tidewater Talks");
+        var stored = Episode(feed, "Logbooks", PodcastAudioState.Stored, e => { e.PlaybackPositionSeconds = 754; e.DurationSeconds = 3127; });
+        await using var page = new Harness([feed], [stored]);
+        var module = PlayerModule(page);
+
+        var cut = page.Render();
+        Expand(cut, stored);
+        cut.Find($"#pod-{stored.Id} .odc-mplayer-seek").Change("1800");
+
+        cut.WaitForAssertion(() => Assert.Contains(module.Invocations, i => i.Identifier == "start"));
+        var start = module.Invocations.First(i => i.Identifier == "start");
+        Assert.Contains("startAt = 1800", start.Arguments[1]!.ToString(), StringComparison.Ordinal);
+        cut.WaitForAssertion(() => Assert.Equal("Pause, Logbooks", cut.Find($"#{PodcastAudioActions.PlayerToggleId(stored.Id)}").GetAttribute("aria-label")));
+    }
+
+    [Fact]
+    public async Task Playback_a_chapter_pick_on_the_idle_card_starts_playback_at_the_chapter()
+    {
+        var feed = Podcast("Tidewater Talks");
+        var stored = Episode(feed, "Logbooks", PodcastAudioState.Stored, e => e.DurationSeconds = 3127);
+        await using var page = new Harness([feed], [stored]);
+        page.Details[stored.Id] = Detail(stored, d => d.Chapters =
+        [
+            new() { StartMs = 0, Title = "Leaving port" },
+            new() { StartMs = 724_000, Title = "The winter of 1881" },
+        ]);
+        var module = PlayerModule(page);
+
+        var cut = page.Render();
+        Expand(cut, stored);
+        cut.WaitForElement($"#pod-{stored.Id} .odc-mplayer-tools .odc-popmenu-trigger").Click();
+        cut.WaitForElement("[role=menuitemradio]");
+        cut.FindAll("[role=menuitemradio]")[1].Click();
+
+        cut.WaitForAssertion(() => Assert.Contains(module.Invocations, i => i.Identifier == "start"));
+        var start = module.Invocations.First(i => i.Identifier == "start");
+        Assert.Contains("startAt = 724", start.Arguments[1]!.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -793,7 +989,7 @@ public class PodcastsPageTests
     }
 
     [Fact]
-    public async Task Playback_an_unsupported_format_removes_play_and_says_why()
+    public async Task Playback_an_unsupported_format_disables_the_card_and_says_why()
     {
         var feed = Podcast("Tidewater Talks");
         var stored = Episode(feed, "Logbooks", PodcastAudioState.Stored, e => e.Audio.ContentType = "audio/ogg");
@@ -805,7 +1001,10 @@ public class PodcastsPageTests
         Action(cut, PodcastAudioAction.Play, stored).Click();
 
         cut.WaitForElement($"#{PodcastAudioActions.UnsupportedId(stored.Id)}");
-        Assert.Empty(cut.FindAll($"#{PodcastAudioActions.ActionId(PodcastAudioAction.Play, stored.Id)}"));
+        // The card turns disabled; Save to device stays in its ⋯, which takes focus.
+        Assert.Equal("true", cut.Find($"#{PodcastAudioActions.PlayerToggleId(stored.Id)}").GetAttribute("aria-disabled"));
+        Assert.Contains(page.Context.Ctx.JSInterop.Invocations, i => i.Identifier == "odsFocusFirstIn"
+            && Equals(i.Arguments[0], PodcastAudioActions.PlayerActionsId(stored.Id)));
         Assert.DoesNotContain(module.Invocations, i => i.Identifier == "start");
         cut.WaitForAssertion(() => Assert.Contains("can’t play this audio format", Polite(cut), StringComparison.Ordinal));
     }
@@ -848,6 +1047,9 @@ public class PodcastsPageTests
         {
             e.DurationSeconds = 3127;
             e.FeedTitle = "Tidewater Talks";
+            e.SeasonNumber = 1;
+            e.EpisodeNumber = 23;
+            e.PublishedAtUtc = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
             e.ArtworkSource = EpisodeArtworkSource.FeedCustomImage;
             e.FeedCustomImageVersion = version;
         });
@@ -869,7 +1071,10 @@ public class PodcastsPageTests
         var img = player.QuerySelector(".odc-mplayer-art img")!;
         Assert.Equal($"http://localhost/api/news-feeds/{feed.Id}/custom-image?v={version}", img.GetAttribute("src"));
         Assert.Contains("contain", img.ClassList);
-        Assert.Contains("Tidewater Talks", player.QuerySelector(".odc-mplayer-sub")!.TextContent, StringComparison.Ordinal);
+        var sub = player.QuerySelector(".odc-mplayer-sub")!;
+        Assert.Equal("Tidewater Talks", sub.QuerySelector("bdi")!.TextContent);
+        Assert.Contains("Tidewater Talks · S1E23Season 1, episode 23 · ", sub.TextContent, StringComparison.Ordinal);
+        Assert.Equal("1 Dec 2026", sub.QuerySelector("time")!.TextContent);
         cut.WaitForAssertion(() => Assert.StartsWith("Chapters, 1 of 2",
             cut.Find($"#pod-{stored.Id} .odc-mplayer-tools .odc-popmenu-trigger").GetAttribute("aria-label"), StringComparison.Ordinal));
     }
@@ -906,7 +1111,7 @@ public class PodcastsPageTests
         Expand(cut, stored);
         Play(cut, stored);
 
-        Assert.Empty(cut.FindAll($"#pod-{stored.Id} .pod-audio-actions"));
+        Assert.Empty(cut.FindAll($"#{PodcastAudioActions.ActionId(PodcastAudioAction.Download, stored.Id)}"));
         Assert.Equal("More actions, Logbooks", cut.Find($"#{PodcastAudioActions.PlayerActionsId(stored.Id)} button").GetAttribute("aria-label"));
         cut.Find($"#{PodcastAudioActions.PlayerActionsId(stored.Id)} button").Click();
         cut.WaitForElement("div.mud-menu-item");
@@ -987,16 +1192,13 @@ public class PodcastsPageTests
         if (playing)
         {
             Play(cut, stored);
-            PlayerAction(cut, stored, "Remove from server");
-        }
-        else
-        {
-            Action(cut, PodcastAudioAction.Remove, stored).Click();
         }
 
+        Action(cut, PodcastAudioAction.Remove, stored).Click();
+
+        // Remove from server is in the card's ⋯ whether or not the episode plays.
         cut.WaitForAssertion(() => Assert.Contains("Remove audio from the server?", cut.Markup, StringComparison.Ordinal));
-        Assert.Equal(playing ? PodcastAudioActions.PlayerActionsId(stored.Id) : PodcastAudioActions.ActionId(PodcastAudioAction.Remove, stored.Id),
-            cut.FindComponent<OdsConfirmDialog>().Instance.ReturnFocusToId);
+        Assert.Equal(PodcastAudioActions.PlayerActionsId(stored.Id), cut.FindComponent<OdsConfirmDialog>().Instance.ReturnFocusToId);
     }
 
     [Fact]
@@ -1062,11 +1264,12 @@ public class PodcastsPageTests
         cut.FindAll(".mud-dialog button").Single(b => b.TextContent.Trim().EndsWith("Remove", StringComparison.Ordinal)).Click();
 
         cut.WaitForAssertion(() => Assert.True(stoppedFirst));
-        Assert.Empty(cut.FindAll(".odc-mplayer"));
+        // The card stays, back in the not-downloaded state.
+        cut.WaitForAssertion(() => Assert.Contains("Not downloaded to the server.", cut.Find($"#pod-{stored.Id} .odc-mplayer-status").TextContent, StringComparison.Ordinal));
     }
 
-    [Fact] // the player (and its ⋯) is gone once the DELETE starts, so a refusal must not close focus back onto it
-    public async Task Playback_a_failed_remove_from_the_players_menu_returns_focus_to_the_remove_button()
+    [Fact] // stopping the session keeps the card and its ⋯, so a refusal closes focus back onto the ⋯
+    public async Task Playback_a_failed_remove_stops_the_session_and_returns_focus_to_the_cards_menu()
     {
         var feed = Podcast("Tidewater Talks");
         var stored = Episode(feed, "Logbooks", PodcastAudioState.Stored);
@@ -1083,10 +1286,9 @@ public class PodcastsPageTests
         Assert.Equal(PodcastAudioActions.PlayerActionsId(stored.Id), cut.FindComponent<OdsConfirmDialog>().Instance.ReturnFocusToId);
         cut.FindAll(".mud-dialog button").Single(b => b.TextContent.Trim().EndsWith("Remove", StringComparison.Ordinal)).Click();
 
-        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".odc-mplayer")));
-        cut.WaitForAssertion(() => Assert.Equal(PodcastAudioActions.ActionId(PodcastAudioAction.Remove, stored.Id),
-            cut.FindComponent<OdsConfirmDialog>().Instance.ReturnFocusToId));
-        Assert.NotNull(cut.Find($"#{PodcastAudioActions.ActionId(PodcastAudioAction.Remove, stored.Id)}"));
+        cut.WaitForAssertion(() => Assert.Equal("Play, Logbooks", cut.Find($"#{PodcastAudioActions.PlayerToggleId(stored.Id)}").GetAttribute("aria-label")));
+        Assert.Equal(PodcastAudioActions.PlayerActionsId(stored.Id), cut.FindComponent<OdsConfirmDialog>().Instance.ReturnFocusToId);
+        Assert.NotNull(cut.Find($"#{PodcastAudioActions.PlayerActionsId(stored.Id)}"));
     }
 
     [Fact]

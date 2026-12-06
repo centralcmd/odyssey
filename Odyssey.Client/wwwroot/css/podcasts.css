@@ -16,27 +16,20 @@
 }
 
 /* ---------- The Audio panel (PodcastAudioActions) ----------
-   One outlined card (surface, 1px divider border, --radius-md, no shadow) —
-   the reading cards' surface, so the panel reads as part of the episode. */
+   One MediaPlayer card (layout="card") in every audio state — it is the
+   panel's surface, so the panel adds no border of its own. Under it, only the
+   lines that explain the card: the cooldown ("Available again at 14:32.")
+   and the polling trouble lines with Check again. */
 .pod-content { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
-.pod-audio {
-  display: flex; flex-direction: column; gap: var(--space-3); min-width: 0;
-  padding: var(--space-4) var(--space-5); border: var(--border-thin) solid var(--mud-palette-divider);
-  border-radius: var(--radius-md); background: var(--mud-palette-surface);
-}
-@media (max-width: 600px) { .pod-audio { padding: var(--space-4); } }
-.pod-audio-head { display: flex; align-items: flex-start; gap: var(--space-2); min-width: 0; }
-.pod-audio-ic { font-size: var(--icon-md); color: var(--mud-palette-text-secondary); margin-top: 2px; }
-.pod-audio-line { margin: 0; flex: 1 1 auto; min-width: 0; font: var(--fw-medium) var(--fs-body2)/var(--lh-normal) var(--font-sans); color: var(--mud-palette-text-primary); }
-.pod-audio-spin { display: inline-flex; align-items: center; }
-.pod-audio-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.pod-act { display: inline-flex; }
+.pod-audio { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 /* Long labels wrap at 320 px instead of overflowing (1.4.10). */
-.pod-audio-actions .odc-btn, .pod-audio-trouble .odc-btn { white-space: normal; text-align: start; height: auto; min-height: var(--space-8); }
+.pod-audio .odc-mplayer-primary, .pod-audio-trouble .odc-btn { white-space: normal; text-align: start; height: auto; min-height: var(--space-8); }
 .pod-audio-sub { margin: 0; font: var(--fw-regular) var(--fs-body2)/var(--lh-normal) var(--font-sans); color: var(--mud-palette-text-secondary); }
 .pod-audio-trouble { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
 
-/* ---------- Sections (About · Chapters · Show notes · Images) ---------- */
+/* ---------- Description tiles (About · Show notes) and sections (Chapters · Images) ----------
+   min-width: 0 lets a long unbroken run (a URL) wrap inside the wide tile instead of widening the grid track. */
+.pod-text-tiles .odc-infotile { min-width: 0; }
 .pod-section { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .pod-media { max-inline-size: 40rem; }
 
