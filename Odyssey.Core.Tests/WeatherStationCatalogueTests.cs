@@ -208,6 +208,29 @@ public sealed class WeatherStationCatalogueTests
         Assert.Equal(h.Time.GetUtcNow().UtcDateTime.AddMinutes(30), fill.NotBeforeUtc);
     }
 
+    /// <summary>A store that fails after Frost answered backs off like a failed request (PR #660 review): no resend every tick.</summary>
+    [Fact]
+    public async Task A_failed_store_after_an_answer_backs_off()
+    {
+        using var h = new WeatherTestHarness(Start);
+        await SeedPlaceholdersAsync(h, "SN1");
+        var context = h.NewContext();
+        h.Observations.Catalogue = _ =>
+        {
+            // The database goes away between the answer and the save.
+            context.Dispose();
+            return new StationDescribeResult(true, []);
+        };
+        var fill = Fill(h);
+
+        await Assert.ThrowsAsync<ObjectDisposedException>(() =>
+            fill.RunAsync(context, h.Observations, "ops@example.org", "client-id", CancellationToken.None));
+
+        Assert.Equal(h.Time.GetUtcNow().UtcDateTime.AddMinutes(1), fill.NotBeforeUtc);
+        Assert.False((await RunFillAsync(h, fill)).Sent);
+        Assert.Single(h.Observations.DescribeCalls);
+    }
+
     /// <summary>AC 19: the fill sends at most one request a tick, of at most 50 ids.</summary>
     [Fact]
     public async Task The_fill_sends_one_request_a_tick_of_at_most_fifty_ids()

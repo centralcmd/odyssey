@@ -535,9 +535,9 @@ public class WeatherHistorySectionTests : IDisposable
         Assert.Equal("Measured at Oslo - Blindern II", rows[1].QuerySelectorAll("td")[^1].TextContent);
         Assert.Equal("No temperature station that day", rows[2].QuerySelector("td[colspan='4']")!.TextContent);
         Assert.Equal("Not measured", rows[3].QuerySelector("td[colspan='4']")!.TextContent);
-        // No entry for the day: the cell is there, and empty.
+        // No entry for the day: the cell is there and reads as the table's other empty values do.
         Assert.Equal(4, rows[4].QuerySelectorAll("td").Length);
-        Assert.Equal("", rows[4].QuerySelectorAll("td")[^1].TextContent);
+        Assert.Equal("—", rows[4].QuerySelectorAll("td")[^1].TextContent);
     }
 
     [Fact]

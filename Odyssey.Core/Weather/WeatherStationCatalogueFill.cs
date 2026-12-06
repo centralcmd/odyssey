@@ -62,15 +62,41 @@ public sealed class WeatherStationCatalogueFill(TimeProvider time, ILogger logge
         if (!result.Succeeded)
         {
             // Nothing is stamped: a network error, timeout, 429 or 5xx says nothing about the ids.
-            backoff = backoff is { } last ? Min(last * 2, MaxBackoff) : FirstBackoff;
-            var wait = result.RetryAfter is { } retryAfter && retryAfter > backoff ? retryAfter : backoff.Value;
-            NotBeforeUtc = now + wait;
+            var wait = BackOff(now, result.RetryAfter);
             logger.LogWarning("Weather station catalogue fill failed ({FailureKind}); next try after {Wait}.", result.FailureKind, wait);
             return (true, result.FailureKind ?? WeatherFetchFailureKind.ProviderError);
         }
 
+        try
+        {
+            await StoreAsync(context, due, result, now, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // A store that fails after Frost answered backs off too, or a lasting database fault would re-send the
+            // same by-id request every tick (PR #660 review).
+            BackOff(now, null);
+            throw;
+        }
+
         backoff = null;
         NotBeforeUtc = null;
+        logger.LogDebug("Weather station catalogue fill: {Asked} asked, {Described} described.", due.Count, result.Stations.Count);
+        return (true, null);
+    }
+
+    /// <summary>Doubles the backoff (1 min up to 1 h), or takes a longer Retry-After; returns the wait.</summary>
+    private TimeSpan BackOff(DateTime now, TimeSpan? retryAfter)
+    {
+        backoff = backoff is { } last ? Min(last * 2, MaxBackoff) : FirstBackoff;
+        var wait = retryAfter is { } r && r > backoff ? r : backoff.Value;
+        NotBeforeUtc = now + wait;
+        return wait;
+    }
+
+    private static async Task StoreAsync(
+        OdysseyContext context, List<string> due, StationDescribeResult result, DateTime now, CancellationToken cancellationToken)
+    {
         var described = result.Stations.Where(s => due.Contains(s.StationId, StringComparer.Ordinal))
             .ToDictionary(s => s.StationId, StringComparer.Ordinal);
         var rows = await context.WeatherObservationStations
@@ -90,8 +116,6 @@ public sealed class WeatherStationCatalogueFill(TimeProvider time, ILogger logge
         }
 
         await context.SaveChangesAsync(cancellationToken);
-        logger.LogDebug("Weather station catalogue fill: {Asked} asked, {Described} described.", due.Count, described.Count);
-        return (true, null);
     }
 
     /// <summary>

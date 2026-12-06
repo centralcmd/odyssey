@@ -489,6 +489,24 @@ public class LocationMapTests : IAsyncLifetime
     }
 
     [Fact]
+    public void A_move_and_new_markers_in_one_render_move_the_main_pin_first()
+    {
+        cache.Next = Styles;
+        SetupCreate();
+        module.SetupVoid("setMarkers", _ => true).SetVoidResult();
+        var cut = RenderWithMarkers([Marker("SN1")]);
+        cut.WaitForAssertion(() => Assert.Single(module.Invocations["create"]));
+
+        // The station is within a degree of the new position only: the JS checks it against the centre it holds.
+        cut.Render(p => p
+            .Add(c => c.Latitude, 62.9m)
+            .Add(c => c.Markers, [Marker("SN9", 63.2m, 10.2m)]));
+
+        var order = module.Invocations.Select(i => i.Identifier).Where(i => i is "update" or "setMarkers").ToList();
+        Assert.Equal(["update", "setMarkers"], order);
+    }
+
+    [Fact]
     public void Markers_arriving_on_an_empty_map_refit_the_view()
     {
         cache.Next = Styles;

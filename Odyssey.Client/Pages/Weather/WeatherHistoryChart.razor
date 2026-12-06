@@ -239,7 +239,7 @@
                                 <td>@Cell(m, o)</td>
                             }
                         }
-                        <td><bdi>@(StationLine(c)?.Text)</bdi></td>
+                        <td><bdi>@(StationLine(c)?.Text ?? "—")</bdi></td>
                     }
                     else if (NoStationLine(c) is { } none)
                     {

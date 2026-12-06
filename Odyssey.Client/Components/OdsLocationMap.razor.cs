@@ -187,7 +187,14 @@ public partial class OdsLocationMap
 
     protected override async Task OnParametersSetAsync()
     {
+        // The main pin first: setMarkers re-validates the markers against the map's CURRENT centre, so a point that
+        // moved and changed its stations in one render must move before its new pins are sent (PR #660 review).
+        await UpdateMainPinAsync();
         await SyncMarkersAsync();
+    }
+
+    private async Task UpdateMainPinAsync()
+    {
         if ((Latitude, Longitude, Name) == _shown)
         {
             return;
