@@ -462,7 +462,7 @@ public sealed class WeatherPointService
     // ── Purge (endpoints 7–8) ─────────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Endpoint 7: deletes the point's measured data only. Allowed once history is off. Resumable: an interrupted
+    /// Endpoint 7: deletes the point's measured data only, turning historical data off in the fence's own save. Resumable: an interrupted
     /// history purge is completed by a repeat; an interrupted <b>full</b> delete is refused here
     /// (<c>purge-in-progress</c>) — endpoint 8 completes it. False when the point is unknown.
     /// </summary>
@@ -487,11 +487,6 @@ public sealed class WeatherPointService
 
         if (point.PurgeStartedAt is null)
         {
-            if (mode == WeatherPurgeMode.HistoryOnly && point.HistoryEnabled)
-            {
-                throw new WeatherConflictException(WeatherConflictException.StillEnabled, "Turn historical weather data off before deleting it.");
-            }
-
             if (mode == WeatherPurgeMode.Full && (await settings.GetAsync(cancellationToken)).HouseholdDefaultPointId == pointId)
             {
                 throw new WeatherConflictException(WeatherConflictException.HouseholdDefault,
@@ -507,11 +502,12 @@ public sealed class WeatherPointService
 
             // Step 1: fence. From here no fetch can claim the point, a fenced ingest discards, and every write but a
             // repeat of a purge returns 409. A concurrent DELETE loses on a token and gets a 409.
-            // A full delete turns both halves off in the same save as the fence, so it is one step for the Admin.
+            // Each delete turns off what it removes in the same save as the fence, so it is one step for the Admin:
+            // a history purge turns historical data off, a full delete both halves.
+            point.HistoryEnabled = false;
             if (mode == WeatherPurgeMode.Full)
             {
                 point.ForecastEnabled = false;
-                point.HistoryEnabled = false;
             }
 
             point.PurgeStartedAt = now;

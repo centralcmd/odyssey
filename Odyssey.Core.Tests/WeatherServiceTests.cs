@@ -1121,13 +1121,16 @@ public class WeatherServiceTests
     }
 
     [Fact]
-    public async Task A_history_purge_is_refused_while_history_is_on_even_with_the_forecast_off()
+    public async Task A_history_purge_with_history_on_turns_it_off_and_keeps_the_point()
     {
         using var h = new WeatherTestHarness();
         var cabin = await h.EnableAsync("Cabin", forecast: false);
 
-        var error = await Assert.ThrowsAsync<WeatherConflictException>(() => h.Admin().PurgeHistoryAsync(cabin.Id, WeatherTestHarness.AdminId, CancellationToken.None));
-        Assert.Equal(WeatherConflictException.StillEnabled, error.Code);
+        Assert.True(await h.Admin().PurgeHistoryAsync(cabin.Id, WeatherTestHarness.AdminId, CancellationToken.None));
+
+        var point = await h.NewContext().WeatherPoints.AsNoTracking().SingleAsync(p => p.WeatherPointId == cabin.Id);
+        Assert.False(point.HistoryEnabled);
+        Assert.Null(point.PurgeStartedAt);
     }
 
     [Fact]

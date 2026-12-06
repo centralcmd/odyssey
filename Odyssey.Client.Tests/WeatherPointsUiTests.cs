@@ -681,6 +681,20 @@ public partial class WeatherPointsUiTests
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Deleting_history_while_it_is_on_says_it_stops_in_the_same_step(bool history)
+    {
+        var point = Point("Oslo", OsloId) with { HistoryEnabled = history };
+        await using var ctx = PageContext(Weather(point), AdminClaims);
+        var cut = ctx.Render<ProvidersHost>(p => p.AddChildContent<WeatherPointPurgeDialog>(d => d
+            .Add(x => x.Open, true).Add(x => x.Point, point).Add(x => x.Mode, WeatherPurgeMode.HistoryOnly)));
+
+        var effects = cut.Find("ul.wx-effects").TextContent;
+        Assert.Equal(history, effects.Contains("historical data stops being fetched", StringComparison.Ordinal));
+    }
+
     // A user presses the <button>, not the wrapper span: MudButton stops click propagation unless told
     // otherwise, so a click on the button must still reach the dialog's handler.
     [Theory]

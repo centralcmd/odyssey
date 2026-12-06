@@ -428,7 +428,7 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
     // ── Purge and delete (AC 11a, 20, 21) ────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task Purge_and_delete_keep_their_guards_then_204_and_the_places_are_unlinked()
+    public async Task Purge_and_delete_each_turn_off_what_they_remove_then_204_and_the_places_are_unlinked()
     {
         var factory = Factory;
         using var client = factory.ClientFor(Admin);
@@ -438,26 +438,20 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
         Assert.Equal(HttpStatusCode.NoContent,
             (await client.PutAsJsonAsync("/api/weather/preferences", new UpdateWeatherPreferences { DefaultPointId = point.WeatherPointId })).StatusCode);
 
-        var historyOn = await client.DeleteAsync($"/api/weather/points/{point.WeatherPointId}/history");
-        Assert.Equal(HttpStatusCode.Conflict, historyOn.StatusCode);
-        Assert.Contains(WeatherConflictException.StillEnabled, await historyOn.Content.ReadAsStringAsync(), StringComparison.Ordinal);
-
-        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync("/api/system-settings",
-            new SystemSettingsUpdate { WeatherDefaultPointId = point.WeatherPointId.ToString() })).StatusCode);
-        var off = (await (await client.PutAsJsonAsync($"/api/weather/points/{point.WeatherPointId}", Update(point, history: false)))
-            .Content.ReadFromJsonAsync<WeatherPointUpdateResult>(Json))!.Point;
+        // History is still on: the history delete turns it off itself, in one step, and keeps the forecast.
         Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/weather/points/{point.WeatherPointId}/history")).StatusCode);
+        var afterHistory = (await client.GetFromJsonAsync<ExistingWeatherPoint>($"/api/weather/points/{point.WeatherPointId}", Json))!;
+        Assert.False(afterHistory.HistoryEnabled);
+        Assert.False(afterHistory.PurgeInProgress);
 
-        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync("/api/system-settings", new SystemSettingsUpdate { WeatherDefaultPointId = "" })).StatusCode);
-        // The forecast is still on: the delete turns it off itself, in one step.
-        Assert.True(off.ForecastEnabled);
+        // The forecast is still on: the point delete turns it off itself, in one step.
+        Assert.True(afterHistory.ForecastEnabled);
         Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/weather/points/{point.WeatherPointId}")).StatusCode);
 
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/weather/points/{point.WeatherPointId}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync($"/api/weather/points/{point.WeatherPointId}")).StatusCode);
         Assert.Null((await client.GetFromJsonAsync<ExistingLocation>($"/api/locations/{place.LocationId}", Json))!.WeatherPoint);
         Assert.Null((await client.GetFromJsonAsync<WeatherPreferences>("/api/weather/preferences", Json))!.DefaultPoint);
-        Assert.NotNull(off);
     }
 
     [Fact]
@@ -1026,7 +1020,7 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
         var point = await CreatePointAsync(client, tracked: true);
 
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/api/weather/points/{point.WeatherPointId}/refresh", null)).StatusCode);
-        Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync($"/api/weather/points/{point.WeatherPointId}/history")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/weather/points/{point.WeatherPointId}/history")).StatusCode);
         Assert.Equal(HttpStatusCode.TooManyRequests, (await client.DeleteAsync($"/api/weather/points/{point.WeatherPointId}")).StatusCode);
     }
 

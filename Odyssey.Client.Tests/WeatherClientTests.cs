@@ -125,15 +125,15 @@ public class WeatherClientTests : IDisposable
     public void The_point_menu_follows_state_and_claims()
     {
         var point = Row(Location());
-        Assert.Equal(["Weather settings…", "Refresh forecast", "Delete weather point…"], PointLabels(point));
-        Assert.Equal(["Weather settings…", "Refresh forecast"], PointLabels(point with { IsHouseholdDefault = true }));
+        Assert.Equal(["Weather settings…", "Refresh forecast", "Delete weather history…", "Delete weather point…"], PointLabels(point));
+        Assert.Equal(["Weather settings…", "Refresh forecast", "Delete weather history…"], PointLabels(point with { IsHouseholdDefault = true }));
         Assert.Equal(["Weather settings…", "Delete weather history…"], PointLabels(point with { ForecastEnabled = false, HistoryEnabled = false, IsHouseholdDefault = true }).Take(2));
         Assert.Equal(["Weather settings…", "Delete weather history…", "Delete weather point…"], PointLabels(point with { ForecastEnabled = false, HistoryEnabled = false }));
         Assert.Equal(["Weather settings…", "Refresh forecast", "Delete weather history…", "Delete weather point…"], PointLabels(point with { HistoryEnabled = false }));
         Assert.Equal(["Continue deleting…"], PointLabels(point with { PurgeInProgress = true }));
         // Absent without the claim, never dimmed (AC 22).
         Assert.Empty(PointLabels(point, canUpdate: false, canDelete: false));
-        Assert.Equal(["Delete weather point…"], PointLabels(point, canUpdate: false));
+        Assert.Equal(["Delete weather history…", "Delete weather point…"], PointLabels(point, canUpdate: false));
         Assert.Equal(["Delete weather history…", "Delete weather point…"], PointLabels(point with { ForecastEnabled = false, HistoryEnabled = false }, canUpdate: false));
         Assert.Equal(["Weather settings…"], PointLabels(point with { ForecastEnabled = false, HistoryEnabled = false }, canDelete: false));
         Assert.All(WeatherPointsPage.BuildRowActions(point, true, true, default, default, default, default).Where(i => !i.Divider),

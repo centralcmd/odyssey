@@ -1961,7 +1961,7 @@
       }
     },
     "DELETE /api/weather/points/{weatherPointId}/history": {
-      "summary": "Delete a weather point\u0027s measured data once its history is off. The point and its forecast stay.",
+      "summary": "Delete a weather point\u0027s measured data, turning its history off. The point and its forecast stay.",
       "tags": [
         "WeatherPoints"
       ],
