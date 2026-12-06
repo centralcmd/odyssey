@@ -104,14 +104,15 @@ public sealed class ExchangeRatesController : ControllerBase
     [EndpointDescription(@"Per requested code (repeated codes=, at most 4), the rate in force at the close of each
                         sampled period as units of mainCurrency (default NOK) per 1 unit of that code, resolved
                         exactly as conversions are: a stored row, a fetched reverse row inverted, or a hop via NOK.
-                        The window is from..to (ISO dates, UTC; to defaults to today and must not be in the
-                        future; an absent from starts at the earliest rate any requested code has). Sampling
-                        follows the window's length: up to 92 days one point per business day, up to 731 days one
-                        per ISO week (dated its Sunday), longer one per month (dated its last day); the last
-                        period closes on to. A period before a code's first rate has no point. Rates are
-                        unrounded. availableCurrencyCodes lists every active currency other than the main one
-                        with a rate into it in force now, also when no code is requested. 400 for an unknown or
-                        archived main currency, a malformed code, more than 4 codes, or an inverted window.")]
+                        The window is from..to (ISO dates, UTC; from no earlier than 1900-01-01; to defaults to
+                        today and must not be in the future; an absent from starts at the earliest rate any
+                        requested code has). Sampling follows the window's length: up to 92 days one point per
+                        business day, up to 731 days one per ISO week (dated its Sunday), longer one per month
+                        (dated its last day); the last period closes on to. A period before a code's first rate
+                        has no point. Rates are unrounded. available lists every active currency other than the
+                        main one with a rate into it in force now, as {currencyCode, latestRate}, also when no
+                        code is requested. 400 for an unknown or archived main currency, a malformed code, more
+                        than 4 codes, an inverted window, or a from before 1900-01-01.")]
     public async Task<IActionResult> GetHistory(
         [FromQuery] ExchangeRateHistoryQuery query, CancellationToken cancellationToken = default)
     {

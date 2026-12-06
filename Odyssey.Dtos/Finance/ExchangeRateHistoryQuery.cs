@@ -32,6 +32,12 @@ public sealed class ExchangeRateHistoryQuery
     /// <summary>The longest window, in days, sampled per week; anything longer is sampled per month.</summary>
     public const int MaxWeeklyDays = 731;
 
+    /// <summary>
+    /// The earliest <see cref="From"/> accepted. Bounds the sampled grid: without it a <c>from</c> of 0001-01-01
+    /// would make about 24,000 monthly points per currency. Older than any rate the app can hold.
+    /// </summary>
+    public static readonly DateOnly EarliestFrom = new(1900, 1, 1);
+
     /// <summary>The currency every rate is expressed in. Defaults to NOK; must be an active currency.</summary>
     [StringLength(3)]
     public string? MainCurrency { get; set; }
@@ -78,6 +84,11 @@ public sealed class ExchangeRateHistoryQuery
         if (From is { } from && from > to)
         {
             errors.Add((nameof(From), "'from' must not be after 'to'."));
+        }
+
+        if (From is { } early && early < EarliestFrom)
+        {
+            errors.Add((nameof(From), $"'from' must not be before {EarliestFrom:yyyy-MM-dd}."));
         }
 
         var codes = NormalizedCodes();

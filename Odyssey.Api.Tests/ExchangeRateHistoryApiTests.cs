@@ -96,6 +96,8 @@ public class ExchangeRateHistoryApiTests(ExchangeRateHistoryApiTests.Host host) 
     [InlineData("codes=US1", "Codes")]
     [InlineData("from=2026-02-01&to=2026-01-01", "From")]
     [InlineData("to=2999-01-01", "To")]
+    [InlineData("from=0001-01-01", "From")]
+    [InlineData("from=1899-12-31", "From")]
     public async Task Window_and_code_rules_answer_with_an_errors_dictionary(string query, string field)
     {
         using var client = Factory.ForCaller([PermissionClaims.ExchangeRatesRead]).CreateClient();

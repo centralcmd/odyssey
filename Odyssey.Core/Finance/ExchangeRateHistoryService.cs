@@ -29,7 +29,8 @@ public class ExchangeRateHistoryService(
     TimeProvider? injectedTimeProvider = null)
 {
     /// <summary>The lower bound when the request names no start: older than any rate the app can hold.</summary>
-    internal static readonly DateTime EarliestBound = new(1900, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+    internal static readonly DateTime EarliestBound =
+        ExchangeRateHistoryQuery.EarliestFrom.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
 
     private const string DefaultMainCurrency = "NOK";
 

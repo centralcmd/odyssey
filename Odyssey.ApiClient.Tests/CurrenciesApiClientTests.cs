@@ -82,6 +82,47 @@ public class CurrenciesApiClientTests
     }
 
     [Fact]
+    public async Task Rates_GetHistoryAsync_reads_the_body()
+    {
+        var (client, handler) = Create(api => new ExchangeRatesApiClient(api));
+        handler.Response = new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("""
+                {"mainCurrencyCode":"NOK","from":"2026-01-01","to":"2026-12-06","interval":1,
+                 "available":[{"currencyCode":"USD","latestRate":10.488}],
+                 "series":[{"currencyCode":"USD","points":[{"date":"2026-12-06","rate":10.488}]}],
+                 "attribution":"Norges Bank (NLOD 2.0)"}
+                """, System.Text.Encoding.UTF8, "application/json"),
+        };
+
+        var result = await client.GetHistoryAsync("NOK", ["USD"], null, null);
+
+        Assert.True(result.IsSuccess);
+        var history = result.Value!;
+        Assert.Equal(ExchangeRateHistoryInterval.Weekly, history.Interval);
+        Assert.Equal(new DateOnly(2026, 1, 1), history.From);
+        Assert.Equal(("USD", 10.488m), (history.Available[0].CurrencyCode, history.Available[0].LatestRate));
+        Assert.Equal((new DateOnly(2026, 12, 6), 10.488m), (history.Series[0].Points[0].Date, history.Series[0].Points[0].Rate));
+    }
+
+    [Fact]
+    public async Task Rates_GetHistoryAsync_keeps_a_400_and_its_field_errors()
+    {
+        var (client, handler) = Create(api => new ExchangeRatesApiClient(api));
+        handler.Response = new HttpResponseMessage(HttpStatusCode.BadRequest)
+        {
+            Content = new StringContent("""{"title":"One or more validation errors occurred.","errors":{"From":["'from' must not be after 'to'."]}}""",
+                                        System.Text.Encoding.UTF8, "application/problem+json"),
+        };
+
+        var result = await client.GetHistoryAsync("NOK", ["USD"], new DateOnly(2026, 2, 1), new DateOnly(2026, 1, 1));
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(HttpStatusCode.BadRequest, result.Status);
+        Assert.NotNull(result.Problem?.ErrorFor("From"));
+    }
+
+    [Fact]
     public async Task Rates_ListAsync_composes_target_and_status_filters()
     {
         var (client, handler) = Create(api => new ExchangeRatesApiClient(api));

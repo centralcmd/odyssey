@@ -215,7 +215,68 @@ public class ExchangeRateHistoryServiceTests
 
         Assert.Equal(["USD", "XYZ"], history.Series.Select(series => series.CurrencyCode));
         Assert.Empty(history.Series[1].Points);
-        Assert.Null(new ExchangeRateHistory().Attribution);
+    }
+
+    [Fact]
+    public async Task Only_the_main_currency_requested_asks_no_timeline_and_returns_no_series()
+    {
+        await using var context = await Seed(Rate("USD", "NOK", 10m, At(2026, 10, 20)));
+
+        var history = await Service(context).GetAsync(new ExchangeRateHistoryQuery { Codes = ["NOK"] });
+
+        Assert.Empty(history.Series);
+        Assert.Equal(["USD"], history.Available.Select(available => available.CurrencyCode));
+        Assert.Equal(Today, history.From); // no rate requested: the window is just its end
+    }
+
+    [Fact]
+    public async Task A_past_end_excludes_a_rate_from_the_next_day_on_and_keeps_one_from_that_day()
+    {
+        var end = new DateOnly(2026, 10, 14);
+        await using var context = await Seed(
+            Rate("USD", "NOK", 10m, At(2026, 10, 13)),
+            Rate("USD", "NOK", 11m, new DateTime(2026, 10, 14, 23, 59, 59, DateTimeKind.Utc)), // last instant of the end day
+            Rate("USD", "NOK", 12m, new DateTime(2026, 10, 15, 0, 0, 0, DateTimeKind.Utc))); // the bound is exclusive
+
+        var history = await Service(context).GetAsync(new ExchangeRateHistoryQuery
+        {
+            Codes = ["USD"],
+            From = new DateOnly(2026, 10, 13),
+            To = end,
+        });
+
+        Assert.Equal(end, history.To);
+        Assert.Equal([(new DateOnly(2026, 10, 13), 10m), (end, 11m)],
+            history.Series[0].Points.Select(point => (point.Date, point.Rate)));
+        // The picker's figure is the rate in force now, whatever window is charted.
+        Assert.Equal(12m, history.Available.Single().LatestRate);
+    }
+
+    [Fact]
+    public async Task With_no_start_and_an_end_before_the_first_rate_the_window_closes_on_the_end()
+    {
+        await using var context = await Seed(Rate("USD", "NOK", 10m, At(2026, 10, 20)));
+
+        var history = await Service(context).GetAsync(new ExchangeRateHistoryQuery
+        {
+            Codes = ["USD"],
+            To = new DateOnly(2026, 10, 1),
+        });
+
+        Assert.Equal((new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 1)), (history.From, history.To));
+        Assert.Empty(history.Series[0].Points);
+    }
+
+    [Fact]
+    public async Task An_archived_currency_is_not_offered_but_its_history_is_still_charted_when_asked()
+    {
+        // A reader's kept selection can name a currency archived since; its past rates are still real.
+        await using var context = await Seed(Rate("CHF", "NOK", 12m, At(2026, 10, 20)));
+
+        var history = await Service(context).GetAsync(new ExchangeRateHistoryQuery { Codes = ["CHF"], From = Today });
+
+        Assert.Empty(history.Available);
+        Assert.Equal([12m], history.Series[0].Points.Select(point => point.Rate));
     }
 
     [Theory]
@@ -251,5 +312,12 @@ public class ExchangeRateHistoryServiceTests
         Assert.Contains(errors, error => error.Field == "From");
         Assert.Equal(2, errors.Count(error => error.Field == "Codes"));
         Assert.Empty(new ExchangeRateHistoryQuery { Codes = ["usd", "USD", "eur", "sek", "gbp"] }.Validate(Today));
+    }
+
+    [Fact]
+    public void A_start_before_1900_is_refused_so_the_grid_stays_bounded()
+    {
+        Assert.Contains(new ExchangeRateHistoryQuery { From = new DateOnly(1, 1, 1) }.Validate(Today), error => error.Field == "From");
+        Assert.Empty(new ExchangeRateHistoryQuery { From = ExchangeRateHistoryQuery.EarliestFrom }.Validate(Today));
     }
 }
