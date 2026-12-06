@@ -65,6 +65,6 @@ public partial class WeatherSymbolImageTests
 
     // A script, an event handler, embedded HTML, or any href / url() / @import that is not a same-document
     // fragment or an inline data: URI.
-    [GeneratedRegex(@"<script|<foreignObject|\son[a-z]+\s*=|href\s*=\s*""(?!#|data:)|url\(\s*['""]?(?!#|data:)|@import", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"<script|<foreignObject|\son[a-z]+\s*=|href\s*=\s*['""](?!#|data:)|url\(\s*['""]?(?!#|data:)|@import", RegexOptions.IgnoreCase)]
     private static partial Regex Forbidden();
 }

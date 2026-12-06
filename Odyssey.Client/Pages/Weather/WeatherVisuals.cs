@@ -7,7 +7,9 @@ namespace Odyssey.Client.Pages.Weather;
 /// <summary>
 /// A MET symbol as the client shows it: MET Norway's own glyph (<see cref="Image"/>, a path under
 /// <c>wwwroot</c>), or, where MET has none (an unknown code, a dry day nobody measured the sky of), the Material
-/// Icons glyph <see cref="Icon"/>. The words are always rendered beside it or carried as its accessible name.
+/// Icons glyph <see cref="Icon"/>. <see cref="Icon"/> is drawn only when <see cref="Image"/> is null; for a
+/// symbol with an image it is the neutral <c>cloud</c> and means nothing. The words are always rendered beside the
+/// glyph or carried as its accessible name.
 /// </summary>
 public sealed record WeatherSymbolInfo(string? Code, string Label, string Icon, bool Known, string? Image = null);
 
