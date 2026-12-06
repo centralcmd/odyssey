@@ -50,6 +50,33 @@ public static class WeatherStationGroups
         })];
 
     /// <summary>
+    /// The Admin point read's stations (issue #657 §5.1): <see cref="Refs"/> plus the station id and, from a described
+    /// catalogue row, the municipality and position. A placeholder or missing row leaves those null; the height is the
+    /// station row's, the value the choice was made on.
+    /// </summary>
+    public static IReadOnlyList<WeatherPointStation> PointStations(
+        IEnumerable<WeatherStation> stations, IReadOnlyDictionary<string, WeatherObservationStation> catalogue)
+    {
+        var rows = stations.OrderBy(st => st.Group).ToList();
+        return [.. Refs(rows).Zip(rows, (reference, row) =>
+        {
+            var described = row.StationId is { } id && catalogue.TryGetValue(id, out var entry) && entry.FetchedAtUtc is not null ? entry : null;
+            return new WeatherPointStation
+            {
+                Group = reference.Group,
+                Name = reference.Name,
+                DistanceKm = reference.DistanceKm,
+                MaxDistanceKm = reference.MaxDistanceKm,
+                StationId = row.StationId,
+                Municipality = described?.Municipality is { } municipality ? DisplayName(municipality) : null,
+                Latitude = described?.Latitude,
+                Longitude = described?.Longitude,
+                AltitudeMeters = row.StationId is null ? null : row.AltitudeMeters,
+            };
+        })];
+    }
+
+    /// <summary>
     /// False only once every group has been looked up and none found a station. A place never looked up reads as
     /// having one, so it is never reported as without a station when nobody has asked.
     /// </summary>

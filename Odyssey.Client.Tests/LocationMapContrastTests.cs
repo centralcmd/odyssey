@@ -110,6 +110,32 @@ public class LocationMapContrastTests
         }
     }
 
+    /// <summary>
+    /// Issue #659 AC 6: a station pin is told from the location pin by shape and glyph, and holds on any tile like
+    /// it — its fill or one of its two rings reaches 3:1 on white and on black, and its glyph 3:1 on its fill.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void The_station_pin_holds_on_any_tile_and_its_glyph_on_its_fill(bool dark)
+    {
+        var fill = Colour(Declaration(MapCss, ".loc-map-pin-station", "background"), dark);
+        var edges = Vars(Declaration(MapCss, ".loc-map-pin-station", "box-shadow"))
+            .Where(v => v.StartsWith("--mud-palette-", StringComparison.Ordinal))
+            .Select(v => (Name: v, Rgb: Token(v, dark)))
+            .Append((Name: "fill", Rgb: fill))
+            .ToList();
+        Assert.Equal(3, edges.Count);
+
+        foreach (var tile in new[] { White, Black })
+        {
+            Assert.True(
+                edges.Any(e => Ratio(e.Rgb, tile) >= NonText),
+                $"No station pin edge ({string.Join(", ", edges.Select(e => e.Name))}) reaches 3:1 on {tile} in the {Theme(dark)} theme.");
+        }
+
+        AssertRatio(Colour(Declaration(MapCss, ".loc-map-pin-station", "color"), dark), fill, NonText, "station glyph", dark);
+    }
+
     // ── CSS reading ──────────────────────────────────────────────────────────────────────────────
 
     private static string Read(params string[] parts) =>

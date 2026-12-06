@@ -432,7 +432,128 @@ public class WeatherHistorySectionTests : IDisposable
         Assert.Single(chart.FindAll(".odc-line-svg circle.wx-hist-dot"));
         Assert.Contains("3 of 10 days were not measured", chart.Markup);
         Assert.Contains("Break: not measured", chart.Markup);
-        Assert.Equal(3, chart.FindAll("td[colspan='3']").Count);
+        // High, low and mean, plus the Measured at column (#659): a not-measured row still spans every column.
+        Assert.Equal(3, chart.FindAll("td[colspan='4']").Count);
+    }
+
+    // ── Measured at (#659 §3.3) ─────────────────────────────────────────────────────────────────
+
+    private static readonly DateOnly StationFrom = new(2026, 10, 1);
+
+    /// <summary>
+    /// Five days: 0 measured at SN18700 before the site moved, 1 after it (a new site version, a new name), 2 not
+    /// measured with no temperature station that day, 3 not measured although a station was assigned, 4 measured
+    /// with no entry in the per-day list (an old backend).
+    /// </summary>
+    private static IRenderedComponent<WeatherHistoryChart> StationChart(BunitContext ctx, string[]? measures = null) =>
+        ctx.Render<WeatherHistoryChart>(p => p
+            .Add(c => c.Days, [Day(StationFrom, 2), Day(StationFrom.AddDays(1), 3), Day(StationFrom.AddDays(4), 4)])
+            .Add(c => c.From, StationFrom).Add(c => c.To, StationFrom.AddDays(4)).Add(c => c.LocationName, "Cabin")
+            .Add(c => c.Measures, measures ?? [WeatherMeasures.Temperature])
+            .Add(c => c.ObservedDayStations,
+            [
+                new WeatherObservedDayStations { Date = StationFrom, SiteVersion = 1, TemperatureStationId = "SN18700", PrecipitationStationId = "SN18700" },
+                new WeatherObservedDayStations { Date = StationFrom.AddDays(1), SiteVersion = 2, TemperatureStationId = "SN18700" },
+                new WeatherObservedDayStations { Date = StationFrom.AddDays(2), SiteVersion = 2, TemperatureStationId = null },
+                new WeatherObservedDayStations { Date = StationFrom.AddDays(3), SiteVersion = 2, TemperatureStationId = "SN18700" },
+            ])
+            .Add(c => c.ObservationStations,
+            [
+                new WeatherHistoryStation { StationId = "SN18700", SiteVersion = 1, Name = "Oslo - Blindern", DistanceKm = 3 },
+                new WeatherHistoryStation { StationId = "SN18700", SiteVersion = 2, Name = "Oslo - Blindern II\u202E" },
+            ]));
+
+    [Fact]
+    public async Task The_tooltip_names_the_station_of_the_day_and_its_site_version()
+    {
+        await using var ctx = Context();
+        var chart = StationChart(ctx);
+        var hits = chart.FindAll("rect.odc-lc-hit");
+
+        hits[0].MouseEnter();
+        Assert.Equal("Measured at Oslo - Blindern, 3 km", chart.Find(".odc-lc-tip .wx-hist-tip-st").TextContent);
+        Assert.NotNull(chart.Find(".odc-lc-tip .wx-hist-tip-st bdi"));
+
+        // The point moved: the next day reads the new site's row, its name cleaned of the bidi override.
+        chart.FindAll("rect.odc-lc-hit")[1].MouseEnter();
+        Assert.Equal("Measured at Oslo - Blindern II", chart.Find(".odc-lc-tip .wx-hist-tip-st").TextContent);
+
+        chart.FindAll("rect.odc-lc-hit")[2].MouseEnter();
+        var tip = chart.Find(".odc-lc-tip");
+        Assert.Equal("No temperature station that day", tip.QuerySelector(".wx-hist-tip-gap")!.TextContent);
+        Assert.DoesNotContain("Not measured", tip.TextContent);
+
+        chart.FindAll("rect.odc-lc-hit")[3].MouseEnter();
+        tip = chart.Find(".odc-lc-tip");
+        Assert.Contains("Not measured — the station didn’t report this day", tip.TextContent);
+        Assert.Empty(tip.QuerySelectorAll(".wx-hist-tip-st"));
+
+        // A day the response names no station for has no line at all.
+        chart.FindAll("rect.odc-lc-hit")[4].MouseEnter();
+        tip = chart.Find(".odc-lc-tip");
+        Assert.Empty(tip.QuerySelectorAll(".wx-hist-tip-st"));
+        Assert.Empty(tip.QuerySelectorAll(".wx-hist-tip-gap"));
+    }
+
+    [Fact]
+    public async Task The_line_follows_the_plotted_group()
+    {
+        await using var ctx = Context();
+        var chart = StationChart(ctx, [WeatherMeasures.Precipitation]);
+
+        chart.FindAll("rect.odc-lc-hit")[1].MouseEnter();
+        Assert.Equal("No precipitation station that day", chart.Find(".odc-lc-tip .wx-hist-tip-gap").TextContent);
+    }
+
+    [Fact]
+    public async Task The_keyboard_readout_ends_with_the_station_sentence()
+    {
+        await using var ctx = Context();
+        var chart = StationChart(ctx);
+        var plot = chart.Find(".odc-lc-plot");
+
+        plot.Focus();
+        plot.KeyDown("ArrowLeft");
+        Assert.EndsWith(": not measured", chart.Find(".odc-sr-only[aria-live]").TextContent);
+        plot.KeyDown("ArrowLeft");
+        Assert.EndsWith(": No temperature station that day", chart.Find(".odc-sr-only[aria-live]").TextContent);
+        plot.KeyDown("ArrowLeft");
+        plot.KeyDown("ArrowLeft");
+        Assert.EndsWith("mean 2°. Measured at Oslo - Blindern, 3 km.", chart.Find(".odc-sr-only[aria-live]").TextContent);
+    }
+
+    [Fact]
+    public async Task The_table_has_a_measured_at_column_and_the_no_station_row_spans_it()
+    {
+        await using var ctx = Context();
+        var chart = StationChart(ctx);
+
+        Assert.Equal(["Date", "High", "Low", "Mean", "Measured at"], chart.FindAll("thead th").Select(th => th.TextContent));
+        var rows = chart.FindAll("tbody tr");
+        Assert.Equal("Measured at Oslo - Blindern, 3 km", rows[0].QuerySelectorAll("td")[^1].TextContent);
+        Assert.NotNull(rows[0].QuerySelector("td:last-child > bdi"));
+        Assert.Equal("Measured at Oslo - Blindern II", rows[1].QuerySelectorAll("td")[^1].TextContent);
+        Assert.Equal("No temperature station that day", rows[2].QuerySelector("td[colspan='4']")!.TextContent);
+        Assert.Equal("Not measured", rows[3].QuerySelector("td[colspan='4']")!.TextContent);
+        // No entry for the day: the cell is there and reads as the table's other empty values do.
+        Assert.Equal(4, rows[4].QuerySelectorAll("td").Length);
+        Assert.Equal("—", rows[4].QuerySelectorAll("td")[^1].TextContent);
+    }
+
+    [Fact]
+    public async Task The_section_hands_the_day_stations_to_the_chart()
+    {
+        dayStationId = "SN18700";
+        Serve(measuredFrom: new DateOnly(2025, 3, 2), measuredThrough: Yesterday);
+        await using var ctx = Context();
+
+        var section = Render(ctx);
+
+        section.WaitForAssertion(() => Assert.Contains("Days measured", section.Markup));
+        var chart = section.FindComponent<WeatherHistoryChart>().Instance;
+        Assert.Equal(365, chart.ObservedDayStations.Count);
+        Assert.Equal("SN18700", Assert.Single(chart.ObservationStations).StationId);
+        Assert.Contains("Measured at Oslo - Blindern, 3 km", section.Find("tbody tr:last-child td:last-child").TextContent);
     }
 
     [Fact]
@@ -455,7 +576,7 @@ public class WeatherHistorySectionTests : IDisposable
         // (1+1.5+2+3.5+4.5+5+5.5) = 23 mm over the window; the amount axis names its unit once.
         Assert.Contains("23.0 mm total", chart.Find(".odc-sc-legend").TextContent);
         Assert.Contains(">mm</text>", chart.Markup);
-        Assert.Equal(["Date", "Precipitation"], chart.FindAll("thead th").Select(th => th.TextContent));
+        Assert.Equal(["Date", "Precipitation", "Measured at"], chart.FindAll("thead th").Select(th => th.TextContent));
     }
 
     [Fact]
@@ -600,6 +721,9 @@ public class WeatherHistorySectionTests : IDisposable
 
     private IReadOnlyList<WeatherStationRef> stations = Stations;
 
+    /// <summary>The temperature station every served day names (#659); null serves no per-day stations at all.</summary>
+    private string? dayStationId;
+
     private void Serve(DateOnly? measuredFrom, DateOnly? measuredThrough, bool station = true, bool configured = true) =>
         weather.Setup(w => w.DailyAsync(It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), CabinPoint, It.IsAny<CancellationToken>()))
             .ReturnsAsync((DateOnly from, DateOnly to, Guid? _, CancellationToken _) =>
@@ -615,6 +739,8 @@ public class WeatherHistorySectionTests : IDisposable
                     Status = days.Count > 0 ? WeatherStatus.Ok : WeatherStatus.NoData,
                     Days = days,
                     History = new WeatherHistoryBounds { MeasuredFrom = measuredFrom, MeasuredThrough = measuredThrough, HasObservationStation = station, ObservationsConfigured = configured, Stations = stations },
+                    ObservedDayStations = [.. days.Select(d => new WeatherObservedDayStations { Date = d.Date, SiteVersion = 1, TemperatureStationId = dayStationId })],
+                    ObservationStations = dayStationId is null ? [] : [new WeatherHistoryStation { StationId = dayStationId, SiteVersion = 1, Name = "Oslo - Blindern", DistanceKm = 3 }],
                 }, HttpStatusCode.OK);
             });
 

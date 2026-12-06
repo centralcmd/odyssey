@@ -40,4 +40,20 @@ public class LocationMapFrameCssTests
         Assert.True(space16.Success, "app.css declares no --space-16 in px.");
         Assert.Equal(256, int.Parse(space16.Groups["px"].Value, System.Globalization.CultureInfo.InvariantCulture) * 4);
     }
+
+    /// <summary>
+    /// Issue #659 AC 5, WCAG 2.5.8: a station pin's hit area is the control size on both axes, which is at least 24 px.
+    /// </summary>
+    [Fact]
+    public void A_station_pin_is_a_control_sized_target()
+    {
+        var component = File.ReadAllText(Path.Combine(ClientSource.Root, "Components", "OdsLocationMap.razor.css"));
+        var map = File.ReadAllText(Path.Combine(ClientSource.Root, "wwwroot", "css", "location-map.css"));
+        var ctrl = Regex.Match(component, @"--loc-map-ctrl:\s*(?<rem>[\d.]+)rem;");
+
+        Assert.True(ctrl.Success, "OdsLocationMap.razor.css declares no --loc-map-ctrl in rem.");
+        Assert.True(double.Parse(ctrl.Groups["rem"].Value, System.Globalization.CultureInfo.InvariantCulture) * 16 >= 24);
+        Assert.Matches(@"(?m)^\.loc-map-pin\s*\{[^}]*width:\s*var\(--loc-map-ctrl\);", map);
+        Assert.Matches(@"(?m)^\.loc-map-pin\.secondary\s*\{[^}]*height:\s*var\(--loc-map-ctrl\);", map);
+    }
 }

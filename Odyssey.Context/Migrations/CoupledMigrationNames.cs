@@ -27,10 +27,16 @@ public static class CoupledMigrationNames
     public const string RemoveIngredientPreparationAndRange = nameof(RemoveIngredientPreparationAndRange);
 
     /// <summary>
+    /// The station catalogue's data migration (issue #657): placeholders and the per-day station ids. Named by its
+    /// seam test in <c>Odyssey.IntegrationTests</c>.
+    /// </summary>
+    public const string BackfillWeatherObservationStations = nameof(BackfillWeatherObservationStations);
+
+    /// <summary>
     /// Every coupling above. It holds only migrations added after the November 2026 rebaseline: every coupling before it
     /// named a migration the baseline folded away, and the code behind each went with it.
     /// </summary>
-    public static IReadOnlyList<string> All { get; } = [RemoveIngredientPreparationAndRange];
+    public static IReadOnlyList<string> All { get; } = [RemoveIngredientPreparationAndRange, BackfillWeatherObservationStations];
 
     /// <summary>Whether <paramref name="migrationId"/> is the migration named <paramref name="name"/>.</summary>
     public static bool Matches(string migrationId, string name) =>

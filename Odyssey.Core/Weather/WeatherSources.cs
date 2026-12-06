@@ -67,8 +67,31 @@ public sealed record ObservationDayData(
     public string StationId { get; init; } = "";
 }
 
-/// <summary>A station a lookup chose: Frost's id and name, its distance from the site and its height.</summary>
-public sealed record FoundStation(string Id, string? Name, double DistanceKm, int? AltitudeMeters);
+/// <summary>
+/// A station a lookup chose: Frost's id and name, its distance from the site and its height, and — for the station
+/// catalogue (issue #657) — its municipality and position, each null when Frost gave none or an unusable one.
+/// </summary>
+public sealed record FoundStation(
+    string Id, string? Name, double DistanceKm, int? AltitudeMeters,
+    string? Municipality = null, decimal? Latitude = null, decimal? Longitude = null)
+{
+    /// <summary>The catalogue's description of this station.</summary>
+    public DescribedStation Describe() => new(Id, Name, Municipality, Latitude, Longitude, AltitudeMeters);
+}
+
+/// <summary>
+/// What Frost says about one station (issue #657 §4), already validated: a Frost-shaped id, sanitized text, and a
+/// position that is either a pair in range or absent.
+/// </summary>
+public sealed record DescribedStation(
+    string StationId, string? Name, string? Municipality, decimal? Latitude, decimal? Longitude, int? AltitudeMeters);
+
+/// <summary>A by-id description request: a 404/412 is a success with no stations (issue #657 §9).</summary>
+public sealed record StationDescribeResult(
+    bool Succeeded,
+    IReadOnlyList<DescribedStation> Stations,
+    WeatherFetchFailureKind? FailureKind = null,
+    TimeSpan? RetryAfter = null);
 
 public sealed record StationLookupResult(bool Succeeded, FoundStation? Station, WeatherFetchFailureKind? FailureKind = null, TimeSpan? RetryAfter = null);
 
@@ -84,6 +107,13 @@ public interface IWeatherObservationSource
     /// <summary>The nearest suitable station reporting <paramref name="group"/>, or none when there is none in reach.</summary>
     Task<StationLookupResult> FindStationAsync(
         WeatherSiteQuery site, WeatherMeasureGroup group, string contact, string clientId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The catalogue's metadata for <paramref name="stationIds"/> (every one a valid Frost id), in one request. Ids
+    /// Frost does not know are simply absent from the answer.
+    /// </summary>
+    Task<StationDescribeResult> DescribeStationsAsync(
+        IReadOnlyCollection<string> stationIds, string contact, string clientId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Daily values of <paramref name="elements"/> for <c>[from, to]</c>, inclusive, from every station in one

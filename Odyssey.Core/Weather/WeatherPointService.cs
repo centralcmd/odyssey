@@ -606,6 +606,13 @@ public sealed class WeatherPointService
             .ToDictionaryAsync(s => s.WeatherPointId, cancellationToken);
         var stations = (await context.WeatherStations.AsNoTracking().Where(st => ids.Contains(st.WeatherPointId)).ToListAsync(cancellationToken))
             .ToLookup(st => st.WeatherPointId);
+        // The station catalogue for the page's stations: one query by id set, never one per point (issue #657 §10).
+        var stationIds = stations.SelectMany(g => g).Select(st => st.StationId).OfType<string>().Distinct().ToList();
+        var catalogue = stationIds.Count == 0
+            ? new Dictionary<string, WeatherObservationStation>(StringComparer.Ordinal)
+            : await context.WeatherObservationStations.AsNoTracking()
+                .Where(c => stationIds.Contains(c.StationId))
+                .ToDictionaryAsync(c => c.StationId, StringComparer.Ordinal, cancellationToken);
         // One aggregate read for the page, whatever the window counts (#436 §5.2).
         var windowRows = await context.WeatherPointHistoryWindows.AsNoTracking()
             .Where(w => ids.Contains(w.WeatherPointId))
@@ -653,7 +660,7 @@ public sealed class WeatherPointService
                 LinkedLocationCount = linked?.GetValueOrDefault(point.WeatherPointId),
                 // As on the daily response: no station only once every lookup came back empty, never before one ran.
                 HasObservationStation = WeatherStationGroups.HasAny(point.StationResolvedAtUtc, pointStations),
-                Stations = WeatherStationGroups.Refs(pointStations),
+                Stations = WeatherStationGroups.PointStations(pointStations, catalogue),
                 LastForecastSuccessUtc = Utc(schedule?.LastForecastSuccessUtc),
                 ForecastFailureKind = schedule?.ForecastFailureKind,
                 LastObservationSuccessUtc = Utc(schedule?.LastObservationSuccessUtc),

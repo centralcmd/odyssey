@@ -53,5 +53,11 @@ point. Rules that are easy to get backwards:
 - **Runs, observations and days reference the point with `RESTRICT`** (delete goes through the batched purger);
   sites, schedule and stations cascade; `WeatherForecastSteps` has no key to the point at all.
 - **Distances are whole kilometres** (`WeatherDistance`), computed at read time, never stored.
+- **The station catalogue, `WeatherObservationStations`, has no key in or out** (issue #657): public MET metadata
+  keyed on the Frost id, shared by every point, never touched by a purge or delete. Every read tolerates a missing
+  or placeholder row (`FetchedAtUtc` null). It has two writers: `WeatherStationCatalogue`, on its own context outside
+  the fetch fence (so a discarded fenced save keeps it, and its failure never blocks that save), and the fill step,
+  once per tick after the point passes, which never touches a schedule and backs off on its own. Only ids passing
+  `WeatherRules.IsStationId` are stored or sent to Frost.
 - **A converted point kept its location's GUID.** Nothing may resolve a bare id across `Locations` and
   `WeatherPoints`.
