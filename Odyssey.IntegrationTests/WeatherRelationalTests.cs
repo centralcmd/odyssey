@@ -115,16 +115,16 @@ public class WeatherRelationalTests(MariaDbFixture fixture)
     }
 
     [SkippableFact]
-    public async Task Deleting_a_point_purges_it_in_batches_and_sets_every_linked_place_to_null()
+    public async Task Deleting_a_point_purges_it_in_batches_and_leaves_the_places_near_it()
     {
-        // AC 21 on real MariaDB: the SET NULL key unlinks the places; the purger removes the rows in batches.
+        // Issue #387 AC 21 on real MariaDB: the purger removes the rows in batches. No place references a point
+        // (issue #665), so the places near it stay as they were.
         Skip.IfNot(fixture.Available, fixture.SkipReason);
         await MigratedAsync();
         var pointId = await EnabledPointAsync();
         var keep = await EnabledPointAsync("Cabin");
-        var first = await PlaceAsync("First", pointId);
-        var second = await PlaceAsync("Second", pointId);
-        var other = await PlaceAsync("Other", keep);
+        var first = await PlaceAsync("First");
+        var second = await PlaceAsync("Second");
         await SeedHistoryAsync(pointId, steps: RelationalWeatherHistoryPurger.BatchSize * 2 + 500);
         await SeedHistoryAsync(keep, steps: 10);
 
@@ -146,8 +146,7 @@ public class WeatherRelationalTests(MariaDbFixture fixture)
         Assert.False(await verify.WeatherForecastSteps.AnyAsync(s => s.WeatherPointId == pointId));
         Assert.False(await verify.WeatherObservations.AnyAsync(o => o.WeatherPointId == pointId));
         Assert.False(await verify.WeatherDays.AnyAsync(d => d.WeatherPointId == pointId));
-        Assert.Equal([null, null], await verify.Locations.Where(l => l.LocationId == first || l.LocationId == second).Select(l => l.WeatherPointId).ToListAsync());
-        Assert.Equal(keep, (await verify.Locations.SingleAsync(l => l.LocationId == other)).WeatherPointId);
+        Assert.Equal(2, await verify.Locations.CountAsync(l => l.LocationId == first || l.LocationId == second));
 
         Assert.Equal(10, await verify.WeatherForecastSteps.CountAsync(s => s.WeatherPointId == keep));
         Assert.True(await verify.WeatherPoints.AnyAsync(w => w.WeatherPointId == keep));
@@ -175,7 +174,7 @@ public class WeatherRelationalTests(MariaDbFixture fixture)
 
         await using (var context = NewContext())
         {
-            var row = await Admin(context).GetAsync(pointId, true, CancellationToken.None);
+            var row = await Admin(context).GetAsync(pointId, CancellationToken.None);
             Assert.True(row!.PurgeInProgress);
             var refused = await Assert.ThrowsAsync<WeatherConflictException>(() => Admin(context).PurgeHistoryAsync(pointId, AdminId, CancellationToken.None));
             Assert.Equal(WeatherConflictException.PurgeInProgress, refused.Code);
@@ -258,7 +257,6 @@ public class WeatherRelationalTests(MariaDbFixture fixture)
             [("WeatherForecastRuns", "WeatherPointId")] = "RESTRICT",
             [("WeatherObservations", "WeatherPointId")] = "RESTRICT",
             [("WeatherDays", "WeatherPointId")] = "RESTRICT",
-            [("Locations", "WeatherPointId")] = "SET NULL",
         };
         foreach (var ((table, column), rule) in expected)
         {
@@ -270,6 +268,12 @@ public class WeatherRelationalTests(MariaDbFixture fixture)
                   AND r.REFERENCED_TABLE_NAME = 'WeatherPoints' AND r.DELETE_RULE = '{rule}'
                 """));
         }
+
+        // No place references a point any more (issue #665 §11): the column and its key are gone.
+        Assert.Equal(0, await MigrationSeam.CountAsync(context, """
+            SELECT COUNT(*) FROM information_schema.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Locations' AND COLUMN_NAME = 'WeatherPointId'
+            """));
 
         // The largest table gains no key, and the point has none back to its site (a cycle otherwise).
         Assert.Equal(0, await MigrationSeam.CountAsync(context, """
@@ -295,8 +299,8 @@ public class WeatherRelationalTests(MariaDbFixture fixture)
         var pointId = await EnabledPointAsync();
         await using (var context = NewContext())
         {
-            var current = (await Admin(context).GetAsync(pointId, true, CancellationToken.None))!;
-            var moved = await Admin(context).UpdateAsync(pointId, Update(current, latitude: 60.39299m), AdminId, true, CancellationToken.None);
+            var current = (await Admin(context).GetAsync(pointId, CancellationToken.None))!;
+            var moved = await Admin(context).UpdateAsync(pointId, Update(current, latitude: 60.39299m), AdminId, CancellationToken.None);
             Assert.Equal(2, moved!.Point.Site.Version);
         }
 
@@ -307,72 +311,6 @@ public class WeatherRelationalTests(MariaDbFixture fixture)
             """));
         await Assert.ThrowsAnyAsync<Exception>(() => verify.Database.ExecuteSqlRawAsync(
             $"UPDATE `WeatherPoints` SET `CurrentSiteVersion` = 0 WHERE `WeatherPointId` = '{pointId}'"));
-    }
-
-    // ── The link (AC 11, 22) ─────────────────────────────────────────────────────────────────────
-
-    [SkippableFact]
-    public async Task A_link_to_a_point_deleted_after_the_check_is_a_422_never_a_500()
-    {
-        Skip.IfNot(fixture.Available, fixture.SkipReason);
-        await MigratedAsync();
-        var pointId = await EnabledPointAsync();
-        var place = await PlaceAsync("Place", null);
-
-        // The point read passes on a REPEATABLE READ snapshot taken before the delete commits; the key then
-        // refuses the write (1452), which the service maps to the same 422 as an unknown point.
-        await using var context = NewContext();
-        var interceptor = new DeleteBeforeSave(fixture.ConnectionStringFor(Database), pointId);
-        await using var racing = new OdysseyContext(new DbContextOptionsBuilder<OdysseyContext>()
-            .UseMySql(fixture.ConnectionStringFor(Database), ServerVersion.AutoDetect(fixture.OdysseyConnectionString))
-            .AddInterceptors(interceptor)
-            .Options);
-
-        var error = await Assert.ThrowsAsync<Odyssey.Core.DomainUnprocessableException>(() =>
-            new WeatherLinkService(racing, new FakeTimeProvider(Noon)).SetAsync(place, pointId, AdminId, CancellationToken.None));
-
-        Assert.True(interceptor.Fired);
-        Assert.Equal(["weatherPointId"], error.Errors!.Keys);
-        Assert.Null((await context.Locations.SingleAsync(l => l.LocationId == place)).WeatherPointId);
-    }
-
-    [SkippableFact]
-    public async Task A_link_concurrent_with_a_merge_never_leaves_a_link_on_a_forwarder()
-    {
-        Skip.IfNot(fixture.Available, fixture.SkipReason);
-        await MigratedAsync();
-        var pointId = await EnabledPointAsync();
-        for (var round = 0; round < 6; round++)
-        {
-            var source = await PlaceAsync($"Source {round}", null);
-            var target = await PlaceAsync($"Target {round}", null);
-
-            await using var linkContext = NewContext();
-            await using var mergeContext = NewContext();
-            var link = Task.Run(async () =>
-            {
-                try
-                {
-                    await new WeatherLinkService(linkContext, new FakeTimeProvider(Noon)).SetAsync(source, pointId, AdminId, CancellationToken.None);
-                    return "linked";
-                }
-                catch (Odyssey.Core.DomainUnprocessableException ex) when (ex.Errors!.ContainsKey("id"))
-                {
-                    return "forwarder";
-                }
-            });
-            var merge = Task.Run(() => new Odyssey.Core.Journal.LocationService(mergeContext, new FakeTimeProvider(Noon))
-                .MergeAsync(source, target, Odyssey.Core.Locations.LocationClaims.Trusted, AdminId, CancellationToken.None));
-            var outcome = await link;
-            await merge;
-
-            await using var verify = NewContext();
-            var rows = await verify.Locations.Where(l => l.LocationId == source || l.LocationId == target)
-                .ToDictionaryAsync(l => l.LocationId, l => l.WeatherPointId);
-            Assert.Null(rows[source]);
-            // Linked before the merge: the survivor inherited the link. After: the link was refused (422 keyed id).
-            Assert.Equal(outcome == "linked" ? pointId : null, rows[target]);
-        }
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────────────────────────
@@ -394,7 +332,7 @@ public class WeatherRelationalTests(MariaDbFixture fixture)
         return point.WeatherPointId;
     }
 
-    private async Task<Guid> PlaceAsync(string name, Guid? pointId)
+    private async Task<Guid> PlaceAsync(string name)
     {
         await using var context = NewContext();
         var location = new Location
@@ -406,7 +344,6 @@ public class WeatherRelationalTests(MariaDbFixture fixture)
             AltitudeMeters = 12,
             TimeZoneId = "Europe/Oslo",
             Source = LocationSource.Manual,
-            WeatherPointId = pointId,
             CreatedAt = Noon,
             UpdatedAt = Noon,
         };
@@ -417,11 +354,11 @@ public class WeatherRelationalTests(MariaDbFixture fixture)
 
     private static async Task SetAsync(OdysseyContext context, Guid pointId, bool forecast, bool history)
     {
-        var current = (await Admin(context).GetAsync(pointId, true, CancellationToken.None))!;
+        var current = (await Admin(context).GetAsync(pointId, CancellationToken.None))!;
         var request = Update(current);
         request.ForecastEnabled = forecast;
         request.HistoryEnabled = history;
-        Assert.NotNull(await Admin(context).UpdateAsync(pointId, request, AdminId, true, CancellationToken.None));
+        Assert.NotNull(await Admin(context).UpdateAsync(pointId, request, AdminId, CancellationToken.None));
     }
 
     private static UpdateWeatherPoint Update(ExistingWeatherPoint current, decimal? latitude = null) => new()
@@ -436,37 +373,6 @@ public class WeatherRelationalTests(MariaDbFixture fixture)
         IsTracked = current.IsTracked,
         SettingsVersion = current.SettingsVersion,
     };
-
-    /// <summary>Deletes the point from another connection just before the first save of the context it is on.</summary>
-    private sealed class DeleteBeforeSave(string connectionString, Guid pointId) : Microsoft.EntityFrameworkCore.Diagnostics.SaveChangesInterceptor
-    {
-        public bool Fired { get; private set; }
-
-        public override async ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int>> SavingChangesAsync(
-            Microsoft.EntityFrameworkCore.Diagnostics.DbContextEventData eventData,
-            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result,
-            CancellationToken cancellationToken = default)
-        {
-            if (!Fired)
-            {
-                Fired = true;
-                await using var connection = new MySqlConnector.MySqlConnection(connectionString);
-                await connection.OpenAsync(cancellationToken);
-                foreach (var sql in new[]
-                {
-                    $"DELETE FROM `WeatherPointSchedules` WHERE `WeatherPointId` = '{pointId}'",
-                    $"DELETE FROM `WeatherPoints` WHERE `WeatherPointId` = '{pointId}'",
-                })
-                {
-                    await using var command = connection.CreateCommand();
-                    command.CommandText = sql;
-                    await command.ExecuteNonQueryAsync(cancellationToken);
-                }
-            }
-
-            return result;
-        }
-    }
 
     /// <summary>One run with <paramref name="steps"/> steps, plus an observation, a day and a second site — written in bulk.</summary>
     private async Task SeedHistoryAsync(Guid locationId, int steps)

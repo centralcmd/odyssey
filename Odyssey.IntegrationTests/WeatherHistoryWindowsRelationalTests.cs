@@ -117,7 +117,7 @@ public class WeatherHistoryWindowsRelationalTests(MariaDbFixture fixture)
         Assert.DoesNotContain(after[1].WeatherPointHistoryWindowId, before.Values);
         Assert.DoesNotContain(after[2].WeatherPointHistoryWindowId, before.Values);
 
-        var read = (await Admin(verify).GetAsync(id, true, CancellationToken.None))!;
+        var read = (await Admin(verify).GetAsync(id, CancellationToken.None))!;
         Assert.Equal(after.Select(w => w.FromDate), read.HistoryWindows!.Select(w => w.From));
     }
 
@@ -143,7 +143,7 @@ public class WeatherHistoryWindowsRelationalTests(MariaDbFixture fixture)
         }
 
         await using var verify = NewContext();
-        var read = (await Admin(verify).GetAsync(id, true, CancellationToken.None))!;
+        var read = (await Admin(verify).GetAsync(id, CancellationToken.None))!;
         Assert.Equal(2000, read.HistoryWindows!.Count);
         Assert.Equal(Set(1).Select(w => w.From!.Value).Order(), read.HistoryWindows.Select(w => w.From));
         Assert.Equal(2000, await verify.WeatherPointHistoryWindows.CountAsync(w => w.WeatherPointId == id));
@@ -321,7 +321,7 @@ public class WeatherHistoryWindowsRelationalTests(MariaDbFixture fixture)
     private static async Task ReplaceWindowsAsync(OdysseyContext context, Guid id, params WeatherHistoryWindowDto[] windows)
     {
         var admin = Admin(context);
-        var current = (await admin.GetAsync(id, true, CancellationToken.None))!;
+        var current = (await admin.GetAsync(id, CancellationToken.None))!;
         var update = new UpdateWeatherPoint
         {
             Name = current.Name,
@@ -335,7 +335,7 @@ public class WeatherHistoryWindowsRelationalTests(MariaDbFixture fixture)
             SettingsVersion = current.SettingsVersion,
             HistoryWindows = [.. windows],
         };
-        Assert.NotNull(await admin.UpdateAsync(id, update, AdminId, true, CancellationToken.None));
+        Assert.NotNull(await admin.UpdateAsync(id, update, AdminId, CancellationToken.None));
     }
 
     private async Task ResolveStationsAsync(Guid id) => await WindowFetching.ResolveStationsAsync(NewContext(), id, Morning);
