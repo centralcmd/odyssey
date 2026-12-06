@@ -39,7 +39,7 @@
         there is no fallback series, and the empty copy NAMES its cause, which the
         response carries because several of the causes cannot be told apart from the
         rest of the payload.
-      • The chart's period is the reader's (NetWorthRangeDialog, behind the head's settings
+      • The chart's period is the reader's (ChartRangeDialog, behind the head's settings
         button): last 6 or 12 months, all time from the earliest account, or a custom range.
         It persists in the "home-page" page state, so it sticks across visits. The figure and
         its change sit in the legend row under the plot rather than in the head.
@@ -47,9 +47,11 @@
         converted into the main currency, so the slices sum to the header's net worth.
       • Recent transactions are the eight newest rows from api/transactions, drawn
         with the design's Description · Tag · Status · Amount · Date columns.
+      • The exchange-rate history card (ExchangeRateHistoryCard) charts what the currencies the
+        reader picks are worth in the main currency over a period of their choosing.
       • Each region is permission-gated: the chart needs accounts.read, the table
-        needs transactions.read, the Watchlist instrument-prices.read; each is dropped
-        (not 403'd) when not granted.
+        needs transactions.read, the exchange-rate card exchangerates.read, the Watchlist
+        instrument-prices.read; each is dropped (not 403'd) when not granted.
 *@
 
 <MudStack Spacing="6">
@@ -123,9 +125,9 @@
                 </Sub>
             </OdsLineChart>
 
-            <NetWorthRangeDialog @bind-Open="_rangeDialogOpen" Value="_range" OnApply="ApplyRangeAsync"
-                                 MinDate="@(EarliestOpened?.ToDateTime(TimeOnly.MinValue))"
-                                 MaxDate="@TodayUtc.ToDateTime(TimeOnly.MinValue)" />
+            <ChartRangeDialog Title="Net worth chart" @bind-Open="_rangeDialogOpen" Value="_range" OnApply="ApplyRangeAsync"
+                              MinDate="@(EarliestOpened?.ToDateTime(TimeOnly.MinValue))"
+                              MaxDate="@TodayUtc.ToDateTime(TimeOnly.MinValue)" />
         }
 
         @* 2b · Asset / liability allocation — accounts plus, when the figure includes it, owned
@@ -146,7 +148,14 @@
         }
     }
 
-    @* 2c · Watchlist (issue #452) — instrument-prices.read only; it fetches once Home has resolved the
+    @* 2c · Exchange-rate history — exchangerates.read only; it fetches once Home has resolved the main currency,
+       above the Watchlist, as in the design system. *@
+    @if (_canReadExchangeRates)
+    {
+        <ExchangeRateHistoryCard MainCurrencyCode="@_resolvedMainCurrency" HeldCurrencyCodes="_heldCurrencyCodes" />
+    }
+
+    @* 2d · Watchlist (issue #452) — instrument-prices.read only; it fetches once Home has resolved the
        display currency, below the chart and the donuts and above Recent transactions, as in the design system. *@
     @if (_canReadInstrumentPrices)
     {

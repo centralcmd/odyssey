@@ -34,6 +34,27 @@ public partial class OdsTermHistoryChart
     /// <summary>Header of the date column in the text-equivalent table.</summary>
     [Parameter] public string TextEquivalentLabel { get; set; } = "Effective from";
 
+    /// <summary>
+    /// Seeds the selection for a host that keeps it between visits. Applied while the reader has not
+    /// picked; the rules still hold (unknown keys dropped, one group, the cap).
+    /// </summary>
+    [Parameter] public IReadOnlyList<string>? DefaultSelected { get; set; }
+
+    /// <summary>Every selection the reader makes, after the rules are applied.</summary>
+    [Parameter] public EventCallback<IReadOnlyList<string>> SelectedChanged { get; set; }
+
+    /// <summary>
+    /// Nothing is picked until the reader picks and the last line can be removed; the card then stays
+    /// with <see cref="EmptyLabel"/> in the plot (also when there is no series at all).
+    /// </summary>
+    [Parameter] public bool AllowEmpty { get; set; }
+
+    /// <summary>The plot's text when nothing is plotted (else the chart's own).</summary>
+    [Parameter] public string? EmptyLabel { get; set; }
+
+    /// <summary>The host's own controls, after the axis toggle (e.g. a range button).</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
+
     [Parameter] public string? Class { get; set; }
 
     /// <summary>The present, forwarded to the chart. Tests pin it.</summary>
@@ -88,11 +109,12 @@ public partial class OdsTermHistoryChart
             return;
         }
 
-        var chosen = Valid(_sel);
-        _active = chosen.Count > 0 ? chosen : [_list[0].Key];
+        var cap = Math.Max(1, Palette.Count);
+        var chosen = SeedGroup(Valid(_sel ?? DefaultSelected)).Take(cap).ToList();
+        _active = chosen.Count > 0 || AllowEmpty ? chosen : [_list[0].Key];
         _picked = _active
             .Select(k => _list.First(x => x.Key == k))
-            .Take(Math.Max(1, Palette.Count))
+            .Take(cap)
             .ToList();
 
         // Renew held leases in selection order, then give newcomers their own hue if free, else the
@@ -138,27 +160,45 @@ public partial class OdsTermHistoryChart
             .ToList();
     }
 
+    // A seeded selection obeys the group rule a picked one does: the group of its first valid key.
+    private List<string> SeedGroup(List<string> keys)
+    {
+        if (keys.Count == 0)
+        {
+            return keys;
+        }
+
+        var group = _list.First(x => x.Key == keys[0]).Group ?? "";
+        return keys.Where(k => (_list.First(x => x.Key == k).Group ?? "") == group).ToList();
+    }
+
     private string ColorOf(OdsTermHistorySeries x) =>
         _leases.GetValueOrDefault(x.Key) ?? x.Color ?? (Palette.Count > 0 ? Palette[0] : "var(--chart-1)");
 
     /// <summary>
     /// The picker's rules, applied to what the checkbox list proposes: a removal is honoured unless it
     /// empties the plot; an addition from another group replaces the selection; an addition past the
-    /// cap is refused.
+    /// cap is refused. With <paramref name="allowEmpty"/> the last line can be removed too.
     /// </summary>
     internal static List<string> NextSelection(
         IReadOnlyList<string> current,
         IReadOnlyCollection<string> proposed,
         IReadOnlyList<OdsTermHistorySeries> list,
-        int cap)
+        int cap,
+        bool allowEmpty = false)
     {
         var added = proposed.Where(k => !current.Contains(k)).ToList();
         if (added.Count == 0)
         {
-            return proposed.Count > 0 ? current.Where(proposed.Contains).ToList() : current.Take(1).ToList();
+            return proposed.Count > 0 || allowEmpty ? current.Where(proposed.Contains).ToList() : current.Take(1).ToList();
         }
 
         var x = list.First(y => y.Key == added[^1]);
+        if (current.Count == 0)
+        {
+            return [x.Key];
+        }
+
         var first = list.First(y => y.Key == current[0]);
         if ((x.Group ?? "") != (first.Group ?? ""))
         {
@@ -173,10 +213,11 @@ public partial class OdsTermHistoryChart
         return [.. current, x.Key];
     }
 
-    private void OnPick(IReadOnlyCollection<string> next)
+    private async Task OnPick(IReadOnlyCollection<string> next)
     {
-        _sel = NextSelection(_active, next, _list, Math.Max(1, Palette.Count));
+        _sel = NextSelection(_active, next, _list, Math.Max(1, Palette.Count), AllowEmpty);
         Resolve();
+        await SelectedChanged.InvokeAsync(_sel);
     }
 
     private void OnScale(string value)

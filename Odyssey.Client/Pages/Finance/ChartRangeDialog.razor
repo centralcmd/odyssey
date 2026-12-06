@@ -1,6 +1,8 @@
 @*
-    NetWorthRangeDialog — the net-worth chart's settings (Odyssey Design System · Dashboard ·
-    NetWorthRangeDialog): the period the history covers. A preset radio group; Custom opens a
+    ChartRangeDialog — a dashboard chart's settings (Odyssey Design System · Dashboard ·
+    ChartRangeDialog): the period the chart covers. Shared by the net-worth chart ("Net worth chart")
+    and the exchange-rate card ("Exchange rates chart"): same presets, same Custom rules, only the
+    title and the caller's default preset differ. A preset radio group; Custom opens a
     From / To pair, either end of which may be left empty to run as far as All time does. A custom
     span shorter than a month is refused on the To field, shown only after an Apply attempt.
 *@
@@ -32,6 +34,9 @@
 </OdsModal>
 
 @code {
+    /// <summary>The dialog's title, naming the chart it sets.</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
     [Parameter] public bool Open { get; set; }
     [Parameter] public EventCallback<bool> OpenChanged { get; set; }
 
@@ -49,7 +54,7 @@
     private static readonly IReadOnlyList<OdsRadioOption> PresetOptions =
         [.. NetWorthRange.Options.Select(o => new OdsRadioOption(o.Preset.ToString(), o.Label))];
 
-    private RenderFragment TitleFragment => @<text>Net worth chart</text>;
+    private RenderFragment TitleFragment => @<text>@Title</text>;
     private RenderFragment SubtitleFragment => @<text>Choose the period the chart covers.</text>;
 
     private NetWorthRangePreset _preset;
