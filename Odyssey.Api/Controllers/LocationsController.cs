@@ -31,6 +31,8 @@ public sealed class LocationsController : ControllerBase
         this.service = service;
     }
 
+    private const string PrivateNoStore = "private, no-store";
+
     [HttpGet(Name = "GetLocations")]
     [Authorize(Policy = PermissionClaims.LocationsRead)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(PagedResult<ExistingLocation>))]
@@ -39,6 +41,8 @@ public sealed class LocationsController : ControllerBase
     public async Task<IActionResult> Get(
         [FromQuery] LocationsQueryParams query, CancellationToken cancellationToken = default)
     {
+        // The nearest weather point is computed per read (issue #665 §6): nothing may cache it.
+        Response.Headers.CacheControl = PrivateNoStore;
         return Ok(await service.ListAsync(query, cancellationToken, User.LocationClaims()));
     }
 
@@ -50,6 +54,7 @@ public sealed class LocationsController : ControllerBase
     public async Task<IActionResult> Get(
         [FromRoute(Name = "id")] Guid id, CancellationToken cancellationToken = default)
     {
+        Response.Headers.CacheControl = PrivateNoStore;
         var location = await service.Get(id, cancellationToken, User.LocationClaims());
         return location is null ? this.NotFoundProblem($"Location ID {id} not found.") : Ok(location);
     }
@@ -92,34 +97,6 @@ public sealed class LocationsController : ControllerBase
 
         var updated = await service.Update(id, request, userId, cancellationToken, User.LocationClaims());
         return updated is null ? this.NotFoundProblem($"Location ID {id} not found.") : Ok(updated);
-    }
-
-    /// <summary>
-    /// Sets or clears the place's weather point (issue #387 §5 endpoint 10) — the only write of the link. Needs
-    /// <c>locations.update</c> and <c>weather.read</c> (the link names a point). Idempotent. A merged-away place is a
-    /// <c>422</c> keyed <c>id</c>; an unknown, purging or just-deleted point a <c>422</c> keyed <c>weatherPointId</c>.
-    /// </summary>
-    [HttpPut("{id:guid}/weather-point", Name = "PutLocationWeatherPoint")]
-    [Authorize(Policy = PermissionClaims.LocationsUpdate)]
-    [Authorize(Policy = PermissionClaims.WeatherRead)]
-    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(LocationWeatherPointLink))]
-    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
-    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity, Type = typeof(ProblemDetails))]
-    [EndpointSummary("Link a location to a weather point, or clear the link with null.")]
-    public async Task<IActionResult> PutWeatherPoint(
-        [FromRoute(Name = "id")] Guid id,
-        [FromBody] SetLocationWeatherPoint request,
-        [FromServices] WeatherLinkService links,
-        CancellationToken cancellationToken = default)
-    {
-        if (User.ActingUserId() is not { } userId)
-        {
-            return this.MissingUserProblem();
-        }
-
-        var link = await links.SetAsync(id, request.WeatherPointId, userId, cancellationToken);
-        return link is null ? this.NotFoundProblem($"Location ID {id} not found.") : Ok(link);
     }
 
     /// <summary>

@@ -20,14 +20,14 @@ internal static class WeatherPointServiceTestExtensions
         this WeatherPointService service, Guid pointId, bool forecast, bool history, bool tracked,
         decimal? latitude = null, decimal? longitude = null, string? zone = null)
     {
-        var current = await service.GetAsync(pointId, canReadLocations: true, CancellationToken.None);
+        var current = await service.GetAsync(pointId, CancellationToken.None);
         if (current is null)
         {
             return null;
         }
 
         return await service.UpdateAsync(pointId, Update(current, forecast, history, tracked, latitude, longitude, zone),
-            WeatherTestHarness.AdminId, canReadLocations: true, CancellationToken.None);
+            WeatherTestHarness.AdminId, CancellationToken.None);
     }
 
     public static UpdateWeatherPoint Update(
@@ -257,12 +257,14 @@ internal sealed class WeatherTestHarness : IDisposable
 
     /// <summary>
     /// A weather point created through the Admin service the way production gets one, at the position
-    /// <see cref="AddLocationAsync"/> gives a place by default, with a place of the same name linked to it.
+    /// <see cref="AddLocationAsync"/> gives a place by default (or at <paramref name="latitude"/>/<paramref name="longitude"/>),
+    /// with a place of the same name at the same position — so that place's nearest point is this one (issue #665).
     /// </summary>
     public async Task<TestPoint> EnableAsync(
-        string name = "Home", bool tracked = true, string zone = "Europe/Oslo", bool forecast = true, bool history = true)
+        string name = "Home", bool tracked = true, string zone = "Europe/Oslo", bool forecast = true, bool history = true,
+        decimal latitude = 59.91273m, decimal longitude = 10.75027m)
     {
-        var location = await AddLocationAsync(name, zone: zone);
+        var location = await AddLocationAsync(name, latitude, longitude, zone: zone);
         var point = await Admin().CreateAsync(new NewWeatherPoint
         {
             Name = name,
@@ -274,14 +276,9 @@ internal sealed class WeatherTestHarness : IDisposable
             HistoryEnabled = history,
             IsTracked = tracked,
         }, AdminId, CancellationToken.None);
-        await LinkAsync(location.LocationId, point.WeatherPointId);
         Context.ChangeTracker.Clear();
         return new TestPoint(point.WeatherPointId, location.LocationId, name);
     }
-
-    /// <summary>Links a place to a point through the link service.</summary>
-    public Task<LocationWeatherPointLink?> LinkAsync(Guid locationId, Guid? pointId, OdysseyContext? context = null) =>
-        new WeatherLinkService(context ?? NewContext(), Time).SetAsync(locationId, pointId, AdminId, CancellationToken.None);
 
     /// <summary>A Locationforecast run: hourly steps from <paramref name="fromUtc"/>, all at one temperature.</summary>
     public static ForecastFetchResult Run(DateTime issuedUtc, DateTime fromUtc, int hours, decimal temperature, string symbol = "cloudy") =>

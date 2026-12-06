@@ -262,6 +262,9 @@ public sealed record SystemSettingsDto
 
     public int WeatherMaxTrackedPoints { get; set; }
 
+    /// <summary>A place uses the nearest weather point within this many kilometres (issue #665).</summary>
+    public int WeatherNearestMaxDistanceKm { get; set; }
+
     /// <summary>The household default weather location id, or empty for none.</summary>
     public string WeatherDefaultPointId { get; set; } = string.Empty;
 

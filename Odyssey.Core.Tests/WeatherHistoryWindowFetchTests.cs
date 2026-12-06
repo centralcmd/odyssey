@@ -102,10 +102,10 @@ public class WeatherHistoryWindowFetchTests
     private static async Task ReplaceWindowsAsync(WeatherTestHarness h, Guid pointId, OdysseyContext context, params WeatherHistoryWindowDto[] windows)
     {
         var admin = h.Admin(context);
-        var current = (await admin.GetAsync(pointId, true, CancellationToken.None))!;
+        var current = (await admin.GetAsync(pointId, CancellationToken.None))!;
         var update = WeatherPointServiceTestExtensions.Update(current);
         update.HistoryWindows = [.. windows];
-        Assert.NotNull(await admin.UpdateAsync(pointId, update, WeatherTestHarness.AdminId, true, CancellationToken.None));
+        Assert.NotNull(await admin.UpdateAsync(pointId, update, WeatherTestHarness.AdminId, CancellationToken.None));
     }
 
     // ── AC 13a: the fence race ───────────────────────────────────────────────────────────────────
@@ -311,10 +311,10 @@ public class WeatherHistoryWindowFetchTests
                 break;
             default:
                 var admin = h.Admin(h.NewContext());
-                var current = (await admin.GetAsync(id, true, CancellationToken.None))!;
+                var current = (await admin.GetAsync(id, CancellationToken.None))!;
                 var update = WeatherPointServiceTestExtensions.Update(current, history: false);
                 update.HistoryWindows = [];
-                await admin.UpdateAsync(id, update, WeatherTestHarness.AdminId, true, CancellationToken.None);
+                await admin.UpdateAsync(id, update, WeatherTestHarness.AdminId, CancellationToken.None);
                 break;
         }
 
@@ -448,7 +448,7 @@ public class WeatherHistoryWindowFetchTests
 
         await ReplaceWindowsAsync(h, id, h.NewContext(), Set(1));
 
-        var read = (await h.Admin(h.NewContext()).GetAsync(id, true, CancellationToken.None))!;
+        var read = (await h.Admin(h.NewContext()).GetAsync(id, CancellationToken.None))!;
         Assert.Equal(2000, read.HistoryWindows!.Count);
         Assert.Equal(Set(1).Select(w => w.From!.Value).Order(), read.HistoryWindows.Select(w => w.From));
         Assert.Equal(2000, read.HistoryWindowSummary.Count);

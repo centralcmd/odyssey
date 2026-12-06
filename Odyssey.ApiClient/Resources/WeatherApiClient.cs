@@ -6,7 +6,7 @@ namespace Odyssey.ApiClient.Resources;
 /// <summary>
 /// Typed client for weather (issue #348; weather points, issue #387): the reads, the point picker and the
 /// caller's own point, and the Admin's weather points. Every read carries MET Norway's attribution, which the
-/// caller must show. Linking a place to a point is <see cref="ILocationsApiClient.SetWeatherPointAsync"/>.
+/// caller must show. A place uses its nearest point (issue #665); nothing links them.
 /// </summary>
 /// <remarks>
 /// Failures callers branch on: <c>409</c> with a <c>code</c> (<c>stale</c>, <c>duplicate-name</c>,
@@ -50,8 +50,11 @@ public interface IWeatherApiClient
 
     Task<ApiResult<ExistingWeatherPoint>> PointAsync(Guid weatherPointId, CancellationToken ct = default);
 
-    /// <summary>The places that use a point (id, name, whole-km distance); needs <c>locations.read</c> too.</summary>
-    Task<ApiResult<List<WeatherPointLinkedLocation>>> LinkedLocationsAsync(Guid weatherPointId, CancellationToken ct = default);
+    /// <summary>
+    /// The places whose nearest point within the cutoff is this one (issue #665 §5.4), with the cap and cutoff the read
+    /// used; needs <c>locations.read</c> too.
+    /// </summary>
+    Task<ApiResult<WeatherPointNearbyLocations>> NearbyLocationsAsync(Guid weatherPointId, CancellationToken ct = default);
 
     Task<ApiResult<ExistingWeatherPoint>> CreatePointAsync(NewWeatherPoint request, CancellationToken ct = default);
 
@@ -194,8 +197,8 @@ public sealed class WeatherApiClient(IOdysseyApi api) : IWeatherApiClient
     public Task<ApiResult<ExistingWeatherPoint>> PointAsync(Guid weatherPointId, CancellationToken ct = default) =>
         api.GetAsync<ExistingWeatherPoint>($"{Points}/{weatherPointId}", ct);
 
-    public Task<ApiResult<List<WeatherPointLinkedLocation>>> LinkedLocationsAsync(Guid weatherPointId, CancellationToken ct = default) =>
-        api.GetAsync<List<WeatherPointLinkedLocation>>($"{Points}/{weatherPointId}/linked-locations", ct);
+    public Task<ApiResult<WeatherPointNearbyLocations>> NearbyLocationsAsync(Guid weatherPointId, CancellationToken ct = default) =>
+        api.GetAsync<WeatherPointNearbyLocations>($"{Points}/{weatherPointId}/nearby-locations", ct);
 
     public Task<ApiResult<ExistingWeatherPoint>> CreatePointAsync(NewWeatherPoint request, CancellationToken ct = default) =>
         api.SendAsync<ExistingWeatherPoint>(HttpMethod.Post, Points, request, ct);

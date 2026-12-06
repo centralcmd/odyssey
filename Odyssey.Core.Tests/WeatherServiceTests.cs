@@ -499,14 +499,13 @@ public class WeatherServiceTests
     }
 
     [Fact]
-    public async Task Two_places_linked_to_one_point_cost_one_forecast_and_one_observation_request()
+    public async Task Two_places_near_one_point_cost_one_forecast_and_one_observation_request()
     {
-        // AC 15: the schedule works per point, so the number of linked places changes nothing it sends.
+        // Issue #387 AC 15: the schedule works per point, so the number of places it serves changes nothing it sends.
         using var h = new WeatherTestHarness(new DateTimeOffset(2026, 10, 23, 9, 0, 0, TimeSpan.Zero));
         h.Secrets.Frost = SecretResult.Found("client-id");
         var point = await h.EnableAsync("Oslo");
-        var street = await h.AddLocationAsync("Storgata 1");
-        await h.LinkAsync(street.LocationId, point.Id);
+        await h.AddLocationAsync("Storgata 1");
         // The stations are resolved already, so the run's one observation request is the daily fetch.
         await using (var context = h.NewContext())
         {
@@ -538,12 +537,11 @@ public class WeatherServiceTests
     }
 
     [Fact]
-    public async Task The_point_and_link_audit_lines_carry_ids_and_counts_never_a_name_or_a_coordinate()
+    public async Task The_point_audit_lines_carry_ids_and_counts_never_a_name_or_a_coordinate()
     {
         // AC 21 and 27.
         using var h = new WeatherTestHarness();
         var pointLog = new RecordingLogger<WeatherPointService>();
-        var linkLog = new RecordingLogger<WeatherLinkService>();
         var point = await new WeatherPointService(h.Context, h.Fetch(), h.Settings, new TrackedWeatherHistoryPurger(h.Context), h.Time, pointLog)
             .CreateAsync(new NewWeatherPoint
             {
@@ -555,24 +553,19 @@ public class WeatherServiceTests
                 HistoryEnabled = false,
                 IsTracked = false,
             }, WeatherTestHarness.AdminId, CancellationToken.None);
-        var first = await h.AddLocationAsync("Hidden Place One");
-        var second = await h.AddLocationAsync("Hidden Place Two");
-        foreach (var place in new[] { first, second })
-        {
-            await new WeatherLinkService(h.NewContext(), h.Time, linkLog).SetAsync(place.LocationId, point.WeatherPointId, WeatherTestHarness.AdminId, CancellationToken.None);
-        }
+        await h.AddLocationAsync("Hidden Place One", latitude: 59.91349m, longitude: 10.73889m);
+        await h.AddLocationAsync("Hidden Place Two", latitude: 59.91349m, longitude: 10.73889m);
 
         var admin = new WeatherPointService(h.NewContext(), h.Fetch(), h.Settings, new TrackedWeatherHistoryPurger(h.NewContext()), h.Time, pointLog);
         await admin.UpdateAsync(point.WeatherPointId, WeatherPointServiceTestExtensions.Update(point, latitude: 60.1m),
-            WeatherTestHarness.AdminId, true, CancellationToken.None);
+            WeatherTestHarness.AdminId, CancellationToken.None);
         Assert.True(await new WeatherPointService(h.NewContext(), h.Fetch(), h.Settings, new TrackedWeatherHistoryPurger(h.NewContext()), h.Time, pointLog)
             .DeleteAsync(point.WeatherPointId, WeatherTestHarness.AdminId, CancellationToken.None));
 
-        var lines = pointLog.Messages.Concat(linkLog.Messages).ToList();
+        var lines = pointLog.Messages.ToList();
         Assert.Contains(lines, l => l.Contains("created", StringComparison.Ordinal) && l.Contains(point.WeatherPointId.ToString(), StringComparison.Ordinal));
         Assert.Contains(lines, l => l.Contains("moved", StringComparison.Ordinal));
-        Assert.Contains(lines, l => l.Contains($"{point.WeatherPointId} deleted", StringComparison.Ordinal) && l.Contains("2 linked location(s) unlinked", StringComparison.Ordinal));
-        Assert.Equal(2, linkLog.Messages.Count(l => l.Contains(" set by ", StringComparison.Ordinal)));
+        Assert.Contains(lines, l => l.Contains($"{point.WeatherPointId} deleted", StringComparison.Ordinal));
         Assert.All(lines, l =>
         {
             Assert.DoesNotContain("Secret Street", l, StringComparison.Ordinal);
@@ -581,7 +574,6 @@ public class WeatherServiceTests
             Assert.DoesNotContain("60.1", l, StringComparison.Ordinal);
             Assert.DoesNotContain("10.7", l, StringComparison.Ordinal);
         });
-        Assert.Equal(2, await h.NewContext().Locations.CountAsync(l => l.WeatherPointId == null));
     }
 
     private static WeatherScheduleJob Job(WeatherTestHarness h)
@@ -626,11 +618,11 @@ public class WeatherServiceTests
         Assert.True(created.HistoryWindowSummary.HasOpenEnd);
         Assert.NotEqual(Guid.Empty, created.SettingsVersion);
         Assert.Equal(1, await h.NewContext().WeatherPointSchedules.CountAsync());
-        Assert.Null((await h.NewContext().Locations.SingleAsync(l => l.LocationId == location.LocationId)).WeatherPointId);
+        Assert.True(await h.NewContext().Locations.AnyAsync(l => l.LocationId == location.LocationId));
     }
 
     [Fact]
-    public async Task Create_from_a_location_copies_its_reviewed_position_and_leaves_it_unlinked()
+    public async Task Create_from_a_location_copies_its_reviewed_position_and_leaves_the_place_as_it_was()
     {
         using var h = new WeatherTestHarness();
         var location = await h.AddLocationAsync("Storgata 1");
@@ -659,7 +651,7 @@ public class WeatherServiceTests
 
         Assert.Equal("Storgata 1", created.Name);
         Assert.Equal((59.913m, 10.750m, 12, "Europe/Oslo"), (created.Site.Latitude, created.Site.Longitude, created.Site.AltitudeMeters!.Value, created.Site.TimeZoneId));
-        Assert.Null((await h.NewContext().Locations.SingleAsync(l => l.LocationId == location.LocationId)).WeatherPointId);
+        Assert.True(await h.NewContext().Locations.AnyAsync(l => l.LocationId == location.LocationId));
     }
 
     [Fact]
@@ -707,11 +699,11 @@ public class WeatherServiceTests
         Assert.Equal(WeatherConflictException.DuplicateName, onCreate.Code);
         Assert.Contains("name", onCreate.Errors!.Keys);
 
-        var current = (await h.Admin(h.NewContext()).GetAsync(bergen.Id, true, CancellationToken.None))!;
+        var current = (await h.Admin(h.NewContext()).GetAsync(bergen.Id, CancellationToken.None))!;
         var request = WeatherPointServiceTestExtensions.Update(current);
         request.Name = "Oslo";
         var onUpdate = await Assert.ThrowsAsync<WeatherConflictException>(() => h.Admin(h.NewContext()).UpdateAsync(
-            bergen.Id, request, WeatherTestHarness.AdminId, true, CancellationToken.None));
+            bergen.Id, request, WeatherTestHarness.AdminId, CancellationToken.None));
         Assert.Equal(WeatherConflictException.DuplicateName, onUpdate.Code);
     }
 
@@ -720,7 +712,7 @@ public class WeatherServiceTests
     {
         using var h = new WeatherTestHarness();
         var point = await h.EnableAsync();
-        var read = (await h.Admin(h.NewContext()).GetAsync(point.Id, true, CancellationToken.None))!;
+        var read = (await h.Admin(h.NewContext()).GetAsync(point.Id, CancellationToken.None))!;
 
         // The worker resolves the stations between the Admin's read and the PUT (AC 7): no rotation.
         await using (var worker = h.NewContext())
@@ -731,14 +723,14 @@ public class WeatherServiceTests
         }
 
         var first = WeatherPointServiceTestExtensions.Update(read, tracked: false);
-        var saved = await h.Admin(h.NewContext()).UpdateAsync(point.Id, first, WeatherTestHarness.AdminId, true, CancellationToken.None);
+        var saved = await h.Admin(h.NewContext()).UpdateAsync(point.Id, first, WeatherTestHarness.AdminId, CancellationToken.None);
         Assert.False(saved!.Point.IsTracked);
         Assert.NotEqual(read.SettingsVersion, saved.Point.SettingsVersion);
 
         // A second editor still holding the first read is refused.
         var second = WeatherPointServiceTestExtensions.Update(read, history: false);
         var stale = await Assert.ThrowsAsync<WeatherConflictException>(() => h.Admin(h.NewContext()).UpdateAsync(
-            point.Id, second, WeatherTestHarness.AdminId, true, CancellationToken.None));
+            point.Id, second, WeatherTestHarness.AdminId, CancellationToken.None));
         Assert.Equal(WeatherConflictException.Stale, stale.Code);
         Assert.True((await h.NewContext().WeatherPoints.SingleAsync()).HistoryEnabled);
     }
@@ -748,24 +740,23 @@ public class WeatherServiceTests
     {
         using var h = new WeatherTestHarness();
         var point = await h.EnableAsync();
-        var current = (await h.Admin().GetAsync(point.Id, true, CancellationToken.None))!;
+        var current = (await h.Admin().GetAsync(point.Id, CancellationToken.None))!;
 
         Assert.Null(await h.Admin(h.NewContext()).UpdateAsync(
-            Guid.NewGuid(), WeatherPointServiceTestExtensions.Update(current), WeatherTestHarness.AdminId, true, CancellationToken.None));
+            Guid.NewGuid(), WeatherPointServiceTestExtensions.Update(current), WeatherTestHarness.AdminId, CancellationToken.None));
         Assert.Equal(1, await h.NewContext().WeatherPoints.CountAsync());
     }
 
     [Fact]
-    public async Task Tracking_beyond_the_cap_is_a_422_keyed_isTracked_and_linked_places_do_not_count()
+    public async Task Tracking_beyond_the_cap_is_a_422_keyed_isTracked_and_places_near_a_point_do_not_count()
     {
         using var h = new WeatherTestHarness();
         h.Settings.Value = h.Settings.Value with { MaxTrackedPoints = 1 };
         var home = await h.EnableAsync("Home");
-        // Three more places linked to the one tracked point claim no scheduled slot (AC 8).
+        // Three more places served by the one tracked point claim no scheduled slot (issue #387 AC 8).
         for (var i = 0; i < 3; i++)
         {
-            var place = await h.AddLocationAsync($"Street {i}");
-            await h.LinkAsync(place.LocationId, home.Id);
+            await h.AddLocationAsync($"Street {i}");
         }
 
         var error = await Assert.ThrowsAsync<DomainUnprocessableException>(() => h.Admin(h.NewContext()).CreateAsync(new NewWeatherPoint
@@ -803,7 +794,7 @@ public class WeatherServiceTests
         await h.EnableAsync("Beta");
         h.Settings.Value = h.Settings.Value with { MaxTrackedPoints = 1 };
 
-        var rows = (await h.Admin().ListAsync(new WeatherPointsQueryParams(), true, CancellationToken.None)).Items;
+        var rows = (await h.Admin().ListAsync(new WeatherPointsQueryParams(), CancellationToken.None)).Items;
 
         Assert.False(rows.Single(r => r.Name == "Alpha").TrackingSuspended);
         var beta = rows.Single(r => r.Name == "Beta");
@@ -841,19 +832,19 @@ public class WeatherServiceTests
         // The point keeps its own site and is still fetched: the archived-place skip is gone with the key.
         Assert.Equal(WeatherAttemptStatus.Completed, attempt.Status);
         Assert.Equal(59.913m, h.Forecasts.LastSite!.Latitude);
-        var row = (await h.Admin(h.NewContext()).GetAsync(point.Id, true, CancellationToken.None))!;
+        var row = (await h.Admin(h.NewContext()).GetAsync(point.Id, CancellationToken.None))!;
         Assert.Equal(1, row.Site.Version);
     }
 
     // ── Admin: move ───────────────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task A_changed_rounded_position_starts_site_two_and_warns_with_the_linked_count()
+    public async Task A_changed_rounded_position_starts_site_two_with_no_advisory()
     {
+        // Issue #665 §5.5: the move advisory is gone; nearby-locations shows a move's effect.
         using var h = new WeatherTestHarness();
         var point = await h.EnableAsync();
-        var second = await h.AddLocationAsync("Cabin");
-        await h.LinkAsync(second.LocationId, point.Id);
+        await h.AddLocationAsync("Cabin");
 
         h.Time.Advance(TimeSpan.FromMinutes(1));
         var result = await h.Admin(h.NewContext()).SetAsync(point.Id, true, true, true, latitude: 60.39299m);
@@ -861,16 +852,11 @@ public class WeatherServiceTests
         Assert.Equal(2, result!.Point.Site.Version);
         Assert.Equal(60.393m, result.Point.Site.Latitude);
         Assert.Equal(2, await h.NewContext().WeatherPointSites.CountAsync());
-        var warning = Assert.Single(result.Warnings);
-        Assert.Equal(WeatherAdvisoryCode.LinkedLocationsFollowMove, warning.Code);
-        Assert.Equal(2, warning.Count);
-        Assert.Contains("2 places", warning.Message, StringComparison.Ordinal);
+        Assert.Empty(result.Warnings);
 
-        // Without locations.read the warning carries no count.
-        var blind = await h.Admin(h.NewContext()).UpdateAsync(point.Id,
-            WeatherPointServiceTestExtensions.Update(result.Point, latitude: 61.5m), WeatherTestHarness.AdminId, canReadLocations: false, CancellationToken.None);
-        Assert.Null(Assert.Single(blind!.Warnings).Count);
-        Assert.Null(blind.Point.LinkedLocationCount);
+        var again = await h.Admin(h.NewContext()).UpdateAsync(point.Id,
+            WeatherPointServiceTestExtensions.Update(result.Point, latitude: 61.5m), WeatherTestHarness.AdminId, CancellationToken.None);
+        Assert.Empty(again!.Warnings);
 
         await h.Fetch(h.NewContext()).FetchForecastAsync(point.Id, WeatherFetchMode.Scheduled, CancellationToken.None);
         Assert.Equal(61.5m, h.Forecasts.LastSite!.Latitude);
@@ -925,8 +911,7 @@ public class WeatherServiceTests
         Assert.Equal(0, await check.WeatherForecastRuns.CountAsync());
         Assert.Equal(0, await check.WeatherForecastSteps.CountAsync());
         Assert.Equal(0, await check.WeatherDays.CountAsync());
-        var place = await check.Locations.SingleAsync(l => l.LocationId == location.LocationId);
-        Assert.Null(place.WeatherPointId);
+        Assert.True(await check.Locations.AnyAsync(l => l.LocationId == location.LocationId));
         Assert.False(await h.Admin(h.NewContext()).DeleteAsync(location.Id, WeatherTestHarness.AdminId, CancellationToken.None));
     }
 
@@ -1224,7 +1209,7 @@ public class WeatherServiceTests
         schedule.LeaseUntilUtc = DateTime.MaxValue;
         await context.SaveChangesAsync();
 
-        var row = await h.Admin(h.NewContext()).GetAsync(location.Id, true, CancellationToken.None);
+        var row = await h.Admin(h.NewContext()).GetAsync(location.Id, CancellationToken.None);
         Assert.True(row!.PurgeInProgress);
         var enable = await Assert.ThrowsAsync<WeatherConflictException>(() => h.Admin(h.NewContext()).SetAsync(location.Id, true, true, true));
         Assert.Equal(WeatherConflictException.PurgeInProgress, enable.Code);
@@ -1430,7 +1415,7 @@ public class WeatherServiceTests
         Assert.Null(daily.History.MeasuredThrough);
         Assert.True(daily.History.HasObservationStation);
         Assert.False(daily.History.ObservationsConfigured);
-        Assert.True((await h.Admin().ListAsync(new WeatherPointsQueryParams(), true, CancellationToken.None)).Items.Single().HasObservationStation);
+        Assert.True((await h.Admin().ListAsync(new WeatherPointsQueryParams(), CancellationToken.None)).Items.Single().HasObservationStation);
     }
 
     [Fact]
@@ -1446,7 +1431,7 @@ public class WeatherServiceTests
         var daily = await h.Read().DailyAsync(Daily(home.Id, new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 22)), "u1", CancellationToken.None);
 
         Assert.False(daily.History!.HasObservationStation);
-        Assert.False((await h.Admin(h.NewContext()).ListAsync(new WeatherPointsQueryParams(), true, CancellationToken.None)).Items.Single().HasObservationStation);
+        Assert.False((await h.Admin(h.NewContext()).ListAsync(new WeatherPointsQueryParams(), CancellationToken.None)).Items.Single().HasObservationStation);
     }
 
     [Theory]

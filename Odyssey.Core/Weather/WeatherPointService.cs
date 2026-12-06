@@ -10,10 +10,10 @@ using Odyssey.Dtos.Journal;
 namespace Odyssey.Core.Weather;
 
 /// <summary>
-/// The Admin side of weather points (issue #387 §5 endpoints 1–8): the list, one point, the places linked to it,
+/// The Admin side of weather points (issue #387 §5 endpoints 1–8): the list, one point, the places it serves,
 /// create, update (and move), an on-demand refresh, the history purge and the full delete. A point has no key to a
-/// place: it reads <c>Locations</c> only to copy a reviewed position on create and to count or list its links,
-/// and never writes one — except that deleting a point unlinks its places through the <c>SET NULL</c> key.
+/// place: it reads <c>Locations</c> only to copy a reviewed position on create and to list the places it serves
+/// (issue #665 §5.4), and never writes one.
 /// </summary>
 /// <remarks>
 /// Audit lines carry ids, counts and the names of what changed — never a point name, place name or coordinate
@@ -50,12 +50,9 @@ public sealed class WeatherPointService
 
     // ── Read (endpoints 1–3) ──────────────────────────────────────────────────────────────────────
 
-    /// <param name="canReadLocations">
-    /// Whether the caller holds <c>locations.read</c>: without it <see cref="ExistingWeatherPoint.LinkedLocationCount"/>
-    /// is null. The controller refuses <c>sortBy=LinkedLocationCount</c> before this is called.
-    /// </param>
+    /// <remarks>The controller refuses the retired <c>sortBy=LinkedLocationCount</c> (issue #665 §5.5) before this is called.</remarks>
     public async Task<PagedResult<ExistingWeatherPoint>> ListAsync(
-        WeatherPointsQueryParams query, bool canReadLocations, CancellationToken cancellationToken)
+        WeatherPointsQueryParams query, CancellationToken cancellationToken)
     {
         var q = context.WeatherPoints.AsNoTracking();
         if (ListQuery.NormalizeSearch(query.Search) is { } term)
@@ -68,15 +65,12 @@ public sealed class WeatherPointService
         IOrderedQueryable<WeatherPoint> sorted = query.SortBy switch
         {
             WeatherPointSortBy.EnabledAt => ascending ? q.OrderBy(p => p.EnabledAt) : q.OrderByDescending(p => p.EnabledAt),
-            WeatherPointSortBy.LinkedLocationCount => ascending
-                ? q.OrderBy(p => context.Locations.Count(l => l.WeatherPointId == p.WeatherPointId))
-                : q.OrderByDescending(p => context.Locations.Count(l => l.WeatherPointId == p.WeatherPointId)),
             _ => ascending ? q.OrderBy(p => p.Name) : q.OrderByDescending(p => p.Name),
         };
         q = sorted.ThenBy(p => p.WeatherPointId);
 
         var page = await q.ToPagedResultAsync(query.Offset, query.Limit, cancellationToken);
-        var items = await ToDtosAsync(page.Items, canReadLocations, cancellationToken);
+        var items = await ToDtosAsync(page.Items, cancellationToken);
         return new PagedResult<ExistingWeatherPoint>
         {
             Items = items,
@@ -86,7 +80,7 @@ public sealed class WeatherPointService
         };
     }
 
-    public async Task<ExistingWeatherPoint?> GetAsync(Guid pointId, bool canReadLocations, CancellationToken cancellationToken)
+    public async Task<ExistingWeatherPoint?> GetAsync(Guid pointId, CancellationToken cancellationToken)
     {
         var point = await context.WeatherPoints.AsNoTracking().FirstOrDefaultAsync(p => p.WeatherPointId == pointId, cancellationToken);
         if (point is null)
@@ -94,36 +88,126 @@ public sealed class WeatherPointService
             return null;
         }
 
-        var dto = (await ToDtosAsync([point], canReadLocations, cancellationToken))[0];
+        var dto = (await ToDtosAsync([point], cancellationToken))[0];
         return dto with { HistoryWindows = await DescribeWindowsAsync(point, cancellationToken) };
     }
 
-    /// <summary>The places linked to a point, by name, with the whole-km distance. Null when the point is unknown.</summary>
-    public async Task<IReadOnlyList<WeatherPointLinkedLocation>?> LinkedLocationsAsync(Guid pointId, CancellationToken cancellationToken)
+    /// <summary>The most places <see cref="NearbyLocationsAsync"/> returns (issue #665 §5.4); the response names it.</summary>
+    public const int NearbyLocationsLimit = 200;
+
+    private static readonly double KmPerDegreeFloor = Math.Floor(WeatherDistance.EarthRadiusKmValue * Math.PI / 180.0);
+
+    /// <summary>
+    /// The places this point serves (issue #665 §5.4): every place with coordinates whose nearest forecast or history
+    /// point within the cutoff is this one, nearest first, then by name and id, capped at
+    /// <see cref="NearbyLocationsLimit"/> after ordering. Only places inside a bounding box around the point's current
+    /// site are ranked. Null when the point is unknown. A point being purged serves nothing.
+    /// </summary>
+    public async Task<WeatherPointNearbyLocations?> NearbyLocationsAsync(Guid pointId, CancellationToken cancellationToken)
     {
         var point = await context.WeatherPoints.AsNoTracking()
             .Where(p => p.WeatherPointId == pointId)
-            .Select(p => new { p.CurrentSiteVersion })
+            .Select(p => new { p.CurrentSiteVersion, p.PurgeStartedAt })
             .FirstOrDefaultAsync(cancellationToken);
         if (point is null)
         {
             return null;
         }
 
+        var cutoff = (await settings.GetAsync(cancellationToken)).NearestMaxDistanceKm;
+        var empty = new WeatherPointNearbyLocations { Limit = NearbyLocationsLimit, MaxDistanceKm = cutoff };
         var site = await CurrentSiteAsync(pointId, point.CurrentSiteVersion, cancellationToken);
-        var places = await context.Locations.AsNoTracking()
-            .Where(l => l.WeatherPointId == pointId)
-            .OrderBy(l => l.Name).ThenBy(l => l.LocationId)
-            .Select(l => new { l.LocationId, l.Name, l.Latitude, l.Longitude })
-            .ToListAsync(cancellationToken);
-        return places
-            .Select(l => new WeatherPointLinkedLocation
+        if (site is null || point.PurgeStartedAt is not null)
+        {
+            return empty;
+        }
+
+        var places = await PlacesNearAsync(site.Latitude, site.Longitude, cutoff, cancellationToken);
+        if (places.Count == 0)
+        {
+            return empty;
+        }
+
+        var candidates = await NearestWeatherPoint.LoadCandidatesAsync(context, cancellationToken);
+        var served = new List<(WeatherPointNearbyLocation Item, int Metres)>();
+        foreach (var place in places)
+        {
+            var match = NearestWeatherPoint.Match(place.Latitude!.Value, place.Longitude!.Value, candidates, cutoff);
+            var forecast = match.Forecast?.Point.WeatherPointId == pointId;
+            var history = match.History?.Point.WeatherPointId == pointId;
+            if (!forecast && !history)
             {
-                LocationId = l.LocationId,
-                Name = l.Name,
-                DistanceKm = WeatherDistance.KmOrNull(l.Latitude, l.Longitude, site?.Latitude, site?.Longitude),
-            })
+                continue;
+            }
+
+            var hit = forecast ? match.Forecast! : match.History!;
+            served.Add((new WeatherPointNearbyLocation
+            {
+                LocationId = place.LocationId,
+                Name = place.Name,
+                Archived = place.Archived is not null,
+                DistanceKm = hit.Km,
+                ServesForecast = forecast,
+                ServesHistory = history,
+            }, hit.Metres));
+        }
+
+        var ordered = served
+            .OrderBy(l => l.Metres)
+            .ThenBy(l => l.Item.Name, StringComparer.Ordinal)
+            .ThenBy(l => l.Item.LocationId.ToString("D"), StringComparer.Ordinal)
+            .Select(l => l.Item)
             .ToList();
+        return empty with
+        {
+            Items = ordered.Take(NearbyLocationsLimit).ToList(),
+            Truncated = ordered.Count > NearbyLocationsLimit,
+        };
+    }
+
+    /// <summary>
+    /// Non-merged places with coordinates inside a box of ±cutoff around a position: ±cutoff/k° of latitude, where k is
+    /// the whole kilometres per degree of <see cref="WeatherDistance"/>'s sphere rounded DOWN (so the box is never too
+    /// small), and longitude widened by 1/cos of the box's most poleward latitude, split in two where it crosses ±180°.
+    /// A pre-filter of places only; the matcher still ranks every candidate point.
+    /// </summary>
+    private async Task<List<Location>> PlacesNearAsync(decimal latitude, decimal longitude, int cutoffKm, CancellationToken cancellationToken)
+    {
+        var latDelta = cutoffKm / KmPerDegreeFloor;
+        var minLat = (decimal)Math.Max(-90.0, (double)latitude - latDelta);
+        var maxLat = (decimal)Math.Min(90.0, (double)latitude + latDelta);
+        var polar = Math.Abs((double)latitude) + latDelta >= 89.0;
+        var cos = Math.Cos(Math.Min(89.0, Math.Abs((double)latitude) + latDelta) * Math.PI / 180.0);
+        var lonDelta = polar ? 180.0 : latDelta / cos;
+
+        var q = context.Locations.AsNoTracking()
+            .Where(l => l.MergedIntoLocationId == null && l.Latitude != null && l.Longitude != null && l.TimeZoneId != null
+                && l.Latitude >= minLat && l.Latitude <= maxLat);
+        if (lonDelta < 180.0)
+        {
+            var west = (double)longitude - lonDelta;
+            var east = (double)longitude + lonDelta;
+            if (west < -180.0)
+            {
+                var wrap = (decimal)(west + 360.0);
+                var e = (decimal)east;
+                q = q.Where(l => l.Longitude <= e || l.Longitude >= wrap);
+            }
+            else if (east > 180.0)
+            {
+                var wrap = (decimal)(east - 360.0);
+                var w = (decimal)west;
+                q = q.Where(l => l.Longitude >= w || l.Longitude <= wrap);
+            }
+            else
+            {
+                var w = (decimal)west;
+                var e = (decimal)east;
+                q = q.Where(l => l.Longitude >= w && l.Longitude <= e);
+            }
+        }
+
+        return await q.ToListAsync(cancellationToken);
     }
 
     // ── Create (endpoint 4) ───────────────────────────────────────────────────────────────────────
@@ -134,7 +218,7 @@ public sealed class WeatherPointService
     /// <see cref="NewWeatherPoint.FromLocationId"/> is set.
     /// </summary>
     public async Task<ExistingWeatherPoint> CreateAsync(
-        NewWeatherPoint request, string userId, CancellationToken cancellationToken, bool canReadLocations = false)
+        NewWeatherPoint request, string userId, CancellationToken cancellationToken)
     {
         var forecast = request.ForecastEnabled!.Value;
         var history = request.HistoryEnabled!.Value;
@@ -215,7 +299,7 @@ public sealed class WeatherPointService
         logger.LogInformation(
             "Weather point {WeatherPointId} created by {ActorUserId}; copied from location {SourceLocationId}; {WindowCount} history window(s).",
             point.WeatherPointId, userId, request.FromLocationId is Guid source ? source : null, windows.Count);
-        return (await GetAsync(point.WeatherPointId, canReadLocations, cancellationToken))!;
+        return (await GetAsync(point.WeatherPointId, cancellationToken))!;
     }
 
     // ── Update and move (endpoint 5) ──────────────────────────────────────────────────────────────
@@ -225,7 +309,7 @@ public sealed class WeatherPointService
     /// version (the former <c>apply-location</c> semantics). Null when the point is unknown — not an upsert.
     /// </summary>
     public async Task<WeatherPointUpdateResult?> UpdateAsync(
-        Guid pointId, UpdateWeatherPoint request, string userId, bool canReadLocations, CancellationToken cancellationToken)
+        Guid pointId, UpdateWeatherPoint request, string userId, CancellationToken cancellationToken)
     {
         var forecast = request.ForecastEnabled!.Value;
         var history = request.HistoryEnabled!.Value;
@@ -396,18 +480,6 @@ public sealed class WeatherPointService
             logger.LogInformation(
                 "Weather point {WeatherPointId} moved from site {FromVersion} to {ToVersion} by {ActorUserId}.",
                 pointId, fromVersion, fromVersion + 1, userId);
-            var linked = await context.Locations.AsNoTracking().CountAsync(l => l.WeatherPointId == pointId, cancellationToken);
-            if (linked > 0)
-            {
-                warnings.Add(new WeatherAdvisory
-                {
-                    Code = WeatherAdvisoryCode.LinkedLocationsFollowMove,
-                    Message = canReadLocations
-                        ? $"{linked} {(linked == 1 ? "place uses" : "places use")} this weather point and now read{(linked == 1 ? "s" : string.Empty)} its new position."
-                        : "Places that use this weather point now read its new position.",
-                    Count = canReadLocations ? linked : null,
-                });
-            }
         }
 
         logger.LogInformation(
@@ -415,7 +487,7 @@ public sealed class WeatherPointService
             pointId, userId, string.Join(", ", changes), windowCountBefore, windowCountAfter);
         return new WeatherPointUpdateResult
         {
-            Point = (await GetAsync(pointId, canReadLocations, cancellationToken))!,
+            Point = (await GetAsync(pointId, cancellationToken))!,
             Warnings = warnings,
         };
     }
@@ -471,7 +543,7 @@ public sealed class WeatherPointService
 
     /// <summary>
     /// Endpoint 8: deletes the point and every row keyed on it, unless it is the household default. A forecast or
-    /// history still on is turned off in the fence's own save. Its linked places are unlinked by the key's <c>SET NULL</c>. Completes any interrupted purge (a full
+    /// history still on is turned off in the fence's own save. Completes any interrupted purge (a full
     /// delete is a superset). False when the point is unknown.
     /// </summary>
     public Task<bool> DeleteAsync(Guid pointId, string userId, CancellationToken cancellationToken) =>
@@ -554,9 +626,6 @@ public sealed class WeatherPointService
             logger.LogWarning("Weather purge ({Mode}) of point {WeatherPointId} resumed by {ActorUserId}.", mode, pointId, userId);
         }
 
-        var unlinked = mode == WeatherPurgeMode.Full
-            ? await context.Locations.AsNoTracking().CountAsync(l => l.WeatherPointId == pointId, cancellationToken)
-            : 0;
         context.ChangeTracker.Clear();
         var counts = await purger.PurgeAsync(pointId, mode, cancellationToken);
         logger.LogWarning(
@@ -565,8 +634,7 @@ public sealed class WeatherPointService
         if (mode == WeatherPurgeMode.Full)
         {
             logger.LogInformation(
-                "Weather point {WeatherPointId} deleted by {ActorUserId}; {UnlinkedCount} linked location(s) unlinked.",
-                pointId, userId, unlinked);
+                "Weather point {WeatherPointId} deleted by {ActorUserId}.", pointId, userId);
         }
 
         return true;
@@ -585,7 +653,7 @@ public sealed class WeatherPointService
             .OrderBy(p => p.EnabledAt).ThenBy(p => p.WeatherPointId);
 
     private async Task<List<ExistingWeatherPoint>> ToDtosAsync(
-        IReadOnlyList<WeatherPoint> points, bool canReadLocations, CancellationToken cancellationToken)
+        IReadOnlyList<WeatherPoint> points, CancellationToken cancellationToken)
     {
         if (points.Count == 0)
         {
@@ -619,13 +687,6 @@ public sealed class WeatherPointService
             .Select(w => new { w.WeatherPointId, w.FromDate, w.ToDate })
             .ToListAsync(cancellationToken);
         var windows = windowRows.ToLookup(w => w.WeatherPointId, w => (w.FromDate, w.ToDate));
-        var linked = canReadLocations
-            ? await context.Locations.AsNoTracking()
-                .Where(l => l.WeatherPointId != null && ids.Contains(l.WeatherPointId.Value))
-                .GroupBy(l => l.WeatherPointId)
-                .Select(g => new { Id = g.Key!.Value, Count = g.Count() })
-                .ToDictionaryAsync(x => x.Id, x => x.Count, cancellationToken)
-            : null;
 
         return points.Select(point =>
         {
@@ -657,7 +718,6 @@ public sealed class WeatherPointService
                 },
                 PurgeInProgress = point.PurgeStartedAt is not null,
                 IsHouseholdDefault = configured.HouseholdDefaultPointId == point.WeatherPointId,
-                LinkedLocationCount = linked?.GetValueOrDefault(point.WeatherPointId),
                 // As on the daily response: no station only once every lookup came back empty, never before one ran.
                 HasObservationStation = WeatherStationGroups.HasAny(point.StationResolvedAtUtc, pointStations),
                 Stations = WeatherStationGroups.PointStations(pointStations, catalogue),

@@ -15,8 +15,8 @@ public sealed record WeatherPurgeCounts(int Steps, int Runs, int Observations, i
 /// <b>Order.</b> In batches of 10 000, one transaction each: steps, runs, observations, days, then the
 /// <b>non-current</b> sites. Then one final transaction: the schedule row, the remaining current site and the
 /// <see cref="WeatherPoint"/> itself (issue #387: the sites, schedule and stations cascade with the point, and
-/// the point has no key back to its site, so the order only keeps the counts honest). Deleting the point sets
-/// every linked <c>Locations.WeatherPointId</c> to null through its <c>SET NULL</c> key. The point stays fenced
+/// the point has no key back to its site, so the order only keeps the counts honest). No place references a point
+/// (issue #665): places pick their nearest point at read time. The point stays fenced
 /// by <c>PurgeStartedAt</c> until that final transaction commits, so an interruption anywhere leaves a state a
 /// repeated purge completes.
 /// </para>
@@ -210,8 +210,8 @@ public sealed class TrackedWeatherHistoryPurger(OdysseyContext context) : IWeath
 
         context.WeatherPointSchedules.RemoveRange(
             await context.WeatherPointSchedules.Where(s => s.WeatherPointId == pointId).ToListAsync(cancellationToken));
-        // The database cascades the stations with the point and sets the linked places' WeatherPointId to null;
-        // the in-memory provider does neither for untracked rows, so both are done by hand here.
+        // The database cascades the stations with the point; the in-memory provider does not for untracked rows,
+        // so it is done by hand here.
         context.WeatherStations.RemoveRange(
             await context.WeatherStations.Where(st => st.WeatherPointId == pointId).ToListAsync(cancellationToken));
         // Windows and coverage cascade on MariaDB; the in-memory provider has no cascade.
@@ -221,11 +221,6 @@ public sealed class TrackedWeatherHistoryPurger(OdysseyContext context) : IWeath
             await context.WeatherObservationCoverages.Where(c => c.WeatherPointId == pointId).ToListAsync(cancellationToken));
         var remaining = await context.WeatherPointSites.Where(s => s.WeatherPointId == pointId).ToListAsync(cancellationToken);
         context.WeatherPointSites.RemoveRange(remaining);
-        foreach (var linked in await context.Locations.Where(l => l.WeatherPointId == pointId).ToListAsync(cancellationToken))
-        {
-            linked.WeatherPointId = null;
-        }
-
         context.WeatherPoints.RemoveRange(
             await context.WeatherPoints.Where(w => w.WeatherPointId == pointId).ToListAsync(cancellationToken));
         await context.SaveChangesAsync(cancellationToken);

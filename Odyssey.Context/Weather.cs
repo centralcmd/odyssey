@@ -7,7 +7,7 @@ namespace Odyssey.Context;
 
 /// <summary>
 /// A weather point (issue #387): a named position with its own coordinates, fetched once, which any number of
-/// household <see cref="Location"/>s link to through <see cref="Location.WeatherPointId"/>. It owns the settings
+/// household <see cref="Location"/>s use as their nearest point (issue #665, computed at read time). It owns the settings
 /// and the <b>current</b> frozen site; the sites themselves are the append-only <see cref="WeatherPointSite"/>
 /// history, so the time zone that owned a past date is never lost. A point has no key to a location: archiving,
 /// merging or deleting a place never touches it.

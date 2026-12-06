@@ -26,8 +26,8 @@ is the property's address. Every key to `Locations` is `RESTRICT`. Six rules are
   or `AddressText` only when it equals the old auto-composition, and never touches coordinates. A
   case/whitespace-only change is promoted to it whatever `applyTo` says.
 - **`LocationReferenceGuard` is the one definition of "used"**: the five tables plus a forwarder. Weather
-  is not a use (issue #387): a place's weather link is a column on the place, and the preference and the
-  household default name a weather point. Delete, merge, `?referenced=`, `usage` and
+  is not a use (issues #387, #665): a place picks its nearest weather point at read time and stores no link,
+  and the preference and the household default name a weather point. Delete, merge, `?referenced=`, `usage` and
   `otherUses` all read it; a sixth referencing table extends it. Counts of a kind the caller cannot read
   are `null`, never `0`, and there is deliberately no total.
 - **Merge and delete decide inside their own transaction**, first statement `FOR UPDATE` (both rows in
@@ -38,15 +38,25 @@ is the property's address. Every key to `Locations` is `RESTRICT`. Six rules are
   and all four record read claims (`AuthorizationPolicyTests`). Widening `locations.read` widens who
   reads every address. Logs carry ids and counts only — never a name, address or detail.
 
-**Weather is kept per weather POINT, and a place only links to one** (issue #387). `WeatherPoint` is a named
-position with its own versioned sites, schedule and data; every weather table is keyed on `WeatherPointId`,
-and `Locations.WeatherPointId` (nullable, `SET NULL`) is the link — many places per point, never a point to a
-point. Rules that are easy to get backwards:
+**Weather is kept per weather POINT, and a place uses its NEAREST point** (issues #387, #665). `WeatherPoint` is a
+named position with its own versioned sites, schedule and data; every weather table is keyed on `WeatherPointId`.
+Nothing links a place to a point: `Locations` has no weather column. Rules that are easy to get backwards:
 
-- **The link has one writer**, `WeatherLinkService` (`PUT /api/locations/{id}/weather-point`, `locations.update`
-  + `weather.read`), which locks the place `FOR UPDATE` first and maps a `1452` to `422` keyed
-  `weatherPointId`. No location, contact, property or point write takes a point id or a location list; a merge
-  keeps the survivor's link, else inherits the source's.
+- **One matcher, `NearestWeatherPoint` (`Odyssey.Core/Weather/`).** Every read that turns a place into a point — the
+  location reads, the event and entry reads (single and batch) and a point's `nearby-locations` — goes through it.
+  It ranks on whole **metres**, breaks a tie on the id's lowercase `"D"` string (ordinal), and compares the cutoff
+  against the displayed whole kilometres, so the number a user sees and the cutoff agree. The cutoff is the setting
+  `WeatherNearestMaxDistanceKm` (default 50), read through `IWeatherSettingsLookup`; the client never copies it.
+- **Per data kind.** A forecast match needs `ForecastEnabled`; a history match needs `HistoryEnabled` **or** a stored
+  measured day (`ObservedFetchedAtUtc IS NOT NULL` — a forecast-only day row does not count). A point being purged
+  matches nothing. Which kind a record needs is decided in the **place's** zone (`KindForInstant`, `KindForLastDate`),
+  never a point's: the point is what is being chosen.
+- **No fallback for a place with coordinates.** No point within the cutoff is `NoNearbyPoint` with `placeMatch:
+  NoneWithinRange`, never the preference or the household default. Only an item with no place, or a place without
+  coordinates (`NoCoordinates`), falls through to the preference, then the household default. An explicit
+  `weatherPointId` still wins over everything.
+- **Every read that carries a match is `private, no-store`**: it changes whenever any point is added, moved or
+  switched, so nothing may cache it.
 - **`WeatherPoints.CurrentSiteVersion` has no foreign key** — the site depends on the point, so a key back
   would be a cycle. The point service writes both in one save. `SettingsVersion` is the Admin's concurrency
   token (rotated by create, `PUT` and purge start only); the fetch fence stays on `WeatherPointSchedule.Version`.

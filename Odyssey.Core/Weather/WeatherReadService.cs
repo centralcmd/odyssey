@@ -39,9 +39,8 @@ public sealed class WeatherReadService
     // ── Resolution (§3; issue #387 §8) ───────────────────────────────────────────────────────────
 
     /// <summary>The resolution order lives in <see cref="WeatherPointResolver"/>, shared with the batch reads (issue #430 §3.2).</summary>
-    public Task<WeatherResolution> ResolveAsync(
-        Guid? explicitId, string userId, CancellationToken cancellationToken, Guid? linkedLocationId = null) =>
-        resolver.ResolveAsync(explicitId, userId, cancellationToken, linkedLocationId);
+    public Task<WeatherResolution> ResolveAsync(Guid? explicitId, string userId, CancellationToken cancellationToken) =>
+        resolver.ResolveAsync(explicitId, userId, cancellationToken);
 
     /// <summary>Selectable: the point exists, its forecast is on and it is not being purged.</summary>
     public Task<bool> IsSelectableAsync(Guid pointId, CancellationToken cancellationToken) =>
@@ -266,13 +265,23 @@ public sealed class WeatherReadService
             return null;
         }
 
-        var resolution = await ResolveAsync(pointId, userId, cancellationToken, calendarEvent.LocationId);
+        var now = Now;
+        var resolution = await resolver.ResolveForPlaceAsync(
+            pointId, userId, calendarEvent.LocationId,
+            place => EventKind(calendarEvent.StartDateTime, calendarEvent.EndDateTime, calendarEvent.IsAllDay, place, now),
+            cancellationToken);
         if (resolution.Point is not { } point)
         {
-            return new CalendarEventWeatherResponse { Status = WeatherStatus.NoPlace, IsAllDay = calendarEvent.IsAllDay };
+            return new CalendarEventWeatherResponse
+            {
+                Status = resolution.EmptyStatus,
+                Place = resolution.Place,
+                PlaceMatch = resolution.PlaceMatch,
+                MaxDistanceKm = resolution.MaxDistanceKm,
+                IsAllDay = calendarEvent.IsAllDay,
+            };
         }
 
-        var now = Now;
         var start = AsUtc(calendarEvent.StartDateTime);
         var end = AsUtc(calendarEvent.EndDateTime);
         if (start > now + Horizon && !await HasAnyDataAsync(point.WeatherPointId, cancellationToken))
@@ -281,7 +290,8 @@ public sealed class WeatherReadService
             {
                 Point = point,
                 ResolvedFrom = resolution.From,
-                LinkedLocation = resolution.LinkedLocation,
+                Place = resolution.Place,
+                PlaceMatch = resolution.PlaceMatch,
                 DistanceKm = resolution.DistanceKm,
                 Status = WeatherStatus.OutOfRange,
                 IsAllDay = calendarEvent.IsAllDay,
@@ -324,7 +334,8 @@ public sealed class WeatherReadService
         {
             Point = point,
             ResolvedFrom = resolution.From,
-            LinkedLocation = resolution.LinkedLocation,
+            Place = resolution.Place,
+            PlaceMatch = resolution.PlaceMatch,
             DistanceKm = resolution.DistanceKm,
             Status = await StatusAsync(resolution, steps.Count > 0 || days.Count > 0, cancellationToken),
             Stale = await StaleAsync(resolution, point.WeatherPointId, cancellationToken),
@@ -351,10 +362,19 @@ public sealed class WeatherReadService
         }
 
         var entryDate = (DateTime?)entry.EntryDate;
-        var resolution = await ResolveAsync(pointId, userId, cancellationToken, entry.LocationId);
+        var resolution = await resolver.ResolveForPlaceAsync(
+            pointId, userId, entry.LocationId,
+            place => NearestWeatherPoint.KindForInstant(AsUtc(entry.EntryDate), place?.TimeZoneId, Now),
+            cancellationToken);
         if (resolution.Point is not { } point)
         {
-            return new JournalEntryWeatherResponse { Status = WeatherStatus.NoPlace };
+            return new JournalEntryWeatherResponse
+            {
+                Status = resolution.EmptyStatus,
+                Place = resolution.Place,
+                PlaceMatch = resolution.PlaceMatch,
+                MaxDistanceKm = resolution.MaxDistanceKm,
+            };
         }
 
         var timeline = await TimelineOrNullAsync(point.WeatherPointId, cancellationToken);
@@ -364,7 +384,8 @@ public sealed class WeatherReadService
             {
                 Point = point,
                 ResolvedFrom = resolution.From,
-                LinkedLocation = resolution.LinkedLocation,
+                Place = resolution.Place,
+                PlaceMatch = resolution.PlaceMatch,
                 DistanceKm = resolution.DistanceKm,
                 Status = await StatusAsync(resolution, false, cancellationToken),
             };
@@ -383,7 +404,8 @@ public sealed class WeatherReadService
         {
             Point = point,
             ResolvedFrom = resolution.From,
-            LinkedLocation = resolution.LinkedLocation,
+            Place = resolution.Place,
+            PlaceMatch = resolution.PlaceMatch,
             DistanceKm = resolution.DistanceKm,
             Status = await StatusAsync(resolution, day is not null, cancellationToken),
             Stale = await StaleAsync(resolution, point.WeatherPointId, cancellationToken),
@@ -510,6 +532,23 @@ public sealed class WeatherReadService
     /// gets one synchronous fetch. <see cref="WeatherFetchService"/> applies the backoff and the claim; a
     /// tracked point is the scheduler's alone.
     /// </summary>
+    /// <summary>
+    /// The kind a calendar event needs (issue #665 §3.3), from the PLACE's zone: history when the event ended before
+    /// today there (an all-day event's last date, a timed event's end instant); otherwise forecast — including a
+    /// multi-day event that started in the past and has not ended.
+    /// </summary>
+    internal static WeatherDataKind EventKind(DateTime start, DateTime end, bool isAllDay, WeatherPlace? place, DateTime now)
+    {
+        if (!isAllDay)
+        {
+            return NearestWeatherPoint.KindForInstant(AsUtc(end), place?.TimeZoneId, now);
+        }
+
+        var first = DateOnly.FromDateTime(start);
+        var last = DateOnly.FromDateTime(end).AddDays(-1);
+        return NearestWeatherPoint.KindForLastDate(last < first ? first : last, place?.TimeZoneId, now);
+    }
+
     private async Task OnDemandAsync(WeatherResolution resolution, DateTime now, CancellationToken cancellationToken)
     {
         if (resolution is { Selectable: true, Tracked: false, Point: { } point })

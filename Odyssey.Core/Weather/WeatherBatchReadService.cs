@@ -57,7 +57,9 @@ public sealed class WeatherBatchReadService
         }
 
         var set = await resolver.ResolveManyAsync(userId, LocationIds(ordered.Select(e => e.LocationId)), cancellationToken);
-        var resolved = ordered.Select(e => (Entry: e, Resolution: set.For(e.LocationId))).ToList();
+        var now = Now;
+        var resolved = ordered.Select(e => (Entry: e, Resolution: set.For(e.LocationId,
+            NearestWeatherPoint.KindForInstant(WeatherReadService.AsUtc(e.EntryDate), set.Place(e.LocationId)?.TimeZoneId, now)))).ToList();
         var pointIds = resolved.Where(r => r.Resolution.Point is not null).Select(r => r.Resolution.Point!.WeatherPointId).Distinct().ToList();
         var timelines = await TimelinesAsync(pointIds, cancellationToken);
         var isConfigured = await resolver.IsConfiguredAsync(cancellationToken);
@@ -77,7 +79,14 @@ public sealed class WeatherBatchReadService
             var (entry, resolution) = r;
             if (resolution.Point is not { } point)
             {
-                return new JournalEntryWeatherItem { JournalEntryId = entry.JournalEntryId, Status = WeatherStatus.NoPlace };
+                return new JournalEntryWeatherItem
+                {
+                    JournalEntryId = entry.JournalEntryId,
+                    Status = resolution.EmptyStatus,
+                    Place = resolution.Place,
+                    PlaceMatch = resolution.PlaceMatch,
+                    MaxDistanceKm = resolution.MaxDistanceKm,
+                };
             }
 
             var item = new JournalEntryWeatherItem
@@ -85,7 +94,8 @@ public sealed class WeatherBatchReadService
                 JournalEntryId = entry.JournalEntryId,
                 Point = point,
                 ResolvedFrom = resolution.From,
-                LinkedLocation = resolution.LinkedLocation,
+                Place = resolution.Place,
+                PlaceMatch = resolution.PlaceMatch,
                 DistanceKm = resolution.DistanceKm,
             };
             if (!dates.TryGetValue(entry.JournalEntryId, out var date))
@@ -127,13 +137,14 @@ public sealed class WeatherBatchReadService
         }
 
         var set = await resolver.ResolveManyAsync(userId, LocationIds(ordered.Select(e => e.LocationId)), cancellationToken);
-        var resolved = ordered.Select(e => (Event: e, Resolution: set.For(e.LocationId))).ToList();
+        var now = Now;
+        var resolved = ordered.Select(e => (Event: e, Resolution: set.For(e.LocationId,
+            WeatherReadService.EventKind(e.StartDateTime, e.EndDateTime, e.IsAllDay, set.Place(e.LocationId), now)))).ToList();
         var isConfigured = await resolver.IsConfiguredAsync(cancellationToken);
         var stale = await resolver.StalePointsAsync(SelectablePoints(resolved.Select(r => r.Resolution)), cancellationToken);
 
         // OutOfRange: beyond the horizon on a point with nothing stored — one existence query for every point that
         // has such an event, never one per item.
-        var now = Now;
         var beyond = resolved
             .Where(r => r.Resolution.Point is not null && WeatherReadService.AsUtc(r.Event.StartDateTime) > now + WeatherReadService.Horizon)
             .Select(r => r.Resolution.Point!.WeatherPointId).Distinct().ToList();
@@ -168,7 +179,15 @@ public sealed class WeatherBatchReadService
             var (ev, resolution) = r;
             if (resolution.Point is not { } point)
             {
-                return new CalendarEventWeatherItem { CalendarEventId = ev.CalendarEventId, Status = WeatherStatus.NoPlace, IsAllDay = ev.IsAllDay };
+                return new CalendarEventWeatherItem
+                {
+                    CalendarEventId = ev.CalendarEventId,
+                    Status = resolution.EmptyStatus,
+                    IsAllDay = ev.IsAllDay,
+                    Place = resolution.Place,
+                    PlaceMatch = resolution.PlaceMatch,
+                    MaxDistanceKm = resolution.MaxDistanceKm,
+                };
             }
 
             var item = new CalendarEventWeatherItem
@@ -177,6 +196,9 @@ public sealed class WeatherBatchReadService
                 Point = point,
                 ResolvedFrom = resolution.From,
                 IsAllDay = ev.IsAllDay,
+                Place = resolution.Place,
+                PlaceMatch = resolution.PlaceMatch,
+                DistanceKm = resolution.DistanceKm,
             };
             var startUtc = WeatherReadService.AsUtc(ev.StartDateTime);
             if (OutOfRange(point.WeatherPointId, startUtc))

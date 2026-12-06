@@ -16,6 +16,25 @@ starts at 0.16.0) is filed under *Before 0.16.0*.
 
 ## Unreleased
 
+### Weather: places use their nearest weather point; links are dropped (issue #665)
+
+A place no longer links to a weather point: every read picks the nearest point within the new setting
+`WeatherNearestMaxDistanceKm` (Settings → Weather, default **50 km**), separately for forecast and history.
+
+- **Data migration.** `DropLocationWeatherPointLinkAddNearestDistance` seeds the setting and **drops
+  `Locations.WeatherPointId`** with its key and index. The links are discarded; rolling back restores the column
+  **empty**. Undo only by restoring the dump taken before the upgrade.
+- **Before it runs**, `migrations` logs one Information line with how many links it drops, how many sat on places
+  without coordinates, and how many named a point that is not the place's nearest forecast point within 50 km.
+  Counts only.
+- **After the upgrade**, review the places that now show *no coordinates* or *no weather point within range*, and
+  add a point or raise the cutoff where you want weather there.
+- **Wire changes.** `PUT /api/locations/{id}/weather-point` and `GET /api/weather/points/{id}/linked-locations` are
+  gone (the latter is replaced by `nearby-locations`); `sortBy=LinkedLocationCount` is a `400`; the location read's
+  `weatherPoint`/`weatherPointDistanceKm` are replaced by `weather`; event and entry reads carry `place`,
+  `placeMatch`, `distanceKm` and `maxDistanceKm` and the new status `NoNearbyPoint`. Deploy the client and the API
+  together.
+
 ### News feed images: bind `NewsFeedCustomImages` before upgrading (issue #647)
 
 A new storage feature, `NewsFeedCustomImages`, holds the image a feed manager uploads for a news feed or podcast.
