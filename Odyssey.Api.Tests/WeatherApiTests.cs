@@ -818,6 +818,134 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
         Assert.NotNull(forEntry.Day);
     }
 
+    // ── Station catalogue (issue #657) ────────────────────────────────────────────────────────────
+
+    /// <summary>AC 10, 12, 14: station metadata on the point and daily reads, and nowhere else.</summary>
+    [Fact]
+    public async Task Station_metadata_reaches_the_point_and_daily_reads_only()
+    {
+        var factory = Factory;
+        using var client = factory.ClientFor(Admin);
+        var point = await CreatePointAsync(client, "Stations");
+        var place = await CreateLocationAsync(client, "Stations place");
+        await LinkAsync(client, place.LocationId, point.WeatherPointId);
+        var day = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-2);
+        var eventId = Guid.NewGuid();
+        var entryId = Guid.NewGuid();
+        using (var scope = factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<OdysseyContext>();
+            var now = DateTime.UtcNow;
+            context.WeatherObservationStations.AddRange(
+                new WeatherObservationStation { StationId = "SN657001", Name = "OSLO - BLINDERN", Municipality = "OSLO", Latitude = 59.942m, Longitude = 10.72m, AltitudeMeters = 94, FetchedAtUtc = now },
+                new WeatherObservationStation { StationId = "SN657002" });
+            context.WeatherStations.AddRange(
+                new WeatherStation { WeatherPointId = point.WeatherPointId, Group = WeatherMeasureGroup.Temperature, StationId = "SN657001", Name = "OSLO - BLINDERN", DistanceKm = 3.4m, AltitudeMeters = 94, ResolvedAtUtc = now },
+                new WeatherStation { WeatherPointId = point.WeatherPointId, Group = WeatherMeasureGroup.Precipitation, StationId = "SN657002", Name = "BLINDERN", DistanceKm = 3.4m, ResolvedAtUtc = now });
+            context.WeatherDays.Add(new WeatherDay
+            {
+                WeatherPointId = point.WeatherPointId,
+                LocalDate = day,
+                ObservedMinTempC = 1,
+                ObservedMaxTempC = 4,
+                ObservedMeanTempC = 2,
+                ObservedFetchedAtUtc = now,
+                ObservedSiteVersion = 1,
+                ObservedTemperatureStationId = "SN657001",
+                ObservedPrecipitationStationId = "SN657002",
+                UpdatedAtUtc = now,
+            });
+            context.CalendarEvents.Add(new CalendarEvent
+            {
+                CalendarEventId = eventId,
+                CalendarId = Guid.NewGuid(),
+                Title = "Walk",
+                LocationId = place.LocationId,
+                StartDateTime = day.ToDateTime(new TimeOnly(10, 0)),
+                EndDateTime = day.ToDateTime(new TimeOnly(12, 0)),
+            });
+            context.JournalEntries.Add(new JournalEntry
+            {
+                JournalEntryId = entryId,
+                ExternalUid = "stations-657",
+                Title = "Then",
+                Content = "…",
+                EntryDate = day.ToDateTime(new TimeOnly(12, 0)),
+                LocationId = place.LocationId,
+            });
+            await context.SaveChangesAsync();
+        }
+
+        using var read = JsonDocument.Parse(await client.GetStringAsync($"/api/weather/points/{point.WeatherPointId}"));
+        var stations = read.RootElement.GetProperty("stations").EnumerateArray().ToList();
+        var temperature = stations.Single(s => s.GetProperty("stationId").GetString() == "SN657001");
+        Assert.Equal("SN657001", temperature.GetProperty("stationId").GetString());
+        Assert.Equal("Oslo", temperature.GetProperty("municipality").GetString());
+        Assert.Equal(59.942m, temperature.GetProperty("latitude").GetDecimal());
+        Assert.Equal(10.72m, temperature.GetProperty("longitude").GetDecimal());
+        Assert.Equal(94, temperature.GetProperty("altitudeMeters").GetInt32());
+        var placeholder = stations.Single(s => s.GetProperty("stationId").GetString() == "SN657002");
+        Assert.Equal(JsonValueKind.Null, placeholder.GetProperty("latitude").ValueKind);
+        Assert.Equal(JsonValueKind.Null, placeholder.GetProperty("municipality").ValueKind);
+
+        // A guest reads the stations' coordinates on the daily read, and still no point site.
+        using var guest = factory.ClientFor(RolePermissions.GuestClaims);
+        var path = $"/api/weather/daily?weatherPointId={point.WeatherPointId}&from={day:yyyy-MM-dd}&to={day:yyyy-MM-dd}";
+        using var daily = JsonDocument.Parse(await guest.GetStringAsync(path));
+        var dayStations = Assert.Single(daily.RootElement.GetProperty("observedDayStations").EnumerateArray().ToList());
+        Assert.Equal("SN657001", dayStations.GetProperty("temperatureStationId").GetString());
+        Assert.Equal(JsonValueKind.Null, dayStations.GetProperty("windStationId").ValueKind);
+        var catalogue = daily.RootElement.GetProperty("observationStations").EnumerateArray().ToList();
+        Assert.Equal(["SN657001", "SN657002"], catalogue.Select(s => s.GetProperty("stationId").GetString()));
+        Assert.Equal(59.942m, catalogue[0].GetProperty("latitude").GetDecimal());
+        Assert.Equal(94, catalogue[0].GetProperty("altitudeMeters").GetInt32());
+        Assert.Equal(JsonValueKind.Number, catalogue[0].GetProperty("distanceKm").ValueKind);
+        Assert.Equal(JsonValueKind.Null, catalogue[1].GetProperty("latitude").ValueKind);
+        Assert.Equal(JsonValueKind.Null, catalogue[1].GetProperty("distanceKm").ValueKind);
+        Assert.DoesNotContain("site", Names(daily.RootElement));
+
+        // The shared summary shapes carry none of it.
+        var from = DateTime.UtcNow;
+        foreach (var other in new[]
+        {
+            $"/api/weather/current?weatherPointId={point.WeatherPointId}",
+            $"/api/weather/hourly?weatherPointId={point.WeatherPointId}&fromUtc={from:yyyy-MM-ddTHH:mm:ssZ}&toUtc={from.AddHours(6):yyyy-MM-ddTHH:mm:ssZ}",
+            $"/api/calendar-events/{eventId}/weather",
+            $"/api/journal-entries/{entryId}/weather",
+        })
+        {
+            using var body = JsonDocument.Parse(await client.GetStringAsync(other));
+            var names = Names(body.RootElement);
+            Assert.DoesNotContain(names, n => n is "observedDayStations" or "observationStations" || n.EndsWith("StationId", StringComparison.Ordinal));
+        }
+    }
+
+    private static HashSet<string> Names(JsonElement element)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        Collect(element);
+        return names;
+
+        void Collect(JsonElement e)
+        {
+            if (e.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var property in e.EnumerateObject())
+                {
+                    names.Add(property.Name);
+                    Collect(property.Value);
+                }
+            }
+            else if (e.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in e.EnumerateArray())
+                {
+                    Collect(item);
+                }
+            }
+        }
+    }
+
     // ── Event and entry batches (issue #430) ──────────────────────────────────────────────────────
 
     [Theory]
@@ -1812,6 +1940,13 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
         public void Reset() => Interlocked.Exchange(ref calls, 0);
 
         public Task<StationLookupResult> FindStationAsync(WeatherSiteQuery site, WeatherMeasureGroup group, string contact, string clientId, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref calls);
+            throw new InvalidOperationException("No read may call Frost.");
+        }
+
+        public Task<StationDescribeResult> DescribeStationsAsync(
+            IReadOnlyCollection<string> stationIds, string contact, string clientId, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref calls);
             throw new InvalidOperationException("No read may call Frost.");

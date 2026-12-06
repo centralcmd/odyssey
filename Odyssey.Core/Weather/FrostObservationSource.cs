@@ -44,7 +44,7 @@ public sealed class FrostObservationSource(HttpClient http) : IWeatherObservatio
         WeatherSiteQuery site, WeatherMeasureGroup group, string contact, string clientId, CancellationToken cancellationToken)
     {
         var uri = string.Create(CultureInfo.InvariantCulture,
-            $"sources/v0.jsonld?types=SensorSystem&elements={Uri.EscapeDataString(LookupElement(group))}&geometry={Uri.EscapeDataString($"nearest(POINT({site.Longitude:0.###} {site.Latitude:0.###}))")}&nearestmaxcount={Candidates}&fields=id,name,distance,masl");
+            $"sources/v0.jsonld?types=SensorSystem&elements={Uri.EscapeDataString(LookupElement(group))}&geometry={Uri.EscapeDataString($"nearest(POINT({site.Longitude:0.###} {site.Latitude:0.###}))")}&nearestmaxcount={Candidates}&fields=id,name,distance,masl,geometry,municipality");
 
         using var request = Request(uri, contact, clientId);
         using var response = await WeatherHttp.SendAsync(http, request, MaxResponseBytes, Budget, cancellationToken);
@@ -60,12 +60,102 @@ public sealed class FrostObservationSource(HttpClient http) : IWeatherObservatio
             return new StationLookupResult(false, null, failure, response.RetryAfter);
         }
 
-        var candidates = WeatherHttp.Array(response.Body!.RootElement, "data").Select(source => new FoundStation(
-            WeatherHttp.String(source, "id") ?? "",
-            Name(WeatherHttp.String(source, "name")),
-            WeatherHttp.Number(source, "distance") ?? double.MaxValue,
-            WeatherHttp.Number(source, "masl") is { } masl ? (int)Math.Round(masl) : null));
+        var candidates = WeatherHttp.Array(response.Body!.RootElement, "data").Select(source =>
+        {
+            var (latitude, longitude) = Position(source);
+            return new FoundStation(
+                WeatherHttp.String(source, "id") ?? "",
+                WeatherStationText.Clean(WeatherHttp.String(source, "name"), WeatherRules.StationNameMaxLength),
+                WeatherHttp.Number(source, "distance") ?? double.MaxValue,
+                Masl(source),
+                WeatherStationText.Clean(WeatherHttp.String(source, "municipality"), WeatherRules.StationMunicipalityMaxLength),
+                latitude,
+                longitude);
+        });
         return new StationLookupResult(true, Choose(candidates, group, site.AltitudeMeters));
+    }
+
+    /// <summary>
+    /// The by-id catalogue description (issue #657 §3 step 2): one request for up to 50 ids. Only ids that pass
+    /// <see cref="WeatherRules.IsStationId"/> are joined into the URL, and only ids that were asked for and pass it
+    /// are taken from the answer.
+    /// </summary>
+    public async Task<StationDescribeResult> DescribeStationsAsync(
+        IReadOnlyCollection<string> stationIds, string contact, string clientId, CancellationToken cancellationToken)
+    {
+        var asked = stationIds.Where(WeatherRules.IsStationId).ToHashSet(StringComparer.Ordinal);
+        if (asked.Count == 0)
+        {
+            return new StationDescribeResult(true, []);
+        }
+
+        var uri = "sources/v0.jsonld?ids=" + Uri.EscapeDataString(string.Join(',', asked.Order(StringComparer.Ordinal)))
+            + "&fields=id,name,geometry,masl,municipality";
+        using var request = Request(uri, contact, clientId);
+        using var response = await WeatherHttp.SendAsync(http, request, MaxResponseBytes, Budget, cancellationToken);
+
+        if (response.Status is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.PreconditionFailed)
+        {
+            return new StationDescribeResult(true, []);
+        }
+
+        if (response.FailureKind is { } failure)
+        {
+            return new StationDescribeResult(false, [], failure, response.RetryAfter);
+        }
+
+        return new StationDescribeResult(true, ParseSources(response.Body!.RootElement, asked));
+    }
+
+    internal static IReadOnlyList<DescribedStation> ParseSources(JsonElement root, IReadOnlySet<string> asked)
+    {
+        var described = new Dictionary<string, DescribedStation>(StringComparer.Ordinal);
+        foreach (var source in WeatherHttp.Array(root, "data"))
+        {
+            var id = WeatherHttp.String(source, "id");
+            if (!WeatherRules.IsStationId(id) || !asked.Contains(id!) || described.ContainsKey(id!))
+            {
+                continue;
+            }
+
+            var (latitude, longitude) = Position(source);
+            described[id!] = new DescribedStation(
+                id!,
+                WeatherStationText.Clean(WeatherHttp.String(source, "name"), WeatherRules.StationNameMaxLength),
+                WeatherStationText.Clean(WeatherHttp.String(source, "municipality"), WeatherRules.StationMunicipalityMaxLength),
+                latitude,
+                longitude,
+                Masl(source));
+        }
+
+        return [.. described.Values];
+    }
+
+    private static int? Masl(JsonElement source) =>
+        WeatherHttp.Number(source, "masl") is { } masl && masl is >= -1000 and <= 10000 ? (int)Math.Round(masl, MidpointRounding.AwayFromZero) : null;
+
+    /// <summary>
+    /// A GeoJSON <c>Point</c>'s position — <c>coordinates</c> is <c>[longitude, latitude]</c> — rounded half away from
+    /// zero to 3 decimals. Anything else, or a coordinate out of range, is no position at all (issue #657 §8).
+    /// </summary>
+    internal static (decimal? Latitude, decimal? Longitude) Position(JsonElement source)
+    {
+        var geometry = WeatherHttp.Object(source, "geometry");
+        if (!string.Equals(WeatherHttp.String(geometry, "@type"), "Point", StringComparison.Ordinal)
+            || geometry is not { } g
+            || !g.TryGetProperty("coordinates", out var coordinates)
+            || coordinates.ValueKind != JsonValueKind.Array
+            || coordinates.GetArrayLength() < 2
+            || coordinates[0].ValueKind != JsonValueKind.Number || !coordinates[0].TryGetDouble(out var longitude)
+            || coordinates[1].ValueKind != JsonValueKind.Number || !coordinates[1].TryGetDouble(out var latitude)
+            || !double.IsFinite(longitude) || !double.IsFinite(latitude)
+            || latitude is < -90 or > 90 || longitude is < -180 or > 180)
+        {
+            return (null, null);
+        }
+
+        return (Math.Round((decimal)latitude, WeatherRules.CoordinateScale, MidpointRounding.AwayFromZero),
+            Math.Round((decimal)longitude, WeatherRules.CoordinateScale, MidpointRounding.AwayFromZero));
     }
 
     /// <summary>
@@ -74,14 +164,11 @@ public sealed class FrostObservationSource(HttpClient http) : IWeatherObservatio
     /// </summary>
     internal static FoundStation? Choose(IEnumerable<FoundStation> candidates, WeatherMeasureGroup group, int? siteAltitude) =>
         candidates
-            .Where(c => c.Id.Length is > 0 and <= WeatherRules.StationIdMaxLength && c.DistanceKm <= WeatherRules.StationMaxDistanceKm(group))
+            .Where(c => WeatherRules.IsStationId(c.Id) && c.DistanceKm <= WeatherRules.StationMaxDistanceKm(group))
             .Where(c => group != WeatherMeasureGroup.Temperature || siteAltitude is not { } height || c.AltitudeMeters is not { } masl
                 || Math.Abs(masl - height) <= WeatherRules.TemperatureStationMaxHeightDifferenceMeters)
             .OrderBy(c => c.DistanceKm)
             .FirstOrDefault();
-
-    private static string? Name(string? name) =>
-        string.IsNullOrWhiteSpace(name) ? null : name.Trim()[..Math.Min(name.Trim().Length, WeatherRules.StationNameMaxLength)];
 
     public async Task<ObservationFetchResult> FetchDailyAsync(
         IReadOnlyCollection<string> stationIds, IReadOnlyCollection<string> elements, DateOnly from, DateOnly to,
@@ -122,6 +209,11 @@ public sealed class FrostObservationSource(HttpClient http) : IWeatherObservatio
 
             // "SN18700:0" — the station and its sensor-system index; the station is what was asked for.
             var station = WeatherHttp.String(item, "sourceId") is { Length: > 0 } source ? source.Split(':')[0] : "";
+            if (!WeatherRules.IsStationId(station))
+            {
+                continue;
+            }
+
             var date = DateOnly.FromDateTime(reference);
             if (!days.TryGetValue((station, date), out var values))
             {

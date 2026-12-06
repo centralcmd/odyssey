@@ -89,6 +89,7 @@ public sealed class WeatherFetchService
     private readonly ISecretSettingsReader secrets;
     private readonly TimeProvider time;
     private readonly ILogger<WeatherFetchService> logger;
+    private readonly IWeatherStationCatalogue? catalogue;
 
     public WeatherFetchService(
         OdysseyContext context,
@@ -97,8 +98,10 @@ public sealed class WeatherFetchService
         IWeatherSettingsLookup settings,
         ISecretSettingsReader secrets,
         TimeProvider? time = null,
-        ILogger<WeatherFetchService>? logger = null)
+        ILogger<WeatherFetchService>? logger = null,
+        IWeatherStationCatalogue? catalogue = null)
     {
+        this.catalogue = catalogue;
         this.context = context;
         this.forecasts = forecasts;
         this.observations = observations;
@@ -450,6 +453,11 @@ public sealed class WeatherFetchService
             }
 
             var found = lookup.Station;
+            if (found is not null)
+            {
+                await DescribeInCatalogueAsync(found, now, cancellationToken);
+            }
+
             var changed = row.StationId != found?.Id;
             row.StationId = found?.Id;
             row.Name = found?.Name;
@@ -790,6 +798,28 @@ public sealed class WeatherFetchService
     }
 
     /// <summary>
+    /// Describes the chosen station in the station catalogue BEFORE the fenced save (issue #657 §3 step 1). The writer
+    /// works on its own context, so this call's tracked schedule, point and station rows are never touched. A failure
+    /// is logged and passed over: the catalogue fill places a placeholder for the station and describes it later.
+    /// </summary>
+    private async Task DescribeInCatalogueAsync(FoundStation found, DateTime now, CancellationToken cancellationToken)
+    {
+        if (catalogue is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await catalogue.UpsertAsync(found.Describe(), now, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "The station catalogue write after a station lookup failed; the catalogue fill retries it.");
+        }
+    }
+
+    /// <summary>
     /// Saves the staged rows and the schedule under the claimed version, after re-checking the fence.
     /// Returns false — with nothing stored — when the job was fenced off.
     /// </summary>
@@ -906,6 +936,9 @@ public sealed class WeatherFetchService
             day.ObservedPrecipitationMm = observed?.PrecipitationMm;
             day.ObservedFetchedAtUtc = observed?.FetchedAtUtc;
             day.ObservedSiteVersion = observed?.SiteVersion;
+            day.ObservedTemperatureStationId = observed?.TemperatureStationId;
+            day.ObservedPrecipitationStationId = observed?.PrecipitationStationId;
+            day.ObservedWindStationId = observed?.WindStationId;
             day.UpdatedAtUtc = now;
         }
 

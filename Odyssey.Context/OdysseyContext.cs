@@ -526,6 +526,7 @@ public class OdysseyContext : IdentityDbContext<ApplicationUser>
     public DbSet<WeatherForecastRun> WeatherForecastRuns { get; set; }
     public DbSet<WeatherForecastStep> WeatherForecastSteps { get; set; }
     public DbSet<WeatherStation> WeatherStations { get; set; }
+    public DbSet<WeatherObservationStation> WeatherObservationStations { get; set; }
     public DbSet<WeatherObservation> WeatherObservations { get; set; }
     public DbSet<WeatherDay> WeatherDays { get; set; }
     public DbSet<WeatherPointHistoryWindow> WeatherPointHistoryWindows { get; set; }

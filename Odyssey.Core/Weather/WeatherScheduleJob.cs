@@ -35,6 +35,10 @@ public sealed class WeatherScheduleJob(
     private static readonly TimeSpan UnreadableLogInterval = TimeSpan.FromHours(1);
 
     private DateTime? lastUnreadableLog;
+    private WeatherStationCatalogueFill? fill;
+
+    /// <summary>The catalogue-fill step and its per-process backoff, kept for the job's lifetime.</summary>
+    private WeatherStationCatalogueFill Fill => fill ??= new WeatherStationCatalogueFill(time, logger);
 
     public string Name => "weather";
 
@@ -69,6 +73,7 @@ public sealed class WeatherScheduleJob(
         var tally = new WeatherTickTally();
         await FetchForecastsAsync(context, settings.MaxTrackedPoints, WeatherFetchMode.Scheduled, tally, cancellationToken);
         await FetchObservationsAsync(context, tally, cancellationToken);
+        await FillStationCatalogueAsync(services, settings, tally, cancellationToken);
 
         if (tally.Attempted > 0)
         {
@@ -194,6 +199,41 @@ public sealed class WeatherScheduleJob(
         }
     }
 
+    /// <summary>
+    /// The global catalogue fill (issue #657 §3 step 2): once per tick, after both passes, only when Frost is
+    /// configured, on its own scope and outside every per-point claim. Its request counts in the tick's tally.
+    /// </summary>
+    private async Task FillStationCatalogueAsync(
+        IServiceProvider services, WeatherSettings settings, WeatherTickTally tally, CancellationToken cancellationToken)
+    {
+        if (settings.Contact is not { } contact)
+        {
+            return;
+        }
+
+        var secret = await services.GetRequiredService<ISecretSettingsReader>()
+            .GetAsync(SecretSettingKeys.WeatherFrostClientId, cancellationToken);
+        if (!secret.TryGetValue(out var clientId))
+        {
+            return;
+        }
+
+        await using var inner = scopes.CreateAsyncScope();
+        try
+        {
+            var (sent, failure) = await Fill.RunAsync(
+                inner.ServiceProvider.GetRequiredService<OdysseyContext>(),
+                inner.ServiceProvider.GetRequiredService<IWeatherObservationSource>(),
+                contact, clientId, cancellationToken);
+            tally.CatalogueFill(sent, failure);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogError(ex, "The weather station catalogue fill failed unexpectedly.");
+            tally.CatalogueFill(sent: true, WeatherFetchFailureKind.ProviderError);
+        }
+    }
+
     private void LogUnreadable()
     {
         var now = time.GetUtcNow().UtcDateTime;
@@ -260,6 +300,22 @@ internal sealed class WeatherTickTally
         else if (failedUnexpectedly)
         {
             FailureKind = WeatherFetchFailureKind.ProviderError;
+        }
+    }
+
+    /// <summary>The catalogue fill's one request, counted like any other weather request.</summary>
+    public void CatalogueFill(bool sent, WeatherFetchFailureKind? failure)
+    {
+        if (!sent)
+        {
+            return;
+        }
+
+        Attempted++;
+        if (failure is { } kind)
+        {
+            Failed++;
+            FailureKind = kind;
         }
     }
 
