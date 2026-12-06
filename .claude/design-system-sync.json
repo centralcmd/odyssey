@@ -1,6 +1,6 @@
 {
  "artifact": "https://claude.ai/artifact/VkrcragM9HGn1cXKkANizr",
- "version": "1796529158-5c33",
+ "version": "1796591044-9d98",
  "syncedOn": "2026-12-06",
  "files": {
   "SKILL.md": "fa2f75c7732c69113a4ac1285f830d876512606bd6fb69c019c12d6a45193feb",
@@ -855,7 +855,7 @@
   "project/docs/components-server-pagination.md": "8461e80a0f4ce30833b8207a640d7940aa33eb6a77a6137ec8428c4416474f09",
   "project/docs/components-tax-statements-page.md": "86997ce5ebdcd35f449bb0d2573c920c914727e60c78b0e942532e9a416b13e6",
   "project/docs/components-transactions.md": "c15c7177bf2e2baa32a09371e95c29fd199d46a3381dc087ca9c4b37837f3fd6",
-  "project/docs/components-weather.md": "6a6d9fb5f7933827f9a247e526fec1b759b0b0ee51a6a14df2a9eec1326737fa",
+  "project/docs/components-weather.md": "2e425f1d01344da0e02d51129674f80a0161ea3bf5dfd41b7124e0150e2a4d57",
   "project/docs/glyph-contrast.md": "915d34dc851d044142f4bfb94049cdc5b7c64305dbfd3a4a2f633b991c640a0c",
   "project/docs/reference-data.md": "f7e483227d3929700ca7929a67f8b0d5cc5f88821d5172c0fa7723dbbba65dd3",
   "project/github.md": "24a1eca8aaeaeab96472079b27aec2a39b5b6dfd6d836592c83c2a7f3f3788a3",
@@ -1093,6 +1093,6 @@
   "project/ui_kits/web/tax-statements.css": "c7969f2e5da6b77aa0def11e468eb96a449703b069ae999a53efafa3d2f7c541",
   "project/ui_kits/web/tweaks-panel.jsx": "6591467622edc7b2425def3fcf6447556fa698a1d10090583ebb9e782da064b5",
   "project/ui_kits/web/weather-data.js": "8ec9622dadc7288d4b3efec23444449aa23022e7bd9cc7ae9ab518ace3c6aa03",
-  "project/ui_kits/web/weather.css": "e92205687a5bef5ad32c513404d614e85e52260188617b44529cce47ee53d0f0"
+  "project/ui_kits/web/weather.css": "6dbae76cb6651bd33681d9bdfdde534413995960588621fc339b3d4ea098f344"
  }
 }
