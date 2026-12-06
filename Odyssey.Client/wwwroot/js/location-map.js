@@ -38,8 +38,8 @@ const DEGRADED_ERRORS = 5;
 const DEGRADED_WINDOW_MS = 10000;
 const DEGRADED_CLEAR_MS = 30000;
 const CONTEXT_RESTORE_MS = 3000;
-// Secondary pins (#659 §8): at most three, each within a degree of the main pin, or none.
-const MAX_MARKERS = 3;
+// Secondary pins (#659 §8): at most four (one per weather measure group), each within a degree of the main pin, or none.
+const MAX_MARKERS = 4;
 const MARKER_REACH_DEG = 1;
 const FIT_PADDING_PX = 56;
 const POPUP_GAP_PX = 8;
@@ -107,7 +107,7 @@ const usable = (lat, lng) => Number.isFinite(lat) && Number.isFinite(lng) && Mat
 
 /**
  * The secondary pins worth drawing. Interop input is not trusted, so this re-checks what .NET already checked: a
- * usable position, the first of each id, at most three, plain strings only — and none at all when one lies beyond a
+ * usable position, the first of each id, at most four, plain strings only — and none at all when one lies beyond a
  * degree of the main pin. Never throws.
  */
 export function validMarkers(list, lat, lng) {

@@ -104,7 +104,7 @@ public class LocationMapSourceLintTests
 
         Assert.Contains("placeSecondary(lib, h, validMarkers(options.markers, options.lat, options.lng));", module, StringComparison.Ordinal);
         Assert.Contains("placeSecondary(h.lib, h, validMarkers(markers, h.lngLat[1], h.lngLat[0]));", module, StringComparison.Ordinal);
-        Assert.Contains("const MAX_MARKERS = 3;", module, StringComparison.Ordinal);
+        Assert.Contains("const MAX_MARKERS = 4;", module, StringComparison.Ordinal);
         Assert.Contains("Number.isFinite(lat) && Number.isFinite(lng)", module, StringComparison.Ordinal);
     }
 
