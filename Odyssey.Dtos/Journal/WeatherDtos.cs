@@ -572,6 +572,9 @@ public sealed record WeatherObservedDayStations
 
     [StringLength(WeatherRules.StationIdMaxLength)]
     public string? WindStationId { get; set; }
+
+    [StringLength(WeatherRules.StationIdMaxLength)]
+    public string? CloudStationId { get; set; }
 }
 
 /// <summary>

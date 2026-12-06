@@ -8266,6 +8266,10 @@ namespace Odyssey.Context.Migrations
                         .HasMaxLength(48)
                         .HasColumnType("varchar(48)");
 
+                    b.Property<string>("ObservedCloudStationId")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
                     b.Property<DateTime?>("ObservedFetchedAtUtc")
                         .HasColumnType("datetime(6)");
 

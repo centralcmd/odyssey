@@ -369,6 +369,9 @@ public class WeatherDay
     [StringLength(WeatherRules.StationIdMaxLength)]
     public string? ObservedWindStationId { get; set; }
 
+    [StringLength(WeatherRules.StationIdMaxLength)]
+    public string? ObservedCloudStationId { get; set; }
+
     public DateTime UpdatedAtUtc { get; set; }
 }
 

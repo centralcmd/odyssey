@@ -30,6 +30,14 @@ namespace Odyssey.Context.Migrations
                 scale: 1,
                 nullable: true);
 
+            migrationBuilder.AddColumn<string>(
+                name: "ObservedCloudStationId",
+                table: "WeatherDays",
+                type: "varchar(32)",
+                maxLength: 32,
+                nullable: true)
+                .Annotation("MySql:CharSet", "utf8mb4");
+
             migrationBuilder.AddColumn<decimal>(
                 name: "ObservedMeanCloudCoverPct",
                 table: "WeatherDays",
@@ -58,6 +66,10 @@ namespace Odyssey.Context.Migrations
             migrationBuilder.DropColumn(
                 name: "MeanCloudCoverPct",
                 table: "WeatherObservations");
+
+            migrationBuilder.DropColumn(
+                name: "ObservedCloudStationId",
+                table: "WeatherDays");
 
             migrationBuilder.DropColumn(
                 name: "ObservedMeanCloudCoverPct",

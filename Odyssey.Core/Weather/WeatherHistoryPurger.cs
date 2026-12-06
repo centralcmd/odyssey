@@ -130,7 +130,8 @@ public sealed class RelationalWeatherHistoryPurger(OdysseyContext context) : IWe
                 .SetProperty(d => d.ObservedSiteVersion, (int?)null)
                 .SetProperty(d => d.ObservedTemperatureStationId, (string?)null)
                 .SetProperty(d => d.ObservedPrecipitationStationId, (string?)null)
-                .SetProperty(d => d.ObservedWindStationId, (string?)null), cancellationToken);
+                .SetProperty(d => d.ObservedWindStationId, (string?)null)
+                .SetProperty(d => d.ObservedCloudStationId, (string?)null), cancellationToken);
 
         // The final transaction: forget the station and the observation markers, then lift the fence.
         var strategy = context.Database.CreateExecutionStrategy();
@@ -253,6 +254,7 @@ public sealed class TrackedWeatherHistoryPurger(OdysseyContext context) : IWeath
             day.ObservedTemperatureStationId = null;
             day.ObservedPrecipitationStationId = null;
             day.ObservedWindStationId = null;
+            day.ObservedCloudStationId = null;
             days++;
         }
 

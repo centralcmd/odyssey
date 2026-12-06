@@ -360,7 +360,7 @@ public sealed class WeatherStationCatalogueTests
         Assert.Empty(daily.ObservationStations);
     }
 
-    /// <summary>The day composer copies the observation's three station ids onto the day.</summary>
+    /// <summary>The day composer copies the observation's four station ids onto the day.</summary>
     [Fact]
     public async Task A_composed_day_names_its_observation_stations()
     {
@@ -370,15 +370,40 @@ public sealed class WeatherStationCatalogueTests
         h.Observations.Stations[WeatherMeasureGroup.Temperature] = "SN10";
         h.Observations.Stations[WeatherMeasureGroup.Precipitation] = "SN20";
         h.Observations.Stations[WeatherMeasureGroup.Wind] = null;
+        h.Observations.Stations[WeatherMeasureGroup.Cloud] = "SN40";
         h.Observations.Daily = (_, _) => new ObservationFetchResult(true,
             [new ObservationDayData(new DateOnly(2026, 12, 4), 1m, -2m, 3m, 2m, 8m, 0.4m)]);
-        for (var i = 0; i < 4; i++)
+        // One call per station lookup, then the fetch itself.
+        for (var i = 0; i < WeatherStationGroups.All.Count + 1; i++)
         {
             await h.Fetch(h.NewContext()).FetchObservationsAsync(point.Id, CancellationToken.None);
         }
 
         var day = await h.NewContext().WeatherDays.SingleAsync(d => d.LocalDate == new DateOnly(2026, 12, 4));
-        Assert.Equal(("SN10", "SN20", (string?)null), (day.ObservedTemperatureStationId, day.ObservedPrecipitationStationId, day.ObservedWindStationId));
+        Assert.Equal(("SN10", "SN20", (string?)null, "SN40"),
+            (day.ObservedTemperatureStationId, day.ObservedPrecipitationStationId, day.ObservedWindStationId, day.ObservedCloudStationId));
+    }
+
+    /// <summary>The cloud-cover group is credited like the other three: its station rides on the day and is listed.</summary>
+    [Fact]
+    public async Task A_days_cloud_station_is_named_with_the_others()
+    {
+        using var h = new WeatherTestHarness(Start);
+        var point = await h.EnableAsync(forecast: false, history: false);
+        var day = new DateOnly(2026, 11, 1);
+        await using (var seed = h.NewContext())
+        {
+            var row = Measured(point.Id, day, 1, "SN1", "SN1", null);
+            row.ObservedCloudStationId = "SN4";
+            seed.WeatherDays.Add(row);
+            await seed.SaveChangesAsync();
+        }
+
+        var daily = await h.Read(h.NewContext()).DailyAsync(
+            new WeatherDailyQuery { WeatherPointId = point.Id, From = day, To = day }, "u1", CancellationToken.None);
+
+        Assert.Equal("SN4", Assert.Single(daily.ObservedDayStations).CloudStationId);
+        Assert.Equal(["SN1", "SN4"], daily.ObservationStations.Select(s => s.StationId));
     }
 
     /// <summary>AC 15, 16: a history purge clears every measured column, a delete succeeds, and the catalogue stays.</summary>
@@ -396,6 +421,8 @@ public sealed class WeatherStationCatalogueTests
             day.ObservedMeanWindSpeedMps = 3;
             day.ObservedMaxWindGustMps = 9;
             day.ObservedPrecipitationMm = 1;
+            day.ObservedMeanCloudCoverPct = 50;
+            day.ObservedCloudStationId = "SN1";
             seed.WeatherDays.Add(day);
             seed.WeatherObservationStations.Add(new WeatherObservationStation { StationId = "SN1", Name = "ONE", FetchedAtUtc = Start.UtcDateTime });
             await seed.SaveChangesAsync();

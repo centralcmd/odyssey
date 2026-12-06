@@ -177,6 +177,8 @@ public class WeatherStationCatalogueRelationalTests(MariaDbFixture fixture)
             day.ObservedTemperatureStationId = "SN1";
             day.ObservedPrecipitationStationId = "SN1";
             day.ObservedWindStationId = "SN1";
+            day.ObservedMeanCloudCoverPct = 50;
+            day.ObservedCloudStationId = "SN1";
             Assert.All(observed, p => Assert.NotNull(p.GetValue(day)));
             seed.WeatherDays.Add(day);
             seed.WeatherObservationStations.Add(new WeatherObservationStation { StationId = "SN1", Name = "ONE", FetchedAtUtc = Noon });

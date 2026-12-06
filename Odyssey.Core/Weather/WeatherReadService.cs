@@ -558,10 +558,11 @@ public sealed class WeatherReadService
                 TemperatureStationId = d.ObservedTemperatureStationId,
                 PrecipitationStationId = d.ObservedPrecipitationStationId,
                 WindStationId = d.ObservedWindStationId,
+                CloudStationId = d.ObservedCloudStationId,
             })
             .ToList();
         var pairs = dayStations
-            .SelectMany(d => new[] { d.TemperatureStationId, d.PrecipitationStationId, d.WindStationId }
+            .SelectMany(d => new[] { d.TemperatureStationId, d.PrecipitationStationId, d.WindStationId, d.CloudStationId }
                 .OfType<string>().Select(id => (StationId: id, d.SiteVersion)))
             .Distinct()
             .OrderBy(p => p.StationId, StringComparer.Ordinal).ThenBy(p => p.SiteVersion)

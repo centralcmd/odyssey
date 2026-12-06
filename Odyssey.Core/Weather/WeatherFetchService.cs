@@ -945,6 +945,7 @@ public sealed class WeatherFetchService
             day.ObservedTemperatureStationId = observed?.TemperatureStationId;
             day.ObservedPrecipitationStationId = observed?.PrecipitationStationId;
             day.ObservedWindStationId = observed?.WindStationId;
+            day.ObservedCloudStationId = observed?.CloudStationId;
             day.UpdatedAtUtc = now;
         }
 

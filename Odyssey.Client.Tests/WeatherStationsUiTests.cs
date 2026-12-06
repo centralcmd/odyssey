@@ -74,6 +74,15 @@ public class WeatherStationsUiTests
     }
 
     [Fact]
+    public void A_cloud_station_is_pinned_and_named_last_in_group_order()
+    {
+        var markers = WeatherStationFormat.Markers(
+            [Station(WeatherMeasureGroup.Cloud), Station(WeatherMeasureGroup.Temperature)], "Cabin point");
+
+        Assert.Equal("Oslo - Blindern station pin, measures temperature and cloud cover", Assert.Single(markers).PinName);
+    }
+
+    [Fact]
     public void Three_groups_join_with_commas_and_a_final_and()
     {
         Assert.Equal(
