@@ -549,5 +549,9 @@ public class WeatherRelationalTests(MariaDbFixture fixture)
         public Task<ObservationFetchResult> FetchDailyAsync(
             IReadOnlyCollection<string> stationIds, IReadOnlyCollection<string> elements, DateOnly from, DateOnly to, string contact, string clientId, CancellationToken cancellationToken) =>
             Task.FromResult(new ObservationFetchResult(true, []));
+
+        public Task<StationDescribeResult> DescribeStationsAsync(
+            IReadOnlyCollection<string> stationIds, string contact, string clientId, CancellationToken cancellationToken) =>
+            Task.FromResult(new StationDescribeResult(true, []));
     }
 }

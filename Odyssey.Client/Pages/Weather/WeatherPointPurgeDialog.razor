@@ -5,9 +5,9 @@
 @inject IWeatherApiClient Weather
 @*
     WeatherPointPurgeDialog — Delete weather history / Delete weather point (issue #388 flow D; design system ·
-    Weather.jsx WeatherPointPurgeModal). History mode is offered only while historical data is off; point mode only
-    while both halves are off and the point is not the household default — and always for an interrupted purge,
-    which only a point-mode delete can complete. A TYPED confirmation (the point's name) gates both: the danger
+    Weather.jsx WeatherPointPurgeModal). History mode is always offered; point mode whenever the point is not the
+    household default, and always for an interrupted purge, which only a point-mode delete can complete. Each turns off
+    what it removes on the server, in the same step. A TYPED confirmation (the point's name) gates both: the danger
     button stays focusable and aria-disabled until the name matches, and pressing it early says so, in this dialog's
     own polite region. A 504 or a dropped connection means "may still be running": the point is re-read, and with
     purgeInProgress the dialog offers to continue. While it runs, it cannot be dismissed.
@@ -36,6 +36,10 @@
             {
                 <p class="wx-lede">This permanently deletes the weather point @Point.Name and everything Odyssey has stored for it:</p>
                 <ul class="wx-effects" id="@EffectsId">
+                    @if (!Resuming && (Point.ForecastEnabled || Point.HistoryEnabled))
+                    {
+                        <li>its @(Point.ForecastEnabled && Point.HistoryEnabled ? "forecast and historical data stop" : Point.ForecastEnabled ? "forecast stops" : "historical data stops") being fetched;</li>
+                    }
                     <li>every forecast fetched for it, and the daily summaries built from them;</li>
                     <li>its measured history and the MET stations it was matched to;</li>
                     <li>every position it has used, and its history windows.</li>
@@ -55,6 +59,10 @@
             {
                 <p class="wx-lede">This permanently deletes the measured weather Odyssey has stored for @Point.Name:</p>
                 <ul class="wx-effects" id="@EffectsId">
+                    @if (!Resuming && Point.HistoryEnabled)
+                    {
+                        <li>historical data stops being fetched — turn it back on in Weather settings;</li>
+                    }
                     <li>every measured day — temperature, precipitation and wind;</li>
                     <li>the MET stations it was matched to, which are looked up again if historical data is turned back on.</li>
                 </ul>
@@ -185,10 +193,6 @@
                     return;
                 case "household-default":
                     _error = "This is the household’s default weather point. Choose another default in System settings → Weather first.";
-                    _announce = _error;
-                    return;
-                case "still-enabled":
-                    _error = "Turn the point’s weather off before deleting it.";
                     _announce = _error;
                     return;
             }

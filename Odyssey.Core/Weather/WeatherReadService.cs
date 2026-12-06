@@ -233,7 +233,9 @@ public sealed class WeatherReadService
             await OnDemandAsync(resolution, now, cancellationToken);
         }
 
-        var days = await DaysAsync(point.WeatherPointId, from, to, cancellationToken);
+        var rows = await DayRowsAsync(point.WeatherPointId, from, to, cancellationToken);
+        var days = rows.Select(ToSummary).ToList();
+        var (dayStations, observationStations) = await DayStationsAsync(point.WeatherPointId, rows, cancellationToken);
         return new WeatherDailyResponse
         {
             Point = point,
@@ -242,6 +244,8 @@ public sealed class WeatherReadService
             Stale = await StaleAsync(resolution, point.WeatherPointId, cancellationToken),
             Days = days,
             History = await HistoryBoundsAsync(point.WeatherPointId, cancellationToken),
+            ObservedDayStations = dayStations,
+            ObservationStations = observationStations,
         };
     }
 
@@ -528,12 +532,87 @@ public sealed class WeatherReadService
 
     private async Task<List<WeatherDaySummary>> DaysAsync(
         Guid pointId, DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
-        (await context.WeatherDays.AsNoTracking()
+        (await DayRowsAsync(pointId, from, to, cancellationToken)).Select(ToSummary).ToList();
+
+    private Task<List<WeatherDay>> DayRowsAsync(Guid pointId, DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
+        context.WeatherDays.AsNoTracking()
             .Where(d => d.WeatherPointId == pointId && d.LocalDate >= from && d.LocalDate <= to)
             .OrderBy(d => d.LocalDate)
-            .ToListAsync(cancellationToken))
-        .Select(ToSummary)
-        .ToList();
+            .ToListAsync(cancellationToken);
+
+    /// <summary>
+    /// The daily read's station attribution (issue #657 §5.2): one entry per measured day, then one per distinct
+    /// (station id, site version) those days name, with the catalogue's metadata and the whole-km distance from THAT
+    /// site version's position. Two queries — the catalogue rows by id set and the named site versions — and a third,
+    /// the point's station rows, only when some station has no described name to show.
+    /// </summary>
+    private async Task<(List<WeatherObservedDayStations> Days, List<WeatherHistoryStation> Stations)> DayStationsAsync(
+        Guid pointId, IReadOnlyList<WeatherDay> rows, CancellationToken cancellationToken)
+    {
+        var dayStations = rows
+            .Where(d => d.ObservedFetchedAtUtc is not null && d.ObservedSiteVersion is not null)
+            .Select(d => new WeatherObservedDayStations
+            {
+                Date = d.LocalDate,
+                SiteVersion = d.ObservedSiteVersion!.Value,
+                TemperatureStationId = d.ObservedTemperatureStationId,
+                PrecipitationStationId = d.ObservedPrecipitationStationId,
+                WindStationId = d.ObservedWindStationId,
+            })
+            .ToList();
+        var pairs = dayStations
+            .SelectMany(d => new[] { d.TemperatureStationId, d.PrecipitationStationId, d.WindStationId }
+                .OfType<string>().Select(id => (StationId: id, d.SiteVersion)))
+            .Distinct()
+            .OrderBy(p => p.StationId, StringComparer.Ordinal).ThenBy(p => p.SiteVersion)
+            .ToList();
+        if (pairs.Count == 0)
+        {
+            return (dayStations, []);
+        }
+
+        var ids = pairs.Select(p => p.StationId).Distinct().ToList();
+        var versions = pairs.Select(p => p.SiteVersion).Distinct().ToList();
+        var catalogue = await context.WeatherObservationStations.AsNoTracking()
+            .Where(c => ids.Contains(c.StationId))
+            .ToDictionaryAsync(c => c.StationId, StringComparer.Ordinal, cancellationToken);
+        var sites = await context.WeatherPointSites.AsNoTracking()
+            .Where(s => s.WeatherPointId == pointId && versions.Contains(s.SiteVersion))
+            .ToDictionaryAsync(s => s.SiteVersion, cancellationToken);
+        WeatherObservationStation? Described(string id) =>
+            catalogue.TryGetValue(id, out var row) && row.FetchedAtUtc is not null ? row : null;
+
+        // The name falls back to the point's station row only when that row names the same station.
+        var pointNames = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (ids.Any(id => Described(id)?.Name is null))
+        {
+            foreach (var row in await context.WeatherStations.AsNoTracking()
+                         .Where(st => st.WeatherPointId == pointId && st.StationId != null && st.Name != null)
+                         .ToListAsync(cancellationToken))
+            {
+                pointNames.TryAdd(row.StationId!, row.Name!);
+            }
+        }
+
+        var stations = pairs.Select(p =>
+        {
+            var described = Described(p.StationId);
+            var site = sites.GetValueOrDefault(p.SiteVersion);
+            var name = described?.Name ?? pointNames.GetValueOrDefault(p.StationId);
+            return new WeatherHistoryStation
+            {
+                StationId = p.StationId,
+                SiteVersion = p.SiteVersion,
+                Name = name is null ? null : WeatherStationGroups.DisplayName(name),
+                Municipality = described?.Municipality is { } municipality ? WeatherStationGroups.DisplayName(municipality) : null,
+                Latitude = described?.Latitude,
+                Longitude = described?.Longitude,
+                AltitudeMeters = described?.AltitudeMeters,
+                DistanceKm = site is null ? null : WeatherDistance.KmOrNull(site.Latitude, site.Longitude, described?.Latitude, described?.Longitude),
+            };
+        }).ToList();
+        return (dayStations, stations);
+    }
 
     private async Task<WeatherHistoryBounds> HistoryBoundsAsync(Guid pointId, CancellationToken cancellationToken)
     {

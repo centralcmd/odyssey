@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.DependencyInjection;
 using Odyssey.Context;
 using Odyssey.Context.Secrets;
 using Odyssey.Core.Weather;
@@ -106,13 +107,38 @@ internal sealed class StubObservationSource : IWeatherObservationSource
 
     public List<IReadOnlyCollection<string>> DailyStations { get; } = [];
 
-    public Task<StationLookupResult> FindStationAsync(
+    /// <summary>Runs while a station lookup is "out" — how a test fences a lookup off mid-call.</summary>
+    public Func<Task>? DuringLookup { get; set; }
+
+    public async Task<StationLookupResult> FindStationAsync(
         WeatherSiteQuery site, WeatherMeasureGroup group, string contact, string clientId, CancellationToken cancellationToken)
     {
         StationCalls++;
         LookedUp.Add(group);
+        if (DuringLookup is { } during)
+        {
+            await during();
+        }
+
         var id = Stations.TryGetValue(group, out var station) ? station : StationId;
-        return Task.FromResult(new StationLookupResult(true, id is null ? null : new FoundStation(id, $"STATION {id}", 4.2, 90)));
+        return new StationLookupResult(true, id is null ? null : Describe(id, new FoundStation(id, $"STATION {id}", 4.2, 90)));
+    }
+
+    /// <summary>Per-lookup extras: the municipality and position a found station carries (issue #657).</summary>
+    public Func<string, FoundStation, FoundStation> Describe { get; set; } =
+        (_, station) => station with { Municipality = "OSLO", Latitude = 59.942m, Longitude = 10.72m };
+
+    /// <summary>The by-id catalogue answer; the default describes every asked id.</summary>
+    public Func<IReadOnlyCollection<string>, StationDescribeResult> Catalogue { get; set; } = ids =>
+        new StationDescribeResult(true, [.. ids.Select(id => new DescribedStation(id, $"STATION {id}", "OSLO", 59.942m, 10.72m, 94))]);
+
+    public List<IReadOnlyCollection<string>> DescribeCalls { get; } = [];
+
+    public Task<StationDescribeResult> DescribeStationsAsync(
+        IReadOnlyCollection<string> stationIds, string contact, string clientId, CancellationToken cancellationToken)
+    {
+        DescribeCalls.Add([.. stationIds]);
+        return Task.FromResult(Catalogue(stationIds));
     }
 
     /// <summary>Runs while a daily request is "out" — how a test acts from another request mid-fetch.</summary>
@@ -180,7 +206,19 @@ internal sealed class WeatherTestHarness : IDisposable
     }
 
     public WeatherFetchService Fetch(OdysseyContext? context = null) =>
-        new(context ?? Context, Forecasts, Observations, Settings, Secrets, Time);
+        new(context ?? Context, Forecasts, Observations, Settings, Secrets, Time, catalogue: Catalogue);
+
+    /// <summary>The station catalogue writer, each call on a context of its own over the same store (issue #657).</summary>
+    public IWeatherStationCatalogue Catalogue
+    {
+        get => catalogue ??= new WeatherStationCatalogue(new ServiceCollection()
+            .AddScoped(_ => NewContext())
+            .BuildServiceProvider()
+            .GetRequiredService<IServiceScopeFactory>());
+        set => catalogue = value;
+    }
+
+    private IWeatherStationCatalogue? catalogue;
 
     public WeatherReadService Read(OdysseyContext? context = null) =>
         new(context ?? Context, Fetch(context), Settings, Time);

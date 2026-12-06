@@ -22,10 +22,12 @@ const LOCALE = {
     'CooperativeGesturesHandler.MobileHelpText': 'Use two fingers to move the map',
 };
 
+// The pan pad. The centre button's label is per map (#659): "Re-centre on pin", or the consumer's wording for the
+// point and its secondary pins, swapped in place by setMarkers.
 const CONTROLS = [
     { key: 'n', label: 'Pan north', glyph: 'keyboard_arrow_up' },
     { key: 'w', label: 'Pan west', glyph: 'keyboard_arrow_left' },
-    { key: 'c', label: 'Re-centre on pin', glyph: 'my_location' },
+    { key: 'c', label: null, glyph: 'my_location' },
     { key: 'e', label: 'Pan east', glyph: 'keyboard_arrow_right' },
     { key: 's', label: 'Pan south', glyph: 'keyboard_arrow_down' },
 ];
@@ -36,6 +38,11 @@ const DEGRADED_ERRORS = 5;
 const DEGRADED_WINDOW_MS = 10000;
 const DEGRADED_CLEAR_MS = 30000;
 const CONTEXT_RESTORE_MS = 3000;
+// Secondary pins (#659 §8): at most three, each within a degree of the main pin, or none.
+const MAX_MARKERS = 3;
+const MARKER_REACH_DEG = 1;
+const FIT_PADDING_PX = 56;
+const POPUP_GAP_PX = 8;
 
 let libPromise = null;
 let nextId = 0;
@@ -96,6 +103,33 @@ function glyph(name) {
     return node('span', { class: 'material-icons', 'aria-hidden': 'true' }, name);
 }
 
+const usable = (lat, lng) => Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+
+/**
+ * The secondary pins worth drawing. Interop input is not trusted, so this re-checks what .NET already checked: a
+ * usable position, the first of each id, at most three, plain strings only — and none at all when one lies beyond a
+ * degree of the main pin. Never throws.
+ */
+export function validMarkers(list, lat, lng) {
+    if (!Array.isArray(list) || !usable(lat, lng)) return [];
+    const seen = new Set();
+    const out = [];
+    for (const m of list) {
+        if (out.length >= MAX_MARKERS) break;
+        if (!m || typeof m.id !== 'string' || seen.has(m.id) || !usable(m.lat, m.lng)) continue;
+        seen.add(m.id);
+        out.push({
+            id: m.id,
+            lat: m.lat,
+            lng: m.lng,
+            pinName: String(m.pinName ?? ''),
+            heading: String(m.heading ?? ''),
+            lines: Array.isArray(m.lines) ? m.lines.map(l => String(l ?? '')) : [],
+        });
+    }
+    return out.some(m => Math.abs(m.lat - lat) > MARKER_REACH_DEG || Math.abs(m.lng - lng) > MARKER_REACH_DEG) ? [] : out;
+}
+
 /**
  * Builds the map. Resolves to an integer handle, or rejects when MapLibre cannot be loaded. Every later outcome
  * (ready, failure, degraded, context loss) arrives through `dotnet`, tagged with `generation`.
@@ -121,7 +155,7 @@ export async function create(element, options, dotnet, generation) {
 function build(lib, h, element, options, dotnet, generation) {
     const id = `loc-map-${h.handle}`;
     Object.assign(h, {
-        id, generation, dotnet, ready: false, failed: false,
+        id, lib, generation, dotnet, ready: false, failed: false,
         lngLat: [options.lng, options.lat], name: options.name,
         tileErrors: [], degraded: false,
     });
@@ -167,55 +201,23 @@ function build(lib, h, element, options, dotnet, generation) {
     if (options.describedBy) canvas.setAttribute('aria-describedby', options.describedBy);
     map.getContainer().removeAttribute('aria-label');
 
-    // The pin: a real <button>, named "{Name} pin", controlling the popup (§6.4).
-    const popupId = `${id}-popup`;
-    const headingId = `${id}-popup-h`;
-    const pin = node('button', { type: 'button', class: 'loc-map-pin', 'aria-label': `${options.name} pin`, 'aria-expanded': 'false', 'aria-controls': popupId });
-    pin.appendChild(node('span', { class: 'loc-map-pin-shape', 'aria-hidden': 'true' }));
-    h.pin = pin;
-    h.marker = new lib.Marker({ element: pin, anchor: 'bottom' }).setLngLat(h.lngLat).addTo(map);
-
-    const content = node('div', { id: popupId, class: 'loc-map-popup', role: 'dialog', 'aria-labelledby': headingId });
-    const heading = node('h3', { id: headingId }, options.name);
-    const close = node('button', { type: 'button', class: 'loc-map-popup-close', 'aria-label': 'Close' });
-    close.appendChild(glyph('close'));
-    content.append(heading, close);
-    h.heading = heading;
-    h.popup = new lib.Popup({ closeButton: false, closeOnClick: false, closeOnMove: false, focusAfterOpen: false, maxWidth: 'none', className: 'loc-map-popup-host' })
-        .setDOMContent(content);
-
-    const openPopup = () => {
-        const frameHeight = map.getContainer().clientHeight;
-        const below = map.project(h.lngLat).y <= frameHeight / 2;
-        const gap = 8;
-        const offset = below ? [0, gap] : [0, -(pin.offsetHeight + gap)];
-        h.popup.options.anchor = below ? 'top' : 'bottom';
-        h.popup.setOffset(offset).setLngLat(h.lngLat).addTo(map);
-        pin.setAttribute('aria-expanded', 'true');
-        close.focus();
-    };
-    const closePopup = returnFocus => {
-        if (!h.popup.isOpen()) return;
-        const focusWasInside = content.contains(document.activeElement) || document.activeElement === pin;
-        h.popup.remove();
-        pin.setAttribute('aria-expanded', 'false');
-        if (returnFocus || focusWasInside) pin.focus();
-    };
-    h.closePopup = closePopup;
-    on(h, pin, 'click', () => (h.popup.isOpen() ? closePopup(true) : openPopup()));
-    on(h, pin, 'keydown', e => { if (e.key === 'Escape' && h.popup.isOpen()) { e.preventDefault(); closePopup(true); } });
-    on(h, close, 'click', () => closePopup(true));
-    on(h, content, 'keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePopup(true); } });
+    // Every pin is a real <button> controlling its own non-modal popup (§6.4). The main pin is "{Name} pin"; the
+    // secondary pins (#659) are the consumer's, after it in DOM and so in Tab order. One popup is open at a time.
+    h.motion = motion;
+    h.startZoom = options.zoom;
+    h.secondary = [];
+    h.main = buildPin(lib, h, { id: 'main', lngLat: h.lngLat, pinName: `${options.name} pin`, heading: options.name, lines: [] }, `${id}-popup`, true);
+    // A click on the map closes whichever popup is open; focus stays wherever that click put it (§6.4).
     map.on('click', e => {
         const target = e.originalEvent?.target;
         if (target instanceof Element && target.closest('.loc-map-pin, .loc-map-popup')) return;
-        if (!h.popup.isOpen()) return;
-        // A click on the map closes the popup; focus stays wherever that click put it (§6.4).
-        h.popup.remove();
-        pin.setAttribute('aria-expanded', 'false');
+        for (const m of allPins(h)) m.close(false, false);
     });
 
-    buildControls(h, map, motion);
+    buildControls(h, map, motion, options.recentreLabel || 'Re-centre on pin');
+    placeSecondary(lib, h, validMarkers(options.markers, options.lat, options.lng));
+    // The first view fits the point and its secondary pins, never closer than the start zoom; no animation.
+    if (h.secondary.length) fit(h, 0);
 
     // Failure and degradation (§3).
     h.timers.load = setTimeout(() => fail('timeout'), LOAD_TIMEOUT_MS);
@@ -275,7 +277,101 @@ function build(lib, h, element, options, dotnet, generation) {
     }
 }
 
-function buildControls(h, map, motion) {
+const allPins = h => [h.main, ...h.secondary];
+
+/**
+ * One pin and its popup. Built only from node(): every string lands as textContent or an attribute, so a station or
+ * place name can never become markup. A secondary pin's strings sit in <bdi>, so a right-to-left run or an override
+ * character cannot reorder the text around it.
+ */
+function buildPin(lib, h, spec, popupId, main) {
+    const map = h.map;
+    const headingId = `${popupId}-h`;
+    const pin = node('button', { type: 'button', class: main ? 'loc-map-pin' : 'loc-map-pin secondary', 'aria-label': spec.pinName, 'aria-expanded': 'false', 'aria-controls': popupId });
+    if (main) {
+        pin.appendChild(node('span', { class: 'loc-map-pin-shape', 'aria-hidden': 'true' }));
+    } else {
+        const shape = node('span', { class: 'loc-map-pin-station', 'aria-hidden': 'true' });
+        shape.appendChild(glyph('sensors'));
+        pin.appendChild(shape);
+    }
+    // The main pin's tip is its coordinate; a secondary pin is centred on its own.
+    const marker = new lib.Marker({ element: pin, anchor: main ? 'bottom' : 'center' }).setLngLat(spec.lngLat).addTo(map);
+
+    const content = node('div', { id: popupId, class: main ? 'loc-map-popup' : 'loc-map-popup secondary', role: 'dialog', 'aria-labelledby': headingId });
+    const heading = node('h3', { id: headingId });
+    if (main) {
+        heading.textContent = spec.heading;
+        content.appendChild(heading);
+    } else {
+        heading.appendChild(node('bdi', {}, spec.heading));
+        const body = node('div', { class: 'loc-map-popup-body' });
+        body.appendChild(heading);
+        for (const line of spec.lines) {
+            const p = node('p', { class: 'loc-map-popup-line' });
+            p.appendChild(node('bdi', {}, line));
+            body.appendChild(p);
+        }
+        content.appendChild(body);
+    }
+    const close = node('button', { type: 'button', class: 'loc-map-popup-close', 'aria-label': 'Close' });
+    close.appendChild(glyph('close'));
+    content.appendChild(close);
+    const popup = new lib.Popup({ closeButton: false, closeOnClick: false, closeOnMove: false, focusAfterOpen: false, maxWidth: 'none', className: 'loc-map-popup-host' })
+        .setDOMContent(content);
+
+    const m = { id: spec.id, lngLat: spec.lngLat, pin, marker, popup, content, heading, listeners: [] };
+    const listen = (target, type, fn) => {
+        target.addEventListener(type, fn);
+        m.listeners.push(() => target.removeEventListener(type, fn));
+    };
+    m.open = () => {
+        // One popup at a time: the others close first WITHOUT moving focus, then focus goes to this one's Close.
+        for (const other of allPins(h)) if (other !== m) other.close(false, false);
+        const frameHeight = map.getContainer().clientHeight;
+        const below = map.project(m.lngLat).y <= frameHeight / 2;
+        const reach = main ? pin.offsetHeight : pin.offsetHeight / 2;
+        const offset = below ? [0, main ? POPUP_GAP_PX : reach + POPUP_GAP_PX] : [0, -(reach + POPUP_GAP_PX)];
+        popup.options.anchor = below ? 'top' : 'bottom';
+        popup.setOffset(offset).setLngLat(m.lngLat).addTo(map);
+        pin.setAttribute('aria-expanded', 'true');
+        close.focus();
+    };
+    // returnFocus: put focus on this pin. keepIfInside: also when focus was in this popup or on its pin.
+    m.close = (returnFocus, keepIfInside = true) => {
+        if (!popup.isOpen()) return;
+        const focusWasInside = content.contains(document.activeElement) || document.activeElement === pin;
+        popup.remove();
+        pin.setAttribute('aria-expanded', 'false');
+        if (returnFocus || (keepIfInside && focusWasInside)) pin.focus();
+    };
+    listen(pin, 'click', () => (popup.isOpen() ? m.close(true) : m.open()));
+    listen(pin, 'keydown', e => { if (e.key === 'Escape' && popup.isOpen()) { e.preventDefault(); m.close(true); } });
+    listen(close, 'click', () => m.close(true));
+    listen(content, 'keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); m.close(true); } });
+    m.remove = () => {
+        for (const off of m.listeners) off();
+        try { popup.remove(); } catch { /* already gone */ }
+        try { marker.remove(); } catch { /* already gone */ }
+    };
+    return m;
+}
+
+/** Replaces the secondary pins. Appended after the main pin, so they follow it in DOM and Tab order. */
+function placeSecondary(lib, h, markers) {
+    for (const m of h.secondary) m.remove();
+    h.secondary = markers.map((spec, n) => buildPin(lib, h,
+        { id: spec.id, lngLat: [spec.lng, spec.lat], pinName: spec.pinName, heading: spec.heading, lines: spec.lines },
+        `${h.id}-m${n}-popup`, false));
+}
+
+/** The fitted view: the main pin and every secondary pin, never closer than the start zoom. */
+function fit(h, duration) {
+    const bounds = allPins(h).reduce((b, m) => b.extend(m.lngLat), new h.lib.LngLatBounds(h.lngLat, h.lngLat));
+    h.map.fitBounds(bounds, { padding: FIT_PADDING_PX, maxZoom: h.startZoom, duration });
+}
+
+function buildControls(h, map, motion, recentreLabel) {
     const container = map.getContainer();
     const dpad = node('div', { class: 'loc-map-dpad' });
     const third = axis => Math.round((axis === 'x' ? container.clientWidth : container.clientHeight) / 3);
@@ -284,13 +380,15 @@ function buildControls(h, map, motion) {
         s: () => map.panBy([0, third('y')], { duration: 0 }),
         w: () => map.panBy([-third('x'), 0], { duration: 0 }),
         e: () => map.panBy([third('x'), 0], { duration: 0 }),
-        c: () => map.jumpTo({ center: h.lngLat }),
+        // Re-centre: on the point alone, or on the current fitted view of the point and its secondary pins.
+        c: () => (h.secondary.length ? fit(h, motion ? 0 : 200) : map.jumpTo({ center: h.lngLat })),
     };
     for (const c of CONTROLS) {
-        const b = node('button', { type: 'button', class: `loc-map-btn ${c.key}`, 'aria-label': c.label });
+        const b = node('button', { type: 'button', class: `loc-map-btn ${c.key}`, 'aria-label': c.label ?? recentreLabel });
         b.appendChild(glyph(c.glyph));
         on(h, b, 'click', actions[c.key]);
         dpad.appendChild(b);
+        if (c.key === 'c') h.recentre = b;
     }
 
     const zoom = node('div', { class: 'loc-map-zoom' });
@@ -338,16 +436,33 @@ export function update(handle, values) {
     const moved = values.lat !== h.lngLat[1] || values.lng !== h.lngLat[0];
     if (moved) {
         h.lngLat = [values.lng, values.lat];
-        h.marker.setLngLat(h.lngLat);
-        if (h.popup.isOpen()) h.popup.setLngLat(h.lngLat);
+        h.main.lngLat = h.lngLat;
+        h.main.marker.setLngLat(h.lngLat);
+        if (h.main.popup.isOpen()) h.main.popup.setLngLat(h.lngLat);
         h.map.jumpTo({ center: h.lngLat });
     }
     if (values.name !== h.name) {
         h.name = values.name;
-        h.pin.setAttribute('aria-label', `${values.name} pin`);
-        h.heading.textContent = values.name;
+        h.main.pin.setAttribute('aria-label', `${values.name} pin`);
+        h.main.heading.textContent = values.name;
         h.map.getCanvas().setAttribute('aria-label', values.name);
     }
+}
+
+/**
+ * Replaces the secondary pins (#659 §3.1 step 9). .NET calls this only when the set changed by value. The view
+ * re-fits only when `refit` (the set went from empty to non-empty); otherwise the viewer's pan and zoom are kept
+ * and Re-centre targets the new set. The Re-centre label is swapped in place.
+ */
+export function setMarkers(handle, markers, refit, recentreLabel) {
+    const h = live.get(handle);
+    if (!h) return;
+    const focused = h.secondary.some(m => m.pin === document.activeElement || m.content.contains(document.activeElement));
+    placeSecondary(h.lib, h, validMarkers(markers, h.lngLat[1], h.lngLat[0]));
+    if (typeof recentreLabel === 'string' && h.recentre) h.recentre.setAttribute('aria-label', recentreLabel);
+    // A removed pin held focus: keep it in the map rather than letting it fall to <body>.
+    if (focused) h.map.getCanvas().focus();
+    if (refit && h.secondary.length) fit(h, h.motion ? 0 : 200);
 }
 
 /** Focus the map surface (its canvas) — where Try again lands once the map is ready (§6.12). */
@@ -363,7 +478,7 @@ export function hasFocus(handle) {
     return !!h && h.map.getContainer().contains(document.activeElement);
 }
 
-/** The theme swap. The marker and popup are DOM and survive it. */
+/** The theme swap. The markers and popups are DOM and survive it. */
 export function setStyle(handle, styleUrl) {
     const h = live.get(handle);
     if (!h) return;
@@ -380,6 +495,6 @@ export function dispose(handle) {
     for (const t of Object.values(h.timers)) clearTimeout(t);
     h.resizeObserver?.disconnect();
     for (const off of h.listeners) off();
-    try { h.popup?.remove(); } catch { /* already gone */ }
+    for (const m of h.main ? allPins(h) : []) m.remove();
     try { h.map?.remove(); } catch { /* already gone */ }
 }

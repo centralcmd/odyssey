@@ -590,6 +590,8 @@ public class WeatherServiceTests
             .AddScoped(_ => h.NewContext())
             .AddScoped(sp => h.Fetch(sp.GetRequiredService<Odyssey.Context.OdysseyContext>()))
             .AddSingleton<IWeatherSettingsLookup>(h.Settings)
+            .AddSingleton<Odyssey.Context.Secrets.ISecretSettingsReader>(h.Secrets)
+            .AddSingleton<IWeatherObservationSource>(h.Observations)
             .AddJobRunRecordingWith(h.Time)
             .BuildServiceProvider();
         return new WeatherScheduleJob(services.GetRequiredService<IServiceScopeFactory>(), h.Time, NullLogger<WeatherScheduleJob>.Instance);
@@ -905,20 +907,15 @@ public class WeatherServiceTests
     // ── Admin: purge ──────────────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task Delete_needs_both_halves_off_removes_every_row_and_unlinks_the_places()
+    public async Task Delete_with_both_halves_on_turns_them_off_removes_every_row_and_unlinks_the_places()
     {
         using var h = new WeatherTestHarness();
         var location = await h.EnableAsync();
         h.Forecasts.Respond = _ => Task.FromResult(WeatherTestHarness.Run(Noon.AddMinutes(-30), Noon, 24, 7));
         await h.Fetch().FetchForecastAsync(location.Id, WeatherFetchMode.Scheduled, CancellationToken.None);
+        var before = await h.NewContext().WeatherPoints.AsNoTracking().SingleAsync();
+        Assert.True(before.ForecastEnabled && before.HistoryEnabled);
 
-        var enabled = await Assert.ThrowsAsync<WeatherConflictException>(() => h.Admin(h.NewContext()).DeleteAsync(location.Id, WeatherTestHarness.AdminId, CancellationToken.None));
-        Assert.Equal(WeatherConflictException.StillEnabled, enabled.Code);
-        await h.Admin(h.NewContext()).SetAsync(location.Id, false, true, true);
-        var historyOn = await Assert.ThrowsAsync<WeatherConflictException>(() => h.Admin(h.NewContext()).DeleteAsync(location.Id, WeatherTestHarness.AdminId, CancellationToken.None));
-        Assert.Equal(WeatherConflictException.StillEnabled, historyOn.Code);
-
-        await h.Admin(h.NewContext()).SetAsync(location.Id, false, false, true);
         Assert.True(await h.Admin(h.NewContext()).DeleteAsync(location.Id, WeatherTestHarness.AdminId, CancellationToken.None));
 
         var check = h.NewContext();
@@ -1130,13 +1127,16 @@ public class WeatherServiceTests
     }
 
     [Fact]
-    public async Task A_history_purge_is_refused_while_history_is_on_even_with_the_forecast_off()
+    public async Task A_history_purge_with_history_on_turns_it_off_and_keeps_the_point()
     {
         using var h = new WeatherTestHarness();
         var cabin = await h.EnableAsync("Cabin", forecast: false);
 
-        var error = await Assert.ThrowsAsync<WeatherConflictException>(() => h.Admin().PurgeHistoryAsync(cabin.Id, WeatherTestHarness.AdminId, CancellationToken.None));
-        Assert.Equal(WeatherConflictException.StillEnabled, error.Code);
+        Assert.True(await h.Admin().PurgeHistoryAsync(cabin.Id, WeatherTestHarness.AdminId, CancellationToken.None));
+
+        var point = await h.NewContext().WeatherPoints.AsNoTracking().SingleAsync(p => p.WeatherPointId == cabin.Id);
+        Assert.False(point.HistoryEnabled);
+        Assert.Null(point.PurgeStartedAt);
     }
 
     [Fact]

@@ -254,6 +254,8 @@
 .wx-hist-tip-v { display: flex; gap: 10px; font: var(--fw-regular) var(--fs-caption)/1.3 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--mud-palette-text-secondary); white-space: nowrap; }
 .wx-hist-tip-v b { font-weight: var(--fw-medium); color: var(--mud-palette-text-primary); }
 .wx-hist-tip-gap { font: var(--fw-regular) var(--fs-caption)/1.3 var(--font-sans); color: var(--mud-palette-text-primary); max-width: 26ch; white-space: normal; }
+/* Measured at (#659 §3.3): the station behind the plotted group, under the values. */
+.wx-hist-tip-st { margin-top: 4px; font: var(--fw-regular) var(--fs-caption)/1.3 var(--font-sans); color: var(--mud-palette-text-secondary); max-width: 30ch; white-space: normal; }
 .wx-hist-skel { display: block; height: 300px; }
 
 /* The period is the two ends of the window in DateRangePicker's layout (.odc-dpr), each an
@@ -442,4 +444,20 @@
 @media (forced-colors: active) {
   .wx-jl-ic, .wx-jpop-ic, .wx-evs .wx-glyph-ic, .wx-where .material-icons { color: CanvasText; }
   .wx-jl::before { border-top-color: CanvasText; }
+}
+
+/* ---------- Stations list (#659 §3.2) ----------
+   Under the weather point's map, inside the Map band: a heading one level below the section's and a <dl>, group
+   then station. Record typography, no new scale; the dots between parts are aria-hidden (a hidden comma reads
+   instead). Below 360 px the term stacks above its description. */
+.wx-stations { margin-top: 12px; }
+.wx-stations-h { margin: 0 0 6px; font: var(--fw-medium) var(--fs-body2)/1.4 var(--font-sans); color: var(--mud-palette-text-primary); }
+.wx-stations-dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; }
+.wx-stations-row { display: contents; }
+.wx-stations-dl dt { font: var(--fw-regular) var(--fs-body2)/1.5 var(--font-sans); color: var(--mud-palette-text-secondary); }
+.wx-stations-dl dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font: var(--fw-regular) var(--fs-body2)/1.5 var(--font-sans); color: var(--mud-palette-text-primary); }
+.wx-stations-sep { margin: 0 6px; color: var(--mud-palette-text-secondary); }
+@media (max-width: 359.98px) {
+  .wx-stations-dl { grid-template-columns: 1fr; gap: 0; }
+  .wx-stations-dl dd { margin-bottom: 6px; }
 }

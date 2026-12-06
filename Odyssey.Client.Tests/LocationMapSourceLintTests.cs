@@ -18,7 +18,103 @@ public class LocationMapSourceLintTests
     {
         var files = new List<string> { Path.Combine(ClientSource.Root, "wwwroot", "js", "location-map.js") };
         files.AddRange(Directory.EnumerateFiles(Path.Combine(ClientSource.Root, "Components"), "OdsLocationMap.*"));
+        // The station text's every stop on its way to the page (issue #659 AC 8): a Frost name is untrusted too.
+        files.AddRange(StationFiles);
         return files;
+    }
+
+    private static readonly string[] StationFiles =
+    [
+        .. new[]
+        {
+            "WeatherStationFormat.cs",
+            "WeatherStationList.razor",
+            "WeatherHistoryChart.razor",
+            "WeatherHistoryChart.razor.cs",
+            "WeatherPointsPage.razor",
+            "WeatherPointsPage.razor.cs",
+        }.Select(f => Path.Combine(ClientSource.Root, "Pages", "Weather", f)),
+    ];
+
+    [Fact]
+    public void The_station_files_are_in_the_scan_set()
+    {
+        Assert.All(StationFiles, f => Assert.True(File.Exists(f), $"{f} is missing"));
+    }
+
+    /// <summary>
+    /// Issue #659 AC 8: no station field reaches a log. Station text has no business in a log template, a console
+    /// line or an exception message in the files that handle it; a failure logs its class only.
+    /// </summary>
+    [Fact]
+    public void No_station_text_is_logged()
+    {
+        var logCall = new Regex(@"(Log(Trace|Debug|Information|Warning|Error|Critical)\s*\(|console\.\w+\s*\()", RegexOptions.CultureInvariant);
+        var stationField = new Regex(@"\b(Name|Municipality|Heading|PinName|Lines|heading|pinName|lines|name)\b", RegexOptions.CultureInvariant);
+        var files = StationFiles.Append(Path.Combine(ClientSource.Root, "wwwroot", "js", "location-map.js"));
+        var hits = files
+            .SelectMany(file => File.ReadAllLines(file).Select((line, i) => (file, line, i)))
+            .Where(x => !IsComment(x.line) && logCall.IsMatch(x.line) && stationField.IsMatch(x.line[logCall.Match(x.line).Index..]))
+            .Select(x => $"{Path.GetFileName(x.file)}:{x.i + 1}")
+            .ToList();
+
+        Assert.True(hits.Count == 0, string.Join(Environment.NewLine, hits));
+        Assert.DoesNotContain("console.", File.ReadAllText(Path.Combine(ClientSource.Root, "wwwroot", "js", "location-map.js")), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Issue #659 AC 4 (no JS runner in this project): opening a pin's popup first closes every OTHER popup without
+    /// moving focus, then focuses its own Close button; Escape closes it and returns focus to its own pin.
+    /// </summary>
+    [Fact]
+    public void One_popup_is_open_at_a_time_and_escape_returns_to_its_own_pin()
+    {
+        var module = File.ReadAllText(Path.Combine(ClientSource.Root, "wwwroot", "js", "location-map.js"));
+        var open = Regex.Match(module, @"m\.open = \(\) => \{(?<body>.*?)\n    \};", RegexOptions.Singleline);
+        Assert.True(open.Success, "The per-pin open function is missing.");
+        var body = open.Groups["body"].Value;
+        var closeOthers = body.IndexOf("if (other !== m) other.close(false, false)", StringComparison.Ordinal);
+        var focusClose = body.IndexOf("close.focus()", StringComparison.Ordinal);
+        Assert.True(closeOthers >= 0 && focusClose > closeOthers, "Others must close (without focus) before Close is focused.");
+        Assert.Matches(@"listen\(content, 'keydown', e => \{ if \(e\.key === 'Escape'\) \{[^}]*m\.close\(true\)", module);
+        Assert.Matches(@"listen\(pin, 'keydown', e => \{ if \(e\.key === 'Escape' && popup\.isOpen\(\)\) \{[^}]*m\.close\(true\)", module);
+        // Every pin is built through node(), so its strings land as text; a station's sit in <bdi>.
+        Assert.Contains("node('bdi', {}, spec.heading)", module, StringComparison.Ordinal);
+        Assert.Contains("node('bdi', {}, line)", module, StringComparison.Ordinal);
+    }
+
+    /// <summary>Issue #659 AC 16: the fitted view animates only without reduced motion — Re-centre and the re-fit both.</summary>
+    [Fact]
+    public void The_fitted_view_honours_reduced_motion()
+    {
+        var module = File.ReadAllText(Path.Combine(ClientSource.Root, "wwwroot", "js", "location-map.js"));
+
+        Assert.Contains("fit(h, motion ? 0 : 200)", module, StringComparison.Ordinal);
+        Assert.Contains("fit(h, h.motion ? 0 : 200)", module, StringComparison.Ordinal);
+        // The first view never animates, and no fit can zoom in past the start zoom.
+        Assert.Contains("if (h.secondary.length) fit(h, 0);", module, StringComparison.Ordinal);
+        Assert.Contains("maxZoom: h.startZoom", module, StringComparison.Ordinal);
+    }
+
+    /// <summary>Issue #659 §8.2: interop input is re-validated before any MapLibre call.</summary>
+    [Fact]
+    public void Markers_are_revalidated_in_js_before_use()
+    {
+        var module = File.ReadAllText(Path.Combine(ClientSource.Root, "wwwroot", "js", "location-map.js"));
+
+        Assert.Contains("placeSecondary(lib, h, validMarkers(options.markers, options.lat, options.lng));", module, StringComparison.Ordinal);
+        Assert.Contains("placeSecondary(h.lib, h, validMarkers(markers, h.lngLat[1], h.lngLat[0]));", module, StringComparison.Ordinal);
+        Assert.Contains("const MAX_MARKERS = 3;", module, StringComparison.Ordinal);
+        Assert.Contains("Number.isFinite(lat) && Number.isFinite(lng)", module, StringComparison.Ordinal);
+    }
+
+    /// <summary>Issue #659 AC 5: the focused or open pin is raised above every other.</summary>
+    [Fact]
+    public void A_focused_or_open_pin_is_raised()
+    {
+        var css = File.ReadAllText(Path.Combine(ClientSource.Root, "wwwroot", "css", "location-map.css"));
+
+        Assert.Matches(@"\.loc-map-pin:focus-visible,\s*\.loc-map-pin\[aria-expanded=""true""\]\s*\{\s*z-index:\s*2;", css);
     }
 
     [Fact]
