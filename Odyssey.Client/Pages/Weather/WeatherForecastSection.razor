@@ -3,7 +3,7 @@
 @using Odyssey.Dtos.Journal
 @*
     WeatherForecastSection — a point's forecast inside a record, the dashboard card's body without its picker (design
-    system · Weather.jsx WeatherForecastSection). ONE section for both records that show it: a linked location's
+    system · Weather.jsx WeatherForecastSection). ONE section for both records that show it: a place's
     (LocationWeatherForecastSection — label Weather, meta "from Oslo · 2 km"; issue #388 flow E) and a weather
     point's own on /weather-points (label Forecast). It mounts with the open record, so a long list makes no weather
     request, and its reads go through the page's WeatherPointReads so records sharing a point share one request. A

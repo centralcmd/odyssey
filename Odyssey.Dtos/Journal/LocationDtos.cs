@@ -205,13 +205,10 @@ public sealed record ExistingLocation
     public LocationUsage? Usage { get; set; }
 
     /// <summary>
-    /// The weather point this place links to (issue #387 §5 endpoint 11), with the four flags that decide which
-    /// weather sections the record draws. Null when unlinked, and null for a caller without <c>weather.read</c>.
+    /// The weather this place uses (issue #665 §5.2): the nearest forecast and history points within the cutoff, or
+    /// why none matched. Computed at read time; null for a caller without <c>weather.read</c>.
     /// </summary>
-    public LinkedWeatherPointRef? WeatherPoint { get; set; }
-
-    /// <summary>Whole kilometres to the linked point's current site; null when unlinked, without coordinates or without <c>weather.read</c>.</summary>
-    public int? WeatherPointDistanceKm { get; set; }
+    public LocationWeather? Weather { get; set; }
 
     /// <summary>
     /// Opaque: <c>WeatherRules.Fingerprint</c> of the place's rounded position, altitude and time zone — what a

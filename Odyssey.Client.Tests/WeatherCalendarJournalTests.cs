@@ -91,7 +91,9 @@ public class WeatherCalendarJournalTests : IDisposable
         Assert.Contains(VisibleName(button), button.GetAttribute("aria-label")!, StringComparison.Ordinal);
         Assert.Equal("dialog", button.GetAttribute("aria-haspopup"));
         Assert.Equal("false", button.GetAttribute("aria-expanded"));
-        Assert.Equal("water_drop", cut.Find(".wx-jl-ic .material-icons").TextContent.Trim());
+        var glyph = cut.Find(".wx-jl-ic img.wx-sym");
+        Assert.Equal("images/weather/rain.svg", glyph.GetAttribute("src"));
+        Assert.Equal("", glyph.GetAttribute("alt"));
     }
 
     [Fact]
@@ -274,13 +276,36 @@ public class WeatherCalendarJournalTests : IDisposable
     // ── Where (AC 5) ──────────────────────────────────────────────────────────────────────────────
 
     [Theory]
-    [InlineData(WeatherResolvedFrom.Linked, 4, "Weather at Oslo, 4 km from Cabin.")]
-    [InlineData(WeatherResolvedFrom.Linked, 0, "Weather at Oslo, less than 1 km from Cabin.")]
-    [InlineData(WeatherResolvedFrom.Linked, null, "Weather at Oslo. The distance from Cabin is unknown.")]
+    [InlineData(WeatherResolvedFrom.Nearest, 4, "Weather at Oslo, the nearest weather point, 4 km from Cabin.")]
+    [InlineData(WeatherResolvedFrom.Nearest, 0, "Weather at Oslo, the nearest weather point, less than 1 km from Cabin.")]
+    [InlineData(WeatherResolvedFrom.Nearest, null, "Weather at Oslo, the nearest weather point to Cabin.")]
     [InlineData(WeatherResolvedFrom.Preferred, null, "Weather at Oslo, your default weather point. This entry has no place.")]
     [InlineData(WeatherResolvedFrom.Household, null, "Weather at Oslo, the household default. This entry has no place.")]
-    public void The_where_sentence_follows_resolvedFrom(WeatherResolvedFrom from, int? km, string expected) =>
-        Assert.Equal(expected, WeatherEventText.Where(from, Oslo, new WeatherLinkedLocationRef { Name = "Cabin" }, km, "entry"));
+    [InlineData(WeatherResolvedFrom.Linked, null, "Weather at Oslo.")]
+    public void The_where_sentence_follows_resolvedFrom(WeatherResolvedFrom from, int? km, string expected)
+    {
+        var place = from is WeatherResolvedFrom.Nearest ? new WeatherPlaceRef { Name = "Cabin" } : null;
+        Assert.Equal(expected, WeatherEventText.Where(WeatherStatus.Ok, from, Oslo, place, place is null ? null : WeatherPlaceMatch.Nearest, km, 50, "entry"));
+    }
+
+    [Fact]
+    public void A_place_without_coordinates_says_so_and_falls_back()
+    {
+        var place = new WeatherPlaceRef { Name = "Cabin" };
+        Assert.Equal("Weather at Oslo, your default weather point. Cabin has no map coordinates.",
+            WeatherEventText.Where(WeatherStatus.Ok, WeatherResolvedFrom.Preferred, Oslo, place, WeatherPlaceMatch.NoCoordinates, null, 50, "event"));
+    }
+
+    [Fact]
+    public void No_nearby_point_names_the_cutoff_and_fails_closed_on_an_inconsistent_payload()
+    {
+        var place = new WeatherPlaceRef { Name = "Cabin" };
+        Assert.Equal("No weather point is within 30 km of Cabin, so this event has no weather.",
+            WeatherEventText.Where(WeatherStatus.NoNearbyPoint, null, null, place, WeatherPlaceMatch.NoneWithinRange, null, 30, "event"));
+        Assert.Null(WeatherEventText.Where(WeatherStatus.NoNearbyPoint, null, Oslo, place, WeatherPlaceMatch.NoneWithinRange, null, 30, "event"));
+        Assert.Null(WeatherEventText.Where(WeatherStatus.NoNearbyPoint, null, null, place, WeatherPlaceMatch.NoneWithinRange, null, null, "event"));
+        Assert.Null(WeatherEventText.Where(WeatherStatus.Ok, WeatherResolvedFrom.Nearest, null, place, WeatherPlaceMatch.Nearest, 2, 30, "event"));
+    }
 
     // ── Agenda (AC 6, 7) ──────────────────────────────────────────────────────────────────────────
 
@@ -293,6 +318,7 @@ public class WeatherCalendarJournalTests : IDisposable
             .Add(c => c.Item, new CalendarEventWeatherItem
             {
                 Status = WeatherStatus.Ok,
+                Point = Oslo,
                 Summary = new WeatherEventSummary { Basis = WeatherSummaryBasis.Hourly, SymbolCode = "partlycloudy_day", MinTempC = -2, MaxTempC = 3, PrecipitationMm = 0.8m, PrecipitationHours = 6 },
             })
             .Add(c => c.Start, start).Add(c => c.End, start.AddHours(1)).Add(c => c.UtcNow, UtcNow));
@@ -545,7 +571,13 @@ public class WeatherCalendarJournalTests : IDisposable
         Assert.Equal("Weather", cut.Find($"#{group.GetAttribute("aria-labelledby")}").TextContent.Trim());
         Assert.Empty(cut.FindAll("h1, h2, h3, h4, h5, h6, [role=heading]"));
         Assert.Equal("Hourly weather for <img src=x onerror=alert(1)>", cut.Find("caption").TextContent);
-        Assert.Empty(cut.FindAll("img"));
+        // The title is text, never markup: the only pictures are MET's own glyphs.
+        Assert.All(cut.FindAll("img"), img =>
+        {
+            Assert.Contains("wx-sym", img.ClassList);
+            Assert.StartsWith("images/weather/", img.GetAttribute("src"), StringComparison.Ordinal);
+            Assert.Null(img.GetAttribute("onerror"));
+        });
         Assert.Contains("As forecast, issued", cut.Markup, StringComparison.Ordinal);
         Assert.Contains("Hourly weather is never measured.", cut.Markup, StringComparison.Ordinal);
         Assert.Contains("Weather at Oslo, your default weather point. This event has no place.", cut.Markup, StringComparison.Ordinal);

@@ -38,10 +38,17 @@ public class LocationService
     private readonly TimeProvider timeProvider;
     private readonly ILogger<LocationService> logger;
     private readonly LocationReferenceGuard guard;
+    private readonly IWeatherSettingsLookup? weatherSettings;
 
-    public LocationService(OdysseyContext context, TimeProvider? timeProvider = null, ILogger<LocationService>? logger = null)
+    /// <param name="weatherSettings">The nearest-point cutoff (issue #665 §4); null reads the shipped default.</param>
+    public LocationService(
+        OdysseyContext context,
+        TimeProvider? timeProvider = null,
+        ILogger<LocationService>? logger = null,
+        IWeatherSettingsLookup? weatherSettings = null)
     {
         this.context = context;
+        this.weatherSettings = weatherSettings;
         this.timeProvider = timeProvider ?? TimeProvider.System;
         this.logger = logger ?? NullLogger<LocationService>.Instance;
         guard = new LocationReferenceGuard(context);
@@ -305,11 +312,6 @@ public class LocationService
             var forwarders = await context.Locations.Where(l => l.MergedIntoLocationId == sourceId).ToListAsync(cancellationToken);
             forwarders.ForEach(f => f.MergedIntoLocationId = targetId);
 
-            // The weather link (issue #387 §8): the survivor keeps its own; if it has none it inherits the source's.
-            // The source's is cleared, decided on this same locked snapshot.
-            target.WeatherPointId ??= source.WeatherPointId;
-            source.WeatherPointId = null;
-
             var now = timeProvider.GetUtcNow().UtcDateTime;
             source.Archived = now;
             source.MergedIntoLocationId = targetId;
@@ -390,67 +392,78 @@ public class LocationService
                 counts.GetValueOrDefault(dto.LocationId) ?? LocationReferenceGuard.Counts.Zero, claims);
         }
 
-        await FillWeatherAsync(context, dtos, claims, cancellationToken);
+        if (claims.WeatherRead && dtos.Count > 0)
+        {
+            var cutoff = weatherSettings is null
+                ? SystemSettingsDefaults.WeatherNearestMaxDistanceKm
+                : (await weatherSettings.GetAsync(cancellationToken)).NearestMaxDistanceKm;
+            await FillWeatherAsync(context, dtos, cutoff, cancellationToken);
+        }
     }
 
     /// <summary>
-    /// <see cref="ExistingLocation.WeatherPoint"/> and <see cref="ExistingLocation.WeatherPointDistanceKm"/>
-    /// (issue #387 §5 endpoint 11): filled only for a caller holding <c>weather.read</c>, null otherwise. A fixed
-    /// number of queries for the whole page — the links, the linked points with their current sites, and ONE
-    /// grouped existence query for <see cref="LinkedWeatherPointRef.HasStoredHistory"/> — never one per row.
+    /// <see cref="ExistingLocation.Weather"/> (issue #665 §5.2): the nearest forecast point and history point within
+    /// <paramref name="cutoffKm"/>, matched on the place's own position. A fixed number of queries for the whole page —
+    /// the candidates (with the measured-history probe for history-off points) and ONE grouped probe for the matched
+    /// history-on points — never one per row. The caller has already checked <c>weather.read</c>.
     /// </summary>
     internal static async Task FillWeatherAsync(
-        OdysseyContext context, IReadOnlyList<ExistingLocation> dtos, LocationClaims claims, CancellationToken cancellationToken)
+        OdysseyContext context, IReadOnlyList<ExistingLocation> dtos, int cutoffKm, CancellationToken cancellationToken)
     {
-        if (!claims.WeatherRead || dtos.Count == 0)
+        var located = dtos.Where(d => d.Latitude is not null && d.Longitude is not null && d.TimeZoneId is not null).ToList();
+        var candidates = located.Count == 0
+            ? []
+            : await NearestWeatherPoint.LoadCandidatesAsync(context, cancellationToken);
+
+        var matches = new Dictionary<ExistingLocation, WeatherPlaceMatches>(ReferenceEqualityComparer.Instance);
+        foreach (var dto in located)
         {
-            return;
+            matches[dto] = NearestWeatherPoint.Match(dto.Latitude!.Value, dto.Longitude!.Value, candidates, cutoffKm);
         }
 
-        var locationIds = dtos.Select(d => d.LocationId).Distinct().ToList();
-        var links = await context.Locations.AsNoTracking()
-            .Where(l => locationIds.Contains(l.LocationId) && l.WeatherPointId != null)
-            .Select(l => new { l.LocationId, PointId = l.WeatherPointId!.Value })
-            .ToDictionaryAsync(l => l.LocationId, l => l.PointId, cancellationToken);
-        if (links.Count == 0)
-        {
-            return;
-        }
-
-        var pointIds = links.Values.Distinct().ToList();
-        var points = await (
-                from point in context.WeatherPoints.AsNoTracking()
-                join site in context.WeatherPointSites.AsNoTracking()
-                    on new { point.WeatherPointId, Version = point.CurrentSiteVersion } equals new { site.WeatherPointId, Version = site.SiteVersion }
-                where pointIds.Contains(point.WeatherPointId)
-                select new { point.WeatherPointId, point.Name, point.ForecastEnabled, point.HistoryEnabled, point.PurgeStartedAt, site.Latitude, site.Longitude })
-            .ToDictionaryAsync(p => p.WeatherPointId, cancellationToken);
-        var withHistory = (await context.WeatherDays.AsNoTracking()
-                .Where(d => pointIds.Contains(d.WeatherPointId) && d.ObservedFetchedAtUtc != null)
-                .GroupBy(d => d.WeatherPointId)
-                .Select(g => g.Key)
-                .ToListAsync(cancellationToken))
-            .ToHashSet();
+        // A history-on point is eligible without stored days, so the candidate load did not probe it; the read still
+        // says whether a measured day exists, for the matched ones only.
+        var probe = matches.Values
+            .SelectMany(m => new[] { m.Forecast, m.History })
+            .Where(m => m is not null && m.Point.HistoryEnabled)
+            .Select(m => m!.Point.WeatherPointId)
+            .Distinct()
+            .ToList();
+        var measured = probe.Count == 0
+            ? new HashSet<Guid>()
+            : (await NearestWeatherPoint.MeasuredHistoryAsync(context, probe, cancellationToken)).ToHashSet();
 
         foreach (var dto in dtos)
         {
-            if (!links.TryGetValue(dto.LocationId, out var pointId) || !points.TryGetValue(pointId, out var point))
+            if (!matches.TryGetValue(dto, out var match))
             {
+                dto.Weather = new LocationWeather { PlaceMatch = WeatherPlaceMatch.NoCoordinates, MaxDistanceKm = cutoffKm };
                 continue;
             }
 
-            dto.WeatherPoint = new LinkedWeatherPointRef
+            dto.Weather = new LocationWeather
             {
-                WeatherPointId = point.WeatherPointId,
-                Name = point.Name,
-                ForecastEnabled = point.ForecastEnabled,
-                HistoryEnabled = point.HistoryEnabled,
-                HasStoredHistory = withHistory.Contains(point.WeatherPointId),
-                PurgeInProgress = point.PurgeStartedAt is not null,
+                PlaceMatch = match.PlaceMatch,
+                MaxDistanceKm = cutoffKm,
+                Forecast = ToMatched(match.Forecast, dto.TimeZoneId, measured),
+                History = ToMatched(match.History, dto.TimeZoneId, measured),
             };
-            dto.WeatherPointDistanceKm = WeatherDistance.KmOrNull(dto.Latitude, dto.Longitude, point.Latitude, point.Longitude);
         }
     }
+
+    private static MatchedWeatherPoint? ToMatched(WeatherMatch? match, string? placeTimeZoneId, IReadOnlySet<Guid> measured) =>
+        match is null
+            ? null
+            : new MatchedWeatherPoint
+            {
+                WeatherPointId = match.Point.WeatherPointId,
+                Name = match.Point.Name,
+                DistanceKm = match.Km,
+                ForecastEnabled = match.Point.ForecastEnabled,
+                HistoryEnabled = match.Point.HistoryEnabled,
+                HasStoredHistory = match.Point.HasMeasuredHistory || measured.Contains(match.Point.WeatherPointId),
+                TimeZoneMismatch = !string.Equals(match.Point.TimeZoneId, placeTimeZoneId, StringComparison.Ordinal),
+            };
 
     internal static ExistingLocation ToDto(LocationEntity location) => new()
     {

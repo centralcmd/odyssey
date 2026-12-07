@@ -1,0 +1,25 @@
+@using Odyssey.Client.Components
+@*
+    WeatherSymbolIcon — the picture of one weather symbol (design system · Weather.jsx, WeatherSymbolIcon): MET
+    Norway's own glyph for the code (vendored in wwwroot/images/weather/), or, where MET has none, the Material
+    glyph the symbol names (Fallback when there is no symbol at all). Decorative: the host carries the words, so
+    the image has an empty alt and the host decides whether the span around it is aria-hidden or role="img".
+*@
+
+@if (Symbol?.Image is { } image)
+{
+    <img class="wx-sym" src="@image" alt="" width="@Size" height="@Size" loading="lazy" decoding="async" draggable="false" />
+}
+else
+{
+    <OdsMIcon Name="@(Symbol?.Icon ?? Fallback)" Size="@Size" />
+}
+
+@code {
+    [Parameter] public WeatherSymbolInfo? Symbol { get; set; }
+
+    /// <summary>The Material glyph when there is no symbol.</summary>
+    [Parameter] public string Fallback { get; set; } = "cloud";
+
+    [Parameter] public int Size { get; set; } = 24;
+}

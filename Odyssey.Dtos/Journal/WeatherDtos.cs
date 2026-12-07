@@ -34,20 +34,44 @@ public enum WeatherStatus
     NotConfigured = 4,
     OutOfRange = 5,
     WeatherDisabled = 6,
+
+    /// <summary>
+    /// The item's place has coordinates and no eligible weather point is within <c>WeatherNearestMaxDistanceKm</c>
+    /// (issue #665 §3.2): no point, no data and no fallback to a default.
+    /// </summary>
+    NoNearbyPoint = 7,
 }
 
 /// <summary>
-/// Which step of the resolution order picked the point a weather read used (issue #387 §8): an explicit
-/// <c>?weatherPointId</c>, the point the event's or entry's place links to, the caller's preference, or the
-/// household default. Absent for <c>NoPlace</c>. Serialized by name.
+/// Which step of the resolution order picked the point a weather read used (issue #665 §3.2): an explicit
+/// <c>?weatherPointId</c>, the point nearest the event's or entry's place, the caller's preference, or the
+/// household default. Absent when nothing resolved. Serialized by name.
 /// </summary>
 [JsonConverter(typeof(JsonStringEnumConverter<WeatherResolvedFrom>))]
 public enum WeatherResolvedFrom
 {
     Explicit = 1,
+
+    /// <summary>Retired with the manual place→point link (issue #665); never emitted. The ordinal stays reserved.</summary>
     Linked = 2,
     Preferred = 3,
     Household = 4,
+
+    /// <summary>The eligible point nearest the item's place, within the cutoff (issue #665).</summary>
+    Nearest = 5,
+}
+
+/// <summary>
+/// How an item's place matched a weather point (issue #665 §5.2): <c>Nearest</c> when either data kind matched,
+/// <c>NoCoordinates</c> when the place has no position, <c>NoneWithinRange</c> when no eligible point is close
+/// enough. Serialized by name.
+/// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter<WeatherPlaceMatch>))]
+public enum WeatherPlaceMatch
+{
+    Nearest = 1,
+    NoCoordinates = 2,
+    NoneWithinRange = 3,
 }
 
 /// <summary>
@@ -79,7 +103,7 @@ public enum WeatherPointSortBy
     Name,
     EnabledAt,
 
-    /// <summary>How many places link to the point. Needs <c>locations.read</c> (<c>403</c> without): the order counts places.</summary>
+    /// <summary>Retired with the manual link (issue #665 §5.5): a request naming it is a <c>400</c> keyed <c>sortBy</c>.</summary>
     LinkedLocationCount,
 }
 
@@ -93,13 +117,13 @@ public enum WeatherAdvisoryCode
     /// <summary>The place and the point's current site keep different time zones; weather days are in the point's.</summary>
     TimeZoneMismatch = 1,
 
-    /// <summary>The place has no coordinates, so no distance can be given.</summary>
+    /// <summary>Retired with the manual link (issue #665); never emitted. The name stays reserved.</summary>
     NoLocationCoordinates = 2,
 
-    /// <summary>The point's forecast is off: the place shows only stored history, with no fallback.</summary>
+    /// <summary>Retired with the manual link (issue #665); never emitted. The name stays reserved.</summary>
     PointNotSelectable = 3,
 
-    /// <summary>A point with linked places moved; every linked place now reads the new position.</summary>
+    /// <summary>Retired with the manual link (issue #665 §5.5); never emitted. The name stays reserved.</summary>
     LinkedLocationsFollowMove = 4,
 }
 
@@ -309,25 +333,44 @@ public sealed record WeatherPointRef
 }
 
 /// <summary>
-/// The point a place links to, as <c>ExistingLocation.WeatherPoint</c> carries it (issue #387 §5 endpoint 11): the
-/// id, the name and four flags — the two switches, whether any measured day is stored, and whether a purge is
-/// running — so a location record can decide which weather sections to draw without a second read.
+/// The weather a place uses, as <c>ExistingLocation.Weather</c> carries it (issue #665 §5.2): how it matched, the
+/// cutoff that applied, and the nearest forecast point and history point (the same point may fill both). Computed at
+/// read time; nothing is stored on the place.
 /// </summary>
-public sealed record LinkedWeatherPointRef
+public sealed record LocationWeather
 {
-    public Guid WeatherPointId { get; set; }
-    public string Name { get; set; } = string.Empty;
-    public bool ForecastEnabled { get; set; }
-    public bool HistoryEnabled { get; set; }
-    public bool HasStoredHistory { get; set; }
-    public bool PurgeInProgress { get; set; }
+    public WeatherPlaceMatch PlaceMatch { get; set; }
+
+    /// <summary>The effective <c>WeatherNearestMaxDistanceKm</c> this read used — the client never copies it.</summary>
+    public int MaxDistanceKm { get; set; }
+
+    /// <summary>The nearest point with its forecast on, within the cutoff; null when none.</summary>
+    public MatchedWeatherPoint? Forecast { get; set; }
+
+    /// <summary>The nearest point with history on or measured days stored, within the cutoff; null when none.</summary>
+    public MatchedWeatherPoint? History { get; set; }
 }
 
 /// <summary>
-/// The place whose link answered an event or entry read (issue #387 §5 endpoint 13): id and name only, never an
-/// address or coordinates. Filled only when the read resolved <c>Linked</c>.
+/// One point a place matched (issue #665 §5.2): id, name, whole-km distance, the point's two switches, whether a
+/// measured day is stored, and whether its current site keeps a different time zone from the place. No coordinates.
 /// </summary>
-public sealed record WeatherLinkedLocationRef
+public sealed record MatchedWeatherPoint
+{
+    public Guid WeatherPointId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public int DistanceKm { get; set; }
+    public bool ForecastEnabled { get; set; }
+    public bool HistoryEnabled { get; set; }
+    public bool HasStoredHistory { get; set; }
+    public bool TimeZoneMismatch { get; set; }
+}
+
+/// <summary>
+/// The place of an event or entry weather read (issue #665 §5.3): id and name only, never an address or
+/// coordinates. A merged-away place is named by its survivor.
+/// </summary>
+public sealed record WeatherPlaceRef
 {
     public Guid LocationId { get; set; }
     public string Name { get; set; } = string.Empty;
@@ -638,13 +681,22 @@ public sealed record CalendarEventWeatherResponse
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public WeatherResolvedFrom? ResolvedFrom { get; set; }
     public bool Stale { get; set; }
-    /// <summary>The place whose link answered, when <see cref="ResolvedFrom"/> is <c>Linked</c>; else omitted.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public WeatherLinkedLocationRef? LinkedLocation { get; set; }
 
-    /// <summary>Whole kilometres from the linked place to the point's current site; omitted unless both are known.</summary>
+    /// <summary>The item's place (the survivor of a merge), whatever the status; omitted when the item has none (issue #665 §5.3).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WeatherPlaceRef? Place { get; set; }
+
+    /// <summary>How the place matched a point; present exactly when <see cref="Place"/> is.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WeatherPlaceMatch? PlaceMatch { get; set; }
+
+    /// <summary>Whole kilometres from the place to the point's current site; only when <see cref="ResolvedFrom"/> is <c>Nearest</c>.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? DistanceKm { get; set; }
+
+    /// <summary>The effective cutoff; only when <see cref="PlaceMatch"/> is <c>NoneWithinRange</c>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? MaxDistanceKm { get; set; }
     public bool IsAllDay { get; set; }
     public IReadOnlyList<WeatherStep> Steps { get; set; } = [];
     public IReadOnlyList<WeatherDaySummary> Days { get; set; } = [];
@@ -660,13 +712,22 @@ public sealed record JournalEntryWeatherResponse
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public WeatherResolvedFrom? ResolvedFrom { get; set; }
     public bool Stale { get; set; }
-    /// <summary>The place whose link answered, when <see cref="ResolvedFrom"/> is <c>Linked</c>; else omitted.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public WeatherLinkedLocationRef? LinkedLocation { get; set; }
 
-    /// <summary>Whole kilometres from the linked place to the point's current site; omitted unless both are known.</summary>
+    /// <summary>The item's place (the survivor of a merge), whatever the status; omitted when the item has none (issue #665 §5.3).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WeatherPlaceRef? Place { get; set; }
+
+    /// <summary>How the place matched a point; present exactly when <see cref="Place"/> is.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WeatherPlaceMatch? PlaceMatch { get; set; }
+
+    /// <summary>Whole kilometres from the place to the point's current site; only when <see cref="ResolvedFrom"/> is <c>Nearest</c>.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? DistanceKm { get; set; }
+
+    /// <summary>The effective cutoff; only when <see cref="PlaceMatch"/> is <c>NoneWithinRange</c>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? MaxDistanceKm { get; set; }
     public DateOnly? Date { get; set; }
     public WeatherDaySummary? Day { get; set; }
     public WeatherAttribution Attribution { get; set; } = WeatherAttribution.MetNorway;
@@ -835,9 +896,6 @@ public sealed record ExistingWeatherPoint
     public WeatherPointSiteDto Site { get; set; } = new();
     public bool PurgeInProgress { get; set; }
     public bool IsHouseholdDefault { get; set; }
-
-    /// <summary>How many places link to the point; null — never 0 — for a caller without <c>locations.read</c>.</summary>
-    public int? LinkedLocationCount { get; set; }
 
     /// <summary>False only once every measure group was looked up and none found a station; an unresolved position reads as true.</summary>
     public bool HasObservationStation { get; set; }
@@ -1036,10 +1094,6 @@ public sealed record WeatherAdvisory
 {
     public WeatherAdvisoryCode Code { get; set; }
     public string Message { get; set; } = string.Empty;
-
-    /// <summary><c>LinkedLocationsFollowMove</c> only: how many places follow, for a <c>locations.read</c> holder.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public int? Count { get; set; }
 }
 
 /// <summary>The <c>PUT /api/weather/points/{weatherPointId}</c> response.</summary>
@@ -1049,16 +1103,35 @@ public sealed record WeatherPointUpdateResult
     public IReadOnlyList<WeatherAdvisory> Warnings { get; set; } = [];
 }
 
-/// <summary>One place linked to a point (issue #387 §5 endpoint 3): id, name, whole-km distance. Never an address.</summary>
-public sealed record WeatherPointLinkedLocation
+/// <summary>
+/// One place a point serves (issue #665 §5.4): the point is that place's nearest forecast or history point within
+/// the cutoff. Id, name, whole-km distance and which kinds it serves. Never an address or coordinates.
+/// </summary>
+public sealed record WeatherPointNearbyLocation
 {
     public Guid LocationId { get; set; }
     public string Name { get; set; } = string.Empty;
+    public bool Archived { get; set; }
+    public int DistanceKm { get; set; }
+    public bool ServesForecast { get; set; }
+    public bool ServesHistory { get; set; }
 
-    /// <summary>Null when the place has no coordinates.</summary>
-    public int? DistanceKm { get; set; }
+    public override string ToString() => nameof(WeatherPointNearbyLocation) + " { (redacted) }";
+}
 
-    public override string ToString() => nameof(WeatherPointLinkedLocation) + " { (redacted) }";
+/// <summary><c>GET /api/weather/points/{weatherPointId}/nearby-locations</c> (issue #665 §5.4).</summary>
+public sealed record WeatherPointNearbyLocations
+{
+    public IReadOnlyList<WeatherPointNearbyLocation> Items { get; set; } = [];
+
+    /// <summary>More places matched than <see cref="Limit"/>; the nearest are returned.</summary>
+    public bool Truncated { get; set; }
+
+    /// <summary>The server cap, so the client never copies it.</summary>
+    public int Limit { get; set; }
+
+    /// <summary>The effective cutoff this read used.</summary>
+    public int MaxDistanceKm { get; set; }
 }
 
 /// <summary><c>GET /api/weather/points/options</c>'s query.</summary>
@@ -1086,28 +1159,6 @@ public sealed record WeatherPointOptions
 
     /// <summary>The household default, when it is one of the selectable points; else null.</summary>
     public Guid? HouseholdDefaultPointId { get; set; }
-}
-
-/// <summary>
-/// <c>PUT /api/locations/{id}/weather-point</c> (issue #387 §5 endpoint 10). The key is required; its value may
-/// be null, which clears the link. A nested point object is not part of the contract and is ignored.
-/// </summary>
-public sealed record SetLocationWeatherPoint
-{
-    [JsonRequired]
-    public Guid? WeatherPointId { get; set; }
-}
-
-/// <summary>The link response.</summary>
-public sealed record LocationWeatherPointLink
-{
-    public Guid LocationId { get; set; }
-    public WeatherPointRef? WeatherPoint { get; set; }
-
-    /// <summary>Whole kilometres from the place to the point's current site; null when unlinked or either end lacks coordinates.</summary>
-    public int? DistanceKm { get; set; }
-
-    public IReadOnlyList<WeatherAdvisory> Warnings { get; set; } = [];
 }
 
 public sealed record WeatherRefreshResult
@@ -1205,11 +1256,21 @@ public sealed record JournalEntryWeatherItem
     public WeatherResolvedFrom? ResolvedFrom { get; set; }
     public bool Stale { get; set; }
 
+    /// <summary>The item's place (the survivor of a merge), whatever the status; omitted when the item has none (issue #665 §5.3).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public WeatherLinkedLocationRef? LinkedLocation { get; set; }
+    public WeatherPlaceRef? Place { get; set; }
 
+    /// <summary>How the place matched a point; present exactly when <see cref="Place"/> is.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WeatherPlaceMatch? PlaceMatch { get; set; }
+
+    /// <summary>Whole kilometres from the place to the point's current site; only when <see cref="ResolvedFrom"/> is <c>Nearest</c>.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? DistanceKm { get; set; }
+
+    /// <summary>The effective cutoff; only when <see cref="PlaceMatch"/> is <c>NoneWithinRange</c>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? MaxDistanceKm { get; set; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public DateOnly? Date { get; set; }
@@ -1238,6 +1299,22 @@ public sealed record CalendarEventWeatherItem
     public WeatherResolvedFrom? ResolvedFrom { get; set; }
     public bool Stale { get; set; }
     public bool IsAllDay { get; set; }
+
+    /// <summary>The item's place (the survivor of a merge), whatever the status; omitted when the item has none (issue #665 §5.3).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WeatherPlaceRef? Place { get; set; }
+
+    /// <summary>How the place matched a point; present exactly when <see cref="Place"/> is.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WeatherPlaceMatch? PlaceMatch { get; set; }
+
+    /// <summary>Whole kilometres from the place to the point's current site; only when <see cref="ResolvedFrom"/> is <c>Nearest</c>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? DistanceKm { get; set; }
+
+    /// <summary>The effective cutoff; only when <see cref="PlaceMatch"/> is <c>NoneWithinRange</c>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? MaxDistanceKm { get; set; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public WeatherEventSummary? Summary { get; set; }

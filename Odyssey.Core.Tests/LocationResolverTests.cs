@@ -156,12 +156,12 @@ public class LocationResolverTests
     [Fact]
     public async Task Weather_no_longer_makes_a_place_referenced()
     {
-        // Issue #387 §8: the preference and the household default name a weather POINT, and a place's own link
-        // to a point is a column on the place — none of them is a use that blocks a delete.
+        // Issues #387 §8 and #665: the preference and the household default name a weather POINT, and a place picks
+        // its nearest point at read time — none of them is a use that blocks a delete.
         await using var context = TestContextFactory.CreateJournal();
         var preferred = await SeedAsync(context, Located("Preferred"));
         var household = await SeedAsync(context, Located("Household"));
-        var linked = await SeedAsync(context, Located("Linked"));
+        var nearby = await SeedAsync(context, Located("Nearby"));
         var pointId = Guid.NewGuid();
         context.WeatherPoints.Add(new Odyssey.Context.WeatherPoint
         {
@@ -169,7 +169,6 @@ public class LocationResolverTests
             Name = "Oslo",
             CurrentSiteVersion = 1,
         });
-        (await context.Locations.SingleAsync(l => l.LocationId == linked)).WeatherPointId = pointId;
         context.UserPreferences.Add(new Odyssey.Context.UserPreference
         {
             UserPreferenceId = Guid.NewGuid(),
@@ -189,7 +188,7 @@ public class LocationResolverTests
 
         Assert.False(await guard.IsReferencedAsync(preferred, default));
         Assert.False(await guard.IsReferencedAsync(household, default));
-        Assert.False(await guard.IsReferencedAsync(linked, default));
+        Assert.False(await guard.IsReferencedAsync(nearby, default));
     }
 
     [Fact]

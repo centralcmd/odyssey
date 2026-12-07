@@ -1,0 +1,110 @@
+@using Odyssey.Client.Components
+@using Odyssey.Dtos.Journal
+@*
+    LocationWeatherSourceSection — the Weather source section of a location's record, for every weather.read holder
+    (issue #668 §3.2; design system · Weather.jsx LocationWeatherSourceSection). Read-only for every role: a place
+    uses its nearest weather point per data kind (issue #665), computed by the server, so the section makes no
+    request. Each kind is a labelled group; one point serving both kinds is one group. Every cutoff shown is the
+    response's maxDistanceKm, never a client constant.
+*@
+
+@switch (Weather.PlaceMatch)
+{
+    case WeatherPlaceMatch.Nearest when Weather.Forecast is not null || Weather.History is not null:
+        <OdsRecordSection Class="acct-section wx-section" Label="Weather source" Meta="nearest weather point">
+            @if (Weather.Forecast is { } f && Weather.History is { } h && f.WeatherPointId == h.WeatherPointId)
+            {
+                @Group("both", "Forecast and history", f)
+            }
+            else
+            {
+                @if (Weather.Forecast is { } forecast)
+                {
+                    @Group("forecast", "Forecast", forecast)
+                }
+                @if (Weather.History is { } history)
+                {
+                    @Group("history", "History", history)
+                }
+                @if (Weather.Forecast is null)
+                {
+                    <div class="wx-sec-empty"><span>@($"No weather point with a forecast within {Weather.MaxDistanceKm} km.")</span></div>
+                }
+                @if (Weather.History is null)
+                {
+                    <div class="wx-sec-empty"><span>@($"No weather point with measured history within {Weather.MaxDistanceKm} km.")</span></div>
+                }
+            }
+        </OdsRecordSection>
+        break;
+    case WeatherPlaceMatch.NoCoordinates:
+        <OdsRecordSection Class="acct-section wx-section" Label="Weather source" Meta="nearest weather point" Empty="true"
+                          EmptyText="@Text($"{PlaceName} has no map coordinates, so no weather point can be matched. Add coordinates to see its weather.")" />
+        break;
+    default:
+        @* NoneWithinRange, or a payload this client does not know: say nothing is matched (fail closed). *@
+        <OdsRecordSection Class="acct-section wx-section" Label="Weather source" Meta="nearest weather point">
+            <div class="wx-sec-empty"><span>@($"No weather point is within {Weather.MaxDistanceKm} km of {PlaceName}.")</span></div>
+            @if (CanOpenPoints || CanOpenSettings)
+            {
+                <div class="wx-sec-acts">
+                    @if (CanOpenPoints)
+                    {
+                        <a class="wx-link wx-open-link" href="/weather-points">Open Weather points</a>
+                    }
+                    @if (CanOpenSettings)
+                    {
+                        <a class="wx-link wx-open-link" href="/settings">Open System settings</a>
+                    }
+                </div>
+            }
+        </OdsRecordSection>
+        break;
+}
+
+@code {
+    [Parameter, EditorRequired] public LocationWeather Weather { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string PlaceName { get; set; } = string.Empty;
+
+    /// <summary>Distinguishes the group headings' ids when several records are open.</summary>
+    [Parameter, EditorRequired] public Guid LocationId { get; set; }
+
+    /// <summary><c>weather.points.read</c>: the <i>Open ‹point› in Weather points</i> and <i>Open Weather points</i> links.</summary>
+    [Parameter] public bool CanOpenPoints { get; set; }
+
+    /// <summary><c>system-settings.update</c>: the <i>Open System settings</i> link when no point is in range.</summary>
+    [Parameter] public bool CanOpenSettings { get; set; }
+
+    private static RenderFragment Text(string text) => b => b.AddContent(0, text);
+
+    private RenderFragment Group(string kind, string heading, MatchedWeatherPoint p) => __builder =>
+    {
+        var headingId = $"wx-source-{LocationId:N}-{kind}";
+        <div role="group" aria-labelledby="@headingId">
+            <OdsSectionDivider Label="@heading" HeadingId="@headingId" HeadingLevel="4" />
+            @if (p.TimeZoneMismatch)
+            {
+                <OdsAlert Severity="Severity.Info" Live="OdsAlertLive.None">
+                    @($"{p.Name} keeps a different time zone from {PlaceName}, so a weather day may be off by one.")
+                </OdsAlert>
+            }
+            <OdsInfoTileGrid>
+                <OdsInfoTile Icon="wb_sunny" Label="Weather point" ValueVariant="OdsInfoTileVariant.Text" WrapValue="true"
+                             Foot="@OdsInfoTile.Caption(WeatherVisuals.Offers(p.ForecastEnabled, p.HistoryEnabled || p.HasStoredHistory))">
+                    <Value>@p.Name</Value>
+                </OdsInfoTile>
+                <OdsInfoTile Icon="straighten" Label="Distance" ValueVariant="OdsInfoTileVariant.Text"
+                             Foot="@OdsInfoTile.Caption($"from {PlaceName} to the point")">
+                    <Value>@WeatherVisuals.Km(p.DistanceKm)</Value>
+                </OdsInfoTile>
+            </OdsInfoTileGrid>
+            @if (CanOpenPoints)
+            {
+                <div class="wx-sec-acts">
+                    <a class="wx-link wx-open-link" href="@($"/weather-points?open={p.WeatherPointId}")">Open @p.Name in Weather points</a>
+                </div>
+            }
+        </div>
+    };
+}

@@ -1286,19 +1286,21 @@ Locationforecast (`api.met.no`) and, optionally, measured days from Frost (`fros
 
 ### Weather points (issue #387)
 
-Weather is kept per **weather point** — a named position fetched once — and any number of places
-**link** to one point, so two streets in one city share one forecast and one history.
+Weather is kept per **weather point** — a named position fetched once — and every place uses its
+**nearest** point (issue #665), so two streets in one city share one forecast and one history. Nothing links
+a place to a point.
 
-- **Only an Admin creates or moves a point.** **Linking** a place to a point needs `locations.update` and
-  `weather.read` (Admin, Owner, User) and sends nothing to MET.
-- Points are `/api/weather/points`, and a place's link is `PUT /api/locations/{id}/weather-point`.
+- **Only an Admin creates or moves a point.** A place with coordinates uses the nearest point within the setting
+  **`WeatherNearestMaxDistanceKm`** (Settings → Weather, default 50 km), chosen separately for forecast and history;
+  with none in range it shows no weather and says why. Matching sends nothing to MET.
+- Points are `/api/weather/points`; the places a point serves are `GET /api/weather/points/{id}/nearby-locations`.
 
 ### The data flow
 
 Only an **Admin** can cause coordinates to be sent. Creating a weather point — from typed coordinates or
 by copying a reviewed place's position — freezes its position, rounded to **3 decimals (≈ 100 m)**, and
 its time zone into a *site*; every request uses that site. Moving a point starts a new site; moving a
-linked place changes nothing about its point. A read for a point nobody schedules may fetch on demand,
+place may change which point it uses, never the point itself. A read for a point nobody schedules may fetch on demand,
 but still only for its frozen site.
 
 What MET receives: the rounded latitude and longitude, the altitude, the contact address in the

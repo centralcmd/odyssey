@@ -17,6 +17,8 @@
 
 .wx-glyph { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--brand-text); }
 .wx-glyph-ic { display: inline-flex; }
+/* MET Norway's own symbol (wwwroot/images/weather/): a full-colour picture, so the brand tint above does not reach it. */
+.wx-sym { display: block; flex: none; object-fit: contain; user-select: none; }
 .wx-glyph-label { color: var(--mud-palette-text-primary); font: var(--fw-regular) var(--fs-body2)/1.3 var(--font-sans); }
 
 .wx-wind { display: inline-flex; align-items: center; gap: var(--space-1); }
@@ -102,7 +104,7 @@
 .wx-skel-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--space-2); }
 
 /* ---------- Locations — Admin ---------- */
-.wx-sec-empty { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.wx-sec-empty, .wx-nearby-meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .wx-fail { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--mud-palette-error); }
 
 .wx-form { display: flex; flex-direction: column; gap: var(--space-4); }
@@ -297,12 +299,12 @@
 .wx-sec-acts { display: flex; flex-wrap: wrap; gap: var(--space-2); padding-top: var(--space-1); }
 .wx-dialog { width: 720px; max-width: 96vw; }
 /* Linked locations: a name (a ≥ 24 px link target) and its distance in words. */
-.wx-linked { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.wx-linked > li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px var(--space-4); padding: var(--space-2) 2px; border-bottom: 1px solid var(--mud-palette-divider); }
-.wx-linked > li:last-child { border-bottom: 0; }
-.wx-linked-name { display: inline-flex; align-items: center; min-height: 24px; font: var(--fw-regular) var(--fs-body2)/1.4 var(--font-sans); }
-.wx-linked-km { font: var(--fw-regular) var(--fs-caption)/1.4 var(--font-sans); color: var(--mud-palette-text-secondary); white-space: nowrap; }
-.wx-linked-skel { display: flex; flex-direction: column; gap: 10px; padding: 6px 2px; }
+.wx-nearby { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.wx-nearby > li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px var(--space-4); padding: var(--space-2) 2px; border-bottom: 1px solid var(--mud-palette-divider); }
+.wx-nearby > li:last-child { border-bottom: 0; }
+.wx-nearby-name { display: inline-flex; align-items: center; min-height: 24px; font: var(--fw-regular) var(--fs-body2)/1.4 var(--font-sans); }
+.wx-nearby-km { font: var(--fw-regular) var(--fs-caption)/1.4 var(--font-sans); color: var(--mud-palette-text-secondary); white-space: nowrap; }
+.wx-nearby-skel { display: flex; flex-direction: column; gap: 10px; padding: 6px 2px; }
 /* "Open Oslo in Weather points" — a text link under the tiles, at least a 24 px target. */
 .wx-open-link { display: inline-flex; align-items: center; min-height: 24px; font: var(--fw-medium) var(--fs-caption)/1.4 var(--font-sans); }
 .wx-advisories { margin: 0; padding-left: 18px; }
@@ -373,11 +375,10 @@
 .wx-where .material-icons { margin-top: 2px; flex: none; }
 
 /* Journal — the day's weather anchored to the BOTTOM of the card's date leaf (.jec-leaf; the card's
-   .jec-weather wrapper carries the margin-top: auto). A short hairline (10 px below the month at the least)
-   sits above the conditions glyph over the day's high in °C. The figure is an OdsPopupMenu trigger; its details
+   .jec-weather wrapper carries the margin-top: auto). No divider: the conditions glyph over the day's high
+   in °C sits 10 px below the month at the least. The figure is an OdsPopupMenu trigger; its details
    open in the panel (.wx-jpop). */
-.wx-jl { position: relative; display: flex; justify-content: center; align-self: stretch; margin-top: auto; padding-top: 22px; }
-.wx-jl::before { content: ''; position: absolute; top: 10px; left: 50%; width: 24px; transform: translateX(-50%); border-top: 1px solid var(--mud-palette-divider); }
+.wx-jl { position: relative; display: flex; justify-content: center; align-self: stretch; margin-top: auto; padding-top: 10px; }
 .wx-jl-btn { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; min-width: 56px; min-height: 44px; padding: 6px 6px 5px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--mud-palette-text-primary); font: inherit; }
 .wx-jl-btn:hover, .wx-jl-btn[aria-expanded='true'] { background: var(--mud-palette-action-default-hover); }
 .wx-jl-btn:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring); outline-offset: var(--focus-ring-offset); }
@@ -443,7 +444,6 @@
 }
 @media (forced-colors: active) {
   .wx-jl-ic, .wx-jpop-ic, .wx-evs .wx-glyph-ic, .wx-where .material-icons { color: CanvasText; }
-  .wx-jl::before { border-top-color: CanvasText; }
 }
 
 /* ---------- Stations list (#659 §3.2) ----------

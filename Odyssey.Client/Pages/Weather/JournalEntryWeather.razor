@@ -4,7 +4,8 @@
     JournalEntryWeather — the weather for a journal entry's day (issue #363 §3.2; design system ·
     WeatherCalendarJournal.jsx). It sits at the foot of the card's date leaf, anchored to its bottom edge: the
     conditions glyph over the day's high in °C ("12°C"). An entry is about a day, so the leaf carries the day's
-    weather the way it carries the date. Renders nothing unless the item is Ok with a day.
+    weather the way it carries the date. Renders nothing unless the item is Ok with a point and a day — NoNearbyPoint
+    and any unknown status draw nothing (issue #668 §3.5).
 
     The figure is the trigger of an OdsPopupMenu in panel mode: a non-modal role="dialog" portalled out of the
     card, opening beside the leaf and growing upward from the figure's foot, over the card body (MudPopover flips it where
@@ -17,10 +18,9 @@
     (WeatherVisuals.DayConditions); the thermometer stands in only when nothing says anything.
 *@
 
-@if (Item is { Status: WeatherStatus.Ok, Day: { } day })
+@if (Item is { Status: WeatherStatus.Ok, Point: not null, Day: { } day })
 {
     var conditions = WeatherVisuals.DayConditions(day);
-    var icon = conditions?.Icon ?? "thermostat";
     var label = conditions?.Label ?? "Weather";
     var measuredConditions = WeatherVisuals.MeasuredConditions(day.Observed);
     <div class="wx-jl">
@@ -35,12 +35,12 @@
                       RelativeWidth="DropdownWidth.Ignore"
                       OpenChanged="OnToggle">
             <TriggerContent>
-                <span class="wx-jl-ic" aria-hidden="true"><OdsMIcon Name="@icon" Size="22" /></span>
+                <span class="wx-jl-ic" aria-hidden="true"><WeatherSymbolIcon Symbol="conditions" Fallback="thermostat" Size="22" /></span>
                 <span class="wx-jl-t">@WeatherEventText.JournalLeafFigure(day)</span>
             </TriggerContent>
             <ChildContent>
                 <div class="wx-jpop-head">
-                    <span class="wx-jpop-ic" aria-hidden="true"><OdsMIcon Name="@icon" Size="28" /></span>
+                    <span class="wx-jpop-ic" aria-hidden="true"><WeatherSymbolIcon Symbol="conditions" Fallback="thermostat" Size="28" /></span>
                     <div class="wx-jpop-hd">
                         <p class="wx-jpop-t">@label@if (DateLabel is not null)
                             {
@@ -53,8 +53,8 @@
                     </button>
                 </div>
                 <div class="wx-jw-body">
-                    <WeatherWhereLine ResolvedFrom="Item.ResolvedFrom" Point="Item.Point" LinkedLocation="Item.LinkedLocation"
-                                      DistanceKm="Item.DistanceKm" Noun="entry" />
+                    <WeatherWhereLine Status="Item.Status" ResolvedFrom="Item.ResolvedFrom" Point="Item.Point" Place="Item.Place"
+                                      PlaceMatch="Item.PlaceMatch" DistanceKm="Item.DistanceKm" MaxDistanceKm="Item.MaxDistanceKm" Noun="entry" />
                     <div class="wx-jw-halves">
                         @if (day.Forecast is { } f)
                         {
@@ -93,7 +93,7 @@
                                     @if (measuredConditions is not null)
                                     {
                                         <dt>Conditions</dt>
-                                        <dd><span class="wx-glyph labelled"><span class="wx-glyph-ic" aria-hidden="true"><OdsMIcon Name="@measuredConditions.Icon" Size="18" /></span><span class="wx-glyph-label">@measuredConditions.Label (from measurements)</span></span></dd>
+                                        <dd><span class="wx-glyph labelled"><span class="wx-glyph-ic" aria-hidden="true"><WeatherSymbolIcon Symbol="measuredConditions" Size="18" /></span><span class="wx-glyph-label">@measuredConditions.Label (from measurements)</span></span></dd>
                                     }
                                     <dt>High / low / mean</dt>
                                     <dd>@WeatherVisuals.Temp(o.MaxTempC) / @WeatherVisuals.Temp(o.MinTempC) / @WeatherVisuals.Temp(o.MeanTempC)</dd>

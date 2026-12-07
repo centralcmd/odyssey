@@ -9,7 +9,7 @@ namespace Odyssey.Core.SystemSettings;
 
 /// <summary>
 /// Backs <see cref="IWeatherSettingsLookup"/> (issue #348 §11) on the shared 30s TTL, evicted by
-/// <c>SystemSettingsService</c> when any of the four rows changes.
+/// <c>SystemSettingsService</c> when any of the five rows changes.
 ///
 /// <para>
 /// <strong>The contact fails closed.</strong> A stored contact the shape rule rejects reads as "not set", so
@@ -31,6 +31,7 @@ public sealed class WeatherSettingsLookup(
         SystemSettingsKeys.WeatherUserAgentContact,
         SystemSettingsKeys.WeatherRefreshIntervalMinutes,
         SystemSettingsKeys.WeatherMaxTrackedPoints,
+        SystemSettingsKeys.WeatherNearestMaxDistanceKm,
         SystemSettingsKeys.WeatherDefaultPointId,
     ];
 
@@ -47,6 +48,13 @@ public sealed class WeatherSettingsLookup(
         SystemSettingsBounds.WeatherMaxTrackedPointsMin,
         SystemSettingsBounds.WeatherMaxTrackedPointsMax);
 
+    /// <summary>Issue #665: the conservative direction is smaller, so a fault never widens which points a place may use.</summary>
+    private static readonly IntSettingSpec NearestMaxDistance = new(
+        SystemSettingsKeys.WeatherNearestMaxDistanceKm,
+        SystemSettingsDefaults.WeatherNearestMaxDistanceKm,
+        SystemSettingsBounds.WeatherNearestMaxDistanceKmMin,
+        SystemSettingsBounds.WeatherNearestMaxDistanceKmMax);
+
     private readonly IntSettingResolver resolver = new(cache, logger, CacheKey);
 
     public async Task<WeatherSettings> GetAsync(CancellationToken cancellationToken = default)
@@ -59,8 +67,9 @@ public sealed class WeatherSettingsLookup(
         var (values, readFailed) = await resolver.ReadAsync(context, Keys, "weather settings", cancellationToken);
         var interval = resolver.Resolve(Interval, values, readFailed);
         var maxTracked = resolver.Resolve(MaxTracked, values, readFailed);
+        var nearest = resolver.Resolve(NearestMaxDistance, values, readFailed);
 
-        var degraded = readFailed || interval.IsDegraded || maxTracked.IsDegraded;
+        var degraded = readFailed || interval.IsDegraded || maxTracked.IsDegraded || nearest.IsDegraded;
         string? contact = null;
         if (values.TryGetValue(SystemSettingsKeys.WeatherUserAgentContact, out var storedContact) && storedContact.Length > 0)
         {
@@ -88,7 +97,7 @@ public sealed class WeatherSettingsLookup(
             }
         }
 
-        var settings = new WeatherSettings(contact, interval.Value, maxTracked.Value, householdDefault, degraded);
+        var settings = new WeatherSettings(contact, interval.Value, maxTracked.Value, householdDefault, degraded, nearest.Value);
         if (!degraded)
         {
             cache.Set(CacheKey, settings, IntSettingResolver.CacheTtl);

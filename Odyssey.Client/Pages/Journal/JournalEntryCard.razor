@@ -30,7 +30,7 @@
         @* The weather for the entry's day (issue #363 §3.2): glyph + the day's high in °C, anchored to the leaf's
            bottom edge; its details open in a popover. Only for an Ok item; the host passes nothing without
            weather.read. *@
-        @if (Weather is { Status: WeatherStatus.Ok, Day: not null })
+        @if (Weather is { Status: WeatherStatus.Ok, Point: not null, Day: not null })
         {
             <div class="jec-weather" @ref="_weatherRow">
                 <JournalEntryWeather Item="Weather" Attribution="WeatherAttribution" DateLabel="@($"{_leafDow} {_leafDay} {_leafMon}")"

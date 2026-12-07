@@ -7,28 +7,38 @@ using Odyssey.Dtos.Journal;
 namespace Odyssey.Core.Weather;
 
 /// <summary>
-/// What a weather read resolved to (issue #387 §8). <see cref="Point"/> is null when nothing resolved
-/// (<c>NoPlace</c>), and then <see cref="From"/> is null too. <see cref="LinkedLocation"/> and
-/// <see cref="DistanceKm"/> are filled only for <c>Linked</c>.
+/// What a weather read resolved to (issue #665 §3.2). <see cref="Point"/> is null when nothing resolved; then
+/// <see cref="From"/> is null too. <see cref="Place"/> and <see cref="PlaceMatch"/> are filled whenever the item has a
+/// place, whatever answered; <see cref="DistanceKm"/> only for <c>Nearest</c>; <see cref="MaxDistanceKm"/> only for
+/// <c>NoneWithinRange</c>.
 /// </summary>
 public sealed record WeatherResolution(
     WeatherPointRef? Point,
     bool Selectable,
     bool Tracked,
     WeatherResolvedFrom? From = null,
-    WeatherLinkedLocationRef? LinkedLocation = null,
-    int? DistanceKm = null);
+    WeatherPlaceRef? Place = null,
+    WeatherPlaceMatch? PlaceMatch = null,
+    int? DistanceKm = null,
+    int? MaxDistanceKm = null)
+{
+    /// <summary>The place has coordinates and no eligible point is close enough: <c>NoNearbyPoint</c>, no fallback.</summary>
+    public bool NoNearbyPoint => Point is null && PlaceMatch == WeatherPlaceMatch.NoneWithinRange;
+
+    /// <summary>The status of a read that found no point: <c>NoNearbyPoint</c> or <c>NoPlace</c>.</summary>
+    public WeatherStatus EmptyStatus => NoNearbyPoint ? WeatherStatus.NoNearbyPoint : WeatherStatus.NoPlace;
+}
 
 /// <summary>
-/// The one rule set for "which weather point answers this read, and with what status" (issue #430 §3.2), shared
-/// by the single reads (<see cref="WeatherReadService"/>) and the event/entry batch reads
+/// The one rule set for "which weather point answers this read, and with what status" (issue #430 §3.2, issue #665
+/// §3.2), shared by the single reads (<see cref="WeatherReadService"/>) and the event/entry batch reads
 /// (<see cref="WeatherBatchReadService"/>) so the two can never disagree.
 /// <para>
-/// Order: an explicit point id, then — for an event or entry — the point its place links to, then the caller's
-/// own preference if selectable, then the household default if selectable. An explicit id with no point is a 404.
-/// An explicit or linked point that is not selectable (forecast off, or being purged) still returns stored
-/// history, never fetches and never falls back. A place with no link is skipped, so the preference and the default
-/// apply.
+/// Order: an explicit point id; then — for an event or entry whose place has coordinates — the nearest eligible point
+/// for the kind the record needs (<see cref="NearestWeatherPoint"/>), and if none is within the cutoff, NOTHING
+/// (<c>NoNearbyPoint</c>, no fallback); then, for an item with no place or a place without coordinates, the caller's
+/// own preference if selectable, then the household default if selectable. An explicit id with no point is a 404. A
+/// nearest point that is not selectable (a history match with forecast off) returns stored history and never fetches.
 /// </para>
 /// </summary>
 public sealed class WeatherPointResolver
@@ -59,8 +69,8 @@ public sealed class WeatherPointResolver
 
     // ── One item ─────────────────────────────────────────────────────────────────────────────────
 
-    public async Task<WeatherResolution> ResolveAsync(
-        Guid? explicitId, string userId, CancellationToken cancellationToken, Guid? linkedLocationId = null)
+    /// <summary>A read with no place (the dashboard reads): explicit, then preference, then household.</summary>
+    public async Task<WeatherResolution> ResolveAsync(Guid? explicitId, string userId, CancellationToken cancellationToken)
     {
         if (explicitId is { } id)
         {
@@ -68,8 +78,28 @@ public sealed class WeatherPointResolver
                 ?? throw new DomainNotFoundException($"Weather point ID {id} not found.");
         }
 
-        var many = await ResolveManyAsync(userId, linkedLocationId is { } l ? [l] : [], cancellationToken);
-        return many.For(linkedLocationId);
+        var many = await ResolveManyAsync(userId, [], cancellationToken);
+        return many.For(null, WeatherDataKind.Forecast);
+    }
+
+    /// <summary>
+    /// An event's or entry's read (issue #665 §3.2–3.3): <paramref name="kindFor"/> picks the data kind from the place
+    /// (its zone) BEFORE matching. An explicit id still wins, but the response keeps naming the item's place.
+    /// </summary>
+    public async Task<WeatherResolution> ResolveForPlaceAsync(
+        Guid? explicitId, string userId, Guid? locationId, Func<WeatherPlace?, WeatherDataKind> kindFor, CancellationToken cancellationToken)
+    {
+        var many = await ResolveManyAsync(userId, locationId is { } l ? [l] : [], cancellationToken);
+        var place = many.Place(locationId);
+        var resolved = many.For(locationId, kindFor(place));
+        if (explicitId is not { } id)
+        {
+            return resolved;
+        }
+
+        var fixedPoint = await ResolveFixedAsync(id, WeatherResolvedFrom.Explicit, cancellationToken)
+            ?? throw new DomainNotFoundException($"Weather point ID {id} not found.");
+        return fixedPoint with { Place = resolved.Place, PlaceMatch = resolved.PlaceMatch };
     }
 
     /// <summary>The point <paramref name="id"/> as a resolution, or null when no such point exists.</summary>
@@ -90,42 +120,39 @@ public sealed class WeatherPointResolver
     // ── Many items ───────────────────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Prefetches everything resolution needs for a set of linked places — the caller's preference, the household
-    /// default, every linked place, every candidate point and the linked points' current sites — in a fixed number
-    /// of queries, then answers each item from memory (issue #430 §3.2). No item is ever explicit here.
+    /// Prefetches everything resolution needs for a set of places — the places (forwarded to their survivors), every
+    /// candidate point with its current site, the cutoff, the caller's preference and the household default — in a
+    /// fixed number of queries, then answers each item from memory (issue #430 §3.2, issue #665 §10). No item is
+    /// ever explicit here.
     /// </summary>
     public async Task<ResolutionSet> ResolveManyAsync(
-        string userId, IReadOnlyCollection<Guid> linkedLocationIds, CancellationToken cancellationToken)
+        string userId, IReadOnlyCollection<Guid> locationIds, CancellationToken cancellationToken)
     {
-        var places = linkedLocationIds.Count == 0
-            ? []
-            : await context.Locations.AsNoTracking()
-                .Where(l => linkedLocationIds.Contains(l.LocationId) && l.WeatherPointId != null)
-                .Select(l => new PlaceRow(l.LocationId, l.Name, l.Latitude, l.Longitude, l.WeatherPointId!.Value))
-                .ToListAsync(cancellationToken);
+        var places = await NearestWeatherPoint.LoadPlacesAsync(context, locationIds, cancellationToken);
+        var weatherSettings = await settings.GetAsync(cancellationToken);
+        var cutoff = weatherSettings.NearestMaxDistanceKm;
+        IReadOnlyList<WeatherCandidate> candidates = places.Values.Any(p => p.HasCoordinates)
+            ? await NearestWeatherPoint.LoadCandidatesAsync(context, cancellationToken)
+            : [];
+
+        var matches = new Dictionary<Guid, WeatherPlaceMatches>();
+        foreach (var (id, place) in places)
+        {
+            if (place.HasCoordinates)
+            {
+                matches[id] = NearestWeatherPoint.Match(place.Latitude!.Value, place.Longitude!.Value, candidates, cutoff);
+            }
+        }
 
         var preferred = await PreferredPointIdAsync(userId, cancellationToken);
-        var household = (await settings.GetAsync(cancellationToken)).HouseholdDefaultPointId;
-
-        var candidateIds = places.Select(p => p.WeatherPointId)
-            .Concat(preferred is { } p1 ? [p1] : [])
-            .Concat(household is { } p2 ? [p2] : [])
-            .Distinct().ToList();
-        var points = candidateIds.Count == 0
+        var household = weatherSettings.HouseholdDefaultPointId;
+        var fallbackIds = new[] { preferred, household }.Where(i => i is not null).Select(i => i!.Value).Distinct().ToList();
+        var points = fallbackIds.Count == 0
             ? new Dictionary<Guid, PointRow>()
             : await context.WeatherPoints.AsNoTracking()
-                .Where(p => candidateIds.Contains(p.WeatherPointId))
+                .Where(p => fallbackIds.Contains(p.WeatherPointId))
                 .Select(p => new PointRow(p.WeatherPointId, p.Name, p.ForecastEnabled, p.PurgeStartedAt, p.IsTracked))
                 .ToDictionaryAsync(p => p.Id, cancellationToken);
-
-        var linkedPointIds = places.Select(p => p.WeatherPointId).Distinct().ToList();
-        var sites = linkedPointIds.Count == 0
-            ? new Dictionary<Guid, WeatherPointSite>()
-            : await (from point in context.WeatherPoints.AsNoTracking()
-                     join site in context.WeatherPointSites.AsNoTracking()
-                         on new { point.WeatherPointId, Version = point.CurrentSiteVersion } equals new { site.WeatherPointId, Version = site.SiteVersion }
-                     where linkedPointIds.Contains(point.WeatherPointId)
-                     select site).ToDictionaryAsync(s => s.WeatherPointId, cancellationToken);
 
         WeatherResolution? fallback = null;
         foreach (var (candidate, from) in new[] { (preferred, WeatherResolvedFrom.Preferred), (household, WeatherResolvedFrom.Household) })
@@ -137,38 +164,62 @@ public sealed class WeatherPointResolver
             }
         }
 
-        var linked = new Dictionary<Guid, WeatherResolution>();
-        foreach (var place in places)
-        {
-            if (points.TryGetValue(place.WeatherPointId, out var row))
-            {
-                sites.TryGetValue(place.WeatherPointId, out var site);
-                linked[place.LocationId] = Fixed(row, WeatherResolvedFrom.Linked) with
-                {
-                    LinkedLocation = new WeatherLinkedLocationRef { LocationId = place.LocationId, Name = place.Name },
-                    DistanceKm = WeatherDistance.KmOrNull(place.Latitude, place.Longitude, site?.Latitude, site?.Longitude),
-                };
-            }
-        }
-
-        return new ResolutionSet(linked, fallback ?? new WeatherResolution(null, false, false));
+        return new ResolutionSet(places, matches, fallback ?? new WeatherResolution(null, false, false), cutoff);
     }
 
     /// <summary>The prefetched answers of <see cref="ResolveManyAsync"/>.</summary>
     public sealed class ResolutionSet
     {
-        private readonly IReadOnlyDictionary<Guid, WeatherResolution> linked;
+        private readonly IReadOnlyDictionary<Guid, WeatherPlace> places;
+        private readonly IReadOnlyDictionary<Guid, WeatherPlaceMatches> matches;
         private readonly WeatherResolution fallback;
+        private readonly int cutoffKm;
 
-        internal ResolutionSet(IReadOnlyDictionary<Guid, WeatherResolution> linked, WeatherResolution fallback)
+        internal ResolutionSet(
+            IReadOnlyDictionary<Guid, WeatherPlace> places,
+            IReadOnlyDictionary<Guid, WeatherPlaceMatches> matches,
+            WeatherResolution fallback,
+            int cutoffKm)
         {
-            this.linked = linked;
+            this.places = places;
+            this.matches = matches;
             this.fallback = fallback;
+            this.cutoffKm = cutoffKm;
         }
 
-        /// <summary>The resolution for an item whose place is <paramref name="linkedLocationId"/> (or none).</summary>
-        public WeatherResolution For(Guid? linkedLocationId) =>
-            linkedLocationId is { } id && linked.TryGetValue(id, out var resolution) ? resolution : fallback;
+        /// <summary>The item's place (its survivor), or null when it has none or the id is unknown.</summary>
+        public WeatherPlace? Place(Guid? locationId) =>
+            locationId is { } id && places.TryGetValue(id, out var place) ? place : null;
+
+        /// <summary>The resolution for an item whose place is <paramref name="locationId"/> (or none), for one data kind.</summary>
+        public WeatherResolution For(Guid? locationId, WeatherDataKind kind)
+        {
+            if (Place(locationId) is not { } place)
+            {
+                return fallback;
+            }
+
+            if (!place.HasCoordinates)
+            {
+                return fallback with { Place = place.Ref, PlaceMatch = WeatherPlaceMatch.NoCoordinates };
+            }
+
+            if (matches[locationId!.Value].For(kind) is not { } match)
+            {
+                return new WeatherResolution(
+                    null, false, false, Place: place.Ref, PlaceMatch: WeatherPlaceMatch.NoneWithinRange, MaxDistanceKm: cutoffKm);
+            }
+
+            var point = match.Point;
+            return new WeatherResolution(
+                new WeatherPointRef { WeatherPointId = point.WeatherPointId, Name = point.Name },
+                point.ForecastEnabled,
+                point.ForecastEnabled && point.IsTracked,
+                WeatherResolvedFrom.Nearest,
+                place.Ref,
+                WeatherPlaceMatch.Nearest,
+                match.Km);
+        }
     }
 
     // ── Status and staleness ─────────────────────────────────────────────────────────────────────
@@ -183,9 +234,9 @@ public sealed class WeatherPointResolver
 
         if (!resolution.Selectable)
         {
-            // A linked point is used as if named explicitly, with no fallback (issue #387 §8): with its forecast
+            // A nearest point is used as if named explicitly, with no fallback (issue #665 §3.4): with its forecast
             // off it simply has no forecast data.
-            return resolution.From == WeatherResolvedFrom.Linked ? WeatherStatus.NoData : WeatherStatus.WeatherDisabled;
+            return resolution.From == WeatherResolvedFrom.Nearest ? WeatherStatus.NoData : WeatherStatus.WeatherDisabled;
         }
 
         return isConfigured ? WeatherStatus.NoData : WeatherStatus.NotConfigured;
@@ -273,8 +324,6 @@ public sealed class WeatherPointResolver
     // ── Shared ───────────────────────────────────────────────────────────────────────────────────
 
     private sealed record PointRow(Guid Id, string Name, bool ForecastEnabled, DateTime? PurgeStartedAt, bool IsTracked);
-
-    private sealed record PlaceRow(Guid LocationId, string Name, decimal? Latitude, decimal? Longitude, Guid WeatherPointId);
 
     private static WeatherResolution Fixed(PointRow row, WeatherResolvedFrom from)
     {

@@ -22,8 +22,8 @@ using Xunit;
 namespace Odyssey.Client.Tests;
 
 /// <summary>
-/// Weather points in the client (issue #388): the Weather points page, its dialogs, linking a location to a point,
-/// a linked location's weather sections, the options cache, the bounded claims refresh and the quiet toast.
+/// Weather points in the client (issues #388, #668): the Weather points page, its dialogs, a point's nearby places,
+/// a place's Weather source and weather sections, the options cache, the bounded claims refresh and the quiet toast.
 /// </summary>
 [Collection(nameof(WeatherWidgetSeam))]
 public partial class WeatherPointsUiTests
@@ -59,7 +59,7 @@ public partial class WeatherPointsUiTests
     [Fact]
     public async Task The_page_shows_the_list_title_and_new_weather_point_to_an_admin()
     {
-        var weather = Weather(Point("Oslo", OsloId), Point("Bergen", BergenId) with { ForecastEnabled = false, HistoryEnabled = false, LinkedLocationCount = null });
+        var weather = Weather(Point("Oslo", OsloId), Point("Bergen", BergenId) with { ForecastEnabled = false, HistoryEnabled = false });
         await using var ctx = PageContext(weather, AdminClaims);
 
         var page = ctx.Render<WeatherPointsPage>();
@@ -69,16 +69,16 @@ public partial class WeatherPointsUiTests
             File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Weather", "WeatherPointsPage.razor")), StringComparison.Ordinal);
         Assert.Contains("New weather point", page.Markup);
         Assert.Contains("2 points · 1 of 5 on a schedule", page.Markup);
-        Assert.Contains("Used by 2 locations", page.Markup);
-        // A null count is omitted, never "0" (AC 23).
-        Assert.DoesNotContain("No linked locations", page.Markup);
+        // A place uses its nearest point, so a row counts no places (#668 §3.7).
+        Assert.DoesNotContain("Used by", page.Markup);
+        Assert.DoesNotContain("linked", page.Markup, StringComparison.OrdinalIgnoreCase);
         // A Weather off row says so in words and is never dimmed (AC 28).
         Assert.Contains("Weather off", page.Markup);
         Assert.Empty(page.FindAll(".odc-record.dimmed"));
     }
 
     [Fact]
-    public async Task Without_update_there_is_no_new_weather_point_and_without_locations_read_no_linked_sort()
+    public async Task Without_update_there_is_no_new_weather_point_and_no_sort_by_linked_places_exists()
     {
         var weather = Weather(Point("Oslo", OsloId));
         await using var ctx = PageContext(weather, [PermissionClaims.WeatherRead, PermissionClaims.WeatherPointsRead]);
@@ -87,8 +87,8 @@ public partial class WeatherPointsUiTests
 
         page.WaitForAssertion(() => Assert.Single(page.FindAll(".odc-record")));
         Assert.DoesNotContain("New weather point", page.Markup);
-        Assert.DoesNotContain(WeatherPointsPage.SortFieldsFor(false), f => f.Key == "linked");
-        Assert.Contains(WeatherPointsPage.SortFieldsFor(true), f => f.Key == "linked");
+        // A stored "linked" sort from before #665 falls back to Name, which the server accepts.
+        Assert.Equal(nameof(WeatherPointSortBy.Name), WeatherPointsPage.SortByFor("linked"));
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public partial class WeatherPointsUiTests
         {
             var page = ctx.Render<WeatherPointsPage>();
             page.WaitForAssertion(() => Assert.Contains("No weather points yet", page.Markup));
-            Assert.Contains("A weather point is a place weather is fetched for; locations link to it.", page.Markup);
+            Assert.Contains("A weather point is a place weather is fetched for; each place uses the nearest one.", page.Markup);
         }
 
         var failing = new Mock<IWeatherApiClient>();
@@ -140,29 +140,211 @@ public partial class WeatherPointsUiTests
     }
 
     [Fact]
-    public async Task Expanding_a_point_loads_its_linked_locations_by_id_and_name_only()
+    public async Task Expanding_a_point_loads_its_nearby_places_by_id_name_distance_and_kind_only()
     {
         var weather = Weather(Point("Oslo", OsloId));
-        weather.Setup(w => w.LinkedLocationsAsync(OsloId, It.IsAny<CancellationToken>())).ReturnsAsync(Ok(new List<WeatherPointLinkedLocation>
+        weather.Setup(w => w.NearbyLocationsAsync(OsloId, It.IsAny<CancellationToken>())).ReturnsAsync(Ok(new WeatherPointNearbyLocations
         {
-            new() { LocationId = StorgataId, Name = "Storgata 1", DistanceKm = 0 },
-            new() { LocationId = Guid.NewGuid(), Name = "Cabin", DistanceKm = 3 },
+            Items =
+            [
+                new() { LocationId = StorgataId, Name = "Storgata 1", DistanceKm = 0, ServesForecast = true, ServesHistory = true },
+                new() { LocationId = Guid.NewGuid(), Name = "Cabin", DistanceKm = 3, ServesHistory = true, Archived = true },
+            ],
+            Limit = 200,
+            MaxDistanceKm = 50,
         }));
         await using var ctx = PageContext(weather, AdminClaims);
-        var page = ctx.Render<WeatherPointsPage>();
+        var page = ctx.Render<ProvidersHost>(p => p.AddChildContent<WeatherPointsPage>());
         page.WaitForAssertion(() => Assert.Single(page.FindAll(".odc-record")));
-        weather.Verify(w => w.LinkedLocationsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        weather.Verify(w => w.NearbyLocationsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
 
         page.Find(".odc-record-trigger").Click();
 
-        page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".wx-linked > li").Count));
-        Assert.Equal("Cabin", page.FindAll(".wx-linked-name")[0].TextContent);
-        Assert.Equal($"/locations?open={StorgataId}", page.FindAll(".wx-linked-name")[1].GetAttribute("href"));
+        page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".wx-nearby > li").Count));
+        Assert.Equal("Storgata 1", page.FindAll(".wx-nearby-name")[0].TextContent);
+        Assert.Equal($"/locations?open={StorgataId}", page.FindAll(".wx-nearby-name")[0].GetAttribute("href"));
         Assert.Contains("less than 1 km", page.Markup);
+        Assert.Contains("forecast and history", page.Markup);
+        Assert.Contains("archived", page.FindAll(".wx-nearby > li")[1].TextContent);
+        Assert.Contains("2 places", page.Markup);
+        Assert.DoesNotContain("Showing the nearest", page.Markup);
+        weather.Verify(w => w.NearbyLocationsAsync(OsloId, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
-    public async Task An_open_point_shows_its_map_at_the_current_position_and_its_forecast_after_the_linked_locations()
+    public void Nearby_places_copy_takes_the_cap_and_cutoff_from_the_response()
+    {
+        var empty = new WeatherPointNearbyLocations { Limit = 7, MaxDistanceKm = 12 };
+        Assert.Equal("No place is within 12 km of this point.", WeatherPointNearbySection.EmptyText(empty));
+        Assert.Equal("No place is within 12 km of this point.", WeatherPointNearbySection.Announcement(empty));
+        var truncated = empty with { Items = [new() { Name = "A" }, new() { Name = "B" }], Truncated = true };
+        Assert.Equal("2 nearby places, showing the nearest 7", WeatherPointNearbySection.Announcement(truncated));
+        Assert.Equal("1 place", WeatherPointNearbySection.Count(1));
+        Assert.Equal("forecast", WeatherPointNearbySection.Tag(new() { ServesForecast = true }));
+    }
+
+    [Fact]
+    public async Task Truncated_nearby_places_say_how_many_show_and_an_empty_list_names_the_cutoff()
+    {
+        var weather = Weather(Point("Oslo", OsloId));
+        weather.Setup(w => w.NearbyLocationsAsync(OsloId, It.IsAny<CancellationToken>())).ReturnsAsync(Ok(new WeatherPointNearbyLocations
+        {
+            Items = [new() { LocationId = StorgataId, Name = "Storgata 1", DistanceKm = 1, ServesForecast = true }],
+            Truncated = true,
+            Limit = 1,
+            MaxDistanceKm = 30,
+        }));
+        await using (var ctx = PageContext(weather, AdminClaims))
+        {
+            var section = ctx.Render<WeatherPointNearbySection>(p => p.Add(s => s.WeatherPointId, OsloId).Add(s => s.PointName, "Oslo"));
+            section.WaitForAssertion(() => Assert.Contains("Showing the nearest 1.", section.Markup));
+        }
+
+        var none = Weather(Point("Oslo", OsloId));
+        none.Setup(w => w.NearbyLocationsAsync(OsloId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Ok(new WeatherPointNearbyLocations { Limit = 200, MaxDistanceKm = 30 }));
+        await using (var ctx = PageContext(none, AdminClaims))
+        {
+            var section = ctx.Render<WeatherPointNearbySection>(p => p.Add(s => s.WeatherPointId, OsloId).Add(s => s.PointName, "Oslo"));
+            section.WaitForAssertion(() => Assert.Contains("No place is within 30 km of this point.", section.Markup));
+            Assert.Empty(section.FindAll("ul"));
+        }
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError, "The nearby places couldn’t be loaded.", true)]
+    [InlineData(HttpStatusCode.Forbidden, "Nearby places aren’t available to you.", false)]
+    public async Task A_failed_nearby_read_alerts_and_offers_a_retry_unless_forbidden(HttpStatusCode status, string text, bool retry)
+    {
+        var weather = Weather(Point("Oslo", OsloId));
+        weather.SetupSequence(w => w.NearbyLocationsAsync(OsloId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResult<WeatherPointNearbyLocations>.Failure(status, new ApiProblem { Status = (int)status }))
+            .ReturnsAsync(Ok(new WeatherPointNearbyLocations { Limit = 200, MaxDistanceKm = 50 }));
+        await using var ctx = PageContext(weather, AdminClaims);
+
+        var section = ctx.Render<WeatherPointNearbySection>(p => p.Add(s => s.WeatherPointId, OsloId));
+
+        // A failure alerts; a 403 is a plain empty line with no way to retry (design system · Weather.jsx).
+        section.WaitForAssertion(() => Assert.Contains(text, section.Markup));
+        Assert.Equal(retry, section.FindAll("[role=alert]").Count == 1);
+        Assert.Equal(retry, section.FindAll("button").Any(b => b.TextContent.Contains("Try again", StringComparison.Ordinal)));
+        if (retry)
+        {
+            await section.InvokeAsync(() => section.FindAll("button").Single(b => b.TextContent.Contains("Try again", StringComparison.Ordinal)).Click());
+            section.WaitForAssertion(() => Assert.Contains("No place is within 50 km of this point.", section.Markup));
+        }
+    }
+
+    [Fact]
+    public async Task Try_again_moves_focus_to_the_section_label_before_the_button_leaves_the_dom()
+    {
+        var weather = Weather(Point("Oslo", OsloId));
+        var pending = new TaskCompletionSource<ApiResult<WeatherPointNearbyLocations>>();
+        weather.SetupSequence(w => w.NearbyLocationsAsync(OsloId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResult<WeatherPointNearbyLocations>.Failure(HttpStatusCode.InternalServerError, new ApiProblem { Status = 500 }))
+            .Returns(pending.Task);
+        await using var ctx = PageContext(weather, AdminClaims);
+        var section = ctx.Render<WeatherPointNearbySection>(p => p.Add(s => s.WeatherPointId, OsloId));
+        section.WaitForAssertion(() => Assert.Single(section.FindAll("[role=alert]")));
+        var heading = section.Instance.HeadingId;
+        Assert.Equal("-1", section.Find($"#{heading}").GetAttribute("tabindex"));
+
+        await section.InvokeAsync(() => section.FindAll("button").Single(b => b.TextContent.Contains("Try again", StringComparison.Ordinal)).Click());
+
+        Assert.Contains(ctx.JSInterop.Invocations, i => i.Identifier == "focusById" && Equals(i.Arguments[0], heading));
+        // While the retry loads, the skeleton is a busy status with a text name; its bars are hidden.
+        var skeleton = section.Find(".wx-nearby-skel");
+        Assert.Equal(("status", "true"), (skeleton.GetAttribute("role"), skeleton.GetAttribute("aria-busy")));
+        Assert.Equal("Loading nearby places", skeleton.QuerySelector(".sr-only")!.TextContent);
+        Assert.NotNull(skeleton.QuerySelector("[aria-hidden=true]"));
+        pending.SetResult(Ok(new WeatherPointNearbyLocations { Limit = 200, MaxDistanceKm = 50 }));
+        section.WaitForAssertion(() => Assert.Contains("No place is within 50 km of this point.", section.Markup));
+    }
+
+    [Fact]
+    public async Task A_silent_reload_keeps_the_list_on_screen_and_only_the_newest_answer_lands()
+    {
+        var weather = Weather(Point("Oslo", OsloId));
+        var slow = new TaskCompletionSource<ApiResult<WeatherPointNearbyLocations>>();
+        var fast = new TaskCompletionSource<ApiResult<WeatherPointNearbyLocations>>();
+        static WeatherPointNearbyLocations One(string name) => new()
+        {
+            Items = [new() { LocationId = Guid.NewGuid(), Name = name, DistanceKm = 1, ServesForecast = true }],
+            Limit = 200,
+            MaxDistanceKm = 50,
+        };
+        weather.SetupSequence(w => w.NearbyLocationsAsync(OsloId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Ok(One("First")))
+            .Returns(slow.Task)
+            .Returns(fast.Task);
+        await using var ctx = PageContext(weather, AdminClaims);
+        var section = ctx.Render<WeatherPointNearbySection>(p => p.Add(s => s.WeatherPointId, OsloId).Add(s => s.ReloadToken, 0));
+        section.WaitForAssertion(() => Assert.Contains("First", section.Markup));
+
+        section.Render(p => p.Add(s => s.ReloadToken, 1));
+        Assert.Contains("First", section.Markup);
+        Assert.Empty(section.FindAll(".wx-nearby-skel"));
+        section.Render(p => p.Add(s => s.ReloadToken, 2));
+
+        await section.InvokeAsync(() => fast.SetResult(Ok(One("Newest"))));
+        section.WaitForAssertion(() => Assert.Contains("Newest", section.Markup));
+        await section.InvokeAsync(() => slow.SetResult(Ok(One("Stale"))));
+        Assert.DoesNotContain("Stale", section.Markup);
+    }
+
+    [Fact]
+    public async Task A_rate_limited_nearby_read_keeps_try_again_focusable_but_aria_disabled()
+    {
+        var weather = Weather(Point("Oslo", OsloId));
+        weather.Setup(w => w.NearbyLocationsAsync(OsloId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResult<WeatherPointNearbyLocations>.Failure(HttpStatusCode.TooManyRequests, new ApiProblem { Status = 429 }));
+        await using var ctx = PageContext(weather, AdminClaims);
+
+        var section = ctx.Render<WeatherPointNearbySection>(p => p.Add(s => s.WeatherPointId, OsloId));
+
+        section.WaitForAssertion(() => Assert.Contains("Too many weather requests. Try again in a moment.", section.Markup));
+        var button = section.FindAll("button").Single(b => b.TextContent.Contains("Try again", StringComparison.Ordinal));
+        Assert.Equal("true", button.GetAttribute("aria-disabled"));
+        Assert.Null(button.GetAttribute("disabled"));
+        await section.InvokeAsync(() => button.Click());
+        weather.Verify(w => w.NearbyLocationsAsync(OsloId, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task A_new_reload_token_reloads_nearby_places_once_and_silently()
+    {
+        var weather = Weather(Point("Oslo", OsloId));
+        weather.Setup(w => w.NearbyLocationsAsync(OsloId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Ok(new WeatherPointNearbyLocations { Limit = 200, MaxDistanceKm = 50 }));
+        await using var ctx = PageContext(weather, AdminClaims);
+        var announced = new List<string>();
+        var section = ctx.Render<WeatherPointNearbySection>(p => p.Add(s => s.WeatherPointId, OsloId).Add(s => s.ReloadToken, 0)
+            .Add(s => s.OnAnnounce, (string m) => announced.Add(m)));
+        section.WaitForAssertion(() => Assert.Single(announced));
+
+        section.Render(p => p.Add(s => s.ReloadToken, 1));
+
+        section.WaitForAssertion(() => weather.Verify(w => w.NearbyLocationsAsync(OsloId, It.IsAny<CancellationToken>()), Times.Exactly(2)));
+        Assert.Single(announced);
+    }
+
+    [Fact]
+    public async Task Nearby_places_need_locations_read()
+    {
+        var weather = Weather(Point("Oslo", OsloId));
+        await using var ctx = PageContext(weather, [PermissionClaims.WeatherRead, PermissionClaims.WeatherPointsRead]);
+        var page = ctx.Render<WeatherPointsPage>();
+        page.WaitForAssertion(() => Assert.Single(page.FindAll(".odc-record")));
+
+        page.Find(".odc-record-trigger").Click();
+
+        page.WaitForAssertion(() => Assert.Single(page.FindComponents<OdsLocationMap>()));
+        Assert.Empty(page.FindComponents<WeatherPointNearbySection>());
+        weather.Verify(w => w.NearbyLocationsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task An_open_point_shows_its_map_at_the_current_position_and_its_forecast_after_the_nearby_places()
     {
         var weather = Weather(Point("Oslo", OsloId));
         await using var ctx = PageContext(weather, AdminClaims);
@@ -180,8 +362,8 @@ public partial class WeatherPointsUiTests
         var forecast = page.FindComponent<WeatherForecastSection>();
         Assert.Equal("Forecast", forecast.Instance.Label);
         Assert.Equal(OsloId, forecast.Instance.WeatherPointId);
-        // Tiles · Map · Linked locations · History windows · Forecast · Weather history.
-        page.WaitForAssertion(() => Assert.Equal(["Weather", "Map", "Linked locations", "History windows", "Forecast", "Weather history"],
+        // Tiles · Map · Nearby places · History windows · Forecast · Weather history.
+        page.WaitForAssertion(() => Assert.Equal(["Weather", "Map", "Nearby places", "History windows", "Forecast", "Weather history"],
             page.FindAll(".odc-record .odc-sectiondivider-l").Select(e => e.TextContent.Trim()).ToArray()));
         weather.Verify(w => w.CurrentAsync(OsloId, It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -332,7 +514,7 @@ public partial class WeatherPointsUiTests
         locations.Verify(a => a.ListAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<IReadOnlyCollection<string>?>(),
             It.IsAny<string?>(), It.IsAny<string?>(), true, It.IsAny<bool?>(), It.IsAny<CancellationToken>()), Times.AtLeastOnce);
         // The help line warns that the name is seen by everyone who can see weather.
-        Assert.Contains("Use a place name, not a street address.", cut.Markup);
+        Assert.Contains("Shown to everyone who sees weather. Use a place name, not a person’s address.", cut.Markup);
 
         var select = cut.FindComponent<OdsLocationSelect>();
         await cut.InvokeAsync(() => select.Instance.ValueChanged.InvokeAsync(LocationPick.Existing(place.LocationId)));
@@ -343,7 +525,6 @@ public partial class WeatherPointsUiTests
         cut.WaitForAssertion(() => Assert.NotNull(sent));
         Assert.Equal((place.LocationId, "v1:fp"), (sent!.FromLocationId!.Value, sent.ExpectedLocationFingerprint));
         Assert.Null(sent.Latitude);
-        locations.Verify(a => a.SetWeatherPointAsync(It.IsAny<Guid>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -612,16 +793,7 @@ public partial class WeatherPointsUiTests
         cut.WaitForAssertion(() => Assert.Contains("After saving", cut.Markup));
         Assert.Contains("Weather uses now", cut.Markup);
         Assert.Single(cut.FindAll(".wx-changed"));
-        Assert.Contains("2 linked locations use the new position too", cut.Markup);
-    }
-
-    [Fact]
-    public void The_move_advisory_counts_the_places_or_says_its()
-    {
-        Assert.Equal("2 linked locations now use the new position.",
-            WeatherVisuals.AdvisoryText(new WeatherAdvisory { Code = WeatherAdvisoryCode.LinkedLocationsFollowMove, Count = 2 }, "Oslo"));
-        Assert.Equal("Its linked locations now use the new position.",
-            WeatherVisuals.AdvisoryText(new WeatherAdvisory { Code = WeatherAdvisoryCode.LinkedLocationsFollowMove }, "Oslo"));
+        Assert.DoesNotContain("linked", cut.Markup, StringComparison.OrdinalIgnoreCase);
     }
 
     // ── The delete dialog (AC 8, 23, 31) ────────────────────────────────────────────────────────────
@@ -635,14 +807,13 @@ public partial class WeatherPointsUiTests
         await using var ctx = PageContext(weather, AdminClaims);
         var done = false;
         var cut = ctx.Render<ProvidersHost>(p => p.AddChildContent<WeatherPointPurgeDialog>(d => d
-            .Add(x => x.Open, true).Add(x => x.Point, point).Add(x => x.Mode, WeatherPurgeMode.Full).Add(x => x.LinkedLocationCount, 2)
+            .Add(x => x.Open, true).Add(x => x.Point, point).Add(x => x.Mode, WeatherPurgeMode.Full)
             .Add(x => x.OnDone, () => done = true)));
 
         var field = cut.Find("input.odc-input");
         Assert.Contains("Type Oslo to confirm", cut.Find($"label[for='{field.Id}']").TextContent);
         var effects = cut.Find("ul.wx-effects");
         Assert.Contains(effects.Id!, field.GetAttribute("aria-describedby")!, StringComparison.Ordinal);
-        Assert.Contains("2 locations use this point and will be unlinked.", cut.Markup);
         var danger = DangerButton(cut);
         Assert.Equal("true", danger.GetAttribute("aria-disabled"));
         Assert.Null(danger.GetAttribute("disabled"));
@@ -730,200 +901,23 @@ public partial class WeatherPointsUiTests
     }
 
     [Theory]
-    [InlineData(null, "Locations that use this point will be unlinked.")]
-    [InlineData(0, null)]
-    [InlineData(1, "1 location uses this point and will be unlinked.")]
-    public async Task A_null_count_is_never_zero(int? count, string? expected)
+    [InlineData(WeatherPurgeMode.Full)]
+    [InlineData(WeatherPurgeMode.HistoryOnly)]
+    public async Task The_delete_dialogs_never_speak_of_linked_or_unlinked_places(WeatherPurgeMode mode)
     {
         var point = Point("Oslo", OsloId) with { ForecastEnabled = false, HistoryEnabled = false };
         await using var ctx = PageContext(Weather(point), AdminClaims);
 
         var cut = ctx.Render<ProvidersHost>(p => p.AddChildContent<WeatherPointPurgeDialog>(d => d
-            .Add(x => x.Open, true).Add(x => x.Point, point).Add(x => x.Mode, WeatherPurgeMode.Full).Add(x => x.LinkedLocationCount, count)));
+            .Add(x => x.Open, true).Add(x => x.Point, point).Add(x => x.Mode, mode)));
 
-        if (expected is null)
-        {
-            Assert.DoesNotContain("unlinked", cut.Markup);
-        }
-        else
-        {
-            Assert.Contains(expected, cut.Markup);
-        }
-
-        Assert.DoesNotContain("0 locations", cut.Markup);
+        Assert.DoesNotContain("linked", cut.Markup, StringComparison.OrdinalIgnoreCase);
     }
 
-    // ── Linking a location (AC 9–13) ────────────────────────────────────────────────────────────────
+    // ── A place's Weather source and sections (#668 §3.2–3.3) ─────────────────────────────────────────
 
     [Fact]
-    public async Task The_link_picker_lists_points_nearest_first_in_words_and_preselects_the_current_one()
-    {
-        var weather = Weather();
-        weather.Setup(w => w.OptionsAsync(StorgataId, It.IsAny<CancellationToken>())).ReturnsAsync(Ok(new WeatherPointOptions
-        {
-            Points =
-            [
-                new() { WeatherPointId = OsloId, Name = "Oslo", ForecastEnabled = true, HistoryEnabled = true, DistanceKm = 0 },
-                new() { WeatherPointId = BergenId, Name = "Bygdøy", ForecastEnabled = false, HistoryEnabled = true, DistanceKm = 4 },
-                new() { WeatherPointId = Guid.NewGuid(), Name = "Bergen", ForecastEnabled = false, HistoryEnabled = false, DistanceKm = null },
-            ],
-        }));
-        await using var ctx = PageContext(weather, AdminClaims);
-
-        var cut = ctx.Render<ProvidersHost>(p => p.AddChildContent<WeatherPointLinkDialog>(d => d
-            .Add(x => x.Open, true).Add(x => x.Location, Linked(Place(), OsloId))));
-
-        var picker = cut.FindComponent<OdsCombobox>();
-        cut.WaitForAssertion(() => Assert.Equal(3, picker.Instance.Options.Count));
-        Assert.Equal(OsloId.ToString("D"), picker.Instance.Value);
-        Assert.Equal(["less than 1 km away", "4 km away · history only", "distance unknown · weather off"], picker.Instance.Options.Select(o => o.Sub));
-        Assert.Equal("linked now", picker.Instance.Options[0].Note);
-        Assert.Equal("Oslo, less than 1 km away, linked now", picker.Instance.Options[0].AriaLabel);
-        Assert.Contains("Change weather point", cut.Markup);
-        weather.Verify(w => w.OptionsAsync(StorgataId, It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task A_point_gone_while_linking_errs_on_the_picker_keeps_the_choice_and_reloads()
-    {
-        var weather = Weather();
-        weather.Setup(w => w.OptionsAsync(StorgataId, It.IsAny<CancellationToken>())).ReturnsAsync(Ok(new WeatherPointOptions
-        {
-            Points = [new() { WeatherPointId = OsloId, Name = "Oslo", ForecastEnabled = true, HistoryEnabled = true, DistanceKm = 2 }],
-        }));
-        var locations = UnifiedLocationsTestKit.Locations(Place());
-        locations.Setup(a => a.SetWeatherPointAsync(StorgataId, OsloId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(ApiResult<LocationWeatherPointLink>.Failure(HttpStatusCode.UnprocessableEntity, UnifiedLocationsTestKit.Problem(422, "weatherPointId")));
-        await using var ctx = PageContext(weather, AdminClaims, locations);
-        var cut = ctx.Render<ProvidersHost>(p => p.AddChildContent<WeatherPointLinkDialog>(d => d.Add(x => x.Open, true).Add(x => x.Location, Place())));
-        var picker = cut.FindComponent<OdsCombobox>();
-        cut.WaitForAssertion(() => Assert.Single(picker.Instance.Options));
-        await cut.InvokeAsync(() => picker.Instance.ValueChanged.InvokeAsync(OsloId.ToString("D")));
-
-        await Press(cut, "Link");
-
-        cut.WaitForAssertion(() => Assert.Contains("That weather point is no longer available. Choose another one.", cut.Markup));
-        Assert.True(cut.FindComponent<OdsCombobox>().Instance.Error);
-        Assert.Equal(OsloId.ToString("D"), cut.FindComponent<OdsCombobox>().Instance.Value);
-        weather.Verify(w => w.OptionsAsync(StorgataId, It.IsAny<CancellationToken>()), Times.Exactly(2));
-    }
-
-    [Fact]
-    public async Task A_place_merged_away_while_linking_closes_the_dialog_for_the_page_to_warn()
-    {
-        var weather = Weather();
-        weather.Setup(w => w.OptionsAsync(StorgataId, It.IsAny<CancellationToken>())).ReturnsAsync(Ok(new WeatherPointOptions
-        {
-            Points = [new() { WeatherPointId = OsloId, Name = "Oslo", ForecastEnabled = true, HistoryEnabled = true }],
-        }));
-        var locations = UnifiedLocationsTestKit.Locations(Place());
-        locations.Setup(a => a.SetWeatherPointAsync(StorgataId, OsloId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(ApiResult<LocationWeatherPointLink>.Failure(HttpStatusCode.NotFound, UnifiedLocationsTestKit.Problem(404)));
-        await using var ctx = PageContext(weather, AdminClaims, locations);
-        var gone = false;
-        var open = true;
-        var cut = ctx.Render<ProvidersHost>(p => p.AddChildContent<WeatherPointLinkDialog>(d => d
-            .Add(x => x.Open, true).Add(x => x.Location, Linked(Place(), OsloId))
-            .Add(x => x.OpenChanged, v => open = v).Add(x => x.OnGone, () => gone = true)));
-        cut.WaitForAssertion(() => Assert.Single(cut.FindComponent<OdsCombobox>().Instance.Options));
-
-        await Press(cut, "Link");
-
-        cut.WaitForAssertion(() => Assert.True(gone));
-        Assert.False(open);
-    }
-
-    [Fact]
-    public async Task With_no_points_an_admin_is_offered_to_create_one_and_link_stays_aria_disabled()
-    {
-        var weather = Weather();
-        weather.Setup(w => w.OptionsAsync(StorgataId, It.IsAny<CancellationToken>())).ReturnsAsync(Ok(new WeatherPointOptions()));
-        await using var ctx = PageContext(weather, AdminClaims);
-
-        var admin = ctx.Render<ProvidersHost>(p => p.AddChildContent<WeatherPointLinkDialog>(d => d
-            .Add(x => x.Open, true).Add(x => x.Location, Place()).Add(x => x.CanCreatePoints, true)));
-        admin.WaitForAssertion(() => Assert.Contains("There are no weather points yet.", admin.Markup));
-        Assert.Contains("Create a weather point", admin.Markup);
-        Assert.Equal("true", admin.FindAll("button").Single(b => b.TextContent.Contains("Link", StringComparison.Ordinal)).GetAttribute("aria-disabled"));
-
-        await using var other = PageContext(weather, AdminClaims);
-        var user = other.Render<ProvidersHost>(p => p.AddChildContent<WeatherPointLinkDialog>(d => d
-            .Add(x => x.Open, true).Add(x => x.Location, Place())));
-        user.WaitForAssertion(() => Assert.Contains("An administrator creates weather points", user.Markup));
-        Assert.DoesNotContain("Create a weather point", user.Markup);
-    }
-
-    [Fact]
-    public void A_link_is_one_announcement_with_its_advisories()
-    {
-        var link = new LocationWeatherPointLink
-        {
-            LocationId = StorgataId,
-            WeatherPoint = new WeatherPointRef { WeatherPointId = OsloId, Name = "Oslo" },
-            DistanceKm = 2,
-            Warnings = [new WeatherAdvisory { Code = WeatherAdvisoryCode.TimeZoneMismatch }],
-        };
-
-        Assert.Equal(
-            "Storgata 1 now uses weather from Oslo (2 km). Oslo uses a different time zone from this place, so a journal day may differ by one.",
-            LocationsPage.LinkAnnouncement("Storgata 1", link));
-        Assert.Equal("Storgata 1 now uses weather from Oslo.", LocationsPage.LinkAnnouncement("Storgata 1", link with { DistanceKm = null, Warnings = [] }));
-    }
-
-    // ── A linked location's sections (AC 11, 14, 22) ───────────────────────────────────────────────
-
-    [Theory]
-    [InlineData(true, "No weather point. Link one to see forecasts and weather history for this place.")]
-    [InlineData(false, "No weather point is linked to this place.")]
-    public async Task An_unlinked_place_says_so_by_whether_the_caller_can_link(bool canLink, string expected)
-    {
-        await using var ctx = PageContext(Weather(), AdminClaims);
-
-        var section = ctx.Render<LocationWeatherPointSection>(p => p.Add(s => s.Location, Place()).Add(s => s.CanLink, canLink));
-
-        Assert.Contains(expected, section.Markup);
-        Assert.Empty(section.FindAll("button"));
-    }
-
-    [Fact]
-    public async Task A_linked_place_shows_the_point_and_distance_and_the_open_link_only_to_a_points_reader()
-    {
-        await using var ctx = PageContext(Weather(), AdminClaims);
-        var place = Linked(Place(), OsloId);
-
-        var admin = ctx.Render<LocationWeatherPointSection>(p => p.Add(s => s.Location, place).Add(s => s.CanOpenPoints, true));
-        Assert.Contains("forecast and history", admin.Markup);
-        Assert.Contains("2 km", admin.Markup);
-        Assert.Equal($"/weather-points?open={OsloId}", admin.Find(".wx-open-link").GetAttribute("href"));
-        Assert.Equal("Open Oslo in Weather points", admin.Find(".wx-open-link").TextContent);
-
-        var user = ctx.Render<LocationWeatherPointSection>(p => p.Add(s => s.Location, place with { WeatherPointDistanceKm = null }));
-        Assert.Empty(user.FindAll(".wx-open-link"));
-        Assert.Contains("Distance unknown", user.Markup);
-        Assert.Contains("this place has no coordinates", user.Markup);
-    }
-
-    [Fact]
-    public async Task Advisories_render_as_info_without_aria_invalid_and_the_forecast_off_one_is_not_repeated()
-    {
-        await using var ctx = PageContext(Weather(), AdminClaims);
-        var place = Linked(Place(), OsloId);
-        place.WeatherPoint = place.WeatherPoint! with { ForecastEnabled = false };
-
-        var section = ctx.Render<LocationWeatherPointSection>(p => p.Add(s => s.Location, place).Add(s => s.Advisories,
-        [
-            new WeatherAdvisory { Code = WeatherAdvisoryCode.NoLocationCoordinates },
-            new WeatherAdvisory { Code = WeatherAdvisoryCode.PointNotSelectable },
-        ]));
-
-        Assert.Contains("This place has no coordinates, so its distance to Oslo is unknown.", section.Markup);
-        Assert.Contains("Oslo has no forecast turned on, so only stored history shows here.", section.Markup);
-        Assert.DoesNotContain("only stored history shows for this place", section.Markup);
-        Assert.Empty(section.FindAll("[aria-invalid]"));
-    }
-
-    [Fact]
-    public async Task The_flags_alone_decide_which_sections_draw_without_an_options_read()
+    public async Task The_match_alone_decides_which_sections_draw_without_an_options_read()
     {
         var weather = Weather();
         weather.Setup(w => w.CurrentAsync(OsloId, It.IsAny<CancellationToken>()))
@@ -931,10 +925,10 @@ public partial class WeatherPointsUiTests
         await using var ctx = PageContext(weather, AdminClaims);
         var reads = new WeatherPointReads(weather.Object);
 
-        IRenderedComponent<LocationWeatherSections> Render(LinkedWeatherPointRef? point) =>
-            ctx.Render<LocationWeatherSections>(p => p.Add(s => s.Location, Place() with { WeatherPoint = point, WeatherPointDistanceKm = 2 }).Add(s => s.Reads, reads));
+        IRenderedComponent<LocationWeatherSections> Render(LocationWeather? w) =>
+            ctx.Render<LocationWeatherSections>(p => p.Add(s => s.Location, Place() with { Weather = w }).Add(s => s.Reads, reads));
 
-        var both = Render(Ref() with { HasStoredHistory = true });
+        var both = Render(Nearest(Matched(), Matched() with { HasStoredHistory = true }));
         // A failed forecast leaves the history section working (AC 14).
         both.WaitForAssertion(() => Assert.Contains("The forecast couldn’t be loaded", both.Markup));
         // The Locations wrapper keeps its label, its source meta and its noun.
@@ -943,23 +937,80 @@ public partial class WeatherPointsUiTests
         Assert.Single(both.FindComponents<WeatherHistorySection>());
         Assert.Equal(2, both.FindComponents<OdsRecordSection>().Count(s => s.Instance.Meta == "from Oslo · 2 km"));
 
-        var historyOnly = Render(Ref() with { ForecastEnabled = false, HasStoredHistory = true });
+        // Forecast and history from different points: each section names its own source.
+        var split = Render(Nearest(Matched(), Matched() with { WeatherPointId = BergenId, Name = "Bygdøy", DistanceKm = 4 }));
+        Assert.Single(split.FindComponents<OdsRecordSection>(), s => s.Instance.Meta == "from Bygdøy · 4 km");
+        Assert.Equal(BergenId, split.FindComponent<WeatherHistorySection>().Instance.WeatherPointId);
+
+        var historyOnly = Render(Nearest(null, Matched() with { ForecastEnabled = false, HasStoredHistory = true }));
         Assert.Empty(historyOnly.FindComponents<LocationWeatherForecastSection>());
         Assert.Single(historyOnly.FindComponents<WeatherHistorySection>());
 
-        var nothing = Render(Ref() with { ForecastEnabled = false, HistoryEnabled = false, HasStoredHistory = false });
-        Assert.Empty(nothing.FindComponents<WeatherHistorySection>());
+        var none = Render(new LocationWeather { PlaceMatch = WeatherPlaceMatch.NoneWithinRange, MaxDistanceKm = 50 });
+        Assert.Empty(none.FindComponents<LocationWeatherForecastSection>());
+        Assert.Empty(none.FindComponents<WeatherHistorySection>());
 
-        var purging = Render(Ref() with { PurgeInProgress = true });
-        Assert.Contains("Weather for Oslo is being deleted.", purging.Markup);
-        Assert.Empty(purging.FindComponents<LocationWeatherForecastSection>());
-        Assert.Empty(purging.FindComponents<WeatherHistorySection>());
-
-        var unlinked = Render(null);
-        Assert.Empty(unlinked.FindComponents<LocationWeatherForecastSection>());
-        Assert.Empty(unlinked.FindComponents<WeatherHistorySection>());
+        // No weather.read: the server sends no Weather, and nothing draws.
+        var hidden = Render(null);
+        Assert.Empty(hidden.FindComponents<LocationWeatherSourceSection>());
 
         weather.Verify(w => w.OptionsAsync(It.IsAny<Guid?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task The_weather_source_groups_one_point_serving_both_kinds_and_shows_distance_and_the_open_link_to_a_points_reader()
+    {
+        await using var ctx = PageContext(Weather(), AdminClaims);
+        var both = Nearest(Matched(), Matched());
+
+        var admin = ctx.Render<LocationWeatherSourceSection>(p => p.Add(s => s.Weather, both).Add(s => s.PlaceName, "Storgata 1")
+            .Add(s => s.LocationId, StorgataId).Add(s => s.CanOpenPoints, true));
+        var group = admin.Find("[role=group]");
+        Assert.Equal("Forecast and history", admin.Find($"#{group.GetAttribute("aria-labelledby")}").TextContent);
+        Assert.Contains("2 km", admin.Markup);
+        Assert.Contains("from Storgata 1 to the point", admin.Markup);
+        Assert.Equal($"/weather-points?open={OsloId}", admin.Find(".wx-open-link").GetAttribute("href"));
+        Assert.Equal("Open Oslo in Weather points", admin.Find(".wx-open-link").TextContent);
+        Assert.Empty(admin.FindAll("button"));
+
+        var user = ctx.Render<LocationWeatherSourceSection>(p => p.Add(s => s.Weather, both).Add(s => s.PlaceName, "Storgata 1")
+            .Add(s => s.LocationId, StorgataId));
+        Assert.Empty(user.FindAll(".wx-open-link"));
+    }
+
+    [Fact]
+    public async Task The_weather_source_splits_kinds_names_a_missing_one_and_warns_of_a_time_zone_mismatch()
+    {
+        await using var ctx = PageContext(Weather(), AdminClaims);
+        var forecastOnly = Nearest(Matched() with { TimeZoneMismatch = true }, null) with { MaxDistanceKm = 25 };
+
+        var cut = ctx.Render<LocationWeatherSourceSection>(p => p.Add(s => s.Weather, forecastOnly).Add(s => s.PlaceName, "Storgata 1")
+            .Add(s => s.LocationId, StorgataId));
+
+        Assert.Single(cut.FindAll("[role=group]"));
+        Assert.Contains("No weather point with measured history within 25 km.", cut.Markup);
+        Assert.Contains("Oslo keeps a different time zone from Storgata 1, so a weather day may be off by one.", cut.Markup);
+        Assert.Empty(cut.FindAll("[aria-invalid]"));
+    }
+
+    [Theory]
+    [InlineData(WeatherPlaceMatch.NoneWithinRange, "No weather point is within 40 km of Storgata 1.")]
+    [InlineData(WeatherPlaceMatch.NoCoordinates, "Storgata 1 has no map coordinates, so no weather point can be matched.")]
+    [InlineData((WeatherPlaceMatch)99, "No weather point is within 40 km of Storgata 1.")]
+    public async Task A_place_without_a_match_says_why_and_offers_only_the_links_its_claims_allow(WeatherPlaceMatch match, string expected)
+    {
+        await using var ctx = PageContext(Weather(), AdminClaims);
+        var weather = new LocationWeather { PlaceMatch = match, MaxDistanceKm = 40 };
+
+        var plain = ctx.Render<LocationWeatherSourceSection>(p => p.Add(s => s.Weather, weather).Add(s => s.PlaceName, "Storgata 1")
+            .Add(s => s.LocationId, StorgataId));
+        Assert.Contains(expected, plain.Markup);
+        Assert.Empty(plain.FindAll("a"));
+
+        var admin = ctx.Render<LocationWeatherSourceSection>(p => p.Add(s => s.Weather, weather).Add(s => s.PlaceName, "Storgata 1")
+            .Add(s => s.LocationId, StorgataId).Add(s => s.CanOpenPoints, true).Add(s => s.CanOpenSettings, true));
+        var links = admin.FindAll("a").Select(a => a.GetAttribute("href")).ToArray();
+        Assert.Equal(match == WeatherPlaceMatch.NoCoordinates ? [] : new[] { "/weather-points", "/settings" }, links);
     }
 
     [Fact]
@@ -1050,7 +1101,7 @@ public partial class WeatherPointsUiTests
     public async Task A_quiet_toast_is_not_a_live_region_and_has_a_close_button()
     {
         await using var ctx = new BunitContext();
-        var quiet = ctx.Render<OdsToast>(p => p.Add(t => t.Message, LocationsPage.GoneMessage).Add(t => t.Severity, OdsToastSeverity.Warning)
+        var quiet = ctx.Render<OdsToast>(p => p.Add(t => t.Message, "This place was merged or removed. Reload Locations.").Add(t => t.Severity, OdsToastSeverity.Warning)
             .Add(t => t.Live, false).Add(t => t.OnClose, () => { }));
         var toast = quiet.Find(".odc-toast");
         Assert.Null(toast.GetAttribute("role"));
@@ -1079,9 +1130,9 @@ public partial class WeatherPointsUiTests
 
         page.WaitForAssertion(() => Assert.Equal([WeatherPointsPage.CardId(OsloId)], LastFocusChain(ctx)));
         Assert.Equal("true", page.Find($"#{WeatherPointsPage.CardId(OsloId)} button[aria-expanded]").GetAttribute("aria-expanded"));
-        // The new row's Linked locations section loads as it mounts; its loading and empty lines must not replace this.
+        // The new row's Nearby places section loads as it mounts; its loading and empty lines must not replace this.
         page.WaitForAssertion(() => Assert.Single(page.FindAll(".wx-section"),
-            e => e.TextContent.Contains("No location uses this weather point yet", StringComparison.Ordinal)));
+            e => e.TextContent.Contains("No place is within 50 km of this point.", StringComparison.Ordinal)));
         Assert.Equal("Weather point Oslo created.", PageAnnouncement(page));
     }
 
@@ -1154,74 +1205,7 @@ public partial class WeatherPointsUiTests
         page.WaitForAssertion(() => Assert.Equal([WeatherPointsPage.MenuId(OsloId)], LastFocusChain(ctx)));
     }
 
-    // ── The Locations page: link, unlink and its deep link (AC 13, 26, 29) ─────────────────────────────
-
-    [Fact]
-    public async Task Unlinking_confirms_sends_null_announces_and_returns_focus_to_the_rows_menu()
-    {
-        var place = Linked(Place(), OsloId);
-        var locations = LocationsFor(place);
-        Guid? sent = OsloId;
-        locations.Setup(a => a.SetWeatherPointAsync(StorgataId, It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
-            .Callback((Guid _, Guid? id, CancellationToken _) => sent = id)
-            .ReturnsAsync(Ok(new LocationWeatherPointLink { LocationId = StorgataId }));
-        await using var ctx = LocationsPageContext(locations);
-        var page = ctx.Render<ProvidersHost>(p => p.AddChildContent<LocationsPage>());
-        page.WaitForAssertion(() => Assert.Single(page.FindAll(".odc-record")));
-
-        await page.InvokeAsync(() => MenuItem(page, "Unlink weather point from Storgata 1").OnClick.InvokeAsync());
-
-        var dialog = page.FindComponent<WeatherPointUnlinkDialog>();
-        Assert.Contains("Unlink weather point?", page.Markup);
-        Assert.Contains("Storgata 1 will stop showing weather from Oslo. Nothing is deleted", page.Markup);
-        Assert.Equal(LocationsPage.MenuId(StorgataId), dialog.FindComponent<OdsModal>().Instance.ReturnFocusToId);
-        locations.Verify(a => a.SetWeatherPointAsync(It.IsAny<Guid>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()), Times.Never);
-
-        await page.InvokeAsync(() => page.FindAll("button").Last(b => b.TextContent.Trim().EndsWith("Unlink", StringComparison.Ordinal)).Click());
-
-        page.WaitForAssertion(() => Assert.Contains("Weather point unlinked from Storgata 1.", page.Markup));
-        Assert.Null(sent);
-        locations.Verify(a => a.SetWeatherPointAsync(StorgataId, null, It.IsAny<CancellationToken>()), Times.Once);
-        page.WaitForAssertion(() => Assert.Contains(ctx.JSInterop.Invocations, i =>
-            i.Identifier == "odsRestoreFocusOwner" && i.Arguments.Count == 1 && Equals(i.Arguments[0], LocationsPage.MenuId(StorgataId))));
-    }
-
-    [Fact]
-    public async Task Closing_the_link_dialog_returns_focus_to_the_rows_menu()
-    {
-        var weather = Weather();
-        weather.Setup(w => w.OptionsAsync(StorgataId, It.IsAny<CancellationToken>())).ReturnsAsync(Ok(new WeatherPointOptions
-        {
-            Points = [new() { WeatherPointId = OsloId, Name = "Oslo", ForecastEnabled = true, HistoryEnabled = true, DistanceKm = 2 }],
-        }));
-        // No coordinates, so the record a link expands draws no map: bUnit has no WebGL, and the map's failure
-        // would speak through the same page region.
-        var locations = LocationsFor(Place() with { Latitude = null, Longitude = null, HasCoordinates = false });
-        locations.Setup(a => a.SetWeatherPointAsync(StorgataId, OsloId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Ok(new LocationWeatherPointLink
-            {
-                LocationId = StorgataId,
-                WeatherPoint = new WeatherPointRef { WeatherPointId = OsloId, Name = "Oslo" },
-                DistanceKm = 2,
-            }));
-        await using var ctx = LocationsPageContext(locations, weather);
-        var page = ctx.Render<ProvidersHost>(p => p.AddChildContent<LocationsPage>());
-        page.WaitForAssertion(() => Assert.Single(page.FindAll(".odc-record")));
-
-        await page.InvokeAsync(() => MenuItem(page, "Link a weather point to Storgata 1").OnClick.InvokeAsync());
-        var dialog = page.FindComponent<WeatherPointLinkDialog>();
-        Assert.Equal(LocationsPage.MenuId(StorgataId), dialog.FindComponent<OdsModal>().Instance.ReturnFocusToId);
-        var picker = page.FindComponent<OdsCombobox>();
-        page.WaitForAssertion(() => Assert.Single(picker.Instance.Options));
-        await page.InvokeAsync(() => picker.Instance.ValueChanged.InvokeAsync(OsloId.ToString("D")));
-
-        await page.InvokeAsync(() => page.FindAll("button").Last(b => b.TextContent.Trim().EndsWith("Link", StringComparison.Ordinal)).Click());
-
-        page.WaitForAssertion(() => Assert.Equal("Storgata 1 now uses weather from Oslo (2 km).",
-            page.FindComponent<LocationsPage>().FindComponents<OdsLiveAnnouncer>()[0].Instance.Message));
-        page.WaitForAssertion(() => Assert.Contains(ctx.JSInterop.Invocations, i =>
-            i.Identifier == "odsRestoreFocusOwner" && i.Arguments.Count == 1 && Equals(i.Arguments[0], LocationsPage.MenuId(StorgataId))));
-    }
+    // ── The Locations page's deep link (AC 26, 29) ─────────────────────────────────────────────────────
 
     [Fact]
     public async Task A_locations_deep_link_focuses_the_record_header_and_an_unknown_one_the_h1()
@@ -1291,7 +1275,6 @@ public partial class WeatherPointsUiTests
         IsTracked = true,
         HistoryWindowSummary = new WeatherHistoryWindowSummary { Count = 1, EarliestFrom = new DateOnly(2025, 1, 1), HasOpenEnd = true },
         HistoryWindows = [new ExistingWeatherHistoryWindow { From = new DateOnly(2025, 1, 1), Status = WeatherHistoryWindowStatus.Collecting, CoveredDays = 300 }],
-        LinkedLocationCount = 2,
         Site = new WeatherPointSiteDto { Version = 1, Latitude = 59.914m, Longitude = 10.752m, TimeZoneId = "Europe/Oslo", AppliedAt = new DateTime(2026, 3, 2) },
         EnabledAt = new DateTime(2026, 3, 2),
     };
@@ -1306,13 +1289,11 @@ public partial class WeatherPointsUiTests
         TimeZoneId = "Europe/Oslo",
     };
 
-    private static LinkedWeatherPointRef Ref() => new() { WeatherPointId = OsloId, Name = "Oslo", ForecastEnabled = true, HistoryEnabled = true };
+    private static MatchedWeatherPoint Matched() => new() { WeatherPointId = OsloId, Name = "Oslo", DistanceKm = 2, ForecastEnabled = true, HistoryEnabled = true };
 
-    private static ExistingLocation Linked(ExistingLocation l, Guid pointId) => l with
-    {
-        WeatherPoint = Ref() with { WeatherPointId = pointId },
-        WeatherPointDistanceKm = 2,
-    };
+    private static LocationWeather Nearest(MatchedWeatherPoint? forecast, MatchedWeatherPoint? history) =>
+        new() { PlaceMatch = WeatherPlaceMatch.Nearest, MaxDistanceKm = 50, Forecast = forecast, History = history };
+
 
     private static ApiResult<T> Ok<T>(T value) => ApiResult<T>.Success(value, HttpStatusCode.OK);
 
@@ -1326,7 +1307,8 @@ public partial class WeatherPointsUiTests
             .ReturnsAsync(Ok(new WeatherCurrentResponse { Status = WeatherStatus.NoData }));
         weather.Setup(w => w.DailyAsync(It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Ok(new WeatherDailyResponse { History = new WeatherHistoryBounds() }));
-        weather.Setup(w => w.LinkedLocationsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(Ok(new List<WeatherPointLinkedLocation>()));
+        weather.Setup(w => w.NearbyLocationsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Ok(new WeatherPointNearbyLocations { Limit = 200, MaxDistanceKm = 50 }));
         // The single-point read the Settings dialog and the History windows section load (#437).
         foreach (var p in points)
         {
@@ -1383,7 +1365,7 @@ public partial class WeatherPointsUiTests
         return locations;
     }
 
-    /// <summary>The Locations page as a User holding the link claims (<c>locations.update</c> + <c>weather.read</c>).</summary>
+    /// <summary>The Locations page as a User holding <c>locations.update</c> and <c>weather.read</c>.</summary>
     private static BunitContext LocationsPageContext(Mock<ILocationsApiClient> locations, Mock<IWeatherApiClient>? weather = null)
     {
         var ctx = PageContext(weather ?? Weather(), [PermissionClaims.LocationsRead, PermissionClaims.LocationsUpdate, PermissionClaims.WeatherRead], locations);

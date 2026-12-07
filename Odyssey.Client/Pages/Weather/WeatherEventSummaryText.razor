@@ -1,13 +1,13 @@
 @using Odyssey.Dtos.Journal
 @*
     WeatherEventSummaryText — the weather on an agenda row (named apart from the WeatherEventSummary DTO it renders) (issue #363 §3.3; design system ·
-    WeatherCalendarJournal.jsx). Plain text, not a control, and only for an Ok item: the host renders it on the
+    WeatherCalendarJournal.jsx). Plain text, not a control, and only for an Ok item with a point (NoNearbyPoint draws nothing): the host renders it on the
     event's FIRST agenda row alone, since the summary describes the start. The glyph's name starts "Weather:" so
     the summary is not heard as part of the event title; there is no other hidden text, so the row's accessible
     name is its visible text plus that name.
 *@
 
-@if (Item is { Status: WeatherStatus.Ok, Summary: { } s })
+@if (Item is { Status: WeatherStatus.Ok, Point: not null, Summary: { } s })
 {
     var span = WeatherEventText.TemperatureSpan(s.MinTempC, s.MaxTempC);
     var rain = WeatherEventText.AgendaPrecipitation(s, EventHours);

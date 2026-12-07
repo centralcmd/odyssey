@@ -9996,7 +9996,7 @@
       }
     },
     "GET /api/weather/points": {
-      "summary": "Every weather point, paged; sortBy=LinkedLocationCount needs locations.read.",
+      "summary": "Every weather point, paged.",
       "tags": [
         "WeatherPoints"
       ],
@@ -10117,8 +10117,8 @@
         ]
       }
     },
-    "GET /api/weather/points/{weatherPointId}/linked-locations": {
-      "summary": "The places that use a weather point: id, name and whole-km distance only.",
+    "GET /api/weather/points/{weatherPointId}/nearby-locations": {
+      "summary": "The places whose nearest weather point (forecast or history, within the cutoff) is this one.",
       "tags": [
         "WeatherPoints"
       ],
@@ -10131,7 +10131,7 @@
       ],
       "requestContentTypes": [],
       "responseSchemas": {
-        "200": "WeatherPointLinkedLocation[]",
+        "200": "WeatherPointNearbyLocations",
         "404": "ProblemDetails"
       },
       "responses": {
@@ -16065,53 +16065,6 @@
           "text/plain"
         ],
         "409": [
-          "application/json",
-          "text/json",
-          "text/plain"
-        ],
-        "422": [
-          "application/json",
-          "text/json",
-          "text/plain"
-        ]
-      }
-    },
-    "PUT /api/locations/{id}/weather-point": {
-      "summary": "Link a location to a weather point, or clear the link with null.",
-      "tags": [
-        "Locations"
-      ],
-      "parameters": [
-        {
-          "name": "id",
-          "in": "path",
-          "required": true
-        }
-      ],
-      "requestContentTypes": [
-        "application/*\u002Bjson",
-        "application/json",
-        "text/json"
-      ],
-      "requestSchema": "SetLocationWeatherPoint",
-      "responseSchemas": {
-        "200": "LocationWeatherPointLink",
-        "400": "ProblemDetails",
-        "404": "ProblemDetails",
-        "422": "ProblemDetails"
-      },
-      "responses": {
-        "200": [
-          "application/json",
-          "text/json",
-          "text/plain"
-        ],
-        "400": [
-          "application/json",
-          "text/json",
-          "text/plain"
-        ],
-        "404": [
           "application/json",
           "text/json",
           "text/plain"

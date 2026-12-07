@@ -30,18 +30,37 @@ public class WeatherClientTests : IDisposable
     // ── Symbols and units ────────────────────────────────────────────────────────────────────────
 
     [Theory]
-    [InlineData("clearsky_day", "Clear sky", "wb_sunny")]
-    [InlineData("clearsky_night", "Clear sky", "bedtime")]
-    [InlineData("partlycloudy_polartwilight", "Partly cloudy", "wb_twilight")]
-    [InlineData("cloudy", "Cloudy", "cloud")]
-    [InlineData("lightrain", "Light rain", "grain")]
-    [InlineData("heavysleetshowersandthunder_day", "Heavy sleet showers and thunder", "thunderstorm")]
-    [InlineData("tornado_day", "Unknown conditions", "cloud")]
-    public void Every_symbol_has_words_and_an_unknown_one_is_never_guessed(string code, string label, string icon)
+    [InlineData("clearsky_day", "Clear sky", "clearsky_day")]
+    [InlineData("clearsky_night", "Clear sky", "clearsky_night")]
+    [InlineData("partlycloudy_polartwilight", "Partly cloudy", "partlycloudy_polartwilight")]
+    [InlineData("cloudy", "Cloudy", "cloudy")]
+    [InlineData("lightrain", "Light rain", "lightrain")]
+    [InlineData("heavysleetshowersandthunder_day", "Heavy sleet showers and thunder", "heavysleetshowersandthunder_day")]
+    // A variant base without a variant draws its day glyph; a variant on a base that has none is ignored.
+    [InlineData("fair", "Fair", "fair_day")]
+    [InlineData("rainshowers_sometime", "Rain showers", "rainshowers_day")]
+    [InlineData("fog_night", "Fog", "fog")]
+    // MET spells two thunder bases with a doubled "s" and so do its files, whichever spelling arrives.
+    [InlineData("lightsleetshowersandthunder_night", "Light sleet showers and thunder", "lightssleetshowersandthunder_night")]
+    public void Every_symbol_has_words_and_mets_own_glyph(string code, string label, string file)
     {
         var symbol = WeatherVisuals.SymbolOf(code)!;
+        Assert.True(symbol.Known);
         Assert.Equal(label, symbol.Label);
-        Assert.Equal(icon, symbol.Icon);
+        Assert.Equal($"images/weather/{file}.svg", symbol.Image);
+    }
+
+    [Theory]
+    [InlineData("tornado_day")]
+    // Thunder only comes with rain, sleet or snow in MET's legend: a clear sky with thunder is not guessed at.
+    [InlineData("clearskyandthunder_day")]
+    public void An_unknown_symbol_is_never_guessed(string code)
+    {
+        var symbol = WeatherVisuals.SymbolOf(code)!;
+        Assert.False(symbol.Known);
+        Assert.Equal("Unknown conditions", symbol.Label);
+        Assert.Null(symbol.Image);
+        Assert.Equal("cloud", symbol.Icon);
     }
 
     [Theory]
@@ -52,7 +71,7 @@ public class WeatherClientTests : IDisposable
         var symbol = WeatherVisuals.SymbolOf(code)!;
         Assert.True(symbol.Known);
         Assert.Equal(label, symbol.Label);
-        Assert.Equal("thunderstorm", symbol.Icon);
+        Assert.Equal($"images/weather/{code}.svg", symbol.Image);
     }
 
     [Fact]
@@ -94,28 +113,16 @@ public class WeatherClientTests : IDisposable
 
     // ── Row menus by claim (issue #388 §3) ───────────────────────────────────────────────────────
 
-    private static IReadOnlyList<string?> LinkLabels(ExistingLocation l, bool canLink) =>
-        [.. LocationsPage.BuildWeatherLinkActions(l, canLink, default, default).Select(i => i.Label)];
-
     [Fact]
-    public void Linking_is_offered_to_a_linker_only_and_never_on_a_merged_away_row()
-    {
-        Assert.Equal(["Link weather point…"], LinkLabels(Location(), canLink: true));
-        Assert.Equal(["Change weather point…", "Unlink weather point"], LinkLabels(Linked(Location()), canLink: true));
-        Assert.Empty(LinkLabels(Location(), canLink: false));
-        Assert.Empty(LinkLabels(Linked(Location()) with { MergedIntoLocationId = Guid.NewGuid() }, canLink: true));
-    }
-
-    [Fact]
-    public void The_link_items_sit_directly_after_copy_id()
+    public void A_location_row_menu_offers_no_weather_point_item()
     {
         var labels = LocationsPage.BuildRowActions(Location(), new LocationsPage.LocationRowClaims(true, true),
-                default, default, default, default, default, default,
-                LocationsPage.BuildWeatherLinkActions(Location(), true, default, default))
+                default, default, default, default, default, default)
             .Where(i => !i.Divider).Select(i => i.Label).ToList();
 
-        Assert.Equal(labels.IndexOf("Copy ID") + 1, labels.IndexOf("Link weather point…"));
-        Assert.True(labels.IndexOf("Merge into…") > labels.IndexOf("Link weather point…"));
+        // A place uses its nearest weather point (issue #665); nothing links one by hand.
+        Assert.DoesNotContain(labels, l => l is not null && l.Contains("weather", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(labels.IndexOf("Copy ID") + 1, labels.IndexOf("Merge into…"));
     }
 
     private static IReadOnlyList<string?> PointLabels(ExistingWeatherPoint p, bool canUpdate = true, bool canDelete = true) =>
@@ -322,12 +329,6 @@ public class WeatherClientTests : IDisposable
         AltitudeMeters = 12,
         TimeZoneId = "Europe/Oslo",
         Archived = archived ? DateTime.UtcNow : null,
-    };
-
-    private static ExistingLocation Linked(ExistingLocation l) => l with
-    {
-        WeatherPoint = new LinkedWeatherPointRef { WeatherPointId = Guid.NewGuid(), Name = "Oslo", ForecastEnabled = true, HistoryEnabled = true },
-        WeatherPointDistanceKm = 2,
     };
 
     private static WeatherPointOption Option(WeatherPointRef point) =>

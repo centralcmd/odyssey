@@ -19,7 +19,7 @@
 <section class="odc-recordsection@(Class is null ? null : " " + Class)" id="@Id">
     @if (Label is not null)
     {
-        <OdsSectionDivider Label="@Label" Meta="@Meta" HeadingLevel="@HeadingLevel" />
+        <OdsSectionDivider Label="@Label" Meta="@Meta" HeadingLevel="@HeadingLevel" HeadingId="@HeadingId" />
     }
     @if (Notice is not null)
     {
@@ -74,6 +74,12 @@
 
     /// <summary>DOM id — a jump target for an in-body link.</summary>
     [Parameter] public string? Id { get; set; }
+
+    /// <summary>
+    /// Id on the section label, which makes it a programmatic focus target (OdsSectionDivider): where a state
+    /// change removes the focused control, the section moves focus here first instead of letting it fall to body.
+    /// </summary>
+    [Parameter] public string? HeadingId { get; set; }
 
     /// <summary>Extra CSS class(es) appended to the root.</summary>
     [Parameter] public string? Class { get; set; }

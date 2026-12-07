@@ -213,6 +213,7 @@ public static class SystemSettingsKeys
     public const string WeatherUserAgentContact = "WeatherUserAgentContact";
     public const string WeatherRefreshIntervalMinutes = "WeatherRefreshIntervalMinutes";
     public const string WeatherMaxTrackedPoints = "WeatherMaxTrackedPoints";
+    public const string WeatherNearestMaxDistanceKm = "WeatherNearestMaxDistanceKm";
     public const string WeatherDefaultPointId = "WeatherDefaultPointId";
 
     // ---------------------------------------------------------------------------------------------
@@ -365,6 +366,7 @@ public static class SystemSettingsKeys
         WeatherUserAgentContact,
         WeatherRefreshIntervalMinutes,
         WeatherMaxTrackedPoints,
+        WeatherNearestMaxDistanceKm,
         WeatherDefaultPointId,
         ExchangeRateHistoryStartDate,
         ExchangeRateSyncIntervalHours,

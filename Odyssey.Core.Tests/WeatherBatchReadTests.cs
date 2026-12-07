@@ -22,7 +22,7 @@ public class WeatherBatchReadTests
     {
         using var h = new WeatherTestHarness();
         var home = await h.EnableAsync("Home", tracked: false);
-        var cabin = await h.EnableAsync("Cabin", tracked: false);
+        var cabin = await h.EnableAsync("Cabin", tracked: false, latitude: 61m);
         h.Settings.Value = h.Settings.Value with { HouseholdDefaultPointId = home.Id };
         var day = new DateOnly(2026, 10, 20);
         await AddDayAsync(h, home.Id, day, observedMax: 8m);
@@ -44,7 +44,7 @@ public class WeatherBatchReadTests
             Assert.Equal(single.Day, item.Day);
         }
 
-        Assert.Equal((WeatherResolvedFrom.Linked, 3m), (batch.Items[0].ResolvedFrom!.Value, batch.Items[0].Day!.Observed!.MaxTempC!.Value));
+        Assert.Equal((WeatherResolvedFrom.Nearest, 3m), (batch.Items[0].ResolvedFrom!.Value, batch.Items[0].Day!.Observed!.MaxTempC!.Value));
         Assert.Equal((WeatherResolvedFrom.Household, 8m), (batch.Items[1].ResolvedFrom!.Value, batch.Items[1].Day!.Observed!.MaxTempC!.Value));
         Assert.Equal(WeatherStatus.NoData, batch.Items[2].Status);
     }
@@ -54,7 +54,7 @@ public class WeatherBatchReadTests
     {
         using var h = new WeatherTestHarness();
         var stale = await h.EnableAsync("Stale", tracked: true);
-        var fresh = await h.EnableAsync("Fresh", tracked: true);
+        var fresh = await h.EnableAsync("Fresh", tracked: true, latitude: 61m);
         await SetLastSuccessAsync(h, stale.Id, h.Time.GetUtcNow().UtcDateTime.AddHours(-10));
         await SetLastSuccessAsync(h, fresh.Id, h.Time.GetUtcNow().UtcDateTime.AddMinutes(-10));
         var day = new DateOnly(2026, 10, 20);
@@ -248,7 +248,7 @@ public class WeatherBatchReadTests
     {
         using var h = new WeatherTestHarness();
         var empty = await h.EnableAsync("Empty", tracked: false);
-        var stored = await h.EnableAsync("Stored", tracked: false);
+        var stored = await h.EnableAsync("Stored", tracked: false, latitude: 61m);
         await AddDayAsync(h, stored.Id, new DateOnly(2026, 10, 1), observedMax: 5m);
         var a = await AddEventAsync(h, empty.LocationId, Noon.AddDays(30), Noon.AddDays(30).AddHours(1));
         var b = await AddEventAsync(h, stored.LocationId, Noon.AddDays(30), Noon.AddDays(30).AddHours(1));

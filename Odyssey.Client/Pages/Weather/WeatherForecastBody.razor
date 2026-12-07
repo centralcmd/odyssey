@@ -3,7 +3,7 @@
 @*
     WeatherForecastBody — the Now block, the day strip, the measured line and the foot for ONE weather point
     (design system · Weather.jsx WeatherForecastBody, issue #388 §4). The dashboard card puts its header and
-    picker around it; a linked location's Weather section puts a record-section label around it. Render it only
+    picker around it; a place's Weather section puts a record-section label around it. Render it only
     for an Ok response that carries a step.
 *@
 
@@ -17,7 +17,7 @@
         IReadOnlyList<WeatherDaySummary> coming, WeatherDaySummary? yesterday) => @<div class="wx-body">
         <section class="wx-now" aria-label="@($"Now at {point.Name}")">
             <div class="wx-now-main">
-                <span class="wx-now-glyph" aria-hidden="true"><OdsMIcon Name="@(WeatherVisuals.SymbolOf(step.SymbolCode)?.Icon ?? "cloud")" Size="52" /></span>
+                <span class="wx-now-glyph" aria-hidden="true"><WeatherSymbolIcon Symbol="WeatherVisuals.SymbolOf(step.SymbolCode)" Size="52" /></span>
                 <div class="wx-now-text">
                     <div class="wx-now-temp">@WeatherVisuals.Temp(step.AirTemperatureC)</div>
                     <div class="wx-now-label">@(WeatherVisuals.SymbolOf(step.SymbolCode)?.Label ?? "Unknown conditions")</div>

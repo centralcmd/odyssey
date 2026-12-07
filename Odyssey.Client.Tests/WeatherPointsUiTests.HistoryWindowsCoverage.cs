@@ -405,7 +405,7 @@ public partial class WeatherPointsUiTests
         Assert.Contains("History windows are kept. Remove them in Weather settings if you no longer want them.", history.Markup);
 
         var whole = wholeCtx.Render<ProvidersHost>(p => p.AddChildContent<WeatherPointPurgeDialog>(d => d
-            .Add(x => x.Open, true).Add(x => x.Point, point).Add(x => x.Mode, WeatherPurgeMode.Full).Add(x => x.LinkedLocationCount, 0)));
+            .Add(x => x.Open, true).Add(x => x.Point, point).Add(x => x.Mode, WeatherPurgeMode.Full)));
         Assert.Contains("every position it has used, and its history windows.", whole.Find("ul.wx-effects").TextContent);
         Assert.DoesNotContain("History windows are kept.", whole.Markup);
     }
@@ -468,12 +468,12 @@ public partial class WeatherPointsUiTests
         await using var ctx = PageContext(weather, AdminClaims);
         var section = ctx.Render<WeatherHistoryWindowsSection>(p => p.Add(x => x.Row, point));
 
-        Assert.Equal("true", section.Find(".wx-linked-skel").GetAttribute("aria-busy"));
+        Assert.Equal("true", section.Find(".wx-nearby-skel").GetAttribute("aria-busy"));
         first.SetResult(ApiResult<ExistingWeatherPoint>.Failure(HttpStatusCode.InternalServerError, new ApiProblem { Status = 500 }));
         section.WaitForAssertion(() => Assert.Contains("Couldn’t load this point’s history windows.", section.Find("[role=alert]").TextContent));
 
         var pending = section.InvokeAsync(() => section.FindAll("button").Single(b => b.TextContent.Contains("Retry", StringComparison.Ordinal)).Click());
-        section.WaitForAssertion(() => Assert.Equal("true", section.Find(".wx-linked-skel").GetAttribute("aria-busy")));
+        section.WaitForAssertion(() => Assert.Equal("true", section.Find(".wx-nearby-skel").GetAttribute("aria-busy")));
         second.SetResult(Ok(point));
         await pending;
 
