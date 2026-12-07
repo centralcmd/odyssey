@@ -563,12 +563,12 @@ public partial class Home
         _ => OdsChipTone.Info,
     };
 
-    // Compact y-axis label, e.g. "52k NOK", in the main currency. The code trails here exactly as it
-    // does on the headline figure, so the axis and the headline read as one denomination.
+    // Compact y-axis label, e.g. "52k NOK", in the currency the chart's series was requested in. The
+    // code trails, as it does on every money figure, so the axis names its own denomination.
     private string KLabel(decimal v) => DashboardFigures.AxisLabel(v, HistoryCurrency);
 
-    // Net worth is converted server-side into the user's main currency, so it is written in that
-    // currency's code and decimals.
+    // The header figure and the donuts are converted server-side into the user's main currency, so they
+    // are written in that currency's code and decimals. The chart uses FormatChartMoney below.
     private string FormatMoney(decimal value) =>
         OdsMoney.Format(value, _mainCurrencyCode, _mainCurrencyMinorUnits ?? OdsMoney.DefaultMinorUnits);
 

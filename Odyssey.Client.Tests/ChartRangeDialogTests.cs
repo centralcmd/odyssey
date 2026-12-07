@@ -522,10 +522,12 @@ public class ChartRangeDialogTests
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();
         var bases = new List<string>();
+        var calls = new List<string>();
         var cut = ctx.Render<DialogHost>(p => p
             .Add(h => h.BaseCurrency, "NOK")
             .Add(h => h.BaseCurrencyHelp, "Net worth is shown in this currency.")
-            .Add(h => h.AppliedBases, bases));
+            .Add(h => h.AppliedBases, bases)
+            .Add(h => h.Calls, calls));
 
         Assert.Contains("Choose the currency and the period the chart covers.", cut.Markup);
         Assert.DoesNotContain(cut.FindComponents<OdsRadioGroup>(), g => g.Instance.Label == "Show");
@@ -536,5 +538,7 @@ public class ChartRangeDialogTests
         ClickButton(cut, "Apply");
 
         Assert.Equal(["EUR"], bases);
+        // The dashboard saves the page state (range and currency) on the range, so the base must already be in.
+        Assert.Equal(["base", "range"], calls);
     }
 }
