@@ -5,7 +5,8 @@
 @inject TimeProvider Time
 
 @*
-    ExchangeRateHistoryCard — what one unit of each chosen currency has been worth in the reader's main currency
+    ExchangeRateHistoryCard — what one unit of each chosen currency has been worth in the card's base currency: the
+    reader's main currency unless they chose another in the card's settings (kept per user, this card only)
     (Odyssey Design System · Dashboard.jsx ExchangeRateHistoryCard; docs/components-exchange-rate-sync.md
     "Dashboard — exchange-rate history card"). Home renders it only for exchangerates.read holders and hands it
     the main currency once resolved; the card makes no request before that.
@@ -81,5 +82,7 @@ else
 
     <ChartRangeDialog Title="Exchange rates chart" @bind-Open="_rangeDialogOpen" Value="_range" OnApply="ApplyRangeAsync"
                       Scale="_scale" OnApplyScale="ApplyScale"
+                      BaseCurrency="@Base" BaseCurrencyOptions="_baseOptions" MainCurrencyCode="@MainCurrencyCode"
+                      OnApplyBaseCurrency="ApplyBaseCurrency"
                       MaxDate="@Today.ToDateTime(TimeOnly.MinValue)" />
 }

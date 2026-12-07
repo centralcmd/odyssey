@@ -23,6 +23,12 @@ public sealed class ExchangeRateHistoryPageState
 
     /// <summary>How the chart reads (the settings dialog's Show); null reads as Automatic.</summary>
     public OdsStepScale? Scale { get; set; }
+
+    /// <summary>
+    /// The currency the card is drawn in, when the reader chose one other than their main currency. Null follows
+    /// the main currency, so a later change in Preferences carries through; a code no longer active is ignored.
+    /// </summary>
+    public string? BaseCurrencyCode { get; set; }
 }
 
 public partial class ExchangeRateHistoryCard
@@ -46,6 +52,8 @@ public partial class ExchangeRateHistoryCard
     private List<string> _selection = [];
     private NetWorthRange _range = DefaultRange;
     private OdsStepScale _scale = OdsStepScale.Auto;
+    private string? _baseCode;
+    private IReadOnlyList<OdsOption> _baseOptions = [];
     private bool _stateLoaded;
     private bool _rangeDialogOpen;
     private string? _requested;
@@ -59,7 +67,10 @@ public partial class ExchangeRateHistoryCard
 
     private DateOnly Today => DateOnly.FromDateTime(Time.GetUtcNow().UtcDateTime);
 
-    private string Main => _history?.MainCurrencyCode ?? MainCurrencyCode ?? string.Empty;
+    private string Main => _history?.MainCurrencyCode ?? Base;
+
+    /// <summary>The currency the card is drawn in: the reader's choice for this card, else their main currency.</summary>
+    private string Base => _baseCode ?? _requested ?? MainCurrencyCode ?? string.Empty;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -88,8 +99,12 @@ public partial class ExchangeRateHistoryCard
                 {
                     _scale = scale;
                 }
+
+                _baseCode = kept.BaseCurrencyCode;
             }
 
+            _baseOptions = await ReferenceData.CurrencyOptionsAsync();
+            _baseCode = _baseOptions.FirstOrDefault(o => string.Equals(o.Value, _baseCode, StringComparison.OrdinalIgnoreCase))?.Value;
             _names = (await ReferenceData.CurrenciesAsync())
                 .GroupBy(c => c.CurrencyCode, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First().Name, StringComparer.OrdinalIgnoreCase);
@@ -154,8 +169,14 @@ public partial class ExchangeRateHistoryCard
     {
         var request = ++_request;
         var (from, to) = RequestWindow(_range, Today);
+        // The base itself is never charted against itself: a kept pick equal to it is left out of the request.
+        var main = Base;
         var result = await ExchangeRates.GetHistoryAsync(
-            _requested!, _selection.Take(ExchangeRateHistoryQuery.MaxCurrencies).ToList(), from, to);
+            main,
+            _selection.Where(c => !string.Equals(c, main, StringComparison.OrdinalIgnoreCase))
+                .Take(ExchangeRateHistoryQuery.MaxCurrencies).ToList(),
+            from,
+            to);
         if (request != _request)
         {
             return;
@@ -269,11 +290,24 @@ public partial class ExchangeRateHistoryCard
         return $"{history.MainCurrencyCode} per 1 unit · {step} · {period}";
     }
 
-    private ExchangeRateHistoryPageState Kept => new() { Codes = _selection, Range = _range, Scale = _scale };
+    private ExchangeRateHistoryPageState Kept => new()
+    {
+        Codes = _selection,
+        Range = _range,
+        Scale = _scale,
+        BaseCurrencyCode = _baseCode,
+    };
+
+    /// <summary>
+    /// The dialog's base, raised before its Show and range (<see cref="ApplyRangeAsync"/>, which saves and fetches).
+    /// The main currency itself is kept as "none", so the card follows a later change of it.
+    /// </summary>
+    private void ApplyBaseCurrency(string code) =>
+        _baseCode = string.Equals(code, MainCurrencyCode, StringComparison.OrdinalIgnoreCase) ? null : code;
 
     /// <summary>
     /// The dialog's Show, raised just before its range (<see cref="ApplyRangeAsync"/>), which keeps both in one save.
-    /// How the chart reads needs no request: only a new range fetches.
+    /// How the chart reads needs no request: only a new range or base fetches.
     /// </summary>
     private void ApplyScale(OdsStepScale scale) => _scale = scale;
 
@@ -298,7 +332,8 @@ public partial class ExchangeRateHistoryCard
     private async Task ApplyRangeAsync(NetWorthRange range)
     {
         // A failed redraw is retried even for the same window: the reader re-applied to get the chart back.
-        var sameWindow = range == _range && !_refetchFailed;
+        var sameWindow = range == _range && !_refetchFailed
+            && string.Equals(_history?.MainCurrencyCode, Base, StringComparison.OrdinalIgnoreCase);
         _range = range;
         PageState.QueueSave(PageStateKey, Kept);
         if (sameWindow)

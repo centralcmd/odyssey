@@ -25,6 +25,8 @@ public class ChartRangeDialogTests
         [Parameter] public List<bool> OpenChanges { get; set; } = [];
         [Parameter] public OdsStepScale? Scale { get; set; }
         [Parameter] public bool Open { get; set; } = true;
+        [Parameter] public string? BaseCurrency { get; set; }
+        [Parameter] public List<string> AppliedBases { get; set; } = [];
         [Parameter] public List<OdsStepScale> AppliedScales { get; set; } = [];
 
         protected override void BuildRenderTree(RenderTreeBuilder builder)
@@ -45,6 +47,12 @@ public class ChartRangeDialogTests
             builder.AddComponentParameter(9, nameof(ChartRangeDialog.Scale), Scale);
             builder.AddComponentParameter(10, nameof(ChartRangeDialog.OnApplyScale),
                 EventCallback.Factory.Create<OdsStepScale>(this, s => AppliedScales.Add(s)));
+            builder.AddComponentParameter(11, nameof(ChartRangeDialog.BaseCurrency), BaseCurrency);
+            builder.AddComponentParameter(12, nameof(ChartRangeDialog.BaseCurrencyOptions),
+                (IReadOnlyList<OdsOption>)[new OdsOption("NOK", "Norwegian krone"), new OdsOption("EUR", "Euro")]);
+            builder.AddComponentParameter(13, nameof(ChartRangeDialog.MainCurrencyCode), "NOK");
+            builder.AddComponentParameter(14, nameof(ChartRangeDialog.OnApplyBaseCurrency),
+                EventCallback.Factory.Create<string>(this, b => AppliedBases.Add(b)));
             builder.CloseComponent();
         }
     }
@@ -275,5 +283,70 @@ public class ChartRangeDialogTests
 
         Assert.Equal(nameof(OdsStepScale.Absolute), CheckedShow(cut));
         Assert.Empty(scales);
+    }
+
+    private static (BunitContext Ctx, IRenderedComponent<DialogHost> Cut, List<string> Bases, List<NetWorthRange> Applied) RenderWithBase(string? baseCurrency)
+    {
+        var ctx = new BunitContext();
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+        ctx.Services.AddMudServices();
+        var bases = new List<string>();
+        var applied = new List<NetWorthRange>();
+        var cut = ctx.Render<DialogHost>(p => p
+            .Add(h => h.Value, new NetWorthRange(NetWorthRangePreset.TwelveMonths))
+            .Add(h => h.Applied, applied)
+            .Add(h => h.Scale, OdsStepScale.Auto)
+            .Add(h => h.BaseCurrency, baseCurrency)
+            .Add(h => h.AppliedBases, bases));
+        return (ctx, cut, bases, applied);
+    }
+
+    [Fact]
+    public async Task Without_a_base_currency_there_is_no_currency_select_and_none_is_handed_back()
+    {
+        var (ctx, cut, bases, applied) = RenderWithBase(null);
+        await using var _ = ctx;
+
+        Assert.Empty(cut.FindComponents<OdsCurrencySelect>());
+        ClickButton(cut, "Apply");
+
+        Assert.Single(applied);
+        Assert.Empty(bases);
+    }
+
+    [Fact]
+    public async Task A_base_currency_opens_on_the_one_in_force_names_the_main_currency_and_apply_hands_back_the_new_one()
+    {
+        var (ctx, cut, bases, applied) = RenderWithBase("NOK");
+        await using var _ = ctx;
+
+        var select = cut.FindComponent<OdsCurrencySelect>();
+        Assert.Equal("Base currency", select.Instance.Label);
+        Assert.Equal("NOK", select.Instance.Value);
+        Assert.Contains("Defaults to your main currency (NOK).", select.Instance.Help);
+        Assert.Contains("Choose the currency, the period and how the chart reads.", cut.Markup);
+
+        await cut.InvokeAsync(() => select.Instance.ValueChanged.InvokeAsync("EUR"));
+        ClickButton(cut, "Apply");
+
+        Assert.Equal(["EUR"], bases);
+        Assert.Single(applied);
+    }
+
+    [Fact]
+    public async Task Cancel_discards_a_new_base_currency()
+    {
+        var (ctx, cut, bases, applied) = RenderWithBase("NOK");
+        await using var _ = ctx;
+
+        var select = cut.FindComponent<OdsCurrencySelect>();
+        await cut.InvokeAsync(() => select.Instance.ValueChanged.InvokeAsync("EUR"));
+        ClickButton(cut, "Cancel");
+        cut.Render(p => p.Add(h => h.Open, false));
+        cut.Render(p => p.Add(h => h.Open, true));
+
+        Assert.Empty(bases);
+        Assert.Empty(applied);
+        Assert.Equal("NOK", cut.FindComponent<OdsCurrencySelect>().Instance.Value);
     }
 }
