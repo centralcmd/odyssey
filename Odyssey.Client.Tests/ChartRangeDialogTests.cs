@@ -25,6 +25,10 @@ public class ChartRangeDialogTests
         [Parameter] public List<bool> OpenChanges { get; set; } = [];
         [Parameter] public OdsStepScale? Scale { get; set; }
         [Parameter] public bool Open { get; set; } = true;
+        [Parameter] public string? BaseCurrency { get; set; }
+        [Parameter] public List<string> AppliedBases { get; set; } = [];
+        [Parameter] public string? MainCurrency { get; set; } = "NOK";
+        [Parameter] public List<string> Calls { get; set; } = [];
         [Parameter] public List<OdsStepScale> AppliedScales { get; set; } = [];
 
         protected override void BuildRenderTree(RenderTreeBuilder builder)
@@ -38,13 +42,31 @@ public class ChartRangeDialogTests
             builder.AddComponentParameter(4, nameof(ChartRangeDialog.Value), Value);
             builder.AddComponentParameter(5, nameof(ChartRangeDialog.MaxDate), Today);
             builder.AddComponentParameter(6, nameof(ChartRangeDialog.OnApply),
-                EventCallback.Factory.Create<NetWorthRange>(this, r => Applied.Add(r)));
+                EventCallback.Factory.Create<NetWorthRange>(this, r =>
+                {
+                    Applied.Add(r);
+                    Calls.Add("range");
+                }));
             builder.AddComponentParameter(7, nameof(ChartRangeDialog.OpenChanged),
                 EventCallback.Factory.Create<bool>(this, o => OpenChanges.Add(o)));
             builder.AddComponentParameter(8, nameof(ChartRangeDialog.Title), "Exchange rates chart");
             builder.AddComponentParameter(9, nameof(ChartRangeDialog.Scale), Scale);
             builder.AddComponentParameter(10, nameof(ChartRangeDialog.OnApplyScale),
-                EventCallback.Factory.Create<OdsStepScale>(this, s => AppliedScales.Add(s)));
+                EventCallback.Factory.Create<OdsStepScale>(this, s =>
+                {
+                    AppliedScales.Add(s);
+                    Calls.Add("scale");
+                }));
+            builder.AddComponentParameter(11, nameof(ChartRangeDialog.BaseCurrency), BaseCurrency);
+            builder.AddComponentParameter(12, nameof(ChartRangeDialog.BaseCurrencyOptions),
+                (IReadOnlyList<OdsOption>)[new OdsOption("NOK", "Norwegian krone"), new OdsOption("EUR", "Euro")]);
+            builder.AddComponentParameter(13, nameof(ChartRangeDialog.MainCurrencyCode), MainCurrency);
+            builder.AddComponentParameter(14, nameof(ChartRangeDialog.OnApplyBaseCurrency),
+                EventCallback.Factory.Create<string>(this, b =>
+                {
+                    AppliedBases.Add(b);
+                    Calls.Add("base");
+                }));
             builder.CloseComponent();
         }
     }
@@ -275,5 +297,115 @@ public class ChartRangeDialogTests
 
         Assert.Equal(nameof(OdsStepScale.Absolute), CheckedShow(cut));
         Assert.Empty(scales);
+    }
+
+    private static (BunitContext Ctx, IRenderedComponent<DialogHost> Cut, List<string> Bases, List<NetWorthRange> Applied) RenderWithBase(string? baseCurrency)
+    {
+        var ctx = new BunitContext();
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+        ctx.Services.AddMudServices();
+        var bases = new List<string>();
+        var applied = new List<NetWorthRange>();
+        var cut = ctx.Render<DialogHost>(p => p
+            .Add(h => h.Value, new NetWorthRange(NetWorthRangePreset.TwelveMonths))
+            .Add(h => h.Applied, applied)
+            .Add(h => h.Scale, OdsStepScale.Auto)
+            .Add(h => h.BaseCurrency, baseCurrency)
+            .Add(h => h.AppliedBases, bases));
+        return (ctx, cut, bases, applied);
+    }
+
+    [Fact]
+    public async Task Without_a_base_currency_there_is_no_currency_select_and_none_is_handed_back()
+    {
+        var (ctx, cut, bases, applied) = RenderWithBase(null);
+        await using var _ = ctx;
+
+        Assert.Empty(cut.FindComponents<OdsCurrencySelect>());
+        ClickButton(cut, "Apply");
+
+        Assert.Single(applied);
+        Assert.Empty(bases);
+    }
+
+    [Fact]
+    public async Task A_base_currency_opens_on_the_one_in_force_names_the_main_currency_and_apply_hands_back_the_new_one()
+    {
+        var (ctx, cut, bases, applied) = RenderWithBase("NOK");
+        await using var _ = ctx;
+
+        var select = cut.FindComponent<OdsCurrencySelect>();
+        Assert.Equal("Base currency", select.Instance.Label);
+        Assert.Equal("NOK", select.Instance.Value);
+        Assert.Contains("Defaults to your main currency (NOK).", select.Instance.Help);
+        Assert.Contains("Choose the currency, the period and how the chart reads.", cut.Markup);
+
+        await cut.InvokeAsync(() => select.Instance.ValueChanged.InvokeAsync("EUR"));
+        ClickButton(cut, "Apply");
+
+        Assert.Equal(["EUR"], bases);
+        Assert.Single(applied);
+    }
+
+    [Fact]
+    public async Task Cancel_discards_a_new_base_currency()
+    {
+        var (ctx, cut, bases, applied) = RenderWithBase("NOK");
+        await using var _ = ctx;
+
+        var select = cut.FindComponent<OdsCurrencySelect>();
+        await cut.InvokeAsync(() => select.Instance.ValueChanged.InvokeAsync("EUR"));
+        ClickButton(cut, "Cancel");
+        cut.Render(p => p.Add(h => h.Open, false));
+        cut.Render(p => p.Add(h => h.Open, true));
+
+        Assert.Empty(bases);
+        Assert.Empty(applied);
+        Assert.Equal("NOK", cut.FindComponent<OdsCurrencySelect>().Instance.Value);
+    }
+
+    [Fact]
+    public async Task Apply_hands_back_the_base_then_the_show_choice_then_the_range()
+    {
+        var ctx = new BunitContext();
+        await using var _ = ctx;
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+        ctx.Services.AddMudServices();
+        var calls = new List<string>();
+        var cut = ctx.Render<DialogHost>(p => p
+            .Add(h => h.Scale, OdsStepScale.Auto)
+            .Add(h => h.BaseCurrency, "NOK")
+            .Add(h => h.Calls, calls));
+
+        ClickButton(cut, "Apply");
+
+        // The card saves and fetches on the range, so the base and Show must already be in.
+        Assert.Equal(["base", "scale", "range"], calls);
+    }
+
+    [Fact]
+    public async Task An_empty_base_is_not_handed_back()
+    {
+        var (ctx, cut, bases, applied) = RenderWithBase("");
+        await using var _ = ctx;
+
+        ClickButton(cut, "Apply");
+
+        Assert.Empty(bases);
+        Assert.Single(applied);
+    }
+
+    [Fact]
+    public async Task Without_a_main_currency_the_help_names_no_default()
+    {
+        var ctx = new BunitContext();
+        await using var _ = ctx;
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+        ctx.Services.AddMudServices();
+        var cut = ctx.Render<DialogHost>(p => p
+            .Add(h => h.BaseCurrency, "EUR")
+            .Add(h => h.MainCurrency, null));
+
+        Assert.Equal("Rates are shown in this currency.", cut.FindComponent<OdsCurrencySelect>().Instance.Help);
     }
 }

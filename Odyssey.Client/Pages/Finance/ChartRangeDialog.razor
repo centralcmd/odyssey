@@ -7,13 +7,21 @@
     span shorter than a month is refused on the To field, shown only after an Apply attempt.
     A chart that also lets the reader choose how it reads passes Scale: the dialog then adds a Show
     group under the range, and Apply hands it back through OnApplyScale with the range (the
-    exchange-rate card). The net-worth chart passes none.
+    exchange-rate card). A chart drawn in a currency the reader may change passes BaseCurrency (with
+    BaseCurrencyOptions and MainCurrencyCode): the dialog then opens with a Base currency select and
+    hands the choice back through OnApplyBaseCurrency, before OnApplyScale and OnApply. The net-worth
+    chart passes none.
 *@
 
 <OdsModal Open="Open" OpenChanged="OpenChanged" OnClose="Close" Icon="settings" RequiredLegend="false"
           Title="@TitleFragment" Subtitle="@SubtitleFragment">
     <ChildContent>
         <div class="ods-modal-body nw-range">
+            @if (BaseCurrency is not null)
+            {
+                <OdsCurrencySelect Label="Base currency" Value="@_base" ValueChanged="@((string v) => _base = v)"
+                                   Options="BaseCurrencyOptions" Help="@BaseHelp" />
+            }
             <OdsRadioGroup Label="Date range" Value="@_preset.ToString()" ValueChanged="OnPresetChanged"
                            Options="PresetOptions" />
             @if (_preset == NetWorthRangePreset.Custom)
@@ -59,6 +67,18 @@
     /// <summary>The Show choice on Apply, before <see cref="OnApply"/>. Only raised when <see cref="Scale"/> is set.</summary>
     [Parameter] public EventCallback<OdsStepScale> OnApplyScale { get; set; }
 
+    /// <summary>The currency the chart is drawn in, when the reader may change it; null hides the select.</summary>
+    [Parameter] public string? BaseCurrency { get; set; }
+
+    /// <summary>The currencies the base may be (the active ones).</summary>
+    [Parameter] public IReadOnlyList<OdsOption> BaseCurrencyOptions { get; set; } = [];
+
+    /// <summary>The reader's main currency, named in the select's help as the default.</summary>
+    [Parameter] public string? MainCurrencyCode { get; set; }
+
+    /// <summary>The base on Apply, before <see cref="OnApplyScale"/> and <see cref="OnApply"/>. Only raised when <see cref="BaseCurrency"/> is set.</summary>
+    [Parameter] public EventCallback<string> OnApplyBaseCurrency { get; set; }
+
     /// <summary>The earliest date From may take (the earliest data); null leaves it open.</summary>
     [Parameter] public DateTime? MinDate { get; set; }
 
@@ -77,7 +97,18 @@
 
     private RenderFragment TitleFragment => @<text>@Title</text>;
 
-    private RenderFragment SubtitleFragment => @<text>@(Scale is null ? "Choose the period the chart covers." : "Choose the period the chart covers and how it reads.")</text>;
+    private RenderFragment SubtitleFragment => @<text>@Subtitle</text>;
+
+    private string Subtitle =>
+        BaseCurrency is not null ? "Choose the currency, the period and how the chart reads."
+        : Scale is not null ? "Choose the period the chart covers and how it reads."
+        : "Choose the period the chart covers.";
+
+    private string BaseHelp => string.IsNullOrEmpty(MainCurrencyCode)
+        ? "Rates are shown in this currency."
+        : $"Rates are shown in this currency. Defaults to your main currency ({MainCurrencyCode}).";
+
+    private string? _base;
 
     private OdsStepScale _scale;
 
@@ -96,6 +127,7 @@
             _from = Value.From?.ToDateTime(TimeOnly.MinValue);
             _to = Value.To?.ToDateTime(TimeOnly.MinValue);
             _scale = Scale ?? OdsStepScale.Auto;
+            _base = BaseCurrency;
             _tried = false;
         }
         _wasOpen = Open;
@@ -128,6 +160,10 @@
         if (Draft.Error is not null)
         {
             return;
+        }
+        if (BaseCurrency is not null && !string.IsNullOrEmpty(_base))
+        {
+            await OnApplyBaseCurrency.InvokeAsync(_base);
         }
         if (Scale is not null)
         {

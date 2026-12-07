@@ -58,6 +58,12 @@ public class ExchangeRateHistoryCardTests
             new ExistingCurrency { CurrencyCode = "USD", Name = "US Dollar", Symbol = "$" },
             new ExistingCurrency { CurrencyCode = "EUR", Name = "Euro", Symbol = "€" },
         ]);
+        reference.Setup(r => r.CurrencyOptionsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(
+        [
+            new OdsOption("NOK", "Norwegian krone"),
+            new OdsOption("USD", "US Dollar"),
+            new OdsOption("EUR", "Euro"),
+        ]);
         ctx.Services.AddSingleton(api.Object);
         ctx.Services.AddSingleton(state.Object);
         ctx.Services.AddSingleton(reference.Object);
@@ -277,6 +283,132 @@ public class ExchangeRateHistoryCardTests
         card.WaitForAssertion(() => Assert.Empty(card.FindAll(".fxh-refetch")));
         h.Api.Verify(a => a.GetHistoryAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(),
             It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task A_kept_base_currency_is_requested_and_named_and_a_pick_equal_to_it_is_left_out()
+    {
+        var history = History(("USD", 0.94m)) with { MainCurrencyCode = "EUR", Series = [Sampled("USD", 0.92m, 0.94m)] };
+        var h = NewContext(Ok(history), new ExchangeRateHistoryPageState { Codes = ["USD", "EUR"], BaseCurrencyCode = "EUR" });
+        await using var _ = h.Ctx;
+
+        var cut = Render(h.Ctx);
+
+        cut.WaitForAssertion(() => Assert.Contains("USD · US Dollar", cut.Find(".odc-sc-leg").TextContent));
+        h.Api.Verify(a => a.GetHistoryAsync("EUR", It.Is<IReadOnlyCollection<string>>(c => c.SequenceEqual(new[] { "USD" })),
+            It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Contains("EUR per 1 unit", cut.Find(".fxh-foot").TextContent);
+    }
+
+    [Fact]
+    public async Task A_kept_base_currency_no_longer_active_falls_back_to_the_main_currency()
+    {
+        var h = NewContext(Ok(History(("USD", 10m))), new ExchangeRateHistoryPageState { BaseCurrencyCode = "XAU" });
+        await using var _ = h.Ctx;
+
+        var cut = Render(h.Ctx);
+
+        cut.WaitForAssertion(() => Assert.Contains("Choose one or more currencies", cut.Markup));
+        h.Api.Verify(a => a.GetHistoryAsync("NOK", It.IsAny<IReadOnlyCollection<string>>(),
+            It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()), Times.Once);
+        h.Api.Verify(a => a.GetHistoryAsync("XAU", It.IsAny<IReadOnlyCollection<string>>(),
+            It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task A_new_base_from_the_settings_refetches_in_it_and_is_kept_and_the_main_currency_is_kept_as_none()
+    {
+        var h = NewContext(Ok(History(("USD", 10m))), new ExchangeRateHistoryPageState { Codes = ["USD"] });
+        await using var _ = h.Ctx;
+        var card = h.Ctx.Render<PopoverHost>();
+        card.WaitForAssertion(() => card.Find("[aria-label='Exchange rates chart settings']"));
+
+        card.Find("[aria-label='Exchange rates chart settings']").Click();
+        var select = card.FindComponent<OdsCurrencySelect>();
+        Assert.Equal("NOK", select.Instance.Value);
+        await card.InvokeAsync(() => select.Instance.ValueChanged.InvokeAsync("EUR"));
+        card.FindAll("button").First(b => b.TextContent.Trim().EndsWith("Apply", StringComparison.Ordinal)).Click();
+
+        card.WaitForAssertion(() => h.Api.Verify(a => a.GetHistoryAsync("EUR", It.IsAny<IReadOnlyCollection<string>>(),
+            It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()), Times.Once));
+        h.State.Verify(s => s.QueueSave(ExchangeRateHistoryCard.PageStateKey,
+            It.Is<ExchangeRateHistoryPageState>(k => k.BaseCurrencyCode == "EUR")), Times.Once);
+
+        // Back to the main currency: kept as none, so a later change in Preferences carries through.
+        card.Find("[aria-label='Exchange rates chart settings']").Click();
+        select = card.FindComponent<OdsCurrencySelect>();
+        await card.InvokeAsync(() => select.Instance.ValueChanged.InvokeAsync("NOK"));
+        card.FindAll("button").First(b => b.TextContent.Trim().EndsWith("Apply", StringComparison.Ordinal)).Click();
+
+        card.WaitForAssertion(() => h.State.Verify(s => s.QueueSave(ExchangeRateHistoryCard.PageStateKey,
+            It.Is<ExchangeRateHistoryPageState>(k => k.BaseCurrencyCode == null && k.Codes!.Count == 1)), Times.Once));
+    }
+
+    [Fact]
+    public async Task A_kept_base_in_another_case_is_matched_to_the_active_code()
+    {
+        var h = NewContext(Ok(History(("USD", 0.94m)) with { MainCurrencyCode = "EUR" }), new ExchangeRateHistoryPageState { BaseCurrencyCode = "eur" });
+        await using var _ = h.Ctx;
+
+        var cut = Render(h.Ctx);
+
+        cut.WaitForAssertion(() => h.Api.Verify(a => a.GetHistoryAsync("EUR", It.IsAny<IReadOnlyCollection<string>>(),
+            It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()), Times.Once));
+    }
+
+    [Fact]
+    public async Task A_new_base_equal_to_the_only_pick_asks_for_no_codes()
+    {
+        var history = History(("EUR", 11.5m)) with { Series = [Sampled("EUR", 11.2m, 11.5m)] };
+        var h = NewContext(Ok(history), new ExchangeRateHistoryPageState { Codes = ["EUR"] });
+        await using var _ = h.Ctx;
+        var card = h.Ctx.Render<PopoverHost>();
+        card.WaitForAssertion(() => card.Find("[aria-label='Exchange rates chart settings']"));
+        h.Api.Setup(a => a.GetHistoryAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(),
+                It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Ok(History(("NOK", 0.087m)) with { MainCurrencyCode = "EUR" }));
+
+        card.Find("[aria-label='Exchange rates chart settings']").Click();
+        var select = card.FindComponent<OdsCurrencySelect>();
+        await card.InvokeAsync(() => select.Instance.ValueChanged.InvokeAsync("EUR"));
+        card.FindAll("button").First(b => b.TextContent.Trim().EndsWith("Apply", StringComparison.Ordinal)).Click();
+
+        card.WaitForAssertion(() => h.Api.Verify(a => a.GetHistoryAsync("EUR", It.Is<IReadOnlyCollection<string>>(c => c.Count == 0),
+            It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()), Times.Once));
+        card.WaitForAssertion(() => Assert.Contains("Choose one or more currencies to see what each is worth in EUR over time.", card.Markup));
+    }
+
+    [Fact]
+    public async Task A_base_change_whose_redraw_fails_keeps_the_chart_and_retry_asks_in_the_new_base()
+    {
+        var history = History(("USD", 10m)) with { Series = [Sampled("USD", 10m, 10.5m)] };
+        var h = NewContext(Ok(history), new ExchangeRateHistoryPageState { Codes = ["USD"] });
+        await using var _ = h.Ctx;
+        var card = h.Ctx.Render<PopoverHost>();
+        card.WaitForAssertion(() => card.Find("[aria-label='Exchange rates chart settings']"));
+        h.Api.Setup(a => a.GetHistoryAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(),
+                It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResult<ExchangeRateHistory>.Failure(new HttpRequestException("down")));
+
+        card.Find("[aria-label='Exchange rates chart settings']").Click();
+        var select = card.FindComponent<OdsCurrencySelect>();
+        await card.InvokeAsync(() => select.Instance.ValueChanged.InvokeAsync("EUR"));
+        card.FindAll("button").First(b => b.TextContent.Trim().EndsWith("Apply", StringComparison.Ordinal)).Click();
+
+        // The chart the reader had stays, with the inline alert.
+        card.WaitForAssertion(() => card.Find(".fxh-refetch"));
+        Assert.Contains("USD · US Dollar", card.Find(".odc-sc-leg").TextContent);
+
+        h.Api.Invocations.Clear();
+        h.Api.Setup(a => a.GetHistoryAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(),
+                It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Ok(History(("USD", 0.94m)) with { MainCurrencyCode = "EUR", Series = [Sampled("USD", 0.92m, 0.94m)] }));
+        card.Find(".fxh-refetch button").Click();
+
+        card.WaitForAssertion(() => Assert.Empty(card.FindAll(".fxh-refetch")));
+        h.Api.Verify(a => a.GetHistoryAsync("EUR", It.IsAny<IReadOnlyCollection<string>>(),
+            It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Contains("EUR per 1 unit", card.Find(".fxh-foot").TextContent);
     }
 
     private sealed class PopoverHost : Microsoft.AspNetCore.Components.ComponentBase
