@@ -106,9 +106,9 @@ public sealed class ExchangeRatesController : ControllerBase
                         exactly as conversions are: a stored row, a fetched reverse row inverted, or a hop via NOK.
                         The window is from..to (ISO dates, UTC; from no earlier than 1900-01-01; to defaults to
                         today and must not be in the future; an absent from starts at the earliest rate any
-                        requested code has). interval (Daily, Weekly or Monthly) picks the sampling whatever the
-                        window's length: one point per business day, per ISO week (dated its Sunday) or per month
-                        (dated its last day); the last period closes on to. Absent, it follows the window's
+                        requested code has). interval (Daily, Weekly, Monthly or Yearly) picks the sampling whatever
+                        the window's length: one point per business day, per ISO week (dated its Sunday), per month
+                        (dated its last day) or per year (dated 31 December); the last period closes on to. Absent, it follows the window's
                         length: up to 92 days Daily, up to 731 days Weekly, longer Monthly. A period before a
                         code's first rate has no point. Rates are unrounded. available lists every active currency other than the
                         main one with a rate into it in force now, as {currencyCode, latestRate}, also when no

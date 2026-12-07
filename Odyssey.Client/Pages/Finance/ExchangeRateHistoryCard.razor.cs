@@ -282,6 +282,7 @@ public partial class ExchangeRateHistoryCard
     {
         ExchangeRateHistoryInterval.Weekly => "Week ending",
         ExchangeRateHistoryInterval.Monthly => "Month ending",
+        ExchangeRateHistoryInterval.Yearly => "Year ending",
         _ => "Date",
     };
 
@@ -305,6 +306,7 @@ public partial class ExchangeRateHistoryCard
         {
             ExchangeRateHistoryInterval.Daily => "daily",
             ExchangeRateHistoryInterval.Weekly => "weekly",
+            ExchangeRateHistoryInterval.Yearly => "yearly",
             _ => "monthly",
         };
         var period = range.Preset == NetWorthRangePreset.Custom

@@ -39,7 +39,7 @@ had its `X → NOK` partner (manual and partnerless rows were kept), and readers
 - **The rate history (`GET /api/exchange-rates/history`, the dashboard's exchange-rate chart) resolves
   nothing itself.** `ExchangeRateHistoryService` samples `CurrencyConversionService.GetRateTimelineToAsync`
   — the same direct / inverted / NOK-hop step series conversions use — at each period's close (business
-  day, ISO week or month: the request's `interval`, honoured at any window length, else chosen from the
+  day, ISO week, month or year: the request's `interval`, honoured at any window length, else chosen from the
   window's length by `ExchangeRateHistoryQuery.IntervalFor`), and its picker list is the latest-rate
   resolution over every active currency. Don't add a second resolution path there; change the timeline. The
   code cap (`ExchangeRateHistoryQuery.MaxCurrencies`) lives in `Odyssey.Dtos` so the client names it instead

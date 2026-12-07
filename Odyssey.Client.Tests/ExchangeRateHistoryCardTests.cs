@@ -626,6 +626,19 @@ public class ExchangeRateHistoryCardTests
     }
 
     [Theory]
+    [InlineData(ExchangeRateHistoryInterval.Daily, "daily")]
+    [InlineData(ExchangeRateHistoryInterval.Weekly, "weekly")]
+    [InlineData(ExchangeRateHistoryInterval.Monthly, "monthly")]
+    [InlineData(ExchangeRateHistoryInterval.Yearly, "yearly")]
+    public void The_about_note_names_each_resolution(ExchangeRateHistoryInterval interval, string word)
+    {
+        var history = History() with { Interval = interval };
+
+        Assert.Equal($"NOK per 1 unit · {word} · last 12 months",
+            ExchangeRateHistoryCard.AboutUnitFor(history, new NetWorthRange(NetWorthRangePreset.TwelveMonths)));
+    }
+
+    [Theory]
     [InlineData(10.488, "10.5")]
     [InlineData(1.23456, "1.23")]
     [InlineData(0.0956123, "0.0956")]

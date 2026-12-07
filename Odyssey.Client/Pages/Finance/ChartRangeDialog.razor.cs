@@ -65,6 +65,7 @@ public partial class ChartRangeDialog
         new(nameof(ExchangeRateHistoryInterval.Daily), "Daily") { Description = "A point per business day" },
         new(nameof(ExchangeRateHistoryInterval.Weekly), "Weekly") { Description = "A point per week" },
         new(nameof(ExchangeRateHistoryInterval.Monthly), "Monthly") { Description = "A point per month" },
+        new(nameof(ExchangeRateHistoryInterval.Yearly), "Yearly") { Description = "A point per year" },
     ];
 
     private string Subtitle =>

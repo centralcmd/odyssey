@@ -98,6 +98,39 @@ public class ExchangeRateHistoryServiceTests
     }
 
     [Fact]
+    public void Yearly_closes_are_year_ends_and_the_last_period_closes_on_the_window_end()
+    {
+        var closes = ExchangeRateHistoryService.PeriodCloses(
+            new DateOnly(2023, 6, 15), new DateOnly(2026, 10, 21), ExchangeRateHistoryInterval.Yearly);
+
+        Assert.Equal(
+            [new(2023, 12, 31), new(2024, 12, 31), new(2025, 12, 31), new DateOnly(2026, 10, 21)],
+            closes);
+    }
+
+    [Fact]
+    public async Task A_yearly_point_carries_the_rate_in_force_at_the_end_of_its_year()
+    {
+        await using var context = await Seed(
+            Rate("USD", "NOK", 9.0m, At(2024, 3, 1)),
+            Rate("USD", "NOK", 9.5m, At(2024, 12, 30)),
+            Rate("USD", "NOK", 10.0m, At(2025, 6, 1)));
+
+        var history = await Service(context).GetAsync(new ExchangeRateHistoryQuery
+        {
+            Codes = ["USD"],
+            From = new DateOnly(2024, 1, 1),
+            To = Today,
+            Interval = ExchangeRateHistoryInterval.Yearly,
+        });
+
+        Assert.Equal(ExchangeRateHistoryInterval.Yearly, history.Interval);
+        Assert.Equal(
+            [(new DateOnly(2024, 12, 31), 9.5m), (new(2025, 12, 31), 10.0m), (Today, 10.0m)],
+            history.Series[0].Points.Select(point => (point.Date, point.Rate)));
+    }
+
+    [Fact]
     public async Task A_point_carries_the_rate_in_force_at_the_end_of_its_day()
     {
         await using var context = await Seed(

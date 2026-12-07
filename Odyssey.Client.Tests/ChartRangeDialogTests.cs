@@ -450,11 +450,13 @@ public class ChartRangeDialogTests
         Assert.Contains("Choose the currency, the period, the resolution and how the chart reads.", cut.Markup);
         var resolution = Group(cut, "Resolution");
         Assert.Equal(
-            [nameof(ExchangeRateHistoryInterval.Daily), nameof(ExchangeRateHistoryInterval.Weekly), nameof(ExchangeRateHistoryInterval.Monthly)],
+            [nameof(ExchangeRateHistoryInterval.Daily), nameof(ExchangeRateHistoryInterval.Weekly), nameof(ExchangeRateHistoryInterval.Monthly),
+             nameof(ExchangeRateHistoryInterval.Yearly)],
             resolution.QuerySelectorAll("input[type=radio]").Select(r => r.GetAttribute("value")));
         Assert.Equal(nameof(ExchangeRateHistoryInterval.Daily),
             resolution.QuerySelectorAll("input[type=radio]").Single(r => r.HasAttribute("checked")).GetAttribute("value"));
         Assert.Contains("A point per business day", resolution.TextContent);
+        Assert.Contains("A point per year", resolution.TextContent);
 
         resolution.QuerySelectorAll("input[type=radio]").Single(r => r.GetAttribute("value") == nameof(ExchangeRateHistoryInterval.Monthly))
             .Change(nameof(ExchangeRateHistoryInterval.Monthly));

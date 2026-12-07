@@ -11,6 +11,9 @@ public enum ExchangeRateHistoryInterval
 
     /// <summary>One point per calendar month, dated its last day (or the window's end).</summary>
     Monthly = 2,
+
+    /// <summary>One point per calendar year, dated 31 December (or the window's end). Only ever requested.</summary>
+    Yearly = 3,
 }
 
 /// <summary>

@@ -95,6 +95,7 @@ public class ExchangeRateHistoryApiTests(ExchangeRateHistoryApiTests.Host host) 
     [InlineData("Daily", ExchangeRateHistoryInterval.Daily)]
     [InlineData("weekly", ExchangeRateHistoryInterval.Weekly)]
     [InlineData("2", ExchangeRateHistoryInterval.Monthly)]
+    [InlineData("Yearly", ExchangeRateHistoryInterval.Yearly)]
     public async Task A_requested_interval_is_honoured_whatever_the_window(string interval, ExchangeRateHistoryInterval expected)
     {
         var factory = Factory.ForCaller([PermissionClaims.ExchangeRatesRead]);
@@ -119,6 +120,7 @@ public class ExchangeRateHistoryApiTests(ExchangeRateHistoryApiTests.Host host) 
     [InlineData("from=1899-12-31", "From")]
     [InlineData("interval=Hourly", "Interval")]
     [InlineData("interval=7", "Interval")]
+    [InlineData("interval=4", "Interval")]
     public async Task Window_and_code_rules_answer_with_an_errors_dictionary(string query, string field)
     {
         using var client = Factory.ForCaller([PermissionClaims.ExchangeRatesRead]).CreateClient();

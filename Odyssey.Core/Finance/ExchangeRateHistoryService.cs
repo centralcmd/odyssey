@@ -111,7 +111,7 @@ public class ExchangeRateHistoryService(
 
     /// <summary>
     /// The date each sampled period closes on, ascending: business days for <c>Daily</c>; each ISO week's Sunday
-    /// for <c>Weekly</c> and each month's last day for <c>Monthly</c>, the last period closing on <paramref name="to"/>.
+    /// for <c>Weekly</c>, each month's last day for <c>Monthly</c> and 31 December for <c>Yearly</c>, the last period closing on <paramref name="to"/>.
     /// A week or month the window starts inside is kept — its close is inside the window.
     /// </summary>
     internal static List<DateOnly> PeriodCloses(DateOnly from, DateOnly to, ExchangeRateHistoryInterval interval)
@@ -136,7 +136,12 @@ public class ExchangeRateHistoryService(
             return closes;
         }
 
-        var grid = interval == ExchangeRateHistoryInterval.Weekly ? NetWorthInterval.Weekly : NetWorthInterval.Monthly;
+        var grid = interval switch
+        {
+            ExchangeRateHistoryInterval.Weekly => NetWorthInterval.Weekly,
+            ExchangeRateHistoryInterval.Yearly => NetWorthInterval.Yearly,
+            _ => NetWorthInterval.Monthly,
+        };
         for (var start = NetWorthPeriods.StartOfPeriod(from, grid); start <= to; start = NetWorthPeriods.AddPeriods(start, grid, 1))
         {
             var last = NetWorthPeriods.AddPeriods(start, grid, 1).AddDays(-1);
