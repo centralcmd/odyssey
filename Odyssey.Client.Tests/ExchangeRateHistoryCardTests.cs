@@ -242,8 +242,41 @@ public class ExchangeRateHistoryCardTests
         card.WaitForAssertion(() => Assert.Equal("Exchange-rate chart updated", card.Find("[role=status]").TextContent));
         h.Api.Verify(a => a.GetHistoryAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(),
             It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()), Times.Never);
+
+        // Opening the settings again empties the region, so the next "updated" is a change and is read again.
+        card.Find("[aria-label='Exchange rates chart settings']").Click();
+        Assert.Equal("", card.Find("[role=status]").TextContent);
         h.State.Verify(s => s.QueueSave(ExchangeRateHistoryCard.PageStateKey,
             It.Is<ExchangeRateHistoryPageState>(k => k.Scale == OdsStepScale.Indexed)), Times.Once);
+    }
+
+    [Fact]
+    public async Task Re_applying_the_same_range_after_a_failed_redraw_asks_again()
+    {
+        var history = History(("USD", 10m)) with { Series = [Sampled("USD", 10m, 10.5m)] };
+        var h = NewContext(Ok(history), new ExchangeRateHistoryPageState { Codes = ["USD"] });
+        await using var _ = h.Ctx;
+        var card = h.Ctx.Render<PopoverHost>();
+        card.WaitForAssertion(() => card.Find("[aria-label='Exchange rates chart settings']"));
+
+        // A pick whose redraw fails: the chart stays, with the inline alert.
+        h.Api.Setup(a => a.GetHistoryAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(),
+                It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResult<ExchangeRateHistory>.Failure(new HttpRequestException("down")));
+        card.Find(".odc-ms-trigger").Click();
+        card.Find(".odc-ms-opt input").Change(false);
+        card.WaitForAssertion(() => card.Find(".fxh-refetch"));
+        h.Api.Invocations.Clear();
+        h.Api.Setup(a => a.GetHistoryAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(),
+                It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Ok(history));
+
+        card.Find("[aria-label='Exchange rates chart settings']").Click();
+        card.FindAll("button").First(b => b.TextContent.Trim().EndsWith("Apply", StringComparison.Ordinal)).Click();
+
+        card.WaitForAssertion(() => Assert.Empty(card.FindAll(".fxh-refetch")));
+        h.Api.Verify(a => a.GetHistoryAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(),
+            It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     private sealed class PopoverHost : Microsoft.AspNetCore.Components.ComponentBase

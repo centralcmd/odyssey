@@ -59,7 +59,7 @@ else
                              SelectedChanged="OnSelectedChanged">
             <Actions>
                 <OdsIconButton Icon="@Icons.Material.Filled.Settings" Size="OdsSize.Sm" AriaLabel="Exchange rates chart settings"
-                               OnClick="@(() => _rangeDialogOpen = true)" />
+                               OnClick="OpenSettings" />
             </Actions>
         </OdsTermHistoryChart>
         @* A failed redraw keeps the chart and the picker the reader was using, and says so here. *@

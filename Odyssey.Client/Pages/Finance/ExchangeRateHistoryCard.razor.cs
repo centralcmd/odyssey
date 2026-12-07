@@ -277,6 +277,16 @@ public partial class ExchangeRateHistoryCard
     /// </summary>
     private void ApplyScale(OdsStepScale scale) => _scale = scale;
 
+    /// <summary>
+    /// Opens the settings. The live region is emptied first, so the same "updated" text after a second Show-only
+    /// Apply is a change and is announced again.
+    /// </summary>
+    private void OpenSettings()
+    {
+        _status = string.Empty;
+        _rangeDialogOpen = true;
+    }
+
     private async Task OnSelectedChanged(IReadOnlyList<string> keys)
     {
         _status = "Loading exchange rates";
@@ -287,7 +297,8 @@ public partial class ExchangeRateHistoryCard
 
     private async Task ApplyRangeAsync(NetWorthRange range)
     {
-        var sameWindow = range == _range;
+        // A failed redraw is retried even for the same window: the reader re-applied to get the chart back.
+        var sameWindow = range == _range && !_refetchFailed;
         _range = range;
         PageState.QueueSave(PageStateKey, Kept);
         if (sameWindow)
