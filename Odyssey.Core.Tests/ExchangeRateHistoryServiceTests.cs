@@ -123,6 +123,62 @@ public class ExchangeRateHistoryServiceTests
     }
 
     [Fact]
+    public async Task A_requested_interval_wins_over_the_span_rule_at_any_length()
+    {
+        // Three years would sample monthly by span; the reader asked for daily and gets every business day.
+        await using var context = await Seed(Rate("USD", "NOK", 10m, At(2023, 10, 2)));
+
+        var history = await Service(context).GetAsync(new ExchangeRateHistoryQuery
+        {
+            Codes = ["USD"],
+            From = new DateOnly(2023, 10, 2),
+            To = Today,
+            Interval = ExchangeRateHistoryInterval.Daily,
+        });
+
+        Assert.Equal(ExchangeRateHistoryInterval.Daily, history.Interval);
+        var dates = history.Series[0].Points.Select(point => point.Date).ToList();
+        Assert.Equal(
+            ExchangeRateHistoryService.PeriodCloses(new DateOnly(2023, 10, 2), Today, ExchangeRateHistoryInterval.Daily),
+            dates);
+        Assert.True(dates.Count > 700);
+        Assert.DoesNotContain(dates, date => date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday);
+    }
+
+    [Fact]
+    public async Task A_requested_interval_wins_over_the_span_rule_on_a_short_window()
+    {
+        // Two weeks would sample daily by span; monthly gives one point, closing on the window's end.
+        await using var context = await Seed(Rate("USD", "NOK", 10m, At(2026, 9, 1)));
+
+        var history = await Service(context).GetAsync(new ExchangeRateHistoryQuery
+        {
+            Codes = ["USD"],
+            From = new DateOnly(2026, 10, 7),
+            To = Today,
+            Interval = ExchangeRateHistoryInterval.Monthly,
+        });
+
+        Assert.Equal(ExchangeRateHistoryInterval.Monthly, history.Interval);
+        Assert.Equal([Today], history.Series[0].Points.Select(point => point.Date));
+    }
+
+    [Fact]
+    public async Task No_interval_keeps_the_span_rule()
+    {
+        await using var context = await Seed(Rate("USD", "NOK", 10m, At(2023, 10, 2)));
+
+        var history = await Service(context).GetAsync(new ExchangeRateHistoryQuery
+        {
+            Codes = ["USD"],
+            From = new DateOnly(2023, 10, 2),
+            To = Today,
+        });
+
+        Assert.Equal(ExchangeRateHistoryInterval.Monthly, history.Interval);
+    }
+
+    [Fact]
     public async Task Periods_before_the_first_rate_have_no_point()
     {
         await using var context = await Seed(Rate("USD", "NOK", 10m, At(2026, 10, 20)));

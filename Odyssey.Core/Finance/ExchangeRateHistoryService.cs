@@ -14,7 +14,8 @@ namespace Odyssey.Core.Finance;
 /// <b>It resolves nothing itself.</b> The rate series is <see cref="CurrencyConversionService.GetRateTimelineToAsync"/>
 /// — direct rows, inverted fetched rows and the NOK hop, merged under <see cref="ExchangeRateOrdering"/> — so a
 /// charted rate is exactly the rate a conversion used then. This class only samples that step series: one point
-/// per period of <see cref="ExchangeRateHistoryQuery.IntervalFor"/>, carrying the rate in force at the end of the
+/// per period of the requested <see cref="ExchangeRateHistoryQuery.Interval"/> (else
+/// <see cref="ExchangeRateHistoryQuery.IntervalFor"/>, by span), carrying the rate in force at the end of the
 /// period's last day (UTC), or at <c>now</c> for today. A period before the currency's first rate has no point.
 /// </para>
 /// <para>
@@ -78,7 +79,7 @@ public class ExchangeRateHistoryService(
             from = to;
         }
 
-        var interval = ExchangeRateHistoryQuery.IntervalFor(from, to);
+        var interval = query.Interval ?? ExchangeRateHistoryQuery.IntervalFor(from, to);
         var closes = PeriodCloses(from, to, interval);
 
         var series = codes

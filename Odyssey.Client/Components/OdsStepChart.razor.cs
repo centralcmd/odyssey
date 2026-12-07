@@ -80,6 +80,12 @@ public partial class OdsStepChart : IAsyncDisposable
     /// <summary>Text on the present-day marker.</summary>
     [Parameter] public string NowLabel { get; set; } = "Today";
 
+    /// <summary>
+    /// The value axis's unit (a currency code), drawn over its tick labels and right-aligned with them. Only while
+    /// the axis carries real figures: an indexed axis already says % on every tick.
+    /// </summary>
+    [Parameter] public string? AxisUnit { get; set; }
+
     /// <summary>Visually-hidden table of every entry, its value and its state. Opt-in.</summary>
     [Parameter] public bool TextEquivalent { get; set; }
 
@@ -578,7 +584,10 @@ public partial class OdsStepChart : IAsyncDisposable
 
     // Razor reserves <text> as a control keyword, so the axis labels are emitted as raw SVG markup.
     private string YAxisMarkup => string.Concat(_gridVals.Select(v =>
-        $"<text x=\"{F(X0 - OdsLineChart.AxisLabelGap)}\" y=\"{F(Sy(v) + 4)}\" text-anchor=\"end\">{Enc(Tick(v))}</text>"));
+        $"<text x=\"{F(X0 - OdsLineChart.AxisLabelGap)}\" y=\"{F(Sy(v) + 4)}\" text-anchor=\"end\">{Enc(Tick(v))}</text>"))
+        + (string.IsNullOrEmpty(AxisUnit) || _indexed
+            ? string.Empty
+            : $"<text class=\"odc-sc-unit\" x=\"{F(X0 - OdsLineChart.AxisLabelGap)}\" y=\"{F(YTop - 18)}\" text-anchor=\"end\">{Enc(AxisUnit)}</text>");
 
     /// <summary>One label per change, dropped where two would collide, never within reach of the now label.</summary>
     private string XAxisMarkup

@@ -71,6 +71,17 @@ public class CurrenciesApiClientTests
     }
 
     [Fact]
+    public async Task Rates_GetHistoryAsync_sends_a_named_interval_by_name()
+    {
+        var (client, handler) = Create(api => new ExchangeRatesApiClient(api));
+        handler.Response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}") };
+
+        await client.GetHistoryAsync("NOK", ["USD"], new DateOnly(2025, 12, 6), null, ExchangeRateHistoryInterval.Daily);
+
+        Assert.Equal("?mainCurrency=NOK&codes=USD&from=2025-12-06&interval=Daily", handler.LastRequest!.RequestUri!.Query);
+    }
+
+    [Fact]
     public async Task Rates_GetHistoryAsync_omits_an_open_window()
     {
         var (client, handler) = Create(api => new ExchangeRatesApiClient(api));

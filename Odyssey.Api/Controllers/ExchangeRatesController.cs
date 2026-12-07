@@ -106,13 +106,14 @@ public sealed class ExchangeRatesController : ControllerBase
                         exactly as conversions are: a stored row, a fetched reverse row inverted, or a hop via NOK.
                         The window is from..to (ISO dates, UTC; from no earlier than 1900-01-01; to defaults to
                         today and must not be in the future; an absent from starts at the earliest rate any
-                        requested code has). Sampling follows the window's length: up to 92 days one point per
-                        business day, up to 731 days one per ISO week (dated its Sunday), longer one per month
-                        (dated its last day); the last period closes on to. A period before a code's first rate
+                        requested code has). interval (Daily, Weekly or Monthly) picks the sampling whatever the
+                        window's length: one point per business day, per ISO week (dated its Sunday) or per month
+                        (dated its last day); the last period closes on to. Absent, it follows the window's
+                        length: up to 92 days Daily, up to 731 days Weekly, longer Monthly. A period before a code's first rate
                         has no point. Rates are unrounded. available lists every active currency other than the
                         main one with a rate into it in force now, as {currencyCode, latestRate}, also when no
                         code is requested. 400 for an unknown or archived main currency, a malformed code, more
-                        than 4 codes, an inverted window, or a from before 1900-01-01.")]
+                        than 4 codes, an inverted window, a from before 1900-01-01, or an unknown interval.")]
     public async Task<IActionResult> GetHistory(
         [FromQuery] ExchangeRateHistoryQuery query, CancellationToken cancellationToken = default)
     {

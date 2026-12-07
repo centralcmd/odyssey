@@ -21,7 +21,8 @@
     AllowEmpty lifts the first rule: nothing is picked until the reader picks, and the card stays with
     EmptyLabel in the plot. DefaultSelected / SelectedChanged let a host keep the selection between
     visits; Actions adds the host's own controls after the axis toggle. Scale + ScaleToggle="false"
-    move the Change / Value choice into the host's own settings (the dashboard's exchange-rate card).
+    move the Change / Value choice into the host's own settings (the dashboard's exchange-rate card), and
+    AxisUnit names the value axis's unit over its ticks (the card's base currency).
 
     Renders nothing when no series has a point, unless AllowEmpty.
 *@
@@ -43,6 +44,7 @@
                       AriaLabel="@(head is null ? null : $"{string.Join(", ", _picked.Select(x => x.Label))} — value over time")"
                       TextEquivalent="true"
                       TextEquivalentLabel="@TextEquivalentLabel"
+                      AxisUnit="@AxisUnit"
                       Now="Now" />
     </div>
 }
