@@ -209,6 +209,21 @@ public class OdsStepChartTests
     }
 
     [Fact]
+    public void A_host_scale_hides_the_axis_toggle_and_decides_how_the_plot_reads()
+    {
+        using var ctx = NewContext();
+        var cut = ctx.Render<OdsTermHistoryChart>(p => p
+            .Add(c => c.Series, [S("rent", "amt:USD")])
+            .Add(c => c.Scale, OdsStepScale.Indexed)
+            .Add(c => c.ScaleToggle, false)
+            .Add(c => c.Now, Now));
+
+        Assert.Empty(cut.FindAll("[aria-label='Y-axis']"));
+        // One line would read Value under Auto; the host asked for Change.
+        Assert.Contains(cut.FindAll(".odc-lc-axis text"), t => t.TextContent.EndsWith('%'));
+    }
+
+    [Fact]
     public async Task Several_series_render_a_quiet_glyph_picker_opening_on_the_first()
     {
         // The picker is a MudMenu, whose services dispose asynchronously only.

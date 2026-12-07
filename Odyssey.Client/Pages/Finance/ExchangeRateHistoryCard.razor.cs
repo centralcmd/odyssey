@@ -20,6 +20,9 @@ public sealed class ExchangeRateHistoryPageState
     public List<string>? Codes { get; set; }
 
     public NetWorthRange? Range { get; set; }
+
+    /// <summary>How the chart reads (the settings dialog's Show); null reads as Automatic.</summary>
+    public OdsStepScale? Scale { get; set; }
 }
 
 public partial class ExchangeRateHistoryCard
@@ -42,6 +45,7 @@ public partial class ExchangeRateHistoryCard
     private List<OdsTermHistorySeries> _series = [];
     private List<string> _selection = [];
     private NetWorthRange _range = DefaultRange;
+    private OdsStepScale _scale = OdsStepScale.Auto;
     private bool _stateLoaded;
     private bool _rangeDialogOpen;
     private string? _requested;
@@ -78,6 +82,11 @@ public partial class ExchangeRateHistoryCard
                 if (kept.Range is { Error: null } range && Enum.IsDefined(range.Preset))
                 {
                     _range = range.Normalized;
+                }
+
+                if (kept.Scale is { } scale && Enum.IsDefined(scale))
+                {
+                    _scale = scale;
                 }
             }
 
@@ -260,19 +269,46 @@ public partial class ExchangeRateHistoryCard
         return $"{history.MainCurrencyCode} per 1 unit · {step} · {period}";
     }
 
+    private ExchangeRateHistoryPageState Kept => new() { Codes = _selection, Range = _range, Scale = _scale };
+
+    /// <summary>
+    /// The dialog's Show, raised just before its range (<see cref="ApplyRangeAsync"/>), which keeps both in one save.
+    /// How the chart reads needs no request: only a new range fetches.
+    /// </summary>
+    private void ApplyScale(OdsStepScale scale) => _scale = scale;
+
+    /// <summary>
+    /// Opens the settings. The live region is emptied first, so the same "updated" text after a second Show-only
+    /// Apply is a change and is announced again.
+    /// </summary>
+    private void OpenSettings()
+    {
+        _status = string.Empty;
+        _rangeDialogOpen = true;
+    }
+
     private async Task OnSelectedChanged(IReadOnlyList<string> keys)
     {
         _status = "Loading exchange rates";
         _selection = [.. keys];
-        PageState.QueueSave(PageStateKey, new ExchangeRateHistoryPageState { Codes = _selection, Range = _range });
+        PageState.QueueSave(PageStateKey, Kept);
         await FetchAsync();
     }
 
     private async Task ApplyRangeAsync(NetWorthRange range)
     {
-        _status = "Loading exchange rates";
+        // A failed redraw is retried even for the same window: the reader re-applied to get the chart back.
+        var sameWindow = range == _range && !_refetchFailed;
         _range = range;
-        PageState.QueueSave(PageStateKey, new ExchangeRateHistoryPageState { Codes = _selection, Range = _range });
+        PageState.QueueSave(PageStateKey, Kept);
+        if (sameWindow)
+        {
+            // Only Show changed (or nothing): the plot redraws from what it has; say so, as a fetch would.
+            _status = "Exchange-rate chart updated";
+            return;
+        }
+
+        _status = "Loading exchange rates";
         await FetchAsync();
     }
 }
