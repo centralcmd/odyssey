@@ -98,6 +98,39 @@ public class ExchangeRateHistoryServiceTests
     }
 
     [Fact]
+    public void Yearly_closes_are_year_ends_and_the_last_period_closes_on_the_window_end()
+    {
+        var closes = ExchangeRateHistoryService.PeriodCloses(
+            new DateOnly(2023, 6, 15), new DateOnly(2026, 10, 21), ExchangeRateHistoryInterval.Yearly);
+
+        Assert.Equal(
+            [new(2023, 12, 31), new(2024, 12, 31), new(2025, 12, 31), new DateOnly(2026, 10, 21)],
+            closes);
+    }
+
+    [Fact]
+    public async Task A_yearly_point_carries_the_rate_in_force_at_the_end_of_its_year()
+    {
+        await using var context = await Seed(
+            Rate("USD", "NOK", 9.0m, At(2024, 3, 1)),
+            Rate("USD", "NOK", 9.5m, At(2024, 12, 30)),
+            Rate("USD", "NOK", 10.0m, At(2025, 6, 1)));
+
+        var history = await Service(context).GetAsync(new ExchangeRateHistoryQuery
+        {
+            Codes = ["USD"],
+            From = new DateOnly(2024, 1, 1),
+            To = Today,
+            Interval = ExchangeRateHistoryInterval.Yearly,
+        });
+
+        Assert.Equal(ExchangeRateHistoryInterval.Yearly, history.Interval);
+        Assert.Equal(
+            [(new DateOnly(2024, 12, 31), 9.5m), (new(2025, 12, 31), 10.0m), (Today, 10.0m)],
+            history.Series[0].Points.Select(point => (point.Date, point.Rate)));
+    }
+
+    [Fact]
     public async Task A_point_carries_the_rate_in_force_at_the_end_of_its_day()
     {
         await using var context = await Seed(
@@ -120,6 +153,82 @@ public class ExchangeRateHistoryServiceTests
             [(new DateOnly(2026, 10, 14), 10.0m), (new(2026, 10, 15), 10.5m), (new(2026, 10, 16), 10.5m),
              (new(2026, 10, 19), 10.7m), (new(2026, 10, 20), 10.7m), (new DateOnly(2026, 10, 21), 10.7m)],
             points.Select(point => (point.Date, point.Rate)));
+    }
+
+    [Fact]
+    public async Task A_requested_interval_wins_over_the_span_rule_at_any_length()
+    {
+        // Three years would sample monthly by span; the reader asked for daily and gets every business day.
+        await using var context = await Seed(Rate("USD", "NOK", 10m, At(2023, 10, 2)));
+
+        var history = await Service(context).GetAsync(new ExchangeRateHistoryQuery
+        {
+            Codes = ["USD"],
+            From = new DateOnly(2023, 10, 2),
+            To = Today,
+            Interval = ExchangeRateHistoryInterval.Daily,
+        });
+
+        Assert.Equal(ExchangeRateHistoryInterval.Daily, history.Interval);
+        var dates = history.Series[0].Points.Select(point => point.Date).ToList();
+        Assert.Equal(
+            ExchangeRateHistoryService.PeriodCloses(new DateOnly(2023, 10, 2), Today, ExchangeRateHistoryInterval.Daily),
+            dates);
+        Assert.True(dates.Count > 700);
+        Assert.DoesNotContain(dates, date => date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday);
+    }
+
+    [Fact]
+    public async Task Daily_from_the_earliest_accepted_date_is_bounded_by_the_first_rate()
+    {
+        // The widest daily request the API accepts: the grid spans 1900 to today, but only business days since
+        // the first stored rate carry a point.
+        var firstRate = new DateOnly(2024, 1, 2);
+        await using var context = await Seed(Rate("USD", "NOK", 10m, At(firstRate.Year, firstRate.Month, firstRate.Day)));
+
+        var history = await Service(context).GetAsync(new ExchangeRateHistoryQuery
+        {
+            Codes = ["USD"],
+            From = ExchangeRateHistoryQuery.EarliestFrom,
+            Interval = ExchangeRateHistoryInterval.Daily,
+        });
+
+        var businessDays = ExchangeRateHistoryService.PeriodCloses(firstRate, Today, ExchangeRateHistoryInterval.Daily).Count;
+        Assert.Equal(businessDays, history.Series[0].Points.Count);
+        Assert.Equal(firstRate, history.Series[0].Points[0].Date);
+    }
+
+    [Fact]
+    public async Task A_requested_interval_wins_over_the_span_rule_on_a_short_window()
+    {
+        // Two weeks would sample daily by span; monthly gives one point, closing on the window's end.
+        await using var context = await Seed(Rate("USD", "NOK", 10m, At(2026, 9, 1)));
+
+        var history = await Service(context).GetAsync(new ExchangeRateHistoryQuery
+        {
+            Codes = ["USD"],
+            From = new DateOnly(2026, 10, 7),
+            To = Today,
+            Interval = ExchangeRateHistoryInterval.Monthly,
+        });
+
+        Assert.Equal(ExchangeRateHistoryInterval.Monthly, history.Interval);
+        Assert.Equal([Today], history.Series[0].Points.Select(point => point.Date));
+    }
+
+    [Fact]
+    public async Task No_interval_keeps_the_span_rule()
+    {
+        await using var context = await Seed(Rate("USD", "NOK", 10m, At(2023, 10, 2)));
+
+        var history = await Service(context).GetAsync(new ExchangeRateHistoryQuery
+        {
+            Codes = ["USD"],
+            From = new DateOnly(2023, 10, 2),
+            To = Today,
+        });
+
+        Assert.Equal(ExchangeRateHistoryInterval.Monthly, history.Interval);
     }
 
     [Fact]

@@ -14,7 +14,8 @@ namespace Odyssey.Core.Finance;
 /// <b>It resolves nothing itself.</b> The rate series is <see cref="CurrencyConversionService.GetRateTimelineToAsync"/>
 /// — direct rows, inverted fetched rows and the NOK hop, merged under <see cref="ExchangeRateOrdering"/> — so a
 /// charted rate is exactly the rate a conversion used then. This class only samples that step series: one point
-/// per period of <see cref="ExchangeRateHistoryQuery.IntervalFor"/>, carrying the rate in force at the end of the
+/// per period of the requested <see cref="ExchangeRateHistoryQuery.Interval"/> (else
+/// <see cref="ExchangeRateHistoryQuery.IntervalFor"/>, by span), carrying the rate in force at the end of the
 /// period's last day (UTC), or at <c>now</c> for today. A period before the currency's first rate has no point.
 /// </para>
 /// <para>
@@ -78,8 +79,13 @@ public class ExchangeRateHistoryService(
             from = to;
         }
 
-        var interval = ExchangeRateHistoryQuery.IntervalFor(from, to);
-        var closes = PeriodCloses(from, to, interval);
+        var interval = query.Interval ?? ExchangeRateHistoryQuery.IntervalFor(from, to);
+        // A close before the earliest rate has no point, so the grid starts there: a daily window opened at
+        // 1900-01-01 samples only the days a rate can serve.
+        var gridFrom = earliest is { } firstRate && DateOnly.FromDateTime(firstRate) > from
+            ? DateOnly.FromDateTime(firstRate)
+            : from;
+        var closes = PeriodCloses(gridFrom < to ? gridFrom : to, to, interval);
 
         var series = codes
             .Select(code => new ExchangeRateHistorySeries
@@ -105,7 +111,7 @@ public class ExchangeRateHistoryService(
 
     /// <summary>
     /// The date each sampled period closes on, ascending: business days for <c>Daily</c>; each ISO week's Sunday
-    /// for <c>Weekly</c> and each month's last day for <c>Monthly</c>, the last period closing on <paramref name="to"/>.
+    /// for <c>Weekly</c>, each month's last day for <c>Monthly</c> and 31 December for <c>Yearly</c>, the last period closing on <paramref name="to"/>.
     /// A week or month the window starts inside is kept — its close is inside the window.
     /// </summary>
     internal static List<DateOnly> PeriodCloses(DateOnly from, DateOnly to, ExchangeRateHistoryInterval interval)
@@ -130,7 +136,12 @@ public class ExchangeRateHistoryService(
             return closes;
         }
 
-        var grid = interval == ExchangeRateHistoryInterval.Weekly ? NetWorthInterval.Weekly : NetWorthInterval.Monthly;
+        var grid = interval switch
+        {
+            ExchangeRateHistoryInterval.Weekly => NetWorthInterval.Weekly,
+            ExchangeRateHistoryInterval.Yearly => NetWorthInterval.Yearly,
+            _ => NetWorthInterval.Monthly,
+        };
         for (var start = NetWorthPeriods.StartOfPeriod(from, grid); start <= to; start = NetWorthPeriods.AddPeriods(start, grid, 1))
         {
             var last = NetWorthPeriods.AddPeriods(start, grid, 1).AddDays(-1);

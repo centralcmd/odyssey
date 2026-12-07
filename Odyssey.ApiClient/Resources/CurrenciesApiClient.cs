@@ -97,7 +97,8 @@ public interface IExchangeRatesApiClient
     /// by its length, plus the currencies the chart can offer. An empty <paramref name="codes"/> returns the list alone.
     /// </summary>
     Task<ApiResult<ExchangeRateHistory>> GetHistoryAsync(
-        string mainCurrency, IReadOnlyCollection<string> codes, DateOnly? from, DateOnly? to, CancellationToken ct = default);
+        string mainCurrency, IReadOnlyCollection<string> codes, DateOnly? from, DateOnly? to,
+        ExchangeRateHistoryInterval? interval = null, CancellationToken ct = default);
 
     Task<ApiResult> CreateAsync(NewExchangeRate rate, CancellationToken ct = default);
 
@@ -131,11 +132,17 @@ public sealed class ExchangeRatesApiClient(IOdysseyApi api) : IExchangeRatesApiC
         api.GetAsync<ExchangeRateSummary>($"{Base}/summary", ct);
 
     public Task<ApiResult<ExchangeRateHistory>> GetHistoryAsync(
-        string mainCurrency, IReadOnlyCollection<string> codes, DateOnly? from, DateOnly? to, CancellationToken ct = default) =>
-        api.GetAsync<ExchangeRateHistory>($"{Base}/history?{HistoryQuery(mainCurrency, codes, from, to)}", ct);
+        string mainCurrency, IReadOnlyCollection<string> codes, DateOnly? from, DateOnly? to,
+        ExchangeRateHistoryInterval? interval = null, CancellationToken ct = default) =>
+        api.GetAsync<ExchangeRateHistory>($"{Base}/history?{HistoryQuery(mainCurrency, codes, from, to, interval)}", ct);
 
-    /// <summary>The history query string: mainCurrency, one codes= per code, and the window's ISO dates.</summary>
-    internal static string HistoryQuery(string mainCurrency, IReadOnlyCollection<string> codes, DateOnly? from, DateOnly? to)
+    /// <summary>
+    /// The history query string: mainCurrency, one codes= per code, the window's ISO dates and the interval's
+    /// name (absent leaves the sampling to the server's span rule).
+    /// </summary>
+    internal static string HistoryQuery(
+        string mainCurrency, IReadOnlyCollection<string> codes, DateOnly? from, DateOnly? to,
+        ExchangeRateHistoryInterval? interval = null)
     {
         var parts = new List<string> { $"mainCurrency={Uri.EscapeDataString(mainCurrency)}" };
         parts.AddRange(codes.Select(code => $"codes={Uri.EscapeDataString(code)}"));
@@ -147,6 +154,11 @@ public sealed class ExchangeRatesApiClient(IOdysseyApi api) : IExchangeRatesApiC
         if (to is { } upper)
         {
             parts.Add($"to={upper.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
+        }
+
+        if (interval is { } sampling)
+        {
+            parts.Add($"interval={sampling}");
         }
 
         return string.Join("&", parts);

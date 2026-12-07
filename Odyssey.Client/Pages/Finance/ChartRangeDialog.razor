@@ -9,8 +9,10 @@
     group under the range, and Apply hands it back through OnApplyScale with the range (the
     exchange-rate card). A chart drawn in a currency the reader may change passes BaseCurrency (with
     BaseCurrencyOptions and MainCurrencyCode): the dialog then opens with a Base currency select and
-    hands the choice back through OnApplyBaseCurrency, before OnApplyScale and OnApply. The net-worth
-    chart passes none.
+    hands the choice back through OnApplyBaseCurrency, before OnApplyScale and OnApply. A chart whose
+    sampling the reader picks passes Interval: a Resolution group follows the range, handed back
+    through OnApplyInterval after the base and before the Show. The net-worth chart passes none.
+    Parameters and logic live in ChartRangeDialog.razor.cs.
 *@
 
 <OdsModal Open="Open" OpenChanged="OpenChanged" OnClose="Close" Icon="settings" RequiredLegend="false"
@@ -36,6 +38,11 @@
                                   Error="@(_tried ? Draft.Error : null)" />
                 </div>
             }
+            @if (Interval is not null)
+            {
+                <OdsRadioGroup Label="Resolution" Value="@_interval.ToString()" ValueChanged="OnIntervalChanged"
+                               Options="IntervalOptions" />
+            }
             @if (Scale is not null)
             {
                 <OdsRadioGroup Label="Show" Value="@_scale.ToString()" ValueChanged="OnScaleChanged"
@@ -50,128 +57,8 @@
 </OdsModal>
 
 @code {
-    /// <summary>The dialog's title, naming the chart it sets.</summary>
-    [Parameter, EditorRequired] public string Title { get; set; } = "";
-
-    [Parameter] public bool Open { get; set; }
-    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
-
-    /// <summary>The range in force; the dialog edits a copy and hands back the new one on Apply.</summary>
-    [Parameter, EditorRequired] public NetWorthRange Value { get; set; } = NetWorthRange.Default;
-
-    [Parameter] public EventCallback<NetWorthRange> OnApply { get; set; }
-
-    /// <summary>How the chart reads, when the chart offers that choice; null hides the Show group.</summary>
-    [Parameter] public OdsStepScale? Scale { get; set; }
-
-    /// <summary>The Show choice on Apply, before <see cref="OnApply"/>. Only raised when <see cref="Scale"/> is set.</summary>
-    [Parameter] public EventCallback<OdsStepScale> OnApplyScale { get; set; }
-
-    /// <summary>The currency the chart is drawn in, when the reader may change it; null hides the select.</summary>
-    [Parameter] public string? BaseCurrency { get; set; }
-
-    /// <summary>The currencies the base may be (the active ones).</summary>
-    [Parameter] public IReadOnlyList<OdsOption> BaseCurrencyOptions { get; set; } = [];
-
-    /// <summary>The reader's main currency, named in the select's help as the default.</summary>
-    [Parameter] public string? MainCurrencyCode { get; set; }
-
-    /// <summary>The base on Apply, before <see cref="OnApplyScale"/> and <see cref="OnApply"/>. Only raised when <see cref="BaseCurrency"/> is set.</summary>
-    [Parameter] public EventCallback<string> OnApplyBaseCurrency { get; set; }
-
-    /// <summary>The earliest date From may take (the earliest data); null leaves it open.</summary>
-    [Parameter] public DateTime? MinDate { get; set; }
-
-    /// <summary>The latest date either end may take — today (UTC), which the server accepts.</summary>
-    [Parameter, EditorRequired] public DateTime MaxDate { get; set; }
-
-    private static readonly IReadOnlyList<OdsRadioOption> PresetOptions =
-        [.. NetWorthRange.Options.Select(o => new OdsRadioOption(o.Preset.ToString(), o.Label))];
-
-    private static readonly IReadOnlyList<OdsRadioOption> ScaleOptions =
-    [
-        new(nameof(OdsStepScale.Auto), "Automatic") { Description = "Value for one currency, change when comparing several" },
-        new(nameof(OdsStepScale.Absolute), "Value") { Description = "What one unit is worth in your main currency" },
-        new(nameof(OdsStepScale.Indexed), "Change") { Description = "The move in % since the start of the period" },
-    ];
-
+    // The two templates stay here: Razor markup cannot live in the code-behind (ChartRangeDialog.razor.cs).
     private RenderFragment TitleFragment => @<text>@Title</text>;
 
     private RenderFragment SubtitleFragment => @<text>@Subtitle</text>;
-
-    private string Subtitle =>
-        BaseCurrency is not null ? "Choose the currency, the period and how the chart reads."
-        : Scale is not null ? "Choose the period the chart covers and how it reads."
-        : "Choose the period the chart covers.";
-
-    private string BaseHelp => string.IsNullOrEmpty(MainCurrencyCode)
-        ? "Rates are shown in this currency."
-        : $"Rates are shown in this currency. Defaults to your main currency ({MainCurrencyCode}).";
-
-    private string? _base;
-
-    private OdsStepScale _scale;
-
-    private NetWorthRangePreset _preset;
-    private DateTime? _from;
-    private DateTime? _to;
-    private bool _tried;
-    private bool _wasOpen;
-
-    // Re-seeded each time the dialog opens, so Cancel discards the draft.
-    protected override void OnParametersSet()
-    {
-        if (Open && !_wasOpen)
-        {
-            _preset = Value.Preset;
-            _from = Value.From?.ToDateTime(TimeOnly.MinValue);
-            _to = Value.To?.ToDateTime(TimeOnly.MinValue);
-            _scale = Scale ?? OdsStepScale.Auto;
-            _base = BaseCurrency;
-            _tried = false;
-        }
-        _wasOpen = Open;
-    }
-
-    private NetWorthRange Draft => new(
-        _preset,
-        _from is { } f ? DateOnly.FromDateTime(f) : null,
-        _to is { } t ? DateOnly.FromDateTime(t) : null);
-
-    private void OnPresetChanged(string value)
-    {
-        if (Enum.TryParse<NetWorthRangePreset>(value, out var preset))
-        {
-            _preset = preset;
-        }
-    }
-
-    private void OnScaleChanged(string value)
-    {
-        if (Enum.TryParse<OdsStepScale>(value, out var scale) && Enum.IsDefined(scale))
-        {
-            _scale = scale;
-        }
-    }
-
-    private async Task Apply()
-    {
-        _tried = true;
-        if (Draft.Error is not null)
-        {
-            return;
-        }
-        if (BaseCurrency is not null && !string.IsNullOrEmpty(_base))
-        {
-            await OnApplyBaseCurrency.InvokeAsync(_base);
-        }
-        if (Scale is not null)
-        {
-            await OnApplyScale.InvokeAsync(_scale);
-        }
-        await OnApply.InvokeAsync(Draft.Normalized);
-        await Close();
-    }
-
-    private Task Close() => OpenChanged.InvokeAsync(false);
 }

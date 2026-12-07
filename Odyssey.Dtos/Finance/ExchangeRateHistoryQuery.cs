@@ -12,9 +12,9 @@ namespace Odyssey.Dtos.Finance;
 /// A <c>sealed class</c>, following the list-query convention for query-string binding models.
 /// </para>
 /// <para>
-/// It lives in <c>Odyssey.Dtos</c> so the client <b>shares</b> <see cref="MaxCurrencies"/> and the sampling
-/// rule (<see cref="IntervalFor"/>) instead of restating them: the chart caps its picker at the same number
-/// and names the sampling in its foot from the same function.
+/// It lives in <c>Odyssey.Dtos</c> so the client <b>shares</b> <see cref="MaxCurrencies"/> instead of restating
+/// it: the chart caps its picker at the same number. The chart always names its <see cref="Interval"/>; the
+/// span rule (<see cref="IntervalFor"/>) is the server's default for a caller that names none.
 /// </para>
 /// <para>
 /// The window and the cap are checked by <see cref="Validate"/>, not by data annotations, because a window
@@ -55,7 +55,16 @@ public sealed class ExchangeRateHistoryQuery
     public DateOnly? To { get; set; }
 
     /// <summary>
-    /// How a window is sampled, from its length alone, so a line never carries hundreds of points: up to
+    /// How the window is sampled — the reader's choice on the dashboard chart. Honoured whatever the window's
+    /// length: <c>Daily</c> over years is allowed. The response stays bounded by the rates stored, because a day
+    /// before a currency's first rate has no point; <see cref="EarliestFrom"/> only bounds the date grid sampled
+    /// on the server. Absent: <see cref="IntervalFor"/> picks by span.
+    /// </summary>
+    [EnumDataType(typeof(ExchangeRateHistoryInterval))]
+    public ExchangeRateHistoryInterval? Interval { get; set; }
+
+    /// <summary>
+    /// How a window is sampled when the request names no <see cref="Interval"/>, from its length alone: up to
     /// <see cref="MaxDailyDays"/> days per business day, up to <see cref="MaxWeeklyDays"/> per week, longer
     /// per month.
     /// </summary>

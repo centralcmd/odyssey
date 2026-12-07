@@ -29,6 +29,9 @@ public sealed class ExchangeRateHistoryPageState
     /// the main currency, so a later change in Preferences carries through; a code no longer active is ignored.
     /// </summary>
     public string? BaseCurrencyCode { get; set; }
+
+    /// <summary>The sampling (the settings dialog's Resolution); null reads as Weekly. Stored by number.</summary>
+    public ExchangeRateHistoryInterval? Interval { get; set; }
 }
 
 public partial class ExchangeRateHistoryCard
@@ -38,6 +41,9 @@ public partial class ExchangeRateHistoryCard
 
     /// <summary>The design's default period: the last 12 months.</summary>
     internal static readonly NetWorthRange DefaultRange = new(NetWorthRangePreset.TwelveMonths);
+
+    /// <summary>The design's default resolution: a point per week, whatever the period.</summary>
+    internal const ExchangeRateHistoryInterval DefaultInterval = ExchangeRateHistoryInterval.Weekly;
 
     /// <summary>The main currency, as Home resolved it. Null until then: the card shows its skeleton and asks nothing.</summary>
     [Parameter] public string? MainCurrencyCode { get; set; }
@@ -52,6 +58,7 @@ public partial class ExchangeRateHistoryCard
     private List<string> _selection = [];
     private NetWorthRange _range = DefaultRange;
     private OdsStepScale _scale = OdsStepScale.Auto;
+    private ExchangeRateHistoryInterval _interval = DefaultInterval;
     private string? _baseCode;
     private IReadOnlyList<OdsOption> _baseOptions = [];
     private bool _stateLoaded;
@@ -101,6 +108,10 @@ public partial class ExchangeRateHistoryCard
                 }
 
                 _baseCode = kept.BaseCurrencyCode;
+                if (kept.Interval is { } interval && Enum.IsDefined(interval))
+                {
+                    _interval = interval;
+                }
             }
 
             _baseOptions = await ReferenceData.CurrencyOptionsAsync();
@@ -176,7 +187,8 @@ public partial class ExchangeRateHistoryCard
             _selection.Where(c => !string.Equals(c, main, StringComparison.OrdinalIgnoreCase))
                 .Take(ExchangeRateHistoryQuery.MaxCurrencies).ToList(),
             from,
-            to);
+            to,
+            _interval);
         if (request != _request)
         {
             return;
@@ -270,18 +282,31 @@ public partial class ExchangeRateHistoryCard
     {
         ExchangeRateHistoryInterval.Weekly => "Week ending",
         ExchangeRateHistoryInterval.Monthly => "Month ending",
+        ExchangeRateHistoryInterval.Yearly => "Year ending",
         _ => "Date",
     };
 
     /// <summary>The unit, the sampling and the period: "NOK per 1 unit · weekly · last 12 months".</summary>
-    internal string FootText => _history is null ? string.Empty : FootTextFor(_history, _range);
+    internal string AboutUnit => _history is null ? string.Empty : AboutUnitFor(_history, _range);
 
-    internal static string FootTextFor(ExchangeRateHistory history, NetWorthRange range)
+    /// <summary>
+    /// What the info button says, as one plain string for its <c>aria-describedby</c>: the unit line, then the
+    /// source when a fetched rate is in play. The tooltip draws the same two parts as lines.
+    /// </summary>
+    internal string AboutText => string.IsNullOrEmpty(_history?.Attribution)
+        ? AboutUnit
+        : $"{AboutUnit}. Rates from {_history.Attribution}.";
+
+    /// <summary>Unique per card instance: the id the info button's description is found by.</summary>
+    private string AboutId { get; } = $"fxh-about-{Guid.NewGuid():N}";
+
+    internal static string AboutUnitFor(ExchangeRateHistory history, NetWorthRange range)
     {
         var step = history.Interval switch
         {
             ExchangeRateHistoryInterval.Daily => "daily",
             ExchangeRateHistoryInterval.Weekly => "weekly",
+            ExchangeRateHistoryInterval.Yearly => "yearly",
             _ => "monthly",
         };
         var period = range.Preset == NetWorthRangePreset.Custom
@@ -296,6 +321,7 @@ public partial class ExchangeRateHistoryCard
         Range = _range,
         Scale = _scale,
         BaseCurrencyCode = _baseCode,
+        Interval = _interval,
     };
 
     /// <summary>
@@ -306,8 +332,14 @@ public partial class ExchangeRateHistoryCard
         _baseCode = string.Equals(code, MainCurrencyCode, StringComparison.OrdinalIgnoreCase) ? null : code;
 
     /// <summary>
+    /// The dialog's Resolution, raised after its base and before its Show and range (<see cref="ApplyRangeAsync"/>,
+    /// which saves and fetches when it changed).
+    /// </summary>
+    private void ApplyInterval(ExchangeRateHistoryInterval interval) => _interval = interval;
+
+    /// <summary>
     /// The dialog's Show, raised just before its range (<see cref="ApplyRangeAsync"/>), which keeps both in one save.
-    /// How the chart reads needs no request: only a new range or base fetches.
+    /// How the chart reads needs no request: only a new range, base or resolution fetches.
     /// </summary>
     private void ApplyScale(OdsStepScale scale) => _scale = scale;
 
@@ -333,7 +365,8 @@ public partial class ExchangeRateHistoryCard
     {
         // A failed redraw is retried even for the same window: the reader re-applied to get the chart back.
         var sameWindow = range == _range && !_refetchFailed
-            && string.Equals(_history?.MainCurrencyCode, Base, StringComparison.OrdinalIgnoreCase);
+            && string.Equals(_history?.MainCurrencyCode, Base, StringComparison.OrdinalIgnoreCase)
+            && _history?.Interval == _interval;
         _range = range;
         PageState.QueueSave(PageStateKey, Kept);
         if (sameWindow)

@@ -67,6 +67,9 @@ public partial class OdsTermHistoryChart
     /// </summary>
     [Parameter] public bool ScaleToggle { get; set; } = true;
 
+    /// <summary>The value axis's unit over its ticks, forwarded to <see cref="OdsStepChart.AxisUnit"/>.</summary>
+    [Parameter] public string? AxisUnit { get; set; }
+
     [Parameter] public string? Class { get; set; }
 
     /// <summary>The present, forwarded to the chart. Tests pin it.</summary>

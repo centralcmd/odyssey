@@ -6,6 +6,7 @@ using MudBlazor;
 using MudBlazor.Services;
 using Odyssey.Client.Components;
 using Odyssey.Client.Pages.Finance;
+using Odyssey.Dtos.Finance;
 using Xunit;
 
 namespace Odyssey.Client.Tests;
@@ -30,6 +31,8 @@ public class ChartRangeDialogTests
         [Parameter] public string? MainCurrency { get; set; } = "NOK";
         [Parameter] public List<string> Calls { get; set; } = [];
         [Parameter] public List<OdsStepScale> AppliedScales { get; set; } = [];
+        [Parameter] public ExchangeRateHistoryInterval? Interval { get; set; }
+        [Parameter] public List<ExchangeRateHistoryInterval> AppliedIntervals { get; set; } = [];
 
         protected override void BuildRenderTree(RenderTreeBuilder builder)
         {
@@ -66,6 +69,13 @@ public class ChartRangeDialogTests
                 {
                     AppliedBases.Add(b);
                     Calls.Add("base");
+                }));
+            builder.AddComponentParameter(15, nameof(ChartRangeDialog.Interval), Interval);
+            builder.AddComponentParameter(16, nameof(ChartRangeDialog.OnApplyInterval),
+                EventCallback.Factory.Create<ExchangeRateHistoryInterval>(this, i =>
+                {
+                    AppliedIntervals.Add(i);
+                    Calls.Add("interval");
                 }));
             builder.CloseComponent();
         }
@@ -381,6 +391,95 @@ public class ChartRangeDialogTests
 
         // The card saves and fetches on the range, so the base and Show must already be in.
         Assert.Equal(["base", "scale", "range"], calls);
+    }
+
+    [Fact]
+    public async Task Apply_hands_back_the_base_then_the_resolution_then_the_show_choice_then_the_range()
+    {
+        var ctx = new BunitContext();
+        await using var _ = ctx;
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+        ctx.Services.AddMudServices();
+        var calls = new List<string>();
+        var cut = ctx.Render<DialogHost>(p => p
+            .Add(h => h.Scale, OdsStepScale.Auto)
+            .Add(h => h.BaseCurrency, "NOK")
+            .Add(h => h.Interval, ExchangeRateHistoryInterval.Weekly)
+            .Add(h => h.Calls, calls));
+
+        ClickButton(cut, "Apply");
+
+        Assert.Equal(["base", "interval", "scale", "range"], calls);
+    }
+
+    private static (BunitContext Ctx, IRenderedComponent<DialogHost> Cut, List<ExchangeRateHistoryInterval> Intervals) RenderWithInterval(
+        ExchangeRateHistoryInterval? interval)
+    {
+        var ctx = new BunitContext();
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+        ctx.Services.AddMudServices();
+        var intervals = new List<ExchangeRateHistoryInterval>();
+        var cut = ctx.Render<DialogHost>(p => p
+            .Add(h => h.Interval, interval)
+            .Add(h => h.AppliedIntervals, intervals));
+        return (ctx, cut, intervals);
+    }
+
+    private static AngleSharp.Dom.IElement Group(IRenderedComponent<DialogHost> cut, string legend) =>
+        cut.FindAll("fieldset.odc-radiofield").Single(f => f.QuerySelector("legend")!.TextContent.Trim() == legend);
+
+    [Fact]
+    public async Task Without_an_interval_there_is_no_resolution_group_and_none_is_handed_back()
+    {
+        var (ctx, cut, intervals) = RenderWithInterval(null);
+        await using var _ = ctx;
+
+        Assert.DoesNotContain(cut.FindAll("fieldset.odc-radiofield legend"), l => l.TextContent.Trim() == "Resolution");
+        ClickButton(cut, "Apply");
+
+        Assert.Empty(intervals);
+    }
+
+    [Fact]
+    public async Task A_resolution_group_follows_the_range_opens_on_the_one_in_force_and_apply_hands_back_the_new_one()
+    {
+        var (ctx, cut, intervals) = RenderWithInterval(ExchangeRateHistoryInterval.Daily);
+        await using var _ = ctx;
+
+        Assert.Equal(["Date range", "Resolution"], cut.FindAll("fieldset.odc-radiofield legend").Select(l => l.TextContent.Trim()));
+        Assert.Contains("Choose the currency, the period, the resolution and how the chart reads.", cut.Markup);
+        var resolution = Group(cut, "Resolution");
+        Assert.Equal(
+            [nameof(ExchangeRateHistoryInterval.Daily), nameof(ExchangeRateHistoryInterval.Weekly), nameof(ExchangeRateHistoryInterval.Monthly),
+             nameof(ExchangeRateHistoryInterval.Yearly)],
+            resolution.QuerySelectorAll("input[type=radio]").Select(r => r.GetAttribute("value")));
+        Assert.Equal(nameof(ExchangeRateHistoryInterval.Daily),
+            resolution.QuerySelectorAll("input[type=radio]").Single(r => r.HasAttribute("checked")).GetAttribute("value"));
+        Assert.Contains("A point per business day", resolution.TextContent);
+        Assert.Contains("A point per year", resolution.TextContent);
+
+        resolution.QuerySelectorAll("input[type=radio]").Single(r => r.GetAttribute("value") == nameof(ExchangeRateHistoryInterval.Monthly))
+            .Change(nameof(ExchangeRateHistoryInterval.Monthly));
+        ClickButton(cut, "Apply");
+
+        Assert.Equal([ExchangeRateHistoryInterval.Monthly], intervals);
+    }
+
+    [Fact]
+    public async Task Cancel_discards_a_new_resolution_and_reopening_shows_the_one_in_force()
+    {
+        var (ctx, cut, intervals) = RenderWithInterval(ExchangeRateHistoryInterval.Weekly);
+        await using var _ = ctx;
+
+        Group(cut, "Resolution").QuerySelectorAll("input[type=radio]").Single(r => r.GetAttribute("value") == nameof(ExchangeRateHistoryInterval.Daily))
+            .Change(nameof(ExchangeRateHistoryInterval.Daily));
+        ClickButton(cut, "Cancel");
+        cut.Render(p => p.Add(h => h.Open, false));
+        cut.Render(p => p.Add(h => h.Open, true));
+
+        Assert.Empty(intervals);
+        Assert.Equal(nameof(ExchangeRateHistoryInterval.Weekly),
+            Group(cut, "Resolution").QuerySelectorAll("input[type=radio]").Single(r => r.HasAttribute("checked")).GetAttribute("value"));
     }
 
     [Fact]
