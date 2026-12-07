@@ -109,8 +109,8 @@ public sealed class ExchangeRatesController : ControllerBase
                         requested code has). interval (Daily, Weekly or Monthly) picks the sampling whatever the
                         window's length: one point per business day, per ISO week (dated its Sunday) or per month
                         (dated its last day); the last period closes on to. Absent, it follows the window's
-                        length: up to 92 days Daily, up to 731 days Weekly, longer Monthly. A period before a code's first rate
-                        has no point. Rates are unrounded. available lists every active currency other than the
+                        length: up to 92 days Daily, up to 731 days Weekly, longer Monthly. A period before a
+                        code's first rate has no point. Rates are unrounded. available lists every active currency other than the
                         main one with a rate into it in force now, as {currencyCode, latestRate}, also when no
                         code is requested. 400 for an unknown or archived main currency, a malformed code, more
                         than 4 codes, an inverted window, a from before 1900-01-01, or an unknown interval.")]

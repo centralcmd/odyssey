@@ -146,6 +146,26 @@ public class ExchangeRateHistoryServiceTests
     }
 
     [Fact]
+    public async Task Daily_from_the_earliest_accepted_date_is_bounded_by_the_first_rate()
+    {
+        // The widest daily request the API accepts: the grid spans 1900 to today, but only business days since
+        // the first stored rate carry a point.
+        var firstRate = new DateOnly(2024, 1, 2);
+        await using var context = await Seed(Rate("USD", "NOK", 10m, At(firstRate.Year, firstRate.Month, firstRate.Day)));
+
+        var history = await Service(context).GetAsync(new ExchangeRateHistoryQuery
+        {
+            Codes = ["USD"],
+            From = ExchangeRateHistoryQuery.EarliestFrom,
+            Interval = ExchangeRateHistoryInterval.Daily,
+        });
+
+        var businessDays = ExchangeRateHistoryService.PeriodCloses(firstRate, Today, ExchangeRateHistoryInterval.Daily).Count;
+        Assert.Equal(businessDays, history.Series[0].Points.Count);
+        Assert.Equal(firstRate, history.Series[0].Points[0].Date);
+    }
+
+    [Fact]
     public async Task A_requested_interval_wins_over_the_span_rule_on_a_short_window()
     {
         // Two weeks would sample daily by span; monthly gives one point, closing on the window's end.

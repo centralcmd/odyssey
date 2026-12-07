@@ -56,8 +56,9 @@ public sealed class ExchangeRateHistoryQuery
 
     /// <summary>
     /// How the window is sampled — the reader's choice on the dashboard chart. Honoured whatever the window's
-    /// length: <c>Daily</c> over years is allowed, and stays bounded because a day before a currency's first rate
-    /// has no point and <see cref="EarliestFrom"/> caps the grid. Absent: <see cref="IntervalFor"/> picks by span.
+    /// length: <c>Daily</c> over years is allowed. The response stays bounded by the rates stored, because a day
+    /// before a currency's first rate has no point; <see cref="EarliestFrom"/> only bounds the date grid sampled
+    /// on the server. Absent: <see cref="IntervalFor"/> picks by span.
     /// </summary>
     [EnumDataType(typeof(ExchangeRateHistoryInterval))]
     public ExchangeRateHistoryInterval? Interval { get; set; }

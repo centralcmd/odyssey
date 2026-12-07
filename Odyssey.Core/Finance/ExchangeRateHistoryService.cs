@@ -80,7 +80,12 @@ public class ExchangeRateHistoryService(
         }
 
         var interval = query.Interval ?? ExchangeRateHistoryQuery.IntervalFor(from, to);
-        var closes = PeriodCloses(from, to, interval);
+        // A close before the earliest rate has no point, so the grid starts there: a daily window opened at
+        // 1900-01-01 samples only the days a rate can serve.
+        var gridFrom = earliest is { } firstRate && DateOnly.FromDateTime(firstRate) > from
+            ? DateOnly.FromDateTime(firstRate)
+            : from;
+        var closes = PeriodCloses(gridFrom < to ? gridFrom : to, to, interval);
 
         var series = codes
             .Select(code => new ExchangeRateHistorySeries

@@ -67,7 +67,6 @@ public partial class ChartRangeDialog
         new(nameof(ExchangeRateHistoryInterval.Monthly), "Monthly") { Description = "A point per month" },
     ];
 
-
     private string Subtitle =>
         Interval is not null ? "Choose the currency, the period, the resolution and how the chart reads."
         : BaseCurrency is not null ? "Choose the currency, the period and how the chart reads."
