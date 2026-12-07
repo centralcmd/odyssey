@@ -271,12 +271,11 @@ public partial class ExchangeRateHistoryCard
 
     private ExchangeRateHistoryPageState Kept => new() { Codes = _selection, Range = _range, Scale = _scale };
 
-    /// <summary>The dialog's Show, raised just before its range: kept with it, no refetch of its own.</summary>
-    private void ApplyScale(OdsStepScale scale)
-    {
-        _scale = scale;
-        PageState.QueueSave(PageStateKey, Kept);
-    }
+    /// <summary>
+    /// The dialog's Show, raised just before its range (<see cref="ApplyRangeAsync"/>), which keeps both in one save.
+    /// How the chart reads needs no request: only a new range fetches.
+    /// </summary>
+    private void ApplyScale(OdsStepScale scale) => _scale = scale;
 
     private async Task OnSelectedChanged(IReadOnlyList<string> keys)
     {
@@ -288,9 +287,17 @@ public partial class ExchangeRateHistoryCard
 
     private async Task ApplyRangeAsync(NetWorthRange range)
     {
-        _status = "Loading exchange rates";
+        var sameWindow = range == _range;
         _range = range;
         PageState.QueueSave(PageStateKey, Kept);
+        if (sameWindow)
+        {
+            // Only Show changed (or nothing): the plot redraws from what it has; say so, as a fetch would.
+            _status = "Exchange-rate chart updated";
+            return;
+        }
+
+        _status = "Loading exchange rates";
         await FetchAsync();
     }
 }

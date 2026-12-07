@@ -192,6 +192,60 @@ public class ExchangeRateHistoryCardTests
         card.WaitForAssertion(() => Assert.Contains(card.FindAll(".odc-lc-axis text"), t => t.TextContent.EndsWith('%')));
     }
 
+    [Fact]
+    public async Task An_unknown_kept_show_choice_falls_back_to_automatic()
+    {
+        var history = History(("USD", 10m)) with { Series = [Sampled("USD", 10m, 10.5m)] };
+        var h = NewContext(Ok(history), new ExchangeRateHistoryPageState { Codes = ["USD"], Scale = (OdsStepScale)99 });
+        await using var _ = h.Ctx;
+
+        var cut = Render(h.Ctx);
+
+        cut.WaitForAssertion(() => Assert.Contains("USD · US Dollar", cut.Find(".odc-sc-leg").TextContent));
+        // Automatic with one line reads Value: the axis carries rates, not %.
+        Assert.DoesNotContain(cut.FindAll(".odc-lc-axis text"), t => t.TextContent.EndsWith('%'));
+    }
+
+    [Fact]
+    public async Task A_kept_value_choice_plots_several_currencies_as_rates()
+    {
+        var history = History(("USD", 10m), ("EUR", 11.5m)) with
+        {
+            Series = [Sampled("USD", 10m, 10.5m), Sampled("EUR", 11.2m, 11.5m)],
+        };
+        var h = NewContext(Ok(history), new ExchangeRateHistoryPageState { Codes = ["USD", "EUR"], Scale = OdsStepScale.Absolute });
+        await using var _ = h.Ctx;
+
+        var cut = Render(h.Ctx);
+
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll(".odc-sc-leg").Count));
+        // Automatic would index a comparison; Value keeps the rates.
+        Assert.DoesNotContain(cut.FindAll(".odc-lc-axis text"), t => t.TextContent.EndsWith('%'));
+    }
+
+    [Fact]
+    public async Task A_show_only_change_redraws_without_a_request_and_announces_it()
+    {
+        var history = History(("USD", 10m)) with { Series = [Sampled("USD", 10m, 10.5m)] };
+        var h = NewContext(Ok(history), new ExchangeRateHistoryPageState { Codes = ["USD"] });
+        await using var _ = h.Ctx;
+        var card = h.Ctx.Render<PopoverHost>();
+        card.WaitForAssertion(() => card.Find("[aria-label='Exchange rates chart settings']"));
+        h.Api.Invocations.Clear();
+        h.State.Invocations.Clear();
+
+        card.Find("[aria-label='Exchange rates chart settings']").Click();
+        var show = card.FindAll("fieldset.odc-radiofield").Single(f => f.QuerySelector("legend")!.TextContent.Trim() == "Show");
+        show.QuerySelectorAll("input[type=radio]").Single(r => r.GetAttribute("value") == nameof(OdsStepScale.Indexed)).Change(nameof(OdsStepScale.Indexed));
+        card.FindAll("button").First(b => b.TextContent.Trim().EndsWith("Apply", StringComparison.Ordinal)).Click();
+
+        card.WaitForAssertion(() => Assert.Equal("Exchange-rate chart updated", card.Find("[role=status]").TextContent));
+        h.Api.Verify(a => a.GetHistoryAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(),
+            It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()), Times.Never);
+        h.State.Verify(s => s.QueueSave(ExchangeRateHistoryCard.PageStateKey,
+            It.Is<ExchangeRateHistoryPageState>(k => k.Scale == OdsStepScale.Indexed)), Times.Once);
+    }
+
     private sealed class PopoverHost : Microsoft.AspNetCore.Components.ComponentBase
     {
         protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder builder)

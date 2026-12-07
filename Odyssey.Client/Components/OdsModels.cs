@@ -100,7 +100,10 @@ public enum OdsFileTypeKind
     Property = 3,
 }
 
-/// <summary>How an <see cref="OdsStepChart"/> plots its y-axis (mirrors the DS <c>scale</c>).</summary>
+/// <summary>
+/// How an <see cref="OdsStepChart"/> plots its y-axis (mirrors the DS <c>scale</c>). Persisted by number in the
+/// dashboard exchange-rate card's page state: never renumber a member.
+/// </summary>
 public enum OdsStepScale
 {
     /// <summary>Indexes a comparison of several lines, shows real figures for one.</summary>

@@ -24,6 +24,7 @@ public class ChartRangeDialogTests
         [Parameter] public List<NetWorthRange> Applied { get; set; } = [];
         [Parameter] public List<bool> OpenChanges { get; set; } = [];
         [Parameter] public OdsStepScale? Scale { get; set; }
+        [Parameter] public bool Open { get; set; } = true;
         [Parameter] public List<OdsStepScale> AppliedScales { get; set; } = [];
 
         protected override void BuildRenderTree(RenderTreeBuilder builder)
@@ -33,7 +34,7 @@ public class ChartRangeDialogTests
             builder.OpenComponent<MudPopoverProvider>(1);
             builder.CloseComponent();
             builder.OpenComponent<ChartRangeDialog>(2);
-            builder.AddComponentParameter(3, nameof(ChartRangeDialog.Open), true);
+            builder.AddComponentParameter(3, nameof(ChartRangeDialog.Open), Open);
             builder.AddComponentParameter(4, nameof(ChartRangeDialog.Value), Value);
             builder.AddComponentParameter(5, nameof(ChartRangeDialog.MaxDate), Today);
             builder.AddComponentParameter(6, nameof(ChartRangeDialog.OnApply),
@@ -236,5 +237,43 @@ public class ChartRangeDialogTests
 
         Assert.Empty(scales);
         Assert.Empty(applied);
+    }
+
+    private static AngleSharp.Dom.IElement ShowGroup(IRenderedComponent<DialogHost> cut) =>
+        cut.FindAll("fieldset.odc-radiofield").Single(f => f.QuerySelector("legend")!.TextContent.Trim() == "Show");
+
+    private static string? CheckedShow(IRenderedComponent<DialogHost> cut) =>
+        ShowGroup(cut).QuerySelectorAll("input[type=radio]").Single(r => r.HasAttribute("checked")).GetAttribute("value");
+
+    [Fact]
+    public async Task A_refused_custom_range_hands_back_neither_the_range_nor_the_show_choice()
+    {
+        var (ctx, cut, applied, scales) = RenderWithScale(OdsStepScale.Auto);
+        await using var _ = ctx;
+        cut.Render(p => p.Add(h => h.Value,
+            new NetWorthRange(NetWorthRangePreset.Custom, new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 10))));
+        cut.Render(p => p.Add(h => h.Open, false));
+        cut.Render(p => p.Add(h => h.Open, true));
+
+        ShowGroup(cut).QuerySelectorAll("input[type=radio]").Single(r => r.GetAttribute("value") == nameof(OdsStepScale.Indexed)).Change(nameof(OdsStepScale.Indexed));
+        ClickButton(cut, "Apply");
+
+        Assert.Empty(applied);
+        Assert.Empty(scales);
+    }
+
+    [Fact]
+    public async Task Reopening_after_cancel_shows_the_scale_in_force_not_the_discarded_draft()
+    {
+        var (ctx, cut, _, scales) = RenderWithScale(OdsStepScale.Absolute);
+        await using var _ctx = ctx;
+
+        ShowGroup(cut).QuerySelectorAll("input[type=radio]").Single(r => r.GetAttribute("value") == nameof(OdsStepScale.Indexed)).Change(nameof(OdsStepScale.Indexed));
+        ClickButton(cut, "Cancel");
+        cut.Render(p => p.Add(h => h.Open, false));
+        cut.Render(p => p.Add(h => h.Open, true));
+
+        Assert.Equal(nameof(OdsStepScale.Absolute), CheckedShow(cut));
+        Assert.Empty(scales);
     }
 }

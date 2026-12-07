@@ -68,13 +68,14 @@
     private static readonly IReadOnlyList<OdsRadioOption> PresetOptions =
         [.. NetWorthRange.Options.Select(o => new OdsRadioOption(o.Preset.ToString(), o.Label))];
 
-    private RenderFragment TitleFragment => @<text>@Title</text>;
-    internal static readonly IReadOnlyList<OdsRadioOption> ScaleOptions =
+    private static readonly IReadOnlyList<OdsRadioOption> ScaleOptions =
     [
         new(nameof(OdsStepScale.Auto), "Automatic") { Description = "Value for one currency, change when comparing several" },
         new(nameof(OdsStepScale.Absolute), "Value") { Description = "What one unit is worth in your main currency" },
         new(nameof(OdsStepScale.Indexed), "Change") { Description = "The move in % since the start of the period" },
     ];
+
+    private RenderFragment TitleFragment => @<text>@Title</text>;
 
     private RenderFragment SubtitleFragment => @<text>@(Scale is null ? "Choose the period the chart covers." : "Choose the period the chart covers and how it reads.")</text>;
 
@@ -115,7 +116,7 @@
 
     private void OnScaleChanged(string value)
     {
-        if (Enum.TryParse<OdsStepScale>(value, out var scale))
+        if (Enum.TryParse<OdsStepScale>(value, out var scale) && Enum.IsDefined(scale))
         {
             _scale = scale;
         }
