@@ -20,6 +20,9 @@ public sealed class ExchangeRateHistoryPageState
     public List<string>? Codes { get; set; }
 
     public NetWorthRange? Range { get; set; }
+
+    /// <summary>How the chart reads (the settings dialog's Show); null reads as Automatic.</summary>
+    public OdsStepScale? Scale { get; set; }
 }
 
 public partial class ExchangeRateHistoryCard
@@ -42,6 +45,7 @@ public partial class ExchangeRateHistoryCard
     private List<OdsTermHistorySeries> _series = [];
     private List<string> _selection = [];
     private NetWorthRange _range = DefaultRange;
+    private OdsStepScale _scale = OdsStepScale.Auto;
     private bool _stateLoaded;
     private bool _rangeDialogOpen;
     private string? _requested;
@@ -78,6 +82,11 @@ public partial class ExchangeRateHistoryCard
                 if (kept.Range is { Error: null } range && Enum.IsDefined(range.Preset))
                 {
                     _range = range.Normalized;
+                }
+
+                if (kept.Scale is { } scale && Enum.IsDefined(scale))
+                {
+                    _scale = scale;
                 }
             }
 
@@ -260,11 +269,20 @@ public partial class ExchangeRateHistoryCard
         return $"{history.MainCurrencyCode} per 1 unit · {step} · {period}";
     }
 
+    private ExchangeRateHistoryPageState Kept => new() { Codes = _selection, Range = _range, Scale = _scale };
+
+    /// <summary>The dialog's Show, raised just before its range: kept with it, no refetch of its own.</summary>
+    private void ApplyScale(OdsStepScale scale)
+    {
+        _scale = scale;
+        PageState.QueueSave(PageStateKey, Kept);
+    }
+
     private async Task OnSelectedChanged(IReadOnlyList<string> keys)
     {
         _status = "Loading exchange rates";
         _selection = [.. keys];
-        PageState.QueueSave(PageStateKey, new ExchangeRateHistoryPageState { Codes = _selection, Range = _range });
+        PageState.QueueSave(PageStateKey, Kept);
         await FetchAsync();
     }
 
@@ -272,7 +290,7 @@ public partial class ExchangeRateHistoryCard
     {
         _status = "Loading exchange rates";
         _range = range;
-        PageState.QueueSave(PageStateKey, new ExchangeRateHistoryPageState { Codes = _selection, Range = _range });
+        PageState.QueueSave(PageStateKey, Kept);
         await FetchAsync();
     }
 }

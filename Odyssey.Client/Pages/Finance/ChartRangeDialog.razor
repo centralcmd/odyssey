@@ -5,6 +5,9 @@
     title and the caller's default preset differ. A preset radio group; Custom opens a
     From / To pair, either end of which may be left empty to run as far as All time does. A custom
     span shorter than a month is refused on the To field, shown only after an Apply attempt.
+    A chart that also lets the reader choose how it reads passes Scale: the dialog then adds a Show
+    group under the range, and Apply hands it back through OnApplyScale with the range (the
+    exchange-rate card). The net-worth chart passes none.
 *@
 
 <OdsModal Open="Open" OpenChanged="OpenChanged" OnClose="Close" Icon="settings" RequiredLegend="false"
@@ -24,6 +27,11 @@
                                   Placeholder="Today" Help="Empty runs to today"
                                   Error="@(_tried ? Draft.Error : null)" />
                 </div>
+            }
+            @if (Scale is not null)
+            {
+                <OdsRadioGroup Label="Show" Value="@_scale.ToString()" ValueChanged="OnScaleChanged"
+                               Options="ScaleOptions" />
             }
         </div>
     </ChildContent>
@@ -45,6 +53,12 @@
 
     [Parameter] public EventCallback<NetWorthRange> OnApply { get; set; }
 
+    /// <summary>How the chart reads, when the chart offers that choice; null hides the Show group.</summary>
+    [Parameter] public OdsStepScale? Scale { get; set; }
+
+    /// <summary>The Show choice on Apply, before <see cref="OnApply"/>. Only raised when <see cref="Scale"/> is set.</summary>
+    [Parameter] public EventCallback<OdsStepScale> OnApplyScale { get; set; }
+
     /// <summary>The earliest date From may take (the earliest data); null leaves it open.</summary>
     [Parameter] public DateTime? MinDate { get; set; }
 
@@ -55,7 +69,16 @@
         [.. NetWorthRange.Options.Select(o => new OdsRadioOption(o.Preset.ToString(), o.Label))];
 
     private RenderFragment TitleFragment => @<text>@Title</text>;
-    private RenderFragment SubtitleFragment => @<text>Choose the period the chart covers.</text>;
+    internal static readonly IReadOnlyList<OdsRadioOption> ScaleOptions =
+    [
+        new(nameof(OdsStepScale.Auto), "Automatic") { Description = "Value for one currency, change when comparing several" },
+        new(nameof(OdsStepScale.Absolute), "Value") { Description = "What one unit is worth in your main currency" },
+        new(nameof(OdsStepScale.Indexed), "Change") { Description = "The move in % since the start of the period" },
+    ];
+
+    private RenderFragment SubtitleFragment => @<text>@(Scale is null ? "Choose the period the chart covers." : "Choose the period the chart covers and how it reads.")</text>;
+
+    private OdsStepScale _scale;
 
     private NetWorthRangePreset _preset;
     private DateTime? _from;
@@ -71,6 +94,7 @@
             _preset = Value.Preset;
             _from = Value.From?.ToDateTime(TimeOnly.MinValue);
             _to = Value.To?.ToDateTime(TimeOnly.MinValue);
+            _scale = Scale ?? OdsStepScale.Auto;
             _tried = false;
         }
         _wasOpen = Open;
@@ -89,12 +113,24 @@
         }
     }
 
+    private void OnScaleChanged(string value)
+    {
+        if (Enum.TryParse<OdsStepScale>(value, out var scale))
+        {
+            _scale = scale;
+        }
+    }
+
     private async Task Apply()
     {
         _tried = true;
         if (Draft.Error is not null)
         {
             return;
+        }
+        if (Scale is not null)
+        {
+            await OnApplyScale.InvokeAsync(_scale);
         }
         await OnApply.InvokeAsync(Draft.Normalized);
         await Close();

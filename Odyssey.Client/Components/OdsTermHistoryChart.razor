@@ -20,7 +20,8 @@
 
     AllowEmpty lifts the first rule: nothing is picked until the reader picks, and the card stays with
     EmptyLabel in the plot. DefaultSelected / SelectedChanged let a host keep the selection between
-    visits; Actions adds the host's own controls after the axis toggle.
+    visits; Actions adds the host's own controls after the axis toggle. Scale + ScaleToggle="false"
+    move the Change / Value choice into the host's own settings (the dashboard's exchange-rate card).
 
     Renders nothing when no series has a point, unless AllowEmpty.
 *@
@@ -30,10 +31,10 @@
     var head = _picked.Count > 0 ? _picked[0] : null;
     <div class="@($"odc-thc{(string.IsNullOrEmpty(Class) ? "" : " " + Class)}")">
         <OdsStepChart Controls="@(_list.Count > 1 || AllowEmpty ? Picker : null)"
-                      ControlsEnd="@(head is not null || Actions is not null ? End : null)"
+                      ControlsEnd="@((head is not null && ScaleToggle) || Actions is not null ? End : null)"
                       Lines="_lines"
                       ShowFigure="false"
-                      Scale="@(_scale ?? OdsStepScale.Auto)"
+                      Scale="EffectiveScale"
                       Curve="Curve"
                       Color="@(_lines.Count > 0 ? _lines[0].Color ?? "var(--chart-1)" : "var(--chart-1)")"
                       Format="@(head?.Format ?? DefaultFormat)"
@@ -67,7 +68,7 @@
 
     // Nothing plotted: no axis to switch, so only the host's actions remain.
     private RenderFragment End => @<span class="odc-thc-end">
-        @if (_picked.Count > 0)
+        @if (_picked.Count > 0 && ScaleToggle)
         {
             @AxisToggle
         }

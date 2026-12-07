@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using MudBlazor.Services;
+using Odyssey.Client.Components;
 using Odyssey.Client.Pages.Finance;
 using Xunit;
 
@@ -22,6 +23,8 @@ public class ChartRangeDialogTests
         [Parameter] public NetWorthRange Value { get; set; } = NetWorthRange.Default;
         [Parameter] public List<NetWorthRange> Applied { get; set; } = [];
         [Parameter] public List<bool> OpenChanges { get; set; } = [];
+        [Parameter] public OdsStepScale? Scale { get; set; }
+        [Parameter] public List<OdsStepScale> AppliedScales { get; set; } = [];
 
         protected override void BuildRenderTree(RenderTreeBuilder builder)
         {
@@ -38,6 +41,9 @@ public class ChartRangeDialogTests
             builder.AddComponentParameter(7, nameof(ChartRangeDialog.OpenChanged),
                 EventCallback.Factory.Create<bool>(this, o => OpenChanges.Add(o)));
             builder.AddComponentParameter(8, nameof(ChartRangeDialog.Title), "Exchange rates chart");
+            builder.AddComponentParameter(9, nameof(ChartRangeDialog.Scale), Scale);
+            builder.AddComponentParameter(10, nameof(ChartRangeDialog.OnApplyScale),
+                EventCallback.Factory.Create<OdsStepScale>(this, s => AppliedScales.Add(s)));
             builder.CloseComponent();
         }
     }
@@ -165,5 +171,70 @@ public class ChartRangeDialogTests
 
         Assert.Contains("Exchange rates chart", cut.Markup);
         Assert.DoesNotContain("Net worth chart", cut.Markup);
+    }
+
+    private static (BunitContext Ctx, IRenderedComponent<DialogHost> Cut, List<NetWorthRange> Applied, List<OdsStepScale> Scales) RenderWithScale(OdsStepScale? scale)
+    {
+        var ctx = new BunitContext();
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+        ctx.Services.AddMudServices();
+        var applied = new List<NetWorthRange>();
+        var scales = new List<OdsStepScale>();
+        var cut = ctx.Render<DialogHost>(p => p
+            .Add(h => h.Value, new NetWorthRange(NetWorthRangePreset.TwelveMonths))
+            .Add(h => h.Applied, applied)
+            .Add(h => h.Scale, scale)
+            .Add(h => h.AppliedScales, scales));
+        return (ctx, cut, applied, scales);
+    }
+
+    [Fact]
+    public async Task Without_a_scale_the_dialog_offers_only_the_date_range()
+    {
+        var (ctx, cut, applied, scales) = RenderWithScale(null);
+        await using var _ = ctx;
+
+        Assert.Single(cut.FindAll("fieldset.odc-radiofield"));
+        Assert.Contains("Choose the period the chart covers.", cut.Markup);
+        ClickButton(cut, "Apply");
+
+        Assert.Single(applied);
+        Assert.Empty(scales);
+    }
+
+    [Fact]
+    public async Task With_a_scale_a_show_group_opens_on_it_and_apply_hands_back_the_new_choice_with_the_range()
+    {
+        var (ctx, cut, applied, scales) = RenderWithScale(OdsStepScale.Absolute);
+        await using var _ = ctx;
+
+        var show = cut.FindAll("fieldset.odc-radiofield").Single(f => f.QuerySelector("legend")!.TextContent.Trim() == "Show");
+        Assert.Contains("and how it reads", cut.Markup);
+        Assert.Equal(nameof(OdsStepScale.Absolute), show.QuerySelectorAll("input[type=radio]").Single(r => r.HasAttribute("checked")).GetAttribute("value"));
+        Assert.Equal(
+            [nameof(OdsStepScale.Auto), nameof(OdsStepScale.Absolute), nameof(OdsStepScale.Indexed)],
+            show.QuerySelectorAll("input[type=radio]").Select(r => r.GetAttribute("value")));
+        Assert.Contains("Automatic", show.TextContent);
+        Assert.Contains("Value for one currency, change when comparing several", show.TextContent);
+
+        show.QuerySelectorAll("input[type=radio]").Single(r => r.GetAttribute("value") == nameof(OdsStepScale.Indexed)).Change(nameof(OdsStepScale.Indexed));
+        ClickButton(cut, "Apply");
+
+        Assert.Equal([OdsStepScale.Indexed], scales);
+        Assert.Single(applied);
+    }
+
+    [Fact]
+    public async Task Cancel_discards_the_show_choice()
+    {
+        var (ctx, cut, applied, scales) = RenderWithScale(OdsStepScale.Auto);
+        await using var _ = ctx;
+
+        var show = cut.FindAll("fieldset.odc-radiofield").Single(f => f.QuerySelector("legend")!.TextContent.Trim() == "Show");
+        show.QuerySelectorAll("input[type=radio]").Single(r => r.GetAttribute("value") == nameof(OdsStepScale.Indexed)).Change(nameof(OdsStepScale.Indexed));
+        ClickButton(cut, "Cancel");
+
+        Assert.Empty(scales);
+        Assert.Empty(applied);
     }
 }

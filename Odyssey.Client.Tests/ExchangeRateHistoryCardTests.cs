@@ -5,6 +5,7 @@ using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Odyssey.ApiClient;
 using Odyssey.ApiClient.Resources;
+using Odyssey.Client.Components;
 using Odyssey.Client.Pages.Finance;
 using Odyssey.Client.Services;
 using Odyssey.Dtos.Authorization;
@@ -155,11 +156,49 @@ public class ExchangeRateHistoryCardTests
             It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    [Fact]
+    public async Task The_head_has_no_glyph_and_no_axis_toggle_and_a_kept_show_choice_is_applied()
+    {
+        var history = History(("USD", 10m)) with { Series = [Sampled("USD", 10m, 10.5m)] };
+        var h = NewContext(Ok(history), new ExchangeRateHistoryPageState { Codes = ["USD"], Scale = OdsStepScale.Indexed });
+        await using var _ = h.Ctx;
+
+        var cut = Render(h.Ctx);
+
+        cut.WaitForAssertion(() => Assert.Contains("USD · US Dollar", cut.Find(".odc-sc-leg").TextContent));
+        Assert.Empty(cut.FindAll(".odc-ms-glyph"));
+        Assert.Empty(cut.FindAll("[aria-label='Y-axis']"));
+        // One currency under Change reads as % rather than the rate.
+        Assert.Contains(cut.FindAll(".odc-lc-axis text"), t => t.TextContent.EndsWith('%'));
+    }
+
+    [Fact]
+    public async Task The_settings_dialog_sets_how_the_chart_reads_and_keeps_it_with_the_range()
+    {
+        var history = History(("USD", 10m)) with { Series = [Sampled("USD", 10m, 10.5m)] };
+        var h = NewContext(Ok(history), new ExchangeRateHistoryPageState { Codes = ["USD"] });
+        await using var _ = h.Ctx;
+        var card = h.Ctx.Render<PopoverHost>();
+
+        card.WaitForAssertion(() => card.Find("[aria-label='Exchange rates chart settings']"));
+        card.Find("[aria-label='Exchange rates chart settings']").Click();
+        var show = card.FindAll("fieldset.odc-radiofield").Single(f => f.QuerySelector("legend")!.TextContent.Trim() == "Show");
+        Assert.Equal(nameof(OdsStepScale.Auto), show.QuerySelectorAll("input[type=radio]").Single(r => r.HasAttribute("checked")).GetAttribute("value"));
+        show.QuerySelectorAll("input[type=radio]").Single(r => r.GetAttribute("value") == nameof(OdsStepScale.Indexed)).Change(nameof(OdsStepScale.Indexed));
+        card.FindAll("button").First(b => b.TextContent.Trim().EndsWith("Apply", StringComparison.Ordinal)).Click();
+
+        h.State.Verify(s => s.QueueSave(ExchangeRateHistoryCard.PageStateKey,
+            It.Is<ExchangeRateHistoryPageState>(k => k.Scale == OdsStepScale.Indexed && k.Codes!.SequenceEqual(new[] { "USD" }))), Times.AtLeastOnce);
+        card.WaitForAssertion(() => Assert.Contains(card.FindAll(".odc-lc-axis text"), t => t.TextContent.EndsWith('%')));
+    }
+
     private sealed class PopoverHost : Microsoft.AspNetCore.Components.ComponentBase
     {
         protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder builder)
         {
             builder.OpenComponent<MudBlazor.MudPopoverProvider>(0);
+            builder.CloseComponent();
+            builder.OpenComponent<MudBlazor.MudDialogProvider>(3);
             builder.CloseComponent();
             builder.OpenComponent<ExchangeRateHistoryCard>(1);
             builder.AddComponentParameter(2, nameof(ExchangeRateHistoryCard.MainCurrencyCode), "NOK");
