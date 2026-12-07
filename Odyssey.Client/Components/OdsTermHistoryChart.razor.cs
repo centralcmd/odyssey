@@ -55,6 +55,21 @@ public partial class OdsTermHistoryChart
     /// <summary>The host's own controls, after the axis toggle (e.g. a range button).</summary>
     [Parameter] public RenderFragment? Actions { get; set; }
 
+    /// <summary>
+    /// How the plot reads, chosen by the host. When set it wins over the head's Change / Value toggle;
+    /// null leaves the toggle to decide, starting at <see cref="OdsStepScale.Auto"/>.
+    /// </summary>
+    [Parameter] public OdsStepScale? Scale { get; set; }
+
+    /// <summary>
+    /// Show the Change / Value toggle in the head. False for a host that offers the choice in its own
+    /// settings and passes <see cref="Scale"/>.
+    /// </summary>
+    [Parameter] public bool ScaleToggle { get; set; } = true;
+
+    /// <summary>The value axis's unit over its ticks, forwarded to <see cref="OdsStepChart.AxisUnit"/>.</summary>
+    [Parameter] public string? AxisUnit { get; set; }
+
     [Parameter] public string? Class { get; set; }
 
     /// <summary>The present, forwarded to the chart. Tests pin it.</summary>
@@ -85,7 +100,9 @@ public partial class OdsTermHistoryChart
     private List<OdsStepLine> _lines = [];
     private List<OdsOption> _options = [];
 
-    private string ScaleValue => _scale switch
+    private OdsStepScale EffectiveScale => Scale ?? _scale ?? OdsStepScale.Auto;
+
+    private string ScaleValue => EffectiveScale switch
     {
         OdsStepScale.Indexed => IndexedValue,
         OdsStepScale.Absolute => AbsoluteValue,

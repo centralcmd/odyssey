@@ -63,6 +63,49 @@ public class OdsStepChartTests
         Assert.Single(cut.FindAll("line.odc-sc-now"));
     }
 
+    [Theory]
+    [InlineData(OdsStepScale.Absolute, true)]
+    [InlineData(OdsStepScale.Indexed, false)]
+    public void The_axis_unit_heads_the_ticks_only_while_they_carry_real_figures(OdsStepScale scale, bool shown)
+    {
+        using var ctx = NewContext();
+
+        var cut = ctx.Render<OdsStepChart>(p => p
+            .Add(c => c.Series, [P(2025, 9, 2150), P(2026, 3, 2250)])
+            .Add(c => c.Format, Whole)
+            .Add(c => c.Scale, scale)
+            .Add(c => c.AxisUnit, "NOK")
+            .Add(c => c.Now, Now));
+
+        var unit = cut.FindAll("g.odc-lc-axis text.odc-sc-unit");
+        if (shown)
+        {
+            var text = Assert.Single(unit);
+            Assert.Equal("NOK", text.TextContent);
+            Assert.Equal("end", text.GetAttribute("text-anchor"));
+            // Right-aligned with the tick labels, above the plot's top gridline.
+            var tick = cut.FindAll("g.odc-lc-axis text").First(t => !t.ClassList.Contains("odc-sc-unit"));
+            Assert.Equal(tick.GetAttribute("x"), text.GetAttribute("x"));
+        }
+        else
+        {
+            Assert.Empty(unit);
+        }
+    }
+
+    [Fact]
+    public void Without_an_axis_unit_none_is_drawn()
+    {
+        using var ctx = NewContext();
+
+        var cut = ctx.Render<OdsStepChart>(p => p
+            .Add(c => c.Series, [P(2025, 9, 2150), P(2026, 3, 2250)])
+            .Add(c => c.Format, Whole)
+            .Add(c => c.Now, Now));
+
+        Assert.Empty(cut.FindAll(".odc-sc-unit"));
+    }
+
     [Fact]
     public void A_single_entry_series_is_a_flat_hold_with_no_delta()
     {
@@ -206,6 +249,21 @@ public class OdsStepChartTests
         Assert.Empty(cut.FindAll(".odc-ms-trigger"));
         Assert.Contains("Change", cut.Markup);
         Assert.Contains("Value", cut.Markup);
+    }
+
+    [Fact]
+    public void A_host_scale_hides_the_axis_toggle_and_decides_how_the_plot_reads()
+    {
+        using var ctx = NewContext();
+        var cut = ctx.Render<OdsTermHistoryChart>(p => p
+            .Add(c => c.Series, [S("rent", "amt:USD")])
+            .Add(c => c.Scale, OdsStepScale.Indexed)
+            .Add(c => c.ScaleToggle, false)
+            .Add(c => c.Now, Now));
+
+        Assert.Empty(cut.FindAll("[aria-label='Y-axis']"));
+        // One line would read Value under Auto; the host asked for Change.
+        Assert.Contains(cut.FindAll(".odc-lc-axis text"), t => t.TextContent.EndsWith('%'));
     }
 
     [Fact]

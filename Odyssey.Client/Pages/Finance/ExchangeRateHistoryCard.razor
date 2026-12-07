@@ -5,16 +5,20 @@
 @inject TimeProvider Time
 
 @*
-    ExchangeRateHistoryCard — what one unit of each chosen currency has been worth in the reader's main currency
+    ExchangeRateHistoryCard — what one unit of each chosen currency has been worth in the card's base currency: the
+    reader's main currency unless they chose another in the card's settings (kept per user, this card only)
     (Odyssey Design System · Dashboard.jsx ExchangeRateHistoryCard; docs/components-exchange-rate-sync.md
     "Dashboard — exchange-rate history card"). Home renders it only for exchangerates.read holders and hands it
     the main currency once resolved; the card makes no request before that.
 
     An OdsTermHistoryChart in its AllowEmpty mode: nothing is plotted until the reader picks, and with no rate
     against the main currency at all the same card stays, empty, saying so. The picker offers every currency the
-    server can resolve into the main one now (the ones the reader's accounts hold first); the selection and the
-    period (ChartRangeDialog, default last 12 months) are kept per user in their own page state. The server picks
-    the sampling from the window, and the foot names it with the unit and the attribution.
+    server can resolve into the main one now (the ones the reader's accounts hold first); the selection, the
+    period (ChartRangeDialog, default last 12 months) and how the chart reads (the same dialog's Show: Automatic,
+    Value or Change — never a toggle in the head) and the resolution (the same dialog's Resolution: Daily, Weekly
+    by default, Monthly or Yearly, honoured at any period length) are kept per user in their own page state. The picker
+    has no glyph: the label says what it picks. An info button left of the settings carries what the card's foot
+    used to — the unit, the resolution, the period and the source — and the value axis names the base currency.
 *@
 
 @* One live region for the card's whole life, so a change of its text is announced: loading, and a redraw
@@ -46,7 +50,10 @@ else
     <div class="fxh" tabindex="-1" aria-label="Exchange rates" role="region" @ref="_chartRef">
         <OdsTermHistoryChart Series="_series"
                              PickerLabel="Currencies"
-                             Glyph="¤"
+                             Glyph=""
+                             Scale="_scale"
+                             ScaleToggle="false"
+                             AxisUnit="@Main"
                              Curve="OdsStepCurve.Linear"
                              TextEquivalentLabel="@TextEquivalentLabel"
                              AllowEmpty="true"
@@ -54,8 +61,26 @@ else
                              DefaultSelected="_selection"
                              SelectedChanged="OnSelectedChanged">
             <Actions>
+                @* What the lines are, behind an info button. A tap opens it too, and the same text describes the
+                   button for a screen reader, since the tooltip's popover is not linked to its trigger. *@
+                <OdsTooltip Label="@AboutText" ShowOnClick="true">
+                    <LabelContent>
+                        <span class="fxh-about">
+                            <span>@AboutUnit</span>
+                            @if (!string.IsNullOrEmpty(_history?.Attribution))
+                            {
+                                <span>Rates from @_history.Attribution</span>
+                            }
+                        </span>
+                    </LabelContent>
+                    <ChildContent>
+                        <OdsIconButton Icon="@Icons.Material.Outlined.Info" Size="OdsSize.Sm" AriaLabel="About these exchange rates"
+                                       aria-describedby="@AboutId" />
+                    </ChildContent>
+                </OdsTooltip>
+                <span class="odc-sr-only" id="@AboutId">@AboutText</span>
                 <OdsIconButton Icon="@Icons.Material.Filled.Settings" Size="OdsSize.Sm" AriaLabel="Exchange rates chart settings"
-                               OnClick="@(() => _rangeDialogOpen = true)" />
+                               OnClick="OpenSettings" />
             </Actions>
         </OdsTermHistoryChart>
         @* A failed redraw keeps the chart and the picker the reader was using, and says so here. *@
@@ -66,15 +91,12 @@ else
                 <OdsButton Variant="OdsButtonVariant.Text" Size="OdsButtonSize.Sm" Icon="refresh" OnClick="RetryAsync">Retry</OdsButton>
             </div>
         }
-        <div class="fxh-foot">
-            <span>@FootText</span>
-            @if (!string.IsNullOrEmpty(_history?.Attribution))
-            {
-                <span class="fxh-attr">Rates from @_history.Attribution</span>
-            }
-        </div>
     </div>
 
     <ChartRangeDialog Title="Exchange rates chart" @bind-Open="_rangeDialogOpen" Value="_range" OnApply="ApplyRangeAsync"
+                      Scale="_scale" OnApplyScale="ApplyScale"
+                      Interval="_interval" OnApplyInterval="ApplyInterval"
+                      BaseCurrency="@Base" BaseCurrencyOptions="_baseOptions" MainCurrencyCode="@MainCurrencyCode"
+                      OnApplyBaseCurrency="ApplyBaseCurrency"
                       MaxDate="@Today.ToDateTime(TimeOnly.MinValue)" />
 }
