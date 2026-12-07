@@ -1013,14 +1013,15 @@ public class LocationUnificationApiTests(LocationUnificationApiTests.SharedHost 
     // ── Weather (§5.8, AC 16, 17) ───────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// AC 16 and 20 on both record kinds that link a place (senior-tester M2): the event path and the journal
-    /// entry path resolve through the same rule, and a linked place with no weather is <c>NoData</c> on THAT
-    /// place — never a silent fallback to the preference or the household default.
+    /// Issue #387 AC 16 and 20, as issue #665 resolves them, on both record kinds that name a place: the event path and
+    /// the journal entry path resolve through the same rule, a place's nearest point with no weather is <c>NoData</c>
+    /// on THAT place, a place with coordinates and no point in range is <c>NoNearbyPoint</c> — never a silent fallback
+    /// to the preference or the household default — and only a place without coordinates falls through.
     /// </summary>
     [Theory]
     [InlineData("event")]
     [InlineData("entry")]
-    public async Task Record_weather_resolves_explicit_then_linked_then_preference_then_household(string kind)
+    public async Task Record_weather_resolves_explicit_then_nearest_then_preference_then_household(string kind)
     {
         await using var host = await Host.StartAsync(Factory, Everything);
         var linkedWithWeather = await host.SeedLocationAsync("Cabin", latitude: 61m);
@@ -1028,6 +1029,7 @@ public class LocationUnificationApiTests(LocationUnificationApiTests.SharedHost 
         var linkedForecastOff = await host.SeedLocationAsync("Shed", latitude: 62m);
         var shedPoint = await host.SeedWeatherAsync(linkedForecastOff, forecast: false);
         var unlinked = await host.SeedLocationAsync("Somewhere");
+        var remote = await host.SeedLocationAsync("Remote", latitude: 70m);
         var household = await host.SeedWeatherAsync(await host.SeedLocationAsync("Home", latitude: 59m));
         var preferred = await host.SeedWeatherAsync(await host.SeedLocationAsync("Office", latitude: 58m));
         await host.Factory.SetSystemSettingAsync(SystemSettingsKeys.WeatherDefaultPointId, household.ToString());
@@ -1044,21 +1046,26 @@ public class LocationUnificationApiTests(LocationUnificationApiTests.SharedHost 
         static Guid PointOf(JsonElement weather) => weather.GetProperty("point").GetProperty("weatherPointId").GetGuid();
 
         var withWeather = await Weather(await Seed(linkedWithWeather));
-        Assert.Equal("Linked", withWeather.GetProperty("resolvedFrom").GetString());
+        Assert.Equal("Nearest", withWeather.GetProperty("resolvedFrom").GetString());
         Assert.Equal(cabinPoint, PointOf(withWeather));
-        Assert.Equal(linkedWithWeather, withWeather.GetProperty("linkedLocation").GetProperty("locationId").GetGuid());
+        Assert.Equal(linkedWithWeather, withWeather.GetProperty("place").GetProperty("locationId").GetGuid());
 
-        // A linked point with its forecast off is used anyway, with no fallback (issue #387 §8).
+        // A past record's nearest HISTORY point is used even with its forecast off, with no fallback.
         var forecastOff = await Weather(await Seed(linkedForecastOff));
-        Assert.Equal("Linked", forecastOff.GetProperty("resolvedFrom").GetString());
+        Assert.Equal("Nearest", forecastOff.GetProperty("resolvedFrom").GetString());
         Assert.Equal("NoData", forecastOff.GetProperty("status").GetString());
         Assert.Equal(shedPoint, PointOf(forecastOff));
+
+        var outOfRange = await Weather(await Seed(remote));
+        Assert.Equal("NoNearbyPoint", outOfRange.GetProperty("status").GetString());
+        Assert.Equal("NoneWithinRange", outOfRange.GetProperty("placeMatch").GetString());
+        Assert.False(outOfRange.TryGetProperty("resolvedFrom", out var from) && from.ValueKind != JsonValueKind.Null);
 
         var unlinkedRecord = await Seed(unlinked);
         var fallback = await Weather(unlinkedRecord);
         Assert.Equal("Household", fallback.GetProperty("resolvedFrom").GetString());
         Assert.Equal(household, PointOf(fallback));
-        Assert.False(fallback.TryGetProperty("linkedLocation", out _));
+        Assert.Equal("NoCoordinates", fallback.GetProperty("placeMatch").GetString());
         var explicitly = await Weather(unlinkedRecord, $"?weatherPointId={preferred}");
         Assert.Equal("Explicit", explicitly.GetProperty("resolvedFrom").GetString());
         Assert.Equal(preferred, PointOf(explicitly));
@@ -1758,7 +1765,8 @@ public class LocationUnificationApiTests(LocationUnificationApiTests.SharedHost 
                     WeatherPointId = id,
                     Name = $"Point {id:N}",
                     ForecastEnabled = forecast,
-                    HistoryEnabled = false,
+                    // History on, so a past record at the place matches it as its nearest history point (issue #665).
+                    HistoryEnabled = true,
                     EnabledAt = DateTime.UtcNow,
                     CurrentSiteVersion = 1,
                     SettingsVersion = Guid.NewGuid(),
@@ -1774,7 +1782,6 @@ public class LocationUnificationApiTests(LocationUnificationApiTests.SharedHost 
                     TimeZoneId = place.TimeZoneId ?? "Europe/Oslo",
                     AppliedAt = DateTime.UtcNow,
                 });
-                place.WeatherPointId = id;
                 await c.SaveChangesAsync();
                 return id;
             });

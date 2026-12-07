@@ -683,11 +683,11 @@ public class WeatherHistorySectionTests : IDisposable
 
     // ── Harness ─────────────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>The weather point the cabin links to (issue #387).</summary>
+    /// <summary>The weather point nearest the cabin (issues #387, #665).</summary>
     private static readonly Guid CabinPoint = Guid.Parse("33333333-3333-3333-3333-333333333333");
 
-    /// <summary>The cabin's link; <paramref name="enabled"/> is historical data — the half this section follows.</summary>
-    private static LinkedWeatherPointRef Row(bool enabled) => new()
+    /// <summary>The cabin's nearest point; <paramref name="enabled"/> is historical data — the half this section follows.</summary>
+    private static MatchedWeatherPoint Row(bool enabled) => new()
     {
         WeatherPointId = CabinPoint,
         Name = "Cabin point",
@@ -746,7 +746,7 @@ public class WeatherHistorySectionTests : IDisposable
 
     /// <summary>The section reads one point; with no <paramref name="row"/> the cabin point's history is on.</summary>
     private IRenderedComponent<WeatherHistorySection> Render(
-        BunitContext ctx, LinkedWeatherPointRef? row = null, bool canSetUp = false, bool canOpenSettings = false) =>
+        BunitContext ctx, MatchedWeatherPoint? row = null, bool canSetUp = false, bool canOpenSettings = false) =>
         ctx.Render<WeatherHistorySection>(p => p.Add(c => c.WeatherPointId, (row ?? Row(enabled: true)).WeatherPointId)
             .Add(c => c.PointName, (row ?? Row(enabled: true)).Name)
             .Add(c => c.HistoryOff, !(row ?? Row(enabled: true)).HistoryEnabled)

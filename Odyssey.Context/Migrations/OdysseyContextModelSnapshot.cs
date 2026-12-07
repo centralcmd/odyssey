@@ -3748,9 +3748,6 @@ namespace Odyssey.Context.Migrations
                     b.Property<string>("UpdatedByUserId")
                         .HasColumnType("varchar(255)");
 
-                    b.Property<Guid?>("WeatherPointId")
-                        .HasColumnType("char(36)");
-
                     b.HasKey("LocationId");
 
                     b.HasIndex("AddressKey")
@@ -3764,8 +3761,6 @@ namespace Odyssey.Context.Migrations
                         .IsUnique();
 
                     b.HasIndex("UpdatedByUserId");
-
-                    b.HasIndex("WeatherPointId");
 
                     b.HasIndex("Archived", "Name");
 
@@ -7386,6 +7381,12 @@ namespace Odyssey.Context.Migrations
                         },
                         new
                         {
+                            Key = "WeatherNearestMaxDistanceKm",
+                            UpdatedAt = new DateTime(2000, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "50"
+                        },
+                        new
+                        {
                             Key = "WeatherDefaultPointId",
                             UpdatedAt = new DateTime(2000, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Value = ""
@@ -10270,11 +10271,6 @@ namespace Odyssey.Context.Migrations
                     b.HasOne("Odyssey.Context.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UpdatedByUserId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("Odyssey.Context.WeatherPoint", null)
-                        .WithMany()
-                        .HasForeignKey("WeatherPointId")
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 

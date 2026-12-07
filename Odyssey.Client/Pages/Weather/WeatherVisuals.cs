@@ -319,34 +319,13 @@ public static class WeatherVisuals
     /// <summary>A picker option's distance line: <i>2 km away</i>, <i>less than 1 km away</i>, <i>distance unknown</i>.</summary>
     public static string KmAway(int? distanceKm) => distanceKm is { } km ? $"{Km(km)} away" : "distance unknown";
 
-    /// <summary>Where a linked place's weather comes from: <i>from Oslo · 2 km</i>.</summary>
+    /// <summary>Where a place's weather comes from: <i>from Oslo · 2 km</i>.</summary>
     public static string SourceLine(string pointName, int? distanceKm) =>
         $"from {pointName} · {(distanceKm is { } km ? Km(km) : "distance unknown")}";
 
     /// <summary>What a point offers, in words, from its two switches.</summary>
     public static string Offers(bool forecast, bool history) =>
         forecast && history ? "forecast and history" : forecast ? "forecast only" : history ? "history only" : "weather off";
-
-    /// <summary>
-    /// The advisory text after a link or a move (issue #388 §7). Composed client-side from the code: the server's
-    /// message never names a place, and these do.
-    /// </summary>
-    public static string? AdvisoryText(WeatherAdvisory advisory, string pointName) => advisory.Code switch
-    {
-        WeatherAdvisoryCode.TimeZoneMismatch =>
-            $"{pointName} uses a different time zone from this place, so a journal day may differ by one.",
-        WeatherAdvisoryCode.NoLocationCoordinates =>
-            $"This place has no coordinates, so its distance to {pointName} is unknown.",
-        WeatherAdvisoryCode.PointNotSelectable =>
-            $"{pointName} has no forecast turned on, so only stored history shows for this place.",
-        WeatherAdvisoryCode.LinkedLocationsFollowMove => advisory.Count switch
-        {
-            null => "Its linked locations now use the new position.",
-            1 => "1 linked location now uses the new position.",
-            var n => $"{n} linked locations now use the new position.",
-        },
-        _ => null,
-    };
 
     /// <summary>
     /// The settings change compared at the weather scale, as the server rounds it — a fourth decimal is no move.

@@ -33,10 +33,16 @@ public static class CoupledMigrationNames
     public const string BackfillWeatherObservationStations = nameof(BackfillWeatherObservationStations);
 
     /// <summary>
+    /// Drops the place → weather point link and seeds <c>WeatherNearestMaxDistanceKm</c> (issue #665 §11). Named by the
+    /// <c>Odyssey.MigrationService</c> pre-flight that logs how many links it discards, while it is still pending.
+    /// </summary>
+    public const string DropLocationWeatherPointLinkAddNearestDistance = nameof(DropLocationWeatherPointLinkAddNearestDistance);
+
+    /// <summary>
     /// Every coupling above. It holds only migrations added after the November 2026 rebaseline: every coupling before it
     /// named a migration the baseline folded away, and the code behind each went with it.
     /// </summary>
-    public static IReadOnlyList<string> All { get; } = [RemoveIngredientPreparationAndRange, BackfillWeatherObservationStations];
+    public static IReadOnlyList<string> All { get; } = [RemoveIngredientPreparationAndRange, BackfillWeatherObservationStations, DropLocationWeatherPointLinkAddNearestDistance];
 
     /// <summary>Whether <paramref name="migrationId"/> is the migration named <paramref name="name"/>.</summary>
     public static bool Matches(string migrationId, string name) =>

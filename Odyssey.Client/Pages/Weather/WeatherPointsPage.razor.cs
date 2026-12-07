@@ -44,7 +44,7 @@ public partial class WeatherPointsPage
     private Guid? _expandedId;
     private Guid? _flashId;
     private Guid? _revealId;
-    private readonly Dictionary<Guid, string> _moveNotes = [];
+    private readonly Dictionary<Guid, int> _nearbyReload = [];
     private readonly HashSet<Guid> _refreshing = [];
     private readonly ListLoader _listLoader = new();
 
@@ -73,23 +73,16 @@ public partial class WeatherPointsPage
     private static readonly OdsTableSort DefaultSort = new("name", OdsSortDirection.Asc);
     private OdsTableSort _sort = DefaultSort;
 
-    private static readonly OdsSortField<ExistingWeatherPoint>[] AllSortFields =
+    /// <summary>A stored sort this list no longer offers (the retired <i>Linked locations</i>) falls back to Name.</summary>
+    private static readonly OdsSortField<ExistingWeatherPoint>[] SortFields =
     [
         new() { Key = "name", Label = "Name", Type = OdsSortType.Text, SortValue = p => p.Name.ToLowerInvariant() },
         new() { Key = "enabled", Label = "Created", Type = OdsSortType.Date, SortValue = p => p.EnabledAt },
-        new() { Key = "linked", Label = "Linked locations", Type = OdsSortType.Number, SortValue = p => p.LinkedLocationCount ?? 0 },
     ];
-
-    /// <summary>The <i>Linked locations</i> sort counts places, so it needs <c>locations.read</c> (the server 403s it).</summary>
-    private OdsSortField<ExistingWeatherPoint>[] SortFields => SortFieldsFor(_canReadLocations);
-
-    internal static OdsSortField<ExistingWeatherPoint>[] SortFieldsFor(bool canReadLocations) =>
-        canReadLocations ? AllSortFields : [.. AllSortFields.Where(f => f.Key != "linked")];
 
     internal static string SortByFor(string key) => key switch
     {
         "enabled" => nameof(WeatherPointSortBy.EnabledAt),
-        "linked" => nameof(WeatherPointSortBy.LinkedLocationCount),
         _ => nameof(WeatherPointSortBy.Name),
     };
 
@@ -97,7 +90,7 @@ public partial class WeatherPointsPage
 
     private string SubLineText => _total is { } total && !_loadError
         ? $"{total} {(total == 1 ? "point" : "points")}{(_cap is { } cap ? $" · {_trackedCount} of {cap} on a schedule" : "")}"
-        : "Where weather is fetched; locations link to a point";
+        : "Where weather is fetched; each place uses its nearest point";
 
     // ── Lifecycle ────────────────────────────────────────────────────────────────────────────────
     protected override async Task OnInitializedAsync()
@@ -123,10 +116,6 @@ public partial class WeatherPointsPage
         _canSearchLocations = user.HasPermission(PermissionClaims.LocationsCreate);
         _canOpenSettings = user.HasPermission(PermissionClaims.SystemSettingsUpdate);
         _canReadSettings = user.HasPermission(PermissionClaims.SystemSettingsRead);
-        if (!_canReadLocations && _sort.Key == "linked")
-        {
-            _sort = DefaultSort;
-        }
     }
 
     private bool _canReadSettings;
@@ -275,17 +264,7 @@ public partial class WeatherPointsPage
 
     private void ToggleExpand(Guid id)
     {
-        _quietLinkedId = null;
-        if (_expandedId is { } open && open != id)
-        {
-            _moveNotes.Remove(open);
-        }
-
-        if (_expandedId == id)
-        {
-            _moveNotes.Remove(id);
-        }
-
+        _quietId = null;
         _expandedId = _expandedId == id ? null : id;
     }
 
@@ -342,17 +321,15 @@ public partial class WeatherPointsPage
     }
 
     /// <summary>
-    /// The row a create just expanded: its Map, Linked locations and Forecast sections load as they mount, and their
-    /// status lines (<i>Loading…</i>, <i>No location uses … yet</i>, <i>No forecast … yet</i>, a map that could not
-    /// draw) would replace the create announcement in the one polite region. Those are dropped until the row is
-    /// toggled; the sections still show them, and a list or forecast failure speaks through its own
-    /// <c>role="alert"</c>.
+    /// The row a create just expanded: its Map, Nearby places and Forecast sections load as they mount, and their
+    /// status lines would replace the create announcement in the one polite region. Those are dropped until the row is
+    /// toggled; the sections still show them, and a failure speaks through its own <c>role="alert"</c>.
     /// </summary>
-    private Guid? _quietLinkedId;
+    private Guid? _quietId;
 
-    private void AnnounceLinked(Guid id, string message)
+    private void AnnounceSection(Guid id, string message)
     {
-        if (_quietLinkedId != id)
+        if (_quietId != id)
         {
             Announce(message);
         }
@@ -370,16 +347,13 @@ public partial class WeatherPointsPage
 
     // ── Card header ─────────────────────────────────────────────────────────────────────────────────
     /// <summary>
-    /// The position (mono), the time zone, the linked count — omitted, never <i>0</i>, when it is null — and
+    /// The position (mono), the time zone and
     /// <i>Household default</i>.
     /// </summary>
     internal static IReadOnlyList<RenderFragment?> MetaFor(ExistingWeatherPoint p) =>
     [
         OdsRecordMeta.Mono(WeatherVisuals.Pair3(p.Site.Latitude, p.Site.Longitude)),
         OdsRecordMeta.Text(p.Site.TimeZoneId),
-        p.LinkedLocationCount is { } count
-            ? OdsRecordMeta.Text(count == 0 ? "No linked locations" : $"Used by {count} {(count == 1 ? "location" : "locations")}")
-            : null,
         p.IsHouseholdDefault ? OdsRecordMeta.Text("Household default") : null,
     ];
 
@@ -506,15 +480,18 @@ public partial class WeatherPointsPage
         OptionsCache.Invalidate();
         await LoadAsync();
         _pinned = null;
-        _quietLinkedId = created.Point.WeatherPointId;
+        _quietId = created.Point.WeatherPointId;
         _expandedId = created.Point.WeatherPointId;
         _revealId = created.Point.WeatherPointId;
         _flashId = created.Point.WeatherPointId;
         // Announced only — there is no success toast (issue #388 §6.5).
-        Announce($"Weather point {created.Point.Name} created.{(created.FromLocation ? " Link locations to it from the Locations page." : "")}");
+        Announce($"Weather point {created.Point.Name} created.");
         FocusAfterRender(CardId(created.Point.WeatherPointId));
         await OdsRecordReveal.EndFlashAsync(() => _flashId == created.Point.WeatherPointId, () => { _flashId = null; StateHasChanged(); });
     }
+
+    /// <summary>A write to the point reloads its open Nearby places once, silently (§3.6).</summary>
+    private void BumpNearby(Guid id) => _nearbyReload[id] = _nearbyReload.GetValueOrDefault(id) + 1;
 
     private async Task OnUpdatedAsync((WeatherPointUpdateResult Result, bool Moved, bool WasOn) saved)
     {
@@ -522,17 +499,12 @@ public partial class WeatherPointsPage
         var point = saved.Result.Point;
         Replace(point);
         await LoadAsync();
-        var follow = saved.Result.Warnings.FirstOrDefault(w => w.Code == WeatherAdvisoryCode.LinkedLocationsFollowMove);
+        BumpNearby(point.WeatherPointId);
         var isOn = point.ForecastEnabled || point.HistoryEnabled;
         string message;
         if (saved.Moved)
         {
-            var followText = follow is null ? null : WeatherVisuals.AdvisoryText(follow, point.Name);
-            message = $"{point.Name} moved.{(followText is null ? "" : $" {followText}")}";
-            if (followText is not null)
-            {
-                _moveNotes[point.WeatherPointId] = message;
-            }
+            message = _canReadLocations ? $"{point.Name} moved. Nearby places now follow the new position." : $"{point.Name} moved.";
         }
         else
         {
@@ -550,14 +522,13 @@ public partial class WeatherPointsPage
         var target = _target!;
         if (_purgeMode == WeatherPurgeMode.Full || target.PurgeInProgress)
         {
-            var linked = target.LinkedLocationCount;
             if (_pinned?.WeatherPointId == target.WeatherPointId)
             {
                 _pinned = null;
             }
 
             await LoadAsync();
-            Announce($"Weather point {target.Name} deleted.{(linked is > 0 ? linked == 1 ? " 1 location was unlinked." : $" {linked} locations were unlinked." : "")}");
+            Announce($"Weather point {target.Name} deleted.");
             FocusAfterRender(_purgeNeighbour is { } next ? MenuId(next) : null);
             return;
         }

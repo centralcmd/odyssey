@@ -1,0 +1,81 @@
+@using System.Net
+@using Odyssey.ApiClient.Resources
+@using Odyssey.Client.Components
+@using Odyssey.Dtos.Journal
+@*
+    WeatherPointNearbySection — a weather point's Nearby places (issue #668 §3.7; design system · Weather.jsx
+    WeatherPointNearbySection): the places whose nearest forecast or history point within the cutoff is this one,
+    computed by the server (issue #665 §5.4). Loaded when the record opens — this section mounts with it — once per
+    expand, and once more, silently, after a write to the point (ReloadToken). Names, whole-km distances and which
+    kinds it serves only, never an address; each name opens the place on Locations by id. Needs locations.read as well
+    as weather.points.read, so the page draws it only for a caller holding both. The cap and the cutoff in its copy are
+    the response's, never client constants.
+*@
+
+@switch (_phase)
+{
+    case Phase.Loading:
+        <OdsRecordSection Class="acct-section wx-section" Label="Nearby places" HeadingId="@HeadingId">
+            <div class="wx-nearby-skel" role="status" aria-busy="true">
+                <span class="sr-only">Loading nearby places</span>
+                <div aria-hidden="true">
+                    <OdsSkeleton Variant="OdsSkeletonVariant.Text" Width="52%" />
+                    <OdsSkeleton Variant="OdsSkeletonVariant.Text" Width="38%" />
+                </div>
+            </div>
+        </OdsRecordSection>
+        break;
+    case Phase.Forbidden:
+        <OdsRecordSection Class="acct-section wx-section" Label="Nearby places" HeadingId="@HeadingId" Empty="true"
+                          EmptyText="@(b => b.AddContent(0, "Nearby places aren’t available to you."))" />
+        break;
+    case Phase.RateLimited:
+        <OdsRecordSection Class="acct-section wx-section" Label="Nearby places" HeadingId="@HeadingId">
+            <div class="wx-sec-empty" role="alert">
+                <span>Too many weather requests. Try again in a moment.</span>
+                <OdsButton Variant="OdsButtonVariant.Text" Icon="refresh" OnClick="RetryAsync"
+                           AriaDisabled="@(_coolDown is not null)">Try again</OdsButton>
+            </div>
+        </OdsRecordSection>
+        break;
+    case Phase.Error:
+        <OdsRecordSection Class="acct-section wx-section" Label="Nearby places" HeadingId="@HeadingId">
+            <div class="wx-sec-empty" role="alert">
+                <span>The nearby places couldn’t be loaded.</span>
+                <OdsButton Variant="OdsButtonVariant.Text" Icon="refresh" OnClick="RetryAsync">Try again</OdsButton>
+            </div>
+        </OdsRecordSection>
+        break;
+    default:
+        @if (_nearby.Items.Count == 0)
+        {
+            <OdsRecordSection Class="acct-section wx-section" Label="Nearby places" HeadingId="@HeadingId" Empty="true"
+                              EmptyText="@(b => b.AddContent(0, EmptyText(_nearby)))" />
+        }
+        else
+        {
+            <OdsRecordSection Class="acct-section wx-section" Label="Nearby places" HeadingId="@HeadingId" Meta="@Count(_nearby.Items.Count)">
+                @if (_nearby.Truncated)
+                {
+                    <div class="wx-note"><OdsMIcon Name="info" Size="15" /><span>@($"Showing the nearest {_nearby.Limit}.")</span></div>
+                }
+                <ul class="wx-nearby">
+                    @foreach (var place in _nearby.Items)
+                    {
+                        <li @key="place.LocationId">
+                            <a class="wx-link wx-nearby-name" href="@($"/locations?open={place.LocationId}")">@place.Name</a>
+                            <span class="wx-nearby-meta">
+                                <span class="wx-nearby-km">@WeatherVisuals.Km(place.DistanceKm)</span>
+                                <OdsChip Tone="OdsChipTone.Outline">@Tag(place)</OdsChip>
+                                @if (place.Archived)
+                                {
+                                    <OdsChip Tone="OdsChipTone.Outline" Icon="inventory_2">archived</OdsChip>
+                                }
+                            </span>
+                        </li>
+                    }
+                </ul>
+            </OdsRecordSection>
+        }
+        break;
+}

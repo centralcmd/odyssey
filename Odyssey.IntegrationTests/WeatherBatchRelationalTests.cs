@@ -53,7 +53,7 @@ public class WeatherBatchRelationalTests(MariaDbFixture fixture, ITestOutputHelp
         var batch = await Batch(context).JournalEntriesAsync(ids, UserId, CancellationToken.None);
 
         Assert.Equal(50, batch.Items.Count);
-        Assert.All(batch.Items, i => Assert.Equal(WeatherResolvedFrom.Linked, i.ResolvedFrom));
+        Assert.All(batch.Items, i => Assert.Equal(WeatherResolvedFrom.Nearest, i.ResolvedFrom));
         Assert.True(capture.Commands.Count <= 6 + 3 * 3 + 3, Describe(capture));
     }
 
@@ -194,7 +194,7 @@ public class WeatherBatchRelationalTests(MariaDbFixture fixture, ITestOutputHelp
     // ── Purges (AC 20) ───────────────────────────────────────────────────────────────────────────
 
     [SkippableFact]
-    public async Task A_history_purge_drops_the_measured_half_and_a_point_delete_leaves_the_entry_without_a_place_point()
+    public async Task A_history_purge_leaves_the_point_no_history_to_serve_and_a_delete_leaves_the_place_none_in_range()
     {
         Skip.IfNot(fixture.Available, fixture.SkipReason);
         await MigratedAsync();
@@ -215,9 +215,11 @@ public class WeatherBatchRelationalTests(MariaDbFixture fixture, ITestOutputHelp
             Assert.True(await Admin(context).PurgeHistoryAsync(pointId, AdminId, CancellationToken.None));
         }
 
+        // History off and no measured day left: the point no longer serves a past entry's history (issue #665 §3.4),
+        // and a place with coordinates never falls back.
         var afterHistory = await BatchItemAsync(entry);
-        Assert.Null(afterHistory.Day!.Observed);
-        Assert.NotNull(afterHistory.Day.Forecast);
+        Assert.Equal(WeatherStatus.NoNearbyPoint, afterHistory.Status);
+        Assert.Null(afterHistory.Point);
 
         await using (var context = NewContext())
         {
@@ -230,7 +232,7 @@ public class WeatherBatchRelationalTests(MariaDbFixture fixture, ITestOutputHelp
         }
 
         var afterDelete = await BatchItemAsync(entry);
-        Assert.Equal(WeatherStatus.NoPlace, afterDelete.Status);
+        Assert.Equal((WeatherStatus.NoNearbyPoint, WeatherPlaceMatch.NoneWithinRange), (afterDelete.Status, afterDelete.PlaceMatch!.Value));
         Assert.Null(afterDelete.Point);
     }
 
@@ -303,7 +305,10 @@ public class WeatherBatchRelationalTests(MariaDbFixture fixture, ITestOutputHelp
         return Assert.Single((await Batch(context).JournalEntriesAsync([entry], UserId, CancellationToken.None)).Items);
     }
 
-    /// <summary><paramref name="count"/> tracked points, each with one place linked to it; returns the place ids.</summary>
+    /// <summary>
+    /// <paramref name="count"/> tracked points, each with one place at its position — a degree of latitude from the
+    /// next pair, far beyond the cutoff, so each place's nearest point is its own (issue #665). Returns the place ids.
+    /// </summary>
     private async Task<List<Guid>> PointsWithPlacesAsync(int count) =>
         (await PointsAndPlacesAsync(count)).Select(p => p.PlaceId).ToList();
 
@@ -312,20 +317,23 @@ public class WeatherBatchRelationalTests(MariaDbFixture fixture, ITestOutputHelp
         var result = new List<(Guid, Guid)>();
         for (var i = 0; i < count; i++)
         {
-            var pointId = await EnabledPointAsync($"Point {i}");
-            result.Add((pointId, await PlaceAsync($"Place {i}", pointId)));
+            var latitude = 59.91273m + nextSite++;
+            var pointId = await EnabledPointAsync($"Point {i}", latitude);
+            result.Add((pointId, await PlaceAsync($"Place {i}", latitude)));
         }
 
         return result;
     }
 
-    private async Task<Guid> EnabledPointAsync(string name)
+    private int nextSite;
+
+    private async Task<Guid> EnabledPointAsync(string name, decimal latitude)
     {
         await using var context = NewContext();
         var point = await Admin(context).CreateAsync(new NewWeatherPoint
         {
             Name = name + " " + Guid.NewGuid().ToString("N")[..6],
-            Latitude = 59.91273m,
+            Latitude = latitude,
             Longitude = 10.75027m,
             AltitudeMeters = 12,
             TimeZoneId = "Europe/Oslo",
@@ -336,19 +344,18 @@ public class WeatherBatchRelationalTests(MariaDbFixture fixture, ITestOutputHelp
         return point.WeatherPointId;
     }
 
-    private async Task<Guid> PlaceAsync(string name, Guid pointId)
+    private async Task<Guid> PlaceAsync(string name, decimal latitude)
     {
         await using var context = NewContext();
         var location = new Location
         {
             LocationId = Guid.NewGuid(),
             Name = name + " " + Guid.NewGuid().ToString("N")[..6],
-            Latitude = 59.91273m,
+            Latitude = latitude,
             Longitude = 10.75027m,
             AltitudeMeters = 12,
             TimeZoneId = "Europe/Oslo",
             Source = LocationSource.Manual,
-            WeatherPointId = pointId,
             CreatedAt = Noon,
             UpdatedAt = Noon,
         };
@@ -440,7 +447,7 @@ public class WeatherBatchRelationalTests(MariaDbFixture fixture, ITestOutputHelp
 
     private static async Task SetAsync(OdysseyContext context, Guid pointId, bool forecast, bool history)
     {
-        var current = (await Admin(context).GetAsync(pointId, true, CancellationToken.None))!;
+        var current = (await Admin(context).GetAsync(pointId, CancellationToken.None))!;
         Assert.NotNull(await Admin(context).UpdateAsync(pointId, new UpdateWeatherPoint
         {
             Name = current.Name,
@@ -452,7 +459,7 @@ public class WeatherBatchRelationalTests(MariaDbFixture fixture, ITestOutputHelp
             HistoryEnabled = history,
             IsTracked = current.IsTracked,
             SettingsVersion = current.SettingsVersion,
-        }, AdminId, true, CancellationToken.None));
+        }, AdminId, CancellationToken.None));
     }
 
     private static WeatherBatchReadService Batch(OdysseyContext context) => new(context, new Settings(), new FakeTimeProvider(Noon));

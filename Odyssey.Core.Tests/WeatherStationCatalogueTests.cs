@@ -295,7 +295,7 @@ public sealed class WeatherStationCatalogueTests
             await reset.SaveChangesAsync();
         }
 
-        var read = await h.Admin(h.NewContext()).GetAsync(point.Id, canReadLocations: true, CancellationToken.None);
+        var read = await h.Admin(h.NewContext()).GetAsync(point.Id, CancellationToken.None);
 
         Assert.Collection(read!.Stations,
             t => Assert.Equal(("SN18700", "Oslo", 59.942m, 10.72m, 90), (t.StationId, t.Municipality, t.Latitude!.Value, t.Longitude!.Value, t.AltitudeMeters!.Value)),

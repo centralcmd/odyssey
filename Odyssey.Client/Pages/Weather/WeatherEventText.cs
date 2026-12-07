@@ -61,21 +61,38 @@ internal static class WeatherEventText
         return string.Join(" · ", parts);
     }
 
-    /// <summary>Where the weather comes from, in one sentence. <paramref name="noun"/> is <i>entry</i> or <i>event</i>.</summary>
-    public static string? Where(WeatherResolvedFrom? from, WeatherPointRef? point, WeatherLinkedLocationRef? linked, int? distanceKm, string noun)
+    /// <summary>
+    /// Where the weather comes from, in one sentence (issue #668 §3.4). <paramref name="noun"/> is <i>entry</i> or
+    /// <i>event</i>. <c>NoNearbyPoint</c> has a sentence and no point; any other read without a point, or a
+    /// <c>NoNearbyPoint</c> that still names one, says nothing (fail closed). <paramref name="maxDistanceKm"/> is always
+    /// the response's cutoff.
+    /// </summary>
+    public static string? Where(
+        WeatherStatus status, WeatherResolvedFrom? from, WeatherPointRef? point, WeatherPlaceRef? place,
+        WeatherPlaceMatch? placeMatch, int? distanceKm, int? maxDistanceKm, string noun)
     {
+        if (status == WeatherStatus.NoNearbyPoint)
+        {
+            return point is null && place is not null && maxDistanceKm is { } max
+                ? $"No weather point is within {max} km of {place.Name}, so this {noun} has no weather."
+                : null;
+        }
+
         if (point is null)
         {
             return null;
         }
 
+        var noCoordinates = placeMatch == WeatherPlaceMatch.NoCoordinates && place is not null
+            ? $"{place.Name} has no map coordinates."
+            : $"This {noun} has no place.";
         return from switch
         {
-            WeatherResolvedFrom.Linked => distanceKm is { } km
-                ? $"Weather at {point.Name}, {WeatherVisuals.Km(km)} from {linked?.Name ?? "its place"}."
-                : $"Weather at {point.Name}. The distance from {linked?.Name ?? "its place"} is unknown.",
-            WeatherResolvedFrom.Preferred => $"Weather at {point.Name}, your default weather point. This {noun} has no place.",
-            WeatherResolvedFrom.Household => $"Weather at {point.Name}, the household default. This {noun} has no place.",
+            WeatherResolvedFrom.Nearest when place is not null => distanceKm is { } km
+                ? $"Weather at {point.Name}, the nearest weather point, {WeatherVisuals.Km(km)} from {place.Name}."
+                : $"Weather at {point.Name}, the nearest weather point to {place.Name}.",
+            WeatherResolvedFrom.Preferred => $"Weather at {point.Name}, your default weather point. {noCoordinates}",
+            WeatherResolvedFrom.Household => $"Weather at {point.Name}, the household default. {noCoordinates}",
             _ => $"Weather at {point.Name}.",
         };
     }

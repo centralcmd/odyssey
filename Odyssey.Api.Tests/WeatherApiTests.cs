@@ -97,9 +97,6 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
         SettingsVersion = p.SettingsVersion,
     };
 
-    private static Task<HttpResponseMessage> LinkAsync(HttpClient client, Guid locationId, Guid? pointId) =>
-        client.PutAsJsonAsync($"/api/locations/{locationId}/weather-point", new SetLocationWeatherPoint { WeatherPointId = pointId });
-
     // ── Authorization (AC 9, 10) ──────────────────────────────────────────────────────────────────
 
     public static TheoryData<string, string> EveryEndpoint => new()
@@ -114,7 +111,7 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
         { "GET", $"/api/journal-entries/weather?ids={Guid.Empty}" },
         { "GET", "/api/weather/points" },
         { "GET", $"/api/weather/points/{Guid.Empty}" },
-        { "GET", $"/api/weather/points/{Guid.Empty}/linked-locations" },
+        { "GET", $"/api/weather/points/{Guid.Empty}/nearby-locations" },
         { "POST", "/api/weather/points" },
         { "PUT", $"/api/weather/points/{Guid.Empty}" },
         { "POST", $"/api/weather/points/{Guid.Empty}/refresh" },
@@ -123,7 +120,6 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
         { "GET", "/api/weather/points/options" },
         { "GET", "/api/weather/preferences" },
         { "PUT", "/api/weather/preferences" },
-        { "PUT", $"/api/locations/{Guid.Empty}/weather-point" },
     };
 
     [Theory]
@@ -161,7 +157,7 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
     {
         { "GET", "/api/weather/points" },
         { "GET", $"/api/weather/points/{Guid.NewGuid()}" },
-        { "GET", $"/api/weather/points/{Guid.NewGuid()}/linked-locations" },
+        { "GET", $"/api/weather/points/{Guid.NewGuid()}/nearby-locations" },
         { "POST", "/api/weather/points" },
         { "PUT", $"/api/weather/points/{Guid.NewGuid()}" },
         { "POST", $"/api/weather/points/{Guid.NewGuid()}/refresh" },
@@ -184,53 +180,6 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
         }
     }
 
-    [Fact]
-    public async Task Admin_owner_and_user_can_link_and_guest_or_a_caller_without_weather_read_cannot()
-    {
-        var factory = Factory;
-        using var adminClient = factory.ClientFor(RolePermissions.AdminClaims);
-        var point = await CreatePointAsync(adminClient);
-        var place = await CreateLocationAsync(adminClient);
-
-        foreach (var (claims, expected) in new[]
-        {
-            (RolePermissions.AdminClaims, HttpStatusCode.OK),
-            (RolePermissions.OwnerClaims, HttpStatusCode.OK),
-            (RolePermissions.UserClaims, HttpStatusCode.OK),
-            (RolePermissions.GuestClaims, HttpStatusCode.Forbidden),
-            ([PermissionClaims.LocationsRead, PermissionClaims.LocationsUpdate], HttpStatusCode.Forbidden),
-        })
-        {
-            // One store: each caller expected to succeed links a place and point of its own, never the admin's.
-            using var client = factory.ClientFor(claims);
-            Guid locationId = place.LocationId, pointId = point.WeatherPointId;
-            if (expected == HttpStatusCode.OK)
-            {
-                using var scope = factory.Services.CreateScope();
-                var context = scope.ServiceProvider.GetRequiredService<OdysseyContext>();
-                var now = DateTime.UtcNow;
-                pointId = Guid.NewGuid();
-                locationId = Guid.NewGuid();
-                context.WeatherPoints.Add(new WeatherPoint
-                {
-                    WeatherPointId = pointId,
-                    Name = "P",
-                    ForecastEnabled = true,
-                    CurrentSiteVersion = 1,
-                    SettingsVersion = Guid.NewGuid(),
-                    EnabledAt = now,
-                    CreatedAt = now,
-                    UpdatedAt = now,
-                });
-                context.WeatherPointSites.Add(new WeatherPointSite { WeatherPointId = pointId, SiteVersion = 1, Latitude = 59.9m, Longitude = 10.7m, TimeZoneId = "Europe/Oslo", AppliedAt = now });
-                context.Locations.Add(new Location { LocationId = locationId, Name = "L", CreatedAt = now, UpdatedAt = now });
-                await context.SaveChangesAsync();
-            }
-
-            Assert.Equal(expected, (await LinkAsync(client, locationId, pointId)).StatusCode);
-        }
-    }
-
     // ── Create (AC 1–5) ───────────────────────────────────────────────────────────────────────────
 
     [Fact]
@@ -245,7 +194,6 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
         var created = (await response.Content.ReadFromJsonAsync<ExistingWeatherPoint>(Json))!;
         Assert.EndsWith($"/api/weather/points/{created.WeatherPointId}", response.Headers.Location!.ToString(), StringComparison.OrdinalIgnoreCase);
         Assert.Equal((1, 59.913m, 10.739m), (created.Site.Version, created.Site.Latitude, created.Site.Longitude));
-        Assert.Equal(0, created.LinkedLocationCount);
         var page = await client.GetFromJsonAsync<PagedResult<ExistingWeatherPoint>>("/api/weather/points", Json);
         Assert.Equal("Oslo", Assert.Single(page!.Items).Name);
     }
@@ -276,7 +224,7 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
     }
 
     [Fact]
-    public async Task Create_from_a_location_copies_the_fingerprinted_position_and_links_nothing()
+    public async Task Create_from_a_location_copies_the_fingerprinted_position_and_the_place_then_uses_it()
     {
         var factory = Factory;
         using var client = factory.ClientFor(Admin);
@@ -307,7 +255,9 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var point = (await created.Content.ReadFromJsonAsync<ExistingWeatherPoint>(Json))!;
         Assert.Equal(("Storgata 1", 59.913m, 12), (point.Name, point.Site.Latitude, point.Site.AltitudeMeters!.Value));
-        Assert.Null((await client.GetFromJsonAsync<ExistingLocation>($"/api/locations/{location.LocationId}", Json))!.WeatherPoint);
+        // Nothing is linked; the place simply has the new point as its nearest (issue #665).
+        var weather = (await client.GetFromJsonAsync<ExistingLocation>($"/api/locations/{location.LocationId}", Json))!.Weather!;
+        Assert.Equal((point.WeatherPointId, 0), (weather.Forecast!.WeatherPointId, weather.Forecast.DistanceKm));
     }
 
     [Fact]
@@ -374,67 +324,81 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
     }
 
     [Fact]
-    public async Task A_move_with_linked_places_warns_and_reports_site_two()
+    public async Task A_move_reports_site_two_and_no_advisory()
     {
+        // Issue #665 §5.5: the move advisory is retired; nearby-locations shows a move's effect.
         var factory = Factory;
         using var client = factory.ClientFor(Admin);
         var point = await CreatePointAsync(client);
-        foreach (var name in new[] { "A", "B" })
-        {
-            var place = await CreateLocationAsync(client, name);
-            Assert.Equal(HttpStatusCode.OK, (await LinkAsync(client, place.LocationId, point.WeatherPointId)).StatusCode);
-        }
+        await CreateLocationAsync(client, "A");
 
         var moved = await client.PutAsJsonAsync($"/api/weather/points/{point.WeatherPointId}", Update(point, latitude: 60.39299m));
 
         Assert.Equal(HttpStatusCode.OK, moved.StatusCode);
         using var raw = JsonDocument.Parse(await moved.Content.ReadAsStringAsync());
         Assert.Equal(2, raw.RootElement.GetProperty("point").GetProperty("site").GetProperty("version").GetInt32());
-        var warning = Assert.Single(raw.RootElement.GetProperty("warnings").EnumerateArray());
-        Assert.Equal("LinkedLocationsFollowMove", warning.GetProperty("code").GetString());
-        Assert.Equal(2, warning.GetProperty("count").GetInt32());
+        Assert.Equal(0, raw.RootElement.GetProperty("warnings").GetArrayLength());
     }
 
-    // ── Linked count, linked places (AC 19, endpoint 3) ──────────────────────────────────────────
+    // ── Nearby places (issue #665 §5.4, AC 20) ───────────────────────────────────────────────────
 
     [Fact]
-    public async Task The_linked_count_and_its_sort_follow_locations_read()
+    public async Task The_linked_count_sort_is_a_400_keyed_sortBy_and_the_point_row_carries_no_count()
+    {
+        var factory = Factory;
+        using var client = factory.ClientFor(Admin);
+        var point = await CreatePointAsync(client);
+
+        var sorted = await client.GetAsync("/api/weather/points?sortBy=LinkedLocationCount");
+        Assert.Equal(HttpStatusCode.BadRequest, sorted.StatusCode);
+        Assert.Contains("sortBy", (await sorted.Content.ReadFromJsonAsync<ValidationProblemDetails>())!.Errors.Keys, StringComparer.OrdinalIgnoreCase);
+
+        using var page = JsonDocument.Parse(await client.GetStringAsync("/api/weather/points"));
+        var row = Assert.Single(page.RootElement.GetProperty("items").EnumerateArray());
+        Assert.Equal(point.WeatherPointId, row.GetProperty("weatherPointId").GetGuid());
+        Assert.False(row.TryGetProperty("linkedLocationCount", out _));
+    }
+
+    [Fact]
+    public async Task Nearby_locations_lists_the_places_a_point_serves_and_needs_locations_read()
     {
         var factory = Factory;
         using var client = factory.ClientFor(Admin);
         var point = await CreatePointAsync(client);
         var place = await CreateLocationAsync(client, "Storgata 1", latitude: 59.92m);
-        await LinkAsync(client, place.LocationId, point.WeatherPointId);
+        await CreateLocationAsync(client, "Far", latitude: 64.4m);
 
-        var withRead = await client.GetFromJsonAsync<PagedResult<ExistingWeatherPoint>>("/api/weather/points?sortBy=LinkedLocationCount", Json);
-        Assert.Equal(1, Assert.Single(withRead!.Items).LinkedLocationCount);
-        using var linked = JsonDocument.Parse(await client.GetStringAsync($"/api/weather/points/{point.WeatherPointId}/linked-locations"));
-        var only = Assert.Single(linked.RootElement.EnumerateArray());
-        Assert.Equal(["locationId", "name", "distanceKm"], only.EnumerateObject().Select(p => p.Name));
-        Assert.Equal(JsonValueKind.Number, only.GetProperty("distanceKm").ValueKind);
+        var response = await client.GetAsync($"/api/weather/points/{point.WeatherPointId}/nearby-locations");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var cache = response.Headers.CacheControl!;
+        Assert.True(cache.Private && cache.NoStore);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(["items", "truncated", "limit", "maxDistanceKm"], body.RootElement.EnumerateObject().Select(p => p.Name));
+        Assert.False(body.RootElement.GetProperty("truncated").GetBoolean());
+        Assert.Equal(WeatherPointService.NearbyLocationsLimit, body.RootElement.GetProperty("limit").GetInt32());
+        Assert.Equal(50, body.RootElement.GetProperty("maxDistanceKm").GetInt32());
+        var only = Assert.Single(body.RootElement.GetProperty("items").EnumerateArray());
+        Assert.Equal(
+            ["locationId", "name", "archived", "distanceKm", "servesForecast", "servesHistory"],
+            only.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(place.LocationId, only.GetProperty("locationId").GetGuid());
         Assert.Equal(1, only.GetProperty("distanceKm").GetInt32());
+        Assert.True(only.GetProperty("servesForecast").GetBoolean() && only.GetProperty("servesHistory").GetBoolean());
 
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/weather/points/{Guid.NewGuid()}/nearby-locations")).StatusCode);
         using var blindClient = factory.ClientFor([PermissionClaims.WeatherPointsRead]);
-        Assert.Equal(HttpStatusCode.Forbidden, (await blindClient.GetAsync("/api/weather/points?sortBy=LinkedLocationCount")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await blindClient.GetAsync($"/api/weather/points/{point.WeatherPointId}/linked-locations")).StatusCode);
-
-        // The same point the admin just saw linked once: its count is withheld, not zero.
-        using var page = JsonDocument.Parse(await blindClient.GetStringAsync("/api/weather/points"));
-        var row = Assert.Single(page.RootElement.GetProperty("items").EnumerateArray());
-        Assert.Equal(point.WeatherPointId, row.GetProperty("weatherPointId").GetGuid());
-        Assert.Equal(JsonValueKind.Null, row.GetProperty("linkedLocationCount").ValueKind);
+        Assert.Equal(HttpStatusCode.Forbidden, (await blindClient.GetAsync($"/api/weather/points/{point.WeatherPointId}/nearby-locations")).StatusCode);
     }
 
     // ── Purge and delete (AC 11a, 20, 21) ────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task Purge_and_delete_each_turn_off_what_they_remove_then_204_and_the_places_are_unlinked()
+    public async Task Purge_and_delete_each_turn_off_what_they_remove_then_204_and_the_place_has_no_point_in_range()
     {
         var factory = Factory;
         using var client = factory.ClientFor(Admin);
         var point = await CreatePointAsync(client);
         var place = await CreateLocationAsync(client);
-        await LinkAsync(client, place.LocationId, point.WeatherPointId);
         Assert.Equal(HttpStatusCode.NoContent,
             (await client.PutAsJsonAsync("/api/weather/preferences", new UpdateWeatherPreferences { DefaultPointId = point.WeatherPointId })).StatusCode);
 
@@ -450,7 +414,8 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
 
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/weather/points/{point.WeatherPointId}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync($"/api/weather/points/{point.WeatherPointId}")).StatusCode);
-        Assert.Null((await client.GetFromJsonAsync<ExistingLocation>($"/api/locations/{place.LocationId}", Json))!.WeatherPoint);
+        Assert.Equal(WeatherPlaceMatch.NoneWithinRange,
+            (await client.GetFromJsonAsync<ExistingLocation>($"/api/locations/{place.LocationId}", Json))!.Weather!.PlaceMatch);
         Assert.Null((await client.GetFromJsonAsync<WeatherPreferences>("/api/weather/preferences", Json))!.DefaultPoint);
     }
 
@@ -509,56 +474,15 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
         Assert.Equal(1, factory.Forecasts.Calls);
     }
 
-    // ── The link (AC 11–14, 18) ──────────────────────────────────────────────────────────────────
+    // ── The location read (issue #665 §5.2, AC 7–10) ─────────────────────────────────────────────
 
     [Fact]
-    public async Task Linking_validates_its_target_and_reports_whole_kilometres()
+    public async Task A_location_put_takes_no_weather_point()
     {
         var factory = Factory;
         using var client = factory.ClientFor(Admin);
         var point = await CreatePointAsync(client);
-        var far = await CreateLocationAsync(client, "Far", latitude: 64.4m);
-
-        var linked = await LinkAsync(client, far.LocationId, point.WeatherPointId);
-        Assert.Equal(HttpStatusCode.OK, linked.StatusCode);
-        using (var raw = JsonDocument.Parse(await linked.Content.ReadAsStringAsync()))
-        {
-            Assert.Equal(JsonValueKind.Number, raw.RootElement.GetProperty("distanceKm").ValueKind);
-            Assert.True(raw.RootElement.GetProperty("distanceKm").TryGetInt32(out var km) && km > 450);
-            Assert.Equal(0, raw.RootElement.GetProperty("warnings").GetArrayLength());
-            Assert.Equal(["weatherPointId", "name"], raw.RootElement.GetProperty("weatherPoint").EnumerateObject().Select(p => p.Name));
-        }
-
-        var unknown = await LinkAsync(client, far.LocationId, Guid.NewGuid());
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, unknown.StatusCode);
-        Assert.Contains("weatherPointId", (await unknown.Content.ReadFromJsonAsync<ValidationProblemDetails>())!.Errors.Keys, StringComparer.OrdinalIgnoreCase);
-        Assert.Equal(HttpStatusCode.NotFound, (await LinkAsync(client, Guid.NewGuid(), point.WeatherPointId)).StatusCode);
-
-        // The key is required; its value may be null, which clears.
-        var keyMissing = await client.PutAsJsonAsync($"/api/locations/{far.LocationId}/weather-point", new { });
-        Assert.Equal(HttpStatusCode.BadRequest, keyMissing.StatusCode);
-        var cleared = await LinkAsync(client, far.LocationId, null);
-        Assert.Equal(HttpStatusCode.OK, cleared.StatusCode);
-        Assert.Null((await cleared.Content.ReadFromJsonAsync<LocationWeatherPointLink>(Json))!.WeatherPoint);
-    }
-
-    [Fact]
-    public async Task A_nested_point_object_changes_no_point_and_a_location_put_changes_no_link()
-    {
-        var factory = Factory;
-        using var client = factory.ClientFor(Admin);
-        var point = await CreatePointAsync(client);
-        var other = await CreatePointAsync(client, "Bergen");
         var place = await CreateLocationAsync(client);
-
-        var nested = await client.PutAsJsonAsync($"/api/locations/{place.LocationId}/weather-point", new
-        {
-            weatherPointId = point.WeatherPointId,
-            weatherPoint = new { weatherPointId = point.WeatherPointId, name = "Hijacked", latitude = 1, longitude = 1 },
-        });
-        Assert.Equal(HttpStatusCode.OK, nested.StatusCode);
-        var after = (await client.GetFromJsonAsync<ExistingWeatherPoint>($"/api/weather/points/{point.WeatherPointId}", Json))!;
-        Assert.Equal(("Oslo", 59.913m, 1), (after.Name, after.Site.Latitude, after.Site.Version));
 
         var put = await client.PutAsJsonAsync($"/api/locations/{place.LocationId}", new
         {
@@ -568,35 +492,51 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
             altitudeMeters = place.AltitudeMeters,
             timeZoneId = place.TimeZoneId,
             source = (int)LocationSource.Manual,
-            weatherPointId = other.WeatherPointId,
+            weatherPointId = Guid.NewGuid(),
         });
+
         Assert.Equal(HttpStatusCode.OK, put.StatusCode);
         Assert.Equal(point.WeatherPointId,
-            (await client.GetFromJsonAsync<ExistingLocation>($"/api/locations/{place.LocationId}", Json))!.WeatherPoint!.WeatherPointId);
+            (await client.GetFromJsonAsync<ExistingLocation>($"/api/locations/{place.LocationId}", Json))!.Weather!.Forecast!.WeatherPointId);
+
+        // The link endpoint is gone (issue #665 §5.5).
+        var retired = await client.PutAsJsonAsync($"/api/locations/{place.LocationId}/weather-point", new { weatherPointId = point.WeatherPointId });
+        Assert.Contains(retired.StatusCode, new[] { HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed });
     }
 
     [Fact]
-    public async Task The_location_read_carries_the_link_only_for_a_weather_read_holder()
+    public async Task The_location_reads_carry_the_nearest_points_only_for_a_weather_read_holder_and_are_not_stored()
     {
         var factory = Factory;
         using var client = factory.ClientFor(Admin);
-        var point = await CreatePointAsync(client);
+        var point = await CreatePointAsync(client, forecast: false);
         var place = await CreateLocationAsync(client);
-        await LinkAsync(client, place.LocationId, point.WeatherPointId);
+
+        foreach (var path in new[] { $"/api/locations/{place.LocationId}", "/api/locations" })
+        {
+            var response = await client.GetAsync(path);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var cache = response.Headers.CacheControl!;
+            Assert.True(cache.Private && cache.NoStore);
+        }
 
         using var raw = JsonDocument.Parse(await client.GetStringAsync($"/api/locations/{place.LocationId}"));
-        var link = raw.RootElement.GetProperty("weatherPoint");
+        var weather = raw.RootElement.GetProperty("weather");
+        Assert.Equal(["placeMatch", "maxDistanceKm", "forecast", "history"], weather.EnumerateObject().Select(p => p.Name));
+        Assert.Equal("Nearest", weather.GetProperty("placeMatch").GetString());
+        Assert.Equal(50, weather.GetProperty("maxDistanceKm").GetInt32());
+        Assert.Equal(JsonValueKind.Null, weather.GetProperty("forecast").ValueKind);
+        var history = weather.GetProperty("history");
         Assert.Equal(
-            ["weatherPointId", "name", "forecastEnabled", "historyEnabled", "hasStoredHistory", "purgeInProgress"],
-            link.EnumerateObject().Select(p => p.Name));
-        Assert.Equal(JsonValueKind.Number, raw.RootElement.GetProperty("weatherPointDistanceKm").ValueKind);
-        Assert.Equal(1, raw.RootElement.GetProperty("weatherPointDistanceKm").GetInt32());
+            ["weatherPointId", "name", "distanceKm", "forecastEnabled", "historyEnabled", "hasStoredHistory", "timeZoneMismatch"],
+            history.EnumerateObject().Select(p => p.Name));
+        Assert.Equal((point.WeatherPointId, 1), (history.GetProperty("weatherPointId").GetGuid(), history.GetProperty("distanceKm").GetInt32()));
+        Assert.False(raw.RootElement.TryGetProperty("weatherPoint", out _));
 
-        // The same linked place, read by a caller without weather.read.
+        // The same place, read by a caller without weather.read.
         using var blindClient = factory.ClientFor([PermissionClaims.LocationsRead, PermissionClaims.LocationsCreate, PermissionClaims.LocationsUpdate]);
         using var hidden = JsonDocument.Parse(await blindClient.GetStringAsync($"/api/locations/{place.LocationId}"));
-        Assert.Equal(JsonValueKind.Null, hidden.RootElement.GetProperty("weatherPoint").ValueKind);
-        Assert.Equal(JsonValueKind.Null, hidden.RootElement.GetProperty("weatherPointDistanceKm").ValueKind);
+        Assert.Equal(JsonValueKind.Null, hidden.RootElement.GetProperty("weather").ValueKind);
     }
 
     // ── Options (AC 17) ──────────────────────────────────────────────────────────────────────────
@@ -760,13 +700,12 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
     }
 
     [Fact]
-    public async Task Event_and_entry_weather_at_a_linked_place_name_the_place_and_the_distance()
+    public async Task Event_and_entry_weather_at_a_nearby_place_name_the_place_and_the_distance()
     {
         var factory = Factory;
         using var client = factory.ClientFor(Admin);
         var point = await CreatePointAsync(client);
         var place = await CreateLocationAsync(client, "Storgata 1", latitude: 59.92m);
-        await LinkAsync(client, place.LocationId, point.WeatherPointId);
 
         var start = DateTime.UtcNow.AddHours(1);
         var eventId = Guid.NewGuid();
@@ -797,17 +736,67 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
 
         using var forEvent = JsonDocument.Parse(await client.GetStringAsync($"/api/calendar-events/{eventId}/weather"));
         Assert.Equal("Ok", forEvent.RootElement.GetProperty("status").GetString());
-        Assert.Equal("Linked", forEvent.RootElement.GetProperty("resolvedFrom").GetString());
+        Assert.Equal("Nearest", forEvent.RootElement.GetProperty("resolvedFrom").GetString());
+        Assert.Equal("Nearest", forEvent.RootElement.GetProperty("placeMatch").GetString());
         Assert.Equal(point.WeatherPointId, forEvent.RootElement.GetProperty("point").GetProperty("weatherPointId").GetGuid());
-        Assert.Equal(["locationId", "name"], forEvent.RootElement.GetProperty("linkedLocation").EnumerateObject().Select(p => p.Name));
+        Assert.Equal(["locationId", "name"], forEvent.RootElement.GetProperty("place").EnumerateObject().Select(p => p.Name));
         Assert.Equal(JsonValueKind.Number, forEvent.RootElement.GetProperty("distanceKm").ValueKind);
         Assert.Equal(1, forEvent.RootElement.GetProperty("distanceKm").GetInt32());
 
         var forEntry = await client.GetFromJsonAsync<JournalEntryWeatherResponse>($"/api/journal-entries/{entryId}/weather", Json);
         Assert.Equal(WeatherStatus.Ok, forEntry!.Status);
-        Assert.Equal(WeatherResolvedFrom.Linked, forEntry.ResolvedFrom);
-        Assert.Equal(place.LocationId, forEntry.LinkedLocation!.LocationId);
+        Assert.Equal(WeatherResolvedFrom.Nearest, forEntry.ResolvedFrom);
+        Assert.Equal((place.LocationId, WeatherPlaceMatch.Nearest), (forEntry.Place!.LocationId, forEntry.PlaceMatch!.Value));
         Assert.NotNull(forEntry.Day);
+    }
+
+    [Fact]
+    public async Task A_place_far_from_every_point_is_NoNearbyPoint_with_the_cutoff_and_no_fallback()
+    {
+        var factory = Factory;
+        using var client = factory.ClientFor(Admin);
+        var point = await CreatePointAsync(client);
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await client.PutAsJsonAsync("/api/weather/preferences", new UpdateWeatherPreferences { DefaultPointId = point.WeatherPointId })).StatusCode);
+        var far = await CreateLocationAsync(client, "Far", latitude: 64.4m);
+        var eventId = Guid.NewGuid();
+        var entryId = Guid.NewGuid();
+        using (var scope = factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<OdysseyContext>();
+            var start = DateTime.UtcNow.AddHours(1);
+            context.CalendarEvents.Add(new CalendarEvent
+            {
+                CalendarEventId = eventId,
+                CalendarId = Guid.NewGuid(),
+                Title = "Trip",
+                LocationId = far.LocationId,
+                StartDateTime = start,
+                EndDateTime = start.AddHours(2),
+            });
+            context.JournalEntries.Add(new JournalEntry
+            {
+                JournalEntryId = entryId,
+                ExternalUid = "e-far",
+                Title = "Far",
+                Content = "…",
+                EntryDate = DateTime.UtcNow.AddDays(-3),
+                LocationId = far.LocationId,
+            });
+            await context.SaveChangesAsync();
+        }
+
+        using var single = JsonDocument.Parse(await client.GetStringAsync($"/api/calendar-events/{eventId}/weather"));
+        Assert.Equal("NoNearbyPoint", single.RootElement.GetProperty("status").GetString());
+        Assert.Equal("NoneWithinRange", single.RootElement.GetProperty("placeMatch").GetString());
+        Assert.Equal(50, single.RootElement.GetProperty("maxDistanceKm").GetInt32());
+        Assert.Equal(far.LocationId, single.RootElement.GetProperty("place").GetProperty("locationId").GetGuid());
+        Assert.False(single.RootElement.TryGetProperty("point", out var p) && p.ValueKind != JsonValueKind.Null);
+
+        var batch = await client.GetFromJsonAsync<JournalEntryWeatherBatch>($"/api/journal-entries/weather?ids={entryId}", Json);
+        var item = Assert.Single(batch!.Items);
+        Assert.Equal((WeatherStatus.NoNearbyPoint, WeatherPlaceMatch.NoneWithinRange, 50), (item.Status, item.PlaceMatch!.Value, item.MaxDistanceKm!.Value));
+        Assert.Null(item.Point);
     }
 
     // ── Station catalogue (issue #657) ────────────────────────────────────────────────────────────
@@ -820,7 +809,6 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
         using var client = factory.ClientFor(Admin);
         var point = await CreatePointAsync(client, "Stations");
         var place = await CreateLocationAsync(client, "Stations place");
-        await LinkAsync(client, place.LocationId, point.WeatherPointId);
         var day = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-2);
         var eventId = Guid.NewGuid();
         var entryId = Guid.NewGuid();
@@ -1080,13 +1068,12 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
     }
 
     [Fact]
-    public async Task A_batch_answers_a_linked_place_with_its_point_in_request_order()
+    public async Task A_batch_answers_a_nearby_place_with_its_point_in_request_order()
     {
         var factory = Factory;
         using var client = factory.ClientFor(Admin);
         var point = await CreatePointAsync(client);
         var place = await CreateLocationAsync(client, "Storgata 1", latitude: 59.92m);
-        await LinkAsync(client, place.LocationId, point.WeatherPointId);
         var first = Guid.NewGuid();
         var second = Guid.NewGuid();
         using (var scope = factory.Services.CreateScope())
@@ -1113,9 +1100,9 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
         Assert.Equal([second, first], batch!.Items.Select(i => i.JournalEntryId));
         Assert.All(batch.Items, i =>
         {
-            Assert.Equal(WeatherResolvedFrom.Linked, i.ResolvedFrom);
+            Assert.Equal(WeatherResolvedFrom.Nearest, i.ResolvedFrom);
             Assert.Equal(point.WeatherPointId, i.Point!.WeatherPointId);
-            Assert.Equal(place.LocationId, i.LinkedLocation!.LocationId);
+            Assert.Equal((place.LocationId, WeatherPlaceMatch.Nearest, 1), (i.Place!.LocationId, i.PlaceMatch!.Value, i.DistanceKm!.Value));
         });
     }
 
@@ -1390,7 +1377,6 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
         using var client = factory.ClientFor(Admin);
         var point = await CreatePointAsync(client);
         var place = await CreateLocationAsync(client, "Storgata 1", latitude: 59.92m);
-        await LinkAsync(client, place.LocationId, point.WeatherPointId);
         var from = DateTime.UtcNow;
 
         var start = from.AddHours(1);
@@ -1684,7 +1670,7 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
     }
 
     /// <summary>
-    /// A windowed point with measured days stored inside its trip, a place linked to it, and a calendar event and a
+    /// A windowed point with measured days stored inside its trip, a place near it, and a calendar event and a
     /// journal entry on a trip day at that place — so every <c>weather.read</c> surface (AC 9a) answers for this point
     /// with real data rather than vacuously.
     /// </summary>
@@ -1694,7 +1680,6 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
         request.HistoryWindows = [Window("2026-06-10", "2026-06-17"), Window("2025-07-01", "2025-07-07")];
         var point = (await (await client.PostAsJsonAsync("/api/weather/points", request)).Content.ReadFromJsonAsync<ExistingWeatherPoint>(Json))!;
         var place = await CreateLocationAsync(client, "Storgata 1", latitude: 59.92m);
-        Assert.Equal(HttpStatusCode.OK, (await LinkAsync(client, place.LocationId, point.WeatherPointId)).StatusCode);
 
         var eventId = Guid.NewGuid();
         var entryId = Guid.NewGuid();

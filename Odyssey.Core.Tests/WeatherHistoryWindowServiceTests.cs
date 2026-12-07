@@ -97,7 +97,7 @@ public class WeatherHistoryWindowServiceTests
         Assert.All(stored, d => Assert.True(
             (d >= new DateOnly(2025, 7, 1) && d <= new DateOnly(2025, 7, 7)) || (d >= new DateOnly(2026, 2, 10) && d <= new DateOnly(2026, 2, 17))));
 
-        var point = await h.Admin().GetAsync(id, canReadLocations: true, CancellationToken.None);
+        var point = await h.Admin().GetAsync(id, CancellationToken.None);
         Assert.All(point!.HistoryWindows!, w => Assert.Equal(WeatherHistoryWindowStatus.Complete, w.Status));
     }
 
@@ -141,15 +141,15 @@ public class WeatherHistoryWindowServiceTests
         await RunAsync(h, id); // the morning: the trip, then the re-check is satisfied with no window in the last week
 
         var admin = h.Admin();
-        var current = (await admin.GetAsync(id, true, CancellationToken.None))!;
+        var current = (await admin.GetAsync(id, CancellationToken.None))!;
         var update = WeatherPointServiceTestExtensions.Update(current);
         update.HistoryWindows = [W("2026-02-10", "2026-02-17"), W("2026-11-01", "2026-11-08")];
-        await admin.UpdateAsync(id, update, WeatherTestHarness.AdminId, true, CancellationToken.None);
+        await admin.UpdateAsync(id, update, WeatherTestHarness.AdminId, CancellationToken.None);
         h.Context.ChangeTracker.Clear();
 
         var schedule = await h.NewContext().WeatherPointSchedules.SingleAsync();
         Assert.Equal(h.Time.GetUtcNow().UtcDateTime, schedule.NextObservationFetchAfterUtc);
-        var status = (await h.Admin().GetAsync(id, true, CancellationToken.None))!.HistoryWindows![1].Status;
+        var status = (await h.Admin().GetAsync(id, CancellationToken.None))!.HistoryWindows![1].Status;
         Assert.Equal(WeatherHistoryWindowStatus.Backfilling, status);
 
         await RunAsync(h, id);
@@ -163,16 +163,16 @@ public class WeatherHistoryWindowServiceTests
         var id = await CreateAsync(h, true, W("2026-02-10", "2026-02-17"));
         var before = (await h.NewContext().WeatherPointSchedules.SingleAsync()).Version;
 
-        var current = (await h.Admin().GetAsync(id, true, CancellationToken.None))!;
+        var current = (await h.Admin().GetAsync(id, CancellationToken.None))!;
         var same = WeatherPointServiceTestExtensions.Update(current);
         same.HistoryWindows = [W("2026-02-10", "2026-02-17")];
-        await h.Admin().UpdateAsync(id, same, WeatherTestHarness.AdminId, true, CancellationToken.None);
+        await h.Admin().UpdateAsync(id, same, WeatherTestHarness.AdminId, CancellationToken.None);
         Assert.Equal(before, (await h.NewContext().WeatherPointSchedules.SingleAsync()).Version);
 
-        current = (await h.Admin().GetAsync(id, true, CancellationToken.None))!;
+        current = (await h.Admin().GetAsync(id, CancellationToken.None))!;
         var widened = WeatherPointServiceTestExtensions.Update(current);
         widened.HistoryWindows = [W("2026-02-10", "2026-02-20")];
-        await h.Admin().UpdateAsync(id, widened, WeatherTestHarness.AdminId, true, CancellationToken.None);
+        await h.Admin().UpdateAsync(id, widened, WeatherTestHarness.AdminId, CancellationToken.None);
         Assert.NotEqual(before, (await h.NewContext().WeatherPointSchedules.SingleAsync()).Version);
     }
 
@@ -183,10 +183,10 @@ public class WeatherHistoryWindowServiceTests
         var id = await CreateAsync(h, true, W("2026-02-10", "2026-02-17"), W("2026-06-01", "2026-06-07"));
         var rows = await h.NewContext().WeatherPointHistoryWindows.ToDictionaryAsync(w => w.FromDate, w => w.WeatherPointHistoryWindowId);
 
-        var current = (await h.Admin().GetAsync(id, true, CancellationToken.None))!;
+        var current = (await h.Admin().GetAsync(id, CancellationToken.None))!;
         var update = WeatherPointServiceTestExtensions.Update(current);
         update.HistoryWindows = [W("2026-02-10", "2026-02-20"), W("2026-06-02", "2026-06-07")];
-        await h.Admin().UpdateAsync(id, update, WeatherTestHarness.AdminId, true, CancellationToken.None);
+        await h.Admin().UpdateAsync(id, update, WeatherTestHarness.AdminId, CancellationToken.None);
 
         var after = await h.NewContext().WeatherPointHistoryWindows.OrderBy(w => w.FromDate).ToListAsync();
         Assert.Equal(rows[new DateOnly(2026, 2, 10)], after[0].WeatherPointHistoryWindowId);
@@ -205,10 +205,10 @@ public class WeatherHistoryWindowServiceTests
         h.Observations.Daily = EveryDay;
         await RunAsync(h, id);
 
-        var current = (await h.Admin().GetAsync(id, true, CancellationToken.None))!;
+        var current = (await h.Admin().GetAsync(id, CancellationToken.None))!;
         var update = WeatherPointServiceTestExtensions.Update(current);
         update.HistoryWindows = [W("2026-02-10", "2026-02-11")];
-        await h.Admin().UpdateAsync(id, update, WeatherTestHarness.AdminId, true, CancellationToken.None);
+        await h.Admin().UpdateAsync(id, update, WeatherTestHarness.AdminId, CancellationToken.None);
 
         Assert.Equal(8, await h.NewContext().WeatherObservations.CountAsync());
     }
@@ -218,15 +218,15 @@ public class WeatherHistoryWindowServiceTests
     {
         using var h = new WeatherTestHarness(Morning);
         var id = await CreateAsync(h, false, W("2026-02-10", "2026-02-17"));
-        var current = (await h.Admin().GetAsync(id, true, CancellationToken.None))!;
+        var current = (await h.Admin().GetAsync(id, CancellationToken.None))!;
         var empty = WeatherPointServiceTestExtensions.Update(current);
         empty.HistoryWindows = [];
-        await h.Admin().UpdateAsync(id, empty, WeatherTestHarness.AdminId, true, CancellationToken.None);
+        await h.Admin().UpdateAsync(id, empty, WeatherTestHarness.AdminId, CancellationToken.None);
         Assert.Empty(await h.NewContext().WeatherPointHistoryWindows.ToListAsync());
 
-        current = (await h.Admin().GetAsync(id, true, CancellationToken.None))!;
+        current = (await h.Admin().GetAsync(id, CancellationToken.None))!;
         var on = WeatherPointServiceTestExtensions.Update(current, history: true);
-        await h.Admin().UpdateAsync(id, on, WeatherTestHarness.AdminId, true, CancellationToken.None);
+        await h.Admin().UpdateAsync(id, on, WeatherTestHarness.AdminId, CancellationToken.None);
 
         var window = await h.NewContext().WeatherPointHistoryWindows.SingleAsync();
         Assert.Equal((new DateOnly(2025, 11, 7), (DateOnly?)null), (window.FromDate, window.ToDate));
@@ -238,13 +238,13 @@ public class WeatherHistoryWindowServiceTests
         using var h = new WeatherTestHarness(Morning);
         var id = await CreateAsync(h, true, W("2026-02-10", "2026-02-17"), W("2026-12-27", "2027-01-03"));
 
-        var page = await h.Admin().ListAsync(new WeatherPointsQueryParams(), canReadLocations: true, CancellationToken.None);
+        var page = await h.Admin().ListAsync(new WeatherPointsQueryParams(), CancellationToken.None);
         var row = Assert.Single(page.Items);
         Assert.Null(row.HistoryWindows);
         Assert.Equal((2, new DateOnly(2026, 2, 10), (DateOnly?)new DateOnly(2027, 1, 3), false),
             (row.HistoryWindowSummary.Count, row.HistoryWindowSummary.EarliestFrom, row.HistoryWindowSummary.LatestTo, row.HistoryWindowSummary.HasOpenEnd));
 
-        var single = (await h.Admin().GetAsync(id, true, CancellationToken.None))!;
+        var single = (await h.Admin().GetAsync(id, CancellationToken.None))!;
         Assert.Equal([WeatherHistoryWindowStatus.Backfilling, WeatherHistoryWindowStatus.Upcoming], single.HistoryWindows!.Select(w => w.Status));
     }
 
@@ -366,9 +366,9 @@ public class WeatherHistoryWindowServiceTests
         async Task EditAsync(WeatherHistoryWindowDto[] windows)
         {
             var admin = Admin(h.NewContext());
-            var update = WeatherPointServiceTestExtensions.Update((await admin.GetAsync(id, true, CancellationToken.None))!);
+            var update = WeatherPointServiceTestExtensions.Update((await admin.GetAsync(id, CancellationToken.None))!);
             update.HistoryWindows = [.. windows];
-            Assert.NotNull(await admin.UpdateAsync(id, update, WeatherTestHarness.AdminId, true, CancellationToken.None));
+            Assert.NotNull(await admin.UpdateAsync(id, update, WeatherTestHarness.AdminId, CancellationToken.None));
         }
 
         // A window write, then a fetch that a second window write fences off mid-request — the fetcher's own log line.

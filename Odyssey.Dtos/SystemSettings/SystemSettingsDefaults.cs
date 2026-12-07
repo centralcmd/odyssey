@@ -326,6 +326,9 @@ public static class SystemSettingsDefaults
 
     public const int WeatherMaxTrackedPoints = 5;
 
+    /// <summary>A place uses the nearest weather point within 50 km (issue #665); farther places show no weather.</summary>
+    public const int WeatherNearestMaxDistanceKm = 50;
+
     /// <summary>Empty: no household default weather location.</summary>
     public const string WeatherDefaultPointId = "";
 

@@ -5,19 +5,25 @@
     system · WeatherCalendarJournal.jsx). One wording source for the journal details and the event dialog.
 *@
 
-@if (WeatherEventText.Where(ResolvedFrom, Point, LinkedLocation, DistanceKm, Noun) is { } text)
+@if (WeatherEventText.Where(Status, ResolvedFrom, Point, Place, PlaceMatch, DistanceKm, MaxDistanceKm, Noun) is { } text)
 {
     <p class="wx-where"><span aria-hidden="true"><OdsMIcon Name="place" Size="14" /></span><span>@text</span></p>
 }
 
 @code {
+    [Parameter] public WeatherStatus Status { get; set; }
+
     [Parameter] public WeatherResolvedFrom? ResolvedFrom { get; set; }
 
     [Parameter] public WeatherPointRef? Point { get; set; }
 
-    [Parameter] public WeatherLinkedLocationRef? LinkedLocation { get; set; }
+    [Parameter] public WeatherPlaceRef? Place { get; set; }
+
+    [Parameter] public WeatherPlaceMatch? PlaceMatch { get; set; }
 
     [Parameter] public int? DistanceKm { get; set; }
+
+    [Parameter] public int? MaxDistanceKm { get; set; }
 
     /// <summary><i>entry</i> or <i>event</i>: "This entry has no place."</summary>
     [Parameter] public string Noun { get; set; } = "entry";

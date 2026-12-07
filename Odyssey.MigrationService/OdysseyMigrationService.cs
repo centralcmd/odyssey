@@ -18,6 +18,8 @@ public sealed class OdysseyMigrationService(
         using var scope = serviceProvider.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<OdysseyContext>();
 
+        // Read-only counts of what issue #665's migration discards, logged while it is still pending.
+        await WeatherLinkPreflight.LogAsync(dbContext, logger, cancellationToken);
         await MigrationRunner.MigrateAsync(dbContext, cancellationToken);
         logger.LogInformation("OdysseyContext is migrated.");
     }

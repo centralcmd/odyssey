@@ -460,6 +460,16 @@ public partial class Settings
                 AllowEmpty: true,
                 Rule: WeatherRules.ValidateDefaultPointId,
                 OptionsFrom: p => p.WeatherDefaultOptions()),
+            // Issue #665: replaces the manual place → point link. The bounds are the server's declaration.
+            new("weatherNearestMaxDistanceKm", "near_me", "Nearest point within",
+                "A place uses the nearest weather point within this distance. A place with no point that close shows "
+                + "no weather. Events and journal entries at a place without map coordinates use each person’s default point.",
+                SettingClaim.Count, SettingControl.Number,
+                Min: SystemSettingsBounds.WeatherNearestMaxDistanceKmMin, Max: SystemSettingsBounds.WeatherNearestMaxDistanceKmMax,
+                Field: nameof(SystemSettingsUpdate.WeatherNearestMaxDistanceKm),
+                Load: (p, dto) => p.SetIntLoaded("weatherNearestMaxDistanceKm", dto.WeatherNearestMaxDistanceKm),
+                Write: (p, req) => req.WeatherNearestMaxDistanceKm = p.IntRequest("weatherNearestMaxDistanceKm"),
+                Unit: "km"),
         ]),
         // ── Per-request caps (issue #421 Wave 3) ──────────────────────────────────────────────────
         // These were invisible before: the Contracts and PhotoLibrary config sections had no

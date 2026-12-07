@@ -287,6 +287,18 @@ internal static partial class SystemSettingsRegistry
             Read = r => r.WeatherMaxTrackedPoints,
             Write = (dto, v) => dto.WeatherMaxTrackedPoints = v,
         },
+        new IntSetting
+        {
+            Key = SystemSettingsKeys.WeatherNearestMaxDistanceKm,
+            Min = SystemSettingsBounds.WeatherNearestMaxDistanceKmMin,
+            Max = SystemSettingsBounds.WeatherNearestMaxDistanceKmMax,
+            FieldName = nameof(SystemSettingsUpdate.WeatherNearestMaxDistanceKm),
+            RequiredClaim = PermissionClaims.SystemSettingsUpdate,
+            DefaultValue = Int(SystemSettingsDefaults.WeatherNearestMaxDistanceKm),
+            CacheKeyToEvict = WeatherSettingsLookup.CacheKey,
+            Read = r => r.WeatherNearestMaxDistanceKm,
+            Write = (dto, v) => dto.WeatherNearestMaxDistanceKm = v,
+        },
         // GUID shape only here. Selectability (a point with forecast on, not purging) is a question about
         // other tables, so SystemSettingsService asks IWeatherPointRules inside the write's
         // transaction — the one key that takes that path, which a guard test pins.

@@ -9,8 +9,8 @@ using Xunit;
 namespace Odyssey.ApiClient.Tests;
 
 /// <summary>
-/// <see cref="WeatherApiClient"/>'s and <see cref="LocationsApiClient.SetWeatherPointAsync"/>'s routes, verbs and
-/// query assembly (issue #387 §5; #388 §5) — and that no call still reaches a retired <c>/api/weather/locations</c> route.
+/// <see cref="WeatherApiClient"/>'s routes, verbs and
+/// query assembly (issues #387 §5, #388 §5, #665 §5.4) — and that no call still reaches a retired <c>/api/weather/locations</c> route.
 /// </summary>
 public class WeatherApiClientTests
 {
@@ -22,9 +22,9 @@ public class WeatherApiClientTests
 
     public static TheoryData<string, string, string> Calls => new()
     {
-        { "points", "GET", "/api/weather/points?offset=25&limit=25&search=oslo&sortBy=LinkedLocationCount&sortDir=desc" },
+        { "points", "GET", "/api/weather/points?offset=25&limit=25&search=oslo&sortBy=EnabledAt&sortDir=desc" },
         { "point", "GET", $"/api/weather/points/{Point}" },
-        { "linked", "GET", $"/api/weather/points/{Point}/linked-locations" },
+        { "nearby", "GET", $"/api/weather/points/{Point}/nearby-locations" },
         { "create", "POST", "/api/weather/points" },
         { "update", "PUT", $"/api/weather/points/{Point}" },
         { "refresh", "POST", $"/api/weather/points/{Point}/refresh" },
@@ -34,22 +34,20 @@ public class WeatherApiClientTests
         { "near", "GET", $"/api/weather/points/options?nearLocationId={Place}" },
         { "current", "GET", $"/api/weather/current?weatherPointId={Point}" },
         { "daily", "GET", $"/api/weather/daily?from=2026-10-01&to=2026-10-02&weatherPointId={Point}" },
-        { "link", "PUT", $"/api/locations/{Place}/weather-point" },
     };
 
     [Theory]
     [MemberData(nameof(Calls))]
     public async Task Each_method_hits_its_route_with_its_verb(string call, string method, string pathAndQuery)
     {
-        var handler = new RecordingHttpHandler(call == "points" ? """{"items":[],"offset":25,"limit":25,"totalCount":0}""" : call == "linked" ? "[]" : "{}");
+        var handler = new RecordingHttpHandler(call == "points" ? """{"items":[],"offset":25,"limit":25,"totalCount":0}""" : "{}");
         var weather = new WeatherApiClient(Api(handler));
-        var locations = new LocationsApiClient(Api(handler));
 
         await (call switch
         {
-            "points" => weather.PointsAsync(2, 25, "oslo", "LinkedLocationCount", "desc"),
+            "points" => (Task)weather.PointsAsync(2, 25, "oslo", "EnabledAt", "desc"),
             "point" => weather.PointAsync(Point),
-            "linked" => weather.LinkedLocationsAsync(Point),
+            "nearby" => weather.NearbyLocationsAsync(Point),
             "create" => weather.CreatePointAsync(new NewWeatherPoint { Name = "Oslo" }),
             "update" => weather.UpdatePointAsync(Point, new UpdateWeatherPoint { Name = "Oslo" }),
             "refresh" => weather.RefreshPointAsync(Point),
@@ -59,7 +57,6 @@ public class WeatherApiClientTests
             "near" => weather.OptionsAsync(Place),
             "current" => weather.CurrentAsync(Point),
             "daily" => weather.DailyAsync(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 2), Point),
-            "link" => (Task)locations.SetWeatherPointAsync(Place, Point),
             _ => throw new ArgumentOutOfRangeException(nameof(call)),
         });
 
@@ -74,19 +71,6 @@ public class WeatherApiClientTests
             Assert.Equal(expected.Query, handler.LastRequest!.RequestUri.Query);
         }
         Assert.DoesNotContain("/api/weather/locations", handler.LastRequest!.RequestUri.ToString(), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Clearing_a_link_sends_an_explicit_null()
-    {
-        var handler = new RecordingHttpHandler("""{"locationId":"4f5a1c2e-0000-4000-8000-000000000002","weatherPoint":null,"distanceKm":null,"warnings":[]}""");
-
-        var result = await new LocationsApiClient(Api(handler)).SetWeatherPointAsync(Place, null);
-
-        Assert.True(result.IsSuccess);
-        using var body = JsonDocument.Parse(handler.LastBody!);
-        Assert.True(body.RootElement.TryGetProperty("weatherPointId", out var value));
-        Assert.Equal(JsonValueKind.Null, value.ValueKind);
     }
 
     [Fact]

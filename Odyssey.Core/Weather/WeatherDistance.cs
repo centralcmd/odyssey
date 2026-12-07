@@ -10,7 +10,20 @@ public static class WeatherDistance
 {
     private const double EarthRadiusKm = 6371.0088;
 
-    public static int Km(decimal fromLatitude, decimal fromLongitude, decimal toLatitude, decimal toLongitude)
+    /// <summary>The mean Earth radius the haversine uses; the nearest-point bounding box derives its degree length from it.</summary>
+    public const double EarthRadiusKmValue = EarthRadiusKm;
+
+    public static int Km(decimal fromLatitude, decimal fromLongitude, decimal toLatitude, decimal toLongitude) =>
+        (int)Math.Round(Exact(fromLatitude, fromLongitude, toLatitude, toLongitude), MidpointRounding.AwayFromZero);
+
+    /// <summary>
+    /// The same distance as a whole number of METRES (issue #665 §3.5): the nearest-point ranking compares integers, so
+    /// a near-tie can never rank differently across architectures. Rounded half away from zero.
+    /// </summary>
+    public static int Metres(decimal fromLatitude, decimal fromLongitude, decimal toLatitude, decimal toLongitude) =>
+        (int)Math.Round(Exact(fromLatitude, fromLongitude, toLatitude, toLongitude) * 1000, MidpointRounding.AwayFromZero);
+
+    private static double Exact(decimal fromLatitude, decimal fromLongitude, decimal toLatitude, decimal toLongitude)
     {
         var phi1 = Radians((double)fromLatitude);
         var phi2 = Radians((double)toLatitude);
@@ -19,7 +32,7 @@ public static class WeatherDistance
         var a = Math.Sin(dPhi / 2) * Math.Sin(dPhi / 2)
             + Math.Cos(phi1) * Math.Cos(phi2) * Math.Sin(dLambda / 2) * Math.Sin(dLambda / 2);
         var c = 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
-        return (int)Math.Round(EarthRadiusKm * c, MidpointRounding.AwayFromZero);
+        return EarthRadiusKm * c;
     }
 
     /// <summary>The distance, or null when either end has no position.</summary>

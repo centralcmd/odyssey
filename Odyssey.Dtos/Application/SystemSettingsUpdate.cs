@@ -485,6 +485,11 @@ public sealed record SystemSettingsUpdate
         "Places on a schedule must be between {1} and {2}.")]
     public int? WeatherMaxTrackedPoints { get; set; }
 
+    [Range(SystemSettingsBounds.WeatherNearestMaxDistanceKmMin,
+        SystemSettingsBounds.WeatherNearestMaxDistanceKmMax, ErrorMessage =
+        "The nearest-point distance must be a whole number from {1} to {2} km.")]
+    public int? WeatherNearestMaxDistanceKm { get; set; }
+
     /// <summary>
     /// A weather location id, or empty for none. Must be selectable — weather on, not archived, not being
     /// purged — which <c>SystemSettingsService</c> checks inside the write's transaction (400 otherwise).

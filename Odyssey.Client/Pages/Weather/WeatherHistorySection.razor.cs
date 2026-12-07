@@ -30,7 +30,7 @@ public partial class WeatherHistorySection
     /// <summary>The point's historical data is off: the notice over what was measured before.</summary>
     [Parameter] public bool HistoryOff { get; set; }
 
-    /// <summary>The section meta — on a linked location, where the weather comes from (<i>from Oslo · 2 km</i>).</summary>
+    /// <summary>The section meta — on a place, where the weather comes from (<i>from Oslo · 2 km</i>).</summary>
     [Parameter] public string? Meta { get; set; }
 
     /// <summary>weather.points.update — with <see cref="CanOpenSettings"/>, points at the missing setting.</summary>

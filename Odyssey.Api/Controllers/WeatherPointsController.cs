@@ -29,16 +29,17 @@ public sealed class WeatherPointsController(WeatherPointService service) : Contr
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(PagedResult<ExistingWeatherPoint>))]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [EndpointSummary("Every weather point, paged; sortBy=LinkedLocationCount needs locations.read.")]
+    [EndpointSummary("Every weather point, paged.")]
     public async Task<IActionResult> Get([FromQuery] WeatherPointsQueryParams query, CancellationToken cancellationToken = default)
     {
-        // The order alone counts places, so it is refused rather than served unsorted (AC 19).
-        if (query.SortBy == WeatherPointSortBy.LinkedLocationCount && !CanReadLocations())
+        // Places pick their nearest point at read time (issue #665 §5.5): there is no stored link left to count.
+        if (query.SortBy == WeatherPointSortBy.LinkedLocationCount)
         {
-            return Forbid();
+            ModelState.AddModelError("sortBy", "Sorting by linked places is no longer supported.");
+            return ValidationProblem(ModelState);
         }
 
-        return Ok(await service.ListAsync(query, CanReadLocations(), cancellationToken));
+        return Ok(await service.ListAsync(query, cancellationToken));
     }
 
     [HttpGet("{weatherPointId:guid}", Name = "GetWeatherPoint")]
@@ -48,20 +49,22 @@ public sealed class WeatherPointsController(WeatherPointService service) : Contr
     [EndpointSummary("One weather point.")]
     public async Task<IActionResult> Get([FromRoute] Guid weatherPointId, CancellationToken cancellationToken = default)
     {
-        var point = await service.GetAsync(weatherPointId, CanReadLocations(), cancellationToken);
+        var point = await service.GetAsync(weatherPointId, cancellationToken);
         return point is null ? PointNotFound(weatherPointId) : Ok(point);
     }
 
-    [HttpGet("{weatherPointId:guid}/linked-locations", Name = "GetWeatherPointLinkedLocations")]
+    [HttpGet("{weatherPointId:guid}/nearby-locations", Name = "GetWeatherPointNearbyLocations")]
     [Authorize(Policy = PermissionClaims.WeatherPointsRead)]
     [Authorize(Policy = PermissionClaims.LocationsRead)]
-    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(IReadOnlyList<WeatherPointLinkedLocation>))]
+    [EnableRateLimiting(WeatherRateLimiting.ReadPolicy)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(WeatherPointNearbyLocations))]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
-    [EndpointSummary("The places that use a weather point: id, name and whole-km distance only.")]
-    public async Task<IActionResult> LinkedLocations([FromRoute] Guid weatherPointId, CancellationToken cancellationToken = default)
+    [EndpointSummary("The places whose nearest weather point (forecast or history, within the cutoff) is this one.")]
+    public async Task<IActionResult> NearbyLocations([FromRoute] Guid weatherPointId, CancellationToken cancellationToken = default)
     {
-        var linked = await service.LinkedLocationsAsync(weatherPointId, cancellationToken);
-        return linked is null ? PointNotFound(weatherPointId) : Ok(linked);
+        Response.Headers.CacheControl = "private, no-store";
+        var nearby = await service.NearbyLocationsAsync(weatherPointId, cancellationToken);
+        return nearby is null ? PointNotFound(weatherPointId) : Ok(nearby);
     }
 
     [HttpPost(Name = "PostWeatherPoint")]
@@ -87,7 +90,7 @@ public sealed class WeatherPointsController(WeatherPointService service) : Contr
             return Forbid();
         }
 
-        var created = await service.CreateAsync(request, userId, cancellationToken, CanReadLocations());
+        var created = await service.CreateAsync(request, userId, cancellationToken);
         return CreatedAtRoute("GetWeatherPoint", new { weatherPointId = created.WeatherPointId }, created);
     }
 
@@ -109,7 +112,7 @@ public sealed class WeatherPointsController(WeatherPointService service) : Contr
             return this.MissingUserProblem();
         }
 
-        var result = await service.UpdateAsync(weatherPointId, request, userId, CanReadLocations(), cancellationToken);
+        var result = await service.UpdateAsync(weatherPointId, request, userId, cancellationToken);
         return result is null ? PointNotFound(weatherPointId) : Ok(result);
     }
 

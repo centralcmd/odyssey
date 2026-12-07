@@ -1,7 +1,9 @@
+using Odyssey.Dtos;
+
 namespace Odyssey.Core.Weather;
 
 /// <summary>
-/// The four weather settings as the scheduler and the read path consume them (issue #348 §11).
+/// The five weather settings as the scheduler and the read path consume them (issue #348 §11).
 /// </summary>
 /// <param name="Contact">
 /// The MET contact, or <see langword="null"/> when it is empty <b>or unusable</b>. Fail closed: a stored
@@ -11,12 +13,14 @@ namespace Odyssey.Core.Weather;
 /// The household default, or <see langword="null"/> when empty or not a GUID. Selectability is the
 /// caller's question — a point that is no longer selectable is treated as unset on read.
 /// </param>
+/// <param name="NearestMaxDistanceKm">How far a place may be from a weather point and still use it (issue #665).</param>
 public sealed record WeatherSettings(
     string? Contact,
     int RefreshIntervalMinutes,
     int MaxTrackedPoints,
     Guid? HouseholdDefaultPointId,
-    bool IsDegraded)
+    bool IsDegraded,
+    int NearestMaxDistanceKm = SystemSettingsDefaults.WeatherNearestMaxDistanceKm)
 {
     public bool IsConfigured => Contact is not null;
 }

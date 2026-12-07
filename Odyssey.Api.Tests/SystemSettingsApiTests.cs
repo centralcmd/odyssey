@@ -170,8 +170,8 @@ public class SystemSettingsApiTests(SystemSettingsApiTests.Host host) : SharedAp
         // settings (issue #446), then +9 for the news reader (issue #470), then +2 for the OPML import caps (issue #508),
         // then +1 for the calendar link cap (issue #521), then +4 for podcasts (issue #556), then +2 for AI recipe import (issue #602),
         // then +1 for the full-article extraction page-size cap (issue #605), then +2 for AI extraction (issue #605 Phase 2),
-        // then +1 for the per-fetch item cap.
-        Assert.Equal(99, rows.Count);
+        // then +1 for the per-fetch item cap, then +1 for the nearest-weather-point cutoff (issue #665).
+        Assert.Equal(100, rows.Count);
         Assert.Equal(SystemSettingsKeys.AllKeys.OrderBy(k => k), rows.Select(r => r.Key).OrderBy(k => k));
     }
 
@@ -359,6 +359,38 @@ public class SystemSettingsApiTests(SystemSettingsApiTests.Host host) : SharedAp
         var response = await client.PutAsJsonAsync(Path, new SystemSettingsUpdate { ContractMaxSummaryContracts = 100001 });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    /// <summary>Issue #665: the nearest weather point cutoff round-trips at both bounds and refuses either side.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(500)]
+    public async Task Put_WeatherNearestMaxDistanceKm_AtABound_RoundTrips(int km)
+    {
+        var factory = Factory.ForCaller(FullAccess);
+        using var client = factory.CreateClient();
+
+        var response = await client.PutAsJsonAsync(Path, new SystemSettingsUpdate { WeatherNearestMaxDistanceKm = km });
+
+        response.EnsureSuccessStatusCode();
+        Assert.Equal(km, (await response.Content.ReadFromJsonAsync<SystemSettingsDto>())!.WeatherNearestMaxDistanceKm);
+        var read = await client.GetFromJsonAsync<SystemSettingsDto>(Path);
+        Assert.Equal(km, read!.WeatherNearestMaxDistanceKm);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(501)]
+    public async Task Put_WeatherNearestMaxDistanceKm_OutsideItsBounds_ReturnsBadRequest_AndPersistsNothing(int km)
+    {
+        var factory = Factory.ForCaller(FullAccess);
+        using var client = factory.CreateClient();
+
+        var response = await client.PutAsJsonAsync(Path, new SystemSettingsUpdate { WeatherNearestMaxDistanceKm = km });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var read = await client.GetFromJsonAsync<SystemSettingsDto>(Path);
+        Assert.Equal(Odyssey.Dtos.SystemSettingsDefaults.WeatherNearestMaxDistanceKm, read!.WeatherNearestMaxDistanceKm);
     }
 
     [Fact]

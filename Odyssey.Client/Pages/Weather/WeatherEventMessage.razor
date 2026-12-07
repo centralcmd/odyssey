@@ -1,0 +1,25 @@
+@using Odyssey.Client.Components
+@*
+    One state line of the event dialog's Weather section (CalendarEventWeatherSection): an icon, fixed client text and
+    an optional way out. Role is status or alert, as the state decides.
+*@
+<div class="wx-ev-msg" role="@Role">
+    <span aria-hidden="true"><OdsMIcon Name="@Icon" Size="18" /></span>
+    <div>
+        <p>@Text</p>
+        @if (Action is not null)
+        {
+            <div class="wx-ev-act">@Action</div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Role { get; set; } = "status";
+
+    [Parameter, EditorRequired] public string Icon { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Text { get; set; } = string.Empty;
+
+    [Parameter] public RenderFragment? Action { get; set; }
+}

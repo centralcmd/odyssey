@@ -12,8 +12,8 @@ namespace Odyssey.Core.Locations;
 /// Delete, merge, <c>?referenced=</c>, <c>usage</c> and <c>otherUses</c> all read it.
 /// </summary>
 /// <remarks>
-/// Weather is no longer a use (issue #387 §8): a place's weather link is a column on the place itself
-/// (<c>Locations.WeatherPointId</c>), and the preference and household default name a weather point, not a place.
+/// Weather is not a use (issues #387 §8, #665): a place picks its nearest weather point at read time and stores no
+/// link, and the preference and household default name a weather point, not a place.
 /// </remarks>
 /// <remarks>
 /// Adding a sixth referencing table means extending <see cref="IsReferencedAsync"/>,
