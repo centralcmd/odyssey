@@ -8,6 +8,23 @@ automatically by [release-please](https://github.com/googleapis/release-please) 
 Entries start at 0.16.0; releases before it are recorded only in the
 [GitHub tags](https://github.com/centralcmd/odyssey/tags).
 
+## [0.57.0](https://github.com/centralcmd/odyssey/compare/v0.56.0...v0.57.0) (2026-12-07)
+
+
+### ⚠ BREAKING CHANGES
+
+* PUT /api/locations/{id}/weather-point, the weatherPoint and weatherPointDistanceKm fields on locations, linkedLocationCount and the LinkedLocationCount sort are removed; reads carry the nearest match instead.
+
+### Features
+
+* **client:** draw weather with met norway's own symbols ([#666](https://github.com/centralcmd/odyssey/issues/666)) ([35334c2](https://github.com/centralcmd/odyssey/commit/35334c24dbf8b48a7f3edd954cc4f956a22ac1d5))
+* use the nearest weather point instead of linking places to points ([#669](https://github.com/centralcmd/odyssey/issues/669)) ([f0b85c2](https://github.com/centralcmd/odyssey/commit/f0b85c2054e98f56cc1774208db55c84325c9457))
+
+
+### Bug Fixes
+
+* **client:** remove the divider above the journal leaf weather ([#664](https://github.com/centralcmd/odyssey/issues/664)) ([a94c55e](https://github.com/centralcmd/odyssey/commit/a94c55ef1ef5d8350a4ccb1043c3726fe9c74194))
+
 ## [0.56.0](https://github.com/centralcmd/odyssey/compare/v0.55.0...v0.56.0) (2026-12-06)
 
 
