@@ -65,9 +65,9 @@ public partial class Home
     // ── Net-worth chart currency ──
     // The reader's pick from the chart's settings, kept in the same page state. Null follows the main
     // currency; a kept code that is no longer an active currency falls back to it. Only the chart follows
-    // it: the header figure and the allocation donuts stay in the main currency.
+    // it: the header figure stays in the main currency, and the allocation donuts have a pick of their own.
     private string? _chartCurrencyCode;
-    private IReadOnlyList<OdsOption> _chartCurrencyOptions = [];
+    private IReadOnlyList<OdsOption> _currencyOptions = [];
 
     // The currency the drawn series was requested in, set with it, so a figure is never formatted in a
     // currency other than the one its numbers are in.
@@ -76,6 +76,23 @@ public partial class Home
     private string ChartCurrency => _chartCurrencyCode ?? _mainCurrencyCode;
 
     private string HistoryCurrency => _historyCurrencyCode ?? ChartCurrency;
+
+    // ── Allocation currency ──
+    // The same pick for the asset / liability donuts, behind their settings buttons and kept in the same page
+    // state. Null follows the main currency, whose figures are the header's own totals; any other code fetches
+    // the totals again in it. Only the donuts follow it.
+    private string? _allocationCurrencyCode;
+    private AccountTotals? _allocationTotals;
+    private bool _allocationDialogOpen;
+    private int _allocationRequest;
+
+    private string AllocationCurrency => _allocationCurrencyCode ?? _mainCurrencyCode;
+
+    // What the donuts draw: the header's totals for the main currency, else their own. A failed fetch falls back
+    // to the header's totals, and the formatting follows whichever response is drawn, never the pick.
+    private AccountTotals? ShownAllocation => DashboardFigures.ShownAllocation(_allocationTotals, _totals);
+
+    private string ShownAllocationCurrency => DashboardFigures.AllocationCurrency(ShownAllocation, _mainCurrencyCode);
 
     /// <summary>Unique per page instance: the id the chart's info button is described by.</summary>
     private string ChartAboutId { get; } = $"nw-about-{Guid.NewGuid():N}";
@@ -90,6 +107,7 @@ public partial class Home
         await LoadPermissionsAsync();
 
         string? keptChartCurrency = null;
+        string? keptAllocationCurrency = null;
         if (_canReadAccounts && await PageState.LoadAsync<HomePageState>(PageStateKey) is { } kept)
         {
             if (kept.NetWorthRange is { Error: null } range)
@@ -98,6 +116,7 @@ public partial class Home
             }
 
             keptChartCurrency = kept.NetWorthCurrencyCode;
+            keptAllocationCurrency = kept.AllocationCurrencyCode;
         }
 
         // The currency is resolved once, before the fan-out, for every surface that prices in it: the net-worth
@@ -110,7 +129,7 @@ public partial class Home
 
         if (_canReadAccounts)
         {
-            await ResolveChartCurrencyAsync(keptChartCurrency);
+            await ResolveKeptCurrenciesAsync(keptChartCurrency, keptAllocationCurrency);
         }
 
         var work = new List<Task>();
@@ -168,7 +187,7 @@ public partial class Home
         // together; the history joins them unless its window starts at the earliest opening, which
         // only the list can supply. Failures degrade silently into the header's problem rollup.
         var listTask = Accounts.ListAllAsync();
-        var totalsTask = LoadTotalsAsync();
+        var totalsTask = Task.WhenAll(LoadTotalsAsync(), LoadAllocationAsync());
         if (RangeNeedsEarliest)
         {
             _accounts = (await listTask).ValueOr([]);
@@ -219,34 +238,77 @@ public partial class Home
     private async Task ApplyRangeAsync(NetWorthRange range)
     {
         _range = range;
-        PageState.QueueSave(PageStateKey, new HomePageState { NetWorthRange = range, NetWorthCurrencyCode = _chartCurrencyCode });
+        SavePageState();
         _isLoadingHistory = true;
         await LoadHistoryAsync();
     }
 
+    // One writer for the page state, so a save from one surface never drops another's setting.
+    private void SavePageState() => PageState.QueueSave(PageStateKey, new HomePageState
+    {
+        NetWorthRange = _range,
+        NetWorthCurrencyCode = _chartCurrencyCode,
+        AllocationCurrencyCode = _allocationCurrencyCode,
+    });
+
+    private async Task ApplyAllocationCurrencyAsync(string code)
+    {
+        _allocationCurrencyCode = DashboardFigures.KeptCurrency(code, _currencyOptions, _mainCurrencyCode);
+        SavePageState();
+        await LoadAllocationAsync();
+    }
+
+    // The donuts' totals in the reader's currency. The main currency needs no call of its own: the header's
+    // totals are already in it. A newer pick overtakes a slower request; only the latest may land.
+    private async Task LoadAllocationAsync()
+    {
+        var version = ++_allocationRequest;
+        if (_allocationCurrencyCode is not { } code)
+        {
+            _allocationTotals = null;
+            return;
+        }
+
+        var result = await Accounts.GetTotalsAsync(code);
+        if (version != _allocationRequest)
+        {
+            return;
+        }
+
+        _allocationTotals = result.IsSuccess ? result.Value : null;
+
+        // The pick is a setting and stays as it is; a fetch that failed this time is said, so the donuts drawn
+        // in the main currency and the pick the dialog shows never disagree unannounced.
+        if (_allocationTotals is null && _totals is not null)
+        {
+            Snackbar.Add(DashboardFigures.AllocationFallbackMessage(code, _mainCurrencyCode), Severity.Warning);
+        }
+    }
+
     // Raised by the dialog before ApplyRangeAsync, which saves and refetches for both.
     private void ApplyChartCurrency(string code) =>
-        _chartCurrencyCode = DashboardFigures.KeptChartCurrency(code, _chartCurrencyOptions, _mainCurrencyCode);
+        _chartCurrencyCode = DashboardFigures.KeptCurrency(code, _currencyOptions, _mainCurrencyCode);
 
-    // The kept chart currency must still be an active currency, matched case-insensitively; anything else,
-    // or a failed lookup, falls back to the main currency.
-    private async Task ResolveChartCurrencyAsync(string? kept)
+    // A kept currency must still be an active currency, matched case-insensitively; anything else, or a
+    // failed lookup, falls back to the main currency.
+    private async Task ResolveKeptCurrenciesAsync(string? keptChart, string? keptAllocation)
     {
         try
         {
-            _chartCurrencyOptions = await ReferenceData.CurrencyOptionsAsync();
+            _currencyOptions = await ReferenceData.CurrencyOptionsAsync();
         }
         catch (HttpRequestException)
         {
-            _chartCurrencyOptions = [];
+            _currencyOptions = [];
         }
 
-        _chartCurrencyCode = DashboardFigures.KeptChartCurrency(kept, _chartCurrencyOptions, _mainCurrencyCode);
+        _chartCurrencyCode = DashboardFigures.KeptCurrency(keptChart, _currencyOptions, _mainCurrencyCode);
+        _allocationCurrencyCode = DashboardFigures.KeptCurrency(keptAllocation, _currencyOptions, _mainCurrencyCode);
     }
 
-    // The donuts' slices are magnitudes already in the main currency; each well's tint says which
+    // The donuts' slices are magnitudes already in the drawn totals' currency; each well's tint says which
     // side a figure is on, so no sign is needed.
-    private string AllocationFormat(decimal value, OdsDonutSlice? slice) => FormatMoney(value);
+    private string AllocationFormat(decimal value, OdsDonutSlice? slice) => FormatIn(ShownAllocationCurrency, value);
 
     // Net worth is server-computed (issue #372's AccountTotalsService): it converts every
     // in-term account — and, when the response says PropertiesIncluded, every held property's
@@ -574,11 +636,15 @@ public partial class Home
 
     // The chart's figures are in the currency its series was requested in: the main currency's own
     // decimals when that is it, otherwise the chosen currency's from the reference data.
-    private string FormatChartMoney(decimal value) =>
-        string.Equals(HistoryCurrency, _mainCurrencyCode, StringComparison.OrdinalIgnoreCase)
+    private string FormatChartMoney(decimal value) => FormatIn(HistoryCurrency, value);
+
+    // Money in a given currency: the main currency's own decimals when that is it, otherwise that currency's
+    // from the reference data.
+    private string FormatIn(string currencyCode, decimal value) =>
+        string.Equals(currencyCode, _mainCurrencyCode, StringComparison.OrdinalIgnoreCase)
             ? FormatMoney(value)
-            : OdsMoney.Format(value, HistoryCurrency,
-                _minorUnitsByCode.TryGetValue(HistoryCurrency, out var units) ? units : OdsMoney.DefaultMinorUnits);
+            : OdsMoney.Format(value, currencyCode,
+                _minorUnitsByCode.TryGetValue(currencyCode, out var units) ? units : OdsMoney.DefaultMinorUnits);
 
     // A per-transaction amount is in its ACCOUNT's own currency, which is not necessarily the main
     // one, and nothing converts it here — so the row names that currency rather than the main one.

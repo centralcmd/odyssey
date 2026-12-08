@@ -1,0 +1,75 @@
+@*
+    CurrencySettingsDialog — a dashboard surface's currency setting (Odyssey Design System · Dashboard ·
+    CurrencyDialog): one Currency select, Cancel / Apply. The allocation donuts' settings button opens it
+    as "Allocation settings". The draft is re-seeded each time it opens, so Cancel discards it; Apply hands
+    the chosen code back through OnApply.
+*@
+
+<OdsModal Open="Open" OpenChanged="OpenChanged" OnClose="Close" Icon="settings" RequiredLegend="false"
+          Title="@TitleFragment" Subtitle="@SubtitleFragment">
+    <ChildContent>
+        <div class="ods-modal-body">
+            <OdsCurrencySelect Label="Currency" Value="@_code" ValueChanged="@((string v) => _code = v)"
+                               Options="Options" Help="@HelpText" />
+        </div>
+    </ChildContent>
+    <Footer>
+        <OdsButton Variant="OdsButtonVariant.Text" OnClick="Close">Cancel</OdsButton>
+        <OdsButton Variant="OdsButtonVariant.Filled" Icon="check" OnClick="Apply">Apply</OdsButton>
+    </Footer>
+</OdsModal>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    [Parameter] public string Subtitle { get; set; } = "Choose the currency the amounts are shown in.";
+
+    [Parameter] public bool Open { get; set; }
+
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+
+    /// <summary>The currency in force; the select opens on it.</summary>
+    [Parameter, EditorRequired] public string Value { get; set; } = "";
+
+    [Parameter, EditorRequired] public IReadOnlyList<OdsOption> Options { get; set; } = [];
+
+    /// <summary>The user's main currency, named in the help as the default.</summary>
+    [Parameter] public string? MainCurrencyCode { get; set; }
+
+    /// <summary>What the currency denominates, the help before its default.</summary>
+    [Parameter] public string Help { get; set; } = "Amounts are shown in this currency.";
+
+    /// <summary>The chosen code, on Apply.</summary>
+    [Parameter] public EventCallback<string> OnApply { get; set; }
+
+    private string? _code;
+    private bool _wasOpen;
+
+    private string HelpText => string.IsNullOrEmpty(MainCurrencyCode)
+        ? Help
+        : $"{Help} Defaults to your main currency ({MainCurrencyCode}).";
+
+    private RenderFragment TitleFragment => @<text>@Title</text>;
+
+    private RenderFragment SubtitleFragment => @<text>@Subtitle</text>;
+
+    protected override void OnParametersSet()
+    {
+        if (Open && !_wasOpen)
+        {
+            _code = Value;
+        }
+        _wasOpen = Open;
+    }
+
+    private async Task Apply()
+    {
+        if (!string.IsNullOrEmpty(_code))
+        {
+            await OnApply.InvokeAsync(_code);
+        }
+        await Close();
+    }
+
+    private async Task Close() => await OpenChanged.InvokeAsync(false);
+}

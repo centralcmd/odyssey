@@ -133,4 +133,7 @@ public sealed class HomePageState
 
     /// <summary>The currency the net-worth chart is drawn in; null follows the user's main currency.</summary>
     public string? NetWorthCurrencyCode { get; set; }
+
+    /// <summary>The currency the allocation donuts are drawn in; null follows the user's main currency.</summary>
+    public string? AllocationCurrencyCode { get; set; }
 }

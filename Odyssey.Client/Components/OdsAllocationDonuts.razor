@@ -20,19 +20,22 @@
         caller whose total row is not the same kind of figure on both sides
         (the total row receives a null slice, so one shared formatter cannot
         tell the two wells apart).
+
+    AssetsActions / LiabilitiesActions put controls (a settings button) in a
+    well's head, top right (the design's assetsActions / liabilitiesActions).
 *@
 
 <div class="@RootClass">
     @if (ShowAssets)
     {
         <div class="odc-alloc-card income">
-            @Well(AssetsTitle, AssetsSub, _assets, AssetsTotalLabel, AssetsIcon, AssetColors, AssetsEmpty, AssetsAriaLabel, AssetsFormat ?? Format)
+            @Well(AssetsTitle, AssetsSub, AssetsActions, _assets, AssetsTotalLabel, AssetsIcon, AssetColors, AssetsEmpty, AssetsAriaLabel, AssetsFormat ?? Format)
         </div>
     }
     @if (ShowLiabilities)
     {
         <div class="odc-alloc-card expense">
-            @Well(LiabilitiesTitle, LiabilitiesSub, _liabilities, LiabilitiesTotalLabel, LiabilitiesIcon, LiabilityColors, LiabilitiesEmpty, LiabilitiesAriaLabel, LiabilitiesFormat ?? Format)
+            @Well(LiabilitiesTitle, LiabilitiesSub, LiabilitiesActions, _liabilities, LiabilitiesTotalLabel, LiabilitiesIcon, LiabilityColors, LiabilitiesEmpty, LiabilitiesAriaLabel, LiabilitiesFormat ?? Format)
         </div>
     }
 </div>
@@ -55,6 +58,12 @@
 
     /// <summary>Sub-line for the liability well.</summary>
     [Parameter] public RenderFragment? LiabilitiesSub { get; set; }
+
+    /// <summary>Controls in the asset well's head, top right (e.g. a settings button).</summary>
+    [Parameter] public RenderFragment? AssetsActions { get; set; }
+
+    /// <summary>Controls in the liability well's head, top right.</summary>
+    [Parameter] public RenderFragment? LiabilitiesActions { get; set; }
 
     [Parameter] public string AssetsTotalLabel { get; set; } = "Total assets";
     [Parameter] public string LiabilitiesTotalLabel { get; set; } = "Total owed";
@@ -115,7 +124,7 @@
             .ToList();
 
     private RenderFragment Well(
-        string title, RenderFragment? sub, IReadOnlyList<OdsDonutSlice> data, string totalLabel,
+        string title, RenderFragment? sub, RenderFragment? actions, IReadOnlyList<OdsDonutSlice> data, string totalLabel,
         string icon, IReadOnlyList<string>? colors, string? empty, string? ariaLabel,
         Func<decimal, OdsDonutSlice?, string> format) => __builder =>
     {
@@ -130,6 +139,10 @@
                             <div class="odc-chart-sub">@sub</div>
                         }
                     </div>
+                    @if (actions is not null)
+                    {
+                        <div class="odc-chart-actions">@actions</div>
+                    }
                 </div>
                 <OdsEmptyLine Text="@empty" />
             </div>
@@ -138,7 +151,7 @@
         {
             <OdsDonut Layout="OdsDonutLayout.Stack" Data="data" CenterIcon="@icon" TotalLabel="@totalLabel"
                       Colors="colors" Format="format" AriaLabel="@(ariaLabel ?? $"{title} — donut chart")"
-                      Sub="sub">
+                      Sub="sub" Actions="actions">
                 <Title>@title</Title>
             </OdsDonut>
         }

@@ -17,7 +17,7 @@
 *@
 
 <div class="odc-donut-panel">
-    @if (Title is not null || Sub is not null)
+    @if (Title is not null || Sub is not null || Actions is not null)
     {
         <div class="odc-chart-head">
             <div>
@@ -30,6 +30,10 @@
                     <div class="odc-chart-sub">@Sub</div>
                 }
             </div>
+            @if (Actions is not null)
+            {
+                <div class="odc-chart-actions">@Actions</div>
+            }
         </div>
     }
     <div class="odc-donut-body @(Layout == OdsDonutLayout.Stack ? "stack" : null)">
@@ -69,6 +73,9 @@
 
     /// <summary>Sub-line under the title (e.g. "Where your money sits · 4 accounts").</summary>
     [Parameter] public RenderFragment? Sub { get; set; }
+
+    /// <summary>Controls in the head, top right (e.g. a settings button).</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
 
     /// <summary>Muted Material Icons watermark in the ring hole (e.g. "savings"). Never a number.</summary>
     [Parameter] public string? CenterIcon { get; set; }
