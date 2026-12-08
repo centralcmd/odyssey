@@ -31,6 +31,12 @@ public partial class WeatherForecastBody : IAsyncDisposable
     /// </summary>
     [Parameter] public bool ShowFoot { get; set; } = true;
 
+    /// <summary>
+    /// False drops yesterday's measured line and its UTC note. The dashboard card shows the forecast alone; a place's
+    /// Weather section keeps the line (design system · Weather.jsx <c>measured</c>).
+    /// </summary>
+    [Parameter] public bool ShowMeasured { get; set; } = true;
+
     /// <summary>Up to nine days from today, as the design shows.</summary>
     internal const int DaysShown = 9;
 

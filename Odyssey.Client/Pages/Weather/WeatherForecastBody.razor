@@ -3,8 +3,8 @@
 @*
     WeatherForecastBody — the Now block, the day strip, the measured line and the foot for ONE weather point
     (design system · Weather.jsx WeatherForecastBody, issue #388 §4). The dashboard card puts its header and
-    picker around it and turns the foot off (ShowFoot: its ⓘ carries the issue time and the attribution; a
-    stale warning stays); a place's Weather section puts a record-section label around it. Render it only
+    picker around it, turns the foot off (ShowFoot: its ⓘ carries the issue time and the attribution; a
+    stale warning stays) and drops the measured line (ShowMeasured); a place's Weather section puts a record-section label around it. Render it only
     for an Ok response that carries a step.
 *@
 
@@ -69,7 +69,7 @@
             <OdsLiveAnnouncer @ref="_announcer" />
         }
 
-        @if (yesterday?.Observed is { } o)
+        @if (ShowMeasured && yesterday?.Observed is { } o)
         {
             <div class="wx-measured">
                 <OdsMIcon Name="history" Size="16" />

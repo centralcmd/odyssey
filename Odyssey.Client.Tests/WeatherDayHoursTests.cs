@@ -580,6 +580,26 @@ public class WeatherDayHoursTests : IDisposable
         Assert.Contains("Not up to date", note.TextContent);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Yesterdays_measured_line_shows_only_where_the_host_keeps_it(bool showMeasured)
+    {
+        var (ctx, weather) = Context();
+        using var _ = ctx;
+        var yesterday = new WeatherDaySummary { Date = Today.AddDays(-1), Observed = new WeatherDayObserved { MinTempC = 2, MaxTempC = 9, PrecipitationMm = 1.2m } };
+        var body = ctx.Render<WeatherForecastBody>(p => p
+            .Add(b => b.Current, Current())
+            .Add(b => b.Days, [yesterday, .. Days()])
+            .Add(b => b.ShowMeasured, showMeasured)
+            .Add(b => b.Reads, new WeatherPointReads(weather.Object, new FakeTime(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero)))));
+
+        // The dashboard card drops the line and its UTC note; a place's Weather section keeps both.
+        Assert.Equal(showMeasured ? 1 : 0, body.FindAll(".wx-measured").Count);
+        Assert.Equal(showMeasured, body.Markup.Contains("Station day in UTC", StringComparison.Ordinal));
+        Assert.NotEmpty(body.FindAll("button.wx-day-btn"));
+    }
+
     // ── Hosts ─────────────────────────────────────────────────────────────────────────────────────
 
     private sealed class Claims(IReadOnlyList<string> permissions) : AuthenticationStateProvider

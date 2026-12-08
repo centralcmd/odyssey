@@ -171,6 +171,7 @@ public class WeatherClientTests : IDisposable
                 Status = WeatherStatus.Ok,
                 Days =
                 [
+                    new WeatherDaySummary { Date = today.AddDays(-1), Observed = new WeatherDayObserved { MinTempC = 2, MaxTempC = 9, PrecipitationMm = 1.2m } },
                     new WeatherDaySummary { Date = today, Forecast = new WeatherDayForecast { SymbolCode = "rain", MinTempC = 4, MaxTempC = 11, CoverageHours = 14, PrecipitationMm = 6.2m } },
                     new WeatherDaySummary { Date = today.AddDays(1), Forecast = new WeatherDayForecast { SymbolCode = "cloudy", MinTempC = 3, MaxTempC = 9, CoverageHours = 24 } },
                 ],
@@ -192,6 +193,9 @@ public class WeatherClientTests : IDisposable
         // The foot's issue time and attribution moved behind the ⓘ: its text form describes the button.
         Assert.Empty(card.FindAll(".wx-foot"));
         Assert.Empty(card.FindAll(".wx-attr"));
+        // Yesterday's measured line is the place page's, not the card's.
+        Assert.Empty(card.FindAll(".wx-measured"));
+        Assert.DoesNotContain("Station day in UTC", card.Markup);
         var about = card.Find("button[aria-label='About this forecast']");
         var described = card.Find($"#{about.GetAttribute("aria-describedby")}").TextContent;
         Assert.StartsWith("Forecast issued ", described);
