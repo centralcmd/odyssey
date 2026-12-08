@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -493,6 +494,26 @@ public class InstrumentsApiTests(InstrumentsApiTests.Host host) : SharedApiHostT
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"/api/instruments/history?to={Future:yyyy-MM-dd}")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/instruments/history?interval=Hourly")).StatusCode);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await client.GetAsync("/api/instruments/history?mainCurrency=XXQ")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("ids={0}&ids={1}&ids={2}&ids={3}&ids={4}", "ids")]
+    [InlineData("from=1899-12-31", "from")]
+    [InlineData("mainCurrency=NO1", "mainCurrency")]
+    [InlineData("mainCurrency=NOKK", "mainCurrency")]
+    public async Task History_NamesTheRejectedField(string query, string field)
+    {
+        var factory = Factory.ForCaller(Owner);
+        using var client = factory.CreateClient();
+        var url = "/api/instruments/history?" + string.Format(CultureInfo.InvariantCulture, query,
+            [.. Enumerable.Range(0, InstrumentPriceHistoryQuery.MaxInstruments + 1).Select(_ => (object)Guid.NewGuid())]);
+
+        var response = await client.GetAsync(url);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var keys = body.RootElement.GetProperty("errors").EnumerateObject().Select(p => p.Name).ToList();
+        Assert.Contains(keys, key => string.Equals(key, field, StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
