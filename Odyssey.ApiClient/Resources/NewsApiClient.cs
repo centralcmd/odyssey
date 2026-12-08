@@ -124,6 +124,12 @@ public interface INewsApiClient
     /// <summary>Queue the AI extraction (§5.5): <paramref name="disclosureVersion"/> is the one the caller showed and consented to.</summary>
     Task<ApiResult<NewsArticleExtractionSummary>> RequestAiExtractionAsync(Guid id, string disclosureVersion, CancellationToken ct = default);
 
+    /// <summary>Queue the standard extraction of a feed's articles not yet extracted; repeat while <c>RemainingCount</c> &gt; 0.</summary>
+    Task<ApiResult<NewsFeedExtractionResult>> RequestFeedStandardExtractionAsync(Guid feedId, CancellationToken ct = default);
+
+    /// <summary>Queue the AI extraction of a feed's articles not yet AI-extracted, under one consent.</summary>
+    Task<ApiResult<NewsFeedExtractionResult>> RequestFeedAiExtractionAsync(Guid feedId, string disclosureVersion, CancellationToken ct = default);
+
     /// <summary>The AI extraction's disclosure, consent text, on/off state and today's allowance (§5.6).</summary>
     Task<ApiResult<NewsAiExtractionOptions>> GetAiExtractionOptionsAsync(CancellationToken ct = default);
 
@@ -133,6 +139,9 @@ public interface INewsApiClient
 
     /// <summary>One <c>mark-read</c> request; repeat it with the same arguments while <see cref="MarkNewsReadResult.HasMore"/>.</summary>
     Task<ApiResult<MarkNewsReadResult>> MarkReadAsync(NewsArticleListFilter filter, DateTime asOfUtc, CancellationToken ct = default);
+
+    /// <summary>One <c>mark-unread</c> request, the mirror of <see cref="MarkReadAsync"/>; repeat it while <see cref="MarkNewsReadResult.HasMore"/>.</summary>
+    Task<ApiResult<MarkNewsReadResult>> MarkUnreadAsync(NewsArticleListFilter filter, DateTime asOfUtc, CancellationToken ct = default);
 
     Task<ApiResult> SetArticleTagsAsync(Guid id, IReadOnlyCollection<Guid> tagIds, CancellationToken ct = default);
 
@@ -277,6 +286,13 @@ public sealed class NewsApiClient(IOdysseyApi api) : INewsApiClient
         api.SendAsync<NewsArticleExtractionSummary>(HttpMethod.Post, $"{Articles}/{id}/extractions/ai",
             new NewsAiExtractionRequest { Consent = true, DisclosureVersion = disclosureVersion }, ct);
 
+    public Task<ApiResult<NewsFeedExtractionResult>> RequestFeedStandardExtractionAsync(Guid feedId, CancellationToken ct = default) =>
+        api.SendAsync<NewsFeedExtractionResult>(HttpMethod.Post, $"{Feeds}/{feedId}/extractions/standard", null, ct);
+
+    public Task<ApiResult<NewsFeedExtractionResult>> RequestFeedAiExtractionAsync(Guid feedId, string disclosureVersion, CancellationToken ct = default) =>
+        api.SendAsync<NewsFeedExtractionResult>(HttpMethod.Post, $"{Feeds}/{feedId}/extractions/ai",
+            new NewsAiExtractionRequest { Consent = true, DisclosureVersion = disclosureVersion }, ct);
+
     public Task<ApiResult<NewsAiExtractionOptions>> GetAiExtractionOptionsAsync(CancellationToken ct = default) =>
         api.GetAsync<NewsAiExtractionOptions>("api/news-ai-extraction/options", ct);
 
@@ -294,10 +310,16 @@ public sealed class NewsApiClient(IOdysseyApi api) : INewsApiClient
         api.SendAsync<MarkNewsReadResult>(HttpMethod.Post, $"{Articles}/read-state",
             new NewsArticlesReadStateBulk { ArticleIds = [.. articleIds], IsRead = isRead }, ct);
 
-    public Task<ApiResult<MarkNewsReadResult>> MarkReadAsync(NewsArticleListFilter filter, DateTime asOfUtc, CancellationToken ct = default)
+    public Task<ApiResult<MarkNewsReadResult>> MarkReadAsync(NewsArticleListFilter filter, DateTime asOfUtc, CancellationToken ct = default) =>
+        MarkAllAsync("mark-read", filter, asOfUtc, ct);
+
+    public Task<ApiResult<MarkNewsReadResult>> MarkUnreadAsync(NewsArticleListFilter filter, DateTime asOfUtc, CancellationToken ct = default) =>
+        MarkAllAsync("mark-unread", filter, asOfUtc, ct);
+
+    private Task<ApiResult<MarkNewsReadResult>> MarkAllAsync(string action, NewsArticleListFilter filter, DateTime asOfUtc, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(filter);
-        return api.SendAsync<MarkNewsReadResult>(HttpMethod.Post, $"{Articles}/mark-read", new MarkNewsRead
+        return api.SendAsync<MarkNewsReadResult>(HttpMethod.Post, $"{Articles}/{action}", new MarkNewsRead
         {
             FeedIds = filter.FeedIds is null ? null : [.. filter.FeedIds],
             TagIds = filter.TagIds is null ? null : [.. filter.TagIds],

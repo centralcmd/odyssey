@@ -16,7 +16,7 @@
 <OdsModal Open="Open" OpenChanged="OpenChanged" Icon="auto_awesome" TitleLevel="2"
           InitialFocus="OdsModalInitialFocus.Cancel" ReturnFocusToId="@ReturnFocusToId"
           RequiredLegend="false" DescribedById="@(_phase == Phase.Resolved ? DisclosureId : null)">
-    <Title>Extract with AI</Title>
+    <Title>@(FeedId is null ? "Extract with AI" : "Extract full articles with AI")</Title>
     <ChildContent>
         @switch (_phase)
         {
@@ -48,7 +48,7 @@
                     <div class="fan-xfer">
                         <div class="fan-xfer-node">
                             <span class="fan-xfer-ic in"><OdsMIcon Name="lock" Style="font-size: var(--icon-sm);" /></span>
-                            <div class="fan-xfer-meta"><div class="fan-xfer-t">Odyssey</div><div class="fan-xfer-s">This article’s page</div></div>
+                            <div class="fan-xfer-meta"><div class="fan-xfer-t">Odyssey</div><div class="fan-xfer-s">@(FeedId is null ? "This article’s page" : "Pages of this feed’s articles")</div></div>
                         </div>
                         <span class="fan-xfer-arrow"><OdsMIcon Name="arrow_forward" /></span>
                         <div class="fan-xfer-node">
@@ -64,11 +64,15 @@
                     }
                     else
                     {
-                        <p class="nw-dialog-line">The result is labelled AI-extracted. It may differ from the page.</p>
+                        @if (FeedId is not null)
+                        {
+                            <p class="nw-dialog-line">Queues the articles not yet extracted with AI, up to today’s remaining AI extractions.</p>
+                        }
+                        <p class="nw-dialog-line">@(FeedId is null ? "The result is labelled AI-extracted. It may differ from the page." : "Each result is labelled AI-extracted. It may differ from its page.")</p>
                         <p class="nw-dialog-line nw-muted">@RemainingText</p>
                         <div class="@(_error ? "fan-consent-check nw-ai-invalid" : "fan-consent-check")">
                             <OdsCheckbox Id="@ConsentId" Checked="_checked" CheckedChanged="OnChecked"
-                                         Label="@($"I agree to send this page to {o.Processor}, named above.")"
+                                         Label="@(FeedId is null ? $"I agree to send this page to {o.Processor}, named above." : $"I agree to send these pages to {o.Processor}, named above.")"
                                          aria-required="true"
                                          aria-invalid="@(_error ? "true" : null)"
                                          aria-describedby="@(_error ? ConsentErrorId : null)" />

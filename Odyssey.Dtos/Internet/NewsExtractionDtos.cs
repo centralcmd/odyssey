@@ -85,6 +85,18 @@ public sealed record NewsAiExtractionRequest
     public string? DisclosureVersion { get; set; }
 }
 
+/// <summary>
+/// What <c>POST /api/news-feeds/{id}/extractions/{method}</c> did: the articles it queued, and how many more of the feed's
+/// articles with a link and no request of that method are still waiting for a free queue place (or, for AI, a free AI
+/// extraction today). The client says to run it again while <see cref="RemainingCount"/> is above zero.
+/// </summary>
+public sealed record NewsFeedExtractionResult
+{
+    public int QueuedCount { get; set; }
+
+    public int RemainingCount { get; set; }
+}
+
 /// <summary><c>GET /api/news-ai-extraction/options</c> (§5.6): every value served, none compiled into a client.</summary>
 public sealed record NewsAiExtractionOptions
 {

@@ -80,7 +80,43 @@ public sealed class NewsAiExtractionService(
             validate: async ct => snapshot = await ValidateAsync(disclosureVersion, ct));
     }
 
-    private async Task<AiProcessorSettings> ValidateAsync(string? disclosureVersion, CancellationToken cancellationToken)
+    /// <summary>
+    /// Queues an AI extraction of the feed's articles with a link and no AI request yet, newest first, up to the caller's
+    /// free queue places and today's remaining AI extractions, under one consent for all of them. <c>null</c> for an
+    /// unknown feed, a podcast or one pending deletion. The same gates as one article run once, before anything is queued.
+    /// </summary>
+    public async Task<NewsFeedExtractionResult?> RequestForFeedAsync(
+        Guid feedId, bool consent, string? disclosureVersion, string userId, CancellationToken cancellationToken)
+    {
+        if (!consent)
+        {
+            throw new DomainValidationException("Confirm that the article pages may be sent before starting the AI extraction.", null, "consent");
+        }
+
+        AiProcessorSettings? snapshot = null;
+        return await extractions.RequestForFeedAsync(
+            feedId,
+            NewsExtractionMethod.Ai,
+            userId,
+            configure: row =>
+            {
+                row.RequestDisclosureVersion = NewsAiExtractionDisclosure.Compute(snapshot!);
+                row.RequestBaseUrlOrigin = Truncate(AiDestination.Origin(snapshot!.BaseUrl), 256);
+            },
+            cancellationToken,
+            validate: async ct =>
+            {
+                (snapshot, var remaining) = await ValidateWithRemainingAsync(disclosureVersion, ct);
+                return remaining;
+            });
+    }
+
+    private async Task<AiProcessorSettings> ValidateAsync(string? disclosureVersion, CancellationToken cancellationToken) =>
+        (await ValidateWithRemainingAsync(disclosureVersion, cancellationToken)).Snapshot;
+
+    /// <summary>Every gate of an AI request; also answers how many AI extractions today's cap still allows (at least one).</summary>
+    private async Task<(AiProcessorSettings Snapshot, int Remaining)> ValidateWithRemainingAsync(
+        string? disclosureVersion, CancellationToken cancellationToken)
     {
         if (!await settings.IsEnabledAsync(cancellationToken))
         {
@@ -109,12 +145,13 @@ public sealed class NewsAiExtractionService(
 
         var now = Now;
         var cap = await settings.GetMaxPerDayAsync(cancellationToken);
-        if (await NewsAiExtractionUsageCounter.CommittedAsync(context, now, cancellationToken) >= cap)
+        var committed = await NewsAiExtractionUsageCounter.CommittedAsync(context, now, cancellationToken);
+        if (committed >= cap)
         {
             throw NewsErrors.AiExtractionDailyCap(NewsAiExtractionUsageCounter.SecondsToNextDay(now));
         }
 
-        return snapshot;
+        return (snapshot, cap - committed);
     }
 
     private async Task<SecretReadState> CredentialAsync(CancellationToken cancellationToken) =>

@@ -180,6 +180,9 @@ public static class NewsErrors
     public static NewsException ExtractionOff(Guid articleId) => new(
         HttpStatusCode.Conflict, NewsErrorCodes.ExtractionOff, $"Full-text extraction is off for the feed of news article {articleId}.");
 
+    public static NewsException ExtractionOffForFeed(Guid feedId) => new(
+        HttpStatusCode.Conflict, NewsErrorCodes.ExtractionOff, $"Full-text extraction is off for news feed {feedId}.");
+
     public static NewsException ExtractionAutoNotEligible(Guid articleId) => new(
         HttpStatusCode.Conflict, NewsErrorCodes.ExtractionAutoNotEligible,
         $"News article {articleId} is not eligible for automatic extraction.");

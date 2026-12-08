@@ -159,11 +159,26 @@ public sealed class NewsArticlesController(
     [ProducesResponseType(StatusCodes.Status503ServiceUnavailable, Type = typeof(ProblemDetails))]
     [EndpointSummary("Mark read what the list's filters match, up to the first page's asOfUtc; repeat while hasMore.")]
     [ProducesResponseType(StatusCodes.Status429TooManyRequests, Type = typeof(ProblemDetails))]
-    public async Task<IActionResult> MarkRead([FromBody] MarkNewsRead request, CancellationToken cancellationToken = default)
+    public Task<IActionResult> MarkRead([FromBody] MarkNewsRead request, CancellationToken cancellationToken = default) =>
+        MarkAllAsync(request, articles.MarkReadAsync, cancellationToken);
+
+    [HttpPost("mark-unread")]
+    [Authorize(Policy = PermissionClaims.NewsUpdate)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(MarkNewsReadResult))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests, Type = typeof(ProblemDetails))]
+    [EndpointSummary("Mark unread what the list's filters match, up to asOfUtc; repeat while hasMore. The mirror of mark-read.")]
+    public Task<IActionResult> MarkUnread([FromBody] MarkNewsRead request, CancellationToken cancellationToken = default) =>
+        MarkAllAsync(request, articles.MarkUnreadAsync, cancellationToken);
+
+    private async Task<IActionResult> MarkAllAsync(
+        MarkNewsRead request, Func<MarkNewsRead, CancellationToken, Task<MarkNewsReadResult>> mark, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.Search))
         {
-            return Ok(await articles.MarkReadAsync(request, cancellationToken));
+            return Ok(await mark(request, cancellationToken));
         }
 
         // A search-filtered mark-read runs the same full-text query as a search, so it takes the same limiter.
@@ -178,7 +193,7 @@ public sealed class NewsArticlesController(
             return SearchLimited(retryAfter);
         }
 
-        return Ok(await articles.MarkReadAsync(request, cancellationToken));
+        return Ok(await mark(request, cancellationToken));
     }
 
     [HttpPut("{id:guid}/tags")]
