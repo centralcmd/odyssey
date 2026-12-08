@@ -21,6 +21,7 @@ public static class InstrumentServiceCollectionExtensions
         services.TryAddScoped<InstrumentService>();
         services.TryAddScoped<InstrumentPriceService>();
         services.TryAddScoped<InstrumentWatchlistService>();
+        services.TryAddScoped<InstrumentPriceHistoryService>();
         return services;
     }
 }

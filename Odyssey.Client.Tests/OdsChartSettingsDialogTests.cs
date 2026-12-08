@@ -12,10 +12,10 @@ using Xunit;
 namespace Odyssey.Client.Tests;
 
 /// <summary>
-/// ChartRangeDialog (Odyssey Design System · Dashboard · ChartRangeDialog): the draft is seeded
+/// OdsChartSettingsDialog (Odyssey Design System · ChartSettingsDialog.jsx): the draft is seeded
 /// on open, a too-short custom span is refused on Apply, and Apply hands back the stored form.
 /// </summary>
-public class ChartRangeDialogTests
+public class OdsChartSettingsDialogTests
 {
     private static readonly DateTime Today = new(2026, 9, 28);
 
@@ -41,38 +41,38 @@ public class ChartRangeDialogTests
             builder.CloseComponent();
             builder.OpenComponent<MudPopoverProvider>(1);
             builder.CloseComponent();
-            builder.OpenComponent<ChartRangeDialog>(2);
-            builder.AddComponentParameter(3, nameof(ChartRangeDialog.Open), Open);
-            builder.AddComponentParameter(4, nameof(ChartRangeDialog.Value), Value);
-            builder.AddComponentParameter(5, nameof(ChartRangeDialog.MaxDate), Today);
-            builder.AddComponentParameter(6, nameof(ChartRangeDialog.OnApply),
+            builder.OpenComponent<OdsChartSettingsDialog>(2);
+            builder.AddComponentParameter(3, nameof(OdsChartSettingsDialog.Open), Open);
+            builder.AddComponentParameter(4, nameof(OdsChartSettingsDialog.Value), Value);
+            builder.AddComponentParameter(5, nameof(OdsChartSettingsDialog.MaxDate), Today);
+            builder.AddComponentParameter(6, nameof(OdsChartSettingsDialog.OnApply),
                 EventCallback.Factory.Create<NetWorthRange>(this, r =>
                 {
                     Applied.Add(r);
                     Calls.Add("range");
                 }));
-            builder.AddComponentParameter(7, nameof(ChartRangeDialog.OpenChanged),
+            builder.AddComponentParameter(7, nameof(OdsChartSettingsDialog.OpenChanged),
                 EventCallback.Factory.Create<bool>(this, o => OpenChanges.Add(o)));
-            builder.AddComponentParameter(8, nameof(ChartRangeDialog.Title), "Exchange rates chart");
-            builder.AddComponentParameter(9, nameof(ChartRangeDialog.Scale), Scale);
-            builder.AddComponentParameter(10, nameof(ChartRangeDialog.OnApplyScale),
+            builder.AddComponentParameter(8, nameof(OdsChartSettingsDialog.Title), "Exchange rates chart");
+            builder.AddComponentParameter(9, nameof(OdsChartSettingsDialog.Scale), Scale);
+            builder.AddComponentParameter(10, nameof(OdsChartSettingsDialog.OnApplyScale),
                 EventCallback.Factory.Create<OdsStepScale>(this, s =>
                 {
                     AppliedScales.Add(s);
                     Calls.Add("scale");
                 }));
-            builder.AddComponentParameter(11, nameof(ChartRangeDialog.BaseCurrency), BaseCurrency);
-            builder.AddComponentParameter(12, nameof(ChartRangeDialog.BaseCurrencyOptions),
+            builder.AddComponentParameter(11, nameof(OdsChartSettingsDialog.BaseCurrency), BaseCurrency);
+            builder.AddComponentParameter(12, nameof(OdsChartSettingsDialog.BaseCurrencyOptions),
                 (IReadOnlyList<OdsOption>)[new OdsOption("NOK", "Norwegian krone"), new OdsOption("EUR", "Euro")]);
-            builder.AddComponentParameter(13, nameof(ChartRangeDialog.MainCurrencyCode), MainCurrency);
-            builder.AddComponentParameter(14, nameof(ChartRangeDialog.OnApplyBaseCurrency),
+            builder.AddComponentParameter(13, nameof(OdsChartSettingsDialog.MainCurrencyCode), MainCurrency);
+            builder.AddComponentParameter(14, nameof(OdsChartSettingsDialog.OnApplyBaseCurrency),
                 EventCallback.Factory.Create<string>(this, b =>
                 {
                     AppliedBases.Add(b);
                     Calls.Add("base");
                 }));
-            builder.AddComponentParameter(15, nameof(ChartRangeDialog.Interval), Interval);
-            builder.AddComponentParameter(16, nameof(ChartRangeDialog.OnApplyInterval),
+            builder.AddComponentParameter(15, nameof(OdsChartSettingsDialog.Interval), Interval);
+            builder.AddComponentParameter(16, nameof(OdsChartSettingsDialog.OnApplyInterval),
                 EventCallback.Factory.Create<ExchangeRateHistoryInterval>(this, i =>
                 {
                     AppliedIntervals.Add(i);
@@ -80,7 +80,7 @@ public class ChartRangeDialogTests
                 }));
             if (BaseCurrencyHelp is not null)
             {
-                builder.AddComponentParameter(17, nameof(ChartRangeDialog.BaseCurrencyHelp), BaseCurrencyHelp);
+                builder.AddComponentParameter(17, nameof(OdsChartSettingsDialog.BaseCurrencyHelp), BaseCurrencyHelp);
             }
             builder.CloseComponent();
         }
@@ -109,7 +109,7 @@ public class ChartRangeDialogTests
         var (ctx, cut, applied, openChanges) = Render(new NetWorthRange(NetWorthRangePreset.TwelveMonths));
         await using var _ = ctx;
 
-        Assert.Empty(cut.FindAll(".nw-range-dates"));
+        Assert.Empty(cut.FindAll(".odc-csd-custom"));
         ClickButton(cut, "Apply");
 
         Assert.Equal([new NetWorthRange(NetWorthRangePreset.TwelveMonths)], applied);
@@ -122,7 +122,7 @@ public class ChartRangeDialogTests
         var (ctx, cut, _, _) = Render(new NetWorthRange(NetWorthRangePreset.Custom, new DateOnly(2024, 1, 1), null));
         await using var _ctx = ctx;
 
-        var dates = cut.Find(".nw-range-dates");
+        var dates = cut.Find(".odc-csd-custom");
         Assert.Contains("From", dates.TextContent);
         Assert.Contains("To", dates.TextContent);
         Assert.Contains("Empty runs to today", dates.TextContent);
@@ -179,7 +179,7 @@ public class ChartRangeDialogTests
 
         cut.Find($"input[type=radio][value={nameof(NetWorthRangePreset.Custom)}]").Change(true);
 
-        Assert.NotNull(cut.Find(".nw-range-dates"));
+        Assert.NotNull(cut.Find(".odc-csd-custom"));
         ClickButton(cut, "Apply");
         Assert.Equal(NetWorthRangePreset.Custom, applied.Single().Preset);
     }

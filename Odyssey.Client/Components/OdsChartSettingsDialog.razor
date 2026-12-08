@@ -1,7 +1,9 @@
+@using Odyssey.Client.Pages.Finance
+@using Odyssey.Dtos.Finance
 @*
-    ChartRangeDialog — a dashboard chart's settings (Odyssey Design System · Dashboard ·
-    ChartRangeDialog): the period the chart covers. Shared by the net-worth chart ("Net worth chart")
-    and the exchange-rate card ("Exchange rates chart"): same presets, same Custom rules, only the
+    OdsChartSettingsDialog — a dashboard chart's settings (Odyssey Design System · ChartSettingsDialog.jsx):
+    the period the chart covers. Shared by the net-worth chart ("Net worth chart"), the exchange-rate card
+    ("Exchange rates chart") and the instrument-price card ("Instrument prices chart"): same presets, same Custom rules, only the
     title and the caller's default preset differ. A preset radio group; Custom opens a
     From / To pair, either end of which may be left empty to run as far as All time does. A custom
     span shorter than a month is refused on the To field, shown only after an Apply attempt.
@@ -12,14 +14,15 @@
     hands the choice back through OnApplyBaseCurrency, before OnApplyScale and OnApply. A chart whose
     sampling the reader picks passes Interval: a Resolution group follows the range, handed back
     through OnApplyInterval after the base and before the Show. The net-worth chart passes BaseCurrency
-    alone, with BaseCurrencyHelp saying what the currency denominates.
-    Parameters and logic live in ChartRangeDialog.razor.cs.
+    alone, with BaseCurrencyHelp saying what the currency denominates. A card whose lines are not currencies
+    passes its own ScaleOptions / IntervalOptions wording (the instrument card: "one instrument", "trading day").
+    Parameters and logic live in OdsChartSettingsDialog.razor.cs.
 *@
 
 <OdsModal Open="Open" OpenChanged="OpenChanged" OnClose="Close" Icon="settings" RequiredLegend="false"
           Title="@TitleFragment" Subtitle="@SubtitleFragment">
     <ChildContent>
-        <div class="ods-modal-body nw-range">
+        <div class="ods-modal-body odc-csd">
             @if (BaseCurrency is not null)
             {
                 <OdsCurrencySelect Label="Base currency" Value="@_base" ValueChanged="@((string v) => _base = v)"
@@ -29,7 +32,7 @@
                            Options="PresetOptions" />
             @if (_preset == NetWorthRangePreset.Custom)
             {
-                <div class="nw-range-dates">
+                <div class="odc-csd-custom">
                     <OdsDateField Label="From" Value="_from" ValueChanged="@((DateTime? v) => _from = v)"
                                   Min="MinDate" Max="@(_to ?? MaxDate)"
                                   Placeholder="Earliest" Help="Empty starts at the earliest data" />
@@ -42,12 +45,12 @@
             @if (Interval is not null)
             {
                 <OdsRadioGroup Label="Resolution" Value="@_interval.ToString()" ValueChanged="OnIntervalChanged"
-                               Options="IntervalOptions" />
+                               Options="EffectiveIntervalOptions" />
             }
             @if (Scale is not null)
             {
                 <OdsRadioGroup Label="Show" Value="@_scale.ToString()" ValueChanged="OnScaleChanged"
-                               Options="ScaleOptions" />
+                               Options="EffectiveScaleOptions" />
             }
         </div>
     </ChildContent>
@@ -58,7 +61,7 @@
 </OdsModal>
 
 @code {
-    // The two templates stay here: Razor markup cannot live in the code-behind (ChartRangeDialog.razor.cs).
+    // The two templates stay here: Razor markup cannot live in the code-behind (OdsChartSettingsDialog.razor.cs).
     private RenderFragment TitleFragment => @<text>@Title</text>;
 
     private RenderFragment SubtitleFragment => @<text>@Subtitle</text>;

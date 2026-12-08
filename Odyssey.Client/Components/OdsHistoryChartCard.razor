@@ -1,0 +1,102 @@
+@using Odyssey.Client.Pages.Finance
+@using Odyssey.Dtos.Finance
+
+@*
+    OdsHistoryChartCard — a dashboard card charting how the values the reader picks have moved, in a base
+    currency, over a period (Odyssey Design System · HistoryChartCard.jsx). The exchange-rate card made generic:
+    the instrument-price card is the same card with other data. Plain data in, no fetching.
+
+    An OdsTermHistoryChart in its AllowEmpty mode (nothing plotted until the reader picks; the picker stands in
+    for a title, no glyph), an info button carrying what the lines are (About), and a settings button opening
+    OdsChartSettingsDialog (Base currency, Date range, Resolution, Show). Apply raises OnSettingsChange once with
+    all four; the host keeps them. How the chart reads lives only in the dialog (no toggle in the head).
+
+    States: Loading — a block skeleton; Error — a card headed Title with ErrorText and Retry; Ready — the chart.
+    A failed redraw keeps the chart and adds "Couldn’t update the chart." + Retry under it (RefetchFailed). One
+    visually-hidden role="status" region lives for the card's whole life, so a change of Status is announced.
+    Parameters and logic live in OdsHistoryChartCard.razor.cs.
+*@
+
+<span class="odc-sr-only" role="status">@Status</span>
+
+@if (State == OdsHistoryChartState.Loading)
+{
+    <OdsCard Class="ods-outline" Style="padding:var(--space-5);">
+        <OdsSkeleton Variant="OdsSkeletonVariant.Block" Height="300px" />
+    </OdsCard>
+}
+else if (State == OdsHistoryChartState.Error)
+{
+    @* Retry keeps this card mounted (busy) until the answer is in, so the focused button never vanishes
+       under the reader; on success the host moves focus to the chart (FocusAsync). *@
+    <OdsCard Class="ods-outline">
+        <OdsCardHeader Title="@Title" />
+        <OdsCardBody>
+            <div class="odc-hcc-msg" role="alert" aria-busy="@(Busy ? "true" : null)">
+                <span>@ErrorText</span>
+                <OdsButton Variant="OdsButtonVariant.Text" Size="OdsButtonSize.Sm" Icon="refresh" OnClick="OnRetry">Retry</OdsButton>
+            </div>
+        </OdsCardBody>
+    </OdsCard>
+}
+else
+{
+    <div class="odc-hcc@(string.IsNullOrEmpty(Class) ? "" : $" {Class}")" tabindex="-1" aria-label="@Title" role="region" @ref="_region">
+        <OdsTermHistoryChart Series="Series"
+                             PickerLabel="@PickerLabel"
+                             SearchLabel="@SearchLabel"
+                             EmptyText="@EmptyText"
+                             Glyph=""
+                             Scale="Scale"
+                             ScaleToggle="false"
+                             AxisUnit="@BaseCurrency"
+                             Curve="Curve"
+                             TextEquivalentLabel="@TextEquivalentLabel"
+                             AllowEmpty="true"
+                             EmptyLabel="@EmptyLabel"
+                             DefaultSelected="DefaultSelected"
+                             SelectedChanged="SelectedChanged">
+            <Actions>
+                @if (AboutLines.Count > 0)
+                {
+                    @* A tap opens it too, and the same text describes the button for a screen reader, since the
+                       tooltip's popover is not linked to its trigger. *@
+                    <OdsTooltip Label="@AboutText" ShowOnClick="true">
+                        <LabelContent>
+                            <span class="odc-hcc-about">
+                                @foreach (var line in AboutLines)
+                                {
+                                    <span>@line</span>
+                                }
+                            </span>
+                        </LabelContent>
+                        <ChildContent>
+                            <OdsIconButton Icon="@Icons.Material.Outlined.Info" Size="OdsSize.Sm" AriaLabel="@AboutLabel"
+                                           aria-describedby="@AboutId" />
+                        </ChildContent>
+                    </OdsTooltip>
+                    <span class="odc-sr-only" id="@AboutId">@AboutText</span>
+                }
+                <OdsIconButton Icon="@Icons.Material.Filled.Settings" Size="OdsSize.Sm" AriaLabel="@SettingsLabel"
+                               OnClick="OpenSettings" />
+            </Actions>
+        </OdsTermHistoryChart>
+        @if (RefetchFailed)
+        {
+            <div class="odc-hcc-msg odc-hcc-refetch" role="alert" aria-busy="@(Busy ? "true" : null)">
+                <span>Couldn’t update the chart.</span>
+                <OdsButton Variant="OdsButtonVariant.Text" Size="OdsButtonSize.Sm" Icon="refresh" OnClick="OnRetry">Retry</OdsButton>
+            </div>
+        }
+    </div>
+
+    <OdsChartSettingsDialog Title="@SettingsTitle" @bind-Open="_settingsOpen" Value="Range" OnApply="ApplyRangeAsync"
+                            Scale="Scale" OnApplyScale="@((OdsStepScale s) => _draftScale = s)"
+                            ScaleOptions="ScaleOptions"
+                            Interval="Interval" OnApplyInterval="@((ExchangeRateHistoryInterval i) => _draftInterval = i)"
+                            IntervalOptions="IntervalOptions"
+                            BaseCurrency="@BaseCurrency" BaseCurrencyOptions="BaseOptions" MainCurrencyCode="@MainCurrencyCode"
+                            BaseCurrencyHelp="@BaseHelp"
+                            OnApplyBaseCurrency="@((string b) => _draftBase = b)"
+                            MinDate="MinDate" MaxDate="MaxDate" />
+}

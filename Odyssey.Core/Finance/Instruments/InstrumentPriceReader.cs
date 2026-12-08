@@ -20,12 +20,16 @@ internal static class InstrumentPriceReader
         return InstrumentPriceOrdering.PriorityLookup(bindings);
     }
 
-    /// <summary>The newest winner per instrument, among <paramref name="instrumentIds"/>.</summary>
+    /// <summary>
+    /// The newest winner per instrument, among <paramref name="instrumentIds"/>; with <paramref name="before"/>, the
+    /// newest winner dated strictly before it (the carry-in that serves a chart's first period).
+    /// </summary>
     public static async Task<Dictionary<Guid, InstrumentPrice>> LatestAsync(
         OdysseyContext context,
         IReadOnlyCollection<Guid> instrumentIds,
         Func<Guid, string, int> priorities,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        DateOnly? before = null)
     {
         if (instrumentIds.Count == 0)
         {
@@ -33,6 +37,11 @@ internal static class InstrumentPriceReader
         }
 
         var prices = context.InstrumentPrices.AsNoTracking().Where(price => instrumentIds.Contains(price.InstrumentId));
+        if (before is { } bound)
+        {
+            prices = prices.Where(price => price.TradingDate < bound);
+        }
+
         var latest = prices
             .GroupBy(price => price.InstrumentId)
             .Select(group => new { InstrumentId = group.Key, TradingDate = group.Max(price => price.TradingDate) });

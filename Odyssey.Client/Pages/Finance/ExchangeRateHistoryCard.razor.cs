@@ -5,14 +5,6 @@ using Odyssey.Dtos.Finance;
 
 namespace Odyssey.Client.Pages.Finance;
 
-/// <summary>What the dashboard's exchange-rate card is showing.</summary>
-public enum ExchangeRateHistoryState
-{
-    Loading,
-    Ready,
-    Error,
-}
-
 /// <summary>The exchange-rate card's persisted state (<see cref="ExchangeRateHistoryCard.PageStateKey"/>).</summary>
 public sealed class ExchangeRateHistoryPageState
 {
@@ -51,7 +43,7 @@ public partial class ExchangeRateHistoryCard
     /// <summary>The currencies the reader's accounts hold, offered first.</summary>
     [Parameter] public IReadOnlyCollection<string> HeldCurrencyCodes { get; set; } = [];
 
-    private ExchangeRateHistoryState _state = ExchangeRateHistoryState.Loading;
+    private OdsHistoryChartState _state = OdsHistoryChartState.Loading;
     private ExchangeRateHistory? _history;
     private IReadOnlyDictionary<string, string> _names = new Dictionary<string, string>();
     private List<OdsTermHistorySeries> _series = [];
@@ -62,7 +54,6 @@ public partial class ExchangeRateHistoryCard
     private string? _baseCode;
     private IReadOnlyList<OdsOption> _baseOptions = [];
     private bool _stateLoaded;
-    private bool _rangeDialogOpen;
     private string? _requested;
     private int _request;
     private IReadOnlyCollection<string> _orderedBy = [];
@@ -70,7 +61,7 @@ public partial class ExchangeRateHistoryCard
     private bool _busy;
     private bool _refetchFailed;
     private bool _focusChart;
-    private ElementReference _chartRef;
+    private OdsHistoryChartCard? _card;
 
     private DateOnly Today => DateOnly.FromDateTime(Time.GetUtcNow().UtcDateTime);
 
@@ -132,7 +123,7 @@ public partial class ExchangeRateHistoryCard
         }
 
         _requested = MainCurrencyCode;
-        _state = ExchangeRateHistoryState.Loading;
+        _state = OdsHistoryChartState.Loading;
         _history = null;
         _status = "Loading exchange rates";
         await FetchAsync();
@@ -150,7 +141,7 @@ public partial class ExchangeRateHistoryCard
         _status = "Loading exchange rates";
         await FetchAsync();
         _busy = false;
-        if (_state == ExchangeRateHistoryState.Ready && !_refetchFailed)
+        if (_state == OdsHistoryChartState.Ready && !_refetchFailed)
         {
             _focusChart = true;
         }
@@ -161,13 +152,9 @@ public partial class ExchangeRateHistoryCard
         if (_focusChart)
         {
             _focusChart = false;
-            try
+            if (_card is not null)
             {
-                await _chartRef.FocusAsync();
-            }
-            catch (InvalidOperationException)
-            {
-                // Not rendered after all (a newer request won); nothing to move focus to.
+                await _card.FocusAsync();
             }
         }
     }
@@ -199,7 +186,7 @@ public partial class ExchangeRateHistoryCard
         {
             _history = history;
             BuildSeries();
-            _state = ExchangeRateHistoryState.Ready;
+            _state = OdsHistoryChartState.Ready;
             _refetchFailed = false;
             _status = redraw ? "Exchange-rate chart updated" : string.Empty;
         }
@@ -211,7 +198,7 @@ public partial class ExchangeRateHistoryCard
         }
         else
         {
-            _state = ExchangeRateHistoryState.Error;
+            _state = OdsHistoryChartState.Error;
             _status = string.Empty;
         }
 
@@ -278,27 +265,17 @@ public partial class ExchangeRateHistoryCard
         ? $"Choose one or more currencies to see what each is worth in {Main} over time."
         : $"No currency has an exchange rate against {Main} yet. Rates recorded by hand or synced from Norges Bank appear here.";
 
-    private string TextEquivalentLabel => _history?.Interval switch
-    {
-        ExchangeRateHistoryInterval.Weekly => "Week ending",
-        ExchangeRateHistoryInterval.Monthly => "Month ending",
-        ExchangeRateHistoryInterval.Yearly => "Year ending",
-        _ => "Date",
-    };
+    private string TextEquivalentLabel => OdsHistoryChartCard.TextEquivalentLabelFor(_history?.Interval);
 
     /// <summary>The unit, the sampling and the period: "NOK per 1 unit · weekly · last 12 months".</summary>
     internal string AboutUnit => _history is null ? string.Empty : AboutUnitFor(_history, _range);
 
     /// <summary>
-    /// What the info button says, as one plain string for its <c>aria-describedby</c>: the unit line, then the
-    /// source when a fetched rate is in play. The tooltip draws the same two parts as lines.
+    /// What the info button says, one fact a line: the unit line, then the source when a fetched rate is in play.
     /// </summary>
-    internal string AboutText => string.IsNullOrEmpty(_history?.Attribution)
-        ? AboutUnit
-        : $"{AboutUnit}. Rates from {_history.Attribution}.";
-
-    /// <summary>Unique per card instance: the id the info button's description is found by.</summary>
-    private string AboutId { get; } = $"fxh-about-{Guid.NewGuid():N}";
+    internal IReadOnlyList<string> AboutLines => string.IsNullOrEmpty(_history?.Attribution)
+        ? [AboutUnit]
+        : [AboutUnit, $"Rates from {_history.Attribution}"];
 
     internal static string AboutUnitFor(ExchangeRateHistory history, NetWorthRange range)
     {
@@ -325,33 +302,10 @@ public partial class ExchangeRateHistoryCard
     };
 
     /// <summary>
-    /// The dialog's base, raised before its Show and range (<see cref="ApplyRangeAsync"/>, which saves and fetches).
-    /// The main currency itself is kept as "none", so the card follows a later change of it.
-    /// </summary>
-    private void ApplyBaseCurrency(string code) =>
-        _baseCode = string.Equals(code, MainCurrencyCode, StringComparison.OrdinalIgnoreCase) ? null : code;
-
-    /// <summary>
-    /// The dialog's Resolution, raised after its base and before its Show and range (<see cref="ApplyRangeAsync"/>,
-    /// which saves and fetches when it changed).
-    /// </summary>
-    private void ApplyInterval(ExchangeRateHistoryInterval interval) => _interval = interval;
-
-    /// <summary>
-    /// The dialog's Show, raised just before its range (<see cref="ApplyRangeAsync"/>), which keeps both in one save.
-    /// How the chart reads needs no request: only a new range, base or resolution fetches.
-    /// </summary>
-    private void ApplyScale(OdsStepScale scale) => _scale = scale;
-
-    /// <summary>
     /// Opens the settings. The live region is emptied first, so the same "updated" text after a second Show-only
     /// Apply is a change and is announced again.
     /// </summary>
-    private void OpenSettings()
-    {
-        _status = string.Empty;
-        _rangeDialogOpen = true;
-    }
+    private void OnSettingsOpen() => _status = string.Empty;
 
     private async Task OnSelectedChanged(IReadOnlyList<string> keys)
     {
@@ -361,8 +315,19 @@ public partial class ExchangeRateHistoryCard
         await FetchAsync();
     }
 
-    private async Task ApplyRangeAsync(NetWorthRange range)
+    /// <summary>
+    /// The dialog's Apply: base, resolution, Show and range in one save. The main currency itself is kept as
+    /// "none", so the card follows a later change of it. How the chart reads needs no request: only a new range,
+    /// base or resolution fetches.
+    /// </summary>
+    private async Task ApplySettingsAsync(OdsHistoryChartSettings settings)
     {
+        _baseCode = string.Equals(settings.BaseCurrency, MainCurrencyCode, StringComparison.OrdinalIgnoreCase)
+            ? null
+            : settings.BaseCurrency;
+        _interval = settings.Interval;
+        _scale = settings.Scale;
+        var range = settings.Range;
         // A failed redraw is retried even for the same window: the reader re-applied to get the chart back.
         var sameWindow = range == _range && !_refetchFailed
             && string.Equals(_history?.MainCurrencyCode, Base, StringComparison.OrdinalIgnoreCase)
