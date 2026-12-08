@@ -114,22 +114,22 @@ public partial class WeatherForecastBody : IAsyncDisposable
         if (shows.Shows(WeatherTileMeasures.Wind))
         {
             var from = WeatherVisuals.CompassWordsOf(f?.WindFromDirectionDeg) is { } words ? $" from {words}" : "";
-            parts.Add($"wind {WeatherVisuals.Mps(f?.MeanWindSpeedMps)}{from}");
+            parts.Add(f?.MeanWindSpeedMps is null ? "wind unknown" : $"wind {WeatherVisuals.Mps(f.MeanWindSpeedMps)}{from}");
         }
 
         if (shows.Shows(WeatherTileMeasures.Humidity))
         {
-            parts.Add($"humidity {WeatherVisuals.Pct(f?.MeanRelativeHumidityPct)}");
+            parts.Add(f?.MeanRelativeHumidityPct is null ? "humidity unknown" : $"humidity {WeatherVisuals.Pct(f.MeanRelativeHumidityPct)}");
         }
 
         if (shows.Shows(WeatherTileMeasures.Pressure))
         {
-            parts.Add($"pressure {WeatherVisuals.Hpa(f?.MeanAirPressureHpa)}");
+            parts.Add(f?.MeanAirPressureHpa is null ? "pressure unknown" : $"pressure {WeatherVisuals.Hpa(f.MeanAirPressureHpa)}");
         }
 
         if (shows.Shows(WeatherTileMeasures.Uv))
         {
-            parts.Add(f?.MaxUvIndexClearSky is { } uv ? $"UV index {WeatherVisuals.UvIndex(uv)}" : "no UV index");
+            parts.Add(f?.MaxUvIndexClearSky is { } uv ? $"UV index {WeatherVisuals.UvIndex(uv)}" : "UV index unknown");
         }
 
         return string.Join(", ", parts);

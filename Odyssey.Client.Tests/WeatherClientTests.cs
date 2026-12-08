@@ -462,7 +462,7 @@ public class WeatherClientTests : IDisposable
         Assert.Equal("Rain, 6.2 mm precipitation, wind 4 m/s from south-west, humidity 78 %", WeatherForecastBody.DaySentence(day, some));
         // A day without UV says so rather than reading a dash.
         Assert.EndsWith("UV index 3", WeatherForecastBody.DaySentence(day));
-        Assert.EndsWith("no UV index", WeatherForecastBody.DaySentence(day with { Forecast = day.Forecast! with { MaxUvIndexClearSky = null } }));
+        Assert.EndsWith("UV index unknown", WeatherForecastBody.DaySentence(day with { Forecast = day.Forecast! with { MaxUvIndexClearSky = null } }));
     }
 
     [Fact]
@@ -552,6 +552,188 @@ public class WeatherClientTests : IDisposable
         Assert.DoesNotContain("80 %", card.Find(".wx-day").TextContent);
         state.Verify(s => s.QueueSave(WeatherWidget.PageStateKey,
             It.Is<WeatherCardPageState>(k => k.HiddenMeasures!.SequenceEqual(new[] { "humidity" }))), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(2.6, "UV 3")]
+    [InlineData(2.5, "UV 3")]
+    [InlineData(0.0, "UV 0")]
+    [InlineData(null, "UV —")]
+    public void Uv_reads_the_whole_index_or_a_dash(double? value, string expected) =>
+        Assert.Equal(expected, WeatherVisuals.Uv((decimal?)value));
+
+    [Theory]
+    [InlineData(0.0, "transform: rotate(180deg)")]
+    [InlineData(225.0, "transform: rotate(405deg)")]
+    [InlineData(213.4, "transform: rotate(393deg)")]
+    public void The_wind_arrow_points_where_the_wind_blows_to(double from, string expected) =>
+        Assert.Equal(expected, WeatherVisuals.WindArrowStyle((decimal)from));
+
+    [Fact]
+    public async Task A_tile_shows_each_fact_value_and_a_dash_for_one_the_day_lacks()
+    {
+        var full = new WeatherDayForecast
+        {
+            SymbolCode = "rain",
+            MinTempC = 4,
+            MaxTempC = 11,
+            MeanWindSpeedMps = 4.4m,
+            WindFromDirectionDeg = 225,
+            MeanRelativeHumidityPct = 78.4m,
+            MeanAirPressureHpa = 1011.6m,
+            MaxUvIndexClearSky = 2.6m,
+            CoverageHours = 24,
+        };
+        await using (var ctx = DayContext(full, new Mock<IPageStateService>()))
+        {
+            var card = ctx.Render<WeatherWidget>();
+            card.WaitForAssertion(() => Assert.Equal(4, card.FindAll(".wx-day-fact").Count));
+            var facts = card.FindAll(".wx-day-fact");
+            Assert.Equal("transform: rotate(405deg)", facts[0].QuerySelector(".wx-wind-arrow")!.GetAttribute("style"));
+            Assert.EndsWith("4 m/s", facts[0].TextContent.Trim());
+            Assert.EndsWith("78 %", facts[1].TextContent.Trim());
+            Assert.EndsWith("1012 hPa", facts[2].TextContent.Trim());
+            Assert.EndsWith("UV 3", facts[3].TextContent.Trim());
+        }
+
+        var bare = new WeatherDayForecast { SymbolCode = "rain", MinTempC = 4, MaxTempC = 11, CoverageHours = 24 };
+        await using (var ctx = DayContext(bare, new Mock<IPageStateService>()))
+        {
+            var card = ctx.Render<WeatherWidget>();
+            card.WaitForAssertion(() => Assert.Equal(4, card.FindAll(".wx-day-fact").Count));
+            var facts = card.FindAll(".wx-day-fact");
+            // No direction: no arrow, and every missing value is a dash so the tiles keep one height.
+            Assert.Null(facts[0].QuerySelector(".wx-wind-arrow"));
+            Assert.All(facts.Take(3), f => Assert.EndsWith("—", f.TextContent.Trim()));
+            Assert.EndsWith("UV —", facts[3].TextContent.Trim());
+            Assert.Contains("wind unknown, humidity unknown, pressure unknown, UV index unknown", card.Find(".wx-day").TextContent);
+        }
+    }
+
+    [Fact]
+    public async Task Cancel_keeps_the_tiles_and_saves_nothing()
+    {
+        var state = new Mock<IPageStateService>();
+        await using var ctx = DayContext(new WeatherDayForecast { SymbolCode = "rain", MeanRelativeHumidityPct = 80, CoverageHours = 24 }, state);
+        var card = ctx.Render<CardWithProviders>();
+        card.WaitForAssertion(() => Assert.Equal(4, card.FindAll(".wx-day-fact").Count));
+
+        await card.InvokeAsync(() => card.Find("button[aria-label='Weather card settings']").Click());
+        var boxes = card.FindAll(".wx-show input[type=checkbox]");
+        await card.InvokeAsync(() => card.Find($"#{boxes[3].Id}").Change(false));
+        await card.InvokeAsync(() => card.Find("button:contains('Cancel')").Click());
+
+        card.WaitForAssertion(() => Assert.Empty(card.FindAll(".wx-show")));
+        Assert.Equal(4, card.FindAll(".wx-day-fact").Count);
+        Assert.Contains("80 %", card.Find(".wx-day").TextContent);
+        state.Verify(s => s.QueueSave(It.IsAny<string>(), It.IsAny<WeatherCardPageState>()), Times.Never);
+
+        // Opening again starts from what is applied, not from the cancelled draft.
+        await card.InvokeAsync(() => card.Find("button[aria-label='Weather card settings']").Click());
+        Assert.All(card.FindAll(".wx-show input[type=checkbox]"), b => Assert.True(((AngleSharp.Html.Dom.IHtmlInputElement)b).IsChecked));
+    }
+
+    [Fact]
+    public async Task Show_all_then_apply_keeps_an_empty_hidden_list()
+    {
+        var state = new Mock<IPageStateService>();
+        state.Setup(s => s.LoadAsync<WeatherCardPageState>(WeatherWidget.PageStateKey))
+            .ReturnsAsync(new WeatherCardPageState { HiddenMeasures = ["wind", "uv"] });
+        await using var ctx = DayContext(new WeatherDayForecast { SymbolCode = "rain", CoverageHours = 24 }, state);
+        var card = ctx.Render<CardWithProviders>();
+        card.WaitForAssertion(() => Assert.Equal(2, card.FindAll(".wx-day-fact").Count));
+
+        await card.InvokeAsync(() => card.Find("button[aria-label='Weather card settings']").Click());
+        await card.InvokeAsync(() => card.Find("button:contains('Show all')").Click());
+        await card.InvokeAsync(() => card.Find("button:contains('Apply')").Click());
+
+        card.WaitForAssertion(() => Assert.Equal(4, card.FindAll(".wx-day-fact").Count));
+        state.Verify(s => s.QueueSave(WeatherWidget.PageStateKey,
+            It.Is<WeatherCardPageState>(k => k.HiddenMeasures != null && k.HiddenMeasures.Count == 0)), Times.Once);
+    }
+
+    [Fact]
+    public async Task A_kept_choice_that_cannot_be_read_shows_every_measure()
+    {
+        var faulted = new Mock<IPageStateService>();
+        faulted.Setup(s => s.LoadAsync<WeatherCardPageState>(WeatherWidget.PageStateKey)).ThrowsAsync(new InvalidOperationException("storage"));
+        await using (var ctx = DayContext(new WeatherDayForecast { SymbolCode = "rain", MinTempC = 4, MaxTempC = 11, CoverageHours = 24 }, faulted))
+        {
+            var card = ctx.Render<WeatherWidget>();
+            card.WaitForAssertion(() => Assert.Equal(4, card.FindAll(".wx-day-fact").Count));
+            Assert.NotNull(card.Find(".wx-day-temp"));
+        }
+
+        var none = new Mock<IPageStateService>();
+        none.Setup(s => s.LoadAsync<WeatherCardPageState>(WeatherWidget.PageStateKey)).ReturnsAsync((WeatherCardPageState?)null);
+        await using (var ctx = DayContext(new WeatherDayForecast { SymbolCode = "rain", MinTempC = 4, MaxTempC = 11, CoverageHours = 24 }, none))
+        {
+            var card = ctx.Render<WeatherWidget>();
+            card.WaitForAssertion(() => Assert.Equal(4, card.FindAll(".wx-day-fact").Count));
+            Assert.NotNull(card.Find(".wx-day-temp"));
+        }
+    }
+
+    [Fact]
+    public async Task A_kept_choice_survives_a_quiet_reload_after_a_place_is_chosen()
+    {
+        var home = new WeatherPointRef { WeatherPointId = Guid.NewGuid(), Name = "Home" };
+        var cabin = new WeatherPointRef { WeatherPointId = Guid.NewGuid(), Name = "Cabin" };
+        WeatherWidget.LocalNow = static () => new DateTime(2026, 10, 23, 12, 0, 0);
+        var today = new DateOnly(2026, 10, 23);
+        var state = new Mock<IPageStateService>();
+        state.Setup(s => s.LoadAsync<WeatherCardPageState>(WeatherWidget.PageStateKey))
+            .ReturnsAsync(new WeatherCardPageState { HiddenMeasures = ["humidity", "pressure"] });
+        Mock<IWeatherApiClient>? client = null;
+        await using var ctx = Context(weather =>
+        {
+            client = weather;
+            weather.Setup(w => w.OptionsAsync(It.IsAny<Guid?>(), It.IsAny<CancellationToken>())).ReturnsAsync(Ok(new WeatherPointOptions { Points = [Option(home), Option(cabin)] }));
+            weather.Setup(w => w.SetPreferenceAsync(cabin.WeatherPointId, It.IsAny<CancellationToken>())).ReturnsAsync(ApiResult.Success(HttpStatusCode.NoContent));
+            weather.Setup(w => w.CurrentAsync(null, It.IsAny<CancellationToken>())).ReturnsAsync(Ok(new WeatherCurrentResponse
+            {
+                Point = home,
+                Status = WeatherStatus.Ok,
+                Step = new WeatherStep { SymbolCode = "rain", AirTemperatureC = 7, WindSpeedMps = 5, IssuedAtUtc = DateTime.UtcNow },
+            }));
+            weather.Setup(w => w.DailyAsync(It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), null, It.IsAny<CancellationToken>())).ReturnsAsync(Ok(new WeatherDailyResponse
+            {
+                Point = home,
+                Status = WeatherStatus.Ok,
+                Days = [new WeatherDaySummary { Date = today, Forecast = new WeatherDayForecast { SymbolCode = "rain", CoverageHours = 24 } }],
+            }));
+        }, state: state);
+
+        var card = ctx.Render<WeatherWidget>();
+        card.WaitForAssertion(() => Assert.Equal(2, card.FindAll(".wx-day-fact").Count));
+        var picker = card.FindComponent<Odyssey.Client.Components.OdsInlineSelect>();
+        await card.InvokeAsync(() => picker.Instance.ValueChanged.InvokeAsync(cabin.WeatherPointId.ToString("D")));
+
+        card.WaitForAssertion(() => client!.Verify(w => w.CurrentAsync(null, It.IsAny<CancellationToken>()), Times.Exactly(2)));
+        Assert.Equal(2, card.FindAll(".wx-day-fact").Count);
+        state.Verify(s => s.LoadAsync<WeatherCardPageState>(WeatherWidget.PageStateKey), Times.Once);
+    }
+
+    private static BunitContext DayContext(WeatherDayForecast forecast, Mock<IPageStateService> state)
+    {
+        var home = new WeatherPointRef { WeatherPointId = Guid.NewGuid(), Name = "Home" };
+        WeatherWidget.LocalNow = static () => new DateTime(2026, 10, 23, 12, 0, 0);
+        var today = new DateOnly(2026, 10, 23);
+        return Context(weather =>
+        {
+            weather.Setup(w => w.CurrentAsync(null, It.IsAny<CancellationToken>())).ReturnsAsync(Ok(new WeatherCurrentResponse
+            {
+                Point = home,
+                Status = WeatherStatus.Ok,
+                Step = new WeatherStep { SymbolCode = "rain", AirTemperatureC = 7, WindSpeedMps = 5, IssuedAtUtc = DateTime.UtcNow },
+            }));
+            weather.Setup(w => w.DailyAsync(It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), null, It.IsAny<CancellationToken>())).ReturnsAsync(Ok(new WeatherDailyResponse
+            {
+                Point = home,
+                Status = WeatherStatus.Ok,
+                Days = [new WeatherDaySummary { Date = today, Forecast = forecast }],
+            }));
+        }, state: state);
     }
 
     private sealed class CardWithProviders : Microsoft.AspNetCore.Components.ComponentBase

@@ -43,6 +43,42 @@ public class WeatherServiceTests
     }
 
     [Fact]
+    public async Task A_fetch_stores_each_days_humidity_pressure_uv_and_wind_direction_and_clears_those_a_later_run_lacks()
+    {
+        using var h = new WeatherTestHarness();
+        var location = await h.EnableAsync();
+        var tomorrow = new DateOnly(2026, 10, 24);
+        h.Forecasts.Respond = _ => Task.FromResult(new ForecastFetchResult(WeatherFetchOutcome.Ok,
+            new ForecastPayload(Noon.AddMinutes(-30), Enumerable.Range(0, 48).Select(i => new ForecastStepData(
+                Noon.AddHours(i), 1, 7, i % 2 == 0 ? 60 : 80, 50, i % 2 == 0 ? 1000 : 1020.4m, 4, 6, 225,
+                i == 30 ? 3.4m : 0.5m, "rain", 0.2m, 20, null, null)).ToList()),
+            ExpiresUtc: Noon.AddMinutes(0), LastModified: "Fri, 23 Oct 2026 11:30:00 GMT"));
+
+        await h.Fetch().FetchForecastAsync(location.Id, WeatherFetchMode.Scheduled, CancellationToken.None);
+
+        var day = await h.NewContext().WeatherDays.AsNoTracking().SingleAsync(d => d.LocalDate == tomorrow);
+        Assert.Equal(70m, day.ForecastMeanRelativeHumidityPct);
+        Assert.Equal(1010.2m, day.ForecastMeanAirPressureHpa);
+        Assert.Equal(3.4m, day.ForecastMaxUvIndexClearSky);
+        Assert.Equal(225m, day.ForecastWindFromDirectionDeg);
+
+        // A newer run without the measures rebuilds the day with them cleared, not left from the older run.
+        h.Time.Advance(TimeSpan.FromHours(2));
+        h.Forecasts.Respond = _ => Task.FromResult(new ForecastFetchResult(WeatherFetchOutcome.Ok,
+            new ForecastPayload(Noon.AddHours(1), Enumerable.Range(0, 48).Select(i => new ForecastStepData(
+                Noon.AddHours(i), 1, 7, null, 50, null, null, null, null, null, "rain", 0.2m, 20, null, null)).ToList()),
+            ExpiresUtc: Noon.AddHours(2), LastModified: "Fri, 23 Oct 2026 13:00:00 GMT"));
+        await h.Fetch(h.NewContext()).FetchForecastAsync(location.Id, WeatherFetchMode.Scheduled, CancellationToken.None);
+
+        var rebuilt = await h.NewContext().WeatherDays.AsNoTracking().SingleAsync(d => d.LocalDate == tomorrow);
+        Assert.Null(rebuilt.ForecastMeanRelativeHumidityPct);
+        Assert.Null(rebuilt.ForecastMeanAirPressureHpa);
+        Assert.Null(rebuilt.ForecastMaxUvIndexClearSky);
+        Assert.Null(rebuilt.ForecastWindFromDirectionDeg);
+        Assert.Equal(7m, rebuilt.ForecastMaxTempC);
+    }
+
+    [Fact]
     public async Task The_same_issue_time_stores_nothing_new()
     {
         using var h = new WeatherTestHarness();

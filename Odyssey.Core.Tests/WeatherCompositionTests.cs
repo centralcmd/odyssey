@@ -159,7 +159,7 @@ public class WeatherCompositionTests
         Assert.Equal(1011.7m, half.MeanAirPressureHpa);
         Assert.Equal(2.6m, half.MaxUvIndexClearSky);
         // Weighted by speed, the 6 m/s south-westerly outweighs the 2 m/s north-westerly.
-        Assert.InRange(half.WindFromDirectionDeg!.Value, 205m, 225m);
+        Assert.Equal(216.1m, half.WindFromDirectionDeg);
     }
 
     [Fact]
@@ -194,6 +194,30 @@ public class WeatherCompositionTests
         Assert.Null(WeatherComposer.DominantWindFromDeg([With(Step(T), speed: 0, from: 90)]));
         Assert.Null(WeatherComposer.DominantWindFromDeg([]));
     }
+
+    [Fact]
+    public void A_resultant_under_five_percent_of_the_summed_speeds_has_no_direction()
+    {
+        // Opposed 10.4 and 9.6 m/s leave 0.8 of 20 (4 %): no prevailing direction.
+        Assert.Null(WeatherComposer.DominantWindFromDeg([With(Step(T), speed: 10.4m, from: 0), With(Step(T.AddHours(1)), speed: 9.6m, from: 180)]));
+        // Opposed 11 and 9 m/s leave 2 of 20 (10 %): the stronger wind's direction prevails.
+        Assert.Equal(0m, WeatherComposer.DominantWindFromDeg([With(Step(T), speed: 11, from: 0), With(Step(T.AddHours(1)), speed: 9, from: 180)]));
+    }
+
+    [Fact]
+    public void A_step_without_a_speed_or_a_direction_does_not_count()
+    {
+        Assert.Equal(90m, WeatherComposer.DominantWindFromDeg([
+            With(Step(T), speed: 4, from: 90),
+            With(Step(T.AddHours(1)), speed: null, from: 270),
+            With(Step(T.AddHours(2)), speed: 20, from: null),
+        ]));
+        Assert.Null(WeatherComposer.DominantWindFromDeg([With(Step(T), speed: null, from: 270), With(Step(T.AddHours(1)), speed: 20, from: null)]));
+    }
+
+    [Fact]
+    public void A_direction_that_rounds_to_360_is_north_as_0() =>
+        Assert.Equal(0m, WeatherComposer.DominantWindFromDeg([With(Step(T), speed: 5, from: 359.96m)]));
 
     private static WeatherForecastStep With(
         WeatherForecastStep step, decimal? humidity = null, decimal? pressure = null, decimal? uv = null, decimal? speed = null, decimal? from = null)
