@@ -18,7 +18,9 @@ namespace Odyssey.Api.Controllers;
 public sealed class InstrumentsController(
     InstrumentService instruments,
     InstrumentPriceService prices,
-    InstrumentWatchlistService watchlist) : ControllerBase
+    InstrumentWatchlistService watchlist,
+    InstrumentPriceHistoryService history,
+    TimeProvider timeProvider) : ControllerBase
 {
     private bool CanReadPrices => User.HasPermission(PermissionClaims.InstrumentPricesRead);
 
@@ -50,6 +52,39 @@ public sealed class InstrumentsController(
         [FromQuery(Name = "sparklineDays")][Range(0, InstrumentWatchlistService.MaxSparklineDays)] int sparklineDays = 0,
         CancellationToken cancellationToken = default) =>
         Ok(await watchlist.GetAsync(string.IsNullOrWhiteSpace(mainCurrency) ? "NOK" : mainCurrency, sparklineDays, cancellationToken));
+
+    [HttpGet("history", Name = "GetInstrumentPriceHistory")]
+    [Authorize(Policy = PermissionClaims.InstrumentPricesRead)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(InstrumentPriceHistory))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity, Type = typeof(ProblemDetails))]
+    [EndpointSummary("What each instrument has closed at in a main currency over time.")]
+    [EndpointDescription(@"Per requested id (repeated ids=, at most 4), the close in force at the end of each sampled
+                        period (the newest trading date on or before it), converted into mainCurrency (default NOK)
+                        at the rate in force at the end of that trading date (Oslo), as on the watchlist. A close with
+                        no rate gives no point; nothing converts 1:1. interval (Daily, Weekly, Monthly or Yearly)
+                        samples as the exchange-rate history does; absent, it follows the window's length. The window
+                        is from..to (ISO dates; to defaults to today in Oslo and must not be in the future; an absent
+                        from starts at the earliest close any requested instrument has). available lists every active
+                        instrument with a price, its latest close in mainCurrency or unconvertible, the dashboard's
+                        first. An unknown, archived or unpriced id answers an empty series. 400 for more than 4 ids,
+                        an inverted window, a from before 1900-01-01 or an unknown interval; 422 keyed mainCurrency
+                        for a currency the server cannot use.")]
+    public async Task<IActionResult> GetHistory(
+        [FromQuery] InstrumentPriceHistoryQuery query, CancellationToken cancellationToken = default)
+    {
+        foreach (var (field, message) in query.Validate(OsloDate.Today(timeProvider)))
+        {
+            ModelState.AddModelError(field, message);
+        }
+
+        if (!ModelState.IsValid)
+        {
+            return ValidationProblem(ModelState);
+        }
+
+        return Ok(await history.GetAsync(query, cancellationToken));
+    }
 
     [HttpGet("{id:guid}", Name = "GetInstrument")]
     [Authorize(Policy = PermissionClaims.InstrumentsRead)]

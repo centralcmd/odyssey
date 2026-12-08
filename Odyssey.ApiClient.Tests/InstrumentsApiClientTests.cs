@@ -107,6 +107,24 @@ public class InstrumentsApiClientTests
     }
 
     [Fact]
+    public async Task History_sends_one_ids_key_per_instrument_the_window_and_the_interval()
+    {
+        var (api, handler) = Create();
+        var client = new InstrumentsApiClient(api);
+        handler.Body = """{"mainCurrencyCode":"NOK","from":"2026-01-01","to":"2026-06-30","interval":1,"available":[],"series":[],"attributions":[],"includesManual":false}""";
+        var second = Guid.Parse("00000000-0000-0000-0000-000000000002");
+
+        var result = await client.GetHistoryAsync("NOK", [Id, second], new DateOnly(2026, 1, 1), new DateOnly(2026, 6, 30), ExchangeRateHistoryInterval.Weekly);
+
+        Assert.Equal("/api/instruments/history", Path(handler));
+        Assert.Equal($"?mainCurrency=NOK&ids={Id}&ids={second}&from=2026-01-01&to=2026-06-30&interval=Weekly", handler.LastRequest!.RequestUri!.Query);
+        Assert.Equal(ExchangeRateHistoryInterval.Weekly, result.Value!.Interval);
+
+        await client.GetHistoryAsync("EUR", [], null, null);
+        Assert.Equal("?mainCurrency=EUR", handler.LastRequest!.RequestUri!.Query);
+    }
+
+    [Fact]
     public async Task Watchlist_sends_the_display_currency_and_sparkline_days()
     {
         var (api, handler) = Create();

@@ -85,7 +85,7 @@ public sealed class InstrumentWatchlistService(
             .Concat(previous.Values.Select(p => p.TradingDate))
             .Concat(sparklines.Values.SelectMany(list => list.Select(p => p.TradingDate)))
             .ToList();
-        var rates = new RateLookup(display);
+        var rates = new InstrumentRateLookup(display);
         if (dates.Count > 0)
         {
             var foreign = followed.Select(i => i.CurrencyCode).Where(code => code != display).Distinct().ToList();
@@ -96,7 +96,7 @@ public sealed class InstrumentWatchlistService(
                     OsloDate.StartOfDayUtc(dates.Min().AddDays(1)),
                     OsloDate.StartOfDayUtc(dates.Max().AddDays(1)),
                     cancellationToken);
-                rates = new RateLookup(display, timeline);
+                rates = new InstrumentRateLookup(display, timeline);
             }
         }
 
@@ -172,38 +172,5 @@ public sealed class InstrumentWatchlistService(
             .OrderBy(text => text, StringComparer.Ordinal)
             .ToList();
         return watchlist;
-    }
-
-    /// <summary>Steps a rate timeline: the rate for a close on <c>D</c> is the newest point before <c>D+1 00:00 Oslo</c>.</summary>
-    private sealed class RateLookup(
-        string display,
-        IReadOnlyDictionary<string, IReadOnlyList<CurrencyConversionService.RatePoint>>? timeline = null)
-    {
-        public decimal? Convert(decimal amount, string currency, DateOnly date)
-        {
-            if (string.Equals(currency, display, StringComparison.Ordinal))
-            {
-                return amount;
-            }
-
-            if (timeline is null || !timeline.TryGetValue(currency, out var points) || points.Count == 0)
-            {
-                return null;
-            }
-
-            var bound = OsloDate.StartOfDayUtc(date.AddDays(1));
-            decimal? rate = null;
-            foreach (var point in points)
-            {
-                if (point.AsOf >= bound)
-                {
-                    break;
-                }
-
-                rate = point.Rate;
-            }
-
-            return rate is { } r ? amount * r : null;
-        }
     }
 }

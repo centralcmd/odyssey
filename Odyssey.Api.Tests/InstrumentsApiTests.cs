@@ -414,6 +414,113 @@ public class InstrumentsApiTests(InstrumentsApiTests.Host host) : SharedApiHostT
         Assert.Equal(HttpStatusCode.Forbidden, (await client.DeleteAsync($"/api/instruments/{id}/prices?source=Manual&expectedCount=1")).StatusCode);
     }
 
+    [Fact]
+    public async Task History_ConvertsEachCloseAtItsDaysRate_AndListsWhatThePickerOffers()
+    {
+        var factory = Factory.ForCaller(Owner);
+        using var client = factory.CreateClient();
+        var nok = await CreateAsync(client, Stock());
+        var usd = await CreateAsync(client, Stock(symbol: "AAPL", mic: "XNAS", currency: "USD"));
+        var eur = await CreateAsync(client, Stock(symbol: "SAP", mic: "XETR", currency: "EUR"));
+        var unpriced = await CreateAsync(client, Stock(symbol: "NHY"));
+        await AddPriceAsync(client, nok.InstrumentId, Day.AddDays(-1), 100m);
+        await AddPriceAsync(client, nok.InstrumentId, Day, 110m);
+        await AddPriceAsync(client, usd.InstrumentId, Day.AddDays(-1), 20m);
+        await AddPriceAsync(client, usd.InstrumentId, Day, 21m);
+        await AddPriceAsync(client, eur.InstrumentId, Day, 50m);
+        // USD → NOK moves between the two days; EUR has no rate at all.
+        await SeedRateAsync(factory, "USD", 10m, Day.AddDays(-5));
+        await SeedRateAsync(factory, "USD", 11m, Day);
+
+        // Monthly: the last period closes on `to`, whatever weekday it is.
+        var history = await client.GetFromJsonAsync<InstrumentPriceHistory>(
+            $"/api/instruments/history?mainCurrency=NOK&ids={usd.InstrumentId}&ids={nok.InstrumentId}&from={Day.AddDays(-1):yyyy-MM-dd}&to={Day:yyyy-MM-dd}&interval=Monthly");
+
+        Assert.Equal("NOK", history!.MainCurrencyCode);
+        Assert.Equal(ExchangeRateHistoryInterval.Monthly, history.Interval);
+        Assert.Equal([usd.InstrumentId, nok.InstrumentId], history.Series.Select(series => series.InstrumentId));
+        Assert.Equal(new InstrumentPriceHistoryPoint { Date = Day, Close = 231m }, history.Series[0].Points[^1]);
+        Assert.Equal(new InstrumentPriceHistoryPoint { Date = Day, Close = 110m }, history.Series[1].Points[^1]);
+
+        // The day before converts at the rate in force then.
+        var before = await client.GetFromJsonAsync<InstrumentPriceHistory>(
+            $"/api/instruments/history?mainCurrency=NOK&ids={usd.InstrumentId}&to={Day.AddDays(-1):yyyy-MM-dd}&interval=Monthly");
+        Assert.Equal(200m, before!.Series[0].Points[^1].Close);
+
+        Assert.True(history.IncludesManual);
+        Assert.Empty(history.Attributions);
+
+        // The picker: every active, priced instrument; the unconvertible one flagged, never 1:1; the unpriced one absent.
+        Assert.DoesNotContain(history.Available, a => a.InstrumentId == unpriced.InstrumentId);
+        Assert.Equal(110m, history.Available.Single(a => a.Symbol == "EQNR").LatestClose);
+        Assert.Equal(231m, history.Available.Single(a => a.Symbol == "AAPL").LatestClose);
+        var sap = history.Available.Single(a => a.Symbol == "SAP");
+        Assert.True(sap.Unconvertible);
+        Assert.Null(sap.LatestClose);
+    }
+
+    [Fact]
+    public async Task History_AnUnknownOrArchivedId_IsAnEmptySeries_AndNoIdsGivesTheListAlone()
+    {
+        var factory = Factory.ForCaller(Owner);
+        using var client = factory.CreateClient();
+        var archived = await CreateAsync(client, Stock());
+        await AddPriceAsync(client, archived.InstrumentId, Day, 100m);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync($"/api/instruments/{archived.InstrumentId}/archive", null)).StatusCode);
+        var unknown = Guid.NewGuid();
+
+        var history = await client.GetFromJsonAsync<InstrumentPriceHistory>(
+            $"/api/instruments/history?ids={unknown}&ids={archived.InstrumentId}");
+
+        Assert.Equal(2, history!.Series.Count);
+        Assert.All(history.Series, series => Assert.Empty(series.Points));
+        Assert.Empty(history.Available);
+
+        var listOnly = await client.GetFromJsonAsync<InstrumentPriceHistory>("/api/instruments/history?mainCurrency=NOK");
+        Assert.Empty(listOnly!.Series);
+    }
+
+    [Fact]
+    public async Task History_RejectsTooManyIds_AnInvertedWindow_AFutureEnd_AndAnUnknownCurrency()
+    {
+        var factory = Factory.ForCaller(Owner);
+        using var client = factory.CreateClient();
+        var five = string.Join("&", Enumerable.Range(0, InstrumentPriceHistoryQuery.MaxInstruments + 1).Select(_ => $"ids={Guid.NewGuid()}"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"/api/instruments/history?{five}")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await client.GetAsync($"/api/instruments/history?from={Day:yyyy-MM-dd}&to={Day.AddDays(-1):yyyy-MM-dd}")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"/api/instruments/history?to={Future:yyyy-MM-dd}")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/instruments/history?interval=Hourly")).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await client.GetAsync("/api/instruments/history?mainCurrency=XXQ")).StatusCode);
+    }
+
+    [Fact]
+    public async Task History_NeedsInstrumentPricesRead()
+    {
+        var factory = Factory.ForCaller([PermissionClaims.InstrumentsRead]);
+        using var client = factory.CreateClient();
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/instruments/history")).StatusCode);
+    }
+
+    private static async Task SeedRateAsync(OdysseyApiFactory factory, string from, decimal rate, DateOnly day)
+    {
+        using var scope = factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<OdysseyContext>();
+        var asOf = OsloDate.StartOfDayUtc(day).AddHours(12);
+        context.ExchangeRates.Add(new ExchangeRate
+        {
+            ExchangeRateId = Guid.NewGuid(),
+            FromCurrencyCode = from,
+            ToCurrencyCode = "NOK",
+            Rate = rate,
+            AsOf = asOf,
+            CreatedAt = asOf,
+        });
+        await context.SaveChangesAsync();
+    }
+
     private static async Task<Guid> SeedFetchedAsync(OdysseyApiFactory factory, Guid instrumentId, DateOnly date)
     {
         using var scope = factory.Services.CreateScope();

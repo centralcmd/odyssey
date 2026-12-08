@@ -72,6 +72,15 @@ public interface IInstrumentsApiClient
     /// </summary>
     Task<ApiResult<InstrumentWatchlist>> GetWatchlistAsync(
         string? mainCurrency, int sparklineDays = 0, CancellationToken ct = default);
+
+    /// <summary>
+    /// What each of <paramref name="ids"/> has closed at in <paramref name="mainCurrency"/> over a window, plus the
+    /// instruments the chart can offer. An empty <paramref name="ids"/> returns the list alone. A currency the server
+    /// cannot use is <c>422</c> keyed <c>mainCurrency</c>.
+    /// </summary>
+    Task<ApiResult<InstrumentPriceHistory>> GetHistoryAsync(
+        string mainCurrency, IReadOnlyCollection<Guid> ids, DateOnly? from, DateOnly? to,
+        ExchangeRateHistoryInterval? interval = null, CancellationToken ct = default);
 }
 
 /// <inheritdoc cref="IInstrumentsApiClient" />
@@ -142,6 +151,35 @@ public sealed class InstrumentsApiClient(IOdysseyApi api) : IInstrumentsApiClien
 
         var url = $"{Base}/{id}/prices/series";
         return api.GetAsync<InstrumentPriceSeries>(parts.Count == 0 ? url : $"{url}?{string.Join('&', parts)}", ct);
+    }
+
+    public Task<ApiResult<InstrumentPriceHistory>> GetHistoryAsync(
+        string mainCurrency, IReadOnlyCollection<Guid> ids, DateOnly? from, DateOnly? to,
+        ExchangeRateHistoryInterval? interval = null, CancellationToken ct = default) =>
+        api.GetAsync<InstrumentPriceHistory>($"{Base}/history?{HistoryQuery(mainCurrency, ids, from, to, interval)}", ct);
+
+    /// <summary>The history query string: mainCurrency, one ids= per id, the window's ISO dates and the interval's name.</summary>
+    internal static string HistoryQuery(
+        string mainCurrency, IReadOnlyCollection<Guid> ids, DateOnly? from, DateOnly? to, ExchangeRateHistoryInterval? interval)
+    {
+        var parts = new List<string> { $"mainCurrency={Uri.EscapeDataString(mainCurrency)}" };
+        parts.AddRange(ids.Select(id => $"ids={id.ToString("D", CultureInfo.InvariantCulture)}"));
+        if (from is { } lower)
+        {
+            parts.Add($"from={lower.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
+        }
+
+        if (to is { } upper)
+        {
+            parts.Add($"to={upper.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
+        }
+
+        if (interval is { } sampling)
+        {
+            parts.Add($"interval={sampling}");
+        }
+
+        return string.Join("&", parts);
     }
 
     public Task<ApiResult<InstrumentWatchlist>> GetWatchlistAsync(
