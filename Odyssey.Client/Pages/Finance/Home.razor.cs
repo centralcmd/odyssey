@@ -48,6 +48,7 @@ public partial class Home
     private bool _canReadTransactions;
     private bool _canReadInstrumentPrices;
     private bool _canReadExchangeRates;
+    private bool _canReadBudgets;
 
     // The currencies the reader's live accounts hold — the exchange-rate chart offers them first. A new list only
     // when the accounts load, so the card reorders once rather than on every render.
@@ -177,6 +178,7 @@ public partial class Home
         _canReadTransactions = user.HasPermission(PermissionClaims.TransactionsRead);
         _canReadInstrumentPrices = user.HasPermission(PermissionClaims.InstrumentPricesRead);
         _canReadExchangeRates = user.HasPermission(PermissionClaims.ExchangeRatesRead);
+        _canReadBudgets = user.HasPermission(PermissionClaims.BudgetsRead) && _canReadTransactions;
 
         var name = user.FindFirst(ClaimTypes.Name)?.Value ?? user.Identity?.Name ?? string.Empty;
         _firstName = FirstNameFrom(name);

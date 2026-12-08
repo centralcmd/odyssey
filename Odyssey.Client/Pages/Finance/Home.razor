@@ -58,7 +58,8 @@
         charting what the instruments the reader picks closed at, converted into the base currency.
       • Each region is permission-gated: the chart needs accounts.read, the table
         needs transactions.read, the exchange-rate card exchangerates.read, the instrument-price
-        card and the Watchlist instrument-prices.read; each is dropped (not 403'd) when not granted.
+        card and the Watchlist instrument-prices.read, the budget card budgets.read and transactions.read;
+        each is dropped (not 403'd) when not granted.
 *@
 
 <MudStack Spacing="6">
@@ -183,6 +184,13 @@
                                     MainCurrencyCode="@_mainCurrencyCode"
                                     OnApply="ApplyLiabilityAllocationCurrencyAsync" />
         }
+    }
+
+    @* 2b' · Budget (Dashboard.jsx · BudgetCard) — one budget's planned vs actual income and expenses, under the
+       donuts as in the design system. budgets.read and transactions.read: the actuals are transaction sums. *@
+    @if (_canReadBudgets)
+    {
+        <DashboardBudgetCard />
     }
 
     @* 2c · Exchange-rate history — exchangerates.read only; it fetches once Home has resolved the main currency,
