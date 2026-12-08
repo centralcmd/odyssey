@@ -142,9 +142,8 @@ public class AccountService
     }
 
     /// <summary>
-    /// Summary rollup for the page header (issue #372): status/type counts, the value aggregates, and
-    /// the per-account allocation rows the donuts render. Unfiltered by design — the header reflects
-    /// every account while the list stays filtered.
+    /// Summary rollup for the page header (issue #372): status/type counts and the combined value.
+    /// Unfiltered by design — the header reflects every account while the list stays filtered.
     /// </summary>
     /// <remarks>
     /// Two round-trips regardless of account count: a lean projection (no navigations, balance as a
@@ -158,9 +157,7 @@ public class AccountService
             .Select(a => new
             {
                 a.AccountId,
-                a.Name,
                 a.AccountType,
-                a.CurrencyCode,
                 a.Closed,
                 a.Archived,
                 Balance = a.Transactions.Sum(t => (decimal?)t.Amount) ?? 0m,
@@ -173,8 +170,7 @@ public class AccountService
 
         var counts = new AccountStatusCounts();
         var byType = new Dictionary<DtoAccountType, int>();
-        var allocations = new List<AccountAllocation>();
-        decimal assets = 0m, liabilities = 0m;
+        var combined = 0m;
 
         foreach (var row in rows)
         {
@@ -197,26 +193,7 @@ public class AccountService
             var dtoType = row.AccountType.Adapt<DtoAccountType>();
             byType[dtoType] = byType.GetValueOrDefault(dtoType) + 1;
 
-            var value = estimates.TryGetValue(row.AccountId, out var estimate) ? estimate.Value : row.Balance;
-            if (value > 0)
-            {
-                assets += value;
-            }
-            else if (value < 0)
-            {
-                liabilities += value;
-            }
-
-            if (value != 0)
-            {
-                allocations.Add(new AccountAllocation
-                {
-                    AccountId = row.AccountId,
-                    Name = row.Name,
-                    CurrencyCode = row.CurrencyCode,
-                    Value = value,
-                });
-            }
+            combined += estimates.TryGetValue(row.AccountId, out var estimate) ? estimate.Value : row.Balance;
         }
 
         return new AccountSummary
@@ -227,10 +204,7 @@ public class AccountService
                 .OrderBy(kv => kv.Key)
                 .Select(kv => new AccountTypeCount { Type = kv.Key, Count = kv.Value })
                 .ToList(),
-            CombinedValue = assets + liabilities,
-            TotalAssets = assets,
-            TotalLiabilities = liabilities,
-            Allocations = [.. allocations.OrderByDescending(a => a.Value)],
+            CombinedValue = combined,
         };
     }
 

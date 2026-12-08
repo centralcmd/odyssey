@@ -2152,8 +2152,8 @@
       }
     },
     "GET /api/accounts/summary": {
-      "summary": "Summary rollup: counts by status and type, the value aggregates and the per-account allocations.",
-      "description": "Aggregated server-side so the page header and its allocation donuts do not have to fetch every account.",
+      "summary": "Summary rollup: counts by status and type and the combined value.",
+      "description": "Aggregated server-side so the page header does not have to fetch every account.",
       "tags": [
         "Accounts"
       ],

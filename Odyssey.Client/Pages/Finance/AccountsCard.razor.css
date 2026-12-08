@@ -4,8 +4,6 @@
    The filter bar (.ph-filter-bar / .ph-search / .ph-select) is now the header's
    own contract too — see Components/PageHeader.razor.css (issue #371). */
 
-/* Overview panel (donut charts) → moved to AccountsOverview.razor.css */
-
 /* ── Account list ──────────────────────────────────────────────────
    The rows are the shared OdsRecordCard, whose `.odc-record*` block lives global in
    wwwroot/css/odyssey-components.css, as do the Accounts-specific body treatments

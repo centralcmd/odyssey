@@ -93,8 +93,8 @@ public sealed class AccountsController : ControllerBase
     [HttpGet("summary", Name = "GetAccountSummary")]
     [Authorize(Policy = PermissionClaims.AccountsRead)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(AccountSummary))]
-    [EndpointSummary("Summary rollup: counts by status and type, the value aggregates and the per-account allocations.")]
-    [EndpointDescription(@"Aggregated server-side so the page header and its allocation donuts do not have to fetch every account.")]
+    [EndpointSummary("Summary rollup: counts by status and type and the combined value.")]
+    [EndpointDescription(@"Aggregated server-side so the page header does not have to fetch every account.")]
     public async Task<IActionResult> GetSummary(CancellationToken cancellationToken = default)
     {
         return Ok(await accountService.GetSummary(cancellationToken));

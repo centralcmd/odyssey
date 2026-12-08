@@ -20,33 +20,16 @@ public sealed record AccountTypeCount
 }
 
 /// <summary>
-/// One account's contribution to the allocation donuts: its name, its own currency, and its signed
-/// effective value under the net-worth replace policy (issue #182 §9 — the in-force estimate when one
-/// exists, otherwise the transaction balance).
-/// </summary>
-public sealed record AccountAllocation
-{
-    public required Guid AccountId { get; set; }
-
-    public required string Name { get; set; }
-
-    public required string CurrencyCode { get; set; }
-
-    /// <summary>Signed: positive accounts are assets, negative are liabilities.</summary>
-    public decimal Value { get; set; }
-}
-
-/// <summary>
-/// Summary rollup for the accounts page header (issue #372): counts by status and type, the combined
-/// value, and the per-account allocation rows the asset/liability donuts render. Replaces the page's
-/// former whole-table fetch — every figure here is computed server-side from a lean projection.
+/// Summary rollup for the accounts page header (issue #372): counts by status and type and the combined
+/// value. Replaces the page's former whole-table fetch — every figure here is computed server-side from a
+/// lean projection. It carries no per-account allocation: the asset/liability donuts live on the
+/// Dashboard alone and read <see cref="AccountTotals.Allocations"/>, converted into one currency.
 /// </summary>
 /// <remarks>
 /// Archived accounts are counted in <see cref="CountsByStatus"/> but excluded from
-/// <see cref="CountsByType"/>, the value aggregates and <see cref="Allocations"/> — closed accounts
-/// still count toward all of them, matching the page's long-standing balance rule. The value
-/// aggregates are naive cross-currency sums (no FX on this path); the per-account rows keep their own
-/// currency so the legend can format each one correctly.
+/// <see cref="CountsByType"/> and <see cref="CombinedValue"/> — closed accounts still count toward
+/// both, matching the page's long-standing balance rule. <see cref="CombinedValue"/> is a naive
+/// cross-currency sum (no FX on this path).
 /// </remarks>
 public sealed record AccountSummary
 {
@@ -59,12 +42,4 @@ public sealed record AccountSummary
 
     /// <summary>Combined effective value across non-archived accounts (assets plus liabilities).</summary>
     public decimal CombinedValue { get; set; }
-
-    public decimal TotalAssets { get; set; }
-
-    /// <summary>The signed total of the negative-value accounts (so it reads negative).</summary>
-    public decimal TotalLiabilities { get; set; }
-
-    /// <summary>Non-archived accounts with a non-zero effective value, largest asset first.</summary>
-    public List<AccountAllocation> Allocations { get; set; } = new();
 }
