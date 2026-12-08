@@ -48,6 +48,10 @@
     the group and is read on the status line. The footer row is a real option, always last after a rule; picking
     it hands the typed text to FooterOption.OnSelect and leaves the value as it was. With either, the rows are
     not capped at MudAutocomplete's default ten.
+
+    The list opens on a click, on typing or on the arrow keys, never on focus alone (as
+    OdsCurrencySelect): a dialog focuses its first field when it opens, and an open-on-focus list
+    would drop over every field below it before the user asked for it.
 *@
 
 @inject IJSRuntime Js
@@ -83,6 +87,7 @@
                      Value="@Selected"
                      ValueChanged="OnSelected"
                      SearchFunc="Search"
+                     OpenOnFocus="false"
                      ToStringFunc="@(o => o?.Label ?? string.Empty)"
                      Placeholder="@Placeholder"
                      Variant="Variant.Outlined"

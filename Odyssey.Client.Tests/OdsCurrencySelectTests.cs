@@ -91,6 +91,19 @@ public class OdsCurrencySelectTests : IAsyncLifetime
         Assert.NotEmpty(cut.FindAll(".odc-cursel-item"));
     }
 
+    [Fact]
+    public void Focus_alone_leaves_the_list_closed()
+    {
+        // The regression: a settings dialog focuses its first field when it opens, and MudAutocomplete
+        // opens on focus by default, so the currency list dropped over every field below it.
+        var cut = Render();
+
+        cut.Find("input.mud-input-slot").Focus();
+
+        Assert.False(cut.FindComponent<MudAutocomplete<OdsOption>>().Instance.Open);
+        Assert.Empty(cut.FindAll(".odc-cursel-item"));
+    }
+
     // The popup opens through MudAutocomplete's own API: its click-to-open path runs through JS that
     // bUnit stubs out, so a rendered click never reaches it.
     private static void OpenMenu(IRenderedComponent<CurrencyHost> cut)
