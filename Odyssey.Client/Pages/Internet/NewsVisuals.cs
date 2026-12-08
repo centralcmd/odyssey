@@ -71,8 +71,10 @@ public static class NewsVisuals
     /// Whether <paramref name="feed"/> passes the ticked Status members: lifecycle members OR together, health members
     /// OR together, and the two groups AND — so Active + Failing is "active feeds that are failing". None ticked = all.
     /// A paused or archived feed's health IS its lifecycle (<see cref="NewsFeedHealth.Paused"/> /
-    /// <see cref="NewsFeedHealth.Archived"/>, which no health member names), so once a ticked lifecycle member has
-    /// matched it the health group does not drop it: with every member ticked, pausing a feed leaves its card listed.
+    /// <see cref="NewsFeedHealth.Archived"/>, which no health member names). When the ticked health members cover every
+    /// health the filter offers, the health group narrows nothing, so such a feed passes it once its lifecycle member
+    /// matched: with every member ticked, pausing a feed leaves its card listed. A health group that does narrow
+    /// (Paused + Failing) still keeps the AND and shows no paused feed.
     /// </summary>
     public static bool MatchesStatus(ExistingNewsFeed feed, IReadOnlyCollection<string> statuses)
     {
@@ -84,10 +86,15 @@ public static class NewsVisuals
         }
 
         var lifecycleHealth = feed.Health is NewsFeedHealth.Paused or NewsFeedHealth.Archived;
-        return health.Count == 0 || (lifecycleHealth && life.Count > 0) || health.Any(s => s == NeedsAttentionKey
+        return health.Count == 0 || (lifecycleHealth && life.Count > 0 && CoversEveryHealth(health)) || health.Any(s => s == NeedsAttentionKey
             ? OdsNewsFeedHealth.NeedsAttention(feed.Health)
             : string.Equals(s, feed.Health.ToString(), StringComparison.Ordinal));
     }
+
+    /// <summary>Whether the ticked health members (Needs attention expanded) name every health in <see cref="FilterHealths"/>.</summary>
+    private static bool CoversEveryHealth(IReadOnlyCollection<string> health) =>
+        FilterHealths.All(h => health.Contains(h.ToString())
+            || (health.Contains(NeedsAttentionKey) && OdsNewsFeedHealth.NeedsAttention(h)));
 
     /// <summary>The sentence behind a "Storage limit reached" chip (§3.3, K13), or null when it does not apply.</summary>
     public static string? QuotaText(NewsFeedHealth health, NewsFeedQuotaReason? reason) =>
