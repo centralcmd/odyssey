@@ -68,6 +68,20 @@ internal static class DashboardFigures
     }
 
     /// <summary>
+    /// What the allocation donuts draw: the totals fetched in the reader's currency when they landed, else the
+    /// header's own (the main currency, or a fetch that failed).
+    /// </summary>
+    internal static AccountTotals? ShownAllocation(AccountTotals? picked, AccountTotals? header) => picked ?? header;
+
+    /// <summary>The currency the donuts are formatted in: the drawn response's own, never the pick.</summary>
+    internal static string AllocationCurrency(AccountTotals? shown, string mainCurrencyCode) =>
+        shown?.MainCurrencyCode ?? mainCurrencyCode;
+
+    /// <summary>Said when the totals in the picked currency could not be loaded and the main currency is drawn.</summary>
+    internal static string AllocationFallbackMessage(string pickedCode, string mainCurrencyCode) =>
+        $"Couldn’t load the allocation in {pickedCode}. Showing it in {mainCurrencyCode}.";
+
+    /// <summary>
     /// A compact axis label, e.g. "52k USD" / "640 CHF". The code trails, exactly as it does on the
     /// headline figure above the chart, so an axis and its headline read as one denomination.
     /// </summary>

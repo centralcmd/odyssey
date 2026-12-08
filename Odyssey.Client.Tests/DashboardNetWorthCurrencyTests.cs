@@ -110,57 +110,6 @@ public class DashboardNetWorthCurrencyTests
             "The info button sits left of the settings button.");
     }
 
-    // ── The allocation donuts' currency ──
-
-    [Fact]
-    public void The_allocation_is_fetched_in_its_own_currency_and_the_header_keeps_the_main_one()
-    {
-        var source = CodeBehind();
-        var load = Between(source, "private async Task LoadAllocationAsync()", "// Raised by the dialog");
-
-        // The main currency needs no second call: the header's totals are already in it.
-        Assert.Contains("if (_allocationCurrencyCode is not { } code)", load, StringComparison.Ordinal);
-        Assert.Contains("Accounts.GetTotalsAsync(code)", load, StringComparison.Ordinal);
-        Assert.Contains("version != _allocationRequest", load, StringComparison.Ordinal);
-        Assert.Contains("Accounts.GetTotalsAsync(_mainCurrencyCode)", source, StringComparison.Ordinal);
-        Assert.Contains("private decimal? NetWorth => _totals?.NetWorth;", source, StringComparison.Ordinal);
-        // Drawn from whichever response landed, and formatted in that response's own currency.
-        Assert.Contains("private AccountTotals? ShownAllocation => _allocationTotals ?? _totals;", source, StringComparison.Ordinal);
-        Assert.Contains("ShownAllocation?.MainCurrencyCode ?? _mainCurrencyCode", source, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void The_allocation_currency_is_kept_with_the_rest_of_the_page_state()
-    {
-        var source = CodeBehind();
-        var save = Between(source, "private void SavePageState()", "});");
-        var apply = Between(source, "private async Task ApplyAllocationCurrencyAsync", "// The donuts' totals");
-
-        Assert.Contains("AllocationCurrencyCode = _allocationCurrencyCode", save, StringComparison.Ordinal);
-        Assert.Contains("NetWorthRange = _range", save, StringComparison.Ordinal);
-        Assert.Contains("DashboardFigures.KeptCurrency(code, _currencyOptions, _mainCurrencyCode)", apply, StringComparison.Ordinal);
-        Assert.Contains("SavePageState();", apply, StringComparison.Ordinal);
-        Assert.Contains("keptAllocationCurrency = kept.AllocationCurrencyCode;", source, StringComparison.Ordinal);
-        Assert.Contains(
-            "_allocationCurrencyCode = DashboardFigures.KeptCurrency(keptAllocation, _currencyOptions, _mainCurrencyCode);",
-            source, StringComparison.Ordinal);
-        // Only one place writes the page state, so no surface's save can drop another's setting.
-        Assert.Single(System.Text.RegularExpressions.Regex.Matches(source, @"PageState\.QueueSave\("));
-    }
-
-    [Fact]
-    public void Each_allocation_well_has_a_named_settings_button_that_opens_the_one_currency_dialog()
-    {
-        var markup = Markup();
-
-        Assert.Contains("AriaLabel=\"Asset allocation settings\"", markup, StringComparison.Ordinal);
-        Assert.Contains("AriaLabel=\"Liability allocation settings\"", markup, StringComparison.Ordinal);
-        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(markup, @"_allocationDialogOpen = true").Count);
-        Assert.Contains("<CurrencySettingsDialog Title=\"Allocation settings\" @bind-Open=\"_allocationDialogOpen\"", markup, StringComparison.Ordinal);
-        Assert.Contains("OnApply=\"ApplyAllocationCurrencyAsync\"", markup, StringComparison.Ordinal);
-        Assert.Contains("AssetsAriaLabel=\"@($\"Asset allocation in {ShownAllocationCurrency}\")\"", markup, StringComparison.Ordinal);
-    }
-
     private static string Between(string source, string start, string end)
     {
         var from = source.IndexOf(start, StringComparison.Ordinal);

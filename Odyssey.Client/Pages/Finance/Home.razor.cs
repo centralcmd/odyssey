@@ -65,7 +65,7 @@ public partial class Home
     // ── Net-worth chart currency ──
     // The reader's pick from the chart's settings, kept in the same page state. Null follows the main
     // currency; a kept code that is no longer an active currency falls back to it. Only the chart follows
-    // it: the header figure and the allocation donuts stay in the main currency.
+    // it: the header figure stays in the main currency, and the allocation donuts have a pick of their own.
     private string? _chartCurrencyCode;
     private IReadOnlyList<OdsOption> _currencyOptions = [];
 
@@ -90,9 +90,9 @@ public partial class Home
 
     // What the donuts draw: the header's totals for the main currency, else their own. A failed fetch falls back
     // to the header's totals, and the formatting follows whichever response is drawn, never the pick.
-    private AccountTotals? ShownAllocation => _allocationTotals ?? _totals;
+    private AccountTotals? ShownAllocation => DashboardFigures.ShownAllocation(_allocationTotals, _totals);
 
-    private string ShownAllocationCurrency => ShownAllocation?.MainCurrencyCode ?? _mainCurrencyCode;
+    private string ShownAllocationCurrency => DashboardFigures.AllocationCurrency(ShownAllocation, _mainCurrencyCode);
 
     /// <summary>Unique per page instance: the id the chart's info button is described by.</summary>
     private string ChartAboutId { get; } = $"nw-about-{Guid.NewGuid():N}";
@@ -276,6 +276,13 @@ public partial class Home
         }
 
         _allocationTotals = result.IsSuccess ? result.Value : null;
+
+        // The pick is a setting and stays as it is; a fetch that failed this time is said, so the donuts drawn
+        // in the main currency and the pick the dialog shows never disagree unannounced.
+        if (_allocationTotals is null && _totals is not null)
+        {
+            Snackbar.Add(DashboardFigures.AllocationFallbackMessage(code, _mainCurrencyCode), Severity.Warning);
+        }
     }
 
     // Raised by the dialog before ApplyRangeAsync, which saves and refetches for both.

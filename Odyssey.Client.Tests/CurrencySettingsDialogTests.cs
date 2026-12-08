@@ -22,6 +22,7 @@ public class CurrencySettingsDialogTests
         [Parameter] public string? MainCurrency { get; set; } = "NOK";
         [Parameter] public List<string> Applied { get; set; } = [];
         [Parameter] public List<bool> OpenChanges { get; set; } = [];
+        [Parameter] public bool Open { get; set; } = true;
 
         protected override void BuildRenderTree(RenderTreeBuilder builder)
         {
@@ -31,7 +32,7 @@ public class CurrencySettingsDialogTests
             builder.CloseComponent();
             builder.OpenComponent<CurrencySettingsDialog>(2);
             builder.AddComponentParameter(3, nameof(CurrencySettingsDialog.Title), "Allocation settings");
-            builder.AddComponentParameter(4, nameof(CurrencySettingsDialog.Open), true);
+            builder.AddComponentParameter(4, nameof(CurrencySettingsDialog.Open), Open);
             builder.AddComponentParameter(5, nameof(CurrencySettingsDialog.Value), Value);
             builder.AddComponentParameter(6, nameof(CurrencySettingsDialog.Options),
                 (IReadOnlyList<OdsOption>)[new OdsOption("NOK", "Norwegian krone"), new OdsOption("EUR", "Euro")]);
@@ -111,5 +112,38 @@ public class CurrencySettingsDialogTests
         var cut = ctx.Render<Host>(p => p.Add(h => h.MainCurrency, null));
 
         Assert.Equal("Amounts are shown in this currency.", cut.FindComponent<OdsCurrencySelect>().Instance.Help);
+    }
+
+    // Cancel discards the draft because the dialog re-seeds it from Value each time it opens.
+    [Fact]
+    public async Task Reopening_after_a_cancelled_draft_starts_again_from_the_currency_in_force()
+    {
+        var ctx = NewContext();
+        await using var _ = ctx;
+        var cut = ctx.Render<Host>(p => p.Add(h => h.Value, "NOK"));
+
+        var select = cut.FindComponent<OdsCurrencySelect>();
+        await cut.InvokeAsync(() => select.Instance.ValueChanged.InvokeAsync("EUR"));
+        Assert.Equal("EUR", cut.FindComponent<OdsCurrencySelect>().Instance.Value);
+
+        cut.Render(p => p.Add(h => h.Open, false));
+        cut.Render(p => p.Add(h => h.Open, true));
+
+        Assert.Equal("NOK", cut.FindComponent<OdsCurrencySelect>().Instance.Value);
+    }
+
+    [Fact]
+    public async Task Apply_with_no_currency_hands_back_nothing_and_closes()
+    {
+        var ctx = NewContext();
+        await using var _ = ctx;
+        var applied = new List<string>();
+        var open = new List<bool>();
+        var cut = ctx.Render<Host>(p => p.Add(h => h.Value, "").Add(h => h.Applied, applied).Add(h => h.OpenChanges, open));
+
+        Click(cut, "Apply");
+
+        Assert.Empty(applied);
+        Assert.Equal([false], open);
     }
 }
