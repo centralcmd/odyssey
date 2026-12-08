@@ -56,11 +56,12 @@ internal static class DashboardFigures
                 : OdsMoney.DefaultMinorUnits);
 
     /// <summary>
-    /// The net-worth chart's currency as kept in page state: the active option's own code when one matches
+    /// A dashboard surface's currency as kept in page state (the net-worth chart's, the allocation's): the
+    /// active option's own code when one matches
     /// (case-insensitively), and null — follow the main currency — for the main currency itself, a code
     /// no longer active, or none.
     /// </summary>
-    internal static string? KeptChartCurrency(string? code, IReadOnlyList<OdsOption> options, string mainCurrencyCode)
+    internal static string? KeptCurrency(string? code, IReadOnlyList<OdsOption> options, string mainCurrencyCode)
     {
         var match = options.FirstOrDefault(o => string.Equals(o.Value, code, StringComparison.OrdinalIgnoreCase))?.Value;
         return match is null || string.Equals(match, mainCurrencyCode, StringComparison.OrdinalIgnoreCase) ? null : match;

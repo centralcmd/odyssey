@@ -528,6 +528,7 @@
 .odc-donut-panel { min-width: 0; }
 .odc-chart-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 18px; }
 .odc-chart-head > div:first-child { flex: 1; min-width: 0; }
+.odc-chart-actions { display: flex; align-items: center; gap: 4px; flex: none; }
 .odc-chart-ttl { font: var(--fw-medium) var(--fs-body2)/1.2 var(--font-sans); color: var(--mud-palette-text-primary); }
 .odc-chart-sub { font: var(--fw-regular) var(--fs-overline)/1 var(--font-sans); color: var(--mud-palette-text-secondary); margin-top: 5px; }
 .odc-donut-body { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 28px; align-items: center; }

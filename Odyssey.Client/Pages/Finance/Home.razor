@@ -47,7 +47,9 @@
         caption and the disclosure notes — sits behind an info button left of the settings. The figure and
         its change sit in the legend row under the plot rather than in the head.
       • The allocation donuts under the chart draw the totals' own composition rows, already
-        converted into the main currency, so the slices sum to the header's net worth.
+        converted into one currency: the main one by default, so the slices sum to the header's net
+        worth, or the reader's pick (each well's settings button opens one shared Currency setting,
+        kept in the "home-page" page state), for which the totals are fetched again in that currency.
       • Recent transactions are the eight newest rows from api/transactions, drawn
         with the design's Description · Tag · Status · Amount · Date columns.
       • The exchange-rate history card (ExchangeRateHistoryCard) charts what the currencies the
@@ -128,7 +130,7 @@
             </OdsLineChart>
 
             <ChartRangeDialog Title="Net worth chart" @bind-Open="_rangeDialogOpen" Value="_range" OnApply="ApplyRangeAsync"
-                              BaseCurrency="@ChartCurrency" BaseCurrencyOptions="_chartCurrencyOptions"
+                              BaseCurrency="@ChartCurrency" BaseCurrencyOptions="_currencyOptions"
                               MainCurrencyCode="@_mainCurrencyCode" BaseCurrencyHelp="Net worth is shown in this currency."
                               OnApplyBaseCurrency="ApplyChartCurrency"
                               MinDate="@(EarliestOpened?.ToDateTime(TimeOnly.MinValue))"
@@ -136,20 +138,34 @@
         }
 
         @* 2b · Asset / liability allocation — accounts plus, when the figure includes it, owned
-           property at its in-force estimate, every slice already in the main currency. *@
-        @if (!_isLoadingAccounts && _totals is not null)
+           property at its in-force estimate, every slice already in one currency: the reader's pick
+           (each well's settings button, one shared setting), the main currency by default. *@
+        @if (!_isLoadingAccounts && ShownAllocation is { } allocation)
         {
-            var (assetSlices, liabilitySlices) = DashboardFigures.AllocationSlices(_totals);
+            var (assetSlices, liabilitySlices) = DashboardFigures.AllocationSlices(allocation);
             <OdsAllocationDonuts AssetSlices="assetSlices"
                                  LiabilitySlices="liabilitySlices"
                                  Format="AllocationFormat"
                                  AssetsEmpty="Nothing held yet"
                                  LiabilitiesEmpty="Nothing owed"
-                                 AssetsAriaLabel="Asset allocation in your main currency"
-                                 LiabilitiesAriaLabel="Liability allocation in your main currency">
-                <AssetsSub>@DashboardFigures.AllocationAssetsSub(_totals, assetSlices)</AssetsSub>
+                                 AssetsAriaLabel="@($"Asset allocation in {ShownAllocationCurrency}")"
+                                 LiabilitiesAriaLabel="@($"Liability allocation in {ShownAllocationCurrency}")">
+                <AssetsSub>@DashboardFigures.AllocationAssetsSub(allocation, assetSlices)</AssetsSub>
                 <LiabilitiesSub>@DashboardFigures.AllocationLiabilitiesSub(liabilitySlices)</LiabilitiesSub>
+                <AssetsActions>
+                    <OdsIconButton Icon="@Icons.Material.Filled.Settings" Size="OdsSize.Sm" AriaLabel="Asset allocation settings"
+                                   OnClick="@(() => _allocationDialogOpen = true)" />
+                </AssetsActions>
+                <LiabilitiesActions>
+                    <OdsIconButton Icon="@Icons.Material.Filled.Settings" Size="OdsSize.Sm" AriaLabel="Liability allocation settings"
+                                   OnClick="@(() => _allocationDialogOpen = true)" />
+                </LiabilitiesActions>
             </OdsAllocationDonuts>
+            <CurrencySettingsDialog Title="Allocation settings" @bind-Open="_allocationDialogOpen"
+                                    Subtitle="Choose the currency the allocation is shown in."
+                                    Value="@AllocationCurrency" Options="_currencyOptions"
+                                    MainCurrencyCode="@_mainCurrencyCode"
+                                    OnApply="ApplyAllocationCurrencyAsync" />
         }
     }
 
