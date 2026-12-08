@@ -42,7 +42,8 @@ public sealed class NewsMarkAllRun(INewsApiClient news, TimeProvider time)
 
     public void Stop() => StopRequested = true;
 
-    public async Task<NewsMarkAllResult> RunAsync(NewsArticleListFilter filter, DateTime asOfUtc, Func<int, Task> progress)
+    /// <param name="isRead"><c>false</c> runs <c>mark-unread</c> instead (a feed's ⋯ Mark all as unread), with the same repeats.</param>
+    public async Task<NewsMarkAllResult> RunAsync(NewsArticleListFilter filter, DateTime asOfUtc, Func<int, Task> progress, bool isRead = true)
     {
         var total = 0;
         var calls = 0;
@@ -50,7 +51,7 @@ public sealed class NewsMarkAllRun(INewsApiClient news, TimeProvider time)
         var lastShown = time.GetUtcNow();
         while (true)
         {
-            var result = await news.MarkReadAsync(filter, asOfUtc);
+            var result = isRead ? await news.MarkReadAsync(filter, asOfUtc) : await news.MarkUnreadAsync(filter, asOfUtc);
             if (!result.IsSuccess || result.Value is not { } step)
             {
                 var busy = NewsFeedback.IsBusy(result.Problem);

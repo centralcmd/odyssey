@@ -97,6 +97,13 @@ text, never a replacement** (issue #605; operator notes in `docs/deployment.md` 
   them. Deleting the extraction cascades to its file and image rows; the object store releases the bytes, graced.
 - **A copy is never shorter than the feed.** Under 200 characters is `NoContent`, at or below the feed body is
   `ShorterThanFeed`; neither stores anything. A feed revision marks the copy stale (`copyIsStale`), never hides it.
+- **A whole feed is queued in one request, never by looping the one-article request**: `POST
+  /api/news-feeds/{id}/extractions/{standard|ai}` (`NewsArticleExtractionService.RequestForFeedAsync`) inserts `User`
+  rows for the feed's articles with a fetchable link and **no row of that method** — a queued, running or finished
+  request (a failure included) is left alone — newest first, at most `NewsLimits.MaxFeedExtractionScan` looked at, up to
+  the caller's free places under `MaxQueuedExtractionsPerUser` and, for AI, today's remaining cap after the same gates
+  as one article, under one consent. It answers `{ queuedCount, remainingCount }`; the client says to run it again.
+  A podcast is a `404`: an episode's page is not an article.
 - **`news.extract` and `news.extract-ai` are separate from `news.update`**; every holder also holds `news.read`.
 - **AI is allowed in the news reader for on-demand extraction only** (Phase 2). `POST …/extractions/ai` takes
   `{ consent: true, disclosureVersion }` every time — the version from `GET /api/news-ai-extraction/options`, computed
