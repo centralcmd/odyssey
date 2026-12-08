@@ -16,6 +16,7 @@
             TooltipContent="LabelContent"
             Arrow="true"
             ShowOnClick="ShowOnClick"
+            Placement="Placement"
             Class="@Class"
             @attributes="UserAttributes">
     @ChildContent
@@ -38,6 +39,12 @@
     /// button), so a touch screen, which has no hover, can reach it.
     /// </summary>
     [Parameter] public bool ShowOnClick { get; set; }
+
+    /// <summary>
+    /// Which side of the trigger the bubble opens on. The design's Tooltip keeps its bubble inside the viewport;
+    /// MudTooltip does not clamp, so a trigger at a card's right edge with a wide note opens it to the left.
+    /// </summary>
+    [Parameter] public Placement Placement { get; set; } = Placement.Bottom;
 
     [Parameter(CaptureUnmatchedValues = true)]
     public Dictionary<string, object>? UserAttributes { get; set; }

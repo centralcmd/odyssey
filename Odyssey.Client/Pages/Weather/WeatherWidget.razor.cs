@@ -130,12 +130,29 @@ public partial class WeatherWidget
         _canChoose && _phase == Phase.Ready && WeatherVisuals.Selectable(_options).Count() > 1
         && _current?.Status is WeatherStatus.Ok or WeatherStatus.NoData;
 
-    /// <summary>With no picker, the place follows the title: "Weather · Home".</summary>
-    private string? TitlePlace => _resolved is { } place && !ShowPicker ? $" · {place.Name}" : null;
+    /// <summary>The header row shows only while there is a place to name: a forecast, or a point still without one.</summary>
+    private bool ShowHeader =>
+        _phase == Phase.Ready && _resolved is not null && _current?.Status is WeatherStatus.Ok or WeatherStatus.NoData;
+
+    /// <summary>The step the ⓘ describes: only while a forecast shows.</summary>
+    private WeatherStep? AboutStep => ShowHeader && _current is { Status: WeatherStatus.Ok, Step: { } step } ? step : null;
+
+    private readonly string _aboutId = $"wx-about-{Guid.NewGuid():N}";
+
+    private string AboutId => _aboutId;
+
+    /// <summary>The ⓘ's text form, for its trigger's aria-describedby.</summary>
+    private string AboutText(WeatherStep step)
+    {
+        var issued = $"Forecast issued {WeatherVisuals.Clock(step.IssuedAtUtc)} (your time).";
+        return _current?.Attribution is { } a
+            ? $"{issued} {a.Text} · {a.License}, {WeatherVisuals.AttributionAddress(a.Url)}."
+            : issued;
+    }
 
     private string PickerValue => WeatherVisuals.PickerValue(_options, _preferences.DefaultPoint);
 
-    private IReadOnlyList<OdsOption> PickerOptions => WeatherVisuals.PickerOptions(_options);
+    private IReadOnlyList<OdsOption> PickerOptions => WeatherVisuals.CardPickerOptions(_options);
 
     /// <summary>Saves the caller's own default; the empty choice follows the household default.</summary>
     private async Task ChooseAsync(string value)

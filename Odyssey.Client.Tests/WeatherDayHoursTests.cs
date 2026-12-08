@@ -590,12 +590,12 @@ public class WeatherDayHoursTests : IDisposable
     }
 
     [Fact]
-    public void On_the_dashboard_card_the_panel_heading_sits_one_level_below_the_cards_h2()
+    public async Task On_the_dashboard_card_the_panel_heading_sits_one_level_below_the_cards_h2()
     {
         WeatherWidget.LocalNow = static () => new DateTime(2026, 10, 23, 10, 0, 0);
         var (ctx, weather) = Context();
         ctx.UseInteractivity();
-        using var _ = ctx;
+        await using var _ = ctx;
         weather.Setup(w => w.CurrentAsync(null, It.IsAny<CancellationToken>())).ReturnsAsync(Ok(Current()));
         weather.Setup(w => w.DailyAsync(It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Ok(new WeatherDailyResponse { Point = Point, Status = WeatherStatus.Ok, Days = Days() }));
@@ -610,10 +610,10 @@ public class WeatherDayHoursTests : IDisposable
 
         var card = ctx.Render<WeatherWidget>();
         card.WaitForAssertion(() => Assert.NotEmpty(card.FindAll("button.wx-day-btn")));
-        card.InvokeAsync(() => card.FindAll("button.wx-day-btn")[1].Click());
+        await card.InvokeAsync(() => card.FindAll("button.wx-day-btn")[1].Click());
 
         card.WaitForAssertion(() => Assert.Equal(24, card.FindAll(".wx-hours-scroll tbody tr").Count));
-        Assert.NotNull(card.Find("h2.wx-ttl"));
+        Assert.NotNull(card.Find("h2.wx-place"));
         Assert.Equal("3", card.Find(".wx-hours-h").GetAttribute("aria-level"));
         weather.Verify(w => w.HourlyForDayAsync(date, PointId, It.IsAny<CancellationToken>()), Times.Once);
     }

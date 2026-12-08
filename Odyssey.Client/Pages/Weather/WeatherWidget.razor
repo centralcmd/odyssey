@@ -6,25 +6,62 @@
     the caller's place, yesterday's measured values, and a picker that saves the caller's OWN default.
     There is deliberately no refresh: only rate-limited Admin actions may bring a fetch forward (§7.14).
     Times are UTC on the wire, so they are shown in the viewer's clock and labelled "your time".
+
+    No visible title: the header IS the place — a quiet picker (OdsInlineSelect Quiet, like the exchange-rate
+    card's currency picker) when the caller can choose between points, plain text otherwise — and an ⓘ on the
+    right carrying the issue time and MET Norway's attribution, which the body's foot no longer shows (a stale
+    warning stays in the card). A hidden h2 "Weather" keeps the card in a screen reader's heading list.
 *@
 
 <OdsCard Class="ods-outline wx-card" aria-busy="@(_phase == Phase.Loading || _saving ? "true" : null)">
-    <OdsCardHeader>
-        <div class="odc-card-header-ttl">
-            <h2 class="wx-ttl">
-                <OdsMIcon Name="wb_sunny" Size="20" />
-                <span>Weather<span class="wx-ttl-loc">@TitlePlace</span></span>
-            </h2>
-        </div>
-        @if (ShowPicker)
-        {
-            <div class="wx-picker">
-                @* Never disabled during a save: disabling the focused control drops focus to <body> (WCAG 2.4.3).
-                   ChooseAsync ignores a change while one is saving; aria-busy and the announcement carry the state. *@
-                <OdsSelect Prefix="Weather point" Value="@PickerValue" ValueChanged="ChooseAsync" Options="PickerOptions" />
+    @if (ShowHeader)
+    {
+        <OdsCardHeader>
+            <div class="odc-card-header-ttl wx-ttl">
+                @if (ShowPicker)
+                {
+                    @* The picker's own name, "Oslo, Weather point", carries the place. *@
+                    <h2 class="odc-sr-only">Weather</h2>
+                    <div class="wx-picker">
+                        @* Never disabled during a save: disabling the focused control drops focus to <body> (WCAG 2.4.3).
+                           ChooseAsync ignores a change while one is saving; aria-busy and the announcement carry the state. *@
+                        <OdsInlineSelect Quiet="true" Label="Weather point" Value="@PickerValue" ValueChanged="ChooseAsync" Options="PickerOptions" />
+                    </div>
+                }
+                else
+                {
+                    <h2 class="wx-place"><span class="odc-sr-only">Weather · </span>@_resolved!.Name</h2>
+                }
             </div>
-        }
-    </OdsCardHeader>
+            @if (AboutStep is { } step)
+            {
+                @* What the foot used to say. A tap opens it too, and the same text describes the button for a
+                   screen reader, since the tooltip's popover is not linked to its trigger. *@
+                <OdsTooltip Label="@AboutText(step)" ShowOnClick="true" Placement="Placement.Left">
+                    <LabelContent>
+                        <span class="wx-about">
+                            <span>Forecast issued @WeatherVisuals.Clock(step.IssuedAtUtc) (your time)</span>
+                            @if (_current!.Attribution is { } attribution)
+                            {
+                                <span>@attribution.Text · @attribution.License</span>
+                                <span class="wx-about-url">@WeatherVisuals.AttributionAddress(attribution.Url)</span>
+                            }
+                        </span>
+                    </LabelContent>
+                    <ChildContent>
+                        <OdsIconButton Icon="@Icons.Material.Outlined.Info" Size="OdsSize.Sm" AriaLabel="About this forecast"
+                                       aria-describedby="@AboutId" />
+                    </ChildContent>
+                </OdsTooltip>
+                <span class="odc-sr-only" id="@AboutId">@AboutText(step)</span>
+            }
+        </OdsCardHeader>
+    }
+    else
+    {
+        @* With no place to name, the empty box's own title says what is wrong: no bare header row above it. *@
+        <h2 class="odc-sr-only">Weather</h2>
+    }
     <OdsCardBody>
         @if (_prefError is not null)
         {
@@ -59,5 +96,5 @@
         </div>
     </div>;
 
-    private RenderFragment Forecast => @<WeatherForecastBody Current="_current!" Days="_days" Reads="_hoursReads" HeadingLevel="3" />;
+    private RenderFragment Forecast => @<WeatherForecastBody Current="_current!" Days="_days" Reads="_hoursReads" HeadingLevel="3" ShowFoot="false" />;
 }

@@ -3112,6 +3112,17 @@ tr:focus-within > .odc-rowactions.reveal,
    footer pager copy stays the compact body2. */
 .odc-rpp.mirror .odc-rpp-trigger { height: var(--control-h); padding: 0 8px 0 12px; font-size: var(--fs-body1); }
 /* The menu options are menuitemradio rows styled by the shared .odc-typesel-item (see OdsSortSelect). */
+/* Quiet (DS Select `quiet`, .odc-select-trigger.quiet) — a picker that is a card's heading as much as a
+   control (the dashboard weather card's place). The single-select sibling of .odc-ms-trigger.quiet, with
+   the same chrome: no border or fill at rest, both on hover, focus and while open; the padding never
+   changes, so the value does not shift under the cursor. */
+.odc-rpp-trigger.quiet { max-width: 100%; border-color: transparent; background: transparent; }
+.odc-rpp-trigger.quiet:hover { background: var(--mud-palette-action-default-hover); border-color: var(--mud-palette-divider); }
+.odc-rpp-trigger.quiet[aria-expanded="true"] { background: var(--mud-palette-surface); }
+.odc-rpp.quiet { min-width: 0; max-width: 100%; }
+.odc-rpp-trigger.quiet b { font-weight: var(--fw-regular); }
+/* Muted qualifier after an option's label, in the list only (DS .odc-select-opt-hint: "Household default"). */
+.odc-typesel-note { flex: none; color: var(--mud-palette-text-secondary); font-weight: var(--fw-regular); font-size: var(--fs-caption); }
 
 /* ---------- Infinite list (card-list server paging) ----------
    The card lists (Accounts, Budgets) page by appending batches as a sentinel
