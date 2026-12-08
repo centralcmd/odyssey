@@ -1186,7 +1186,9 @@
   "project/components/HistoryChartCard.jsx": "9ac838bf356f776d652b07a68736f50b67f5c7e69edfb4ffc7111a97c3f0a6b9",
   "project/components/HistoryChartCard/HistoryChartCard.d.ts": "c3519981dcad118152ccc465421898eeee21089c31ac55c369bd2bc6e24995df",
   "project/components/HistoryChartCard/README.md": "8212ad8f845a788f61d6e5d73de414c9879ff780ad0c68851c862daeee6e814f",
-  "project/components/HistoryChartCard/preview.html": "257320cde2cf2ba33c737a954c62dc25a3b28dd0de1a45d1463eb49dfdb74ec7"
+  "project/components/HistoryChartCard/preview.html": "257320cde2cf2ba33c737a954c62dc25a3b28dd0de1a45d1463eb49dfdb74ec7",
+  "project/components/FeedCard/preview.html": "0464bacfdb2ba5ccad7a2e99722475e7fcdefadab79e8498fb299de980cb8d8c",
+  "project/docs/components-feed-card.md": "620424021e3cdd4f9498cfe99fbefccc9e1d3641e70be64349e2e87870b112e8"
  },
  "pending": [
   "project/design-system.json",
