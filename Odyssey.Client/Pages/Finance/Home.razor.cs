@@ -43,6 +43,8 @@ public partial class Home
     // ── Permissions ──
     private bool _canReadAccounts;
     private bool _canReadWeather;
+    private bool _canReadNews;
+    private bool _canUpdateNews;
     private bool _canReadTransactions;
     private bool _canReadInstrumentPrices;
     private bool _canReadExchangeRates;
@@ -171,6 +173,8 @@ public partial class Home
 
         _canReadAccounts = user.HasPermission(PermissionClaims.AccountsRead);
         _canReadWeather = user.HasPermission(PermissionClaims.WeatherRead);
+        _canReadNews = user.HasPermission(PermissionClaims.NewsRead);
+        _canUpdateNews = user.HasPermission(PermissionClaims.NewsUpdate);
         _canReadTransactions = user.HasPermission(PermissionClaims.TransactionsRead);
         _canReadInstrumentPrices = user.HasPermission(PermissionClaims.InstrumentPricesRead);
         _canReadExchangeRates = user.HasPermission(PermissionClaims.ExchangeRatesRead);

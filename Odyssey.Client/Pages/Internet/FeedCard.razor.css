@@ -1,0 +1,135 @@
+/* Dashboard Feed card (design system · kit.css, the fd- block). Every colour is a token; muted text uses
+   --mud-palette-text-secondary, which clears 4.5:1 on surface in both themes. ::deep reaches the markup the
+   Ods components render (the header row, the relative time). */
+.fd-card ::deep .fd-head {
+    gap: var(--space-3);
+}
+
+.fd-ttl {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    font: 500 16px/1.3 var(--font-sans);
+}
+
+/* Straight after the Feed picker, not centred: the header spreads its children apart (space-between), so the count
+   takes the free space after it and ⚙ ⋮ stay at the end. */
+.fd-count {
+    margin-right: auto;
+    font: 400 12px/1.5 var(--font-sans);
+    color: var(--mud-palette-text-secondary);
+    white-space: nowrap;
+}
+
+.fd-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.fd-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.fd-row {
+    display: flex;
+    gap: var(--space-3);
+    align-items: flex-start;
+    padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5);
+    border-bottom: 1px solid var(--mud-palette-divider-light);
+}
+
+.fd-row:last-child {
+    border-bottom: 0;
+}
+
+.fd-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.fd-line {
+    margin: 0;
+    font: 500 15px/1.3 var(--font-sans);
+}
+
+.fd-title {
+    color: var(--brand-text);
+    text-decoration: none;
+}
+
+a.fd-title:hover {
+    text-decoration: underline;
+}
+
+a.fd-title:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: var(--focus-ring-offset);
+    border-radius: 2px;
+}
+
+.fd-meta {
+    font: 400 12px/1.3 var(--font-sans);
+    color: var(--mud-palette-text-secondary);
+    white-space: nowrap;
+}
+
+.fd-src {
+    font-weight: 500;
+}
+
+.fd-text {
+    margin: 0;
+    font: 400 14px/1.5 var(--font-sans);
+    color: var(--mud-palette-text-primary);
+    overflow-wrap: anywhere;
+}
+
+.fd-src,
+.fd-tick {
+    opacity: 0;
+    transition: opacity var(--duration-fast) var(--ease-standard);
+}
+
+.fd-row:hover .fd-src,
+.fd-row:focus-within .fd-src,
+.fd-row:hover .fd-tick,
+.fd-row:focus-within .fd-tick {
+    opacity: 1;
+}
+
+@media (hover: none) {
+    .fd-src,
+    .fd-tick {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .fd-src,
+    .fd-tick {
+        transition: none;
+    }
+}
+
+.fd-msg {
+    padding: var(--space-6) var(--space-5);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    align-items: flex-start;
+    font: 400 14px/1.5 var(--font-sans);
+    color: var(--mud-palette-text-secondary);
+}
+
+.fd-ttl:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: var(--focus-ring-offset);
+    border-radius: 2px;
+}

@@ -1,0 +1,105 @@
+@using Odyssey.Client.Components
+@using Odyssey.Dtos.Internet
+@*
+    FeedCard — the dashboard's short unread articles (design system · Dashboard.jsx FeedCard,
+    docs/components-feed-card.md). The head is a quiet "Feed" picker of article feeds (podcasts and archived feeds
+    are not offered), the unread count in plain text, ⚙ (how many to show, how old to skip) and ⋮ (Mark all read).
+    Each row is the title in the link colour, " · time" straight after it, " · feed" revealed on hover or focus,
+    the excerpt below and a ✓ that marks it read (also revealed on hover). Nothing is marked read by opening it:
+    only ✓ and Mark all read do. Without news.update there is no ✓ and no ⋮.
+*@
+
+<OdsCard Flush="true" Class="ods-outline fd-card">
+    <OdsCardHeader Class="fd-head">
+        <ChildContent>
+            <h2 class="fd-ttl" id="@HeadingId" tabindex="-1">
+                <span class="odc-sr-only">Feed · </span>
+                <OdsMultiSelect Label="Feed" Icon="rss_feed" Quiet="true" Align="OdsAlign.Start" SearchLabel="Search feeds"
+                                Values="_feedIds" ValuesChanged="OnFeedsChanged" Options="_options"
+                                Loading="_catalogueLoading" EmptyText="No article feeds" />
+            </h2>
+            @if (_state == FeedCardState.Ready && _feedIds.Count > 0)
+            {
+                <span class="fd-count">@UnreadText</span>
+            }
+            <span class="odc-sr-only fd-announce" role="status">@_announcement</span>
+        </ChildContent>
+        <Action>
+            <div class="fd-actions">
+                <OdsIconButton Icon="@Icons.Material.Filled.Settings" AriaLabel="Feed settings" Size="OdsSize.Sm"
+                               OnClick="@(() => _settingsOpen = true)" />
+                @if (CanUpdate && _state == FeedCardState.Ready && _articles.Count > 0)
+                {
+                    <OdsMenu AriaLabel="Feed actions" Items="MenuItems" />
+                }
+            </div>
+        </Action>
+    </OdsCardHeader>
+    <OdsCardBody Style="padding:0;">
+        @switch (_state)
+        {
+            case FeedCardState.Loading:
+                <div class="fd-msg" aria-busy="true">
+                    <span class="odc-sr-only" role="status">Loading the feed</span>
+                    <OdsSkeleton Variant="OdsSkeletonVariant.Text" Lines="3" />
+                </div>
+                break;
+            case FeedCardState.Error:
+                <div class="fd-msg" role="alert">
+                    <span>Couldn’t load the feed.</span>
+                    <OdsButton Variant="OdsButtonVariant.Text" Size="OdsButtonSize.Sm" Icon="refresh" OnClick="ReloadAsync">Retry</OdsButton>
+                </div>
+                break;
+            case FeedCardState.NoFeeds:
+                <div class="fd-msg">
+                    <span>Choose article feeds in the Feed picker above. Short items work best — alerts, market notes, changelogs.</span>
+                </div>
+                break;
+            default:
+                @if (_articles.Count == 0)
+                {
+                    <div class="fd-msg">All caught up. New articles appear here as the feeds update.</div>
+                }
+                else
+                {
+                    <ul class="fd-list" aria-label="Unread articles">
+                        @foreach (var article in _articles)
+                        {
+                            <li class="fd-row" @key="article.Id">
+                                <div class="fd-main">
+                                    <p class="fd-line">
+                                        @if (OdsExternalLink.Target(article.Link) is not { } target)
+                                        {
+                                            <span class="fd-title">@article.Title</span>
+                                        }
+                                        else
+                                        {
+                                            <a class="fd-title" href="@target.AbsoluteUri" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">@article.Title</a>
+                                        }
+                                        <span class="fd-meta"><span aria-hidden="true"> · </span><OdsRelativeTime Value="@When(article)" /></span>
+                                        <span class="fd-meta fd-src"><span aria-hidden="true"> · </span>@article.FeedTitle</span>
+                                    </p>
+                                    @if (!string.IsNullOrWhiteSpace(article.Excerpt))
+                                    {
+                                        <p class="fd-text">@article.Excerpt</p>
+                                    }
+                                </div>
+                                @if (CanUpdate)
+                                {
+                                    <span class="fd-tick">
+                                        <OdsIconButton Icon="@Icons.Material.Filled.Check" Size="OdsSize.Sm" id="@TickId(article)"
+                                                       AriaLabel="@($"Mark read: {article.Title}")"
+                                                       OnClick="@(() => MarkReadAsync(article))" />
+                                    </span>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+                break;
+        }
+    </OdsCardBody>
+</OdsCard>
+
+<FeedCardSettingsDialog @bind-Open="_settingsOpen" MaxItems="_settings.MaxItems" MaxAgeHours="_settings.MaxAgeHours"
+                        OnApply="ApplySettingsAsync" />

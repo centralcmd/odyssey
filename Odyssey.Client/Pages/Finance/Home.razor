@@ -76,6 +76,13 @@
         <Odyssey.Client.Pages.Weather.WeatherWidget />
     }
 
+    @* Short unread articles from the reader's chosen feeds — every role holds news.read; dropped without it.
+       The ✓ and Mark all read need news.update. *@
+    @if (_canReadNews)
+    {
+        <Odyssey.Client.Pages.Internet.FeedCard CanUpdate="_canUpdateNews" />
+    }
+
     @* 2 · Net worth chart (the design-system LineChart), with its period settings *@
     @if (_canReadAccounts)
     {
