@@ -8244,7 +8244,19 @@ namespace Odyssey.Context.Migrations
                         .HasPrecision(4, 1)
                         .HasColumnType("decimal(4,1)");
 
+                    b.Property<decimal?>("ForecastMaxUvIndexClearSky")
+                        .HasPrecision(3, 1)
+                        .HasColumnType("decimal(3,1)");
+
                     b.Property<decimal?>("ForecastMaxWindGustMps")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("decimal(4,1)");
+
+                    b.Property<decimal?>("ForecastMeanAirPressureHpa")
+                        .HasPrecision(5, 1)
+                        .HasColumnType("decimal(5,1)");
+
+                    b.Property<decimal?>("ForecastMeanRelativeHumidityPct")
                         .HasPrecision(4, 1)
                         .HasColumnType("decimal(4,1)");
 
@@ -8266,6 +8278,10 @@ namespace Odyssey.Context.Migrations
                     b.Property<string>("ForecastSymbolCode")
                         .HasMaxLength(48)
                         .HasColumnType("varchar(48)");
+
+                    b.Property<decimal?>("ForecastWindFromDirectionDeg")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("decimal(4,1)");
 
                     b.Property<string>("ObservedCloudStationId")
                         .HasMaxLength(32)

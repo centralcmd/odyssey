@@ -1,0 +1,73 @@
+@using Odyssey.Client.Components
+@*
+    WeatherCardSettingsDialog — the dashboard weather card's ⚙ (design system · Weather.jsx
+    WeatherCardSettingsDialog): which measures the day tiles show. A "Show" fieldset of one checkbox per measure,
+    each with a muted icon and help line tied to it (aria-describedby); Cancel and Apply. The draft is re-seeded
+    each time the dialog opens, so Cancel and Esc drop the edits. Any combination is allowed, none included: a tile
+    still shows its day and glyph. "Show all" stays in place whatever the boxes say, so pressing it never removes
+    the control under focus. The card head's now and the hours panel are not the dialog's to change.
+*@
+
+<OdsModal Open="Open" OpenChanged="OpenChanged" OnClose="Close" Icon="settings" RequiredLegend="false"
+          Title="@TitleFragment" Subtitle="@SubtitleFragment">
+    <ChildContent>
+        <div class="ods-modal-body">
+            <fieldset class="wx-show">
+                <legend class="wx-show-legend">Show</legend>
+                @foreach (var measure in WeatherTileMeasures.All)
+                {
+                    var key = measure.Key;
+                    var helpId = $"{_id}-{key}-help";
+                    <div class="wx-show-row">
+                        <OdsCheckbox Id="@($"{_id}-{key}")" Label="@measure.Label" Checked="@_draft.Shows(key)"
+                                     CheckedChanged="@((bool on) => _draft = _draft.With(key, on))" aria-describedby="@helpId" />
+                        <span class="wx-show-help" id="@helpId"><OdsMIcon Name="@measure.Icon" Size="14" />@measure.Help</span>
+                    </div>
+                }
+            </fieldset>
+            <OdsButton Variant="OdsButtonVariant.Text" Icon="select_all" OnClick="ShowAll">Show all</OdsButton>
+        </div>
+    </ChildContent>
+    <Footer>
+        <OdsButton Variant="OdsButtonVariant.Text" OnClick="Close">Cancel</OdsButton>
+        <OdsButton Variant="OdsButtonVariant.Filled" Icon="check" OnClick="Apply">Apply</OdsButton>
+    </Footer>
+</OdsModal>
+
+@code {
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+
+    /// <summary>The choice in force; the dialog edits a copy and hands back the new one on Apply.</summary>
+    [Parameter, EditorRequired] public WeatherTileMeasures Value { get; set; } = WeatherTileMeasures.ShowAll;
+
+    [Parameter] public EventCallback<WeatherTileMeasures> OnApply { get; set; }
+
+    private readonly string _id = $"wx-show-{Guid.NewGuid():N}";
+    private WeatherTileMeasures _draft = WeatherTileMeasures.ShowAll;
+    private bool _wasOpen;
+
+    private RenderFragment TitleFragment => @<text>Weather card</text>;
+
+    private RenderFragment SubtitleFragment => @<text>Choose what the day tiles show. Now, above them, and the hourly view always show everything.</text>;
+
+    protected override void OnParametersSet()
+    {
+        if (Open && !_wasOpen)
+        {
+            _draft = Value;
+        }
+
+        _wasOpen = Open;
+    }
+
+    private void ShowAll() => _draft = WeatherTileMeasures.ShowAll;
+
+    private async Task Close() => await OpenChanged.InvokeAsync(false);
+
+    private async Task Apply()
+    {
+        await OnApply.InvokeAsync(_draft);
+        await OpenChanged.InvokeAsync(false);
+    }
+}

@@ -6,7 +6,9 @@
 
     It renders the tile's CONTENT. Interactive: the dashboard's disclosure card — the host keeps the <button>
     around it, because it owns that button's reference for its focus moves and its aria-controls; this adds the
-    short day name and the chevron. Static (the event dialog): wrapped in a plain div, with the full date, the
+    short day name and the chevron, and shows the measures the reader chose (Measures, from the card's ⚙): the
+    high / low, the precipitation and the facts under it — wind (arrow + mean speed), humidity, pressure, UV — each
+    aria-hidden, with one sentence carrying what shows. Static (the event dialog): wrapped in a plain div, with the full date, the
     glyph named by its words, and a "measured"/"forecast" marker. PreferMeasured shows Frost's half when the day
     has one; the forecast's symbol stays the glyph, since measured days carry none.
 *@
@@ -16,11 +18,49 @@
     var f = Day.Forecast;
     <span class="wx-day-name">@WeatherVisuals.DayShort(Day.Date, Today ?? Day.Date)<span class="sr-only">, @WeatherVisuals.DayLong(Day.Date)</span></span>
     <span aria-hidden="true"><WeatherGlyph Code="@f?.SymbolCode" Size="28" /></span>
-    <span class="wx-day-temp">
-        <span class="wx-hi" aria-hidden="true">@WeatherVisuals.Temp(f?.MaxTempC)</span><span class="wx-lo" aria-hidden="true"> / @WeatherVisuals.Temp(f?.MinTempC)</span>
-        <span class="sr-only">@WeatherForecastBody.DaySentence(Day)</span>
-    </span>
-    <span class="wx-day-precip @(f?.PrecipitationMm > 0 ? null : "none")"><OdsMIcon Name="water_drop" Size="14" />@WeatherVisuals.Mm(f?.PrecipitationMm)</span>
+    <span class="sr-only">@WeatherForecastBody.DaySentence(Day, Measures)</span>
+    @if (Measures.Shows(WeatherTileMeasures.Temperature))
+    {
+        <span class="wx-day-temp" aria-hidden="true">
+            <span class="wx-hi">@WeatherVisuals.Temp(f?.MaxTempC)</span><span class="wx-lo"> / @WeatherVisuals.Temp(f?.MinTempC)</span>
+        </span>
+    }
+    @if (Measures.Shows(WeatherTileMeasures.Precipitation))
+    {
+        <span class="wx-day-precip @(f?.PrecipitationMm > 0 ? null : "none")" aria-hidden="true"><OdsMIcon Name="water_drop" Size="14" />@WeatherVisuals.Mm(f?.PrecipitationMm)</span>
+    }
+    @if (Measures.ShowsAnyFact)
+    {
+        @* One line per fact; a value the day lacks shows "—", so every tile keeps one height. *@
+        <span class="wx-day-facts" aria-hidden="true">
+            @if (Measures.Shows(WeatherTileMeasures.Wind))
+            {
+                <span class="wx-day-fact">
+                    @if (f?.WindFromDirectionDeg is { } deg)
+                    {
+                        <span class="wx-wind-arrow" style="@WeatherVisuals.WindArrowStyle(deg)"><OdsMIcon Name="navigation" Size="14" /></span>
+                    }
+                    else
+                    {
+                        <OdsMIcon Name="air" Size="14" />
+                    }
+                    @WeatherVisuals.Mps(f?.MeanWindSpeedMps)
+                </span>
+            }
+            @if (Measures.Shows(WeatherTileMeasures.Humidity))
+            {
+                <span class="wx-day-fact"><OdsMIcon Name="water" Size="14" />@WeatherVisuals.Pct(f?.MeanRelativeHumidityPct)</span>
+            }
+            @if (Measures.Shows(WeatherTileMeasures.Pressure))
+            {
+                <span class="wx-day-fact"><OdsMIcon Name="speed" Size="14" />@WeatherVisuals.Hpa(f?.MeanAirPressureHpa)</span>
+            }
+            @if (Measures.Shows(WeatherTileMeasures.Uv))
+            {
+                <span class="wx-day-fact"><OdsMIcon Name="light_mode" Size="14" />@WeatherVisuals.Uv(f?.MaxUvIndexClearSky)</span>
+            }
+        </span>
+    }
     @if (f?.CoverageHours < 24)
     {
         <span class="wx-day-partial">@f.CoverageHours h of forecast</span>
@@ -60,6 +100,9 @@ else
 
     /// <summary>The dashboard's disclosure card (its host owns the button); false renders a static tile.</summary>
     [Parameter] public bool Interactive { get; set; }
+
+    /// <summary>The measures the interactive card shows (the dashboard card's choice); every one by default.</summary>
+    [Parameter] public WeatherTileMeasures Measures { get; set; } = WeatherTileMeasures.ShowAll;
 
     /// <summary>Show the measured half when the day has one (the event dialog).</summary>
     [Parameter] public bool PreferMeasured { get; set; }
