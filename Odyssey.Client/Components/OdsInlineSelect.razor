@@ -6,11 +6,17 @@
     beside a MudPopover that portals out of overflow, plus the single-choice roving-focus
     keyboard model — issue #255) and reuses the shared `.odc-rpp` trigger chrome from OdsPageSizeSelect.
     Options are OdsOption records; Value is the selected option's Value string. Bind via @bind-Value.
+
+    Quiet (DS Select `quiet`) withholds the trigger's border and fill until hover, focus or open — for a
+    picker that is a card's heading as much as a control (the dashboard weather card's place); same chrome
+    as OdsMultiSelect Quiet. Give a quiet one a Label, since it has no visible one: the trigger's name is
+    then "Oslo, Weather point". An option's Note (DS `options[].hint`) is muted text after its label in the
+    list only, never on the trigger.
 *@
 
 <OdsPopupMenu @ref="_popup"
-              Class="@($"odc-rpp mirror {Class}".Trim())"
-              TriggerClass="odc-rpp-trigger"
+              Class="@($"odc-rpp mirror {(Quiet ? "quiet " : null)}{Class}".Trim())"
+              TriggerClass="@(Quiet ? "odc-rpp-trigger quiet" : "odc-rpp-trigger")"
               AriaLabel="@AccessibleName"
               AnchorOrigin="Origin.BottomRight"
               TransformOrigin="Origin.TopRight"
@@ -43,6 +49,10 @@
                     @onkeydown="@(e => _popup.RowKeyDownAsync(e, index))">
                 <span class="mud-menu-item-text odc-typesel-item @(selected ? "selected" : null)">
                     <span class="odc-typesel-lab">@option.Label</span>
+                    @if (!string.IsNullOrEmpty(option.Note))
+                    {
+                        <span class="odc-typesel-note">@option.Note</span>
+                    }
                     @if (selected)
                     {
                         <span class="odc-typesel-check" aria-hidden="true"><span class="material-icons">check</span></span>
@@ -69,6 +79,9 @@
     [Parameter] public string? Label { get; set; }
 
     [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>No border or fill until hover, focus or open (DS Select <c>quiet</c>): a picker that is a heading as much as a control.</summary>
+    [Parameter] public bool Quiet { get; set; }
 
     [Parameter] public string? Class { get; set; }
 

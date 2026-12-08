@@ -3,8 +3,9 @@
 @*
     WeatherForecastBody — the Now block, the day strip, the measured line and the foot for ONE weather point
     (design system · Weather.jsx WeatherForecastBody, issue #388 §4). The dashboard card puts its header and
-    picker around it; a place's Weather section puts a record-section label around it. Render it only
-    for an Ok response that carries a step.
+    picker around it, turns the foot off (ShowFoot: its ⓘ carries the issue time and the attribution; a
+    stale warning stays) and drops the measured line (ShowMeasured); a place's Weather section puts a
+    record-section label around it. Render it only for an Ok response that carries a step.
 *@
 
 @if (Current.Step is { } step && Current.Point is { } place)
@@ -68,7 +69,7 @@
             <OdsLiveAnnouncer @ref="_announcer" />
         }
 
-        @if (yesterday?.Observed is { } o)
+        @if (ShowMeasured && yesterday?.Observed is { } o)
         {
             <div class="wx-measured">
                 <OdsMIcon Name="history" Size="16" />
@@ -77,19 +78,25 @@
             </div>
         }
 
-        <div class="wx-foot">
-            @if (Current.Stale)
-            {
-                <span class="wx-stale" role="status">
-                    <OdsMIcon Name="cloud_off" Size="16" />
-                    Not up to date — MET Norway didn’t answer the last refresh. Showing the forecast issued @WeatherVisuals.Clock(step.IssuedAtUtc) (your time).
-                </span>
-            }
-            else
-            {
-                <span>Forecast issued @WeatherVisuals.Clock(step.IssuedAtUtc) (your time)</span>
-            }
-            <WeatherAttributionLine Attribution="Current.Attribution" />
-        </div>
+        @if (ShowFoot || Current.Stale)
+        {
+            <div class="wx-foot">
+                @if (Current.Stale)
+                {
+                    <span class="wx-stale" role="status">
+                        <OdsMIcon Name="cloud_off" Size="16" />
+                        Not up to date — MET Norway didn’t answer the last refresh. Showing the forecast issued @WeatherVisuals.Clock(step.IssuedAtUtc) (your time).
+                    </span>
+                }
+                else
+                {
+                    <span>Forecast issued @WeatherVisuals.Clock(step.IssuedAtUtc) (your time)</span>
+                }
+                @if (ShowFoot)
+                {
+                    <WeatherAttributionLine Attribution="Current.Attribution" />
+                }
+            </div>
+        }
     </div>;
 }

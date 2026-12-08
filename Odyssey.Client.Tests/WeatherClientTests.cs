@@ -150,14 +150,16 @@ public class WeatherClientTests : IDisposable
     // ── Dashboard card ───────────────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void Ok_shows_now_the_days_and_the_attribution_from_the_response()
+    public async Task Ok_shows_now_the_days_and_the_attribution_from_the_response()
     {
         var home = new WeatherPointRef { WeatherPointId = Guid.NewGuid(), Name = "Home" };
         // The card's own clock, pinned, so a run that straddles midnight cannot disagree with itself.
         WeatherWidget.LocalNow = static () => new DateTime(2026, 10, 23, 12, 0, 0);
         var today = new DateOnly(2026, 10, 23);
-        using var ctx = Context(weather =>
+        Mock<IWeatherApiClient>? api = null;
+        await using var ctx = Context(weather =>
         {
+            api = weather;
             weather.Setup(w => w.CurrentAsync(null, It.IsAny<CancellationToken>())).ReturnsAsync(Ok(new WeatherCurrentResponse
             {
                 Point = home,
@@ -171,6 +173,7 @@ public class WeatherClientTests : IDisposable
                 Status = WeatherStatus.Ok,
                 Days =
                 [
+                    new WeatherDaySummary { Date = today.AddDays(-1), Observed = new WeatherDayObserved { MinTempC = 2, MaxTempC = 9, PrecipitationMm = 1.2m } },
                     new WeatherDaySummary { Date = today, Forecast = new WeatherDayForecast { SymbolCode = "rain", MinTempC = 4, MaxTempC = 11, CoverageHours = 14, PrecipitationMm = 6.2m } },
                     new WeatherDaySummary { Date = today.AddDays(1), Forecast = new WeatherDayForecast { SymbolCode = "cloudy", MinTempC = 3, MaxTempC = 9, CoverageHours = 24 } },
                 ],
@@ -180,13 +183,27 @@ public class WeatherClientTests : IDisposable
         var card = ctx.Render<WeatherWidget>();
 
         card.WaitForAssertion(() => Assert.Contains("−3°", card.Markup));
-        Assert.Contains("Weather · Home", card.Find(".wx-ttl").TextContent.Replace(" ", " "));
+        // No visible title: the header is the place, with "Weather" only for a screen reader.
+        Assert.Equal("Weather · Home", card.Find("h2.wx-place").TextContent.Replace(" ", " ").Trim());
+        Assert.Equal("Weather · ", card.Find("h2.wx-place .odc-sr-only").TextContent.Replace(" ", " "));
+        Assert.DoesNotContain("wb_sunny", card.Find(".odc-card-header").InnerHtml);
         Assert.Contains("Rain", card.Markup);
         Assert.Contains("from <abbr title=\"south-west\"><span aria-hidden=\"true\">SW</span><span class=\"sr-only\">south-west</span></abbr>", card.Markup);
         Assert.Contains("Rain, high 11°, low 4°", card.Markup);
         Assert.Contains("14 h of forecast", card.Markup);
         Assert.Equal(2, card.FindAll(".wx-day").Count);
-        Assert.Contains("Served attribution", card.Find(".wx-attr").TextContent);
+        // The foot's issue time and attribution moved behind the ⓘ: its text form describes the button.
+        Assert.Empty(card.FindAll(".wx-foot"));
+        Assert.Empty(card.FindAll(".wx-attr"));
+        // Yesterday's measured line is the place page's, not the card's.
+        Assert.Empty(card.FindAll(".wx-measured"));
+        Assert.DoesNotContain("Station day in UTC", card.Markup);
+        // …so the card's daily read starts a day before today (date slack), not two (yesterday plus slack).
+        api!.Verify(w => w.DailyAsync(today.AddDays(-1), today.AddDays(WeatherForecastBody.DaysShown), null, It.IsAny<CancellationToken>()), Times.Once);
+        var about = card.Find("button[aria-label='About this forecast']");
+        var described = card.Find($"#{about.GetAttribute("aria-describedby")}").TextContent;
+        Assert.StartsWith("Forecast issued ", described);
+        Assert.Contains("Served attribution · NLOD 2.0 / CC BY 4.0, api.met.no.", described);
         Assert.Empty(card.FindAll("button:contains('Refresh')"));
     }
 
@@ -228,14 +245,14 @@ public class WeatherClientTests : IDisposable
         });
 
         var card = ctx.Render<WeatherWidget>();
-        card.WaitForAssertion(() => Assert.Single(card.FindComponents<Odyssey.Client.Components.OdsSelect>()));
-        var picker = card.FindComponent<Odyssey.Client.Components.OdsSelect>();
+        card.WaitForAssertion(() => Assert.Single(card.FindComponents<Odyssey.Client.Components.OdsInlineSelect>()));
+        var picker = card.FindComponent<Odyssey.Client.Components.OdsInlineSelect>();
 
         await card.InvokeAsync(() => picker.Instance.ValueChanged.InvokeAsync(cabin.WeatherPointId.ToString("D")));
 
         card.WaitForAssertion(() => client!.Verify(w => w.SetPreferenceAsync(cabin.WeatherPointId, It.IsAny<CancellationToken>()), Times.Once));
         // The same component instance survives the reload, never disabled: focus has nowhere to fall.
-        Assert.Same(picker.Instance, card.FindComponent<Odyssey.Client.Components.OdsSelect>().Instance);
+        Assert.Same(picker.Instance, card.FindComponent<Odyssey.Client.Components.OdsInlineSelect>().Instance);
         Assert.False(picker.Instance.Disabled);
         Assert.Empty(card.FindAll(".wx-skel"));
     }
@@ -257,14 +274,14 @@ public class WeatherClientTests : IDisposable
                 .ReturnsAsync(ApiResult.Success(HttpStatusCode.NoContent));
         });
         var card = ctx.Render<WeatherWidget>();
-        card.WaitForAssertion(() => Assert.Single(card.FindComponents<Odyssey.Client.Components.OdsSelect>()));
-        var picker = card.FindComponent<Odyssey.Client.Components.OdsSelect>();
+        card.WaitForAssertion(() => Assert.Single(card.FindComponents<Odyssey.Client.Components.OdsInlineSelect>()));
+        var picker = card.FindComponent<Odyssey.Client.Components.OdsInlineSelect>();
 
         await card.InvokeAsync(() => picker.Instance.ValueChanged.InvokeAsync(cabin.WeatherPointId.ToString("D")));
 
         // The picker the viewer is on stays mounted (WCAG 2.4.3); the failure is said beside it.
         card.WaitForAssertion(() => Assert.Contains("Your choice is saved, but the weather couldn’t be reloaded.", card.Markup));
-        Assert.Same(picker.Instance, card.FindComponent<Odyssey.Client.Components.OdsSelect>().Instance);
+        Assert.Same(picker.Instance, card.FindComponent<Odyssey.Client.Components.OdsInlineSelect>().Instance);
         Assert.DoesNotContain("Weather couldn’t be loaded", card.Markup);
         Assert.DoesNotContain("Weather now shows Cabin", card.Markup);
     }
@@ -289,7 +306,8 @@ public class WeatherClientTests : IDisposable
         card.WaitForAssertion(() => client!.Verify(w => w.CurrentAsync(null, It.IsAny<CancellationToken>()), Times.Once));
         client!.Verify(w => w.OptionsAsync(It.IsAny<Guid?>(), It.IsAny<CancellationToken>()), Times.Never);
         client.Verify(w => w.PreferencesAsync(It.IsAny<CancellationToken>()), Times.Never);
-        Assert.Single(card.FindAll("h2.wx-ttl"));
+        Assert.Single(card.FindAll("h2.wx-place"));
+        Assert.Empty(card.FindAll("button[aria-label='About this forecast']"));
     }
 
     [Fact]
@@ -302,6 +320,94 @@ public class WeatherClientTests : IDisposable
 
         card.WaitForAssertion(() => Assert.Contains("Weather is resting for a moment", card.Markup));
         Assert.Contains("Try again", card.Markup);
+    }
+
+    [Fact]
+    public async Task The_picker_is_quiet_and_shows_only_the_place_marking_the_household_default_in_the_list()
+    {
+        var home = new WeatherPointRef { WeatherPointId = Guid.NewGuid(), Name = "Home" };
+        var cabin = new WeatherPointRef { WeatherPointId = Guid.NewGuid(), Name = "Cabin" };
+        await using var ctx = Context(weather =>
+        {
+            weather.Setup(w => w.OptionsAsync(It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Ok(new WeatherPointOptions { Points = [Option(home), Option(cabin)], HouseholdDefaultPointId = home.WeatherPointId }));
+            weather.Setup(w => w.CurrentAsync(null, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Ok(new WeatherCurrentResponse { Point = home, Status = WeatherStatus.NoData }));
+        });
+
+        var card = ctx.Render<WeatherWidget>();
+        card.WaitForAssertion(() => Assert.Single(card.FindComponents<Odyssey.Client.Components.OdsInlineSelect>()));
+        var picker = card.FindComponent<Odyssey.Client.Components.OdsInlineSelect>();
+
+        Assert.True(picker.Instance.Quiet);
+        var trigger = card.Find(".wx-picker button.odc-rpp-trigger");
+        Assert.Contains("quiet", trigger.ClassList);
+        Assert.Equal("Home", trigger.QuerySelector("b")!.TextContent);
+        Assert.Null(trigger.QuerySelector(".odc-rpp-prefix"));
+        // The name starts with what is shown (WCAG 2.5.3) and says what it picks.
+        Assert.Equal("Home, Weather point", trigger.GetAttribute("aria-label"));
+        Assert.Equal([("Home", "Household default"), ("Cabin", null)], picker.Instance.Options.Select(o => (o.Label, o.Note)));
+        // A screen reader still finds the card by its heading; the place rides in the picker's name.
+        Assert.Equal("Weather", card.Find("h2.odc-sr-only").TextContent);
+        Assert.Empty(card.FindAll("h2.wx-place"));
+    }
+
+    [Fact]
+    public async Task A_stale_forecast_keeps_its_warning_in_the_card_while_the_issue_time_and_attribution_go_behind_the_info_button()
+    {
+        var home = new WeatherPointRef { WeatherPointId = Guid.NewGuid(), Name = "Home" };
+        await using var ctx = Context(weather =>
+        {
+            weather.Setup(w => w.CurrentAsync(null, It.IsAny<CancellationToken>())).ReturnsAsync(Ok(new WeatherCurrentResponse
+            {
+                Point = home,
+                Status = WeatherStatus.Ok,
+                Stale = true,
+                Step = new WeatherStep { SymbolCode = "rain", AirTemperatureC = 4, IssuedAtUtc = DateTime.UtcNow },
+                Attribution = new WeatherAttribution(),
+            }));
+        });
+
+        var card = ctx.Render<WeatherWidget>();
+
+        card.WaitForAssertion(() => Assert.Contains("Not up to date", card.Find(".wx-foot .wx-stale").TextContent));
+        Assert.Empty(card.FindAll(".wx-attr"));
+        Assert.DoesNotContain("Weather data from MET Norway", card.Find(".wx-foot").TextContent);
+        Assert.NotNull(card.Find("button[aria-label='About this forecast']"));
+    }
+
+    [Theory]
+    [InlineData(WeatherStatus.NoPlace)]
+    [InlineData(WeatherStatus.NotConfigured)]
+    public void With_no_place_to_name_the_card_draws_no_header_row_but_keeps_its_heading(WeatherStatus status)
+    {
+        using var ctx = Context(weather => weather.Setup(w => w.CurrentAsync(null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Ok(new WeatherCurrentResponse { Status = status })));
+
+        var card = ctx.Render<WeatherWidget>();
+
+        card.WaitForAssertion(() => Assert.NotEmpty(card.FindAll(".wx-empty")));
+        Assert.Empty(card.FindAll(".odc-card-header"));
+        Assert.Equal("Weather", card.Find("h2.odc-sr-only").TextContent);
+    }
+
+    [Theory]
+    [InlineData("https://api.met.no/", "api.met.no")]
+    [InlineData("http://example.org/path/", "example.org/path")]
+    [InlineData("  ", "")]
+    [InlineData(null, "")]
+    public void The_attribution_address_is_the_served_url_without_its_scheme(string? url, string expected) =>
+        Assert.Equal(expected, WeatherVisuals.AttributionAddress(url));
+
+    [Fact]
+    public void The_cards_picker_names_the_household_default_bare_while_preferences_keeps_its_suffix()
+    {
+        var home = new WeatherPointRef { WeatherPointId = Guid.NewGuid(), Name = "Home" };
+        var options = new WeatherPointOptions { Points = [Option(home)], HouseholdDefaultPointId = home.WeatherPointId };
+
+        Assert.Equal(("Home", "Household default"), WeatherVisuals.CardPickerOptions(options).Select(o => (o.Label, o.Note)).Single());
+        Assert.Equal("Home (household default)", WeatherVisuals.PickerOptions(options).Single().Label);
+        Assert.Equal("Household default", WeatherVisuals.CardPickerOptions(new WeatherPointOptions()).Single().Label);
     }
 
     [Fact]

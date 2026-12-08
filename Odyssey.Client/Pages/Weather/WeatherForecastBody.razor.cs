@@ -24,6 +24,19 @@ public partial class WeatherForecastBody : IAsyncDisposable
     /// <summary>The hours panel's heading level: one below the host's nearest heading (issue #415 §6.4).</summary>
     [Parameter] public int HeadingLevel { get; set; } = 3;
 
+    /// <summary>
+    /// False drops the issue time and the attribution from the foot, for a host that carries them elsewhere (the
+    /// dashboard card's ⓘ, design system · Weather.jsx <c>foot</c>). A stale warning is still drawn: it is a state
+    /// of the forecast, not a note about it.
+    /// </summary>
+    [Parameter] public bool ShowFoot { get; set; } = true;
+
+    /// <summary>
+    /// False drops yesterday's measured line and its UTC note. The dashboard card shows the forecast alone; a place's
+    /// Weather section keeps the line (design system · Weather.jsx <c>measured</c>).
+    /// </summary>
+    [Parameter] public bool ShowMeasured { get; set; } = true;
+
     /// <summary>Up to nine days from today, as the design shows.</summary>
     internal const int DaysShown = 9;
 
