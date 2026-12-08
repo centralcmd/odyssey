@@ -37,6 +37,15 @@ public partial class WeatherForecastBody : IAsyncDisposable
     /// </summary>
     [Parameter] public bool ShowMeasured { get; set; } = true;
 
+    /// <summary>
+    /// False drops the Now block: the dashboard card carries now in its head instead (glyph, temperature, wind —
+    /// design system · Weather.jsx <c>now</c>). A place's Weather section keeps it.
+    /// </summary>
+    [Parameter] public bool ShowNow { get; set; } = true;
+
+    /// <summary>The measures the day cards show (the dashboard card's choice); every one by default.</summary>
+    [Parameter] public WeatherTileMeasures Measures { get; set; } = WeatherTileMeasures.ShowAll;
+
     /// <summary>Up to nine days from today, as the design shows.</summary>
     internal const int DaysShown = 9;
 
@@ -82,8 +91,49 @@ public partial class WeatherForecastBody : IAsyncDisposable
     private WeatherDaySummary? Yesterday =>
         Days.FirstOrDefault(d => d.Date == Today.AddDays(-1) && d.Observed is not null);
 
-    internal static string DaySentence(WeatherDaySummary day) =>
-        $"{WeatherVisuals.SymbolOf(day.Forecast?.SymbolCode)?.Label ?? "Unknown conditions"}, high {WeatherVisuals.Temp(day.Forecast?.MaxTempC)}, low {WeatherVisuals.Temp(day.Forecast?.MinTempC)}";
+    /// <summary>
+    /// A day card's screen-reader sentence: the conditions, then each measure the card shows, in the card's order —
+    /// "Rain, high 11°, low 4°, 6.2 mm precipitation, wind 4 m/s from south-west, humidity 78 %, pressure 1012 hPa,
+    /// UV index 3".
+    /// </summary>
+    internal static string DaySentence(WeatherDaySummary day, WeatherTileMeasures? measures = null)
+    {
+        var shows = measures ?? WeatherTileMeasures.ShowAll;
+        var f = day.Forecast;
+        var parts = new List<string> { WeatherVisuals.SymbolOf(f?.SymbolCode)?.Label ?? "Unknown conditions" };
+        if (shows.Shows(WeatherTileMeasures.Temperature))
+        {
+            parts.Add($"high {WeatherVisuals.Temp(f?.MaxTempC)}, low {WeatherVisuals.Temp(f?.MinTempC)}");
+        }
+
+        if (shows.Shows(WeatherTileMeasures.Precipitation))
+        {
+            parts.Add($"{WeatherVisuals.Mm(f?.PrecipitationMm)} precipitation");
+        }
+
+        if (shows.Shows(WeatherTileMeasures.Wind))
+        {
+            var from = WeatherVisuals.CompassWordsOf(f?.WindFromDirectionDeg) is { } words ? $" from {words}" : "";
+            parts.Add(f?.MeanWindSpeedMps is null ? "wind unknown" : $"wind {WeatherVisuals.Mps(f.MeanWindSpeedMps)}{from}");
+        }
+
+        if (shows.Shows(WeatherTileMeasures.Humidity))
+        {
+            parts.Add(f?.MeanRelativeHumidityPct is null ? "humidity unknown" : $"humidity {WeatherVisuals.Pct(f.MeanRelativeHumidityPct)}");
+        }
+
+        if (shows.Shows(WeatherTileMeasures.Pressure))
+        {
+            parts.Add(f?.MeanAirPressureHpa is null ? "pressure unknown" : $"pressure {WeatherVisuals.Hpa(f.MeanAirPressureHpa)}");
+        }
+
+        if (shows.Shows(WeatherTileMeasures.Uv))
+        {
+            parts.Add(f?.MaxUvIndexClearSky is { } uv ? $"UV index {WeatherVisuals.UvIndex(uv)}" : "UV index unknown");
+        }
+
+        return string.Join(", ", parts);
+    }
 
     protected override async Task OnParametersSetAsync()
     {

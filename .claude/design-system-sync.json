@@ -1190,10 +1190,6 @@
  },
  "pending": [
   "project/design-system.json",
-  "project/docs/components-weather.md",
-  "project/ui_kits/web/NewsFeeds.jsx",
-  "project/ui_kits/web/Weather.jsx",
-  "project/ui_kits/web/weather-data.js",
-  "project/ui_kits/web/weather.css"
+  "project/ui_kits/web/NewsFeeds.jsx"
  ]
 }

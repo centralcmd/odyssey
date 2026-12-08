@@ -432,6 +432,14 @@ public sealed record WeatherDayForecast
     public decimal? PrecipitationMm { get; set; }
     public decimal? MeanWindSpeedMps { get; set; }
     public decimal? MaxWindGustMps { get; set; }
+
+    /// <summary>The day's dominant wind direction, degrees FROM; null when no direction dominates.</summary>
+    public decimal? WindFromDirectionDeg { get; set; }
+    public decimal? MeanRelativeHumidityPct { get; set; }
+    public decimal? MeanAirPressureHpa { get; set; }
+
+    /// <summary>The day's highest clear-sky UV index; null where the forecast carries none.</summary>
+    public decimal? MaxUvIndexClearSky { get; set; }
     public int CoverageHours { get; set; }
     public DateTime? IssuedAtUtc { get; set; }
 }

@@ -11,6 +11,13 @@ using Odyssey.Dtos.Journal;
 
 namespace Odyssey.Client.Pages.Weather;
 
+/// <summary>The dashboard weather card's persisted state (<see cref="WeatherWidget.PageStateKey"/>).</summary>
+public sealed class WeatherCardPageState
+{
+    /// <summary>The day-tile measures turned off (<see cref="WeatherTileMeasures"/> keys); null or empty shows all.</summary>
+    public List<string>? HiddenMeasures { get; set; }
+}
+
 public partial class WeatherWidget
 {
     [Inject] private IWeatherApiClient Weather { get; set; } = default!;
@@ -42,6 +49,16 @@ public partial class WeatherWidget
     private bool _canSetUp;
     private bool _canOpenSettings;
     private bool _canChoose;
+    private bool _settingsOpen;
+
+    /// <summary>The reader's day-tile measures; loaded with the card's first read so the tiles never flash every one.</summary>
+    private WeatherTileMeasures _measures = WeatherTileMeasures.ShowAll;
+    private Task<WeatherCardPageState?>? _measuresLoad;
+
+    /// <summary>The card's own page-state key — the exchange-rate card's <c>home-exchange-rates-page</c> precedent.</summary>
+    internal const string PageStateKey = "home-weather-page";
+
+    [Inject] private IPageStateService PageState { get; set; } = default!;
 
     private static DateOnly ViewerToday => DateOnly.FromDateTime(LocalNow());
 
@@ -63,6 +80,7 @@ public partial class WeatherWidget
         _canSetUp = user.HasPermission(PermissionClaims.WeatherPointsRead) && user.HasPermission(PermissionClaims.WeatherPointsUpdate);
         _canOpenSettings = user.HasPermission(PermissionClaims.SystemSettingsUpdate);
         _canChoose = user.HasPermission(PermissionClaims.WeatherPreferencesUpdate);
+        _measuresLoad = PageState.LoadAsync<WeatherCardPageState>(PageStateKey);
         await LoadAsync();
     }
 
@@ -89,6 +107,7 @@ public partial class WeatherWidget
         // lacks. One day of slack each side, because the place's date may differ from the viewer's by one.
         var daily = Weather.DailyAsync(ViewerToday.AddDays(-1), ViewerToday.AddDays(DaysShown));
         await Task.WhenAll(options, preferences, current, daily);
+        await ApplyKeptMeasuresAsync();
 
         var currentResult = await current;
         if ((!currentResult.IsSuccess || currentResult.Value is null) && quiet && _phase == Phase.Ready)
@@ -133,6 +152,46 @@ public partial class WeatherWidget
     /// <summary>The header row shows only while there is a place to name: a forecast, or a point still without one.</summary>
     private bool ShowHeader =>
         _phase == Phase.Ready && _resolved is not null && _current?.Status is WeatherStatus.Ok or WeatherStatus.NoData;
+
+    /// <summary>The step the head's now shows: the same as the ⓘ's.</summary>
+    private WeatherStep? NowStep => AboutStep;
+
+    /// <summary>The head's now as one sentence: "Now rain, −3°, wind 4 m/s from south-west."</summary>
+    internal static string NowSentence(WeatherStep step)
+    {
+        var conditions = (WeatherVisuals.SymbolOf(step.SymbolCode)?.Label ?? "Unknown conditions").ToLowerInvariant();
+        var from = WeatherVisuals.CompassWordsOf(step.WindFromDirectionDeg) is { } words ? $" from {words}" : "";
+        return $"Now {conditions}, {WeatherVisuals.Temp(step.AirTemperatureC)}, wind {WeatherVisuals.Mps(step.WindSpeedMps)}{from}.";
+    }
+
+    /// <summary>
+    /// Applies the kept day-tile choice once, on the first load, whatever that load's outcome, so the task is
+    /// always observed. A kept choice that cannot be read leaves every measure showing rather than failing the card.
+    /// </summary>
+    private async Task ApplyKeptMeasuresAsync()
+    {
+        if (_measuresLoad is not { } kept)
+        {
+            return;
+        }
+
+        _measuresLoad = null;
+        try
+        {
+            _measures = WeatherTileMeasures.FromHidden((await kept)?.HiddenMeasures);
+        }
+        catch (Exception)
+        {
+            _measures = WeatherTileMeasures.ShowAll;
+        }
+    }
+
+    /// <summary>Applies and keeps the reader's day-tile measures.</summary>
+    private void ApplyMeasures(WeatherTileMeasures measures)
+    {
+        _measures = measures;
+        PageState.QueueSave(PageStateKey, new WeatherCardPageState { HiddenMeasures = measures.Hidden });
+    }
 
     /// <summary>The step the ⓘ describes: only while a forecast shows.</summary>
     private WeatherStep? AboutStep => ShowHeader && _current is { Status: WeatherStatus.Ok, Step: { } step } ? step : null;

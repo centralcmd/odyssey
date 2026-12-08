@@ -930,6 +930,10 @@ public sealed class WeatherFetchService
             day.ForecastMeanWindSpeedMps = half?.MeanWindSpeedMps;
             day.ForecastMaxWindGustMps = half?.MaxWindGustMps;
             day.ForecastPrecipitationMm = half?.PrecipitationMm;
+            day.ForecastWindFromDirectionDeg = half?.WindFromDirectionDeg;
+            day.ForecastMeanRelativeHumidityPct = half?.MeanRelativeHumidityPct;
+            day.ForecastMeanAirPressureHpa = half?.MeanAirPressureHpa;
+            day.ForecastMaxUvIndexClearSky = half?.MaxUvIndexClearSky;
             day.ForecastCoverageHours = half?.CoverageHours;
             day.ForecastIssuedAtUtc = half?.IssuedAtUtc;
             day.ForecastSiteVersion = half is null ? null : owning.SiteVersion;

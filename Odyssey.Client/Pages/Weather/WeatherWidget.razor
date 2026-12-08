@@ -7,6 +7,12 @@
     There is deliberately no refresh: only rate-limited Admin actions may bring a fetch forward (§7.14).
     Times are UTC on the wire, so they are shown in the viewer's clock and labelled "your time".
 
+    The head carries now, left of the place: the current glyph on its 72 px tile, then the temperature over the
+    wind (arrow + speed, no gust); the body has no Now block (ShowNow false) and no divider under the head. The
+    glyph, temperature and wind are aria-hidden and read as one sentence after the place. A ⚙ right of the ⓘ opens
+    WeatherCardSettingsDialog: which measures the DAY TILES show, kept in the reader's page state
+    (`home-weather-page`). Now always shows in full.
+
     No visible title: the header IS the place — a quiet picker (OdsInlineSelect Quiet, like the exchange-rate
     card's currency picker) when the caller can choose between points, plain text otherwise — and an ⓘ on the
     right carrying the issue time and MET Norway's attribution, which the body's foot no longer shows (a stale
@@ -17,11 +23,12 @@
     @if (ShowHeader)
     {
         <OdsCardHeader>
-            <div class="odc-card-header-ttl wx-ttl">
+            <div class="@($"odc-card-header-ttl wx-ttl{(NowStep is not null ? " with-now" : null)}")">
                 @if (ShowPicker)
                 {
                     @* The picker's own name, "Oslo, Weather point", carries the place. *@
                     <h2 class="odc-sr-only">Weather</h2>
+                    @NowLead
                     <div class="wx-picker">
                         @* Never disabled during a save: disabling the focused control drops focus to <body> (WCAG 2.4.3).
                            ChooseAsync ignores a change while one is saving; aria-busy and the announcement carry the state. *@
@@ -30,7 +37,12 @@
                 }
                 else
                 {
+                    @NowLead
                     <h2 class="wx-place"><span class="odc-sr-only">Weather · </span>@_resolved!.Name</h2>
+                }
+                @if (NowStep is { } now)
+                {
+                    <span class="odc-sr-only">@NowSentence(now)</span>
                 }
             </div>
             @if (AboutStep is { } step)
@@ -54,6 +66,8 @@
                     </ChildContent>
                 </OdsTooltip>
                 <span class="odc-sr-only" id="@_aboutId">@AboutText(step)</span>
+                <OdsIconButton Icon="@Icons.Material.Filled.Settings" Size="OdsSize.Sm" AriaLabel="Weather card settings"
+                               OnClick="@(() => _settingsOpen = true)" />
             }
         </OdsCardHeader>
     }
@@ -71,6 +85,7 @@
     </OdsCardBody>
     <OdsLiveAnnouncer Message="@_announce" />
 </OdsCard>
+<WeatherCardSettingsDialog @bind-Open="_settingsOpen" Value="_measures" OnApply="ApplyMeasures" />
 
 @code {
     private RenderFragment Skeleton => @<div class="wx-skel" role="status" aria-label="Loading weather">
@@ -96,5 +111,25 @@
         </div>
     </div>;
 
-    private RenderFragment Forecast => @<WeatherForecastBody Current="_current!" Days="_days" Reads="_hoursReads" HeadingLevel="3" ShowFoot="false" ShowMeasured="false" />;
+    private RenderFragment Forecast => @<WeatherForecastBody Current="_current!" Days="_days" Reads="_hoursReads" HeadingLevel="3" ShowFoot="false" ShowMeasured="false"
+                                                             ShowNow="false" Measures="_measures" />;
+
+    // Now, in the head: the glyph, then the temperature over the wind. aria-hidden; NowSentence reads it.
+    private RenderFragment NowLead => NowStep is not { } step ? (_ => { }) : @<span class="wx-head-now" aria-hidden="true">
+        <span class="wx-head-glyph"><WeatherSymbolIcon Symbol="WeatherVisuals.SymbolOf(step.SymbolCode)" Size="52" /></span>
+        <span class="wx-head-stack">
+            <span class="wx-head-temp">@WeatherVisuals.Temp(step.AirTemperatureC)</span>
+            <span class="wx-head-wind">
+                @if (step.WindFromDirectionDeg is { } deg)
+                {
+                    <span class="wx-wind-arrow" style="@WeatherVisuals.WindArrowStyle(deg)"><OdsMIcon Name="navigation" Size="18" /></span>
+                }
+                else
+                {
+                    <OdsMIcon Name="air" Size="18" />
+                }
+                @WeatherVisuals.Mps(step.WindSpeedMps)
+            </span>
+        </span>
+    </span>;
 }
