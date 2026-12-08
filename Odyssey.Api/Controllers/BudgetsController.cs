@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
 
 using Odyssey.Api.Identity;
 using Odyssey.Core.Finance;
@@ -19,15 +20,18 @@ public sealed class BudgetsController : ControllerBase
 {
     private readonly ILogger<BudgetsController> logger;
     private readonly BudgetService budgetService;
+    private readonly BudgetTotalsService budgetTotalsService;
     private readonly IUserDisplayNameResolver displayNames;
 
     public BudgetsController(
         ILogger<BudgetsController> logger,
         BudgetService budgetService,
+        BudgetTotalsService budgetTotalsService,
         IUserDisplayNameResolver displayNames)
     {
         this.logger = logger;
         this.budgetService = budgetService;
+        this.budgetTotalsService = budgetTotalsService;
         this.displayNames = displayNames;
     }
 
@@ -140,5 +144,35 @@ public sealed class BudgetsController : ControllerBase
 
         await displayNames.EnrichFileAttributionAsync(User, transactions.Transactions, cancellationToken);
         return Ok(transactions);
+    }
+
+    // Both claims: the actuals are sums over transactions, which GET /{id}/transactions guards with
+    // transactions.read, so a caller without it must not read them in aggregate either.
+    [HttpGet("{id}/totals", Name = "GetBudgetTotals")]
+    [Authorize(Policy = PermissionClaims.BudgetsRead)]
+    [Authorize(Policy = PermissionClaims.TransactionsRead)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(BudgetTotals))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status500InternalServerError, Type = typeof(ProblemDetails))]
+    [EndpointSummary("Get a budget's planned and actual income and expense totals.")]
+    [EndpointDescription(@"Planned income and expenses summed over the budget's items, and the actuals its item
+                        tags have collected in its period in its base currency — the same figures the Budgets
+                        page shows. Actual expenses are a magnitude. With currency, every amount is converted
+                        from the base currency at the latest rate; when no rate exists the amounts stay in the
+                        base currency and rateMissing is true. An unsupported or archived currency is rejected
+                        with 400.")]
+    public async Task<IActionResult> GetTotals(
+        [FromRoute(Name = "id")][Description(@"The ID for the budget to total.")] Guid id,
+        [FromQuery(Name = "currency")][StringLength(3)][Description(@"The currency to show the amounts in. Defaults to the budget's base currency.")] string? currency = null,
+        CancellationToken cancellationToken = default)
+    {
+        var totals = await budgetTotalsService.GetAsync(id, currency, cancellationToken);
+        if (totals is null)
+        {
+            return this.NotFoundProblem($"Budget ID {id} not found.");
+        }
+
+        return Ok(totals);
     }
 }

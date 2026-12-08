@@ -360,6 +360,7 @@ builder.Services.AddScoped<PropertySmartTagService>();
 builder.Services.AddScoped<PropertyFileService>();
 builder.Services.AddScoped<BudgetItemService>();
 builder.Services.AddScoped<BudgetService>();
+builder.Services.AddScoped<BudgetTotalsService>();
 builder.Services.AddScoped<TransactionService>();
 builder.Services.AddScoped<TransactionTagService>();
 builder.Services.AddScoped<Odyssey.Core.Journal.ContactService>();

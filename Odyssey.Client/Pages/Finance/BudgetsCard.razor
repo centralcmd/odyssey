@@ -11,6 +11,7 @@
 @inject IReferenceDataCache ReferenceData
 @inject IBudgetsApiClient Budgets
 @inject IBudgetItemsApiClient BudgetItems
+@inject IScrollManager ScrollManager
 
 <PageTitle>Budgets</PageTitle>
 
@@ -52,7 +53,7 @@
     <!-- ── Budget list ── -->
     <div class="acct-list">
         <OdsInfiniteList TItem="ExistingBudget" Items="_budgets" BatchSize="_batch"
-                         ItemKey="@(b => (object)b.BudgetId)" Noun="budgets"
+                         ItemKey="@(b => (object)b.BudgetId)" Noun="budgets" RevealKey="_revealId"
                          Loading="_isLoading" Refetching="_refetching" Error="_loadError" OnRetry="GetBudgets"
                          HasFilters="_hasFilters" OnClearFilters="ClearFilters"
                          EmptyIcon="pie_chart"
