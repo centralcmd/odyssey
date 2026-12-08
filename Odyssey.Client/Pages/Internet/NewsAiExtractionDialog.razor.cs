@@ -20,7 +20,17 @@ public partial class NewsAiExtractionDialog
 
     [Inject] private IJSRuntime JS { get; set; } = default!;
 
-    [Parameter, EditorRequired] public Guid ArticleId { get; set; }
+    /// <summary>The article to extract. Ignored when <see cref="FeedId"/> is set.</summary>
+    [Parameter] public Guid ArticleId { get; set; }
+
+    /// <summary>
+    /// The feed variant (a feed's ⋯ Extract full articles with AI…): one consent for the feed's articles not yet
+    /// AI-extracted, worded for many pages; the result arrives through <see cref="OnFeedQueued"/>.
+    /// </summary>
+    [Parameter] public Guid? FeedId { get; set; }
+
+    /// <summary>The feed variant's <c>200</c>: what was queued and what is still waiting.</summary>
+    [Parameter] public EventCallback<NewsFeedExtractionResult> OnFeedQueued { get; set; }
 
     [Parameter] public bool Open { get; set; }
 
@@ -113,6 +123,21 @@ public partial class NewsAiExtractionDialog
         _sending = true;
         _failure = null;
         StateHasChanged();
+        if (FeedId is { } feedId)
+        {
+            var queued = await News.RequestFeedAiExtractionAsync(feedId, options.DisclosureVersion);
+            _sending = false;
+            if (queued is { IsSuccess: true, Value: { } outcome })
+            {
+                await OnFeedQueued.InvokeAsync(outcome);
+                await OpenChanged.InvokeAsync(false);
+                return;
+            }
+
+            await ShowFailureAsync(queued.Status, queued.Problem, queued.RetryAfter);
+            return;
+        }
+
         var result = await News.RequestAiExtractionAsync(ArticleId, options.DisclosureVersion);
         _sending = false;
         if (result is { IsSuccess: true, Value: { } summary })
@@ -122,16 +147,15 @@ public partial class NewsAiExtractionDialog
             return;
         }
 
-        await ShowFailureAsync(result);
+        await ShowFailureAsync(result.Status, result.Problem, result.RetryAfter);
     }
 
     /// <remarks>
     /// May replace the loaded <c>_options</c> (a disabled or capped answer turns the dialog Unavailable). Safe because the
     /// page renders the dialog <c>@key</c>-ed and opens it fresh on every press, so no state outlives one opening.
     /// </remarks>
-    private async Task ShowFailureAsync(ApiResult<NewsArticleExtractionSummary> result)
+    private async Task ShowFailureAsync(HttpStatusCode status, ApiProblem? problem, TimeSpan? retryAfter)
     {
-        var problem = result.Problem;
         if (NewsFeedback.Is(problem, NewsErrorCodes.AiExtractionDisclosureChanged))
         {
             _changed = true;
@@ -150,14 +174,16 @@ public partial class NewsAiExtractionDialog
         }
         else
         {
-            _failure = result.Status switch
+            _failure = status switch
             {
                 HttpStatusCode.Forbidden => NewsExtractionTexts.NoLongerAllowed,
                 _ when NewsFeedback.Is(problem, NewsErrorCodes.AiExtractionUnavailable) => NewsExtractionTexts.AiUnavailable,
+                HttpStatusCode.NotFound when FeedId is not null => "This feed no longer exists.",
                 _ when NewsFeedback.Is(problem, NewsErrorCodes.ExtractionNoLink) => NewsExtractionTexts.NoLink,
                 _ when NewsFeedback.Is(problem, NewsErrorCodes.ExtractionOff) => NewsExtractionTexts.Off,
                 _ when NewsFeedback.Is(problem, NewsErrorCodes.ExtractionQueueFull) => NewsExtractionTexts.QueueFull,
-                HttpStatusCode.TooManyRequests => NewsExtractionTexts.RateLimited(result.RetryAfter),
+                _ when NewsFeedback.IsBusy(problem) => NewsFeedback.BusyText,
+                HttpStatusCode.TooManyRequests => NewsExtractionTexts.RateLimited(retryAfter),
                 _ => NewsExtractionTexts.CouldNotStart,
             };
         }

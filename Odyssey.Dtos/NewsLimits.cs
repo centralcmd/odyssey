@@ -116,6 +116,12 @@ public static class NewsLimits
     /// <summary>How many <c>Queued</c> extraction rows one user may hold at once.</summary>
     public const int MaxQueuedExtractionsPerUser = 50;
 
+    /// <summary>
+    /// The most articles of one feed a whole-feed extraction looks at per request (newest first); a feed with more
+    /// reports at most this many as remaining, and the next request continues where the queue left off.
+    /// </summary>
+    public const int MaxFeedExtractionScan = 5_000;
+
     /// <summary>The most page text sent to the AI extractor (it is further capped by the output budget).</summary>
     public const int MaxAiExtractionInputChars = 100_000;
 

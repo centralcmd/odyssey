@@ -418,12 +418,13 @@ public class NewsFeedsPageTests
         var cut = context.Render<NewsFeedsPage>();
         cut.WaitForAssertion(() => Assert.Equal(4, CardNames(cut).Count));
 
-        // View articles first; Delete… on any feed, archived or not; the tags live in the Edit dialog. Add image
+        // View articles first, then the whole-feed read-state items (the seeded feed holds read and unread articles;
+        // NewsFeedBulkActionsTests covers them); Delete… on any feed, archived or not; the tags live in the Edit dialog. Add image
         // follows Edit on any feed that is not archived (issue #648; NewsFeedImageTests covers the image items).
-        Assert.Equal(["View articles", "Edit", "Add image", "Refresh now", "Pause", "Archive", "Delete…"], MenuLabels(cut, active));
-        Assert.Equal(["View articles", "Edit", "Add image", "Resume", "Archive", "Delete…"], MenuLabels(cut, paused));
-        Assert.Equal(["View articles", "Edit", "Add image", "Pause", "Release from quarantine", "Archive", "Delete…"], MenuLabels(cut, quarantined));
-        Assert.Equal(["View articles", "Unarchive", "Delete…"], MenuLabels(cut, archived));
+        Assert.Equal(["View articles", "Mark all as read", "Mark all as unread", "Edit", "Add image", "Refresh now", "Pause", "Archive", "Delete…"], MenuLabels(cut, active));
+        Assert.Equal(["View articles", "Mark all as read", "Mark all as unread", "Edit", "Add image", "Resume", "Archive", "Delete…"], MenuLabels(cut, paused));
+        Assert.Equal(["View articles", "Mark all as read", "Mark all as unread", "Edit", "Add image", "Pause", "Release from quarantine", "Archive", "Delete…"], MenuLabels(cut, quarantined));
+        Assert.Equal(["View articles", "Mark all as read", "Mark all as unread", "Unarchive", "Delete…"], MenuLabels(cut, archived));
         Assert.Empty(cut.FindAll(".mud-menu-item.mud-disabled, .mud-menu-item[aria-disabled=true]"));
     }
 

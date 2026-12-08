@@ -110,6 +110,50 @@ public class NewsApiClientTests
     }
 
     [Fact]
+    public async Task MarkUnreadAsync_posts_the_same_body_to_mark_unread()
+    {
+        var (client, handler) = Create(HttpStatusCode.OK, """{"markedCount":3,"hasMore":false}""");
+        var asOf = new DateTime(2026, 11, 1, 12, 30, 0, DateTimeKind.Utc);
+
+        var result = await client.MarkUnreadAsync(new NewsArticleListFilter { FeedIds = [FeedId], IncludeArchivedFeeds = true }, asOf);
+
+        Assert.Equal(HttpMethod.Post, handler.LastRequest!.Method);
+        Assert.Equal("/api/news-articles/mark-unread", handler.LastRequest.RequestUri!.AbsolutePath);
+        var body = JsonDocument.Parse(handler.LastBody!).RootElement;
+        Assert.Equal(FeedId, body.GetProperty("feedIds")[0].GetGuid());
+        Assert.True(body.GetProperty("includeArchivedFeeds").GetBoolean());
+        Assert.Equal(new DateTimeOffset(asOf), body.GetProperty("asOfUtc").GetDateTimeOffset());
+        Assert.Equal((3, false), (result.Value!.MarkedCount, result.Value.HasMore));
+    }
+
+    [Fact]
+    public async Task RequestFeedStandardExtractionAsync_posts_no_body_to_the_feeds_standard_route()
+    {
+        var (client, handler) = Create(HttpStatusCode.OK, """{"queuedCount":50,"remainingCount":7}""");
+
+        var result = await client.RequestFeedStandardExtractionAsync(FeedId);
+
+        Assert.Equal(HttpMethod.Post, handler.LastRequest!.Method);
+        Assert.Equal($"/api/news-feeds/{FeedId}/extractions/standard", handler.LastRequest.RequestUri!.AbsolutePath);
+        Assert.True(string.IsNullOrEmpty(handler.LastBody));
+        Assert.Equal((50, 7), (result.Value!.QueuedCount, result.Value.RemainingCount));
+    }
+
+    [Fact]
+    public async Task RequestFeedAiExtractionAsync_posts_the_consent_and_disclosure_version()
+    {
+        var (client, handler) = Create(HttpStatusCode.OK, """{"queuedCount":2,"remainingCount":0}""");
+
+        var result = await client.RequestFeedAiExtractionAsync(FeedId, "v-1");
+
+        Assert.Equal($"/api/news-feeds/{FeedId}/extractions/ai", handler.LastRequest!.RequestUri!.AbsolutePath);
+        var body = JsonDocument.Parse(handler.LastBody!).RootElement;
+        Assert.True(body.GetProperty("consent").GetBoolean());
+        Assert.Equal("v-1", body.GetProperty("disclosureVersion").GetString());
+        Assert.Equal((2, 0), (result.Value!.QueuedCount, result.Value.RemainingCount));
+    }
+
+    [Fact]
     public async Task A_news_busy_503_is_a_failure_carrying_its_code_and_retry_after()
     {
         var (client, _) = Create(HttpStatusCode.ServiceUnavailable,

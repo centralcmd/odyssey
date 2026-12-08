@@ -5,6 +5,7 @@ using Odyssey.Context;
 using Odyssey.Core;
 using Odyssey.Core.FileStorage;
 using Odyssey.Core.Internet.News;
+using Odyssey.Core.Internet.News.Extraction;
 using Odyssey.Core.Internet.News.Reading;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Internet;
@@ -284,6 +285,47 @@ public sealed class NewsApiRelationalTests(MariaDbFixture fixture)
         Assert.NotNull(after.RefreshRequestedAtUtc);          // requested mid-fetch: survives the conditional clear
         Assert.NotNull(after.ValidatorsResetRequestedAtUtc);  // the URL change made mid-fetch takes effect next time
         Assert.Null(after.QuarantinedAtUtc);
+    }
+
+    /// <summary>
+    /// A whole-feed extraction that loses the unique (article, method) index to a concurrent request is <c>news-busy</c>,
+    /// never a <c>500</c>, and its own rows roll back with it; a retry then queues only what is left.
+    /// </summary>
+    [SkippableFact]
+    public async Task A_feed_extraction_that_loses_an_article_to_a_concurrent_request_is_news_busy_and_a_retry_queues_the_rest()
+    {
+        Skip.IfNot(fixture.Available, fixture.SkipReason);
+        const string user = "it-feed-extractor";
+        await using var api = await ContextAsync();
+        await using var other = await ContextAsync();
+        await AttributionUsers.EnsureAsync(api, user);
+        var feed = await FeedAsync(api, $"https://bulk-{Guid.NewGuid():N}.example.org/rss");
+        var ids = await ArticlesAsync(api, feed, 3, "Bulk", TimeSpan.FromMinutes(1));
+        foreach (var article in await api.NewsArticles.Where(a => a.NewsFeedId == feed).ToListAsync())
+        {
+            article.Link = $"https://www.example.com/story/{article.NewsArticleId:N}";
+        }
+
+        await api.SaveChangesAsync();
+        api.ChangeTracker.Clear();
+
+        // The rival request lands between this request's candidate read and its insert: the gate hook runs exactly there.
+        var raced = await new NewsArticleExtractionService(api, TimeProvider.System).RequestForFeedAsync(
+            feed, NewsExtractionMethod.Standard, user, configure: null, CancellationToken.None, validate: async ct =>
+            {
+                await new NewsArticleExtractionService(other, TimeProvider.System).RequestStandardAsync(ids[1], NewsExtractionTrigger.User, user, ct);
+                return int.MaxValue;
+            }).ContinueWith(t => t.Exception?.GetBaseException());
+
+        var busy = Assert.IsType<NewsException>(raced);
+        Assert.Equal(NewsErrorCodes.Busy, busy.Code);
+        Assert.Equal([ids[1]], await api.NewsArticleExtractions.AsNoTracking()
+            .Where(e => ids.Contains(e.NewsArticleId)).Select(e => e.NewsArticleId).ToListAsync());
+
+        var retry = await new NewsArticleExtractionService(api, TimeProvider.System)
+            .RequestStandardForFeedAsync(feed, user, CancellationToken.None);
+        Assert.Equal((2, 0), (retry!.QueuedCount, retry.RemainingCount));
+        Assert.Equal(3, await api.NewsArticleExtractions.AsNoTracking().CountAsync(e => ids.Contains(e.NewsArticleId)));
     }
 
     private sealed class DefaultNewsSettings : INewsSettingsLookup

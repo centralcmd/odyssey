@@ -114,11 +114,11 @@ public class NewsFeedImageTests
         var cut = Render(context, 2);
 
         var labels = Menu(cut, plain);
-        Assert.Equal(["View articles", "Edit", "Add image", "Refresh now", "Pause", "Archive", "Delete…"], labels.Select(l => l.Label));
+        Assert.Equal(["View articles", "Mark all as read", "Mark all as unread", "Edit", "Add image", "Refresh now", "Pause", "Archive", "Delete…"], labels.Select(l => l.Label));
         Assert.Equal("Add image Plain", labels.Single(l => l.Label == "Add image").AriaLabel);
 
         labels = Menu(cut, withImage);
-        Assert.Equal(["View articles", "Edit", "Change image", "Remove image", "Refresh now", "Pause", "Archive", "Delete…"], labels.Select(l => l.Label));
+        Assert.Equal(["View articles", "Mark all as read", "Mark all as unread", "Edit", "Change image", "Remove image", "Refresh now", "Pause", "Archive", "Delete…"], labels.Select(l => l.Label));
         Assert.Equal("Change image Pictured", labels.Single(l => l.Label == "Change image").AriaLabel);
         Assert.Equal("Remove image Pictured", labels.Single(l => l.Label == "Remove image").AriaLabel);
     }
@@ -422,7 +422,7 @@ public class NewsFeedImageTests
         Assert.Empty(cut.FindAll($"#nf-{feed.Id} .odc-record-mark.img"));
         Assert.Empty(cut.FindAll(".nw-row-busy"));
         cut.WaitForAssertion(() => Assert.Equal(1, FocusReturnsTo(context, feed)));
-        Assert.Equal(["View articles", "Edit", "Add image", "Refresh now", "Pause", "Archive", "Delete…"], Menu(cut, feed).Select(l => l.Label));
+        Assert.Equal(["View articles", "Mark all as read", "Mark all as unread", "Edit", "Add image", "Refresh now", "Pause", "Archive", "Delete…"], Menu(cut, feed).Select(l => l.Label));
     }
 
     [Fact]
