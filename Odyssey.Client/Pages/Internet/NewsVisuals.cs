@@ -70,6 +70,9 @@ public static class NewsVisuals
     /// <summary>
     /// Whether <paramref name="feed"/> passes the ticked Status members: lifecycle members OR together, health members
     /// OR together, and the two groups AND — so Active + Failing is "active feeds that are failing". None ticked = all.
+    /// A paused or archived feed's health IS its lifecycle (<see cref="NewsFeedHealth.Paused"/> /
+    /// <see cref="NewsFeedHealth.Archived"/>, which no health member names), so once a ticked lifecycle member has
+    /// matched it the health group does not drop it: with every member ticked, pausing a feed leaves its card listed.
     /// </summary>
     public static bool MatchesStatus(ExistingNewsFeed feed, IReadOnlyCollection<string> statuses)
     {
@@ -80,7 +83,8 @@ public static class NewsVisuals
             return false;
         }
 
-        return health.Count == 0 || health.Any(s => s == NeedsAttentionKey
+        var lifecycleHealth = feed.Health is NewsFeedHealth.Paused or NewsFeedHealth.Archived;
+        return health.Count == 0 || (lifecycleHealth && life.Count > 0) || health.Any(s => s == NeedsAttentionKey
             ? OdsNewsFeedHealth.NeedsAttention(feed.Health)
             : string.Equals(s, feed.Health.ToString(), StringComparison.Ordinal));
     }

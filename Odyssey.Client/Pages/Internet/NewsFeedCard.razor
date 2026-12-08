@@ -5,8 +5,9 @@
     NewsFeedRecord). An h3 record card: the display title (never a fetch host) in the feed's language, the HEALTH as a
     text chip, its tags (and an outline "Saving…" chip while busy), and the meta line — the site host (from siteUrl only),
     "Checked 12 min ago" from the last success (else "Not fetched yet") and the interval —
-    with unread and article counts. The feed glyph carries the health's colour (Paused amber); the chip's text is
-    what says the state.
+    with unread and article counts. A decided article feed wears an Articles chip before the health chip (an undecided
+    one says "Detecting type" instead), so every card names its type. The feed glyph carries the health chip's own
+    colour (Paused amber in both); the chip's text is what says the state.
 
     The expanded body is ONE info-tile grid with no section headings: Health, Last success, Next check, Site, Check
     every, Download images, Full-text extraction (an article feed, issue #606 §3.1), Active; then, ONLY when management is non-null (news-feeds.update — the client infers
@@ -19,7 +20,7 @@
     show artwork (cover), else the kind glyph (NewsFeedMarks.ForFeed).
 
     A podcast (kind = Podcast, issue #559 §3.3) is the same card with: the show artwork as the mark when no image was
-    uploaded (podcasts glyph fallback; the accent stays the health), a Podcast chip before the health chip, the author first in the meta line,
+    uploaded (podcasts glyph fallback; the accent stays the health), a Podcast chip in place of the Articles chip, the author first in the meta line,
     Episodes · On the server in place of unread · articles, View episodes in the menu (the page's) and the
     Auto-download · Auto-delete · Audio on the server tiles.
 *@
@@ -43,6 +44,10 @@
         @if (IsPodcast)
         {
             <OdsChip Tone="OdsChipTone.Outline" Icon="podcasts">Podcast</OdsChip>
+        }
+        else if (!IsDetecting)
+        {
+            <OdsChip Tone="OdsChipTone.Outline" Icon="article">Articles</OdsChip>
         }
         @* Undecided type (issue #614 §3 state 3): its own words, never the health word "Pending". *@
         @if (IsDetecting)
