@@ -77,7 +77,7 @@ public class ExchangeRateHistoryCardTests
 
     /// <summary>What the info button says, as its description: the text the foot used to carry.</summary>
     private static string About<T>(IRenderedComponent<T> cut) where T : Microsoft.AspNetCore.Components.IComponent =>
-        cut.Find("[id^='fxh-about-']").TextContent;
+        cut.Find("[id^='hcc-about-']").TextContent;
 
     private static IRenderedComponent<ExchangeRateHistoryCard> Render(BunitContext ctx, string? main = "NOK", IReadOnlyCollection<string>? held = null) =>
         ctx.Render<ExchangeRateHistoryCard>(p => p
@@ -146,7 +146,7 @@ public class ExchangeRateHistoryCardTests
         cut.WaitForAssertion(() => Assert.Contains("EUR · Euro", cut.Find(".odc-sc-leg").TextContent));
         h.Api.Verify(a => a.GetHistoryAsync("NOK", It.Is<IReadOnlyCollection<string>>(c => c.SequenceEqual(new[] { "EUR" })),
             Today.AddMonths(-6), null, It.IsAny<ExchangeRateHistoryInterval?>(), It.IsAny<CancellationToken>()), Times.Once);
-        Assert.Contains("NOK per 1 unit · daily · last 6 months", cut.Find("[id^='fxh-about-']").TextContent);
+        Assert.Contains("NOK per 1 unit · daily · last 6 months", cut.Find("[id^='hcc-about-']").TextContent);
     }
 
     [Fact]
@@ -245,7 +245,7 @@ public class ExchangeRateHistoryCardTests
             It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), ExchangeRateHistoryInterval.Monthly, It.IsAny<CancellationToken>()), Times.Once));
         h.State.Verify(s => s.QueueSave(ExchangeRateHistoryCard.PageStateKey,
             It.Is<ExchangeRateHistoryPageState>(k => k.Interval == ExchangeRateHistoryInterval.Monthly)), Times.Once);
-        card.WaitForAssertion(() => Assert.Contains("NOK per 1 unit · monthly", card.Find("[id^='fxh-about-']").TextContent));
+        card.WaitForAssertion(() => Assert.Contains("NOK per 1 unit · monthly", card.Find("[id^='hcc-about-']").TextContent));
     }
 
     [Fact]
@@ -258,7 +258,7 @@ public class ExchangeRateHistoryCardTests
         var cut = Render(h.Ctx);
 
         cut.WaitForAssertion(() => cut.Find("[aria-label='About these exchange rates']"));
-        Assert.Empty(cut.FindAll(".fxh-foot"));
+        Assert.Empty(cut.FindAll(".odc-hcc-foot"));
         var buttons = cut.FindAll(".odc-thc-end button").Select(b => b.GetAttribute("aria-label")).ToList();
         Assert.Equal(["About these exchange rates", "Exchange rates chart settings"], buttons);
         var info = cut.Find("[aria-label='About these exchange rates']");
@@ -358,7 +358,7 @@ public class ExchangeRateHistoryCardTests
             .ReturnsAsync(ApiResult<ExchangeRateHistory>.Failure(new HttpRequestException("down")));
         card.Find(".odc-ms-trigger").Click();
         card.Find(".odc-ms-opt input").Change(false);
-        card.WaitForAssertion(() => card.Find(".fxh-refetch"));
+        card.WaitForAssertion(() => card.Find(".odc-hcc-refetch"));
         h.Api.Invocations.Clear();
         h.Api.Setup(a => a.GetHistoryAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(),
                 It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<ExchangeRateHistoryInterval?>(), It.IsAny<CancellationToken>()))
@@ -367,7 +367,7 @@ public class ExchangeRateHistoryCardTests
         card.Find("[aria-label='Exchange rates chart settings']").Click();
         card.FindAll("button").First(b => b.TextContent.Trim().EndsWith("Apply", StringComparison.Ordinal)).Click();
 
-        card.WaitForAssertion(() => Assert.Empty(card.FindAll(".fxh-refetch")));
+        card.WaitForAssertion(() => Assert.Empty(card.FindAll(".odc-hcc-refetch")));
         h.Api.Verify(a => a.GetHistoryAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(),
             It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<ExchangeRateHistoryInterval?>(), It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -384,7 +384,7 @@ public class ExchangeRateHistoryCardTests
         cut.WaitForAssertion(() => Assert.Contains("USD · US Dollar", cut.Find(".odc-sc-leg").TextContent));
         h.Api.Verify(a => a.GetHistoryAsync("EUR", It.Is<IReadOnlyCollection<string>>(c => c.SequenceEqual(new[] { "USD" })),
             It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<ExchangeRateHistoryInterval?>(), It.IsAny<CancellationToken>()), Times.Once);
-        Assert.Contains("EUR per 1 unit", cut.Find("[id^='fxh-about-']").TextContent);
+        Assert.Contains("EUR per 1 unit", cut.Find("[id^='hcc-about-']").TextContent);
     }
 
     [Fact]
@@ -483,19 +483,19 @@ public class ExchangeRateHistoryCardTests
         card.FindAll("button").First(b => b.TextContent.Trim().EndsWith("Apply", StringComparison.Ordinal)).Click();
 
         // The chart the reader had stays, with the inline alert.
-        card.WaitForAssertion(() => card.Find(".fxh-refetch"));
+        card.WaitForAssertion(() => card.Find(".odc-hcc-refetch"));
         Assert.Contains("USD · US Dollar", card.Find(".odc-sc-leg").TextContent);
 
         h.Api.Invocations.Clear();
         h.Api.Setup(a => a.GetHistoryAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(),
                 It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<ExchangeRateHistoryInterval?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Ok(History(("USD", 0.94m)) with { MainCurrencyCode = "EUR", Series = [Sampled("USD", 0.92m, 0.94m)] }));
-        card.Find(".fxh-refetch button").Click();
+        card.Find(".odc-hcc-refetch button").Click();
 
-        card.WaitForAssertion(() => Assert.Empty(card.FindAll(".fxh-refetch")));
+        card.WaitForAssertion(() => Assert.Empty(card.FindAll(".odc-hcc-refetch")));
         h.Api.Verify(a => a.GetHistoryAsync("EUR", It.IsAny<IReadOnlyCollection<string>>(),
             It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<ExchangeRateHistoryInterval?>(), It.IsAny<CancellationToken>()), Times.Once);
-        Assert.Contains("EUR per 1 unit", card.Find("[id^='fxh-about-']").TextContent);
+        Assert.Contains("EUR per 1 unit", card.Find("[id^='hcc-about-']").TextContent);
     }
 
     private sealed class PopoverHost : Microsoft.AspNetCore.Components.ComponentBase
@@ -561,7 +561,7 @@ public class ExchangeRateHistoryCardTests
         card.Find(".odc-ms-trigger").Click();
         card.Find(".odc-ms-opt input").Change(true);
 
-        card.WaitForAssertion(() => Assert.Contains("Couldn’t update the chart.", card.Find(".fxh-refetch[role=alert]").TextContent));
+        card.WaitForAssertion(() => Assert.Contains("Couldn’t update the chart.", card.Find(".odc-hcc-refetch[role=alert]").TextContent));
         Assert.NotEmpty(card.FindAll(".odc-ms-trigger"));
         Assert.Empty(card.FindAll(".odc-skeleton"));
     }

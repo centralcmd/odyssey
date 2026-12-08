@@ -4798,6 +4798,63 @@
         ]
       }
     },
+    "GET /api/exchange-rates/history": {
+      "summary": "What each currency has been worth in a main currency over time.",
+      "description": "Per requested code (repeated codes=, at most 4), the rate in force at the close of each\n                        sampled period as units of mainCurrency (default NOK) per 1 unit of that code, resolved\n                        exactly as conversions are: a stored row, a fetched reverse row inverted, or a hop via NOK.\n                        The window is from..to (ISO dates, UTC; from no earlier than 1900-01-01; to defaults to\n                        today and must not be in the future; an absent from starts at the earliest rate any\n                        requested code has). interval (Daily, Weekly, Monthly or Yearly) picks the sampling whatever\n                        the window\u0027s length: one point per business day, per ISO week (dated its Sunday), per month\n                        (dated its last day) or per year (dated 31 December); the last period closes on to. Absent, it follows the window\u0027s\n                        length: up to 92 days Daily, up to 731 days Weekly, longer Monthly. A period before a\n                        code\u0027s first rate has no point. Rates are unrounded. available lists every active currency other than the\n                        main one with a rate into it in force now, as {currencyCode, latestRate}, also when no\n                        code is requested. 400 for an unknown or archived main currency, a malformed code, more\n                        than 4 codes, an inverted window, a from before 1900-01-01, or an unknown interval.",
+      "tags": [
+        "ExchangeRates"
+      ],
+      "parameters": [
+        {
+          "name": "Codes",
+          "in": "query",
+          "required": true
+        },
+        {
+          "name": "From",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "Interval",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "MainCurrency",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "To",
+          "in": "query",
+          "required": false
+        }
+      ],
+      "requestContentTypes": [],
+      "responseSchemas": {
+        "200": "ExchangeRateHistory",
+        "400": "ProblemDetails",
+        "500": "ProblemDetails"
+      },
+      "responses": {
+        "200": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "400": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "500": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
     "GET /api/exchange-rates/latest": {
       "summary": "Get the latest rate for a currency pair.",
       "description": "Returns the newest row in force for from -\u003E to: a stored from -\u003E to row, or a fetched to -\u003E from row returned as its inverse. An inverted response has inverted = true, the codes swapped and rate = 1 / the stored rate, unrounded, so it can carry more than 8 decimals (a JavaScript Number keeps about 15-17 significant digits). Its exchangeRateId, asOf, createdAt and updatedAt are the STORED row\u0027s, so GET /api/exchange-rates/{id} with that id returns the to -\u003E from row; a caller that follows ids must check inverted. No NOK hop: use /api/exchange-rates/resolved for the rate a conversion would use. 400 for a code that is not exactly three letters; 404 when nothing is in force, a currency does not exist, or from equals to.",
@@ -5485,6 +5542,63 @@
           "text/plain"
         ],
         "403": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
+    "GET /api/instruments/history": {
+      "summary": "What each instrument has closed at in a main currency over time.",
+      "description": "Per requested id (repeated ids=, at most 4), the close in force at the end of each sampled\n                        period (the newest trading date on or before it), converted into mainCurrency (default NOK)\n                        at the rate in force at the end of that trading date (Oslo), as on the watchlist. A close with\n                        no rate gives no point; nothing converts 1:1. interval (Daily, Weekly, Monthly or Yearly)\n                        samples as the exchange-rate history does; absent, it follows the window\u0027s length. The window\n                        is from..to (ISO dates; to defaults to today in Oslo and must not be in the future; an absent\n                        from starts at the earliest close any requested instrument has). available lists every active\n                        instrument with a price, its latest close in mainCurrency or unconvertible, the dashboard\u0027s\n                        first. An unknown, archived or unpriced id answers an empty series. 400 for more than 4 ids,\n                        an inverted window, a from before 1900-01-01 or an unknown interval; 422 keyed mainCurrency\n                        for a currency the server cannot use.",
+      "tags": [
+        "Instruments"
+      ],
+      "parameters": [
+        {
+          "name": "From",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "Ids",
+          "in": "query",
+          "required": true
+        },
+        {
+          "name": "Interval",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "MainCurrency",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "To",
+          "in": "query",
+          "required": false
+        }
+      ],
+      "requestContentTypes": [],
+      "responseSchemas": {
+        "200": "InstrumentPriceHistory",
+        "400": "ProblemDetails",
+        "422": "ProblemDetails"
+      },
+      "responses": {
+        "200": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "400": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "422": [
           "application/json",
           "text/json",
           "text/plain"
@@ -12483,6 +12597,53 @@
         ]
       }
     },
+    "POST /api/news-articles/mark-unread": {
+      "summary": "Mark unread what the list\u0027s filters match, up to asOfUtc; repeat while hasMore. The mirror of mark-read.",
+      "tags": [
+        "NewsArticles"
+      ],
+      "parameters": [],
+      "requestContentTypes": [
+        "application/*\u002Bjson",
+        "application/json",
+        "text/json"
+      ],
+      "requestSchema": "MarkNewsRead",
+      "responseSchemas": {
+        "200": "MarkNewsReadResult",
+        "400": "ProblemDetails",
+        "422": "ProblemDetails",
+        "503": "ProblemDetails",
+        "429": "ProblemDetails"
+      },
+      "responses": {
+        "200": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "400": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "422": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "503": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "429": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
     "POST /api/news-articles/read-state": {
       "summary": "Set one read state on 1\u2013500 articles; unknown ids change nothing.",
       "tags": [
@@ -12846,6 +13007,113 @@
           "text/plain"
         ],
         "507": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
+    "POST /api/news-feeds/{id}/extractions/ai": {
+      "summary": "Queue the AI extraction of the feed\u0027s articles not yet AI-extracted, under the caller\u0027s consent; repeat while remainingCount \u003E 0.",
+      "tags": [
+        "NewsFeedExtractions"
+      ],
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "requestContentTypes": [
+        "application/*\u002Bjson",
+        "application/json",
+        "text/json"
+      ],
+      "requestSchema": "NewsAiExtractionRequest",
+      "responseSchemas": {
+        "200": "NewsFeedExtractionResult",
+        "400": "ProblemDetails",
+        "404": "ProblemDetails",
+        "409": "ProblemDetails",
+        "429": "ProblemDetails",
+        "503": "ProblemDetails"
+      },
+      "responses": {
+        "200": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "400": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "409": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "429": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "503": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
+    "POST /api/news-feeds/{id}/extractions/standard": {
+      "summary": "Queue the standard extraction of the feed\u0027s articles not yet extracted; repeat while remainingCount \u003E 0. No body.",
+      "tags": [
+        "NewsFeedExtractions"
+      ],
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "requestContentTypes": [],
+      "responseSchemas": {
+        "200": "NewsFeedExtractionResult",
+        "404": "ProblemDetails",
+        "409": "ProblemDetails",
+        "429": "ProblemDetails",
+        "503": "ProblemDetails"
+      },
+      "responses": {
+        "200": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "409": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "429": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "503": [
           "application/json",
           "text/json",
           "text/plain"

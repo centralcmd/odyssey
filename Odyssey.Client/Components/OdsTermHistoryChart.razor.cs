@@ -22,6 +22,12 @@ public partial class OdsTermHistoryChart
     /// <summary>Picker label, standing in for the card title.</summary>
     [Parameter] public string PickerLabel { get; set; } = "Terms";
 
+    /// <summary>The picker's search field label; null keeps the select's own.</summary>
+    [Parameter] public string? SearchLabel { get; set; }
+
+    /// <summary>What the picker says when its search matches nothing.</summary>
+    [Parameter] public string EmptyText { get; set; } = "No matches";
+
     /// <summary>How each line joins its entries — passed straight to the plot.</summary>
     [Parameter] public OdsStepCurve Curve { get; set; } = OdsStepCurve.Step;
 

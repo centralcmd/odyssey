@@ -39,7 +39,7 @@
         there is no fallback series, and the empty copy NAMES its cause, which the
         response carries because several of the causes cannot be told apart from the
         rest of the payload.
-      • The chart's period and currency are the reader's (ChartRangeDialog, behind the head's
+      • The chart's period and currency are the reader's (OdsChartSettingsDialog, behind the head's
         settings button): last 6 or 12 months, all time from the earliest account, or a custom
         range, drawn in any active currency (the main one by default). Both persist in the
         "home-page" page state, so they stick across visits. Only the chart follows the currency;
@@ -53,10 +53,12 @@
       • Recent transactions are the eight newest rows from api/transactions, drawn
         with the design's Description · Tag · Status · Amount · Date columns.
       • The exchange-rate history card (ExchangeRateHistoryCard) charts what the currencies the
-        reader picks are worth in the main currency over a period of their choosing.
+        reader picks are worth in the main currency over a period of their choosing. The
+        instrument-price card (InstrumentPriceHistoryCard) is the same system card (OdsHistoryChartCard)
+        charting what the instruments the reader picks closed at, converted into the base currency.
       • Each region is permission-gated: the chart needs accounts.read, the table
-        needs transactions.read, the exchange-rate card exchangerates.read, the Watchlist
-        instrument-prices.read; each is dropped (not 403'd) when not granted.
+        needs transactions.read, the exchange-rate card exchangerates.read, the instrument-price
+        card and the Watchlist instrument-prices.read; each is dropped (not 403'd) when not granted.
 *@
 
 <MudStack Spacing="6">
@@ -129,12 +131,12 @@
                 </ControlsEnd>
             </OdsLineChart>
 
-            <ChartRangeDialog Title="Net worth chart" @bind-Open="_rangeDialogOpen" Value="_range" OnApply="ApplyRangeAsync"
-                              BaseCurrency="@ChartCurrency" BaseCurrencyOptions="_currencyOptions"
-                              MainCurrencyCode="@_mainCurrencyCode" BaseCurrencyHelp="Net worth is shown in this currency."
-                              OnApplyBaseCurrency="ApplyChartCurrency"
-                              MinDate="@(EarliestOpened?.ToDateTime(TimeOnly.MinValue))"
-                              MaxDate="@TodayUtc.ToDateTime(TimeOnly.MinValue)" />
+            <OdsChartSettingsDialog Title="Net worth chart" @bind-Open="_rangeDialogOpen" Value="_range" OnApply="ApplyRangeAsync"
+                                    BaseCurrency="@ChartCurrency" BaseCurrencyOptions="_currencyOptions"
+                                    MainCurrencyCode="@_mainCurrencyCode" BaseCurrencyHelp="Net worth is shown in this currency."
+                                    OnApplyBaseCurrency="ApplyChartCurrency"
+                                    MinDate="@(EarliestOpened?.ToDateTime(TimeOnly.MinValue))"
+                                    MaxDate="@TodayUtc.ToDateTime(TimeOnly.MinValue)" />
         }
 
         @* 2b · Asset / liability allocation — accounts plus, when the figure includes it, owned
@@ -174,6 +176,13 @@
     @if (_canReadExchangeRates)
     {
         <ExchangeRateHistoryCard MainCurrencyCode="@_resolvedMainCurrency" HeldCurrencyCodes="_heldCurrencyCodes" />
+    }
+
+    @* 2c' · Instrument-price history — instrument-prices.read only; the system's history card with instrument
+       closes converted into the base, after the exchange rates and before the Watchlist, as in the design system. *@
+    @if (_canReadInstrumentPrices)
+    {
+        <Odyssey.Client.Pages.Finance.Instruments.InstrumentPriceHistoryCard MainCurrencyCode="@_resolvedMainCurrency" />
     }
 
     @* 2d · Watchlist (issue #452) — instrument-prices.read only; it fetches once Home has resolved the

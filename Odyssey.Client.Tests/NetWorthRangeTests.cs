@@ -7,7 +7,7 @@ using Xunit;
 namespace Odyssey.Client.Tests;
 
 /// <summary>
-/// The dashboard's net-worth chart period (Odyssey Design System · Dashboard · ChartRangeDialog)
+/// The dashboard's net-worth chart period (Odyssey Design System · ChartSettingsDialog.jsx)
 /// and the allocation donuts' slices and sub-lines.
 /// </summary>
 public class NetWorthRangeTests

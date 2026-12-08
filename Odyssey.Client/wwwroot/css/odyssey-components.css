@@ -524,6 +524,22 @@
 .odc-alloc-card.income .odc-legend-amt, .odc-alloc-card.income .odc-donut-total-amt { color: var(--finance-income); }
 .odc-alloc-card.expense .odc-legend-amt, .odc-alloc-card.expense .odc-donut-total-amt { color: var(--finance-expense); }
 
+/* ---- HistoryChartCard (Odyssey Design System · HistoryChartCard.jsx) ---------
+   A dashboard card charting picked values in a base currency: OdsTermHistoryChart's own card, whole, with
+   the unit, resolution, period and source in the info tooltip, one fact a line, wrapping at about 36ch.
+   Global, not scoped: .odc-hcc-about renders inside the tooltip's popover. */
+.odc-hcc { display: flex; flex-direction: column; min-width: 0; }
+.odc-hcc:focus { outline: none; }
+.odc-hcc:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 2px; }
+.odc-hcc-about { display: flex; flex-direction: column; gap: var(--space-1); width: max-content; max-width: 36ch; white-space: normal; text-align: left; font-weight: var(--fw-regular); }
+.odc-hcc-msg { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); font: var(--fw-regular) var(--fs-body2)/1.5 var(--font-sans); color: var(--mud-palette-text-primary); }
+.odc-hcc-refetch { padding: var(--space-2) var(--space-5); }
+
+/* ---- ChartSettingsDialog (Odyssey Design System · ChartSettingsDialog.jsx) ---
+   The groups of a chart's settings dialog; Custom's From / To side by side, stacking when narrow. */
+.odc-csd { display: flex; flex-direction: column; gap: var(--space-5); }
+.odc-csd-custom { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.25rem), 1fr)); gap: var(--space-4); }
+
 /* ---------- Charts: Donut allocation panel ---------- */
 .odc-donut-panel { min-width: 0; }
 .odc-chart-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 18px; }
