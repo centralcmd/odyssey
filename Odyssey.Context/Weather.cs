@@ -338,6 +338,15 @@ public class WeatherDay
     [Precision(4, 1)] public decimal? ForecastMaxWindGustMps { get; set; }
     [Precision(5, 1)] public decimal? ForecastPrecipitationMm { get; set; }
 
+    /// <summary>The day's dominant wind direction, degrees FROM: the speed-weighted vector mean of the steps' directions.</summary>
+    [Precision(4, 1)] public decimal? ForecastWindFromDirectionDeg { get; set; }
+
+    [Precision(4, 1)] public decimal? ForecastMeanRelativeHumidityPct { get; set; }
+    [Precision(5, 1)] public decimal? ForecastMeanAirPressureHpa { get; set; }
+
+    /// <summary>The day's highest clear-sky UV index; null where no step carries one.</summary>
+    [Precision(3, 1)] public decimal? ForecastMaxUvIndexClearSky { get; set; }
+
     public int? ForecastCoverageHours { get; set; }
 
     public DateTime? ForecastIssuedAtUtc { get; set; }

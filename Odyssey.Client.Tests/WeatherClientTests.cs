@@ -9,6 +9,7 @@ using Odyssey.ApiClient;
 using Odyssey.ApiClient.Resources;
 using Odyssey.Client.Pages.Journal;
 using Odyssey.Client.Pages.Weather;
+using Odyssey.Client.Services;
 using Odyssey.Dtos.Authorization;
 using Odyssey.Dtos.Journal;
 using Xunit;
@@ -188,7 +189,15 @@ public class WeatherClientTests : IDisposable
         Assert.Equal("Weather · ", card.Find("h2.wx-place .odc-sr-only").TextContent.Replace(" ", " "));
         Assert.DoesNotContain("wb_sunny", card.Find(".odc-card-header").InnerHtml);
         Assert.Contains("Rain", card.Markup);
-        Assert.Contains("from <abbr title=\"south-west\"><span aria-hidden=\"true\">SW</span><span class=\"sr-only\">south-west</span></abbr>", card.Markup);
+        // Now sits in the head — glyph, temperature over wind, all aria-hidden and read as one sentence — and the
+        // body draws no Now block.
+        var head = card.Find(".odc-card-header");
+        Assert.Equal("true", head.QuerySelector(".wx-head-now")!.GetAttribute("aria-hidden"));
+        Assert.Equal("−3°", head.QuerySelector(".wx-head-temp")!.TextContent.Trim());
+        Assert.EndsWith("4 m/s", head.QuerySelector(".wx-head-wind")!.TextContent.Trim());
+        Assert.Contains("Now rain, −3°, wind 4 m/s from south-west.", head.TextContent);
+        Assert.Empty(card.FindAll(".wx-now"));
+        Assert.NotNull(head.QuerySelector("button[aria-label='Weather card settings']"));
         Assert.Contains("Rain, high 11°, low 4°", card.Markup);
         Assert.Contains("14 h of forecast", card.Markup);
         Assert.Equal(2, card.FindAll(".wx-day").Count);
@@ -424,6 +433,140 @@ public class WeatherClientTests : IDisposable
         Assert.DoesNotContain("Go to Weather points", card.Markup);
     }
 
+    // ── Day-tile measures (the card's ⚙) ─────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void A_day_sentence_reads_every_measure_the_tile_shows_and_only_those()
+    {
+        var day = new WeatherDaySummary
+        {
+            Date = new DateOnly(2026, 10, 23),
+            Forecast = new WeatherDayForecast
+            {
+                SymbolCode = "rain",
+                MinTempC = 4,
+                MaxTempC = 11,
+                PrecipitationMm = 6.2m,
+                MeanWindSpeedMps = 4.4m,
+                WindFromDirectionDeg = 225,
+                MeanRelativeHumidityPct = 78.4m,
+                MeanAirPressureHpa = 1011.6m,
+                MaxUvIndexClearSky = 2.6m,
+                CoverageHours = 24,
+            },
+        };
+
+        Assert.Equal("Rain, high 11°, low 4°, 6.2 mm precipitation, wind 4 m/s from south-west, humidity 78 %, pressure 1012 hPa, UV index 3",
+            WeatherForecastBody.DaySentence(day));
+        var some = WeatherTileMeasures.FromHidden([WeatherTileMeasures.Temperature, WeatherTileMeasures.Pressure, WeatherTileMeasures.Uv]);
+        Assert.Equal("Rain, 6.2 mm precipitation, wind 4 m/s from south-west, humidity 78 %", WeatherForecastBody.DaySentence(day, some));
+        // A day without UV says so rather than reading a dash.
+        Assert.EndsWith("UV index 3", WeatherForecastBody.DaySentence(day));
+        Assert.EndsWith("no UV index", WeatherForecastBody.DaySentence(day with { Forecast = day.Forecast! with { MaxUvIndexClearSky = null } }));
+    }
+
+    [Fact]
+    public void The_kept_measures_drop_unknown_keys_and_keep_display_order()
+    {
+        var kept = WeatherTileMeasures.FromHidden(["uv", "nonsense", "wind"]);
+        Assert.Equal(["wind", "uv"], kept.Hidden);
+        Assert.False(kept.Shows("wind"));
+        Assert.True(kept.Shows("humidity"));
+        Assert.True(WeatherTileMeasures.FromHidden(null).ShowsEverything);
+        Assert.True(kept.With("wind", true).With("uv", true).ShowsEverything);
+    }
+
+    [Fact]
+    public async Task The_kept_choice_hides_tile_measures_and_never_the_heads_now()
+    {
+        var home = new WeatherPointRef { WeatherPointId = Guid.NewGuid(), Name = "Home" };
+        WeatherWidget.LocalNow = static () => new DateTime(2026, 10, 23, 12, 0, 0);
+        var today = new DateOnly(2026, 10, 23);
+        var state = new Mock<IPageStateService>();
+        state.Setup(s => s.LoadAsync<WeatherCardPageState>(WeatherWidget.PageStateKey))
+            .ReturnsAsync(new WeatherCardPageState { HiddenMeasures = ["temperature", "wind", "humidity", "pressure", "uv"] });
+        await using var ctx = Context(weather =>
+        {
+            weather.Setup(w => w.CurrentAsync(null, It.IsAny<CancellationToken>())).ReturnsAsync(Ok(new WeatherCurrentResponse
+            {
+                Point = home,
+                Status = WeatherStatus.Ok,
+                Step = new WeatherStep { SymbolCode = "rain", AirTemperatureC = 7, WindSpeedMps = 5, WindFromDirectionDeg = 180, IssuedAtUtc = DateTime.UtcNow },
+            }));
+            weather.Setup(w => w.DailyAsync(It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), null, It.IsAny<CancellationToken>())).ReturnsAsync(Ok(new WeatherDailyResponse
+            {
+                Point = home,
+                Status = WeatherStatus.Ok,
+                Days = [new WeatherDaySummary { Date = today, Forecast = new WeatherDayForecast { SymbolCode = "rain", MinTempC = 4, MaxTempC = 11, PrecipitationMm = 6.2m, MeanWindSpeedMps = 3, CoverageHours = 24 } }],
+            }));
+        }, state: state);
+
+        var card = ctx.Render<WeatherWidget>();
+
+        card.WaitForAssertion(() => Assert.Single(card.FindAll(".wx-day")));
+        var tile = card.Find(".wx-day");
+        Assert.Empty(tile.QuerySelectorAll(".wx-day-temp"));
+        Assert.Empty(tile.QuerySelectorAll(".wx-day-facts"));
+        Assert.NotNull(tile.QuerySelector(".wx-day-precip"));
+        Assert.Contains("Rain, 6.2 mm precipitation", tile.TextContent);
+        // The head's now is not the setting's to hide.
+        Assert.Equal("7°", card.Find(".wx-head-temp").TextContent.Trim());
+        Assert.EndsWith("5 m/s", card.Find(".wx-head-wind").TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task Apply_shows_the_choice_and_keeps_it_as_the_hidden_measures()
+    {
+        var home = new WeatherPointRef { WeatherPointId = Guid.NewGuid(), Name = "Home" };
+        WeatherWidget.LocalNow = static () => new DateTime(2026, 10, 23, 12, 0, 0);
+        var today = new DateOnly(2026, 10, 23);
+        var state = new Mock<IPageStateService>();
+        await using var ctx = Context(weather =>
+        {
+            weather.Setup(w => w.CurrentAsync(null, It.IsAny<CancellationToken>())).ReturnsAsync(Ok(new WeatherCurrentResponse
+            {
+                Point = home,
+                Status = WeatherStatus.Ok,
+                Step = new WeatherStep { SymbolCode = "rain", AirTemperatureC = 7, WindSpeedMps = 5, IssuedAtUtc = DateTime.UtcNow },
+            }));
+            weather.Setup(w => w.DailyAsync(It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), null, It.IsAny<CancellationToken>())).ReturnsAsync(Ok(new WeatherDailyResponse
+            {
+                Point = home,
+                Status = WeatherStatus.Ok,
+                Days = [new WeatherDaySummary { Date = today, Forecast = new WeatherDayForecast { SymbolCode = "rain", MinTempC = 4, MaxTempC = 11, MeanRelativeHumidityPct = 80, CoverageHours = 24 } }],
+            }));
+        }, state: state);
+
+        // The dialog is a MudDialog: it renders into the providers beside the card.
+        var card = ctx.Render<CardWithProviders>();
+        card.WaitForAssertion(() => Assert.Equal(4, card.Find(".wx-day-facts").QuerySelectorAll(".wx-day-fact").Length));
+
+        await card.InvokeAsync(() => card.Find("button[aria-label='Weather card settings']").Click());
+        var boxes = card.FindAll(".wx-show input[type=checkbox]");
+        Assert.Equal(6, boxes.Count);
+        Assert.All(boxes, b => Assert.NotNull(card.Find($"#{b.GetAttribute("aria-describedby")}")));
+        await card.InvokeAsync(() => card.Find($"#{boxes[3].Id}").Change(false));
+        await card.InvokeAsync(() => card.Find("button:contains('Apply')").Click());
+
+        card.WaitForAssertion(() => Assert.Equal(3, card.Find(".wx-day-facts").QuerySelectorAll(".wx-day-fact").Length));
+        Assert.DoesNotContain("80 %", card.Find(".wx-day").TextContent);
+        state.Verify(s => s.QueueSave(WeatherWidget.PageStateKey,
+            It.Is<WeatherCardPageState>(k => k.HiddenMeasures!.SequenceEqual(new[] { "humidity" }))), Times.Once);
+    }
+
+    private sealed class CardWithProviders : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder builder)
+        {
+            builder.OpenComponent<MudBlazor.MudPopoverProvider>(0);
+            builder.CloseComponent();
+            builder.OpenComponent<MudBlazor.MudDialogProvider>(1);
+            builder.CloseComponent();
+            builder.OpenComponent<WeatherWidget>(2);
+            builder.CloseComponent();
+        }
+    }
+
     // ── Harness ──────────────────────────────────────────────────────────────────────────────────────
 
     private static ExistingLocation Location(decimal latitude = 59.91273m, decimal longitude = 10.75027m, bool archived = false) => new()
@@ -459,7 +602,7 @@ public class WeatherClientTests : IDisposable
 
     private static ApiResult<T> Ok<T>(T value) => ApiResult<T>.Success(value, HttpStatusCode.OK);
 
-    private static BunitContext Context(Action<Mock<IWeatherApiClient>> setup, IReadOnlyList<string>? claims = null)
+    private static BunitContext Context(Action<Mock<IWeatherApiClient>> setup, IReadOnlyList<string>? claims = null, Mock<IPageStateService>? state = null)
     {
         var ctx = new BunitContext();
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
@@ -476,6 +619,7 @@ public class WeatherClientTests : IDisposable
         var auth = new Claims(claims ?? [PermissionClaims.WeatherRead, PermissionClaims.WeatherPreferencesUpdate]);
         ctx.Services.AddSingleton<AuthenticationStateProvider>(auth);
         ctx.Services.AddSingleton<Odyssey.Client.Services.IWeatherPointOptionsCache>(new Odyssey.Client.Services.WeatherPointOptionsCache(weather.Object, auth));
+        ctx.Services.AddSingleton((state ?? new Mock<IPageStateService>()).Object);
         ctx.UseInteractivity();
         return ctx;
     }

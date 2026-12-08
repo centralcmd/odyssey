@@ -1,7 +1,7 @@
 @using Odyssey.Client.Components
 @using Odyssey.Dtos.Journal
 @*
-    WeatherForecastBody — the Now block, the day strip, the measured line and the foot for ONE weather point
+    WeatherForecastBody — the Now block (ShowNow: the dashboard card carries now in its head instead), the day strip, the measured line and the foot for ONE weather point
     (design system · Weather.jsx WeatherForecastBody, issue #388 §4). The dashboard card puts its header and
     picker around it, turns the foot off (ShowFoot: its ⓘ carries the issue time and the attribution; a
     stale warning stays) and drops the measured line (ShowMeasured); a place's Weather section puts a
@@ -16,29 +16,32 @@
 @code {
     private RenderFragment Render(WeatherStep step, WeatherPointRef point, WeatherDaySummary? today,
         IReadOnlyList<WeatherDaySummary> coming, WeatherDaySummary? yesterday) => @<div class="wx-body">
-        <section class="wx-now" aria-label="@($"Now at {point.Name}")">
-            <div class="wx-now-main">
-                <span class="wx-now-glyph" aria-hidden="true"><WeatherSymbolIcon Symbol="WeatherVisuals.SymbolOf(step.SymbolCode)" Size="52" /></span>
-                <div class="wx-now-text">
-                    <div class="wx-now-temp">@WeatherVisuals.Temp(step.AirTemperatureC)</div>
-                    <div class="wx-now-label">@(WeatherVisuals.SymbolOf(step.SymbolCode)?.Label ?? "Unknown conditions")</div>
-                    @if (today?.Forecast is { } t)
-                    {
-                        <div class="wx-now-range">Today @WeatherVisuals.TempRange(t.MinTempC, t.MaxTempC)</div>
-                    }
+        @if (ShowNow)
+        {
+            <section class="wx-now" aria-label="@($"Now at {point.Name}")">
+                <div class="wx-now-main">
+                    <span class="wx-now-glyph" aria-hidden="true"><WeatherSymbolIcon Symbol="WeatherVisuals.SymbolOf(step.SymbolCode)" Size="52" /></span>
+                    <div class="wx-now-text">
+                        <div class="wx-now-temp">@WeatherVisuals.Temp(step.AirTemperatureC)</div>
+                        <div class="wx-now-label">@(WeatherVisuals.SymbolOf(step.SymbolCode)?.Label ?? "Unknown conditions")</div>
+                        @if (today?.Forecast is { } t)
+                        {
+                            <div class="wx-now-range">Today @WeatherVisuals.TempRange(t.MinTempC, t.MaxTempC)</div>
+                        }
+                    </div>
                 </div>
-            </div>
-            <dl class="wx-facts">
-                <div><dt><OdsMIcon Name="air" Size="16" />Wind</dt><dd><WeatherWind Speed="step.WindSpeedMps" Gust="step.WindGustMps" Degrees="step.WindFromDirectionDeg" /></dd></div>
-                <div><dt><OdsMIcon Name="water_drop" Size="16" />Next hour</dt><dd>@WeatherVisuals.Mm(step.PrecipitationMm) · @WeatherVisuals.Pct(step.PrecipitationProbabilityPct) chance</dd></div>
-                <div><dt><OdsMIcon Name="water" Size="16" />Humidity</dt><dd>@WeatherVisuals.Pct(step.RelativeHumidityPct)</dd></div>
-                <div><dt><OdsMIcon Name="speed" Size="16" />Pressure</dt><dd>@WeatherVisuals.Hpa(step.AirPressureHpa)</dd></div>
-                @if (step.UvIndexClearSky is { } uv)
-                {
-                    <div><dt><OdsMIcon Name="light_mode" Size="16" />UV, clear sky</dt><dd>@uv.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)</dd></div>
-                }
-            </dl>
-        </section>
+                <dl class="wx-facts">
+                    <div><dt><OdsMIcon Name="air" Size="16" />Wind</dt><dd><WeatherWind Speed="step.WindSpeedMps" Gust="step.WindGustMps" Degrees="step.WindFromDirectionDeg" /></dd></div>
+                    <div><dt><OdsMIcon Name="water_drop" Size="16" />Next hour</dt><dd>@WeatherVisuals.Mm(step.PrecipitationMm) · @WeatherVisuals.Pct(step.PrecipitationProbabilityPct) chance</dd></div>
+                    <div><dt><OdsMIcon Name="water" Size="16" />Humidity</dt><dd>@WeatherVisuals.Pct(step.RelativeHumidityPct)</dd></div>
+                    <div><dt><OdsMIcon Name="speed" Size="16" />Pressure</dt><dd>@WeatherVisuals.Hpa(step.AirPressureHpa)</dd></div>
+                    @if (step.UvIndexClearSky is { } uv)
+                    {
+                        <div><dt><OdsMIcon Name="light_mode" Size="16" />UV, clear sky</dt><dd>@uv.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)</dd></div>
+                    }
+                </dl>
+            </section>
+        }
 
         @if (coming.Count > 0)
         {
@@ -52,7 +55,7 @@
                     <li class="wx-day">
                         <button type="button" class="@($"wx-day-btn{(date == Today ? " today" : null)}")" aria-expanded="@(selected ? "true" : "false")"
                                 aria-controls="@PanelId" @ref="_cards[date]" @onclick="() => ToggleAsync(date)">
-                            <WeatherDayTile Day="day" Today="Today" Interactive="true" />
+                            <WeatherDayTile Day="day" Today="Today" Interactive="true" Measures="Measures" />
                         </button>
                     </li>
                 }

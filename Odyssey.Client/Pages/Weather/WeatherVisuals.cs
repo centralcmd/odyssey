@@ -295,6 +295,16 @@ public static class WeatherVisuals
 
     public static string Hpa(decimal? value) => value is { } v ? $"{Whole(v)} hPa" : "—";
 
+    /// <summary>A whole UV index, <c>UV 3</c>; <c>UV —</c> when the forecast carries none.</summary>
+    public static string Uv(decimal? value) => value is { } v ? $"UV {Whole(v)}" : "UV —";
+
+    /// <summary>A UV index as a whole number, for a sentence: <c>3</c>.</summary>
+    public static string UvIndex(decimal value) => Whole(value);
+
+    /// <summary>The CSS that turns the navigation arrow to point where a wind FROM <paramref name="degrees"/> blows to.</summary>
+    public static string WindArrowStyle(decimal degrees) =>
+        $"transform: rotate({((double)degrees + 180).ToString("0", CultureInfo.InvariantCulture)}deg)";
+
     private static string Whole(decimal v) => Math.Round(v, MidpointRounding.AwayFromZero).ToString("0", CultureInfo.InvariantCulture);
 
     private static readonly string[] Compass = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];

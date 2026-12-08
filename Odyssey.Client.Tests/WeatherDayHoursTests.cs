@@ -627,6 +627,7 @@ public class WeatherDayHoursTests : IDisposable
         ctx.Services.AddSingleton(weather.Object);
         ctx.Services.AddSingleton<AuthenticationStateProvider>(auth);
         ctx.Services.AddSingleton<Odyssey.Client.Services.IWeatherPointOptionsCache>(new Odyssey.Client.Services.WeatherPointOptionsCache(weather.Object, auth));
+        ctx.Services.AddSingleton(new Mock<Odyssey.Client.Services.IPageStateService>().Object);
 
         var card = ctx.Render<WeatherWidget>();
         card.WaitForAssertion(() => Assert.NotEmpty(card.FindAll("button.wx-day-btn")));

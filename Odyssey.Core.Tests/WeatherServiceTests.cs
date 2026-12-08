@@ -1382,6 +1382,34 @@ public class WeatherServiceTests
     }
 
     [Fact]
+    public async Task The_daily_read_serves_the_forecast_days_humidity_pressure_uv_and_wind_direction()
+    {
+        using var h = new WeatherTestHarness();
+        var home = await h.EnableAsync("Home");
+        h.Context.WeatherDays.Add(new Odyssey.Context.WeatherDay
+        {
+            WeatherPointId = home.Id,
+            LocalDate = new DateOnly(2026, 10, 24),
+            ForecastCoverageHours = 24,
+            ForecastWindFromDirectionDeg = 215.5m,
+            ForecastMeanRelativeHumidityPct = 78.4m,
+            ForecastMeanAirPressureHpa = 1011.6m,
+            ForecastMaxUvIndexClearSky = 2.6m,
+            UpdatedAtUtc = Noon,
+        });
+        await h.Context.SaveChangesAsync();
+        h.Context.ChangeTracker.Clear();
+
+        var daily = await h.Read().DailyAsync(Daily(home.Id, new DateOnly(2026, 10, 24), new DateOnly(2026, 10, 24)), "u1", CancellationToken.None);
+
+        var forecast = Assert.Single(daily.Days).Forecast!;
+        Assert.Equal(215.5m, forecast.WindFromDirectionDeg);
+        Assert.Equal(78.4m, forecast.MeanRelativeHumidityPct);
+        Assert.Equal(1011.6m, forecast.MeanAirPressureHpa);
+        Assert.Equal(2.6m, forecast.MaxUvIndexClearSky);
+    }
+
+    [Fact]
     public async Task A_weather_off_place_still_serves_its_measured_history_and_never_fetches()
     {
         using var h = new WeatherTestHarness();

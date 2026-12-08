@@ -142,6 +142,70 @@ public class WeatherCompositionTests
     public void An_empty_day_has_no_forecast_half() =>
         Assert.Null(WeatherComposer.ForecastHalf([], T.Date, T.Date.AddDays(1), T));
 
+    [Fact]
+    public void Day_summary_carries_mean_humidity_and_pressure_the_highest_uv_and_the_dominant_wind()
+    {
+        var day = T.Date;
+        var effective = WeatherComposer.EffectiveSteps([
+            With(Step(day.AddHours(6), period: 6), humidity: 80, pressure: 1010, uv: 0.4m, speed: 6, from: 200),
+            With(Step(day.AddHours(12), period: 6), humidity: 70, pressure: 1013.3m, uv: 2.6m, speed: 2, from: 340),
+            // A step without the measures counts toward none of them.
+            Step(day.AddHours(18), period: 6),
+        ]);
+
+        var half = WeatherComposer.ForecastHalf(effective, day, day.AddDays(1), day.AddHours(12))!;
+
+        Assert.Equal(75m, half.MeanRelativeHumidityPct);
+        Assert.Equal(1011.7m, half.MeanAirPressureHpa);
+        Assert.Equal(2.6m, half.MaxUvIndexClearSky);
+        // Weighted by speed, the 6 m/s south-westerly outweighs the 2 m/s north-westerly.
+        Assert.InRange(half.WindFromDirectionDeg!.Value, 205m, 225m);
+    }
+
+    [Fact]
+    public void Day_summary_leaves_the_measures_null_when_no_step_has_them()
+    {
+        var day = T.Date;
+        var half = WeatherComposer.ForecastHalf(WeatherComposer.EffectiveSteps([Step(day.AddHours(6), period: 6)]), day, day.AddDays(1), day.AddHours(12))!;
+
+        Assert.Null(half.MeanRelativeHumidityPct);
+        Assert.Null(half.MeanAirPressureHpa);
+        Assert.Null(half.MaxUvIndexClearSky);
+        Assert.Null(half.WindFromDirectionDeg);
+    }
+
+    [Theory]
+    // North-west and north-east average to north, not to south (a plain mean of 315 and 45 would say 180).
+    [InlineData(315, 5, 45, 5, 0)]
+    [InlineData(350, 4, 10, 4, 0)]
+    [InlineData(90, 3, 90, 9, 90)]
+    public void The_dominant_wind_is_the_speed_weighted_vector_mean(int fromA, int speedA, int fromB, int speedB, int expected)
+    {
+        var steps = new[] { With(Step(T), speed: speedA, from: fromA), With(Step(T.AddHours(1)), speed: speedB, from: fromB) };
+
+        Assert.Equal(expected, WeatherComposer.DominantWindFromDeg(steps));
+    }
+
+    [Fact]
+    public void Winds_that_cancel_out_have_no_dominant_direction()
+    {
+        Assert.Null(WeatherComposer.DominantWindFromDeg([With(Step(T), speed: 5, from: 0), With(Step(T.AddHours(1)), speed: 5, from: 180)]));
+        // Calm steps carry no direction worth an arrow.
+        Assert.Null(WeatherComposer.DominantWindFromDeg([With(Step(T), speed: 0, from: 90)]));
+        Assert.Null(WeatherComposer.DominantWindFromDeg([]));
+    }
+
+    private static WeatherForecastStep With(
+        WeatherForecastStep step, decimal? humidity = null, decimal? pressure = null, decimal? uv = null, decimal? speed = null, decimal? from = null)
+    {
+        step.RelativeHumidityPct = humidity;
+        step.AirPressureHpa = pressure;
+        step.UvIndexClearSky = uv;
+        step.WindSpeedMps = speed;
+        step.WindFromDirectionDeg = from;
+        return step;
+    }
+
     // ── Backoff ───────────────────────────────────────────────────────────────────────────────────
 
     [Theory]
