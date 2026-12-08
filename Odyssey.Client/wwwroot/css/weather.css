@@ -37,14 +37,18 @@
 }
 
 /* ---------- Card ---------- */
-.wx-card .odc-card-header { gap: var(--space-3); flex-wrap: wrap; }
+/* One row: the place shrinks (and truncates) before the ⓘ would wrap under it. */
+.wx-card .odc-card-header { gap: var(--space-3); flex-wrap: nowrap; }
 /* The heading is the place: plain text, or a quiet picker when there is a choice (design system ·
    Weather.jsx WeatherWidget). The picker's padding is pulled back so the name sits on the content edge. */
-.wx-ttl { display: flex; align-items: center; min-width: 0; }
+/* The title column takes the row's free width, so the picker can show its whole value and truncates only
+   when the card is genuinely narrow. */
+.wx-ttl { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; }
 .wx-place { margin: 0; font: inherit; color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wx-picker { min-width: 0; max-width: 100%; margin-left: calc(var(--space-3) * -1); }
 /* The ⓘ note: issue time, then MET Norway's attribution and its address, one line each. */
-.wx-about { display: flex; flex-direction: column; gap: var(--space-1); width: max-content; max-width: 36ch; white-space: normal; text-align: left; font-weight: var(--fw-regular); }
+/* Opens to the left of the ⓘ, so its width is capped by the room left of the button as well (320 px, 400 % zoom). */
+.wx-about { display: flex; flex-direction: column; gap: var(--space-1); width: max-content; max-width: min(36ch, calc(100vw - 6rem)); white-space: normal; overflow-wrap: anywhere; text-align: left; font-weight: var(--fw-regular); }
 .wx-about-url { font-family: var(--font-mono); }
 
 .wx-body { display: flex; flex-direction: column; gap: var(--space-4); }

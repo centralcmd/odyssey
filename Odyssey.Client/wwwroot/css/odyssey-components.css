@@ -3116,11 +3116,14 @@ tr:focus-within > .odc-rowactions.reveal,
    control (the dashboard weather card's place). The single-select sibling of .odc-ms-trigger.quiet, with
    the same chrome: no border or fill at rest, both on hover, focus and while open; the padding never
    changes, so the value does not shift under the cursor. */
-.odc-rpp-trigger.quiet { max-width: 100%; border-color: transparent; background: transparent; }
+.odc-rpp-trigger.quiet { min-width: 0; max-width: 100%; border-color: transparent; background: transparent; }
 .odc-rpp-trigger.quiet:hover { background: var(--mud-palette-action-default-hover); border-color: var(--mud-palette-divider); }
 .odc-rpp-trigger.quiet[aria-expanded="true"] { background: var(--mud-palette-surface); }
 .odc-rpp.quiet { min-width: 0; max-width: 100%; }
-.odc-rpp-trigger.quiet b { font-weight: var(--fw-regular); }
+/* A long value truncates inside the trigger rather than spilling out of its fixed height (WCAG 1.4.10);
+   the full name stays in the trigger's accessible name and the list. */
+.odc-rpp-trigger.quiet b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--fw-regular); }
+.odc-rpp-trigger.quiet .odc-rpp-chev { flex: none; }
 /* Muted qualifier after an option's label, in the list only (DS .odc-select-opt-hint: "Household default"). */
 .odc-typesel-note { flex: none; color: var(--mud-palette-text-secondary); font-weight: var(--fw-regular); font-size: var(--fs-caption); }
 

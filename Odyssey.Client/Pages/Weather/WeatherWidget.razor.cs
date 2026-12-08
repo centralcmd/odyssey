@@ -139,8 +139,6 @@ public partial class WeatherWidget
 
     private readonly string _aboutId = $"wx-about-{Guid.NewGuid():N}";
 
-    private string AboutId => _aboutId;
-
     /// <summary>The ⓘ's text form, for its trigger's aria-describedby.</summary>
     private string AboutText(WeatherStep step)
     {
