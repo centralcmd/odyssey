@@ -6,8 +6,9 @@ namespace Odyssey.Client.Components;
 /// How a news feed's derived <see cref="NewsFeedHealth"/> reads (issue #473 §3.3; the design system's
 /// <c>NEWS_FEED_HEALTH</c> registry). The meaning lives in <see cref="Label"/>, never in the tone or the
 /// glyph, which are decorative. Tones are semantic only — <c>income</c> (success), <c>warning</c>,
-/// <c>error</c>, <c>info</c> (Pending first fetch: waiting, not wrong — the blue Contracts' Upcoming uses) and
-/// neutral <c>outline</c> (Paused and Archived).
+/// <c>error</c>, <c>info</c> (Pending first fetch: waiting, not wrong — the blue Contracts' Upcoming uses), amber
+/// <c>pending</c> (Paused: stopped and waiting on you, as Contracts' Paused — the same amber as the Feeds card's glyph
+/// and the Status filter's Paused) and neutral <c>outline</c> (Archived).
 /// </summary>
 /// <param name="Label">Visible health text.</param>
 /// <param name="Tone">Chip tone class.</param>
@@ -25,7 +26,7 @@ public static class OdsNewsFeedHealth
             [NewsFeedHealth.Healthy] = new("Healthy", "income", "check_circle"),
             [NewsFeedHealth.Failing] = new("Failing", "warning", "sync_problem"),
             [NewsFeedHealth.Gone] = new("Gone", "error", "link_off"),
-            [NewsFeedHealth.Paused] = new("Paused", "outline", "pause_circle"),
+            [NewsFeedHealth.Paused] = new("Paused", "pending", "pause_circle"),
             [NewsFeedHealth.Archived] = new("Archived", "outline", "inventory_2"),
             [NewsFeedHealth.Quarantined] = new("Quarantined", "error", "gpp_maybe"),
             [NewsFeedHealth.QuotaReached] = new("Storage limit reached", "warning", "hourglass_top"),

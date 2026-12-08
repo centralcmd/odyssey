@@ -450,6 +450,98 @@ public class NewsFeedsPageTests
     }
 
     /// <summary>
+    /// With every Status member ticked, pausing a feed keeps its card: a paused feed's health is Paused, which no health
+    /// member names, so the ticked Paused lifecycle member vouches for it (regression: the card used to vanish).
+    /// </summary>
+    [Fact]
+    public async Task Pausing_a_feed_with_every_status_member_ticked_keeps_its_card()
+    {
+        var feed = Feed("Example News");
+        await using var context = Context([feed, Feed("Zed")]);
+        context.News.Setup(n => n.UpdateFeedAsync(feed.Id, It.IsAny<UpdateNewsFeed>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => Ok(Feed("Example News", f => { f.Id = feed.Id; f.IsActive = false; f.Health = NewsFeedHealth.Paused; })));
+        var cut = context.Render<NewsFeedsPage>();
+        cut.WaitForAssertion(() => Assert.Equal(2, CardNames(cut).Count));
+        var status = cut.FindComponents<OdsMultiSelect>().Single(m => m.Instance.Options == NewsVisuals.StatusOptions);
+        await cut.InvokeAsync(() => status.Instance.ValuesChanged.InvokeAsync([.. NewsVisuals.StatusOptions.Select(o => o.Value)]));
+        cut.WaitForAssertion(() => Assert.Equal(2, CardNames(cut).Count));
+
+        ClickMenu(cut, feed, "Pause");
+
+        cut.WaitForAssertion(() => Assert.Contains("Example News paused", Polite(cut), StringComparison.Ordinal));
+        Assert.Equal(["Example News", "Zed"], CardNames(cut).OrderBy(n => n, StringComparer.Ordinal));
+        Assert.DoesNotContain("moved to", Polite(cut), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A paused or archived feed's lifecycle health passes the health group only when that group narrows nothing (it
+    /// covers every health, Needs attention expanded) and its lifecycle member is ticked; a narrowing health group keeps
+    /// the AND. A feed with a real health is matched on it as before.
+    /// </summary>
+    [Theory]
+    [InlineData(NewsFeedHealth.Paused, false, new[] { "paused", "Healthy", "Pending", "NeedsAttention" }, true)]
+    [InlineData(NewsFeedHealth.Paused, false, new[] { "paused", "Healthy", "Pending", "Failing", "QuotaReached", "Gone", "Quarantined" }, true)]
+    [InlineData(NewsFeedHealth.Archived, true, new[] { "archived", "Healthy", "Pending", "NeedsAttention" }, true)]
+    [InlineData(NewsFeedHealth.Paused, false, new[] { "Healthy", "Pending", "NeedsAttention" }, false)]
+    [InlineData(NewsFeedHealth.Paused, false, new[] { "paused", "Failing" }, false)]
+    [InlineData(NewsFeedHealth.Paused, false, new[] { "paused", "Healthy" }, false)]
+    [InlineData(NewsFeedHealth.Archived, true, new[] { "archived", "Gone" }, false)]
+    [InlineData(NewsFeedHealth.Paused, false, new[] { "paused" }, true)]
+    public void A_lifecycle_health_passes_the_health_group_only_when_that_group_narrows_nothing(
+        NewsFeedHealth health, bool archived, string[] statuses, bool expected)
+    {
+        var feed = Feed("X", f =>
+        {
+            f.IsActive = false;
+            f.Health = health;
+            f.ArchivedAtUtc = archived ? Now.UtcDateTime : null;
+        });
+
+        Assert.Equal(expected, NewsVisuals.MatchesStatus(feed, statuses));
+    }
+
+    [Theory]
+    [InlineData(new[] { "active", "Failing" }, true)]
+    [InlineData(new[] { "active", "Healthy" }, false)]
+    [InlineData(new[] { "active", "Healthy", "Pending", "NeedsAttention" }, true)]
+    public void A_feed_with_a_real_health_is_matched_on_it(string[] statuses, bool expected)
+    {
+        var feed = Feed("X", f => f.Health = NewsFeedHealth.Failing);
+
+        Assert.Equal(expected, NewsVisuals.MatchesStatus(feed, statuses));
+    }
+
+    [Fact]
+    public async Task A_decided_article_feed_wears_an_articles_chip_and_an_undecided_one_does_not()
+    {
+        var decided = Feed("Decided");
+        var detecting = Feed("Detecting", f => f.KindSource = NewsFeedKindSource.Pending);
+        await using var context = Context([decided, detecting]);
+        var cut = context.Render<NewsFeedsPage>();
+        cut.WaitForAssertion(() => Assert.Equal(2, CardNames(cut).Count));
+
+        static bool IsArticles(string chip) => chip.EndsWith("Articles", StringComparison.Ordinal);
+        var chips = cut.Find($"#nf-{decided.Id}").QuerySelectorAll(".odc-chip").Select(c => c.TextContent.Trim()).ToList();
+        Assert.Single(chips, IsArticles);
+        Assert.True(chips.FindIndex(IsArticles) < chips.FindIndex(c => c.EndsWith("Healthy", StringComparison.Ordinal)));
+        Assert.DoesNotContain(cut.Find($"#nf-{detecting.Id}").QuerySelectorAll(".odc-chip"), c => IsArticles(c.TextContent.Trim()));
+    }
+
+    [Fact]
+    public async Task A_paused_feeds_chip_wears_the_same_amber_as_its_glyph()
+    {
+        var feed = Feed("Paused one", f => { f.IsActive = false; f.Health = NewsFeedHealth.Paused; });
+        await using var context = Context([feed]);
+        var cut = context.Render<NewsFeedsPage>();
+        var status = cut.FindComponents<OdsMultiSelect>().Single(m => m.Instance.Options == NewsVisuals.StatusOptions);
+        await cut.InvokeAsync(() => status.Instance.ValuesChanged.InvokeAsync(["paused"]));
+        cut.WaitForAssertion(() => Assert.Single(CardNames(cut)));
+
+        Assert.Contains("pending", cut.Find($"#nf-{feed.Id} .odc-newshealth").ClassList);
+        Assert.Equal(OdsBreakdown.Tone("pending"), cut.FindComponent<NewsFeedCard>().Instance.Accent);
+    }
+
+    /// <summary>
     /// The Pause/Resume body passes the API's model validation (a <c>PUT</c> is a full replacement): the podcast fields
     /// added later are <c>[Required]</c>, and a body without them was answered <c>400</c>.
     /// </summary>

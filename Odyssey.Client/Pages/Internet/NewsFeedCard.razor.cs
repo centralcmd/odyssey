@@ -76,12 +76,10 @@ public partial class NewsFeedCard
     private string? Lang => string.IsNullOrWhiteSpace(Feed.Language) ? null : Feed.Language;
 
     /// <summary>
-    /// The feed glyph's colour (design system <c>nfHealthAccent</c>): the health registry's tone, except Paused, which
-    /// is amber (<c>pending</c>) as in the Status filter. It only supports the chip, whose text says the state.
+    /// The feed glyph's colour (design system <c>nfHealthAccent</c>): the health registry's tone, so the glyph and the
+    /// health chip beside it are one colour (Paused amber in both). It only supports the chip, whose text says the state.
     /// </summary>
-    internal string Accent => OdsBreakdown.Tone(Feed.Health == NewsFeedHealth.Paused
-        ? "pending"
-        : OdsNewsFeedHealth.Meta(Feed.Health).Tone ?? "outline");
+    internal string Accent => OdsBreakdown.Tone(OdsNewsFeedHealth.Meta(Feed.Health).Tone ?? "outline");
 
     private string AccentSoft => $"color-mix(in srgb, {Accent} 14%, transparent)";
 

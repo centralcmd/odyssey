@@ -26,7 +26,7 @@ public class NewsSharedComponentTests
     [InlineData(NewsFeedHealth.Healthy, "Healthy", "income")]
     [InlineData(NewsFeedHealth.Failing, "Failing", "warning")]
     [InlineData(NewsFeedHealth.Gone, "Gone", "error")]
-    [InlineData(NewsFeedHealth.Paused, "Paused", "outline")]
+    [InlineData(NewsFeedHealth.Paused, "Paused", "pending")]
     [InlineData(NewsFeedHealth.Archived, "Archived", "outline")]
     [InlineData(NewsFeedHealth.Quarantined, "Quarantined", "error")]
     [InlineData(NewsFeedHealth.QuotaReached, "Storage limit reached", "warning")]
