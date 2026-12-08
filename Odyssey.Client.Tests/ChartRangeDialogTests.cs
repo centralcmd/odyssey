@@ -33,6 +33,7 @@ public class ChartRangeDialogTests
         [Parameter] public List<OdsStepScale> AppliedScales { get; set; } = [];
         [Parameter] public ExchangeRateHistoryInterval? Interval { get; set; }
         [Parameter] public List<ExchangeRateHistoryInterval> AppliedIntervals { get; set; } = [];
+        [Parameter] public string? BaseCurrencyHelp { get; set; }
 
         protected override void BuildRenderTree(RenderTreeBuilder builder)
         {
@@ -77,6 +78,10 @@ public class ChartRangeDialogTests
                     AppliedIntervals.Add(i);
                     Calls.Add("interval");
                 }));
+            if (BaseCurrencyHelp is not null)
+            {
+                builder.AddComponentParameter(17, nameof(ChartRangeDialog.BaseCurrencyHelp), BaseCurrencyHelp);
+            }
             builder.CloseComponent();
         }
     }
@@ -506,5 +511,34 @@ public class ChartRangeDialogTests
             .Add(h => h.MainCurrency, null));
 
         Assert.Equal("Rates are shown in this currency.", cut.FindComponent<OdsCurrencySelect>().Instance.Help);
+    }
+
+    // The net-worth chart: a base currency with no Show group, and help that says what the currency denominates.
+    [Fact]
+    public async Task A_base_without_a_scale_reads_as_currency_and_period_and_takes_the_callers_help()
+    {
+        var ctx = new BunitContext();
+        await using var _ = ctx;
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+        ctx.Services.AddMudServices();
+        var bases = new List<string>();
+        var calls = new List<string>();
+        var cut = ctx.Render<DialogHost>(p => p
+            .Add(h => h.BaseCurrency, "NOK")
+            .Add(h => h.BaseCurrencyHelp, "Net worth is shown in this currency.")
+            .Add(h => h.AppliedBases, bases)
+            .Add(h => h.Calls, calls));
+
+        Assert.Contains("Choose the currency and the period the chart covers.", cut.Markup);
+        Assert.DoesNotContain(cut.FindComponents<OdsRadioGroup>(), g => g.Instance.Label == "Show");
+        var select = cut.FindComponent<OdsCurrencySelect>();
+        Assert.Equal("Net worth is shown in this currency. Defaults to your main currency (NOK).", select.Instance.Help);
+
+        await cut.InvokeAsync(() => select.Instance.ValueChanged.InvokeAsync("EUR"));
+        ClickButton(cut, "Apply");
+
+        Assert.Equal(["EUR"], bases);
+        // The dashboard saves the page state (range and currency) on the range, so the base must already be in.
+        Assert.Equal(["base", "range"], calls);
     }
 }

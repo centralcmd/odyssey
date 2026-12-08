@@ -11,7 +11,8 @@
     BaseCurrencyOptions and MainCurrencyCode): the dialog then opens with a Base currency select and
     hands the choice back through OnApplyBaseCurrency, before OnApplyScale and OnApply. A chart whose
     sampling the reader picks passes Interval: a Resolution group follows the range, handed back
-    through OnApplyInterval after the base and before the Show. The net-worth chart passes none.
+    through OnApplyInterval after the base and before the Show. The net-worth chart passes BaseCurrency
+    alone, with BaseCurrencyHelp saying what the currency denominates.
     Parameters and logic live in ChartRangeDialog.razor.cs.
 *@
 
