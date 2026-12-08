@@ -1,10 +1,10 @@
 using Microsoft.AspNetCore.Components;
-using Odyssey.Client.Components;
+using Odyssey.Client.Pages.Finance;
 using Odyssey.Dtos.Finance;
 
-namespace Odyssey.Client.Pages.Finance;
+namespace Odyssey.Client.Components;
 
-public partial class ChartRangeDialog
+public partial class OdsChartSettingsDialog
 {
     /// <summary>The dialog's title, naming the chart it sets.</summary>
     [Parameter, EditorRequired] public string Title { get; set; } = "";
@@ -56,20 +56,32 @@ public partial class ChartRangeDialog
     private static readonly IReadOnlyList<OdsRadioOption> PresetOptions =
         [.. NetWorthRange.Options.Select(o => new OdsRadioOption(o.Preset.ToString(), o.Label))];
 
-    private static readonly IReadOnlyList<OdsRadioOption> ScaleOptions =
+    /// <summary>The Show group's wording for a card of currencies, the default.</summary>
+    public static readonly IReadOnlyList<OdsRadioOption> DefaultScaleOptions =
     [
         new(nameof(OdsStepScale.Auto), "Automatic") { Description = "Value for one currency, change when comparing several" },
         new(nameof(OdsStepScale.Absolute), "Value") { Description = "What one unit is worth in your main currency" },
         new(nameof(OdsStepScale.Indexed), "Change") { Description = "The move in % since the start of the period" },
     ];
 
-    private static readonly IReadOnlyList<OdsRadioOption> IntervalOptions =
+    /// <summary>The Resolution group's wording for a card of currencies, the default.</summary>
+    public static readonly IReadOnlyList<OdsRadioOption> DefaultIntervalOptions =
     [
         new(nameof(ExchangeRateHistoryInterval.Daily), "Daily") { Description = "A point per business day" },
         new(nameof(ExchangeRateHistoryInterval.Weekly), "Weekly") { Description = "A point per week" },
         new(nameof(ExchangeRateHistoryInterval.Monthly), "Monthly") { Description = "A point per month" },
         new(nameof(ExchangeRateHistoryInterval.Yearly), "Yearly") { Description = "A point per year" },
     ];
+
+    /// <summary>The Show group's options when the card's lines are not currencies; null keeps <see cref="DefaultScaleOptions"/>.</summary>
+    [Parameter] public IReadOnlyList<OdsRadioOption>? ScaleOptions { get; set; }
+
+    /// <summary>The Resolution group's options when the card's lines are not currencies; null keeps <see cref="DefaultIntervalOptions"/>.</summary>
+    [Parameter] public IReadOnlyList<OdsRadioOption>? IntervalOptions { get; set; }
+
+    private IReadOnlyList<OdsRadioOption> EffectiveScaleOptions => ScaleOptions ?? DefaultScaleOptions;
+
+    private IReadOnlyList<OdsRadioOption> EffectiveIntervalOptions => IntervalOptions ?? DefaultIntervalOptions;
 
     private string Subtitle =>
         Interval is not null ? "Choose the currency, the period, the resolution and how the chart reads."

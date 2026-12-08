@@ -1,0 +1,52 @@
+@using Odyssey.Dtos.Finance
+@inject IInstrumentsApiClient Instruments
+@inject IReferenceDataCache ReferenceData
+@inject IPageStateService PageState
+@inject TimeProvider Time
+
+@*
+    InstrumentPriceHistoryCard — what one unit of each chosen instrument (a stock, a fund, an ETF, a bond …) has
+    closed at, in the card's base currency, over the period (Odyssey Design System · Dashboard.jsx
+    InstrumentPriceHistoryCard). The system's OdsHistoryChartCard with instrument data, as the exchange-rate card
+    is with rates. Home renders it only for instrument-prices.read holders and hands it the main currency once
+    resolved; the card makes no request before that.
+
+    The server converts each close into the base at that day's exchange rate (GET /api/instruments/history), as
+    the watchlist does, and never 1:1. The picker offers every active instrument with a price, the watchlist's
+    (Show on dashboard) first, then by symbol; one whose currency has no rate into the base is left out and the
+    info button counts it. The selection, the base, the period (default last 12 months), the resolution (default
+    Weekly) and how the chart reads (Automatic, Value, Change) are kept per user in their own page state.
+*@
+
+<OdsHistoryChartCard @ref="_card"
+                     State="_state"
+                     Title="Instrument prices"
+                     Status="@_status"
+                     ErrorText="Couldn’t load the instrument-price history."
+                     OnRetry="RetryAsync"
+                     Busy="_busy"
+                     RefetchFailed="_refetchFailed"
+                     Series="_series"
+                     PickerLabel="Instruments"
+                     SearchLabel="Search instruments"
+                     EmptyText="@(_series.Count > 0 ? "No matching instrument" : "No instrument has a price yet")"
+                     EmptyLabel="@EmptyLabel"
+                     DefaultSelected="_selection"
+                     SelectedChanged="OnSelectedChanged"
+                     AboutLabel="About these instrument prices"
+                     AboutLines="AboutLines"
+                     SettingsLabel="Instrument prices chart settings"
+                     SettingsTitle="Instrument prices chart"
+                     Range="_range"
+                     Scale="_scale"
+                     BaseCurrency="@Base"
+                     Interval="_interval"
+                     TextEquivalentLabelOverride="@OdsHistoryChartCard.TextEquivalentLabelFor(_history?.Interval)"
+                     BaseOptions="_baseOptions"
+                     MainCurrencyCode="@MainCurrencyCode"
+                     BaseHelp="Prices are shown in this currency."
+                     ScaleOptions="ScaleOptions"
+                     IntervalOptions="IntervalOptions"
+                     MaxDate="@Today.ToDateTime(TimeOnly.MinValue)"
+                     OnSettingsOpen="OnSettingsOpen"
+                     OnSettingsChange="ApplySettingsAsync" />

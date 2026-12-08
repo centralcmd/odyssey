@@ -11,92 +11,43 @@
     "Dashboard — exchange-rate history card"). Home renders it only for exchangerates.read holders and hands it
     the main currency once resolved; the card makes no request before that.
 
-    An OdsTermHistoryChart in its AllowEmpty mode: nothing is plotted until the reader picks, and with no rate
+    The card is the system's OdsHistoryChartCard (HistoryChartCard.jsx), shared with the instrument-price card;
+    this file supplies the exchange-rate data and wording. An OdsTermHistoryChart in its AllowEmpty mode: nothing is plotted until the reader picks, and with no rate
     against the main currency at all the same card stays, empty, saying so. The picker offers every currency the
     server can resolve into the main one now (the ones the reader's accounts hold first); the selection, the
-    period (ChartRangeDialog, default last 12 months) and how the chart reads (the same dialog's Show: Automatic,
+    period (OdsChartSettingsDialog, default last 12 months) and how the chart reads (the same dialog's Show: Automatic,
     Value or Change — never a toggle in the head) and the resolution (the same dialog's Resolution: Daily, Weekly
     by default, Monthly or Yearly, honoured at any period length) are kept per user in their own page state. The picker
     has no glyph: the label says what it picks. An info button left of the settings carries what the card's foot
     used to — the unit, the resolution, the period and the source — and the value axis names the base currency.
 *@
 
-@* One live region for the card's whole life, so a change of its text is announced: loading, and a redraw
-   after a pick or a new period. A region inserted already holding its text is often not read. *@
-<span class="odc-sr-only" role="status">@_status</span>
-
-@if (_state == ExchangeRateHistoryState.Loading)
-{
-    <OdsCard Class="ods-outline" Style="padding:var(--space-5);">
-        <OdsSkeleton Variant="OdsSkeletonVariant.Block" Height="300px" />
-    </OdsCard>
-}
-else if (_state == ExchangeRateHistoryState.Error)
-{
-    @* Retry keeps this card mounted (busy) until the answer is in, so the focused button never vanishes
-       under the reader; on success focus moves to the chart. *@
-    <OdsCard Class="ods-outline">
-        <OdsCardHeader Title="Exchange rates" />
-        <OdsCardBody>
-            <div class="fxh-msg" role="alert" aria-busy="@(_busy ? "true" : null)">
-                <span>Couldn’t load the exchange-rate history.</span>
-                <OdsButton Variant="OdsButtonVariant.Text" Size="OdsButtonSize.Sm" Icon="refresh" OnClick="RetryAsync">Retry</OdsButton>
-            </div>
-        </OdsCardBody>
-    </OdsCard>
-}
-else
-{
-    <div class="fxh" tabindex="-1" aria-label="Exchange rates" role="region" @ref="_chartRef">
-        <OdsTermHistoryChart Series="_series"
-                             PickerLabel="Currencies"
-                             Glyph=""
-                             Scale="_scale"
-                             ScaleToggle="false"
-                             AxisUnit="@Main"
-                             Curve="OdsStepCurve.Linear"
-                             TextEquivalentLabel="@TextEquivalentLabel"
-                             AllowEmpty="true"
-                             EmptyLabel="@EmptyLabel"
-                             DefaultSelected="_selection"
-                             SelectedChanged="OnSelectedChanged">
-            <Actions>
-                @* What the lines are, behind an info button. A tap opens it too, and the same text describes the
-                   button for a screen reader, since the tooltip's popover is not linked to its trigger. *@
-                <OdsTooltip Label="@AboutText" ShowOnClick="true">
-                    <LabelContent>
-                        <span class="fxh-about">
-                            <span>@AboutUnit</span>
-                            @if (!string.IsNullOrEmpty(_history?.Attribution))
-                            {
-                                <span>Rates from @_history.Attribution</span>
-                            }
-                        </span>
-                    </LabelContent>
-                    <ChildContent>
-                        <OdsIconButton Icon="@Icons.Material.Outlined.Info" Size="OdsSize.Sm" AriaLabel="About these exchange rates"
-                                       aria-describedby="@AboutId" />
-                    </ChildContent>
-                </OdsTooltip>
-                <span class="odc-sr-only" id="@AboutId">@AboutText</span>
-                <OdsIconButton Icon="@Icons.Material.Filled.Settings" Size="OdsSize.Sm" AriaLabel="Exchange rates chart settings"
-                               OnClick="OpenSettings" />
-            </Actions>
-        </OdsTermHistoryChart>
-        @* A failed redraw keeps the chart and the picker the reader was using, and says so here. *@
-        @if (_refetchFailed)
-        {
-            <div class="fxh-msg fxh-refetch" role="alert" aria-busy="@(_busy ? "true" : null)">
-                <span>Couldn’t update the chart.</span>
-                <OdsButton Variant="OdsButtonVariant.Text" Size="OdsButtonSize.Sm" Icon="refresh" OnClick="RetryAsync">Retry</OdsButton>
-            </div>
-        }
-    </div>
-
-    <ChartRangeDialog Title="Exchange rates chart" @bind-Open="_rangeDialogOpen" Value="_range" OnApply="ApplyRangeAsync"
-                      Scale="_scale" OnApplyScale="ApplyScale"
-                      Interval="_interval" OnApplyInterval="ApplyInterval"
-                      BaseCurrency="@Base" BaseCurrencyOptions="_baseOptions" MainCurrencyCode="@MainCurrencyCode"
-                      OnApplyBaseCurrency="ApplyBaseCurrency"
-                      MaxDate="@Today.ToDateTime(TimeOnly.MinValue)" />
-}
+<OdsHistoryChartCard @ref="_card"
+                     State="_state"
+                     Title="Exchange rates"
+                     Status="@_status"
+                     ErrorText="Couldn’t load the exchange-rate history."
+                     OnRetry="RetryAsync"
+                     Busy="_busy"
+                     RefetchFailed="_refetchFailed"
+                     Series="_series"
+                     PickerLabel="Currencies"
+                     SearchLabel="Search currencies"
+                     EmptyText="@(_series.Count > 0 ? "No matching currency" : "No currency has a rate yet")"
+                     EmptyLabel="@EmptyLabel"
+                     DefaultSelected="_selection"
+                     SelectedChanged="OnSelectedChanged"
+                     AboutLabel="About these exchange rates"
+                     AboutLines="AboutLines"
+                     SettingsLabel="Exchange rates chart settings"
+                     SettingsTitle="Exchange rates chart"
+                     Range="_range"
+                     Scale="_scale"
+                     BaseCurrency="@Base"
+                     Interval="_interval"
+                     TextEquivalentLabelOverride="@TextEquivalentLabel"
+                     BaseOptions="_baseOptions"
+                     MainCurrencyCode="@MainCurrencyCode"
+                     MaxDate="@Today.ToDateTime(TimeOnly.MinValue)"
+                     OnSettingsOpen="OnSettingsOpen"
+                     OnSettingsChange="ApplySettingsAsync" />
