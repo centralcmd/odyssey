@@ -1,6 +1,6 @@
 {
  "artifact": "https://claude.ai/artifact/VkrcragM9HGn1cXKkANizr",
- "version": "1796717415-4f25",
+ "version": "1796751924-668d",
  "syncedOn": "2026-12-08",
  "files": {
   "SKILL.md": "cf272b71cf7822b7fb465d354be459f94dfd0f4639299c6805491fe4d8af87a5",
@@ -1181,7 +1181,7 @@
   "project/ui_kits/web/weather.css": "1559d0836a000bb440d8d6354d7598e533a55cab32d98ccabbc543f320fb3b4d",
   "project/components/ChartSettingsDialog.jsx": "42660eb202b72dee493e7e3bb18d9546d2a3c380aeafe4425d1525b0ec6a3391",
   "project/components/ChartSettingsDialog/ChartSettingsDialog.d.ts": "19ffbe3c1146a527dbf7fddf416f40d15dabadf18d9cc4255f654325d8171b00",
-  "project/components/ChartSettingsDialog/README.md": "818fe634ffa1106127713d16bbe1a8dd697d7feba99f8a0958f4ee8c17690772",
+  "project/components/ChartSettingsDialog/README.md": "c337e7e9c88b492b7670f095804e7b068d29520197024b66b24a6cc418aa6223",
   "project/components/ChartSettingsDialog/preview.html": "8309f48adc1a6121909f746450a9ab7c10216c5d98f5b6e94429c50e11f9af92",
   "project/components/HistoryChartCard.jsx": "9ac838bf356f776d652b07a68736f50b67f5c7e69edfb4ffc7111a97c3f0a6b9",
   "project/components/HistoryChartCard/HistoryChartCard.d.ts": "c3519981dcad118152ccc465421898eeee21089c31ac55c369bd2bc6e24995df",

@@ -61,7 +61,7 @@ public class AuthorizationMatrixTests(ApiStackFixture fixture)
         // Instruments and their prices (issue #446) — both reads held by every role.
         ("/api/instruments", PermissionClaims.InstrumentsRead),
         ("/api/instruments/summary", PermissionClaims.InstrumentsRead),
-        ("/api/instruments/watchlist?mainCurrency=NOK", PermissionClaims.InstrumentsRead),
+        ("/api/instruments/watchlist?mainCurrency=NOK", PermissionClaims.InstrumentPricesRead),
         ("/api/instruments/history?mainCurrency=NOK", PermissionClaims.InstrumentPricesRead),
         ("/api/instrument-prices", PermissionClaims.InstrumentPricesRead),
         // Price-source administration — system-settings.read, Admin only.

@@ -132,11 +132,11 @@
             </OdsLineChart>
 
             <OdsChartSettingsDialog Title="Net worth chart" @bind-Open="_rangeDialogOpen" Value="_range" OnApply="ApplyRangeAsync"
-                              BaseCurrency="@ChartCurrency" BaseCurrencyOptions="_currencyOptions"
-                              MainCurrencyCode="@_mainCurrencyCode" BaseCurrencyHelp="Net worth is shown in this currency."
-                              OnApplyBaseCurrency="ApplyChartCurrency"
-                              MinDate="@(EarliestOpened?.ToDateTime(TimeOnly.MinValue))"
-                              MaxDate="@TodayUtc.ToDateTime(TimeOnly.MinValue)" />
+                                    BaseCurrency="@ChartCurrency" BaseCurrencyOptions="_currencyOptions"
+                                    MainCurrencyCode="@_mainCurrencyCode" BaseCurrencyHelp="Net worth is shown in this currency."
+                                    OnApplyBaseCurrency="ApplyChartCurrency"
+                                    MinDate="@(EarliestOpened?.ToDateTime(TimeOnly.MinValue))"
+                                    MaxDate="@TodayUtc.ToDateTime(TimeOnly.MinValue)" />
         }
 
         @* 2b · Asset / liability allocation — accounts plus, when the figure includes it, owned
