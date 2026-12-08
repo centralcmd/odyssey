@@ -8,6 +8,37 @@ automatically by [release-please](https://github.com/googleapis/release-please) 
 Entries start at 0.16.0; releases before it are recorded only in the
 [GitHub tags](https://github.com/centralcmd/odyssey/tags).
 
+## [0.58.0](https://github.com/centralcmd/odyssey/compare/v0.57.0...v0.58.0) (2026-12-08)
+
+
+### Features
+
+* chart instrument prices over time on the dashboard ([#681](https://github.com/centralcmd/odyssey/issues/681)) ([bc1102f](https://github.com/centralcmd/odyssey/commit/bc1102fa1f05a3188f4a032cd1a431c955ca8276))
+* **client:** add the dashboard feed card ([#687](https://github.com/centralcmd/odyssey/issues/687)) ([7e5ea84](https://github.com/centralcmd/odyssey/commit/7e5ea848fef363a49a48160b66cc2efc65e7a025))
+* **client:** allocation donuts currency setting ([#677](https://github.com/centralcmd/odyssey/issues/677)) ([e070866](https://github.com/centralcmd/odyssey/commit/e0708667d6f78cfbe40bfc1d77ad30d89e1690e2))
+* **client:** choose the exchange-rate card's resolution and move its foot into an info tooltip ([#673](https://github.com/centralcmd/odyssey/issues/673)) ([da6a540](https://github.com/centralcmd/odyssey/commit/da6a54044175b0886911199e80b22af877d299b9))
+* **client:** give the dashboard's asset and liability allocations their own currency ([#685](https://github.com/centralcmd/odyssey/issues/685)) ([2082850](https://github.com/centralcmd/odyssey/commit/2082850ee05449f4c3223c83e395362a82e01ca1))
+* **client:** let the exchange-rate card choose its base currency ([#672](https://github.com/centralcmd/odyssey/issues/672)) ([504d62f](https://github.com/centralcmd/odyssey/commit/504d62f2bc249ac4b24131248924e6bb5afa9e72))
+* **client:** move the exchange-rate card's change/value choice into its settings ([#670](https://github.com/centralcmd/odyssey/issues/670)) ([047c43a](https://github.com/centralcmd/odyssey/commit/047c43a6c8fb1e70537ac0ca70a21d56f7b69c1d))
+* **client:** net worth chart info button and currency choice ([#674](https://github.com/centralcmd/odyssey/issues/674)) ([3d219e4](https://github.com/centralcmd/odyssey/commit/3d219e4641fcb85c5d0a50ba32a1a6a6acea58ea))
+* **client:** simplify the dashboard weather card's header ([#675](https://github.com/centralcmd/odyssey/issues/675)) ([398cbc8](https://github.com/centralcmd/odyssey/commit/398cbc8c041a552fba567250501711b4cfd7cd47))
+* dashboard budget card with budget totals endpoint ([#686](https://github.com/centralcmd/odyssey/issues/686)) ([043aeec](https://github.com/centralcmd/odyssey/commit/043aeecc5ced86bf65db2d5d0a0e94c204f7b9aa))
+* mark a whole feed read or unread and extract its full articles ([#678](https://github.com/centralcmd/odyssey/issues/678)) ([ecc0d95](https://github.com/centralcmd/odyssey/commit/ecc0d952aa5afba89252d29c16c2764fe88cefbe))
+* weather card day measures, now in the head, and a tile settings dialog ([#680](https://github.com/centralcmd/odyssey/issues/680)) ([40f1c79](https://github.com/centralcmd/odyssey/commit/40f1c7900d3a92e022051bb5b0e0e930adb8c2f9))
+
+
+### Bug Fixes
+
+* **client:** announce a failed allocation fetch on the first dashboard load ([#679](https://github.com/centralcmd/odyssey/issues/679)) ([998fdce](https://github.com/centralcmd/odyssey/commit/998fdce633973368d0bdc51774763d3f75945d80))
+* **client:** give the instruments newest-price tile the overview background ([#683](https://github.com/centralcmd/odyssey/issues/683)) ([ab1c385](https://github.com/centralcmd/odyssey/commit/ab1c385493360ce33252c7c6217c45c5e4598844))
+* **client:** keep paused feeds under a full status filter and colour their chip amber ([#676](https://github.com/centralcmd/odyssey/issues/676)) ([eac1849](https://github.com/centralcmd/odyssey/commit/eac18492d045aa5002bd1959f56dfcbbe4807268))
+* **client:** keep the currency select closed when a dialog focuses it ([#682](https://github.com/centralcmd/odyssey/issues/682)) ([7a3eb35](https://github.com/centralcmd/odyssey/commit/7a3eb3563fa77eebf334ee036954d3c4b077eb73))
+
+
+### Refactoring
+
+* **client:** drop the allocation donuts from the accounts overview ([#684](https://github.com/centralcmd/odyssey/issues/684)) ([19c3b35](https://github.com/centralcmd/odyssey/commit/19c3b352405f5a2378358404128d6b266e80205c))
+
 ## [0.57.0](https://github.com/centralcmd/odyssey/compare/v0.56.0...v0.57.0) (2026-12-07)
 
 
