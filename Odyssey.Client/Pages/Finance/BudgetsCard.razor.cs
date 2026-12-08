@@ -42,6 +42,9 @@ public partial class BudgetsCard
     private string _announce = "";
     private Guid? _expandedId;
 
+    // The deep-linked budget (OpenBudgetId): the list reveals past its batch up to it.
+    private Guid? _revealId;
+
     // "Edit multiple" moved out of the items section's own header and onto the row menu (a section
     // header inside a record body labels, it does not act), so the page owns the mode. At most one
     // budget is in it — the same budget as the open card.
@@ -56,14 +59,15 @@ public partial class BudgetsCard
     private string _searchString = string.Empty;
     private IReadOnlyCollection<string> _statusFilter = [];
 
-    // The list is server-filtered, so an empty result only means "first run" when nothing is filtering it.
     /// <summary>
-    /// A budget to open once the list lands (<c>budgets?budget={id}</c>, the dashboard budget card's ↗). Opened only
-    /// when the list holds it: a filter that hides it leaves the page as it is.
+    /// A budget to open once the list lands (<c>budgets?budget={id}</c>, the dashboard budget card's ↗): revealed past
+    /// the list's batch, expanded and scrolled to. Opened only when the list holds it: a filter that hides it leaves
+    /// the page as it is.
     /// </summary>
     [SupplyParameterFromQuery(Name = "budget")]
     public Guid? OpenBudgetId { get; set; }
 
+    // The list is server-filtered, so an empty result only means "first run" when nothing is filtering it.
     private bool _hasFilters => !string.IsNullOrWhiteSpace(_searchString) || _statusFilter.Count > 0;
 
     internal static readonly IReadOnlyList<OdsOption> _statusOptions =
@@ -104,9 +108,12 @@ public partial class BudgetsCard
         StateHasChanged();
         await LoadPermissionsAsync();
         await Task.WhenAll(GetBudgets(), LoadSummary(), LoadCurrencies(), LoadTransactionTags());
-        if (OpenBudgetId is { } open && _expandedId is null && _budgets.Any(b => b.BudgetId == open))
+        if (OpenBudgetId is { } open && _expandedId != open && _budgets.Any(b => b.BudgetId == open))
         {
+            _revealId = open;
             await ToggleExpand(open);
+            StateHasChanged();
+            await OdsRecordReveal.ScrollIntoViewAsync(ScrollManager, $"#bdg-{open}");
         }
     }
 

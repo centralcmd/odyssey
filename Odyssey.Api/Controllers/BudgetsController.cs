@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
 
 using Odyssey.Api.Identity;
 using Odyssey.Core.Finance;
@@ -163,7 +164,7 @@ public sealed class BudgetsController : ControllerBase
                         with 400.")]
     public async Task<IActionResult> GetTotals(
         [FromRoute(Name = "id")][Description(@"The ID for the budget to total.")] Guid id,
-        [FromQuery(Name = "currency")][Description(@"The currency to show the amounts in. Defaults to the budget's base currency.")] string? currency = null,
+        [FromQuery(Name = "currency")][StringLength(3)][Description(@"The currency to show the amounts in. Defaults to the budget's base currency.")] string? currency = null,
         CancellationToken cancellationToken = default)
     {
         var totals = await budgetTotalsService.GetAsync(id, currency, cancellationToken);

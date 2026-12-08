@@ -76,7 +76,10 @@ public class BudgetTotalsQueryTests(MariaDbFixture fixture)
                     Txn(-40, june.AddDays(3), "USD", food, rent),
                     Txn(-600, june.AddDays(4), "USD", rent),
                     Txn(-999, june.AddDays(5), "EUR", food),
-                    Txn(-999, june.AddMonths(1), "USD", food));
+                    Txn(-999, june.AddMonths(1), "USD", food),                                       // July 1 00:00: out
+                    Txn(-1, june, "USD", food),                                                      // first instant: in
+                    Txn(-2, new DateTime(2025, 6, 30, 23, 59, 59, DateTimeKind.Utc), "USD", food),   // last second: in
+                    Txn(-999, june.AddSeconds(-1), "USD", food));                                    // before: out
                 seed.ExchangeRates.Add(new ExchangeRate { FromCurrencyCode = "USD", ToCurrencyCode = "EUR", Rate = 0.5m, AsOf = june, CreatedAt = june });
                 await seed.SaveChangesAsync();
                 budgetId = budget.BudgetId;
@@ -88,13 +91,13 @@ public class BudgetTotalsQueryTests(MariaDbFixture fixture)
             var totals = await service.GetAsync(budgetId, null);
             Assert.NotNull(totals);
             Assert.Equal(900m, totals!.ActualIncome);
-            Assert.Equal(800m, totals.ActualExpenses);
+            Assert.Equal(803m, totals.ActualExpenses);
             Assert.Equal(800m, totals.PlannedExpenses);
 
             var converted = await service.GetAsync(budgetId, "EUR");
             Assert.Equal("EUR", converted!.CurrencyCode);
             Assert.Equal(450m, converted.ActualIncome);
-            Assert.Equal(400m, converted.ActualExpenses);
+            Assert.Equal(401.5m, converted.ActualExpenses);
         }
         finally
         {

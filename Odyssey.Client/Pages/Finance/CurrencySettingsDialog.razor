@@ -1,8 +1,8 @@
 @*
     CurrencySettingsDialog — a dashboard surface's currency setting (Odyssey Design System · Dashboard ·
     CurrencyDialog): one Currency select, Cancel / Apply. The allocation donuts' settings button opens it
-    as "Allocation settings", the dashboard budget card's ⚙ as "Budget card settings". The draft is re-seeded each time it opens, so Cancel discards it; Apply hands
-    the chosen code back through OnApply.
+    as "Allocation settings", the dashboard budget card's ⚙ as "Budget card settings". The draft is
+    re-seeded each time it opens, so Cancel discards it; Apply hands the chosen code back through OnApply.
 *@
 
 <OdsModal Open="Open" OpenChanged="OpenChanged" OnClose="Close" Icon="settings" RequiredLegend="false"
@@ -33,7 +33,10 @@
 
     [Parameter, EditorRequired] public IReadOnlyList<OdsOption> Options { get; set; } = [];
 
-    /// <summary>The default currency, named in the help: the user's main currency, unless <see cref="DefaultName"/> says otherwise.</summary>
+    /// <summary>
+    /// The default currency, named in the help: the user's main currency, unless <see cref="DefaultName"/> says
+    /// otherwise.
+    /// </summary>
     [Parameter] public string? MainCurrencyCode { get; set; }
 
     /// <summary>What the default is, in the help's "Defaults to {DefaultName} ({code})."</summary>

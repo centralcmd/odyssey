@@ -86,6 +86,7 @@ public class BudgetTotalsApiTests(BudgetTotalsApiTests.Host host) : SharedApiHos
         var factory = Factory.ForCaller(Both);
         await EnsureDatabaseAsync(factory);
         var budgetId = await SeedBudgetAsync(factory);
+        await RemoveRatesInvolvingAsync(factory, "ISK");
         using var client = factory.CreateClient();
 
         var totals = await client.GetFromJsonAsync<BudgetTotals>(TotalsPath(budgetId, "ISK"));
@@ -154,6 +155,29 @@ public class BudgetTotalsApiTests(BudgetTotalsApiTests.Host host) : SharedApiHos
             });
         await context.SaveChangesAsync();
         return budget.BudgetId;
+    }
+
+    [Fact]
+    public async Task ACurrencyCodeLongerThanThree_IsBadRequest()
+    {
+        var factory = Factory.ForCaller(Both);
+        await EnsureDatabaseAsync(factory);
+        var budgetId = await SeedBudgetAsync(factory);
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync(TotalsPath(budgetId, "EURO"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    // The host is shared, so a missing-rate test removes every rate that could reach the code (directly, inverted
+    // or through the NOK hop) rather than assume no other test seeded one.
+    private static async Task RemoveRatesInvolvingAsync(WebApplicationFactory<Program> factory, string currency)
+    {
+        using var scope = factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<OdysseyContext>();
+        context.ExchangeRates.RemoveRange(context.ExchangeRates.Where(r => r.FromCurrencyCode == currency || r.ToCurrencyCode == currency));
+        await context.SaveChangesAsync();
     }
 
     private static async Task EnsureDatabaseAsync(WebApplicationFactory<Program> factory)

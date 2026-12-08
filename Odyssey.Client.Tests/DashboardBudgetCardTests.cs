@@ -276,6 +276,24 @@ public class DashboardBudgetCardTests
         cut.WaitForAssertion(() => Assert.Contains("Couldn’t load the budget.", cut.Find("[role=alert]").TextContent));
         Assert.Contains("Retry", cut.Find("[role=alert]").TextContent);
     }
+
+    [Fact]
+    public async Task Retry_reloads_the_list_so_a_pick_deleted_elsewhere_falls_back_to_the_default()
+    {
+        var h = NewHarness([June, July], new DashboardBudgetPageState { BudgetId = July.BudgetId },
+            totals: (id, _) => id == July.BudgetId ? null : Totals(June));
+        await using var _ = h.Ctx;
+        var cut = Render(h);
+        cut.WaitForAssertion(() => Assert.Contains("Retry", cut.Find("[role=alert]").TextContent));
+
+        h.Api.Setup(a => a.ListAllAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResult<List<ExistingBudget>>.Success([June], HttpStatusCode.OK));
+        await cut.Find("[role=alert] button").ClickAsync(new());
+
+        cut.WaitForAssertion(() => Assert.Contains("90 % of plan", cut.Markup));
+        h.Api.Verify(a => a.ListAllAsync(It.IsAny<CancellationToken>()), Times.Exactly(2));
+        h.Api.Verify(a => a.GetTotalsAsync(June.BudgetId, null, It.IsAny<CancellationToken>()), Times.Once);
+    }
 }
 
 /// <summary>The card's choices, without rendering it.</summary>

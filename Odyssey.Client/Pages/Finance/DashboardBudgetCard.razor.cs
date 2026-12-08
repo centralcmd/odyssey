@@ -124,17 +124,8 @@ public partial class DashboardBudgetCard
         _phase = _totals is null ? Phase.Error : Phase.Ready;
     }
 
-    private async Task RetryAsync()
-    {
-        if (_budgets.Count == 0)
-        {
-            await LoadAsync();
-        }
-        else
-        {
-            await LoadTotalsAsync();
-        }
-    }
+    // Retry reloads the list too: a picked budget deleted elsewhere then falls back to the default.
+    private Task RetryAsync() => LoadAsync();
 
     private async Task ChooseAsync(string value)
     {
