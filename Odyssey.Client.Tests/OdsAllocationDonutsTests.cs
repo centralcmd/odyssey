@@ -96,4 +96,44 @@ public class OdsAllocationDonutsTests
         Assert.Equal("shared 100", wells[0].QuerySelector(".odc-donut-total-amt")!.TextContent);
         Assert.Equal("owed total", wells[1].QuerySelector(".odc-donut-total-amt")!.TextContent);
     }
+
+    // Each well's actions sit in its head, top right: in a drawn well and in an empty one alike.
+    [Fact]
+    public void Each_wells_actions_render_in_its_own_head()
+    {
+        using var ctx = NewContext();
+        var cut = ctx.Render<OdsAllocationDonuts>(p => p
+            .Add(c => c.AssetSlices, [Slice("Savings", 100)])
+            .Add(c => c.LiabilitySlices, [])
+            .Add(c => c.LiabilitiesEmpty, "Nothing owed")
+            .Add(c => c.AssetsActions, b => b.AddMarkupContent(0, "<button id=\"a\">A</button>"))
+            .Add(c => c.LiabilitiesActions, b => b.AddMarkupContent(0, "<button id=\"l\">L</button>")));
+
+        var wells = cut.FindAll(".odc-alloc-card");
+        Assert.NotNull(wells[0].QuerySelector(".odc-chart-head > .odc-chart-actions > #a"));
+        Assert.NotNull(wells[1].QuerySelector(".odc-chart-head > .odc-chart-actions > #l"));
+        Assert.Null(wells[0].QuerySelector("#l"));
+    }
+
+    [Fact]
+    public void Without_actions_no_actions_box_is_drawn()
+    {
+        using var ctx = NewContext();
+        var cut = ctx.Render<OdsAllocationDonuts>(p => p
+            .Add(c => c.AssetSlices, [Slice("Savings", 100)])
+            .Add(c => c.LiabilitySlices, [Slice("Card", -50)]));
+
+        Assert.Empty(cut.FindAll(".odc-chart-actions"));
+    }
+
+    [Fact]
+    public void A_donut_with_only_actions_still_draws_its_head()
+    {
+        using var ctx = NewContext();
+        var cut = ctx.Render<OdsDonut>(p => p
+            .Add(c => c.Data, [Slice("Savings", 100)])
+            .Add(c => c.Actions, b => b.AddMarkupContent(0, "<button id=\"x\">X</button>")));
+
+        Assert.NotNull(cut.Find(".odc-chart-head .odc-chart-actions #x"));
+    }
 }

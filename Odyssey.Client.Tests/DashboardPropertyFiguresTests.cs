@@ -448,7 +448,7 @@ public class DashboardPropertyFiguresTests
     {
         var note = DashboardFigures.UnderstatedNote(["Mar ’25"], [], [Property(HostileName)], deltaWithheld: false)!;
         using var ctx = NewContext();
-        // The page renders the note exactly like this: an encoded @string inside the chart's Sub.
+        // An encoded @string inside a span, as the page's info tooltip renders each line.
         RenderFragment sub = builder =>
         {
             builder.OpenElement(0, "span");
@@ -522,11 +522,14 @@ public class DashboardPropertyFiguresTests
     }
 
     [Fact]
-    public void TheCompositionSentence_IsPlainTextInTheExistingNoteStyle_AndNoNameReachesMarkup()
+    public void TheCompositionSentence_IsPlainTextInTheChartInfo_AndNoNameReachesMarkup()
     {
         var markup = Markup();
 
-        Assert.Matches(@"<span class=""odc-lc-note"">@composition</span>", markup);
+        // The composition sentence is one of the info tooltip's lines, each an encoded @string, and part of
+        // the plain text that describes the info button.
+        Assert.Matches(@"\[ChartCaption, \.\. new\[\] \{ CompositionNote, UnderstatedNote, RevaluedNote \}", CodeBehind());
+        Assert.Contains("<span>@line</span>", markup, StringComparison.Ordinal);
         Assert.DoesNotContain("MarkupString", markup, StringComparison.Ordinal);
         Assert.DoesNotContain("MarkupString", CodeBehind(), StringComparison.Ordinal);
     }

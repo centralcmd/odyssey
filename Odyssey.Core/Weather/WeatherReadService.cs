@@ -718,6 +718,10 @@ public sealed class WeatherReadService
                 PrecipitationMm = day.ForecastPrecipitationMm,
                 MeanWindSpeedMps = day.ForecastMeanWindSpeedMps,
                 MaxWindGustMps = day.ForecastMaxWindGustMps,
+                WindFromDirectionDeg = day.ForecastWindFromDirectionDeg,
+                MeanRelativeHumidityPct = day.ForecastMeanRelativeHumidityPct,
+                MeanAirPressureHpa = day.ForecastMeanAirPressureHpa,
+                MaxUvIndexClearSky = day.ForecastMaxUvIndexClearSky,
                 CoverageHours = coverage,
                 IssuedAtUtc = day.ForecastIssuedAtUtc is { } issued ? DateTime.SpecifyKind(issued, DateTimeKind.Utc) : null,
             }

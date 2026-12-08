@@ -580,6 +580,26 @@ public class WeatherDayHoursTests : IDisposable
         Assert.Contains("Not up to date", note.TextContent);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Yesterdays_measured_line_shows_only_where_the_host_keeps_it(bool showMeasured)
+    {
+        var (ctx, weather) = Context();
+        using var _ = ctx;
+        var yesterday = new WeatherDaySummary { Date = Today.AddDays(-1), Observed = new WeatherDayObserved { MinTempC = 2, MaxTempC = 9, PrecipitationMm = 1.2m } };
+        var body = ctx.Render<WeatherForecastBody>(p => p
+            .Add(b => b.Current, Current())
+            .Add(b => b.Days, [yesterday, .. Days()])
+            .Add(b => b.ShowMeasured, showMeasured)
+            .Add(b => b.Reads, new WeatherPointReads(weather.Object, new FakeTime(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero)))));
+
+        // The dashboard card drops the line and its UTC note; a place's Weather section keeps both.
+        Assert.Equal(showMeasured ? 1 : 0, body.FindAll(".wx-measured").Count);
+        Assert.Equal(showMeasured, body.Markup.Contains("Station day in UTC", StringComparison.Ordinal));
+        Assert.NotEmpty(body.FindAll("button.wx-day-btn"));
+    }
+
     // ── Hosts ─────────────────────────────────────────────────────────────────────────────────────
 
     private sealed class Claims(IReadOnlyList<string> permissions) : AuthenticationStateProvider
@@ -590,12 +610,12 @@ public class WeatherDayHoursTests : IDisposable
     }
 
     [Fact]
-    public void On_the_dashboard_card_the_panel_heading_sits_one_level_below_the_cards_h2()
+    public async Task On_the_dashboard_card_the_panel_heading_sits_one_level_below_the_cards_h2()
     {
         WeatherWidget.LocalNow = static () => new DateTime(2026, 10, 23, 10, 0, 0);
         var (ctx, weather) = Context();
         ctx.UseInteractivity();
-        using var _ = ctx;
+        await using var _ = ctx;
         weather.Setup(w => w.CurrentAsync(null, It.IsAny<CancellationToken>())).ReturnsAsync(Ok(Current()));
         weather.Setup(w => w.DailyAsync(It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Ok(new WeatherDailyResponse { Point = Point, Status = WeatherStatus.Ok, Days = Days() }));
@@ -607,13 +627,14 @@ public class WeatherDayHoursTests : IDisposable
         ctx.Services.AddSingleton(weather.Object);
         ctx.Services.AddSingleton<AuthenticationStateProvider>(auth);
         ctx.Services.AddSingleton<Odyssey.Client.Services.IWeatherPointOptionsCache>(new Odyssey.Client.Services.WeatherPointOptionsCache(weather.Object, auth));
+        ctx.Services.AddSingleton(new Mock<Odyssey.Client.Services.IPageStateService>().Object);
 
         var card = ctx.Render<WeatherWidget>();
         card.WaitForAssertion(() => Assert.NotEmpty(card.FindAll("button.wx-day-btn")));
-        card.InvokeAsync(() => card.FindAll("button.wx-day-btn")[1].Click());
+        await card.InvokeAsync(() => card.FindAll("button.wx-day-btn")[1].Click());
 
         card.WaitForAssertion(() => Assert.Equal(24, card.FindAll(".wx-hours-scroll tbody tr").Count));
-        Assert.NotNull(card.Find("h2.wx-ttl"));
+        Assert.NotNull(card.Find("h2.wx-place"));
         Assert.Equal("3", card.Find(".wx-hours-h").GetAttribute("aria-level"));
         weather.Verify(w => w.HourlyForDayAsync(date, PointId, It.IsAny<CancellationToken>()), Times.Once);
     }

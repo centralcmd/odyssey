@@ -260,7 +260,8 @@ public sealed record OdsOption(string Value, string Label)
     /// <summary>
     /// Muted trailing text on the row — a reason or a qualifier, never colour or an icon alone
     /// (e.g. "in use" on a transaction tag another budget item already plans for). Rendered by
-    /// <c>OdsCombobox</c>.
+    /// <c>OdsCombobox</c>, and by <c>OdsInlineSelect</c> in its list only (DS Select <c>options[].hint</c>,
+    /// e.g. "Household default").
     /// </summary>
     public string? Note { get; init; }
 

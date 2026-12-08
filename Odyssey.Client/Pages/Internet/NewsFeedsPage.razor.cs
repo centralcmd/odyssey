@@ -335,6 +335,9 @@ public partial class NewsFeedsPage
         _canUpdate = user.HasPermission(PermissionClaims.NewsFeedsUpdate);
         _canDelete = user.HasPermission(PermissionClaims.NewsFeedsDelete);
         _canRequestAudio = user.HasPermission(PermissionClaims.PodcastAudioCreate);
+        _canMarkRead = user.HasPermission(PermissionClaims.NewsUpdate);
+        _canExtract = user.HasPermission(PermissionClaims.NewsExtract);
+        _canExtractAi = user.HasPermission(PermissionClaims.NewsExtractAi);
         _canReadSettings = user.HasPermission(PermissionClaims.SystemSettingsRead);
         _canReadFileStorage = user.HasPermission(PermissionClaims.FileStorageRead);
     }
@@ -554,7 +557,8 @@ public partial class NewsFeedsPage
     // ── The row menu ───────────────────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// View articles first (a podcast: View episodes, then Download all episodes), then only what the caller can do now (§3.3, AC 14, 32): an action the claim or the feed's
+    /// View articles first (a podcast: View episodes, then Download all episodes), then the whole-feed read-state and
+    /// extraction items (<see cref="AddBulkItems"/>), then only what the caller can do now (§3.3, AC 14, 32): an action the claim or the feed's
     /// state rules out is ABSENT, never dimmed. Delete… is offered on any feed — there is no archive-first step;
     /// Release only on a quarantined feed; Resume replaces Pause while paused and Unarchive replaces Archive while
     /// archived. The feed's tags are edited in its Edit dialog.
@@ -572,6 +576,8 @@ public partial class NewsFeedsPage
         {
             items.Add(Item("cloud_download", "Download all episodes", name, () => OpenDownloadAllAsync(feed)));
         }
+
+        AddBulkItems(items, feed, name);
 
         items.Add(new OdsMenuItem { Divider = true });
         if (_canUpdate)

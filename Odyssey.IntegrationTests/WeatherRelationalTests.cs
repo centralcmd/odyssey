@@ -238,6 +238,23 @@ public class WeatherRelationalTests(MariaDbFixture fixture)
         Assert.Equal(Noon, step.TimeUtc);
         var day = await verify.WeatherDays.SingleAsync(d => d.WeatherPointId == pointId && d.LocalDate == new DateOnly(2026, 10, 23));
         Assert.Equal(-7.5m, day.ForecastMinTempC);
+        Assert.Equal(70.0m, day.ForecastMeanRelativeHumidityPct);
+        Assert.Equal(1013.2m, day.ForecastMeanAirPressureHpa);
+        Assert.Equal(0.5m, day.ForecastMaxUvIndexClearSky);
+        Assert.Equal(180.0m, day.ForecastWindFromDirectionDeg);
+
+        // The widest values each column must hold keep their one decimal on the real engine.
+        day.ForecastWindFromDirectionDeg = 359.9m;
+        day.ForecastMeanRelativeHumidityPct = 100.0m;
+        day.ForecastMeanAirPressureHpa = 1084.8m;
+        day.ForecastMaxUvIndexClearSky = 12.7m;
+        await verify.SaveChangesAsync();
+        await using var reread = NewContext();
+        var widest = await reread.WeatherDays.AsNoTracking().SingleAsync(d => d.WeatherPointId == pointId && d.LocalDate == new DateOnly(2026, 10, 23));
+        Assert.Equal(359.9m, widest.ForecastWindFromDirectionDeg);
+        Assert.Equal(100.0m, widest.ForecastMeanRelativeHumidityPct);
+        Assert.Equal(1084.8m, widest.ForecastMeanAirPressureHpa);
+        Assert.Equal(12.7m, widest.ForecastMaxUvIndexClearSky);
     }
 
     // ── Keys (AC 25) ──────────────────────────────────────────────────────────────────────────────

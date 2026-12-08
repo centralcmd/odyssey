@@ -32,6 +32,9 @@ public partial class ChartRangeDialog
     /// <summary>The reader's main currency, named in the select's help as the default.</summary>
     [Parameter] public string? MainCurrencyCode { get; set; }
 
+    /// <summary>What the base currency denominates, the Base currency select's help before its default.</summary>
+    [Parameter] public string BaseCurrencyHelp { get; set; } = "Rates are shown in this currency.";
+
     /// <summary>The base on Apply, before <see cref="OnApplyScale"/> and <see cref="OnApply"/>. Only raised when <see cref="BaseCurrency"/> is set.</summary>
     [Parameter] public EventCallback<string> OnApplyBaseCurrency { get; set; }
 
@@ -70,13 +73,14 @@ public partial class ChartRangeDialog
 
     private string Subtitle =>
         Interval is not null ? "Choose the currency, the period, the resolution and how the chart reads."
-        : BaseCurrency is not null ? "Choose the currency, the period and how the chart reads."
+        : BaseCurrency is not null && Scale is not null ? "Choose the currency, the period and how the chart reads."
+        : BaseCurrency is not null ? "Choose the currency and the period the chart covers."
         : Scale is not null ? "Choose the period the chart covers and how it reads."
         : "Choose the period the chart covers.";
 
     private string BaseHelp => string.IsNullOrEmpty(MainCurrencyCode)
-        ? "Rates are shown in this currency."
-        : $"Rates are shown in this currency. Defaults to your main currency ({MainCurrencyCode}).";
+        ? BaseCurrencyHelp
+        : $"{BaseCurrencyHelp} Defaults to your main currency ({MainCurrencyCode}).";
 
     private string? _base;
 

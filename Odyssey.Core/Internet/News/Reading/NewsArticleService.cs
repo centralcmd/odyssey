@@ -431,6 +431,16 @@ public sealed class NewsArticleService(
     /// Repeating the request while <c>hasMore</c> marks exactly the matching set.
     /// </summary>
     public Task<MarkNewsReadResult> MarkReadAsync(MarkNewsRead request, CancellationToken cancellationToken) =>
+        MarkAllAsync(request, isRead: true, cancellationToken);
+
+    /// <summary>
+    /// <c>POST …/mark-unread</c>: the mirror of <see cref="MarkReadAsync"/> over the READ articles the filters match, so a
+    /// feed's ⋯ Mark all as unread undoes Mark all as read. Same scope rules, cap and <c>hasMore</c> repeat.
+    /// </summary>
+    public Task<MarkNewsReadResult> MarkUnreadAsync(MarkNewsRead request, CancellationToken cancellationToken) =>
+        MarkAllAsync(request, isRead: false, cancellationToken);
+
+    private Task<MarkNewsReadResult> MarkAllAsync(MarkNewsRead request, bool isRead, CancellationToken cancellationToken) =>
         NewsQueryGuard.RunAsync(async () =>
         {
             ArgumentNullException.ThrowIfNull(request);
@@ -441,7 +451,10 @@ public sealed class NewsArticleService(
             }
 
             var filter = new NewsArticleFilter(
-                Sorted(request.FeedIds), Sorted(request.TagIds), [NewsArticleReadStatus.Unread], ListQuery.NormalizeSearch(request.Search),
+                Sorted(request.FeedIds),
+                Sorted(request.TagIds),
+                [isRead ? NewsArticleReadStatus.Unread : NewsArticleReadStatus.Read],
+                ListQuery.NormalizeSearch(request.Search),
                 request.From?.UtcDateTime, request.To?.UtcDateTime, request.IncludeArchivedFeeds, NewsArticleSortBy.Newest);
             var terms = Terms(filter.Search);
             var scope = await ResolveScopeAsync(filter, (field, message) => NewsErrors.MarkReadScope(field, message), cancellationToken);
@@ -454,8 +467,10 @@ public sealed class NewsArticleService(
             var marked = 0;
             foreach (var chunk in ids.Take(NewsLimits.MaxMarkReadPerRequest).Chunk(MarkReadChunk))
             {
-                var articles = await context.NewsArticles.News().Where(a => chunk.Contains(a.NewsArticleId) && !a.IsRead).ToListAsync(cancellationToken);
-                marked += await ApplyReadAsync(articles, isRead: true, cancellationToken);
+                var articles = await context.NewsArticles.News()
+                    .Where(a => chunk.Contains(a.NewsArticleId) && a.IsRead != isRead)
+                    .ToListAsync(cancellationToken);
+                marked += await ApplyReadAsync(articles, isRead, cancellationToken);
                 context.ChangeTracker.Clear();
             }
 

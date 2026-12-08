@@ -49,6 +49,49 @@ public static class WeatherVisuals
         return items;
     }
 
+    /// <summary>
+    /// The dashboard card's picker (design system · Weather.jsx WeatherWidget): the same choices as
+    /// <see cref="PickerOptions"/>, but the household default reads as its bare name, with a muted
+    /// "Household default" note in the list only — the trigger shows just the place.
+    /// </summary>
+    public static IReadOnlyList<OdsOption> CardPickerOptions(WeatherPointOptions options)
+    {
+        var household = HouseholdDefault(options);
+        var items = new List<OdsOption>
+        {
+            household is not null
+                ? new(FollowHouseholdDefault, household.Name) { Note = "Household default" }
+                : new(FollowHouseholdDefault, "Household default"),
+        };
+        items.AddRange(Selectable(options)
+            .Where(p => household is null || p.WeatherPointId != household.WeatherPointId)
+            .Select(p => new OdsOption(p.WeatherPointId.ToString("D"), p.Name)));
+        return items;
+    }
+
+    /// <summary>
+    /// The attribution's address written out for a tooltip, which cannot hold a working link: the served URL
+    /// without its scheme or a trailing slash ("api.met.no"). Never a client constant.
+    /// </summary>
+    public static string AttributionAddress(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return string.Empty;
+        }
+
+        var text = url.Trim();
+        foreach (var scheme in new[] { "https://", "http://" })
+        {
+            if (text.StartsWith(scheme, StringComparison.OrdinalIgnoreCase))
+            {
+                text = text[scheme.Length..];
+                break;
+            }
+        }
+        return text.TrimEnd('/');
+    }
+
     /// <summary>The caller's own point, or the household default when it is unset or no longer selectable.</summary>
     public static string PickerValue(WeatherPointOptions options, WeatherPointRef? own) =>
         own is not null && Selectable(options).Any(p => p.WeatherPointId == own.WeatherPointId)
@@ -251,6 +294,16 @@ public static class WeatherVisuals
     public static string Pct(decimal? value) => value is { } v ? $"{Whole(v)} %" : "—";
 
     public static string Hpa(decimal? value) => value is { } v ? $"{Whole(v)} hPa" : "—";
+
+    /// <summary>A whole UV index, <c>UV 3</c>; <c>UV —</c> when the forecast carries none.</summary>
+    public static string Uv(decimal? value) => value is { } v ? $"UV {Whole(v)}" : "UV —";
+
+    /// <summary>A UV index as a whole number, for a sentence: <c>3</c>.</summary>
+    public static string UvIndex(decimal value) => Whole(value);
+
+    /// <summary>The CSS that turns the navigation arrow to point where a wind FROM <paramref name="degrees"/> blows to.</summary>
+    public static string WindArrowStyle(decimal degrees) =>
+        $"transform: rotate({((double)degrees + 180).ToString("0", CultureInfo.InvariantCulture)}deg)";
 
     private static string Whole(decimal v) => Math.Round(v, MidpointRounding.AwayFromZero).ToString("0", CultureInfo.InvariantCulture);
 

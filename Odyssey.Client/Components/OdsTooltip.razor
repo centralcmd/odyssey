@@ -7,6 +7,10 @@
     surface; put essential info in a visible label instead. ShowOnClick opens it
     on a tap as well, for an info button whose note is not essential.
 
+    Esc dismisses an open bubble while focus is on (or in) its trigger, without moving focus — the design's
+    Tooltip does the same (WCAG 1.4.13 Content on Hover or Focus). The bubble stays controlled here for that,
+    so Visible is a parameter of this component rather than an unmatched attribute.
+
     LabelContent replaces the text with structured markup (the design's `label` node) — for an info
     note with a lead, rows and a footnote. Label stays required: a structured bubble is not linked
     to its trigger, so the caller still needs the plain text for the trigger's aria-describedby.
@@ -16,7 +20,11 @@
             TooltipContent="LabelContent"
             Arrow="true"
             ShowOnClick="ShowOnClick"
+            Placement="Placement"
+            Visible="_visible"
+            VisibleChanged="OnVisibleChanged"
             Class="@Class"
+            @onkeydown="OnKeyDown"
             @attributes="UserAttributes">
     @ChildContent
 </MudTooltip>
@@ -38,6 +46,40 @@
     /// button), so a touch screen, which has no hover, can reach it.
     /// </summary>
     [Parameter] public bool ShowOnClick { get; set; }
+
+    /// <summary>
+    /// Which side of the trigger the bubble opens on. The design's Tooltip keeps its bubble inside the viewport;
+    /// MudTooltip does not clamp, so a trigger at a card's right edge with a wide note opens it to the left.
+    /// </summary>
+    [Parameter] public Placement Placement { get; set; } = Placement.Bottom;
+
+    /// <summary>Whether the bubble is open. Normally left to hover, focus and (with ShowOnClick) a tap.</summary>
+    [Parameter] public bool Visible { get; set; }
+
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+
+    private bool _visible;
+    private bool _visibleParameter;
+
+    // Follow the parameter only when the caller changes it, so a parent re-render cannot close a bubble the
+    // reader opened by hover or focus.
+    protected override void OnParametersSet()
+    {
+        if (Visible != _visibleParameter)
+        {
+            _visibleParameter = Visible;
+            _visible = Visible;
+        }
+    }
+
+    private Task OnVisibleChanged(bool visible)
+    {
+        _visible = visible;
+        return VisibleChanged.InvokeAsync(visible);
+    }
+
+    private Task OnKeyDown(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e) =>
+        e.Key == "Escape" && _visible ? OnVisibleChanged(false) : Task.CompletedTask;
 
     [Parameter(CaptureUnmatchedValues = true)]
     public Dictionary<string, object>? UserAttributes { get; set; }

@@ -127,6 +127,9 @@ public static class WeatherComposer
 
         var winds = effectiveForDay.Where(step => step.WindSpeedMps is not null).Select(step => step.WindSpeedMps!.Value).ToList();
         var gusts = effectiveForDay.Where(step => step.WindGustMps is not null).Select(step => step.WindGustMps!.Value).ToList();
+        var humidities = effectiveForDay.Where(step => step.RelativeHumidityPct is not null).Select(step => step.RelativeHumidityPct!.Value).ToList();
+        var pressures = effectiveForDay.Where(step => step.AirPressureHpa is not null).Select(step => step.AirPressureHpa!.Value).ToList();
+        var uvs = effectiveForDay.Where(step => step.UvIndexClearSky is not null).Select(step => step.UvIndexClearSky!.Value).ToList();
 
         return new ForecastHalf(
             Covering(effectiveForDay, noonUtc)?.SymbolCode,
@@ -136,7 +139,40 @@ public static class WeatherComposer
             gusts.Count > 0 ? gusts.Max() : null,
             precipitation is { } p ? Math.Round(p, 1, MidpointRounding.AwayFromZero) : null,
             CoverageHours(overlapping ?? effectiveForDay, dayStartUtc, dayEndUtc),
-            effectiveForDay.Max(step => step.RunProviderUpdatedAt));
+            effectiveForDay.Max(step => step.RunProviderUpdatedAt),
+            DominantWindFromDeg(effectiveForDay),
+            humidities.Count > 0 ? Math.Round(humidities.Average(), 1, MidpointRounding.AwayFromZero) : null,
+            pressures.Count > 0 ? Math.Round(pressures.Average(), 1, MidpointRounding.AwayFromZero) : null,
+            uvs.Count > 0 ? uvs.Max() : null);
+    }
+
+    /// <summary>
+    /// The day's dominant wind direction (degrees FROM, 0–360): the vector mean of the steps' directions, each weighted
+    /// by its speed, so a calm step barely moves it and north-west and north-east average to north, not south. Null when
+    /// no step has both a direction and a speed, or when the winds cancel out (no direction dominates).
+    /// </summary>
+    public static decimal? DominantWindFromDeg(IReadOnlyList<WeatherForecastStep> steps)
+    {
+        double x = 0, y = 0, total = 0;
+        foreach (var step in steps)
+        {
+            if (step is { WindFromDirectionDeg: { } deg, WindSpeedMps: { } speed } && speed > 0)
+            {
+                var radians = (double)deg * Math.PI / 180;
+                x += (double)speed * Math.Sin(radians);
+                y += (double)speed * Math.Cos(radians);
+                total += (double)speed;
+            }
+        }
+
+        // A resultant under 5 % of the summed speeds is no prevailing direction worth an arrow.
+        if (total <= 0 || Math.Sqrt((x * x) + (y * y)) < total * 0.05)
+        {
+            return null;
+        }
+
+        var degrees = Math.Round((Math.Atan2(x, y) * 180 / Math.PI + 360) % 360, 1, MidpointRounding.AwayFromZero);
+        return (decimal)(degrees >= 360 ? 0 : degrees);
     }
 
     /// <summary>Whole hours of <c>[dayStart, dayEnd)</c> that some effective step's period covers.</summary>
@@ -163,4 +199,8 @@ public sealed record ForecastHalf(
     decimal? MaxWindGustMps,
     decimal? PrecipitationMm,
     int CoverageHours,
-    DateTime IssuedAtUtc);
+    DateTime IssuedAtUtc,
+    decimal? WindFromDirectionDeg = null,
+    decimal? MeanRelativeHumidityPct = null,
+    decimal? MeanAirPressureHpa = null,
+    decimal? MaxUvIndexClearSky = null);

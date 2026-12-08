@@ -130,4 +130,10 @@ public sealed record NetWorthRange(NetWorthRangePreset Preset, DateOnly? From = 
 public sealed class HomePageState
 {
     public NetWorthRange? NetWorthRange { get; set; }
+
+    /// <summary>The currency the net-worth chart is drawn in; null follows the user's main currency.</summary>
+    public string? NetWorthCurrencyCode { get; set; }
+
+    /// <summary>The currency the allocation donuts are drawn in; null follows the user's main currency.</summary>
+    public string? AllocationCurrencyCode { get; set; }
 }
