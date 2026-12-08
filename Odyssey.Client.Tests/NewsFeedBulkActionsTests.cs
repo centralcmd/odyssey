@@ -172,7 +172,7 @@ public class NewsFeedBulkActionsTests
         cut.WaitForAssertion(() => Assert.Contains("Marked 5,002 articles as read.", Toasts(cut), StringComparison.Ordinal));
 
         await Click(cut, page, feed, "Mark all as read");
-        cut.WaitForAssertion(() => Assert.Contains("Couldn’t mark the articles as read. Try again.", Toasts(cut), StringComparison.Ordinal));
+        cut.WaitForAssertion(() => Assert.Contains("Couldn’t mark the articles. Try again.", Toasts(cut), StringComparison.Ordinal));
         context.News.Verify(n => n.GetFeedAsync(feed.Id, It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -280,5 +280,22 @@ public class NewsFeedBulkActionsTests
         cut.WaitForAssertion(() => Assert.Contains(NewsExtractionTexts.QueueFull, cut.Markup, StringComparison.Ordinal));
         Assert.NotEmpty(cut.FindAll($"#{NewsAiExtractionDialog.ConfirmId}"));
         Assert.DoesNotContain("Queued", Toasts(cut), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task With_AI_closing_the_dialog_returns_focus_to_the_feeds_menu_trigger()
+    {
+        var feed = Feed("Harbour Gazette");
+        await using var context = Context([feed]);
+        context.News.Setup(n => n.GetAiExtractionOptionsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(Ok(NewsAiExtractionDialogTests.Options()));
+        var (cut, page) = Render(context, 1);
+
+        await Click(cut, page, feed, "Extract full articles with AI…");
+        cut.WaitForElement("[data-dialog-cancel]").Click();
+
+        // The dialog stays mounted while closed, so OdsModal's after-close render runs and hands focus back to the ⋯.
+        cut.WaitForAssertion(() => Assert.Contains(
+            context.Ctx.JSInterop.Invocations,
+            i => i.Identifier == "odsRestoreFocusOwner" && Equals(i.Arguments.SingleOrDefault(), NewsFeedCard.MenuTriggerId(feed.Id))));
     }
 }

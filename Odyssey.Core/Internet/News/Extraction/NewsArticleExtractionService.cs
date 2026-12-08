@@ -165,7 +165,10 @@ public sealed class NewsArticleExtractionService(OdysseyContext context, TimePro
         }
 
         var candidates = await NewsQueryGuard.RunAsync(() => context.NewsArticles.AsNoTracking()
+            // The scheme test is the cheap half of FetchableLink, pushed into the query so a feed whose newest links are not
+            // web URLs cannot hide its older eligible articles from the scan; the full check runs in memory below.
             .Where(a => a.NewsFeedId == feedId && a.Link != null
+                && (a.Link.StartsWith("https://") || a.Link.StartsWith("http://"))
                 && !context.NewsArticleExtractions.Any(e => e.NewsArticleId == a.NewsArticleId && e.Method == method))
             .OrderByDescending(a => a.SortAtUtc).ThenByDescending(a => a.NewsArticleId)
             .Take(NewsLimits.MaxFeedExtractionScan)
@@ -180,6 +183,9 @@ public sealed class NewsArticleExtractionService(OdysseyContext context, TimePro
             return new NewsFeedExtractionResult();
         }
 
+        // A method's own gates first, as for one article: a switched-off or stale AI request is refused for that, not
+        // for a full queue.
+        var budget = validate is null ? int.MaxValue : await validate(cancellationToken);
         var waiting = await context.NewsArticleExtractions.AsNoTracking()
             .CountAsync(e => e.RequestedByUserId == userId && e.Status == NewsExtractionStatus.Queued, cancellationToken);
         var places = NewsLimits.MaxQueuedExtractionsPerUser - waiting;
@@ -188,10 +194,7 @@ public sealed class NewsArticleExtractionService(OdysseyContext context, TimePro
             throw NewsErrors.ExtractionQueueFull(NewsLimits.MaxQueuedExtractionsPerUser);
         }
 
-        if (validate is not null)
-        {
-            places = Math.Min(places, await validate(cancellationToken));
-        }
+        places = Math.Min(places, budget);
 
         var chosen = eligible.Take(places).ToList();
         foreach (var (id, link) in chosen)
@@ -207,9 +210,17 @@ public sealed class NewsArticleExtractionService(OdysseyContext context, TimePro
         }
         catch (DbUpdateException)
         {
-            // A concurrent request created a row for one of these articles first (the unique (article, method) index).
+            // A concurrent request that created a row for one of these articles first (the unique (article, method)
+            // index) is news-busy, and a retry queues the rest. Anything else is a real fault and is not disguised.
             context.ChangeTracker.Clear();
-            throw NewsErrors.Busy();
+            var ids = chosen.Select(c => c.Id).ToList();
+            if (await context.NewsArticleExtractions.AsNoTracking()
+                .AnyAsync(e => ids.Contains(e.NewsArticleId) && e.Method == method, cancellationToken))
+            {
+                throw NewsErrors.Busy();
+            }
+
+            throw;
         }
 
         return new NewsFeedExtractionResult { QueuedCount = chosen.Count, RemainingCount = eligible.Count - chosen.Count };

@@ -68,16 +68,23 @@ public partial class NewsFeedsPage
 
     private async Task MarkAllAsync(ExistingNewsFeed feed, bool isRead)
     {
-        if (!_busyIds.Add(feed.Id))
+        if (!_canMarkRead || !_busyIds.Add(feed.Id))
         {
             return;
         }
 
         StateHasChanged();
-        var filter = new NewsArticleListFilter { FeedIds = [feed.Id], IncludeArchivedFeeds = true };
-        var run = new NewsMarkAllRun(News, Time);
-        var result = await run.RunAsync(filter, Time.GetUtcNow().UtcDateTime, _ => Task.CompletedTask, isRead);
-        _busyIds.Remove(feed.Id);
+        NewsMarkAllResult result;
+        try
+        {
+            var filter = new NewsArticleListFilter { FeedIds = [feed.Id], IncludeArchivedFeeds = true };
+            var run = new NewsMarkAllRun(News, Time);
+            result = await run.RunAsync(filter, Time.GetUtcNow().UtcDateTime, _ => Task.CompletedTask, isRead);
+        }
+        finally
+        {
+            _busyIds.Remove(feed.Id);
+        }
 
         if (result.Total > 0)
         {
@@ -91,8 +98,8 @@ public partial class NewsFeedsPage
         Say(result.End switch
         {
             NewsMarkAllEnd.Finished => NewsFeedback.Success(Snackbar, MarkAllText(feed, result.Total, isRead)),
-            NewsMarkAllEnd.Failed or NewsMarkAllEnd.OutOfDate => NewsFeedback.Failure(Snackbar, MarkAllFailureText(isRead)),
-            _ => NewsFeedback.Failure(Snackbar, $"{MarkAllText(feed, result.Total, isRead)} {MarkAllFailureText(isRead)}"),
+            NewsMarkAllEnd.Failed or NewsMarkAllEnd.OutOfDate => NewsFeedback.Failure(Snackbar, MarkAllFailureText),
+            _ => NewsFeedback.Failure(Snackbar, $"{MarkAllText(feed, result.Total, isRead)} {MarkAllFailureText}"),
         });
         StateHasChanged();
     }
@@ -111,8 +118,8 @@ public partial class NewsFeedsPage
         return $"Marked {unit} as {(isRead ? "read" : "unread")}.";
     }
 
-    private static string MarkAllFailureText(bool isRead) =>
-        isRead ? "Couldn’t mark the articles as read. Try again." : "Couldn’t mark the articles as unread. Try again.";
+    /// <summary>The design's one failure line for both directions (NewsFeeds.jsx, markAllOf).</summary>
+    internal const string MarkAllFailureText = "Couldn’t mark the articles. Try again.";
 
     private async Task ExtractAllAsync(ExistingNewsFeed feed)
     {
@@ -122,8 +129,16 @@ public partial class NewsFeedsPage
         }
 
         StateHasChanged();
-        var result = await News.RequestFeedStandardExtractionAsync(feed.Id);
-        _busyIds.Remove(feed.Id);
+        ApiResult<NewsFeedExtractionResult> result;
+        try
+        {
+            result = await News.RequestFeedStandardExtractionAsync(feed.Id);
+        }
+        finally
+        {
+            _busyIds.Remove(feed.Id);
+        }
+
         if (result is { IsSuccess: true, Value: { } outcome })
         {
             Say(NewsFeedback.Success(Snackbar, ExtractAllText(outcome, ai: false)));
@@ -149,14 +164,11 @@ public partial class NewsFeedsPage
         StateHasChanged();
     }
 
-    private void OnAiFeedOpenChanged(bool open)
-    {
-        _aiFeedOpen = open;
-        if (!open)
-        {
-            _aiFeed = null;
-        }
-    }
+    /// <summary>
+    /// Only the open flag flips: the dialog stays mounted while closed so OdsModal can hand focus back to the card's ⋯
+    /// trigger; the next open replaces it through a fresh key.
+    /// </summary>
+    private void OnAiFeedOpenChanged(bool open) => _aiFeedOpen = open;
 
     private void OnAiFeedQueued(NewsFeedExtractionResult outcome) =>
         Say(NewsFeedback.Success(Snackbar, ExtractAllText(outcome, ai: true)));

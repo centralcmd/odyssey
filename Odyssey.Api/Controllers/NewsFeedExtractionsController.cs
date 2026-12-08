@@ -13,7 +13,9 @@ namespace Odyssey.Api.Controllers;
 /// article feed that has a link and no request of that method yet, newest first, up to the caller's free queue places
 /// (and, for AI, today's remaining AI extractions). Only queues: the worker fetches the pages, as for one article, and
 /// each article's copy is read through its own <c>…/extractions/{method}</c>. The claims, rate-limit policies and gates
-/// are the one-article endpoints'. A podcast, or a feed pending deletion, is a <c>404</c>.
+/// are the one-article endpoints'. A podcast, or a feed pending deletion, is a <c>404</c>. The answer is <c>200</c> with a
+/// count, not the one-article <c>202</c> + <c>Location</c>: there is no single resource to poll, and each queued
+/// article's state is read through its own extraction endpoint.
 /// </summary>
 [ApiController]
 [Route("api/news-feeds/{id:guid}/extractions")]

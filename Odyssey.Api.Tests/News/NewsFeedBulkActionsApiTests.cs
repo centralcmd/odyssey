@@ -204,6 +204,49 @@ public class NewsFeedBulkActionsApiTests(NewsFeedBulkActionsApiTests.Host host) 
     }
 
     [Fact]
+    public async Task Standard_scans_the_newest_eligible_articles_up_to_the_scan_cap_past_any_non_web_links()
+    {
+        // One past the cap: the oldest article is the only one with a web link, so it is found only because non-web links
+        // are filtered before the cap applies.
+        var (factory, feed, articles) = await SeedAsync(NewsLimits.MaxFeedExtractionScan + 1);
+        await factory.WithContextAsync(async context =>
+        {
+            foreach (var row in await context.NewsArticles.Where(a => a.NewsFeedId == feed && a.NewsArticleId != articles[0]).ToListAsync())
+            {
+                row.Link = $"mailto:{row.NewsArticleId:N}@example.com";
+            }
+
+            await context.SaveChangesAsync();
+        });
+        using var client = factory.CreateClient();
+
+        var oldest = await (await client.PostAsync(FeedStandard(feed), null)).ReadAsync<NewsFeedExtractionResult>();
+
+        Assert.Equal((1, 0), (oldest.QueuedCount, oldest.RemainingCount));
+        Assert.Equal(articles[0], await factory.WithContextAsync(c => c.NewsArticleExtractions.AsNoTracking().Select(e => e.NewsArticleId).SingleAsync()));
+
+        // Now every other article is eligible (cap + 0 of them, the oldest having its row): the scan stops at the cap, so
+        // RemainingCount counts what the scan saw past the free places (50 − 1 waiting), not the whole feed.
+        await factory.WithContextAsync(async context =>
+        {
+            foreach (var row in await context.NewsArticles.Where(a => a.NewsFeedId == feed && a.NewsArticleId != articles[0]).ToListAsync())
+            {
+                row.Link = $"https://www.example.com/story/{row.NewsArticleId:N}";
+            }
+
+            await context.SaveChangesAsync();
+        });
+
+        var capped = await (await client.PostAsync(FeedStandard(feed), null)).ReadAsync<NewsFeedExtractionResult>();
+
+        var places = NewsLimits.MaxQueuedExtractionsPerUser - 1;
+        Assert.Equal((places, NewsLimits.MaxFeedExtractionScan - places), (capped.QueuedCount, capped.RemainingCount));
+        var queued = await factory.WithContextAsync(c => c.NewsArticleExtractions.AsNoTracking()
+            .Where(e => e.NewsArticleId != articles[0]).Select(e => e.NewsArticleId).ToListAsync());
+        Assert.True(articles.TakeLast(places).ToHashSet().SetEquals(queued));
+    }
+
+    [Fact]
     public async Task Standard_on_a_feed_switched_off_is_409_off_and_queues_nothing()
     {
         var (factory, feed, _) = await SeedAsync(2, NewsExtractionMode.Off);
@@ -307,6 +350,43 @@ public class NewsFeedBulkActionsApiTests(NewsFeedBulkActionsApiTests.Host host) 
         Assert.Equal(NewsErrorCodes.AiExtractionDisabled, (await off.ProblemAsync()).Code());
 
         Assert.Equal(0, await factory.WithContextAsync(c => c.NewsArticleExtractions.CountAsync()));
+    }
+
+    [Fact]
+    public async Task Ai_with_consent_missing_from_the_body_is_400_consent_and_queues_nothing()
+    {
+        var (factory, feed, _) = await SeedAsync(1);
+        using var client = factory.CreateClient();
+        var version = await EnableAiAsync(factory, client);
+
+        var response = await client.PostAsJsonAsync(FeedAi(feed), new { disclosureVersion = version });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.True((await response.ProblemAsync()).HasError("consent"));
+        Assert.Equal(0, await factory.WithContextAsync(c => c.NewsArticleExtractions.CountAsync()));
+    }
+
+    [Fact]
+    public async Task Ai_switched_off_is_refused_for_that_even_when_the_queue_is_also_full()
+    {
+        var (factory, feed, _) = await SeedAsync(1);
+        using var client = factory.CreateClient();
+        var version = await EnableAiAsync(factory, client);
+        await factory.WithContextAsync(async context =>
+        {
+            for (var i = 0; i < NewsLimits.MaxQueuedExtractionsPerUser; i++)
+            {
+                context.NewsArticleExtractions.Add(Waiting(Guid.NewGuid()));
+            }
+
+            await context.SaveChangesAsync();
+        });
+        await factory.SetSystemSettingAsync(SystemSettingsKeys.NewsAiExtractionEnabled, "false");
+
+        var response = await client.PostAsJsonAsync(FeedAi(feed), new NewsAiExtractionRequest { Consent = true, DisclosureVersion = version });
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Equal(NewsErrorCodes.AiExtractionDisabled, (await response.ProblemAsync()).Code());
     }
 
     [Fact]
