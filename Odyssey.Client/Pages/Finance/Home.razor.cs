@@ -66,7 +66,7 @@ public partial class Home
     // ── Net-worth chart currency ──
     // The reader's pick from the chart's settings, kept in the same page state. Null follows the main
     // currency; a kept code that is no longer an active currency falls back to it. Only the chart follows
-    // it: the header figure stays in the main currency, and the allocation donuts have a pick of their own.
+    // it: the header figure stays in the main currency, and each allocation well has a pick of its own.
     private string? _chartCurrencyCode;
     private IReadOnlyList<OdsOption> _currencyOptions = [];
 
@@ -78,26 +78,23 @@ public partial class Home
 
     private string HistoryCurrency => _historyCurrencyCode ?? ChartCurrency;
 
-    // ── Allocation currency ──
-    // The same pick for the asset / liability donuts, behind their settings buttons and kept in the same page
-    // state. Null follows the main currency, whose figures are the header's own totals; any other code fetches
-    // the totals again in it. Only the donuts follow it.
-    private string? _allocationCurrencyCode;
-    private AccountTotals? _allocationTotals;
-    private bool _allocationDialogOpen;
-    private int _allocationRequest;
+    // ── Allocation currencies ──
+    // One pick per well — the asset well and the liability well each have their own settings button, dialog and
+    // currency, kept in the same page state, so one can read NOK and the other SEK. Null follows the main
+    // currency, whose figures are the header's own totals; any other code fetches the totals again in it. Only
+    // that well follows it.
+    private readonly AllocationPick _assetAllocation = new("asset");
+    private readonly AllocationPick _liabilityAllocation = new("liability");
 
-    // The pick whose fetch failed and has not been said yet. The first load fetches the header's totals and the
-    // donuts' side by side, so the allocation can fail before the header's totals (the fallback it names) land.
-    private string? _unannouncedAllocationFailure;
+    // What each well draws: the header's totals for the main currency, else its own. A failed fetch falls back to
+    // the header's totals, and the formatting follows whichever response is drawn, never the pick.
+    private AccountTotals? ShownAssetAllocation => DashboardFigures.ShownAllocation(_assetAllocation.Totals, _totals);
 
-    private string AllocationCurrency => _allocationCurrencyCode ?? _mainCurrencyCode;
+    private AccountTotals? ShownLiabilityAllocation => DashboardFigures.ShownAllocation(_liabilityAllocation.Totals, _totals);
 
-    // What the donuts draw: the header's totals for the main currency, else their own. A failed fetch falls back
-    // to the header's totals, and the formatting follows whichever response is drawn, never the pick.
-    private AccountTotals? ShownAllocation => DashboardFigures.ShownAllocation(_allocationTotals, _totals);
+    private string ShownAssetAllocationCurrency => DashboardFigures.AllocationCurrency(ShownAssetAllocation, _mainCurrencyCode);
 
-    private string ShownAllocationCurrency => DashboardFigures.AllocationCurrency(ShownAllocation, _mainCurrencyCode);
+    private string ShownLiabilityAllocationCurrency => DashboardFigures.AllocationCurrency(ShownLiabilityAllocation, _mainCurrencyCode);
 
     /// <summary>Unique per page instance: the id the chart's info button is described by.</summary>
     private string ChartAboutId { get; } = $"nw-about-{Guid.NewGuid():N}";
@@ -112,7 +109,8 @@ public partial class Home
         await LoadPermissionsAsync();
 
         string? keptChartCurrency = null;
-        string? keptAllocationCurrency = null;
+        string? keptAssetCurrency = null;
+        string? keptLiabilityCurrency = null;
         if (_canReadAccounts && await PageState.LoadAsync<HomePageState>(PageStateKey) is { } kept)
         {
             if (kept.NetWorthRange is { Error: null } range)
@@ -121,7 +119,7 @@ public partial class Home
             }
 
             keptChartCurrency = kept.NetWorthCurrencyCode;
-            keptAllocationCurrency = kept.AllocationCurrencyCode;
+            (keptAssetCurrency, keptLiabilityCurrency) = DashboardFigures.KeptAllocationCurrencies(kept);
         }
 
         // The currency is resolved once, before the fan-out, for every surface that prices in it: the net-worth
@@ -134,7 +132,7 @@ public partial class Home
 
         if (_canReadAccounts)
         {
-            await ResolveKeptCurrenciesAsync(keptChartCurrency, keptAllocationCurrency);
+            await ResolveKeptCurrenciesAsync(keptChartCurrency, keptAssetCurrency, keptLiabilityCurrency);
         }
 
         var work = new List<Task>();
@@ -210,12 +208,13 @@ public partial class Home
         _isLoadingAccounts = false;
     }
 
-    // The header's totals and the donuts' go out together; a failed allocation fetch that settled before the
-    // header's totals is said once both have.
+    // The header's totals and each well's go out together; a failed allocation fetch that settled before the
+    // header's totals is said once all have.
     private async Task LoadTotalsAndAllocationAsync()
     {
-        await Task.WhenAll(LoadTotalsAsync(), LoadAllocationAsync());
-        AnnounceAllocationFallback();
+        await Task.WhenAll(LoadTotalsAsync(), LoadAllocationAsync(_assetAllocation), LoadAllocationAsync(_liabilityAllocation));
+        AnnounceAllocationFallback(_assetAllocation);
+        AnnounceAllocationFallback(_liabilityAllocation);
     }
 
     // The reconstructed series over the reader's period. `to` is sent only for a custom end the
@@ -262,51 +261,57 @@ public partial class Home
     {
         NetWorthRange = _range,
         NetWorthCurrencyCode = _chartCurrencyCode,
-        AllocationCurrencyCode = _allocationCurrencyCode,
+        AssetAllocationCurrencyCode = _assetAllocation.CurrencyCode,
+        LiabilityAllocationCurrencyCode = _liabilityAllocation.CurrencyCode,
     });
 
-    private async Task ApplyAllocationCurrencyAsync(string code)
+    private Task ApplyAssetAllocationCurrencyAsync(string code) => ApplyAllocationCurrencyAsync(_assetAllocation, code);
+
+    private Task ApplyLiabilityAllocationCurrencyAsync(string code) => ApplyAllocationCurrencyAsync(_liabilityAllocation, code);
+
+    // A well's pick changes that well alone; the other keeps its currency and its totals.
+    private async Task ApplyAllocationCurrencyAsync(AllocationPick pick, string code)
     {
-        _allocationCurrencyCode = DashboardFigures.KeptCurrency(code, _currencyOptions, _mainCurrencyCode);
+        pick.CurrencyCode = DashboardFigures.KeptCurrency(code, _currencyOptions, _mainCurrencyCode);
         SavePageState();
-        await LoadAllocationAsync();
+        await LoadAllocationAsync(pick);
     }
 
-    // The donuts' totals in the reader's currency. The main currency needs no call of its own: the header's
-    // totals are already in it. A newer pick overtakes a slower request; only the latest may land.
-    private async Task LoadAllocationAsync()
+    // A well's totals in the reader's currency. The main currency needs no call of its own: the header's totals
+    // are already in it. A newer pick overtakes a slower request; only the latest may land.
+    private async Task LoadAllocationAsync(AllocationPick pick)
     {
-        var version = ++_allocationRequest;
-        if (_allocationCurrencyCode is not { } code)
+        var version = ++pick.Request;
+        if (pick.CurrencyCode is not { } code)
         {
-            _allocationTotals = null;
-            _unannouncedAllocationFailure = null;
+            pick.Totals = null;
+            pick.UnannouncedFailure = null;
             return;
         }
 
         var result = await Accounts.GetTotalsAsync(code);
-        if (version != _allocationRequest)
+        if (version != pick.Request)
         {
             return;
         }
 
-        _allocationTotals = result.IsSuccess ? result.Value : null;
-        _unannouncedAllocationFailure = _allocationTotals is null ? code : null;
-        AnnounceAllocationFallback();
+        pick.Totals = result.IsSuccess ? result.Value : null;
+        pick.UnannouncedFailure = pick.Totals is null ? code : null;
+        AnnounceAllocationFallback(pick);
     }
 
-    // The pick is a setting and stays as it is; a fetch that failed is said, so the donuts drawn in the main
-    // currency and the pick the dialog shows never disagree unannounced. It waits for the header's totals: with
-    // none there is no donut to explain. Called again once the first load's fetches have all settled.
-    private void AnnounceAllocationFallback()
+    // The pick is a setting and stays as it is; a fetch that failed is said, so a well drawn in the main currency
+    // and the pick its dialog shows never disagree unannounced. It waits for the header's totals: with none there
+    // is no donut to explain. Called again once the first load's fetches have all settled.
+    private void AnnounceAllocationFallback(AllocationPick pick)
     {
-        if (DashboardFigures.AllocationFallbackToAnnounce(_unannouncedAllocationFailure, _totals) is not { } code)
+        if (DashboardFigures.AllocationFallbackToAnnounce(pick.UnannouncedFailure, _totals) is not { } code)
         {
             return;
         }
 
-        _unannouncedAllocationFailure = null;
-        Snackbar.Add(DashboardFigures.AllocationFallbackMessage(code, _mainCurrencyCode), Severity.Warning);
+        pick.UnannouncedFailure = null;
+        Snackbar.Add(DashboardFigures.AllocationFallbackMessage(pick.Side, code, _mainCurrencyCode), Severity.Warning);
     }
 
     // Raised by the dialog before ApplyRangeAsync, which saves and refetches for both.
@@ -315,7 +320,7 @@ public partial class Home
 
     // A kept currency must still be an active currency, matched case-insensitively; anything else, or a
     // failed lookup, falls back to the main currency.
-    private async Task ResolveKeptCurrenciesAsync(string? keptChart, string? keptAllocation)
+    private async Task ResolveKeptCurrenciesAsync(string? keptChart, string? keptAsset, string? keptLiability)
     {
         try
         {
@@ -327,12 +332,35 @@ public partial class Home
         }
 
         _chartCurrencyCode = DashboardFigures.KeptCurrency(keptChart, _currencyOptions, _mainCurrencyCode);
-        _allocationCurrencyCode = DashboardFigures.KeptCurrency(keptAllocation, _currencyOptions, _mainCurrencyCode);
+        _assetAllocation.CurrencyCode = DashboardFigures.KeptCurrency(keptAsset, _currencyOptions, _mainCurrencyCode);
+        _liabilityAllocation.CurrencyCode = DashboardFigures.KeptCurrency(keptLiability, _currencyOptions, _mainCurrencyCode);
     }
 
-    // The donuts' slices are magnitudes already in the drawn totals' currency; each well's tint says which
+    // The donuts' slices are magnitudes already in their well's drawn totals' currency; each well's tint says which
     // side a figure is on, so no sign is needed.
-    private string AllocationFormat(decimal value, OdsDonutSlice? slice) => FormatIn(ShownAllocationCurrency, value);
+    private string AssetAllocationFormat(decimal value, OdsDonutSlice? slice) => FormatIn(ShownAssetAllocationCurrency, value);
+
+    private string LiabilityAllocationFormat(decimal value, OdsDonutSlice? slice) => FormatIn(ShownLiabilityAllocationCurrency, value);
+
+    /// <summary>One allocation well's currency pick, its own totals and its dialog — independent of the other well's.</summary>
+    private sealed class AllocationPick(string side)
+    {
+        /// <summary>"asset" or "liability": names the well in the fallback toast.</summary>
+        public string Side { get; } = side;
+
+        /// <summary>The picked currency; null follows the main currency.</summary>
+        public string? CurrencyCode { get; set; }
+
+        /// <summary>The totals fetched in <see cref="CurrencyCode"/>; null for the main currency or a failed fetch.</summary>
+        public AccountTotals? Totals { get; set; }
+
+        public bool DialogOpen { get; set; }
+
+        public int Request { get; set; }
+
+        /// <summary>The pick whose fetch failed and has not been said yet.</summary>
+        public string? UnannouncedFailure { get; set; }
+    }
 
     // Net worth is server-computed (issue #372's AccountTotalsService): it converts every
     // in-term account — and, when the response says PropertiesIncluded, every held property's
