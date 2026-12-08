@@ -30,6 +30,12 @@ public interface IBudgetsApiClient
     /// </summary>
     Task<ApiResult<BudgetReport>> GetReportAsync(Guid id, CancellationToken ct = default);
 
+    /// <summary>
+    /// A budget's planned and actual totals (<c>GET api/budgets/{id}/totals</c>), in
+    /// <paramref name="currencyCode"/> when given, else its base currency.
+    /// </summary>
+    Task<ApiResult<BudgetTotals>> GetTotalsAsync(Guid id, string? currencyCode = null, CancellationToken ct = default);
+
     Task<ApiResult> CreateAsync(NewBudget budget, CancellationToken ct = default);
 
     Task<ApiResult> UpdateAsync(Guid id, NewBudget budget, CancellationToken ct = default);
@@ -66,6 +72,13 @@ public sealed class BudgetsApiClient(IOdysseyApi api) : IBudgetsApiClient
 
     public Task<ApiResult<BudgetReport>> GetReportAsync(Guid id, CancellationToken ct = default) =>
         api.GetAsync<BudgetReport>($"{Base}/{id}/transactions", ct);
+
+    public Task<ApiResult<BudgetTotals>> GetTotalsAsync(Guid id, string? currencyCode = null, CancellationToken ct = default) =>
+        api.GetAsync<BudgetTotals>(
+            string.IsNullOrWhiteSpace(currencyCode)
+                ? $"{Base}/{id}/totals"
+                : $"{Base}/{id}/totals?currency={Uri.EscapeDataString(currencyCode)}",
+            ct);
 
     public Task<ApiResult> CreateAsync(NewBudget budget, CancellationToken ct = default) =>
         api.SendAsync(HttpMethod.Post, Base, budget, ct);

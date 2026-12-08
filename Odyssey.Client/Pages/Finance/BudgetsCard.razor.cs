@@ -57,6 +57,13 @@ public partial class BudgetsCard
     private IReadOnlyCollection<string> _statusFilter = [];
 
     // The list is server-filtered, so an empty result only means "first run" when nothing is filtering it.
+    /// <summary>
+    /// A budget to open once the list lands (<c>budgets?budget={id}</c>, the dashboard budget card's ↗). Opened only
+    /// when the list holds it: a filter that hides it leaves the page as it is.
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "budget")]
+    public Guid? OpenBudgetId { get; set; }
+
     private bool _hasFilters => !string.IsNullOrWhiteSpace(_searchString) || _statusFilter.Count > 0;
 
     internal static readonly IReadOnlyList<OdsOption> _statusOptions =
@@ -97,6 +104,10 @@ public partial class BudgetsCard
         StateHasChanged();
         await LoadPermissionsAsync();
         await Task.WhenAll(GetBudgets(), LoadSummary(), LoadCurrencies(), LoadTransactionTags());
+        if (OpenBudgetId is { } open && _expandedId is null && _budgets.Any(b => b.BudgetId == open))
+        {
+            await ToggleExpand(open);
+        }
     }
 
     // ── Page-state persistence (Overview + Search sections, filters) ──────────

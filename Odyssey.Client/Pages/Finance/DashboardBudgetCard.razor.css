@@ -1,0 +1,35 @@
+/* Dashboard budget card (Odyssey Design System · kit.css "Dashboard budget card", .bgd-*). The label colour follows
+   the Budgets page's item rows so a reader sees the same income / expense language; unlike them, a row has no
+   frame (no edge line, no tint). The head runs to the card's padding; the rows sit inset like a chart card's
+   plot, 42px from the card's edge. */
+.bgd-head { display: flex; align-items: center; gap: var(--space-1); margin-bottom: calc(var(--space-4) + 2px); }
+.bgd-id { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-width: 0; flex: 1; }
+.bgd-title {
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font: var(--fw-medium) var(--fs-body1)/1.3 var(--font-sans); color: var(--mud-palette-text-primary);
+}
+.bgd-picker { min-width: 0; max-width: 100%; }
+.bgd-about {
+    display: flex; flex-direction: column; gap: var(--space-1); width: max-content; max-width: min(44ch, calc(100vw - 6rem));
+    white-space: normal; text-align: left; font-weight: var(--fw-regular);
+}
+.bgd-rows { display: flex; flex-direction: column; gap: var(--space-6); padding: var(--space-2) calc(var(--space-5) + 2px) var(--space-3); }
+.bgd-row { display: flex; flex-direction: column; gap: var(--space-2); }
+.bgd-row-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); }
+.bgd-row-label { display: inline-flex; align-items: center; gap: 6px; font: var(--fw-medium) var(--fs-body2)/1.4 var(--font-sans); }
+.bgd-row.income .bgd-row-label { color: var(--finance-income); }
+.bgd-row.expense .bgd-row-label { color: var(--finance-expense); }
+.bgd-row-fig { font-size: var(--fs-body2); font-variant-numeric: tabular-nums; }
+.bgd-actual { color: var(--mud-palette-text-primary); font-weight: 600; }
+.bgd-of, .bgd-planned { color: var(--mud-palette-text-secondary); }
+.bgd-status { font: var(--fw-regular) var(--fs-caption)/1.3 var(--font-sans); color: var(--mud-palette-text-secondary); }
+.bgd-status.over { color: var(--finance-expense); font-weight: var(--fw-medium); }
+.bgd-loading { display: flex; flex-direction: column; gap: 10px; }
+.bgd-msg {
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3);
+    font: var(--fw-regular) var(--fs-body2)/1.5 var(--font-sans); color: var(--mud-palette-text-primary);
+}
+.bgd-note {
+    display: flex; align-items: flex-start; gap: 6px; margin: 10px 0 0;
+    font: var(--fw-regular) var(--fs-caption)/1.4 var(--font-sans); color: var(--mud-palette-text-secondary);
+}
