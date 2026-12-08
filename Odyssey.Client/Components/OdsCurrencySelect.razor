@@ -12,6 +12,10 @@
     carries the design's search: the query is typed in the trigger instead of a box above the
     list, which is the one behavioural difference from the DS render.
 
+    The list opens on a click, on typing or on the arrow keys, never on focus alone (as the DS
+    CurrencySelect): a dialog focuses its first field when it opens, and an open-on-focus list
+    would drop over every field below it before the user asked for it.
+
     Bind via @bind-Value; Value is the ISO code.
 *@
 
@@ -22,6 +26,7 @@
                  Value="@Selected"
                  ValueChanged="OnSelected"
                  OpenChanged="@(open => _open = open)"
+                 OpenOnFocus="false"
                  SearchFunc="Search"
                  ToStringFunc="@TriggerText"
                  Label="@Label"
