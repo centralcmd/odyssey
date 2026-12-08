@@ -5,8 +5,7 @@ using Odyssey.Dtos.Finance;
 namespace Odyssey.Client.Pages.Finance;
 
 /// <summary>
-/// The dashboard's money formatting and advisory wording, split out of <c>Home</c> for the same
-/// reason <see cref="AllocationLegend"/> was split out of <c>AccountsOverview</c>: a branch that
+/// The dashboard's money formatting and advisory wording, split out of <c>Home</c> because a branch that
 /// lives as a private method on a component is checkable only by rendering the page, and
 /// <c>Home</c> cannot be rendered in a test — its <c>OnInitializedAsync</c> early-returns on
 /// <c>!OperatingSystem.IsBrowser()</c> rather than reading <c>IRenderInteractivity</c>.

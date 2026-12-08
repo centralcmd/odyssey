@@ -14,7 +14,7 @@ namespace Odyssey.Client.Tests;
 /// Those lints prove the page asks the server for its net worth. They cannot prove the answer is then
 /// rendered in the right currency, or that the advisory names the right pair of currencies: a
 /// <c>Symbol</c>/<c>MinorUnits</c> swap, or a transposed FROM/TO, passes every one of them. Hence pure
-/// functions and real assertions, per <see cref="AllocationLegend"/>'s precedent — <c>Home</c> itself
+/// functions and real assertions, per <c>TermVisuals.FormatValue</c>'s precedent — <c>Home</c> itself
 /// cannot be rendered in a test, since its <c>OnInitializedAsync</c> early-returns off the browser and
 /// it does not read <c>IRenderInteractivity</c>.
 /// </para>

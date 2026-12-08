@@ -796,7 +796,7 @@ public partial class AccountsCard
 
     // ── Balance aggregates (sub-line) ───────────────────────────────────────────
     // Server-computed (issue #372): excludes archived accounts, counts closed ones, and applies the
-    // net-worth replace policy. The asset/liability donut split lives in <AccountsOverview>.
+    // net-worth replace policy.
     private decimal CombinedBalance => _summary?.CombinedValue ?? 0m;
 
     // ── Account problem signal (exchange-rate warning) ───────────────────────

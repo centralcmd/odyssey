@@ -37,15 +37,13 @@ public class SummaryApiClientTests
     [Fact]
     public async Task AccountsGetSummaryAsync_hits_the_summary_route()
     {
-        var (api, handler) = Create("""{"totalAccounts":2,"countsByStatus":{"open":2,"closed":0,"archived":0},"combinedValue":180,"allocations":[{"accountId":"11111111-1111-1111-1111-111111111111","name":"Everyday","currencyCode":"NOK","value":300}]}""");
+        var (api, handler) = Create("""{"totalAccounts":2,"countsByStatus":{"open":2,"closed":0,"archived":0},"combinedValue":180}""");
 
         var summary = await new AccountsApiClient(api).GetSummaryAsync();
 
         Assert.Equal("/api/accounts/summary", handler.LastRequest!.RequestUri!.AbsolutePath);
         Assert.Equal(180m, summary!.CombinedValue);
-        var allocation = Assert.Single(summary.Allocations);
-        Assert.Equal("Everyday", allocation.Name);
-        Assert.Equal("NOK", allocation.CurrencyCode);
+        Assert.Equal(2, summary.CountsByStatus.Open);
     }
 
     [Fact]

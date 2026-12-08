@@ -168,16 +168,8 @@ public class SummaryEndpointsApiTests(SummaryEndpointsApiTests.Host host) : Shar
         var savings = Assert.Single(summary.CountsByType, c => c.Type == DtoAccountType.SavingsAccount);
         Assert.Equal(1, savings.Count);
 
-        Assert.Equal(300m, summary.TotalAssets);
-        Assert.Equal(-120m, summary.TotalLiabilities);
+        // Closed still counts, archived does not: 300 + (-120).
         Assert.Equal(180m, summary.CombinedValue);
-
-        // One allocation row per live, non-zero account, largest asset first.
-        Assert.Equal(2, summary.Allocations.Count);
-        Assert.Equal(open, summary.Allocations[0].AccountId);
-        Assert.Equal(300m, summary.Allocations[0].Value);
-        Assert.Equal(closed, summary.Allocations[1].AccountId);
-        Assert.Equal(-120m, summary.Allocations[1].Value);
     }
 
     [Fact]
@@ -212,21 +204,6 @@ public class SummaryEndpointsApiTests(SummaryEndpointsApiTests.Host host) : Shar
 
         // Replace, not add: the 1,000 transaction balance is superseded entirely (issue #182 §9).
         Assert.Equal(400_000m, summary!.CombinedValue);
-        Assert.Equal(400_000m, summary.TotalAssets);
-        Assert.Equal(400_000m, Assert.Single(summary.Allocations).Value);
-    }
-
-    [Fact]
-    public async Task AccountSummary_OmitsZeroValueAccountsFromTheAllocations()
-    {
-        var factory = Factory.ForCaller([PermissionClaims.AccountsRead]);
-        await SeedAccountAsync(factory);
-        using var client = factory.CreateClient();
-
-        var summary = await client.GetFromJsonAsync<AccountSummary>("/api/accounts/summary");
-
-        Assert.Equal(1, summary!.CountsByStatus.Open);
-        Assert.Empty(summary.Allocations);
     }
 
     // ── Budgets ───────────────────────────────────────────────────────────────
