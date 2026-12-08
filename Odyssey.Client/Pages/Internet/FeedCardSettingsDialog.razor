@@ -32,12 +32,15 @@
         [.. FeedCard.MaxItemsChoices.Select(n => new OdsOption(Key(n), $"{n} flashes"))];
 
     private static readonly IReadOnlyList<OdsOption> MaxAgeOptions =
-    [
-        new("24", "24 hours"),
-        new("72", "3 days"),
-        new("168", "7 days"),
-        new("0", "Keep all"),
-    ];
+        [.. FeedCard.MaxAgeChoices.Select(hours => new OdsOption(Key(hours), AgeLabel(hours)))];
+
+    internal static string AgeLabel(int hours) => hours switch
+    {
+        0 => "Keep all",
+        < 48 => $"{hours} hours",
+        _ when hours % 24 == 0 => $"{hours / 24} days",
+        _ => $"{hours} hours",
+    };
 
     private string? _maxItems;
     private string? _maxAge;

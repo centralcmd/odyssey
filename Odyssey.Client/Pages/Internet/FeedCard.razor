@@ -12,7 +12,7 @@
 <OdsCard Flush="true" Class="ods-outline fd-card">
     <OdsCardHeader Class="fd-head">
         <ChildContent>
-            <h2 class="fd-ttl">
+            <h2 class="fd-ttl" id="@HeadingId" tabindex="-1">
                 <span class="odc-sr-only">Feed · </span>
                 <OdsMultiSelect Label="Feed" Icon="rss_feed" Quiet="true" Align="OdsAlign.Start" SearchLabel="Search feeds"
                                 Values="_feedIds" ValuesChanged="OnFeedsChanged" Options="_options"
@@ -22,6 +22,7 @@
             {
                 <span class="fd-count">@UnreadText</span>
             }
+            <span class="odc-sr-only fd-announce" role="status">@_announcement</span>
         </ChildContent>
         <Action>
             <div class="fd-actions">
@@ -67,13 +68,13 @@
                             <li class="fd-row" @key="article.Id">
                                 <div class="fd-main">
                                     <p class="fd-line">
-                                        @if (string.IsNullOrEmpty(article.Link))
+                                        @if (OdsExternalLink.Target(article.Link) is not { } target)
                                         {
                                             <span class="fd-title">@article.Title</span>
                                         }
                                         else
                                         {
-                                            <a class="fd-title" href="@article.Link" target="_blank" rel="noopener noreferrer">@article.Title</a>
+                                            <a class="fd-title" href="@target.AbsoluteUri" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">@article.Title</a>
                                         }
                                         <span class="fd-meta"><span aria-hidden="true"> · </span><OdsRelativeTime Value="@When(article)" /></span>
                                         <span class="fd-meta fd-src"><span aria-hidden="true"> · </span>@article.FeedTitle</span>
@@ -86,7 +87,7 @@
                                 @if (CanUpdate)
                                 {
                                     <span class="fd-tick">
-                                        <OdsIconButton Icon="@Icons.Material.Filled.Check" Size="OdsSize.Sm"
+                                        <OdsIconButton Icon="@Icons.Material.Filled.Check" Size="OdsSize.Sm" id="@TickId(article)"
                                                        AriaLabel="@($"Mark read: {article.Title}")"
                                                        OnClick="@(() => MarkReadAsync(article))" />
                                     </span>

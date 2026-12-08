@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
 using MudBlazor;
 using Odyssey.ApiClient.Resources;
 using Odyssey.Client.Components;
@@ -46,6 +47,11 @@ public partial class FeedCard
     [Inject] private IPageStateService PageState { get; set; } = default!;
     [Inject] private ISnackbar Snackbar { get; set; } = default!;
     [Inject] private TimeProvider Time { get; set; } = default!;
+    [Inject] private IJSRuntime JS { get; set; } = default!;
+
+    private readonly string _id = $"fd-{Guid.NewGuid():N}";
+    private string[]? _focusNext;
+    private string? _announcement;
 
     private FeedCardState _state = FeedCardState.Loading;
     private FeedCardSettings _settings = new();
@@ -61,12 +67,40 @@ public partial class FeedCard
     private DateTime _asOfUtc;
     private int _loadVersion;
 
+    private string HeadingId => $"{_id}-head";
+
+    private string TickId(NewsArticleSummary article) => $"{_id}-tick-{article.Id:N}";
+
     private string UnreadText => _unreadCapped ? $"{_unread}+ unread" : $"{_unread} unread";
 
-    private IReadOnlyList<OdsMenuItem> MenuItems =>
+    private IReadOnlyList<OdsMenuItem>? _menuItems;
+
+    private IReadOnlyList<OdsMenuItem> MenuItems => _menuItems ??=
     [
         new OdsMenuItem { Icon = "done_all", Label = "Mark all read", OnClick = EventCallback.Factory.Create(this, MarkAllReadAsync) },
     ];
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusNext is not { } ids)
+        {
+            return;
+        }
+
+        _focusNext = null;
+        try
+        {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/feed-card.js");
+            await module.InvokeVoidAsync("focusFirst", (object)ids);
+        }
+        catch (JSException)
+        {
+            // Focus is best-effort: the card may have left the page meanwhile.
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -139,7 +173,7 @@ public partial class FeedCard
             return;
         }
 
-        _articles = page.Items;
+        _articles = [.. page.Items];
         _unread = page.TotalCount ?? page.Items.Count;
         _unreadCapped = page.TotalCountCapped == true;
         _asOfUtc = page.AsOfUtc;
@@ -180,7 +214,10 @@ public partial class FeedCard
     private static DateTimeOffset When(NewsArticleSummary article) =>
         new(DateTime.SpecifyKind(article.PublishedAtUtc ?? article.FirstSeenAtUtc, DateTimeKind.Utc));
 
-    /// <summary>✓: the row goes at once and comes back, with a toast, if the server says no.</summary>
+    /// <summary>
+    /// ✓: the row goes at once and comes back, with a toast, if the server says no. Focus moves to the next row's ✓
+    /// (else the previous row's, else the heading), and the outcome is announced.
+    /// </summary>
     private async Task MarkReadAsync(NewsArticleSummary article)
     {
         var index = _articles.IndexOf(article);
@@ -189,12 +226,15 @@ public partial class FeedCard
             return;
         }
 
+        var version = _loadVersion;
         _articles.RemoveAt(index);
         _unread = Math.Max(0, _unread - 1);
+        _focusNext = FocusAfterRemoving(index);
         var result = await News.SetReadAsync(article.Id, true);
         if (result.IsSuccess || result.Status == System.Net.HttpStatusCode.NotFound)
         {
-            if (_articles.Count < _settings.MaxItems && _unread > _articles.Count)
+            _announcement = $"Marked read: {article.Title}. {UnreadText}.";
+            if (version == _loadVersion && _articles.Count < _settings.MaxItems && _unread > _articles.Count)
             {
                 await TopUpAsync();
             }
@@ -202,9 +242,32 @@ public partial class FeedCard
             return;
         }
 
-        _articles.Insert(Math.Min(index, _articles.Count), article);
-        _unread++;
+        // A reload since the click owns the list now: putting the row back into it could duplicate or misplace it.
+        if (version == _loadVersion && !_articles.Any(a => a.Id == article.Id))
+        {
+            _articles.Insert(Math.Min(index, _articles.Count), article);
+            _unread++;
+            _focusNext = [TickId(article), HeadingId];
+        }
+
         Snackbar.Add($"Couldn’t mark “{article.Title}” read: {result.Error}", Severity.Error);
+    }
+
+    private string[] FocusAfterRemoving(int index)
+    {
+        var ids = new List<string>(3);
+        if (index < _articles.Count)
+        {
+            ids.Add(TickId(_articles[index]));
+        }
+
+        if (index > 0)
+        {
+            ids.Add(TickId(_articles[index - 1]));
+        }
+
+        ids.Add(HeadingId);
+        return [.. ids];
     }
 
     /// <summary>Refills the list after a ✓ without the skeleton flashing.</summary>
@@ -217,11 +280,13 @@ public partial class FeedCard
             return;
         }
 
-        _articles = page.Items;
+        _articles = [.. page.Items];
         _unread = page.TotalCount ?? page.Items.Count;
         _unreadCapped = page.TotalCountCapped == true;
         _asOfUtc = page.AsOfUtc;
     }
+
+    internal static string MarkedText(int total) => total == 1 ? "Marked 1 article read." : $"Marked {total} articles read.";
 
     private async Task MarkAllReadAsync()
     {
@@ -238,7 +303,8 @@ public partial class FeedCard
             switch (outcome.End)
             {
                 case NewsMarkAllEnd.Finished:
-                    Snackbar.Add(outcome.Total == 1 ? "Marked 1 article read." : $"Marked {outcome.Total} articles read.", Severity.Success);
+                    Snackbar.Add(MarkedText(outcome.Total), Severity.Success);
+                    _announcement = MarkedText(outcome.Total);
                     break;
                 case NewsMarkAllEnd.OutOfDate:
                     Snackbar.Add("The feed changed. It has been refreshed; try again.", Severity.Warning);
@@ -252,6 +318,9 @@ public partial class FeedCard
 
             Catalogue.Invalidate();
             await LoadAsync();
+
+            // The ⋮ trigger that had focus goes with the last row; the heading takes it (WCAG 2.4.3).
+            _focusNext = _articles.Count == 0 ? [HeadingId] : null;
         }
         finally
         {
