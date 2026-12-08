@@ -83,9 +83,21 @@ internal static class DashboardFigures
     internal static string? AllocationFallbackToAnnounce(string? failedCode, AccountTotals? header) =>
         header is null ? null : failedCode;
 
-    /// <summary>Said when the totals in the picked currency could not be loaded and the main currency is drawn.</summary>
-    internal static string AllocationFallbackMessage(string pickedCode, string mainCurrencyCode) =>
-        $"Couldn’t load the allocation in {pickedCode}. Showing it in {mainCurrencyCode}.";
+    /// <summary>
+    /// Said when a well's totals in its picked currency could not be loaded and the main currency is drawn. It
+    /// names the well (<paramref name="side"/>: "asset" or "liability"), since the other keeps its own currency.
+    /// </summary>
+    internal static string AllocationFallbackMessage(string side, string pickedCode, string mainCurrencyCode) =>
+        $"Couldn’t load the {side} allocation in {pickedCode}. Showing it in {mainCurrencyCode}.";
+
+    /// <summary>
+    /// Each well's kept currency. A state saved before the two wells had a currency each carries the one shared
+    /// <see cref="HomePageState.AllocationCurrencyCode"/>; it seeds whichever well has no pick of its own, so the
+    /// reader's earlier choice survives the split.
+    /// </summary>
+    internal static (string? Asset, string? Liability) KeptAllocationCurrencies(HomePageState state) =>
+        (state.AssetAllocationCurrencyCode ?? state.AllocationCurrencyCode,
+         state.LiabilityAllocationCurrencyCode ?? state.AllocationCurrencyCode);
 
     /// <summary>
     /// A compact axis label, e.g. "52k USD" / "640 CHF". The code trails, exactly as it does on the
