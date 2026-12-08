@@ -56,6 +56,17 @@ internal static class DashboardFigures
                 : OdsMoney.DefaultMinorUnits);
 
     /// <summary>
+    /// The net-worth chart's currency as kept in page state: the active option's own code when one matches
+    /// (case-insensitively), and null — follow the main currency — for the main currency itself, a code
+    /// no longer active, or none.
+    /// </summary>
+    internal static string? KeptChartCurrency(string? code, IReadOnlyList<OdsOption> options, string mainCurrencyCode)
+    {
+        var match = options.FirstOrDefault(o => string.Equals(o.Value, code, StringComparison.OrdinalIgnoreCase))?.Value;
+        return match is null || string.Equals(match, mainCurrencyCode, StringComparison.OrdinalIgnoreCase) ? null : match;
+    }
+
+    /// <summary>
     /// A compact axis label, e.g. "52k USD" / "640 CHF". The code trails, exactly as it does on the
     /// headline figure above the chart, so an axis and its headline read as one denomination.
     /// </summary>

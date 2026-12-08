@@ -62,6 +62,24 @@ public partial class Home
     private NetWorthRange _range = NetWorthRange.Default;
     private bool _rangeDialogOpen;
 
+    // ── Net-worth chart currency ──
+    // The reader's pick from the chart's settings, kept in the same page state. Null follows the main
+    // currency; a kept code that is no longer an active currency falls back to it. Only the chart follows
+    // it: the header figure and the allocation donuts stay in the main currency.
+    private string? _chartCurrencyCode;
+    private IReadOnlyList<OdsOption> _chartCurrencyOptions = [];
+
+    // The currency the drawn series was requested in, set with it, so a figure is never formatted in a
+    // currency other than the one its numbers are in.
+    private string? _historyCurrencyCode;
+
+    private string ChartCurrency => _chartCurrencyCode ?? _mainCurrencyCode;
+
+    private string HistoryCurrency => _historyCurrencyCode ?? ChartCurrency;
+
+    /// <summary>Unique per page instance: the id the chart's info button is described by.</summary>
+    private string ChartAboutId { get; } = $"nw-about-{Guid.NewGuid():N}";
+
     protected override async Task OnInitializedAsync()
     {
         if (!OperatingSystem.IsBrowser())
@@ -71,10 +89,15 @@ public partial class Home
 
         await LoadPermissionsAsync();
 
-        if (_canReadAccounts && await PageState.LoadAsync<HomePageState>(PageStateKey) is { NetWorthRange: { } range }
-            && range.Error is null)
+        string? keptChartCurrency = null;
+        if (_canReadAccounts && await PageState.LoadAsync<HomePageState>(PageStateKey) is { } kept)
         {
-            _range = range.Normalized;
+            if (kept.NetWorthRange is { Error: null } range)
+            {
+                _range = range.Normalized;
+            }
+
+            keptChartCurrency = kept.NetWorthCurrencyCode;
         }
 
         // The currency is resolved once, before the fan-out, for every surface that prices in it: the net-worth
@@ -83,6 +106,11 @@ public partial class Home
         {
             _mainCurrencyMinorUnits = await ResolveMainCurrencyMinorUnitsAsync();
             _resolvedMainCurrency = _mainCurrencyCode;
+        }
+
+        if (_canReadAccounts)
+        {
+            await ResolveChartCurrencyAsync(keptChartCurrency);
         }
 
         var work = new List<Task>();
@@ -165,7 +193,8 @@ public partial class Home
         // A range change can overtake an earlier, slower request; only the latest one may land.
         var version = ++_historyRequest;
         var (from, to, interval) = _range.ResolveRequest(TodayUtc, EarliestOpened);
-        var result = await Accounts.GetNetWorthHistoryAsync(_mainCurrencyCode, interval, from, to);
+        var currency = ChartCurrency;
+        var result = await Accounts.GetNetWorthHistoryAsync(currency, interval, from, to);
         if (version != _historyRequest)
         {
             return;
@@ -174,6 +203,7 @@ public partial class Home
         // A failed call leaves _history null. There is no fallback series: when the data is not
         // there, the chart is not there.
         _history = result.IsSuccess ? result.Value : null;
+        _historyCurrencyCode = currency;
         _chartSeries = DashboardFigures.BuildSeries(_history);
         _isLoadingHistory = false;
     }
@@ -189,9 +219,29 @@ public partial class Home
     private async Task ApplyRangeAsync(NetWorthRange range)
     {
         _range = range;
-        PageState.QueueSave(PageStateKey, new HomePageState { NetWorthRange = range });
+        PageState.QueueSave(PageStateKey, new HomePageState { NetWorthRange = range, NetWorthCurrencyCode = _chartCurrencyCode });
         _isLoadingHistory = true;
         await LoadHistoryAsync();
+    }
+
+    // Raised by the dialog before ApplyRangeAsync, which saves and refetches for both.
+    private void ApplyChartCurrency(string code) =>
+        _chartCurrencyCode = DashboardFigures.KeptChartCurrency(code, _chartCurrencyOptions, _mainCurrencyCode);
+
+    // The kept chart currency must still be an active currency, matched case-insensitively; anything else,
+    // or a failed lookup, falls back to the main currency.
+    private async Task ResolveChartCurrencyAsync(string? kept)
+    {
+        try
+        {
+            _chartCurrencyOptions = await ReferenceData.CurrencyOptionsAsync();
+        }
+        catch (HttpRequestException)
+        {
+            _chartCurrencyOptions = [];
+        }
+
+        _chartCurrencyCode = DashboardFigures.KeptChartCurrency(kept, _chartCurrencyOptions, _mainCurrencyCode);
     }
 
     // The donuts' slices are magnitudes already in the main currency; each well's tint says which
@@ -328,18 +378,26 @@ public partial class Home
     // The cause is carried on the response, so the copy names it. Inferring it from the payload is
     // impossible for several of the causes, which is why the field exists at all.
     private string ChartEmptyLabel =>
-        DashboardFigures.ChartEmptyLabel(_history?.EmptyReason, HistoryIncludesProperties, _mainCurrencyCode);
+        DashboardFigures.ChartEmptyLabel(_history?.EmptyReason, HistoryIncludesProperties, HistoryCurrency);
 
     private string ChartCaption => DashboardFigures.ChartCaption(
-        _chartSeries.Count, FirstPointLabel, LastPointLabel, ChartInterval, _mainCurrencyCode, ChartIsAccountsOnly);
+        _chartSeries.Count, FirstPointLabel, LastPointLabel, ChartInterval, HistoryCurrency, ChartIsAccountsOnly);
 
     private string ChartAriaLabel => DashboardFigures.ChartAriaLabel(
         _chartSeries.Count, FirstPointLabel, LastPointLabel, ChartInterval,
         ChartIsAccountsOnly, DashboardFigures.PropertiesContribute(_history));
 
+    // What the chart is, behind its info button: the caption, then one sentence per disclosure. As one
+    // plain string it also describes the button, so a screen reader hears it on focus.
+    private IReadOnlyList<string> ChartAboutLines =>
+        [ChartCaption, .. new[] { CompositionNote, UnderstatedNote, RevaluedNote }.OfType<string>()];
+
+    // The caption carries no full stop of its own; the notes are sentences and do.
+    private string ChartAboutText => string.Join(" ", [$"{ChartCaption}.", .. ChartAboutLines.Skip(1)]);
+
     // The property share of the latest figure, in text (issue #215 state 2). Null unless properties
     // contribute to the last point.
-    private string? CompositionNote => DashboardFigures.CompositionNote(_history, FormatMoney);
+    private string? CompositionNote => DashboardFigures.CompositionNote(_history, FormatChartMoney);
 
     // V15: the delta is an absolute money difference, and it renders only when both endpoints are
     // fully measured AND actually contributed. A revalued endpoint is a real movement and does not
@@ -505,14 +563,22 @@ public partial class Home
         _ => OdsChipTone.Info,
     };
 
-    // Compact y-axis label, e.g. "52k NOK", in the main currency. The code trails here exactly as it
-    // does on the headline figure, so the axis and the headline read as one denomination.
-    private string KLabel(decimal v) => DashboardFigures.AxisLabel(v, _mainCurrencyCode);
+    // Compact y-axis label, e.g. "52k NOK", in the currency the chart's series was requested in. The
+    // code trails, as it does on every money figure, so the axis names its own denomination.
+    private string KLabel(decimal v) => DashboardFigures.AxisLabel(v, HistoryCurrency);
 
-    // Net worth is converted server-side into the user's main currency, so it is written in that
-    // currency's code and decimals.
+    // The header figure and the donuts are converted server-side into the user's main currency, so they
+    // are written in that currency's code and decimals. The chart uses FormatChartMoney below.
     private string FormatMoney(decimal value) =>
         OdsMoney.Format(value, _mainCurrencyCode, _mainCurrencyMinorUnits ?? OdsMoney.DefaultMinorUnits);
+
+    // The chart's figures are in the currency its series was requested in: the main currency's own
+    // decimals when that is it, otherwise the chosen currency's from the reference data.
+    private string FormatChartMoney(decimal value) =>
+        string.Equals(HistoryCurrency, _mainCurrencyCode, StringComparison.OrdinalIgnoreCase)
+            ? FormatMoney(value)
+            : OdsMoney.Format(value, HistoryCurrency,
+                _minorUnitsByCode.TryGetValue(HistoryCurrency, out var units) ? units : OdsMoney.DefaultMinorUnits);
 
     // A per-transaction amount is in its ACCOUNT's own currency, which is not necessarily the main
     // one, and nothing converts it here — so the row names that currency rather than the main one.

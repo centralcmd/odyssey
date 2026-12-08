@@ -39,9 +39,12 @@
         there is no fallback series, and the empty copy NAMES its cause, which the
         response carries because several of the causes cannot be told apart from the
         rest of the payload.
-      • The chart's period is the reader's (ChartRangeDialog, behind the head's settings
-        button): last 6 or 12 months, all time from the earliest account, or a custom range.
-        It persists in the "home-page" page state, so it sticks across visits. The figure and
+      • The chart's period and currency are the reader's (ChartRangeDialog, behind the head's
+        settings button): last 6 or 12 months, all time from the earliest account, or a custom
+        range, drawn in any active currency (the main one by default). Both persist in the
+        "home-page" page state, so they stick across visits. Only the chart follows the currency;
+        the header figure and the donuts stay in the main currency. What the chart is — its
+        caption and the disclosure notes — sits behind an info button left of the settings. The figure and
         its change sit in the legend row under the plot rather than in the head.
       • The allocation donuts under the chart draw the totals' own composition rows, already
         converted into the main currency, so the slices sum to the header's net worth.
@@ -87,7 +90,7 @@
                           Title="Net worth"
                           Series="_chartSeries"
                           Color="var(--chart-1)"
-                          Format="FormatMoney"
+                          Format="FormatChartMoney"
                           AxisFormat="KLabel"
                           ShowFigure="false"
                           Legend="true"
@@ -100,32 +103,34 @@
                           AriaLabel="@ChartAriaLabel"
                           EmptyLabel="@ChartEmptyLabel">
                 <ControlsEnd>
+                    @* What the chart is — the caption and one sentence per disclosure — behind an info button
+                       left of the settings. A tap opens it too, and the same text describes the button for a
+                       screen reader, since the tooltip's popover is not linked to its trigger. The table view
+                       still states each point's condition in its State column. *@
+                    <OdsTooltip Label="@ChartAboutText" ShowOnClick="true">
+                        <LabelContent>
+                            <span class="dsh-nw-about">
+                                @foreach (var line in ChartAboutLines)
+                                {
+                                    <span>@line</span>
+                                }
+                            </span>
+                        </LabelContent>
+                        <ChildContent>
+                            <OdsIconButton Icon="@Icons.Material.Outlined.Info" Size="OdsSize.Sm" AriaLabel="About this chart"
+                                           aria-describedby="@ChartAboutId" />
+                        </ChildContent>
+                    </OdsTooltip>
+                    <span class="odc-sr-only" id="@ChartAboutId">@ChartAboutText</span>
                     <OdsIconButton Icon="@Icons.Material.Filled.Settings" Size="OdsSize.Sm" AriaLabel="Chart settings"
                                    OnClick="@(() => _rangeDialogOpen = true)" />
                 </ControlsEnd>
-                <Sub>
-                    <span>@ChartCaption</span>
-                    @* The property share of the latest figure, as plain text in document order —
-                       never a tooltip — so a screen reader reads it with the chart (issue #215). *@
-                    @if (CompositionNote is { } composition)
-                    {
-                        <span class="odc-lc-note">@composition</span>
-                    }
-                    @* One note sentence per disclosure, each in its own block. An understated period
-                       and a revalued one are opposites — one is a missing movement, the other a real
-                       one — so they never share a sentence. *@
-                    @if (UnderstatedNote is { } understated)
-                    {
-                        <span class="odc-lc-note">@understated</span>
-                    }
-                    @if (RevaluedNote is { } revalued)
-                    {
-                        <span class="odc-lc-note">@revalued</span>
-                    }
-                </Sub>
             </OdsLineChart>
 
             <ChartRangeDialog Title="Net worth chart" @bind-Open="_rangeDialogOpen" Value="_range" OnApply="ApplyRangeAsync"
+                              BaseCurrency="@ChartCurrency" BaseCurrencyOptions="_chartCurrencyOptions"
+                              MainCurrencyCode="@_mainCurrencyCode" BaseCurrencyHelp="Net worth is shown in this currency."
+                              OnApplyBaseCurrency="ApplyChartCurrency"
                               MinDate="@(EarliestOpened?.ToDateTime(TimeOnly.MinValue))"
                               MaxDate="@TodayUtc.ToDateTime(TimeOnly.MinValue)" />
         }
