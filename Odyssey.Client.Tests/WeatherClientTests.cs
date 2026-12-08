@@ -156,8 +156,10 @@ public class WeatherClientTests : IDisposable
         // The card's own clock, pinned, so a run that straddles midnight cannot disagree with itself.
         WeatherWidget.LocalNow = static () => new DateTime(2026, 10, 23, 12, 0, 0);
         var today = new DateOnly(2026, 10, 23);
+        Mock<IWeatherApiClient>? api = null;
         await using var ctx = Context(weather =>
         {
+            api = weather;
             weather.Setup(w => w.CurrentAsync(null, It.IsAny<CancellationToken>())).ReturnsAsync(Ok(new WeatherCurrentResponse
             {
                 Point = home,
@@ -196,6 +198,8 @@ public class WeatherClientTests : IDisposable
         // Yesterday's measured line is the place page's, not the card's.
         Assert.Empty(card.FindAll(".wx-measured"));
         Assert.DoesNotContain("Station day in UTC", card.Markup);
+        // …so the card's daily read starts a day before today (date slack), not two (yesterday plus slack).
+        api!.Verify(w => w.DailyAsync(today.AddDays(-1), today.AddDays(WeatherForecastBody.DaysShown), null, It.IsAny<CancellationToken>()), Times.Once);
         var about = card.Find("button[aria-label='About this forecast']");
         var described = card.Find($"#{about.GetAttribute("aria-describedby")}").TextContent;
         Assert.StartsWith("Forecast issued ", described);
