@@ -140,34 +140,41 @@
         }
 
         @* 2b · Asset / liability allocation — accounts plus, when the figure includes it, owned
-           property at its in-force estimate, every slice already in one currency: the reader's pick
-           (each well's settings button, one shared setting), the main currency by default. *@
-        @if (!_isLoadingAccounts && ShownAllocation is { } allocation)
+           property at its in-force estimate. Each well has its own currency (its settings button, its own
+           setting), the main currency by default, so assets can read NOK while liabilities read SEK. *@
+        @if (!_isLoadingAccounts && ShownAssetAllocation is { } assetAllocation && ShownLiabilityAllocation is { } liabilityAllocation)
         {
-            var (assetSlices, liabilitySlices) = DashboardFigures.AllocationSlices(allocation);
+            var assetSlices = DashboardFigures.AllocationSlices(assetAllocation).Assets;
+            var liabilitySlices = DashboardFigures.AllocationSlices(liabilityAllocation).Liabilities;
             <OdsAllocationDonuts AssetSlices="assetSlices"
                                  LiabilitySlices="liabilitySlices"
-                                 Format="AllocationFormat"
+                                 AssetsFormat="AssetAllocationFormat"
+                                 LiabilitiesFormat="LiabilityAllocationFormat"
                                  AssetsEmpty="Nothing held yet"
                                  LiabilitiesEmpty="Nothing owed"
-                                 AssetsAriaLabel="@($"Asset allocation in {ShownAllocationCurrency}")"
-                                 LiabilitiesAriaLabel="@($"Liability allocation in {ShownAllocationCurrency}")">
-                <AssetsSub>@DashboardFigures.AllocationAssetsSub(allocation, assetSlices)</AssetsSub>
+                                 AssetsAriaLabel="@($"Asset allocation in {ShownAssetAllocationCurrency}")"
+                                 LiabilitiesAriaLabel="@($"Liability allocation in {ShownLiabilityAllocationCurrency}")">
+                <AssetsSub>@DashboardFigures.AllocationAssetsSub(assetAllocation, assetSlices)</AssetsSub>
                 <LiabilitiesSub>@DashboardFigures.AllocationLiabilitiesSub(liabilitySlices)</LiabilitiesSub>
                 <AssetsActions>
                     <OdsIconButton Icon="@Icons.Material.Filled.Settings" Size="OdsSize.Sm" AriaLabel="Asset allocation settings"
-                                   OnClick="@(() => _allocationDialogOpen = true)" />
+                                   OnClick="@(() => _assetAllocation.DialogOpen = true)" />
                 </AssetsActions>
                 <LiabilitiesActions>
                     <OdsIconButton Icon="@Icons.Material.Filled.Settings" Size="OdsSize.Sm" AriaLabel="Liability allocation settings"
-                                   OnClick="@(() => _allocationDialogOpen = true)" />
+                                   OnClick="@(() => _liabilityAllocation.DialogOpen = true)" />
                 </LiabilitiesActions>
             </OdsAllocationDonuts>
-            <CurrencySettingsDialog Title="Allocation settings" @bind-Open="_allocationDialogOpen"
-                                    Subtitle="Choose the currency the allocation is shown in."
-                                    Value="@AllocationCurrency" Options="_currencyOptions"
+            <CurrencySettingsDialog Title="Asset allocation settings" @bind-Open="_assetAllocation.DialogOpen"
+                                    Subtitle="Choose the currency the asset allocation is shown in."
+                                    Value="@(_assetAllocation.CurrencyCode ?? _mainCurrencyCode)" Options="_currencyOptions"
                                     MainCurrencyCode="@_mainCurrencyCode"
-                                    OnApply="ApplyAllocationCurrencyAsync" />
+                                    OnApply="ApplyAssetAllocationCurrencyAsync" />
+            <CurrencySettingsDialog Title="Liability allocation settings" @bind-Open="_liabilityAllocation.DialogOpen"
+                                    Subtitle="Choose the currency the liability allocation is shown in."
+                                    Value="@(_liabilityAllocation.CurrencyCode ?? _mainCurrencyCode)" Options="_currencyOptions"
+                                    MainCurrencyCode="@_mainCurrencyCode"
+                                    OnApply="ApplyLiabilityAllocationCurrencyAsync" />
         }
     }
 
