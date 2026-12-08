@@ -77,6 +77,13 @@ internal static class DashboardFigures
     internal static string AllocationCurrency(AccountTotals? shown, string mainCurrencyCode) =>
         shown?.MainCurrencyCode ?? mainCurrencyCode;
 
+    /// <summary>
+    /// The failed pick to announce now, or <see langword="null"/>: only once the header's totals have landed, since
+    /// with none there is no donut drawn in the main currency to explain.
+    /// </summary>
+    internal static string? AllocationFallbackToAnnounce(string? failedCode, AccountTotals? header) =>
+        header is null ? null : failedCode;
+
     /// <summary>Said when the totals in the picked currency could not be loaded and the main currency is drawn.</summary>
     internal static string AllocationFallbackMessage(string pickedCode, string mainCurrencyCode) =>
         $"Couldn’t load the allocation in {pickedCode}. Showing it in {mainCurrencyCode}.";

@@ -43,6 +43,36 @@ public class DashboardAllocationCurrencyTests
     }
 
     [Fact]
+    public void A_failed_pick_is_announced_only_once_the_headers_totals_have_landed()
+    {
+        Assert.Null(DashboardFigures.AllocationFallbackToAnnounce("EUR", null));
+        Assert.Equal("EUR", DashboardFigures.AllocationFallbackToAnnounce("EUR", Totals("NOK")));
+        Assert.Null(DashboardFigures.AllocationFallbackToAnnounce(null, Totals("NOK")));
+    }
+
+    [Fact]
+    public void A_failure_that_beats_the_headers_totals_on_the_first_load_is_still_announced()
+    {
+        var source = CodeBehind();
+        var accounts = Between(source, "private async Task LoadAccountsAsync()", "private async Task LoadHistoryAsync()");
+        var both = Between(source, "private async Task LoadTotalsAndAllocationAsync()", "// The reconstructed series");
+        var announce = Between(source, "private void AnnounceAllocationFallback()", "// Raised by the dialog");
+
+        // The first load fetches both side by side, then announces once both have settled.
+        Assert.Contains("var totalsTask = LoadTotalsAndAllocationAsync();", accounts, StringComparison.Ordinal);
+        Assert.Contains("await Task.WhenAll(LoadTotalsAsync(), LoadAllocationAsync());", both, StringComparison.Ordinal);
+        Assert.True(
+            both.IndexOf("AnnounceAllocationFallback();", StringComparison.Ordinal) >
+            both.IndexOf("await Task.WhenAll(", StringComparison.Ordinal),
+            "The first load must announce after both fetches settle.");
+
+        // Said once: the failure is cleared when announced, and a main-currency pick clears it too.
+        Assert.Contains("DashboardFigures.AllocationFallbackToAnnounce(_unannouncedAllocationFailure, _totals)", announce, StringComparison.Ordinal);
+        Assert.Contains("_unannouncedAllocationFailure = null;", announce, StringComparison.Ordinal);
+        Assert.Contains("DashboardFigures.AllocationFallbackMessage(code, _mainCurrencyCode)", announce, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_allocation_is_fetched_in_its_own_currency_and_the_header_keeps_the_main_one()
     {
         var source = CodeBehind();
@@ -55,7 +85,8 @@ public class DashboardAllocationCurrencyTests
         Assert.Contains("Accounts.GetTotalsAsync(_mainCurrencyCode)", source, StringComparison.Ordinal);
         Assert.Contains("private decimal? NetWorth => _totals?.NetWorth;", source, StringComparison.Ordinal);
         // A failed fetch is said, and the pick (a setting) stays.
-        Assert.Contains("DashboardFigures.AllocationFallbackMessage(code, _mainCurrencyCode)", load, StringComparison.Ordinal);
+        Assert.Contains("_unannouncedAllocationFailure = _allocationTotals is null ? code : null;", load, StringComparison.Ordinal);
+        Assert.Contains("AnnounceAllocationFallback();", load, StringComparison.Ordinal);
         Assert.DoesNotContain("_allocationCurrencyCode =", load, StringComparison.Ordinal);
         // Drawn and formatted through the rules tested below.
         Assert.Contains("DashboardFigures.ShownAllocation(_allocationTotals, _totals)", source, StringComparison.Ordinal);

@@ -86,6 +86,10 @@ public partial class Home
     private bool _allocationDialogOpen;
     private int _allocationRequest;
 
+    // The pick whose fetch failed and has not been said yet. The first load fetches the header's totals and the
+    // donuts' side by side, so the allocation can fail before the header's totals (the fallback it names) land.
+    private string? _unannouncedAllocationFailure;
+
     private string AllocationCurrency => _allocationCurrencyCode ?? _mainCurrencyCode;
 
     // What the donuts draw: the header's totals for the main currency, else their own. A failed fetch falls back
@@ -187,7 +191,7 @@ public partial class Home
         // together; the history joins them unless its window starts at the earliest opening, which
         // only the list can supply. Failures degrade silently into the header's problem rollup.
         var listTask = Accounts.ListAllAsync();
-        var totalsTask = Task.WhenAll(LoadTotalsAsync(), LoadAllocationAsync());
+        var totalsTask = LoadTotalsAndAllocationAsync();
         if (RangeNeedsEarliest)
         {
             _accounts = (await listTask).ValueOr([]);
@@ -202,6 +206,14 @@ public partial class Home
 
         _heldCurrencyCodes = ActiveAccounts.Select(a => a.CurrencyCode).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         _isLoadingAccounts = false;
+    }
+
+    // The header's totals and the donuts' go out together; a failed allocation fetch that settled before the
+    // header's totals is said once both have.
+    private async Task LoadTotalsAndAllocationAsync()
+    {
+        await Task.WhenAll(LoadTotalsAsync(), LoadAllocationAsync());
+        AnnounceAllocationFallback();
     }
 
     // The reconstructed series over the reader's period. `to` is sent only for a custom end the
@@ -266,6 +278,7 @@ public partial class Home
         if (_allocationCurrencyCode is not { } code)
         {
             _allocationTotals = null;
+            _unannouncedAllocationFailure = null;
             return;
         }
 
@@ -276,13 +289,22 @@ public partial class Home
         }
 
         _allocationTotals = result.IsSuccess ? result.Value : null;
+        _unannouncedAllocationFailure = _allocationTotals is null ? code : null;
+        AnnounceAllocationFallback();
+    }
 
-        // The pick is a setting and stays as it is; a fetch that failed this time is said, so the donuts drawn
-        // in the main currency and the pick the dialog shows never disagree unannounced.
-        if (_allocationTotals is null && _totals is not null)
+    // The pick is a setting and stays as it is; a fetch that failed is said, so the donuts drawn in the main
+    // currency and the pick the dialog shows never disagree unannounced. It waits for the header's totals: with
+    // none there is no donut to explain. Called again once the first load's fetches have all settled.
+    private void AnnounceAllocationFallback()
+    {
+        if (DashboardFigures.AllocationFallbackToAnnounce(_unannouncedAllocationFailure, _totals) is not { } code)
         {
-            Snackbar.Add(DashboardFigures.AllocationFallbackMessage(code, _mainCurrencyCode), Severity.Warning);
+            return;
         }
+
+        _unannouncedAllocationFailure = null;
+        Snackbar.Add(DashboardFigures.AllocationFallbackMessage(code, _mainCurrencyCode), Severity.Warning);
     }
 
     // Raised by the dialog before ApplyRangeAsync, which saves and refetches for both.
