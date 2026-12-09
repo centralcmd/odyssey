@@ -109,6 +109,23 @@ public class PodcastUnitTests
     public void Saved_and_not_saved_or_together_and_both_mean_either(string[] statuses, bool? expected) =>
         Assert.Equal(expected, PodcastsPage.SavedFilter(statuses));
 
+    [Theory]
+    [InlineData(new string[0], null)]
+    [InlineData(new[] { PodcastsPage.NewKey }, true)]
+    [InlineData(new[] { PodcastsPage.SeenKey }, false)]
+    [InlineData(new[] { PodcastsPage.NewKey, PodcastsPage.SeenKey }, null)]
+    [InlineData(new[] { PodcastsPage.SavedKey }, null)]
+    public void New_and_seen_or_together_and_both_mean_either(string[] statuses, bool? expected) =>
+        Assert.Equal(expected, PodcastsPage.NewFilter(statuses));
+
+    [Fact]
+    public void The_status_filter_offers_new_and_seen_last()
+    {
+        var values = PodcastsPage.StatusOptions.Select(o => o.Value).ToList();
+        Assert.Equal([PodcastsPage.NewKey, PodcastsPage.SeenKey], values[^2..]);
+        Assert.Equal(values.Count, values.Distinct().Count());
+    }
+
     // ── Polling ────────────────────────────────────────────────────────────────────────────────────
 
     private static readonly DateTimeOffset T0 = new(2026, 11, 22, 10, 0, 0, TimeSpan.Zero);
