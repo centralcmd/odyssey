@@ -355,9 +355,11 @@ public sealed class NewsIngestor(
         Apply(article, item);
 
         // §3.4 step 3: a podcast feed's articles have no read flag of their own, so they are born read — otherwise they
-        // would stay unread for life in the unread index and counters the article stream never shows.
+        // would stay unread for life in the unread index and counters the article stream never shows. A feed set to mark
+        // new items read has its articles born read too (an episode's "new" flag is PodcastIngest's).
         var isPodcast = podcast is not null;
-        if (isPodcast)
+        var bornRead = isPodcast || claim.MarkNewItemsRead;
+        if (bornRead)
         {
             article.IsRead = true;
             article.ReadAtUtc = now;
@@ -381,7 +383,7 @@ public sealed class NewsIngestor(
             }
 
             await context.SaveChangesAsync(cancellationToken);
-            await counters.AddToFeedAsync(context, claim.FeedId, articles: 1, unread: isPodcast ? 0 : 1, cancellationToken);
+            await counters.AddToFeedAsync(context, claim.FeedId, articles: 1, unread: bornRead ? 0 : 1, cancellationToken);
             // The storage totals last, as the final statement of the transaction (§3.5).
             await counters.AddToStorageAsync(context, 0, files.Sum(f => f.SizeBytes), cancellationToken);
         }, cancellationToken), cancellationToken);

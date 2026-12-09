@@ -52,6 +52,9 @@ public sealed record NewsClaim
     /// <summary>The podcast's auto-download switch at claim time.</summary>
     public bool AutoDownload { get; init; }
 
+    /// <summary>The feed's <c>MarkNewItemsRead</c> at claim time: items this fetch inserts arrive already consumed.</summary>
+    public bool MarkNewItemsRead { get; init; }
+
     /// <summary>When the feed's type last changed: a podcast baseline at or before it does not count (§3.4 step 7).</summary>
     public DateTime? KindChangedAtUtc { get; init; }
 }

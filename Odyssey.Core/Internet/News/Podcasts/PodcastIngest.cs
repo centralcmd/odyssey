@@ -127,7 +127,15 @@ public sealed class PodcastIngest(ILogger<PodcastIngest> logger)
         var hostHash = HostHash(episode.EnclosureUrl);
         if (row is null)
         {
-            row = new PodcastEpisode { NewsArticleId = articleId, NewsFeedId = claim.FeedId, SortAtUtc = articleSortAtUtc };
+            // Only an episode published after a valid baseline is new: a first fetch's back catalogue, and an episode row
+            // created for an article that already existed (a type change), arrive seen.
+            row = new PodcastEpisode
+            {
+                NewsArticleId = articleId,
+                NewsFeedId = claim.FeedId,
+                SortAtUtc = articleSortAtUtc,
+                IsNew = articleIsNew && state.BaselineValid && !claim.MarkNewItemsRead,
+            };
             context.PodcastEpisodes.Add(row);
             context.PodcastEpisodeAudio.Add(new PodcastEpisodeAudio
             {

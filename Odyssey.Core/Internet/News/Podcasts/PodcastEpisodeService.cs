@@ -56,7 +56,8 @@ public sealed class PodcastEpisodeService(
                 ListQuery.NormalizeSearch(query.Search),
                 query.IncludeArchivedFeeds,
                 query.SortBy ?? PodcastEpisodeSortBy.Newest,
-                query.SavedToDevice);
+                query.SavedToDevice,
+                query.IsNew);
             var terms = filter.Search is null ? [] : NewsSearchTerms.Parse(filter.Search);
             if (filter.Search is not null && terms.Count == 0)
             {
@@ -164,6 +165,11 @@ public sealed class PodcastEpisodeService(
         if (filter.SavedToDevice is { } saved)
         {
             episodes = saved ? episodes.Where(e => e.LastPlayedAtUtc != null) : episodes.Where(e => e.LastPlayedAtUtc == null);
+        }
+
+        if (filter.IsNew is { } isNew)
+        {
+            episodes = episodes.Where(e => e.IsNew == isNew);
         }
 
         return feedIds.Count > 0
@@ -295,6 +301,7 @@ public sealed class PodcastEpisodeService(
         summary.LastListenedAtUtc = e.LastListenedAtUtc;
         summary.PlaybackPositionSeconds = e.PlaybackPositionSeconds;
         summary.AutoDeleteAtUtc = AutoDeleteAt(row);
+        summary.IsNew = e.IsNew;
         return summary;
     }
 
@@ -466,13 +473,14 @@ public sealed class PodcastEpisodeService(
         if (context.Database.IsRelational())
         {
             await context.Database.ExecuteSqlInterpolatedAsync(
-                $"UPDATE `PodcastEpisodes` SET `LastPlayedAtUtc` = {now} WHERE `NewsArticleId` = {id}", cancellationToken);
+                $"UPDATE `PodcastEpisodes` SET `LastPlayedAtUtc` = {now}, `IsNew` = FALSE WHERE `NewsArticleId` = {id}", cancellationToken);
             return;
         }
 
         if (await context.PodcastEpisodes.FirstOrDefaultAsync(e => e.NewsArticleId == id, cancellationToken) is { } episode)
         {
             episode.LastPlayedAtUtc = now;
+            episode.IsNew = false;
             await context.SaveChangesAsync(cancellationToken);
         }
     }
@@ -522,7 +530,7 @@ public sealed class PodcastEpisodeService(
         {
             var stored = (byte)PodcastAudioState.Stored;
             var changed = await context.Database.ExecuteSqlInterpolatedAsync(
-                $"UPDATE `PodcastEpisodes` SET `LastListenedAtUtc` = {now}, `PlaybackPositionSeconds` = NULL WHERE `NewsArticleId` = {id} AND EXISTS (SELECT 1 FROM `PodcastEpisodeAudio` WHERE `NewsArticleId` = {id} AND `State` = {stored})",
+                $"UPDATE `PodcastEpisodes` SET `LastListenedAtUtc` = {now}, `PlaybackPositionSeconds` = NULL, `IsNew` = FALSE WHERE `NewsArticleId` = {id} AND EXISTS (SELECT 1 FROM `PodcastEpisodeAudio` WHERE `NewsArticleId` = {id} AND `State` = {stored})",
                 cancellationToken);
             return changed > 0 ? PodcastPlaybackOutcome.Saved : throw NewsErrors.PodcastAudioNotStored(id);
         }
@@ -535,8 +543,68 @@ public sealed class PodcastEpisodeService(
 
         episode.LastListenedAtUtc = now;
         episode.PlaybackPositionSeconds = null;
+        episode.IsNew = false;
         await context.SaveChangesAsync(cancellationToken);
         return PodcastPlaybackOutcome.Saved;
+    }
+
+    // ── New / seen ────────────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// <c>PUT …/new-state</c>: marks one episode new or seen, idempotently; <c>false</c> for an unknown episode. One
+    /// conditional single-column update, like the playback writes; the flag has no concurrency token by design.
+    /// </summary>
+    public async Task<bool> SetNewAsync(Guid id, bool isNew, CancellationToken cancellationToken)
+    {
+        if (!await VisibleAsync(id, cancellationToken))
+        {
+            return false;
+        }
+
+        if (context.Database.IsRelational())
+        {
+            await context.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE `PodcastEpisodes` SET `IsNew` = {isNew} WHERE `NewsArticleId` = {id}", cancellationToken);
+            return true;
+        }
+
+        if (await context.PodcastEpisodes.FirstOrDefaultAsync(e => e.NewsArticleId == id, cancellationToken) is { } episode
+            && episode.IsNew != isNew)
+        {
+            episode.IsNew = isNew;
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// <c>POST /api/news-feeds/{feedId}/podcast-episodes/mark-seen</c>: every episode of the feed still marked new, in one
+    /// conditional bulk update (never a loop of the one-episode write). <c>null</c> for a feed that is not a podcast or is
+    /// pending deletion. An archived or paused feed is allowed: marking seen fetches nothing.
+    /// </summary>
+    public async Task<PodcastMarkSeenResult?> MarkFeedSeenAsync(Guid feedId, CancellationToken cancellationToken)
+    {
+        if (!await NewsQueryGuard.RunAsync(() => PodcastFeedExistsAsync(feedId, cancellationToken)))
+        {
+            return null;
+        }
+
+        var marked = await NewsQueryGuard.RunAsync(async () =>
+        {
+            if (context.Database.IsRelational())
+            {
+                return await context.Database.ExecuteSqlInterpolatedAsync(
+                    $"UPDATE `PodcastEpisodes` SET `IsNew` = FALSE WHERE `NewsFeedId` = {feedId} AND `IsNew` = TRUE", cancellationToken);
+            }
+
+            var rows = await context.PodcastEpisodes.Where(e => e.NewsFeedId == feedId && e.IsNew).ToListAsync(cancellationToken);
+            rows.ForEach(e => e.IsNew = false);
+            await context.SaveChangesAsync(cancellationToken);
+            return rows.Count;
+        });
+        context.ChangeTracker.Clear();
+        return new PodcastMarkSeenResult { MarkedCount = marked };
     }
 
     // ── Download and remove ───────────────────────────────────────────────────────────────────────────

@@ -63,6 +63,20 @@ Part of the architecture rules split out of the root [`CLAUDE.md`](../../CLAUDE.
   user, last write wins, and a position save inside `PodcastLimits.PlaybackCompletionGuardSeconds` after a finish is a
   deliberate no-op so a late flush cannot undo it.
 
+**A feed may mark its new items consumed on arrival, and an episode's "new" flag is separate from the read flag**:
+
+- **`NewsFeeds.MarkNewItemsRead` is read at claim time** (`NewsClaim.MarkNewItemsRead`) and changes only items the worker
+  inserts afterwards: an article is born read (unread counter `+0`), an episode born not new. Turning it on marks
+  nothing already stored; "mark all read" / "mark all seen" do that. A `PUT` that omits it keeps the stored value.
+- **Podcast articles stay born read.** An episode's consumed signal is `PodcastEpisodes.IsNew`, never
+  `NewsArticles.IsRead`, so podcasts never enter the unread index or counters.
+- **`IsNew` is set only for an episode published after a valid baseline** (`PodcastIngest`), the same rule as
+  auto-download: a first fetch's back catalogue and a type change's episodes arrive seen. The column defaults to
+  `false`, so the upgrade marked nothing new.
+- **A finished listen and a device save clear it** in the same single update as their stamp; a user clears or sets it
+  with `PUT /api/podcast-episodes/{id}/new-state`, and a whole feed with one conditional bulk update,
+  `POST /api/news-feeds/{id}/podcast-episodes/mark-seen` (never a loop). Both are `news.update`.
+
 **A feed's uploaded image wins on the feed; an episode's own artwork wins on the episode** (issue #647; the image's
 own rules are in [images.md](images.md)). Rules that are easy to get backwards:
 

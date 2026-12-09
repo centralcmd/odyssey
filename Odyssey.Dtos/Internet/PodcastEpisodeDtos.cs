@@ -28,6 +28,9 @@ public sealed class PodcastEpisodesQueryParams : QueryParams<PodcastEpisodeSortB
     /// </summary>
     public bool? SavedToDevice { get; set; }
 
+    /// <summary><c>true</c>: only episodes still marked new; <c>false</c>: only those seen; omitted: both.</summary>
+    public bool? IsNew { get; set; }
+
     [StringLength(NewsLimits.MaxCursorLength)]
     public string? Cursor { get; set; }
 
@@ -133,6 +136,12 @@ public record PodcastEpisodeSummary
 
     /// <summary>When the auto-delete rule will release this audio, when it applies; computed server-side.</summary>
     public DateTime? AutoDeleteAtUtc { get; set; }
+
+    /// <summary>
+    /// Not seen yet: published after the feed's baseline, while the feed's <c>markNewItemsRead</c> was off, and not since
+    /// marked seen, listened to the end or saved to a device. Household-wide, like the article read state.
+    /// </summary>
+    public bool IsNew { get; set; }
 }
 
 public sealed record PodcastEpisodeChapterItem
@@ -221,4 +230,17 @@ public sealed record PodcastBulkDownloadPreview
 public sealed record PodcastBulkDownloadResult
 {
     public int QueuedCount { get; set; }
+}
+
+/// <summary>The body of <c>PUT /api/podcast-episodes/{id}/new-state</c>.</summary>
+public sealed record PodcastEpisodeNewState
+{
+    [Required]
+    public bool? IsNew { get; set; }
+}
+
+/// <summary>What <c>POST /api/news-feeds/{id}/podcast-episodes/mark-seen</c> changed.</summary>
+public sealed record PodcastMarkSeenResult
+{
+    public int MarkedCount { get; set; }
 }
