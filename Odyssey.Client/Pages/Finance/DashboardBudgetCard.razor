@@ -1,0 +1,151 @@
+@using Odyssey.Dtos.Finance
+@*
+    DashboardBudgetCard — one budget at a glance (Odyssey Design System · Dashboard.jsx · BudgetCard;
+    docs/components-budgets-page.md "Dashboard budget card"): its total planned income and expenses against
+    the actuals so far, from GET /api/budgets/{id}/totals. Item rows are left to the Budgets page. Home shows it
+    to callers holding budgets.read and transactions.read (the actuals are transaction sums).
+
+    The heading IS the budget: a quiet OdsInlineSelect (as the weather card's place picker) listing the default
+    first, named for the budget it resolves to with the note "Default" — the active budget covering today, the
+    latest-starting if several do, else the latest-starting active one — then the other active budgets newest
+    first, each with its period. A pick saves at once in the "home-budget-page" page state (the user's
+    preferences on the server) and is announced. A deleted pick falls back to the default; an archived one stays
+    shown and listed. With one budget to show the name is plain text. A hidden h2 "Budget" heads the card.
+
+    Right of it: a ↗ link to the budget on the Budgets page, an ⓘ whose tooltip holds the period and the currency
+    the amounts are in, and a ⚙ opening CurrencySettingsDialog: the budget's base currency by default, or any
+    active currency, which the server converts the totals into at the latest rates. Where no rate exists the card
+    shows the base currency and says why under the rows.
+
+    Each row says everything in text — label, "{actual} of {planned}", a status line — so neither colour nor the
+    bar (aria-hidden) carries meaning alone. The rows are unframed and inset like a chart card's plot.
+*@
+
+<OdsCard Flush="true" Class="ods-outline bgd-card" aria-busy="@(_phase == Phase.Loading ? "true" : null)">
+    <OdsCardBody>
+        <h2 class="odc-sr-only">Budget</h2>
+        <div class="bgd-head">
+            <div class="bgd-id">
+                @if (_phase == Phase.Ready && Shown is { } shown)
+                {
+                    @if (PickerOptions.Count > 1)
+                    {
+                        <div class="bgd-picker">
+                            <OdsInlineSelect Quiet="true" Label="Budget" Value="@PickerValue" ValueChanged="ChooseAsync" Options="PickerOptions" />
+                        </div>
+                    }
+                    else
+                    {
+                        <span class="bgd-title">@shown.Name</span>
+                    }
+                }
+                else
+                {
+                    <span class="bgd-title">Budget</span>
+                }
+            </div>
+            @if (_phase == Phase.Ready && Shown is { } budget && _totals is { } totals)
+            {
+                <OdsIconButton Icon="@Icons.Material.Filled.ArrowOutward" Size="OdsSize.Sm" Href="@BudgetHref(budget)"
+                               AriaLabel="@($"Open {budget.Name} on the Budgets page")" />
+                <OdsTooltip Label="@($"{DashboardBudget.Period(budget)}. {DashboardBudget.CurrencyLine(totals)}.")" ShowOnClick="true" Placement="Placement.Left">
+                    <LabelContent>
+                        <span class="bgd-about">
+                            <span>@DashboardBudget.Period(budget)</span>
+                            <span>@DashboardBudget.CurrencyLine(totals)</span>
+                        </span>
+                    </LabelContent>
+                    <ChildContent>
+                        <OdsIconButton Icon="@Icons.Material.Outlined.Info" Size="OdsSize.Sm" AriaLabel="About this budget"
+                                       aria-describedby="@_aboutId" />
+                    </ChildContent>
+                </OdsTooltip>
+                <span class="odc-sr-only" id="@_aboutId">@DashboardBudget.Period(budget). @DashboardBudget.CurrencyLine(totals).</span>
+                <OdsIconButton Icon="@Icons.Material.Filled.Settings" Size="OdsSize.Sm" AriaLabel="Budget card settings"
+                               OnClick="@(() => _settingsOpen = true)" />
+            }
+        </div>
+
+        @switch (_phase)
+        {
+            case Phase.Loading:
+                <div class="bgd-loading" role="status" aria-label="Loading budget">
+                    <OdsSkeleton Variant="OdsSkeletonVariant.Block" Height="56px" />
+                    <OdsSkeleton Variant="OdsSkeletonVariant.Block" Height="56px" />
+                </div>
+                break;
+            case Phase.Error:
+                <div class="bgd-msg" role="alert">
+                    <span>Couldn’t load the budget.</span>
+                    <OdsButton Variant="OdsButtonVariant.Text" Size="OdsButtonSize.Sm" Icon="refresh" OnClick="RetryAsync">Retry</OdsButton>
+                </div>
+                break;
+            default:
+                @if (Shown is null)
+                {
+                    <div class="bgd-msg">
+                        <span>There is no active budget yet.</span>
+                        <OdsButton Variant="OdsButtonVariant.Text" Icon="add" OnClick="GoToBudgets">Create a budget</OdsButton>
+                    </div>
+                }
+                else if (_totals is { } t && t.ItemCount == 0)
+                {
+                    <div class="bgd-msg">
+                        <span>This budget has no items yet.</span>
+                        <OdsButton Variant="OdsButtonVariant.Text" Icon="add" OnClick="GoToBudgets">Add items</OdsButton>
+                    </div>
+                }
+                else if (_totals is { } r)
+                {
+                    <div class="bgd-rows">
+                        @Row(true, r.ActualIncome, r.PlannedIncome, r.CurrencyCode)
+                        @Row(false, r.ActualExpenses, r.PlannedExpenses, r.CurrencyCode)
+                    </div>
+                    @if (r.RateMissing && WantedCurrency is { } wanted)
+                    {
+                        <p class="bgd-note">
+                            <OdsMIcon Name="info_outline" Size="16" />
+                            No exchange rate from @r.BaseCurrencyCode to @wanted. Showing @r.BaseCurrencyCode, the budget's base currency.
+                        </p>
+                    }
+                }
+                break;
+        }
+        <OdsLiveAnnouncer Message="@_announce" />
+    </OdsCardBody>
+</OdsCard>
+@if (Shown is { } settingsBudget)
+{
+    <CurrencySettingsDialog Title="Budget card settings" @bind-Open="_settingsOpen"
+                            Subtitle="Choose the currency the budget is shown in."
+                            Help="Amounts are converted at the latest exchange rates."
+                            DefaultName="the budget's base currency"
+                            Value="@SettingsCurrency" Options="_currencyOptions"
+                            MainCurrencyCode="@settingsBudget.BaseCurrencyCode"
+                            OnApply="ApplyCurrencyAsync" />
+}
+
+@code {
+    private RenderFragment Row(bool income, decimal actual, decimal planned, string currency)
+    {
+        var over = actual > planned;
+        var tone = income ? OdsProgressTone.Income : over ? OdsProgressTone.Over : OdsProgressTone.Expense;
+        var status = DashboardBudget.Status(income, actual, planned, v => Money(v, currency));
+        return @<div class="@($"bgd-row {(income ? "income" : "expense")}")">
+            <div class="bgd-row-head">
+                <span class="bgd-row-label">
+                    <OdsMIcon Name="@(income ? "trending_up" : "shopping_cart")" Size="18" />
+                    @(income ? "Income" : "Expenses")
+                </span>
+                <span class="bgd-row-fig mono">
+                    <span class="bgd-actual">@Money(actual, currency)</span><span class="bgd-of"> of </span><span class="bgd-planned">@Money(planned, currency)</span>
+                </span>
+            </div>
+            @if (planned > 0)
+            {
+                <div aria-hidden="true"><OdsProgressBar Value="@DashboardBudget.Fill(actual, planned)" Tone="tone" /></div>
+            }
+            <span class="@($"bgd-status{(over && !income ? " over" : null)}")">@status</span>
+        </div>;
+    }
+}

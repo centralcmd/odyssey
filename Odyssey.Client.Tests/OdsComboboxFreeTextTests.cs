@@ -57,6 +57,19 @@ public class OdsComboboxFreeTextTests
     }
 
     [Fact]
+    public async Task Focus_alone_leaves_the_list_closed()
+    {
+        // A dialog focuses its first field when it opens; MudAutocomplete opens on focus by default,
+        // which dropped the list over every field below it before the user asked for it.
+        await using var ctx = NewContext();
+        var cut = ctx.Render<Host>();
+
+        await cut.InvokeAsync(() => cut.Find("#name").FocusAsync(new FocusEventArgs()));
+
+        Assert.False(cut.FindComponent<MudAutocomplete<OdsOption>>().Instance.Open);
+    }
+
+    [Fact]
     public async Task A_typed_name_commits_on_blur()
     {
         await using var ctx = NewContext();

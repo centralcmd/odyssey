@@ -1,0 +1,75 @@
+@using System.Globalization
+@using Odyssey.Client.Components
+@*
+    FeedCardSettingsDialog — the dashboard Feed card's ⚙ (design system · Dashboard.jsx FeedSettingsDialog): how
+    many unread articles the card shows and how old an unread article may be before the card skips it. Which feeds
+    is the card head's picker, not this dialog's. The draft is re-seeded each time the dialog opens, so Cancel and
+    Esc drop the edits. Its wording is the design system’s.
+*@
+
+<OdsModal Open="Open" OpenChanged="OpenChanged" OnClose="Close" Icon="rss_feed" RequiredLegend="false"
+          Title="@TitleFragment" Subtitle="@SubtitleFragment">
+    <ChildContent>
+        <div class="ods-modal-body fd-settings">
+            <OdsSelect Label="Show at most" Value="@_maxItems" ValueChanged="@(v => _maxItems = v)" Options="MaxItemsOptions" />
+            <OdsSelect Label="Skip flashes older than" Value="@_maxAge" ValueChanged="@(v => _maxAge = v)" Options="MaxAgeOptions" />
+        </div>
+    </ChildContent>
+    <Footer>
+        <OdsButton Variant="OdsButtonVariant.Text" OnClick="Close">Cancel</OdsButton>
+        <OdsButton Variant="OdsButtonVariant.Filled" OnClick="Apply">Save</OdsButton>
+    </Footer>
+</OdsModal>
+
+@code {
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+    [Parameter] public int MaxItems { get; set; } = FeedCard.DefaultMaxItems;
+    [Parameter] public int MaxAgeHours { get; set; } = FeedCard.DefaultMaxAgeHours;
+    [Parameter] public EventCallback<(int MaxItems, int MaxAgeHours)> OnApply { get; set; }
+
+    private static readonly IReadOnlyList<OdsOption> MaxItemsOptions =
+        [.. FeedCard.MaxItemsChoices.Select(n => new OdsOption(Key(n), $"{n} flashes"))];
+
+    private static readonly IReadOnlyList<OdsOption> MaxAgeOptions =
+        [.. FeedCard.MaxAgeChoices.Select(hours => new OdsOption(Key(hours), AgeLabel(hours)))];
+
+    internal static string AgeLabel(int hours) => hours switch
+    {
+        0 => "Keep all",
+        < 48 => $"{hours} hours",
+        _ when hours % 24 == 0 => $"{hours / 24} days",
+        _ => $"{hours} hours",
+    };
+
+    private string? _maxItems;
+    private string? _maxAge;
+    private bool _wasOpen;
+
+    private RenderFragment TitleFragment => @<text>Feed settings</text>;
+
+    private RenderFragment SubtitleFragment => @<text>Saved for you only.</text>;
+
+    private static string Key(int value) => value.ToString(CultureInfo.InvariantCulture);
+
+    protected override void OnParametersSet()
+    {
+        if (Open && !_wasOpen)
+        {
+            _maxItems = Key(MaxItems);
+            _maxAge = Key(MaxAgeHours);
+        }
+
+        _wasOpen = Open;
+    }
+
+    private async Task Close() => await OpenChanged.InvokeAsync(false);
+
+    private async Task Apply()
+    {
+        var items = int.TryParse(_maxItems, CultureInfo.InvariantCulture, out var n) ? n : MaxItems;
+        var age = int.TryParse(_maxAge, CultureInfo.InvariantCulture, out var h) ? h : MaxAgeHours;
+        await OnApply.InvokeAsync((items, age));
+        await OpenChanged.InvokeAsync(false);
+    }
+}

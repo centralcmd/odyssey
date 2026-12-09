@@ -144,6 +144,9 @@
 /* Summary grid — the auto-fitting row of tiles a page's Overview lays out
    (BreakdownTile "By type" / "By status", stat tiles, donut cards). */
 .odc-summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; }
+/* An InfoTile in an Overview (Instruments' "Newest price") sits on the same well as the BreakdownTiles
+   beside it, not on a raised card. */
+.odc-summary-grid > .odc-infotile { background: var(--mud-palette-background); box-shadow: none; }
 
 /* ---------- Badge ---------- */
 .odc-badge {

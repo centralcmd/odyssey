@@ -37,21 +37,24 @@ public class DashboardNetWorthCurrencyTests
     }
 
     [Fact]
-    public void The_page_state_round_trips_both_currencies_and_an_older_state_reads_as_the_main_currency()
+    public void The_page_state_round_trips_every_currency_and_an_older_state_reads_as_the_main_currency()
     {
         var json = JsonSerializer.Serialize(new HomePageState
         {
             NetWorthRange = NetWorthRange.Default,
             NetWorthCurrencyCode = "EUR",
-            AllocationCurrencyCode = "USD",
+            AssetAllocationCurrencyCode = "USD",
+            LiabilityAllocationCurrencyCode = "SEK",
         });
         var read = JsonSerializer.Deserialize<HomePageState>(json)!;
         Assert.Equal("EUR", read.NetWorthCurrencyCode);
-        Assert.Equal("USD", read.AllocationCurrencyCode);
+        Assert.Equal("USD", read.AssetAllocationCurrencyCode);
+        Assert.Equal("SEK", read.LiabilityAllocationCurrencyCode);
 
-        var older = JsonSerializer.Serialize(new { NetWorthRange = NetWorthRange.Default });
-        Assert.Null(JsonSerializer.Deserialize<HomePageState>(older)!.NetWorthCurrencyCode);
-        Assert.Null(JsonSerializer.Deserialize<HomePageState>(older)!.AllocationCurrencyCode);
+        var older = JsonSerializer.Deserialize<HomePageState>(JsonSerializer.Serialize(new { NetWorthRange = NetWorthRange.Default }))!;
+        Assert.Null(older.NetWorthCurrencyCode);
+        Assert.Null(older.AssetAllocationCurrencyCode);
+        Assert.Null(older.LiabilityAllocationCurrencyCode);
     }
 
     [Fact]
@@ -75,8 +78,9 @@ public class DashboardNetWorthCurrencyTests
         Assert.Contains("DashboardFigures.AxisLabel(v, HistoryCurrency)", source, StringComparison.Ordinal);
         Assert.Contains("ChartInterval, HistoryCurrency, ChartIsAccountsOnly", source, StringComparison.Ordinal);
         Assert.Contains("CompositionNote(_history, FormatChartMoney)", source, StringComparison.Ordinal);
-        // The header keeps the main currency; the donuts have a currency of their own.
-        Assert.Contains("FormatIn(ShownAllocationCurrency, value)", source, StringComparison.Ordinal);
+        // The header keeps the main currency; each allocation well has a currency of its own.
+        Assert.Contains("FormatIn(ShownAssetAllocationCurrency, value)", source, StringComparison.Ordinal);
+        Assert.Contains("FormatIn(ShownLiabilityAllocationCurrency, value)", source, StringComparison.Ordinal);
     }
 
     [Fact]

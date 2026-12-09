@@ -1,29 +1,8 @@
 @using Odyssey.Dtos.Finance
 
-@* Asset + liability allocation donuts for the Accounts page header. Read-only over the server's
-   account summary (issue #372): the API applies the balance rule (archived excluded, closed still
-   counted) and the net-worth replace policy, and returns one lean allocation row per account rather
-   than the whole table. Money is formatted by the host via the FormatMoney delegate — per-account
-   amounts use the account's own currency; the centered total is a naive cross-currency sum (a null
-   code) with a generic symbol. *@
-
-@{
-    var assetSlices     = BuildSlices(AssetAccounts);
-    var liabilitySlices = BuildSlices(LiabilityAccounts);
-}
-
-<MudStack Spacing="4">
-<OdsAllocationDonuts AssetSlices="assetSlices"
-                     LiabilitySlices="liabilitySlices"
-                     AssetsFormat="AssetLegendFormat"
-                     LiabilitiesFormat="LiabilityLegendFormat"
-                     AssetsEmpty="No positive balances yet"
-                     LiabilitiesEmpty="No negative balances yet"
-                     AssetsAriaLabel="Asset allocation by account"
-                     LiabilitiesAriaLabel="Liability allocation by account">
-    <AssetsSub>Where your money sits@(assetSlices.Count == 0 ? "" : $" · {AccountCount(assetSlices.Count)}")</AssetsSub>
-    <LiabilitiesSub>What you owe@(liabilitySlices.Count == 0 ? "" : $" · {AccountCount(liabilitySlices.Count)}")</LiabilitiesSub>
-</OdsAllocationDonuts>
+@* The Accounts page's Overview: the By type / By status breakdowns over the server's account summary
+   (issue #372). It carries no asset / liability allocation donuts: those live on the Dashboard alone,
+   where every slice is converted into one currency (AccountsOverviewTests pins this). *@
 
 <div class="odc-summary-grid">
     @* Both tiles close with a total. By type counts the live (non-archived) set, so an
@@ -33,14 +12,10 @@
     <OdsBreakdownTile Label="By type" Rows="TypeRows" Empty="No accounts." />
     <OdsBreakdownTile Label="By status" Rows="StatusRows" Empty="No accounts." />
 </div>
-</MudStack>
 
 @code {
     /// <summary>The server-computed account rollup; null until it loads (or if it failed).</summary>
     [Parameter, EditorRequired] public AccountSummary? Summary { get; set; }
-
-    /// <summary>Formats (amount, currencyCode); a null code means the cross-currency total.</summary>
-    [Parameter, EditorRequired] public Func<decimal, string?, string> FormatMoney { get; set; } = (v, _) => v.ToString();
 
     // ── Overview breakdown tiles (By type / By status) ──────────────────────────
     // Both read counts the API already computed: "By type" covers the live (non-archived) set, "By
@@ -63,37 +38,4 @@
         new("Closed", "Closed", "expense", "lock"),
         new("Archived", "Archived", "outline", "inventory_2"),
     ];
-
-    // The API sends only non-archived accounts with a non-zero effective value, so the split is a
-    // sign partition. OdsAllocationDonuts orders each well largest-magnitude first.
-    private IReadOnlyList<AccountAllocation> Allocations => Summary?.Allocations ?? [];
-    private decimal TotalAssets      => Summary?.TotalAssets ?? 0m;
-    private decimal TotalLiabilities => Summary?.TotalLiabilities ?? 0m;
-    private List<AccountAllocation> AssetAccounts     => [.. Allocations.Where(a => a.Value > 0)];
-    private List<AccountAllocation> LiabilityAccounts => [.. Allocations.Where(a => a.Value < 0)];
-
-    // One slice per account, sized by |effective value| — OdsDonut owns the ring geometry and
-    // coloring. The allocation rides along in Tag so the legend can format in its own currency.
-    private static List<OdsDonutSlice> BuildSlices(IReadOnlyList<AccountAllocation> accounts) =>
-        accounts.Select(a => new OdsDonutSlice
-        {
-            Label = a.Name,
-            Value = Math.Abs(a.Value),
-            Tag = a,
-        }).ToList();
-
-    // Slice rows use each account's own currency; the total row (slice == null) uses the panel's
-    // aggregate. Which of the two carries a sign is AllocationLegend's decision, kept there so it is
-    // testable without rendering the page.
-    private string AssetLegendFormat(decimal value, OdsDonutSlice? slice) =>
-        slice?.Tag is AccountAllocation a
-            ? AllocationLegend.AssetRow(a, FormatMoney)
-            : AllocationLegend.AssetTotal(TotalAssets, FormatMoney);
-
-    private string LiabilityLegendFormat(decimal value, OdsDonutSlice? slice) =>
-        slice?.Tag is AccountAllocation a
-            ? AllocationLegend.LiabilityRow(a, FormatMoney)
-            : AllocationLegend.LiabilityTotal(TotalLiabilities, FormatMoney);
-
-    private static string AccountCount(int n) => $"{n} account{(n == 1 ? "" : "s")}";
 }
