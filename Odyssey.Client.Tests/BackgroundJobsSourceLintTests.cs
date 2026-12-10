@@ -33,20 +33,24 @@ public class BackgroundJobsSourceLintTests
         return
         [
             .. Directory.EnumerateFiles(pages, "BackgroundJobs.razor*"),
+            .. Directory.EnumerateFiles(pages, "BackgroundJobRuns.razor*"),
             .. Directory.EnumerateFiles(Path.Combine(pages, "JobRuns")),
         ];
     }
 
     [Fact]
-    public void The_scan_set_is_the_page_and_its_folder()
+    public void The_scan_set_is_the_two_pages_and_their_folder()
     {
         var names = ScanSet().Select(Path.GetFileName).ToList();
 
         Assert.Contains("BackgroundJobs.razor", names);
         Assert.Contains("BackgroundJobs.razor.cs", names);
+        Assert.Contains("BackgroundJobRuns.razor", names);
+        Assert.Contains("BackgroundJobRuns.razor.cs", names);
         Assert.Contains("JobRunOutcome.cs", names);
         Assert.Contains("JobRunDetailPanel.razor", names);
-        Assert.Contains("BackgroundJobTile.razor", names);
+        Assert.Contains("BackgroundJobDetail.razor", names);
+        Assert.Contains("BackgroundJobHealthChips.razor", names);
     }
 
     [Fact]

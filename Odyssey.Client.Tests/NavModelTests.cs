@@ -132,7 +132,7 @@ public class NavModelTests
 
     [Fact]
     public void VisibleItems_system_shows_all_to_admin() =>
-        Assert.Equal(8, NavModel.VisibleItems(Module("system"), Admin).Count);
+        Assert.Equal(9, NavModel.VisibleItems(Module("system"), Admin).Count);
 
     /// <summary>
     /// Files (files.read) lives in the System module, before Settings, not in Finance (design system, AppShell.jsx).
@@ -144,7 +144,7 @@ public class NavModelTests
         Assert.DoesNotContain(Module("finance").Groups.SelectMany(g => g.Items), p => p.Key == "files");
         Assert.DoesNotContain("Documents", Module("finance").Groups.Select(g => g.Label));
         Assert.Equal(
-            ["users", "roles", "analysis-log", "background-jobs", "legal-documents", "files", "settings", "about"],
+            ["users", "roles", "analysis-log", "background-jobs", "background-job-runs", "legal-documents", "files", "settings", "about"],
             NavModel.VisibleItems(Module("system"), Admin).Select(p => p.Key));
         var files = Page("files");
         Assert.Equal(("Files", "folder", "files", PermissionClaims.FilesRead), (files.Label, files.Icon, files.Href, files.Claim));
@@ -159,6 +159,17 @@ public class NavModelTests
         Assert.Equal(
             PermissionClaims.SystemSettingsRead,
             NavModel.VisibleItems(Module("system"), Admin).Single(p => p.Key == "background-jobs").Claim);
+
+    /// <summary>The run history, its own page after Background jobs (design system), is read under the same claim.</summary>
+    [Fact]
+    public void BackgroundJobRuns_followsBackgroundJobsUnderTheSameClaim()
+    {
+        var page = Page("background-job-runs");
+        Assert.Equal(("Background jobs run history", "history", "background-job-runs", PermissionClaims.SystemSettingsRead),
+            (page.Label, page.Icon, page.Href, page.Claim));
+        var keys = NavModel.VisibleItems(Module("system"), Admin).Select(p => p.Key).ToList();
+        Assert.Equal(keys.IndexOf("background-jobs") + 1, keys.IndexOf("background-job-runs"));
+    }
 
     /// <summary>
     /// The Terms of Service authoring surface (issue #354) is gated by <c>users.manage</c> — the same

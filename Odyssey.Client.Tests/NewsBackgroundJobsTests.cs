@@ -114,12 +114,12 @@ public class NewsBackgroundJobsTests : IAsyncLifetime
     [Fact]
     public void The_news_job_card_has_one_warning_line_per_quota_reached()
     {
-        Assert.Empty(BackgroundJobTile.QuotaWarnings(JobType.NewsFeedFetch, Status()));
-        Assert.Empty(BackgroundJobTile.QuotaWarnings(JobType.Weather, Status(edit: s => s.TextAndSourceQuotaReached = true)));
-        Assert.Empty(BackgroundJobTile.QuotaWarnings(JobType.NewsFeedFetch, null));
+        Assert.Empty(BackgroundJobDetail.QuotaWarnings(JobType.NewsFeedFetch, Status()));
+        Assert.Empty(BackgroundJobDetail.QuotaWarnings(JobType.Weather, Status(edit: s => s.TextAndSourceQuotaReached = true)));
+        Assert.Empty(BackgroundJobDetail.QuotaWarnings(JobType.NewsFeedFetch, null));
         Assert.Equal(
             ["Image storage quota reached", "Text storage quota reached"],
-            BackgroundJobTile.QuotaWarnings(JobType.NewsFeedFetch, Status(edit: s => { s.ImageQuotaReached = true; s.TextAndSourceQuotaReached = true; })));
+            BackgroundJobDetail.QuotaWarnings(JobType.NewsFeedFetch, Status(edit: s => { s.ImageQuotaReached = true; s.TextAndSourceQuotaReached = true; })));
     }
 
     [Fact]

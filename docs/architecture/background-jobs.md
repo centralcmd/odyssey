@@ -25,8 +25,8 @@ next one going ahead, runs never overlapping. Rules:
   (`Odyssey.Core/Jobs/`) declares each recorded job once, and `JobRunRecorder` is the only writer a job calls.
   `Generation` is rotated on every save, so the worker, the stale sweep and the API lose a race cleanly; the
   `ExclusiveGuard`/`OpenHeldGuard` generated unique indexes are the real guards on MariaDB. `JobRunMaintenanceJob`
-  sweeps stale rows every 5 minutes and prunes past `JobRunRetentionDays` hourly. The Admin page is
-  `/background-jobs` over `GET/POST /api/background-jobs/...`, gated on `system-settings.read`/`.update` plus
+  sweeps stale rows every 5 minutes and prunes past `JobRunRetentionDays` hourly. The Admin pages are
+  `/background-jobs` (the jobs) and `/background-job-runs` (the run history) over `GET/POST /api/background-jobs/...`, gated on `system-settings.read`/`.update` plus
   each job's own claims, which never leave the server.
 - **Health and activity are two facts on the overview.** `JobHealth` is NotTicking → Held → NotConfigured → Failing →
   Overdue → Idle (ticking, no work in the log) → Healthy; `IsActive` (the **Working** chip) is a live open run that is

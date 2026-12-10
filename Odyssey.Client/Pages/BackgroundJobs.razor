@@ -9,18 +9,20 @@
 @*
     Background jobs — every job Odyssey.Worker runs (the thirteen in BackgroundJobPresentation.Jobs: exchange-rate and
     instrument-price sync, weather, file-storage maintenance, photo thumbnails, file analysis, news feed fetch and article
-    extraction, the recurrence-key backfill, podcast downloads and audio clean-up, recipe import and its clean-up) and
-    every run of each, from ONE shared run log (issue #410, over #409; Odyssey Design System ·
-    docs/components-background-jobs.md, ui_kits/web/BackgroundJobs.jsx). Gated on system-settings.read.
+    extraction, the recurrence-key backfill, podcast downloads and audio clean-up, recipe import and its clean-up), how
+    each is doing, and every job's Run (issue #410, over #409; Odyssey Design System · docs/components-background-jobs.md,
+    ui_kits/web/BackgroundJobs.jsx). Gated on system-settings.read. The run log is its own page, Background jobs run
+    history (/background-job-runs, BackgroundJobRuns).
 
-    PageHeader carries the three regions — Attention (only while a job is Failing, Not ticking, Held or Overdue),
-    Overview (job tiles, totals, what is running, the two moves, worker health; every figure an OdsInfoTile, no card around
-    a move) and Search (the run log's filters; no Reset button in the bar, the empty states keep theirs) — and the header
-    menu: one "Run {job}" item per job, built from the presentation map so they exist while the overview loads or has
-    failed, then Refresh. Below, the Run history: the follow list and one server-paged OdsRecordTable.
+    PageHeader carries two regions — Attention (only while a job is Failing, Not ticking, Held or Overdue; each line's
+    "Show {job} runs" opens the run history filtered to that job) and Overview (totals, what is running, the news status,
+    worker health; every figure an OdsInfoTile) — and the header menu: one "Run {job}" item per job, built from the
+    presentation map so they exist while the overview loads or has failed, then View run history and Refresh. Below, the
+    Jobs: the follow list and one OdsRecordTable of the overview's jobs (Job · Health · Last work done · Next · 24 h), each
+    row opening to the job's detail (BackgroundJobDetail, the former tile) with Run now and Show runs as row actions.
 
-    Two earlier rules are retired here: "a job's controls stay with what it works on" (every job's Run now is in this
-    menu) and "nothing polls" (a run started here is FOLLOWED — bounded, single-flight, with a Stop button). There is
+    Two earlier rules are retired here: "a job's controls stay with what it works on" (every job's Run now is on this
+    page) and "nothing polls" (a run started here is FOLLOWED — bounded, single-flight, with a Stop button). There is
     still no general polling.
 
     Copy is the client's own, keyed by enum name and the 409 code; nothing the server writes is rendered. Two
@@ -31,8 +33,8 @@
     <MudStack Spacing="6">
         <PageHeader Title="Background jobs" Icon="@Icons.Material.Filled.Update"
                     Problems="Problems" ProblemsLabel="Attention"
-                    OverviewOpenByDefault="true" SearchOpenByDefault="true">
-            <SubLine>What the server runs on its own, and how each run went</SubLine>
+                    OverviewOpenByDefault="true">
+            <SubLine>What the server runs on its own, and how each job is doing</SubLine>
             <OverviewContent>
                 <section class="bgj-region bgj-overview" aria-label="Overview" aria-busy="@(_overviewLoading ? "true" : null)">
                     @if (_overviewError)
@@ -44,25 +46,10 @@
                             </span>
                         </OdsAlert>
                     }
-                    @* The focus target after Retry: the alert and its button leave the DOM on activation. *@
-                    <h2 class="bgj-h2 bgj-focus-h" id="@JobsHeadingId" tabindex="-1">Jobs</h2>
-                    <div class="bgj-tiles">
-                        @if (_overviewLoading && _overview is null)
-                        {
-                            @foreach (var job in Jobs)
-                            {
-                                <OdsCard Outlined="true" Class="bgj-tile-card" @key="job"><OdsSkeleton Variant="OdsSkeletonVariant.Block" Height="168px" /></OdsCard>
-                            }
-                        }
-                        else if (_overview is { } overview)
-                        {
-                            @foreach (var job in overview.Jobs)
-                            {
-                                <BackgroundJobTile @key="job.JobType" Job="job" GeneratedAtUtc="GeneratedAt"
-                                                   Starting="_inFlight.Contains(job.JobType)" NewsStatus="_newsStatus" />
-                            }
-                        }
-                    </div>
+                    @if (_overviewLoading && _overview is null)
+                    {
+                        <OdsSkeleton Variant="OdsSkeletonVariant.Text" Lines="4" />
+                    }
                     @if (_overview is { } loaded)
                     {
                         <h2 class="bgj-h2">Totals</h2>
@@ -109,31 +96,6 @@
                     }
                 </section>
             </OverviewContent>
-            <SearchContent>
-                <section class="bgj-region bgj-search" aria-label="Search">
-                    <div class="ph-filter-bar bgj-filter-bar">
-                        <OdsMultiSelect Id="@FirstFilterId" Label="Job" Values="_filters.Jobs"
-                                        ValuesChanged="OnJobsChanged" Options="JobOptions" Class="ph-select" />
-                        <OdsMultiSelect Label="Status" Values="_filters.Statuses"
-                                        ValuesChanged="OnStatusesChanged" Options="StatusOptions" Class="ph-select" />
-                        <OdsMultiSelect Label="Trigger" Values="_filters.Triggers"
-                                        ValuesChanged="OnTriggersChanged" Options="TriggerOptions" Class="ph-select" />
-                        <div class="bgj-dates">
-                            @* The group is named "Started" and each input has its own name, so the two are told apart
-                               once a value replaces the placeholder; both are described by the caption, which says
-                               the format and whose days they are (accessibility review on PR #418). *@
-                            <OdsDateRangePicker Label="Started" AriaLabel="Started" FromPlaceholder="yyyy-mm-dd" ToPlaceholder="yyyy-mm-dd"
-                                                FromAriaLabel="Started from" ToAriaLabel="Started to"
-                                                FromDescribedBy="@DatesCaptionId" ToDescribedBy="@DatesCaptionId" Max="StartedMax"
-                                                From="ToDateTime(_filters.StartedFrom)" FromChanged="OnStartedFromChanged"
-                                                To="ToDateTime(_filters.StartedTo)" ToChanged="OnStartedToChanged" />
-                            <p class="bgj-caption" id="@DatesCaptionId">@DateCaption</p>
-                        </div>
-                        <OdsSortSelect TRow="ExistingJobRun" Fields="JobRunFilters.SortFields" Sort="_filters.Sort" SortChanged="OnSortChanged" />
-                        <OdsPageSizeSelect Label="Runs per page" Value="_filters.PageSize" ValueChanged="OnPageSizeChanged" Options="OdsPageSizes.Batch" />
-                    </div>
-                </section>
-            </SearchContent>
             <ActionMenu>
                 @foreach (var item in RunItems)
                 {
@@ -146,12 +108,15 @@
                 {
                     <MudDivider />
                 }
+                <MudMenuItem Icon="@Icons.Material.Filled.History" Href="@BackgroundJobRuns.Route">View run history</MudMenuItem>
                 <MudMenuItem Icon="@Icons.Material.Filled.Refresh" OnClick="@(() => Detach(RefreshAsync))">Refresh</MudMenuItem>
             </ActionMenu>
         </PageHeader>
 
-        <section class="bgj-history" aria-labelledby="@HistoryHeadingId">
-            <h2 class="bgj-h2 bgj-history-h" id="@HistoryHeadingId" tabindex="-1">Run history</h2>
+        <section class="bgj-jobs" aria-labelledby="@JobsHeadingId">
+            @* The focus target after the overview's Retry (its alert and button leave the DOM on activation) and after a
+               removed follow line that held focus, with none left. *@
+            <h2 class="bgj-h2 bgj-focus-h" id="@JobsHeadingId" tabindex="-1">Jobs</h2>
             @if (_follows.Count > 0)
             {
                 @* A plain group, not a live region: start, finish and stop are spoken by the announcers only (A4). *@
@@ -167,32 +132,23 @@
                     }
                 </div>
             }
-            <OdsCard Outlined="true" Flush="true" Class="bgj-runs-card">
-                <div class="bgj-runs @(_runsRefetching ? "refetching" : null)">
-                    <OdsRecordTable TRow="ExistingJobRun"
-                                    AriaLabel="Run history"
-                                    Rows="_runs"
-                                    RowKey="@(r => (object)r.Id)"
-                                    RowLabel="RowLabel"
-                                    Columns="Columns"
-                                    ServerSort="true"
-                                    Sort="_filters.Sort"
-                                    SortChanged="OnSortChanged"
+            <OdsCard Outlined="true" Flush="true" Class="bgj-jobs-card">
+                <div class="bgj-jobs-table">
+                    @* Client-side: the overview's jobs in the presentation order until a header sorts them. A row keeps
+                       its key (the job type) across a re-read, so an expanded row stays expanded. *@
+                    <OdsRecordTable TRow="BackgroundJobSummary"
+                                    AriaLabel="Jobs"
+                                    Rows="JobRows"
+                                    RowKey="@(j => (object)j.JobType)"
+                                    RowLabel="@(j => JobOf(j.JobType).Name)"
+                                    Columns="JobColumns"
                                     MultiOpen="true"
-                                    Actions="RunActions"
-                                    RenderDetail="RunDetail"
-                                    Loading="_runsLoading"
-                                    Refetching="_runsRefetching"
-                                    Error="_runsError"
-                                    OnRetry="RetryRunsAsync"
-                                    Noun="the run history"
-                                    Empty="RunsEmpty" />
+                                    Actions="JobActions"
+                                    RenderDetail="JobDetail"
+                                    Loading="@(_overviewLoading && _overview is null)"
+                                    Noun="the jobs"
+                                    Empty="JobsEmpty" />
                 </div>
-                @if (!_runsLoading && !_runsError && _total > _filters.PageSize)
-                {
-                    <OdsPager Page="_page" PageChanged="OnPageChanged" PageSize="_filters.PageSize" TotalCount="_total"
-                              ShowPageSize="false" Loading="_runsRefetching" Label="Run history pages" />
-                }
             </OdsCard>
         </section>
     </MudStack>
@@ -219,37 +175,35 @@
             </Value>
         </OdsInfoTile>;
 
-    private RenderFragment RunsEmpty => _runsBadFilters
-        ? @<div class="bgj-empty">
-              <OdsEmptyLine Text="These filters couldn’t be applied." />
-              <OdsButton Variant="OdsButtonVariant.Text" Icon="filter_alt_off" OnClick="ResetFiltersAsync">Reset filters</OdsButton>
-          </div>
-        : _filters.Narrows
-            ? @<div class="bgj-empty">
-                  <OdsEmptyLine Text="No runs match these filters." />
-                  <OdsButton Variant="OdsButtonVariant.Text" Icon="filter_alt_off" OnClick="ResetFiltersAsync">Reset filters</OdsButton>
-              </div>
-            : @<OdsEmptyLine Text="No runs yet. Jobs record a run when they do work." Pad="OdsSize.Lg" Align="OdsEmptyLineAlign.Center" />;
+    private RenderFragment JobsEmpty => _overviewError
+        ? @<OdsEmptyLine Text="The jobs couldn’t be loaded. Retry from the overview." Pad="OdsSize.Lg" Align="OdsEmptyLineAlign.Center" />
+        : @<OdsEmptyLine Text="No jobs to show." Pad="OdsSize.Lg" Align="OdsEmptyLineAlign.Center" />;
 
-    private RenderFragment StartedCell(ExistingJobRun r, OdsRecordCellContext ctx) =>
-        @<span class="bgj-started">
-            <span class="bgj-mono">@RunTime.Full(r.StartedAtUtc)</span>
-            <span class="bgj-muted">@RunTime.Relative(r.StartedAtUtc, GeneratedAt)</span>
+    private RenderFragment JobNameCell(BackgroundJobSummary j, OdsRecordCellContext ctx) =>
+        @<span class="bgj-job-name">
+            <span class="material-icons bgj-job-ic" aria-hidden="true">@JobOf(j.JobType).Icon</span>
+            <span>@JobOf(j.JobType).Name</span>
         </span>;
 
-    private RenderFragment StatusCell(ExistingJobRun r, OdsRecordCellContext ctx)
+    private RenderFragment HealthCell(BackgroundJobSummary j, OdsRecordCellContext ctx) =>
+        @<BackgroundJobHealthChips Job="j" Starting="_inFlight.Contains(j.JobType)" />;
+
+    private RenderFragment LastWorkCell(BackgroundJobSummary j, OdsRecordCellContext ctx)
     {
-        var chip = StatusOf(r.Status);
-        var open = r.Status == JobRunStatus.Held && r.FinishedAtUtc is null;
-        return @<OdsChip Tone="@chip.Tone" Icon="@chip.Icon">@(open ? "Held · ongoing" : chip.Label)</OdsChip>;
+        if (j.LastRun is not { } last)
+        {
+            return @<span>None yet</span>;
+        }
+
+        var at = last.FinishedAtUtc ?? last.StartedAtUtc;
+        return @<span class="bgj-started">
+            <span>@StatusOf(last.Status).Label · @RunTime.Relative(at, GeneratedAt)</span>
+            <span class="bgj-abs">@WorkSpan(last)</span>
+        </span>;
     }
 
-    private RenderFragment CountCell(ExistingJobRun r, int? value) => value is { } v
-        ? @<text>@Count(v)</text>
-        : @<span class="bgj-muted">@(NotShown(r) ? "Not shown" : "Not recorded")</span>;
-
-    private RenderFragment RunDetail(ExistingJobRun r) =>
-        @<JobRunDetailPanel Run="r" State="DetailStateOf(r.Id)" CanReadDetail="!NotShown(r)" OnLoad="EnsureDetailAsync" />;
+    private RenderFragment JobDetail(BackgroundJobSummary j) =>
+        @<BackgroundJobDetail Job="j" GeneratedAtUtc="GeneratedAt" Starting="_inFlight.Contains(j.JobType)" NewsStatus="_newsStatus" />;
 
     private static RenderFragment Text(string value) => builder => builder.AddContent(0, value);
 }

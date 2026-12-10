@@ -1,0 +1,29 @@
+@*
+    BackgroundJobHealthChips — a job's health chip (icon AND word), the "Working" chip beside it while the job is doing
+    work right now (never instead of the health) and "Starting run…" while its Run request is in flight. Shared by the
+    jobs table's Health cell and the job's detail (Odyssey Design System · components-background-jobs.md, "Jobs table").
+*@
+@using static Odyssey.Client.Pages.JobRuns.BackgroundJobPresentation
+
+<span class="bgj-tile-chips">
+    <OdsChip Tone="@_health.Tone" Icon="@_health.Icon">@_health.Label</OdsChip>
+    @if (Job.IsActive)
+    {
+        <OdsChip Tone="@WorkingChip.Tone" Icon="@WorkingChip.Icon">@WorkingChip.Label</OdsChip>
+    }
+    @if (Starting)
+    {
+        <OdsChip Tone="OdsChipTone.Info" Icon="hourglass_top">Starting run…</OdsChip>
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired] public BackgroundJobSummary Job { get; set; } = default!;
+
+    /// <summary>This job's Run request is in flight.</summary>
+    [Parameter] public bool Starting { get; set; }
+
+    private JobChip _health = UnknownChip;
+
+    protected override void OnParametersSet() => _health = HealthOf(Job.Health);
+}

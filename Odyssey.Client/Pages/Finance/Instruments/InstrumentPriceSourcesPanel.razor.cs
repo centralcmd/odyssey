@@ -21,7 +21,7 @@ public partial class InstrumentPriceSourcesPanel
     internal const string SymbolFormat = "Use letters, digits, dots, hyphens and underscores, without '..'.";
     internal const string DailyLimitReached = "Daily request limit reached";
     internal const string GenericSymbolHelp = "The symbol as the source writes it, e.g. EQNR.OL";
-    internal const string BackgroundJobsHref = "/background-jobs?job=InstrumentPriceSync";
+    internal const string BackgroundJobsHref = "/background-job-runs?job=InstrumentPriceSync";
 
     [Parameter, EditorRequired] public ExistingInstrument Instrument { get; set; } = default!;
 
