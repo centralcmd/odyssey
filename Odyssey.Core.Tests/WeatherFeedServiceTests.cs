@@ -523,6 +523,45 @@ public class WeatherFeedServiceTests
     }
 
     [Fact]
+    public async Task A_summer_alert_reads_back_at_the_summer_offset()
+    {
+        using var h = Harness();
+        var id = await FeedPointAsync(h, alerts: true);
+        var context = h.NewContext();
+        var starts = new DateTime(2026, 7, 10, 10, 0, 0, DateTimeKind.Utc);
+        context.WeatherAlerts.Add(new WeatherAlert
+        {
+            WeatherAlertId = Guid.NewGuid(),
+            WeatherPointId = id,
+            SiteVersion = 1,
+            ProviderAlertId = "2.49.0.1.578.0.20260710080000.001",
+            MessageType = WeatherAlertMessageType.Alert,
+            Event = "forestFire",
+            EventName = "Forest fire",
+            AwarenessLevel = 2,
+            AwarenessType = 8,
+            Title = "Yellow warning for forest fire",
+            Area = "Oslo",
+            StartsAtUtc = starts,
+            EndsAtUtc = starts.AddHours(30),
+            Language = "en",
+            ReferencesResolved = true,
+            Source = WeatherAlertSource.Archive,
+            FirstSeenUtc = starts,
+            LastSeenUtc = starts,
+        });
+        await context.SaveChangesAsync();
+
+        var range = await h.FeedRead().AlertsAsync(
+            new WeatherAlertsQuery { WeatherPointId = id, From = new DateOnly(2026, 7, 10), To = new DateOnly(2026, 7, 11) },
+            WeatherTestHarness.AdminId, CancellationToken.None);
+
+        var alert = Assert.Single(range.Alerts);
+        Assert.Equal(TimeSpan.FromHours(2), alert.StartsAt.Offset);
+        Assert.Equal(new DateTimeOffset(2026, 7, 10, 12, 0, 0, TimeSpan.FromHours(2)), alert.StartsAt);
+    }
+
+    [Fact]
     public async Task A_point_with_forecast_off_is_readable_by_explicit_id()
     {
         using var h = Harness();
