@@ -44,6 +44,20 @@ public class PreferencesWeatherPointTests
     }
 
     [Fact]
+    public async Task The_dark_mode_switch_is_named_for_assistive_technology()
+    {
+        // The only theme control since the rail's toggle was removed (design system · Preferences.jsx), so a
+        // screen reader must be able to find it by name, like the page's other controls.
+        await using var ctx = Context();
+
+        var page = ctx.Render<Preferences>();
+
+        // OdsSwitch names the input through aria-labelledby (a hidden label MudSwitch renders), not aria-label.
+        page.WaitForAssertion(() => Assert.Single(page.FindAll("input[type=checkbox][aria-labelledby]"), input =>
+            page.FindAll($"#{input.GetAttribute("aria-labelledby")}").SingleOrDefault()?.TextContent.Trim() == "Dark mode"));
+    }
+
+    [Fact]
     public async Task A_stored_place_that_is_no_longer_selectable_reads_as_the_household_default()
     {
         await using var ctx = Context(stored: new WeatherPointRef { WeatherPointId = Guid.NewGuid(), Name = "Old flat" });

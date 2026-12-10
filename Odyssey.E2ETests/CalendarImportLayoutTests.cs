@@ -103,12 +103,6 @@ public sealed class CalendarImportLayoutTests(StackFixture fixture) : IAsyncLife
     private static async Task SetTextScaleAsync(IPage page, string scale) =>
         await page.EvaluateAsync("s => { document.documentElement.style.fontSize = s; }", scale);
 
-    private static async Task<bool> IsDarkAsync(IPage page) =>
-        await page.EvaluateAsync<bool>("() => document.documentElement.dataset.theme === 'dark'");
-
-    private static Task ToggleThemeAsync(IPage page, bool fromDark) =>
-        page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = fromDark ? "Switch to light mode" : "Switch to dark mode" }).ClickAsync();
-
     [SkippableFact] // AC 18
     public async Task The_four_tile_result_fits_two_columns_and_reflows_in_both_themes()
     {
@@ -125,13 +119,13 @@ public sealed class CalendarImportLayoutTests(StackFixture fixture) : IAsyncLife
         await E2ESignIn.SignInAsync(page, owner.Email, owner.Password);
 
         await page.GotoAsync("/calendar");
-        var startedDark = await IsDarkAsync(page);
+        var startedDark = await E2ETheme.SavedIsDarkAsync(page);
         var flipped = false;
         try
         {
             foreach (var pass in new[] { "first theme", "second theme" })
             {
-                // The rail's theme toggle sits behind the dialog's scrim, so each theme gets its own pair of imports.
+                // The theme is set on Preferences, away from the dialog, so each theme gets its own pair of imports.
                 await page.SetViewportSizeAsync(1366, 900);
                 await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "More actions" }).ClickAsync();
                 await page.GetByText("Import from file…").ClickAsync();
@@ -158,10 +152,8 @@ public sealed class CalendarImportLayoutTests(StackFixture fixture) : IAsyncLife
                 await page.Locator(".cal-imp-dialog").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Detached });
                 if (!flipped)
                 {
-                    await ToggleThemeAsync(page, startedDark);
+                    await E2ETheme.SetAsync(page, !startedDark);
                     flipped = true;
-                    await page.WaitForFunctionAsync(
-                        $"() => (document.documentElement.dataset.theme === 'dark') === {(!startedDark).ToString().ToLowerInvariant()}");
                 }
             }
         }
@@ -170,7 +162,7 @@ public sealed class CalendarImportLayoutTests(StackFixture fixture) : IAsyncLife
             if (flipped)
             {
                 await page.Keyboard.PressAsync("Escape");
-                await ToggleThemeAsync(page, !startedDark);
+                await E2ETheme.SetAsync(page, startedDark);
             }
         }
     }

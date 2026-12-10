@@ -109,12 +109,6 @@ public sealed class CalendarTimeZoneReflowTests(StackFixture fixture) : IAsyncLi
     private static Task SetTextScaleAsync(IPage page, string scale) =>
         page.EvaluateAsync("s => { document.documentElement.style.fontSize = s; }", scale);
 
-    private static async Task<bool> IsDarkAsync(IPage page) =>
-        await page.EvaluateAsync<bool>("() => document.documentElement.dataset.theme === 'dark'");
-
-    private static Task ToggleThemeAsync(IPage page, bool fromDark) =>
-        page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = fromDark ? "Switch to light mode" : "Switch to dark mode" }).ClickAsync();
-
     private static ILocator TitleInput(IPage page) => page.Locator(".mud-dialog").GetByRole(AriaRole.Textbox).First;
 
     private static async Task CloseDialogAsync(IPage page)
@@ -276,7 +270,7 @@ public sealed class CalendarTimeZoneReflowTests(StackFixture fixture) : IAsyncLi
         await E2ESignIn.SignInAsync(page, owner.Email, owner.Password);
 
         await page.GotoAsync("/calendar");
-        var startedDark = await IsDarkAsync(page);
+        var startedDark = await E2ETheme.SavedIsDarkAsync(page);
         var flipped = false;
         var passed = false;
         try
@@ -299,10 +293,10 @@ public sealed class CalendarTimeZoneReflowTests(StackFixture fixture) : IAsyncLi
 
                 if (!flipped)
                 {
-                    await ToggleThemeAsync(page, startedDark);
+                    // The theme is set on Preferences, so the calendar reloads: back to the agenda view.
+                    await E2ETheme.SetAsync(page, !startedDark);
                     flipped = true;
-                    await page.WaitForFunctionAsync(
-                        $"() => (document.documentElement.dataset.theme === 'dark') === {(!startedDark).ToString().ToLowerInvariant()}");
+                    await page.GetByRole(AriaRole.Radio, new PageGetByRoleOptions { Name = "Agenda" }).ClickAsync();
                 }
             }
 
@@ -328,7 +322,7 @@ public sealed class CalendarTimeZoneReflowTests(StackFixture fixture) : IAsyncLi
             if (flipped)
             {
                 await page.Keyboard.PressAsync("Escape");
-                await ToggleThemeAsync(page, !startedDark);
+                await E2ETheme.SetAsync(page, startedDark);
             }
 
             // A failed step's own error is the one to report; a leak is reported when nothing else failed.
