@@ -5,31 +5,31 @@ using Xunit;
 namespace Odyssey.Client.Tests;
 
 /// <summary>
-/// The Library module (issue #526; design system components-recipes.md · Navigation): between Journal and Internet,
-/// collections first (Recipes), tag pages under Reference (Recipe Tags), each gated by its page's claim.
+/// The Library module (issue #526; design system AppShell.jsx): between Journal and User, in the design system's order —
+/// dashboard, News, Podcasts, Books, Recipes, Feeds, the tag pages, Recipe imports — each gated by its page's claim.
 /// </summary>
 public class LibraryNavigationTests
 {
     private static Func<NavPage, bool> Holding(params string[] claims) => page => page.Claim is null || claims.Contains(page.Claim);
 
     [Fact]
-    public void The_library_module_holds_books_recipes_and_recipe_imports_then_their_tag_pages()
+    public void The_library_module_reads_dashboard_news_podcasts_books_recipes_feeds_tags_then_recipe_imports()
     {
         var module = NavModel.All.Single(m => m.Key == "library");
 
         Assert.Equal(("Library", "local_library"), (module.Label, module.Icon));
-        Assert.Equal([null, null, "News", "Reference"], module.Groups.Select(g => g.Label));
+        Assert.Equal([null, null], module.Groups.Select(g => g.Label));
         Assert.Equal(
             [("library-dashboard", "Dashboard", "space_dashboard", "library/dashboard", null),
-                ("books", "Books", "auto_stories", "books", PermissionClaims.BooksRead),
-                ("recipes", "Recipes", "soup_kitchen", "recipes", PermissionClaims.RecipesRead),
-                ("recipe-imports", "Recipe imports", "auto_awesome", "recipe-imports", PermissionClaims.RecipesImport),
                 ("news", "News", "feed", "news", PermissionClaims.NewsRead),
                 ("podcasts", "Podcasts", "podcasts", "podcasts", PermissionClaims.NewsRead),
+                ("books", "Books", "auto_stories", "books", PermissionClaims.BooksRead),
+                ("recipes", "Recipes", "soup_kitchen", "recipes", PermissionClaims.RecipesRead),
                 ("news-feeds", "Feeds", "rss_feed", "news-feeds", PermissionClaims.NewsRead),
+                ("news-tags", "News Tags", "local_offer", "news-tags", PermissionClaims.NewsRead),
                 ("book-tags", "Book Tags", "local_offer", "book-tags", PermissionClaims.BookTagsRead),
                 ("recipe-tags", "Recipe Tags", "local_offer", "recipe-tags", PermissionClaims.RecipeTagsRead),
-                ("news-tags", "News Tags", "local_offer", "news-tags", PermissionClaims.NewsRead)],
+                ("recipe-imports", "Recipe imports", "auto_awesome", "recipe-imports", PermissionClaims.RecipesImport)],
             module.Groups.SelectMany(g => g.Items).Select(p => (p.Key, p.Label, p.Icon, p.Href, p.Claim)));
     }
 

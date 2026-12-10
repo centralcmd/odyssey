@@ -23,7 +23,7 @@ public class BooksClientTests
     // ── Navigation ────────────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void Library_sits_between_journal_and_user_with_books_then_reference_book_tags()
+    public void Library_sits_between_journal_and_user_with_books_before_book_tags()
     {
         var keys = NavModel.All.Select(m => m.Key).ToList();
         Assert.Equal(keys.IndexOf("journal") + 1, keys.IndexOf("library"));
@@ -36,16 +36,12 @@ public class BooksClientTests
             g =>
             {
                 Assert.Null(g.Label);
-                // Books first; Recipes (issue #526) follows it in the same group.
-                var books = g.Items[0];
+                // Books follows the news reader; Book Tags sits among the tag pages after it.
+                var books = g.Items.Single(p => p.Key == "books");
                 Assert.Equal(("books", "auto_stories", PermissionClaims.BooksRead), (books.Href, books.Icon, books.Claim));
-            },
-            g => Assert.Equal("News", g.Label),
-            g =>
-            {
-                Assert.Equal("Reference", g.Label);
-                var tags = g.Items[0];
+                var tags = g.Items.Single(p => p.Key == "book-tags");
                 Assert.Equal(("book-tags", PermissionClaims.BookTagsRead), (tags.Href, tags.Claim));
+                Assert.True(g.Items.ToList().IndexOf(books) < g.Items.ToList().IndexOf(tags));
             });
     }
 

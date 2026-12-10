@@ -20,10 +20,9 @@ namespace Odyssey.Client.Layout;
 public sealed record NavPage(string Key, string Label, string Icon, string Href, string? Claim = null, bool External = false);
 
 /// <summary>An optionally-labelled group of pages inside a module (Finance is sub-grouped; others are flat).
-/// <paramref name="NoDivider"/> suppresses the hairline the rail draws above a group — the design system
-/// runs Finance's Commitments straight on from Money, and its Reference pages straight on from Documents,
-/// rather than splitting a nine-button rail four ways.</summary>
-public sealed record NavGroup(string? Label, IReadOnlyList<NavPage> Items, bool NoDivider = false);
+/// The rail draws no divider between groups: its only divider is the one under the module label (design
+/// system, AppShell.jsx), so a group orders and labels pages without splitting the rail.</summary>
+public sealed record NavGroup(string? Label, IReadOnlyList<NavPage> Items);
 
 /// <summary>A top-level module shown in the rail's switcher.</summary>
 public sealed record NavModule(string Key, string Label, string Icon, IReadOnlyList<NavGroup> Groups);
@@ -58,7 +57,7 @@ public static class NavModel
             [
                 new("contracts", "Contracts", "handshake", "contracts", PermissionClaims.ContractsRead),
                 new("tax-statements", "Tax Statements", "request_quote", "tax-statements", PermissionClaims.TaxesRead),
-            ], NoDivider: true),
+            ]),
             new("Documents",
             [
                 new("files", "Files", "folder", "files", PermissionClaims.FilesRead),
@@ -70,7 +69,7 @@ public static class NavModel
                 new("exchange-rates", "Exchange rates", "currency_exchange", "exchange-rates"),
                 new("instruments", "Instruments", "candlestick_chart", "instruments", PermissionClaims.InstrumentsRead),
                 new("instrument-prices", "Instrument prices", "query_stats", "instrument-prices", PermissionClaims.InstrumentPricesRead),
-            ], NoDivider: true),
+            ]),
         ]),
         // The photo library and Contacts live under Journal (design-system app shell): the /photos page
         // shows as "Photos", with Albums, Contacts + the tag pages alongside the journal/task pages in one
@@ -96,29 +95,23 @@ public static class NavModel
             ]),
         ]),
         // Library (issues #571 §3.1, #526): a navigation grouping, not a shared data model — Books and Recipes now, Music
-        // later. Its dashboard first, then the collections, the news reader (issues #473, #559; moved here from the
-        // retired Internet module) in a News group, and the tag pages under Reference last, as in Finance.
+        // later. The design system's order: its dashboard, the reading pages (the news reader, issues #473, #559, moved
+        // here from the retired Internet module), the collections, then Feeds and the tag pages, and Recipe imports last.
         new("library", "Library", "local_library",
         [
             new(null, [new("library-dashboard", "Dashboard", "space_dashboard", "library/dashboard")]),
             new(null,
             [
-                new("books", "Books", "auto_stories", "books", PermissionClaims.BooksRead),
-                new("recipes", "Recipes", "soup_kitchen", "recipes", PermissionClaims.RecipesRead),
-                // AI recipe import (issue #604): where imports and their draft recipes live, never in Recipes itself.
-                new("recipe-imports", "Recipe imports", "auto_awesome", "recipe-imports", PermissionClaims.RecipesImport),
-            ]),
-            new("News",
-            [
                 new("news", "News", "feed", "news", PermissionClaims.NewsRead),
                 new("podcasts", "Podcasts", "podcasts", "podcasts", PermissionClaims.NewsRead),
+                new("books", "Books", "auto_stories", "books", PermissionClaims.BooksRead),
+                new("recipes", "Recipes", "soup_kitchen", "recipes", PermissionClaims.RecipesRead),
                 new("news-feeds", "Feeds", "rss_feed", "news-feeds", PermissionClaims.NewsRead),
-            ]),
-            new("Reference",
-            [
+                new("news-tags", "News Tags", "local_offer", "news-tags", PermissionClaims.NewsRead),
                 new("book-tags", "Book Tags", "local_offer", "book-tags", PermissionClaims.BookTagsRead),
                 new("recipe-tags", "Recipe Tags", "local_offer", "recipe-tags", PermissionClaims.RecipeTagsRead),
-                new("news-tags", "News Tags", "local_offer", "news-tags", PermissionClaims.NewsRead),
+                // AI recipe import (issue #604): where imports and their draft recipes live, never in Recipes itself.
+                new("recipe-imports", "Recipe imports", "auto_awesome", "recipe-imports", PermissionClaims.RecipesImport),
             ]),
         ]),
         new("user", "User", "person",
@@ -147,7 +140,7 @@ public static class NavModel
     /// <summary>Groups within <paramref name="module"/> whose items the user can view (empty groups dropped).</summary>
     public static IReadOnlyList<NavGroup> VisibleGroups(NavModule module, Func<NavPage, bool> canView) =>
         [.. module.Groups
-            .Select(g => new NavGroup(g.Label, [.. g.Items.Where(canView)], g.NoDivider))
+            .Select(g => new NavGroup(g.Label, [.. g.Items.Where(canView)]))
             .Where(g => g.Items.Count > 0)];
 
     /// <summary>The viewable pages of a module, flattened.</summary>
