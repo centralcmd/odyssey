@@ -70,7 +70,7 @@ public sealed class AlbumIconBrowserTests(StackFixture fixture) : IAsyncLifetime
         await E2ESignIn.SignInAsync(page, user.Email, user.Password);
 
         var name = $"E2E glyph {Guid.NewGuid():N}"[..17];
-        var startedDark = await IsDarkAsync(page);
+        var startedDark = await E2ETheme.SavedIsDarkAsync(page);
         var created = false;
         try
         {
@@ -83,7 +83,7 @@ public sealed class AlbumIconBrowserTests(StackFixture fixture) : IAsyncLifetime
             await page.SetViewportSizeAsync(320, 800);
             foreach (var dark in new[] { startedDark, !startedDark })
             {
-                await SetThemeAsync(page, dark);
+                await E2ETheme.SetAsync(page, dark);
                 await AssertFormReflowsAsync(page, dark ? "dark" : "light", textSpacing: false);
                 await AssertFormReflowsAsync(page, dark ? "dark" : "light", textSpacing: true);
             }
@@ -92,7 +92,7 @@ public sealed class AlbumIconBrowserTests(StackFixture fixture) : IAsyncLifetime
         {
             await page.EmulateMediaAsync(new PageEmulateMediaOptions { ForcedColors = ForcedColors.None });
             await page.SetViewportSizeAsync(1280, 900);
-            await SetThemeAsync(page, startedDark);
+            await E2ETheme.SetAsync(page, startedDark);
             if (created)
             {
                 await DeleteAlbumAsync(page, name);
@@ -242,25 +242,5 @@ public sealed class AlbumIconBrowserTests(StackFixture fixture) : IAsyncLifetime
     {
         await page.GotoAsync("/albums", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
         await page.Locator(".pl-albnew").WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
-    }
-
-    private static async Task<bool> IsDarkAsync(IPage page)
-    {
-        await page.Locator("button[aria-label='Switch to light mode'], button[aria-label='Switch to dark mode']")
-            .First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
-        return await page.Locator("button[aria-label='Switch to light mode']").CountAsync() > 0;
-    }
-
-    /// <summary>Flips the rail's theme toggle when needed and waits for the saved preference to follow.</summary>
-    private static async Task SetThemeAsync(IPage page, bool dark)
-    {
-        if (await IsDarkAsync(page) == dark)
-        {
-            return;
-        }
-
-        await page.RunAndWaitForResponseAsync(
-            () => page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = dark ? "Switch to dark mode" : "Switch to light mode" }).ClickAsync(),
-            response => response.Url.Contains("preferences", StringComparison.Ordinal) && response.Request.Method == "PUT");
     }
 }
