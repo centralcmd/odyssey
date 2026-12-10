@@ -18,6 +18,9 @@ namespace Odyssey.Client.Pages;
 
 public partial class BackgroundJobs
 {
+    /// <summary>The jobs page's route, without a leading slash (relative to the base href).</summary>
+    public const string Route = "background-jobs";
+
     public const string JobsHeadingId = "bgj-jobs-h";
 
     /// <summary>The order the Health column sorts in: the attention healths first, worst first.</summary>
@@ -246,21 +249,23 @@ public partial class BackgroundJobs
     /// <summary>"Show {job} runs" / a row's Show runs: the run history, filtered to that job (X5, F18).</summary>
     private void ShowRuns(JobType job) => Navigation.NavigateTo(BackgroundJobRuns.RouteFor(job));
 
-    private static int JobOrder(BackgroundJobSummary j)
-    {
-        var index = Jobs.ToList().IndexOf(j.JobType);
-        return index < 0 ? int.MaxValue : index;
-    }
+    private static int HealthRank(BackgroundJobSummary j) => RankIn(HealthOrder, j.Health);
 
-    private static int HealthRank(BackgroundJobSummary j)
+    private static int RankIn<T>(IReadOnlyList<T> order, T value)
     {
-        var index = HealthOrder.ToList().IndexOf(j.Health);
-        return index < 0 ? int.MaxValue : index;
+        for (var i = 0; i < order.Count; i++)
+        {
+            if (EqualityComparer<T>.Default.Equals(order[i], value))
+            {
+                return i;
+            }
+        }
+        return int.MaxValue;
     }
 
     private IReadOnlyList<OdsRecordColumn<BackgroundJobSummary>> JobColumns =>
     [
-        new() { Key = "job", HeaderText = "Job", Sortable = true, SortType = OdsSortType.Number, SortValue = j => JobOrder(j), Cell = JobNameCell },
+        new() { Key = "job", HeaderText = "Job", Sortable = true, SortType = OdsSortType.Text, SortValue = j => JobOf(j.JobType).Name, Cell = JobNameCell },
         new() { Key = "health", HeaderText = "Health", Sortable = true, SortType = OdsSortType.Status, SortValue = j => HealthRank(j), Cell = HealthCell },
         new()
         {

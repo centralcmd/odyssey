@@ -245,6 +245,42 @@ public class BackgroundJobsPageTests
         cut.WaitForAssertion(() => Assert.Equal(["File-storage maintenance", "Photo thumbnails", "Exchange-rate sync", "Weather"], JobNames(cut)));
     }
 
+    [Fact]
+    public async Task The_job_header_sorts_the_jobs_by_name_a_to_z_first()
+    {
+        await using var f = NewFixture(Overview(
+            Job(JobType.PhotoThumbnails), Job(JobType.Weather), Job(JobType.FileStorageMaintenance), Job(JobType.ExchangeRateSync)));
+        var cut = await RenderLoaded(f, rows: 4);
+        Assert.Equal(["Photo thumbnails", "Weather", "File-storage maintenance", "Exchange-rate sync"], JobNames(cut));
+
+        SortBy(cut, "Job");
+
+        cut.WaitForAssertion(() => Assert.Equal(["Exchange-rate sync", "File-storage maintenance", "Photo thumbnails", "Weather"], JobNames(cut)));
+    }
+
+    [Fact]
+    public async Task The_last_work_header_sorts_newest_first_and_puts_a_job_that_never_ran_at_one_end()
+    {
+        await using var f = NewFixture(Overview(
+            Job(JobType.ExchangeRateSync, j => j.LastRun!.FinishedAtUtc = Now.UtcDateTime.AddMinutes(-5)),
+            Job(JobType.Weather, j => j.LastRun = null),
+            Job(JobType.FileStorageMaintenance, j => j.LastRun!.FinishedAtUtc = Now.UtcDateTime.AddHours(-3)),
+            Job(JobType.PhotoThumbnails, j => { j.LastRun!.FinishedAtUtc = null; j.LastRun.StartedAtUtc = Now.UtcDateTime.AddMinutes(-30); })));
+        var cut = await RenderLoaded(f, rows: 4);
+
+        SortBy(cut, "Last work done");
+
+        cut.WaitForAssertion(() =>
+        {
+            var ran = JobNames(cut).Where(n => n != "Weather").ToList();
+            Assert.Equal(["Exchange-rate sync", "Photo thumbnails", "File-storage maintenance"], ran);
+            Assert.Contains(JobNames(cut).IndexOf("Weather"), new[] { 0, 3 });
+        });
+    }
+
+    private static void SortBy(IRenderedComponent<BackgroundJobs> cut, string header) =>
+        cut.FindAll("table[aria-label='Jobs'] thead th button").Single(b => b.TextContent.Contains(header, StringComparison.Ordinal)).Click();
+
     private static List<string> JobNames(IRenderedComponent<BackgroundJobs> cut) =>
         [.. cut.FindAll("table[aria-label='Jobs'] tbody tr:not(.odc-rec-detail-row) .bgj-job-name > span:last-child").Select(n => n.TextContent.Trim())];
 
