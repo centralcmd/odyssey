@@ -345,6 +345,51 @@ public sealed class PodcastRelationalTests(MariaDbFixture fixture) : IAsyncDispo
         Assert.Equal(3000, (await RowAsync()).PlaybackPositionSeconds);
     }
 
+    /// <summary>
+    /// The new state on MariaDB: both columns default to <c>0</c>, and the one-episode set, the feed's bulk mark-seen, the
+    /// device stamp and the finished listen each clear or set it through their raw statements.
+    /// </summary>
+    [SkippableFact]
+    public async Task The_new_state_is_set_and_cleared_through_the_relational_updates()
+    {
+        Skip.IfNot(fixture.Available, fixture.SkipReason);
+        var harness = await StoredEpisodeAsync();
+        var (id, feedId) = await harness.WithContextAsync(async c =>
+        {
+            var row = await c.PodcastEpisodes.AsNoTracking().SingleAsync();
+            return (row.NewsArticleId, row.NewsFeedId);
+        });
+        await using var scope = harness.Scope();
+        var service = EpisodeService(scope.ServiceProvider);
+        Task<bool> IsNewAsync() => harness.WithContextAsync(c => c.PodcastEpisodes.AsNoTracking().Select(e => e.IsNew).SingleAsync());
+
+        var defaults = await harness.WithContextAsync(c => c.Database.SqlQuery<string>($"""
+            SELECT CONCAT(`TABLE_NAME`, '.', `COLUMN_NAME`, '=', `COLUMN_DEFAULT`) AS `Value` FROM `information_schema`.`COLUMNS`
+            WHERE `TABLE_SCHEMA` = DATABASE() AND ((`TABLE_NAME` = 'PodcastEpisodes' AND `COLUMN_NAME` = 'IsNew')
+                OR (`TABLE_NAME` = 'NewsFeeds' AND `COLUMN_NAME` = 'MarkNewItemsRead'))
+            """).ToListAsync());
+        Assert.Equal(["NewsFeeds.MarkNewItemsRead=0", "PodcastEpisodes.IsNew=0"], defaults.Order());
+        Assert.False(await IsNewAsync());
+
+        Assert.True(await service.SetNewAsync(id, true, CancellationToken.None));
+        Assert.True(await IsNewAsync());
+        Assert.Single((await service.ListAsync(new PodcastEpisodesQueryParams { IsNew = true }, CancellationToken.None)).Items);
+        Assert.Empty((await service.ListAsync(new PodcastEpisodesQueryParams { IsNew = false }, CancellationToken.None)).Items);
+        Assert.False(await service.SetNewAsync(Guid.NewGuid(), true, CancellationToken.None));
+
+        Assert.Equal(1, (await service.MarkFeedSeenAsync(feedId, CancellationToken.None))!.MarkedCount);
+        Assert.False(await IsNewAsync());
+        Assert.Equal(0, (await service.MarkFeedSeenAsync(feedId, CancellationToken.None))!.MarkedCount);
+
+        await service.SetNewAsync(id, true, CancellationToken.None);
+        await service.StampPlayedAsync(id, CancellationToken.None);
+        Assert.False(await IsNewAsync());
+
+        await service.SetNewAsync(id, true, CancellationToken.None);
+        Assert.Equal(PodcastPlaybackOutcome.Saved, await service.SavePlaybackAsync(id, new PodcastPlaybackUpdate { Completed = true }, CancellationToken.None));
+        Assert.False(await IsNewAsync());
+    }
+
     /// <summary>Issue #593 AC 19: the migrated CHECK bounds the shared position at 0 … one week.</summary>
     [SkippableTheory]
     [InlineData(-1)]

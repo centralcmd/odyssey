@@ -465,13 +465,13 @@ public class DashboardPropertyFiguresTests
         Assert.Contains("&lt;img src=x onerror=alert(1)&gt;", chart.Markup, StringComparison.Ordinal);
     }
 
-    // ── AC17, AC19 — source-lints on Home ─────────────────────────────────────────────────────
+    // ── AC17, AC19 — source-lints on the Finance dashboard ─────────────────────────────────────────────────────
 
     private static string CodeBehind() =>
-        File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "Home.razor.cs"));
+        File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "FinanceDashboard.razor.cs"));
 
     private static string Markup() =>
-        File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "Home.razor"));
+        File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "FinanceDashboard.razor"));
 
     private static string Figures() =>
         File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "DashboardFigures.cs"));
@@ -491,7 +491,7 @@ public class DashboardPropertyFiguresTests
     [InlineData("UnconvertedProperties")]
     public void Home_NamesNoPropertyMember_EveryReadIsInsideAGate(string member)
     {
-        foreach (var (file, source) in new[] { ("Home.razor.cs", CodeBehind()), ("Home.razor", Markup()) })
+        foreach (var (file, source) in new[] { ("FinanceDashboard.razor.cs", CodeBehind()), ("FinanceDashboard.razor", Markup()) })
         {
             var match = Regex.Match(source, $@"\b{member}\b");
             Assert.False(match.Success,

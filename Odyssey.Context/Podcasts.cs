@@ -121,6 +121,13 @@ public class PodcastEpisode
     /// is <c>Stored</c>. Auto-delete counts from the later of this and <see cref="LastPlayedAtUtc"/> (<c>PodcastConsumption</c>).
     /// </summary>
     public DateTime? LastListenedAtUtc { get; set; }
+
+    /// <summary>
+    /// The household's shared "not seen yet" flag: set at insert for an episode published after the feed's baseline unless
+    /// the feed's <see cref="NewsFeed.MarkNewItemsRead"/> is on, cleared by a user, a finished listen or a device save.
+    /// Every episode older than the flag reads as seen (the column's default), so the upgrade marks nothing new.
+    /// </summary>
+    public bool IsNew { get; set; }
 }
 
 /// <summary>Where the Podcasting 2.0 chapter file stands (§4.3).</summary>

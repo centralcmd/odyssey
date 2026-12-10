@@ -32,6 +32,10 @@ public partial class NewsFeedsPage
 
     internal bool OffersMarkAllRead(ExistingNewsFeed feed) => _canMarkRead && feed.UnreadCount > 0;
 
+    /// <summary>A podcast with an episode still marked new, for a <c>news.update</c> holder (the claim of the one-episode write).</summary>
+    internal bool OffersMarkAllSeen(ExistingNewsFeed feed) =>
+        _canMarkRead && feed.Kind == NewsFeedKind.Podcast && (feed.Podcast?.NewEpisodeCount ?? 0) > 0;
+
     internal bool OffersMarkAllUnread(ExistingNewsFeed feed) => _canMarkRead && HeldCount(feed) > feed.UnreadCount;
 
     /// <summary>An article feed (never a podcast), not archived, with extraction not Off.</summary>
@@ -45,6 +49,11 @@ public partial class NewsFeedsPage
 
     private void AddBulkItems(List<OdsMenuItem> items, ExistingNewsFeed feed, string name)
     {
+        if (OffersMarkAllSeen(feed))
+        {
+            items.Add(Item("done_all", "Mark all episodes seen", name, () => MarkAllSeenAsync(feed)));
+        }
+
         if (OffersMarkAllRead(feed))
         {
             items.Add(Item("done_all", "Mark all as read", name, () => MarkAllAsync(feed, isRead: true)));
@@ -103,6 +112,61 @@ public partial class NewsFeedsPage
         });
         StateHasChanged();
     }
+
+    /// <summary>
+    /// Mark all episodes seen: one <c>POST …/podcast-episodes/mark-seen</c> (a single bulk update on the server), then the
+    /// feed is re-read so its new count drops. Toast "Marked 3 episodes as seen."
+    /// </summary>
+    private async Task MarkAllSeenAsync(ExistingNewsFeed feed)
+    {
+        if (!_canMarkRead || !_busyIds.Add(feed.Id))
+        {
+            return;
+        }
+
+        StateHasChanged();
+        var next = Neighbour(feed.Id);
+        ApiResult<PodcastMarkSeenResult> result;
+        try
+        {
+            result = await Podcasts.MarkFeedSeenAsync(feed.Id);
+        }
+        finally
+        {
+            _busyIds.Remove(feed.Id);
+        }
+
+        if (result is { IsSuccess: true, Value: { } marked })
+        {
+            // A failed re-read still clears the count locally: the server has just marked every episode seen.
+            Replace(await News.GetFeedAsync(feed.Id) is { IsSuccess: true, Value: { } updated }
+                ? updated
+                : feed with { Podcast = feed.Podcast! with { NewEpisodeCount = 0 } });
+            Say(NewsFeedback.Success(Snackbar, MarkSeenText(marked.MarkedCount)));
+        }
+        else if (result.Status == HttpStatusCode.NotFound)
+        {
+            // Gone elsewhere (deleted, or no longer a podcast): the card is removed, as for the other feed actions.
+            _feeds.RemoveAll(f => f.Id == feed.Id);
+            Catalogue.Invalidate();
+            Say(NewsFeedback.Gone(Snackbar));
+            StateHasChanged();
+            await FocusAfterRemovalAsync(next);
+            return;
+        }
+        else
+        {
+            Say(NewsFeedback.Failure(Snackbar, MarkSeenFailureText));
+        }
+
+        StateHasChanged();
+    }
+
+    /// <summary>"Marked 3 episodes as seen." · "Nothing to mark."</summary>
+    internal static string MarkSeenText(int total) =>
+        total == 0 ? "Nothing to mark." : $"Marked {NewsFeedback.Count(total, "episode", "episodes")} as seen.";
+
+    internal const string MarkSeenFailureText = "Couldn’t mark the episodes. Try again.";
 
     /// <summary>"Marked 12 articles as read." · "Marked 1 episode as unread." · "Nothing to mark."</summary>
     internal static string MarkAllText(ExistingNewsFeed feed, int total, bool isRead)

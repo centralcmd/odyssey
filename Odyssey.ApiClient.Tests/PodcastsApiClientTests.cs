@@ -34,6 +34,7 @@ public class PodcastsApiClientTests
             Search = "lighthouse",
             IncludeArchivedFeeds = true,
             SavedToDevice = false,
+            IsNew = true,
             SortBy = PodcastEpisodeSortBy.Oldest,
         }, 50, cursor: "abc_-");
 
@@ -46,6 +47,7 @@ public class PodcastsApiClientTests
         Assert.Contains("search=lighthouse", query, StringComparison.Ordinal);
         Assert.Contains("includeArchivedFeeds=true", query, StringComparison.Ordinal);
         Assert.Contains("savedToDevice=false", query, StringComparison.Ordinal);
+        Assert.Contains("isNew=true", query, StringComparison.Ordinal);
         Assert.Contains("sortBy=Oldest", query, StringComparison.Ordinal);
         Assert.Contains("cursor=abc_-", query, StringComparison.Ordinal);
     }
@@ -77,6 +79,7 @@ public class PodcastsApiClientTests
         await client.ListEpisodesAsync(new PodcastEpisodeListFilter(), 25);
 
         Assert.DoesNotContain("savedToDevice", handler.LastRequest!.RequestUri!.Query, StringComparison.Ordinal);
+        Assert.DoesNotContain("isNew", handler.LastRequest.RequestUri.Query, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -110,5 +113,36 @@ public class PodcastsApiClientTests
         var body = handler.LastBody!;
         Assert.Contains(expectPosition, body, StringComparison.Ordinal);
         Assert.Contains(expectCompleted, body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SetNewStateAsync_puts_the_flag_to_the_episodes_new_state()
+    {
+        var handler = new RecordingHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.NoContent));
+        var client = new PodcastsApiClient(new OdysseyApi(new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") }));
+        var id = Guid.Parse("22222222-0000-0000-0000-000000000002");
+
+        var result = await client.SetNewStateAsync(id, isNew: false);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(HttpMethod.Put, handler.LastRequest!.Method);
+        Assert.Equal($"/api/podcast-episodes/{id}/new-state", handler.LastRequest.RequestUri!.AbsolutePath);
+        Assert.Contains("\"isNew\":false", handler.LastBody!, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task MarkFeedSeenAsync_posts_to_the_feeds_mark_seen_and_reads_the_count()
+    {
+        var handler = new RecordingHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("{\"markedCount\":3}", Encoding.UTF8, "application/json"),
+        });
+        var client = new PodcastsApiClient(new OdysseyApi(new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") }));
+
+        var result = await client.MarkFeedSeenAsync(FeedId);
+
+        Assert.Equal(3, result.Value!.MarkedCount);
+        Assert.Equal(HttpMethod.Post, handler.LastRequest!.Method);
+        Assert.Equal($"/api/news-feeds/{FeedId}/podcast-episodes/mark-seen", handler.LastRequest.RequestUri!.AbsolutePath);
     }
 }

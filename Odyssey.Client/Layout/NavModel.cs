@@ -6,7 +6,7 @@ using Odyssey.Dtos.Authorization;
 namespace Odyssey.Client.Layout;
 
 // Module-based navigation model (design-system "Module rail + switcher + command palette" redesign).
-// Every destination belongs to one of seven modules; the rail shows the active module's pages, the
+// Every destination belongs to one of five modules; the rail shows the active module's pages, the
 // switcher changes module, and the ⌘K palette jumps across all modules. Route keys/pages are
 // unchanged — this is presentation only. `Href` is the real Blazor route (base-relative, no leading
 // slash); `Claim` gates a page behind a permission (null = always visible).
@@ -40,12 +40,13 @@ public static class NavModel
     /// <summary>Every destination, grouped by module. Route keys/hrefs are unchanged from the flat drawer.</summary>
     public static readonly IReadOnlyList<NavModule> All =
     [
-        new("dashboard", "Dashboard", "space_dashboard",
-        [
-            new(null, [new("home", "Dashboard", "space_dashboard", "")]),
-        ]),
+        // Every content module opens on its own dashboard, the first page of its rail in a group of its own
+        // (design system, docs/components-dashboards.md). There is no Dashboard module; "/" redirects to the
+        // Journal dashboard, where sign-in lands. The dashboards carry no claim: each drops the widgets the
+        // reader lacks the claim for and still shows its header.
         new("finance", "Finance", "account_balance_wallet",
         [
+            new(null, [new("finance-dashboard", "Dashboard", "space_dashboard", "finance/dashboard")]),
             new("Money",
             [
                 new("accounts", "Accounts", "account_balance_wallet", "accounts"),
@@ -77,6 +78,7 @@ public static class NavModel
         // page build unchanged).
         new("journal", "Journal", "menu_book",
         [
+            new(null, [new("journal-dashboard", "Dashboard", "space_dashboard", "journal/dashboard")]),
             new(null,
             [
                 new("journal", "Journal", "book", "journal", PermissionClaims.JournalRead),
@@ -86,15 +88,19 @@ public static class NavModel
                 new("tasks", "Tasks", "checklist", "tasks", PermissionClaims.TasksRead),
                 new("contacts", "Contacts", "groups", "contacts", PermissionClaims.ContactsRead),
                 new("locations", "Locations", "place", "locations", PermissionClaims.LocationsRead),
+                // Weather points (issue #387), back in Journal after Locations now the Internet module is gone.
+                new("weather-points", "Weather points", "wb_sunny", "weather-points", PermissionClaims.WeatherPointsRead),
                 new("journal-tags", "Journal Tags", "local_offer", "journal-tags", PermissionClaims.JournalTagsRead),
                 new("task-tags", "Task Tags", "local_offer", "task-tags", PermissionClaims.TaskTagsRead),
                 new("photo-tags", "Photo Tags", "local_offer", "photo-tags", PermissionClaims.PhotoTagsRead),
             ]),
         ]),
         // Library (issues #571 §3.1, #526): a navigation grouping, not a shared data model — Books and Recipes now, Music
-        // later. Collections first, the tag pages under Reference last, as in Finance.
+        // later. Its dashboard first, then the collections, the news reader (issues #473, #559; moved here from the
+        // retired Internet module) in a News group, and the tag pages under Reference last, as in Finance.
         new("library", "Library", "local_library",
         [
+            new(null, [new("library-dashboard", "Dashboard", "space_dashboard", "library/dashboard")]),
             new(null,
             [
                 new("books", "Books", "auto_stories", "books", PermissionClaims.BooksRead),
@@ -102,29 +108,16 @@ public static class NavModel
                 // AI recipe import (issue #604): where imports and their draft recipes live, never in Recipes itself.
                 new("recipe-imports", "Recipe imports", "auto_awesome", "recipe-imports", PermissionClaims.RecipesImport),
             ]),
-            new("Reference",
-            [
-                new("book-tags", "Book Tags", "local_offer", "book-tags", PermissionClaims.BookTagsRead),
-                new("recipe-tags", "Recipe Tags", "local_offer", "recipe-tags", PermissionClaims.RecipeTagsRead),
-            ]),
-        ]),
-        // Internet (issue #473 §3.1): the news reader, plus Weather points (moved here from Journal). news.read
-        // gates the four news pages (Podcasts, issue #559, sits between News and Feeds) and weather.points.read the weather page, so a caller holding neither loses
-        // the whole module (VisibleModules). Reference stays last, as in Finance.
-        new("internet", "Internet", "public",
-        [
             new("News",
             [
                 new("news", "News", "feed", "news", PermissionClaims.NewsRead),
                 new("podcasts", "Podcasts", "podcasts", "podcasts", PermissionClaims.NewsRead),
                 new("news-feeds", "Feeds", "rss_feed", "news-feeds", PermissionClaims.NewsRead),
             ]),
-            new("Weather",
-            [
-                new("weather-points", "Weather points", "wb_sunny", "weather-points", PermissionClaims.WeatherPointsRead),
-            ]),
             new("Reference",
             [
+                new("book-tags", "Book Tags", "local_offer", "book-tags", PermissionClaims.BookTagsRead),
+                new("recipe-tags", "Recipe Tags", "local_offer", "recipe-tags", PermissionClaims.RecipeTagsRead),
                 new("news-tags", "News Tags", "local_offer", "news-tags", PermissionClaims.NewsRead),
             ]),
         ]),
@@ -188,18 +181,31 @@ public static class NavModel
             return false;
         }
 
-        if (page.Href.Length == 0)
+        if (string.Equals(currentRelative, page.Href, StringComparison.OrdinalIgnoreCase))
         {
-            return currentRelative.Length == 0; // Dashboard owns the root only
+            return true;
         }
 
-        return string.Equals(currentRelative, page.Href, StringComparison.OrdinalIgnoreCase)
-            || currentRelative.StartsWith(page.Href + "/", StringComparison.OrdinalIgnoreCase);
+        // A sub-route belongs to its parent page unless another page owns it outright: /journal/dashboard is the
+        // Journal dashboard's, not the Journal page's.
+        return currentRelative.StartsWith(page.Href + "/", StringComparison.OrdinalIgnoreCase)
+            && !OwnsExactly(currentRelative);
     }
 
-    /// <summary>The module owning the current route (falls back to the first module).</summary>
+    private static bool OwnsExactly(string currentRelative) =>
+        All.Any(m => m.Groups.Any(g => g.Items.Any(p =>
+            !p.External && string.Equals(p.Href, currentRelative, StringComparison.OrdinalIgnoreCase))));
+
+    /// <summary>The module of the page every visit starts on: "/" redirects to its dashboard, and sign-in lands there.</summary>
+    public const string HomeModuleKey = "journal";
+
+    /// <summary>The route "/" redirects to, and where sign-in lands: the Journal dashboard.</summary>
+    public const string HomeHref = "journal/dashboard";
+
+    /// <summary>The module owning the current route (falls back to the Journal module, where "/" lands).</summary>
     public static NavModule ModuleOf(string currentRelative) =>
-        All.FirstOrDefault(m => m.Groups.Any(g => g.Items.Any(p => IsActive(p, currentRelative)))) ?? All[0];
+        All.FirstOrDefault(m => m.Groups.Any(g => g.Items.Any(p => IsActive(p, currentRelative))))
+        ?? All.Single(m => m.Key == HomeModuleKey);
 }
 
 /// <summary>Inline brand glyphs the Material Icons font can't provide.</summary>

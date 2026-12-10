@@ -22,7 +22,7 @@ public sealed record NewsFeedRow(
 /// </summary>
 public sealed record NewsFeedPodcastFacts(
     PodcastFeedDetails? Details, Guid? StoredArtworkId, int EpisodeCount, int StoredAudioCount, long StoredAudioBytes,
-    int SavedEpisodeCount = 0);
+    int SavedEpisodeCount = 0, int NewEpisodeCount = 0);
 
 /// <summary>The feed projections: one display-title rule, one health derivation, one management gate.</summary>
 public static class NewsFeedProjection
@@ -96,6 +96,7 @@ public static class NewsFeedProjection
             ExtractionMode = feed.ExtractionMode,
             ExtractionThresholdChars = feed.ExtractionThresholdChars,
             CustomImageVersion = row.CustomImageVersion,
+            MarkNewItemsRead = feed.MarkNewItemsRead,
         };
     }
 
@@ -109,6 +110,7 @@ public static class NewsFeedProjection
         AutoDeleteAfterDays = feed.AutoDeleteAfterDays,
         EpisodeCount = facts?.EpisodeCount ?? 0,
         SavedEpisodeCount = facts?.SavedEpisodeCount ?? 0,
+        NewEpisodeCount = facts?.NewEpisodeCount ?? 0,
         StoredAudioCount = facts?.StoredAudioCount ?? 0,
         StoredAudioBytes = facts?.StoredAudioBytes ?? 0,
     };

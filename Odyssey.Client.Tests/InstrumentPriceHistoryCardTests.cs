@@ -3,6 +3,7 @@ using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
+using Odyssey.Client.Pages.Dashboards;
 using Odyssey.ApiClient;
 using Odyssey.ApiClient.Resources;
 using Odyssey.Client.Components;
@@ -73,7 +74,7 @@ public class InstrumentPriceHistoryCardTests
                 It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<ExchangeRateHistoryInterval?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(answer);
         var state = new Mock<IPageStateService>();
-        state.Setup(s => s.LoadAsync<InstrumentPriceHistoryPageState>(InstrumentPriceHistoryCard.PageStateKey)).ReturnsAsync(kept);
+        state.Setup(s => s.LoadAsync<InstrumentPriceHistoryPageState>(DashboardPageState.Key(DashboardKind.Finance, InstrumentPriceHistoryCard.Widget))).ReturnsAsync(kept);
         var reference = new Mock<IReferenceDataCache>();
         reference.Setup(r => r.CurrencyOptionsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(
         [
@@ -203,7 +204,7 @@ public class InstrumentPriceHistoryCardTests
         card.Find(".odc-ms-trigger").Click();
         card.Find(".odc-ms-opt input").Change(true);
 
-        h.State.Verify(s => s.QueueSave(InstrumentPriceHistoryCard.PageStateKey,
+        h.State.Verify(s => s.QueueSave(DashboardPageState.Key(DashboardKind.Finance, InstrumentPriceHistoryCard.Widget),
             It.Is<InstrumentPriceHistoryPageState>(k => k.Ids!.SequenceEqual(new[] { Equinor }))), Times.Once);
         VerifyRequested(h, "NOK", c => c.SequenceEqual(new[] { Equinor }));
     }
@@ -233,7 +234,7 @@ public class InstrumentPriceHistoryCardTests
         card.FindAll("button").First(b => b.TextContent.Trim().EndsWith("Apply", StringComparison.Ordinal)).Click();
 
         card.WaitForAssertion(() => VerifyRequested(h, "USD", _ => true, ExchangeRateHistoryInterval.Monthly));
-        h.State.Verify(s => s.QueueSave(InstrumentPriceHistoryCard.PageStateKey,
+        h.State.Verify(s => s.QueueSave(DashboardPageState.Key(DashboardKind.Finance, InstrumentPriceHistoryCard.Widget),
             It.Is<InstrumentPriceHistoryPageState>(k => k.BaseCurrencyCode == "USD" && k.Interval == ExchangeRateHistoryInterval.Monthly)), Times.Once);
     }
 

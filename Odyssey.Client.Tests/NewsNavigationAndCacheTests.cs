@@ -13,48 +13,39 @@ using Xunit;
 namespace Odyssey.Client.Tests;
 
 /// <summary>
-/// The Internet module's navigation (issue #473 §3.1, AC 1) and the per-user news catalogue cache (§8.3, AC 15).
+/// The news reader's navigation (issue #473 §3.1, AC 1; now in the Library module) and the per-user news catalogue cache (§8.3, AC 15).
 /// </summary>
 public class NewsNavigationAndCacheTests
 {
     private static Func<NavPage, bool> Holding(params string[] claims) => page => page.Claim is null || claims.Contains(page.Claim);
 
     [Fact]
-    public void The_internet_module_holds_news_weather_points_and_news_tags()
+    public void The_news_reader_sits_in_a_library_news_group_with_news_tags_under_reference()
     {
-        var module = NavModel.All.Single(m => m.Key == "internet");
-
-        Assert.Equal(("Internet", "public"), (module.Label, module.Icon));
-        Assert.Equal(["News", "Weather", "Reference"], module.Groups.Select(g => g.Label));
-        var pages = module.Groups.SelectMany(g => g.Items).ToList();
+        Assert.DoesNotContain(NavModel.All, m => m.Key == "internet");
+        var library = NavModel.All.Single(m => m.Key == "library");
+        var news = library.Groups.Single(g => g.Label == "News");
         Assert.Equal([("News", "news", "feed", PermissionClaims.NewsRead), ("Podcasts", "podcasts", "podcasts", PermissionClaims.NewsRead),
-                ("Feeds", "news-feeds", "rss_feed", PermissionClaims.NewsRead),
-                ("Weather points", "weather-points", "wb_sunny", PermissionClaims.WeatherPointsRead),
-                ("News Tags", "news-tags", "local_offer", PermissionClaims.NewsRead)],
-            pages.Select(p => (p.Label, p.Href, p.Icon, p.Claim)));
+                ("Feeds", "news-feeds", "rss_feed", PermissionClaims.NewsRead)],
+            news.Items.Select(p => (p.Label, p.Href, p.Icon, p.Claim)));
+        var tags = library.Groups.Single(g => g.Label == "Reference").Items[^1];
+        Assert.Equal(("News Tags", "news-tags", "local_offer", PermissionClaims.NewsRead), (tags.Label, tags.Href, tags.Icon, tags.Claim));
     }
 
     [Fact]
-    public void Weather_points_read_alone_shows_the_module_with_only_weather_points()
+    public void News_read_alone_shows_the_four_news_pages_beside_the_library_dashboard()
     {
-        Assert.Contains(NavModel.VisibleModules(Holding(PermissionClaims.WeatherPointsRead)), m => m.Key == "internet");
-        var hit = Assert.Single(NavModel.AllVisiblePages(Holding(PermissionClaims.WeatherPointsRead)), h => h.ModuleKey == "internet");
-        Assert.Equal("weather-points", hit.Page.Key);
-        Assert.Equal("internet", NavModel.ModuleOf("weather-points").Key);
-    }
-
-    [Fact]
-    public void The_module_is_gone_without_news_read_or_weather_points_read_and_news_read_alone_shows_the_four_news_pages()
-    {
-        Assert.DoesNotContain(NavModel.VisibleModules(Holding()), m => m.Key == "internet");
-        Assert.DoesNotContain(NavModel.AllVisiblePages(Holding()), hit => hit.ModuleKey == "internet");
-        Assert.Contains(NavModel.VisibleModules(Holding(PermissionClaims.NewsRead)), m => m.Key == "internet");
-        Assert.Equal(4, NavModel.AllVisiblePages(Holding(PermissionClaims.NewsRead)).Count(hit => hit.ModuleKey == "internet"));
+        Assert.Equal(["library-dashboard"],
+            NavModel.AllVisiblePages(Holding()).Where(hit => hit.ModuleKey == "library").Select(hit => hit.Page.Key));
+        Assert.Equal(["library-dashboard", "news", "podcasts", "news-feeds", "news-tags"],
+            NavModel.AllVisiblePages(Holding(PermissionClaims.NewsRead)).Where(hit => hit.ModuleKey == "library").Select(hit => hit.Page.Key));
+        Assert.Equal("library", NavModel.ModuleOf("news").Key);
+        Assert.Equal("journal", NavModel.ModuleOf("weather-points").Key);
     }
 
     [Fact]
     public void The_feeds_route_does_not_highlight_news() =>
-        Assert.Equal("news-feeds", NavModel.All.Single(m => m.Key == "internet").Groups.SelectMany(g => g.Items)
+        Assert.Equal("news-feeds", NavModel.All.Single(m => m.Key == "library").Groups.SelectMany(g => g.Items)
             .Single(p => NavModel.IsActive(p, "news-feeds")).Href);
 
     private sealed class SwitchableAuth : AuthenticationStateProvider

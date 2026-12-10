@@ -205,6 +205,7 @@ public sealed class NewsFeedService(
                 // Full-article extraction (issue #605 §5.1): null takes the defaults, On request at 500 characters.
                 ExtractionMode = ValidateExtractionMode(request.ExtractionMode) ?? NewsExtractionMode.Manual,
                 ExtractionThresholdChars = request.ExtractionThresholdChars ?? NewsLimits.DefaultExtractionThresholdChars,
+                MarkNewItemsRead = request.MarkNewItemsRead,
             };
             context.NewsFeeds.Add(feed);
             context.NewsFeedFetchStates.Add(new NewsFeedFetchState
@@ -283,6 +284,9 @@ public sealed class NewsFeedService(
             // Full-article extraction (issue #605 §5.1): omitted keeps the stored value, so an existing PUT caller is unchanged.
             feed.ExtractionMode = ValidateExtractionMode(request.ExtractionMode) ?? feed.ExtractionMode;
             feed.ExtractionThresholdChars = request.ExtractionThresholdChars ?? feed.ExtractionThresholdChars;
+            // Omitted keeps the stored value, like extraction; it reaches the worker at the next claim, and never touches
+            // an item already stored.
+            feed.MarkNewItemsRead = request.MarkNewItemsRead ?? feed.MarkNewItemsRead;
             feed.SettingsVersion = Guid.NewGuid();
             var now = Now;
             var kindChanged = feed.Kind != kind;
@@ -656,12 +660,13 @@ public sealed class NewsFeedService(
             })
             .ToDictionaryAsync(g => g.FeedId, cancellationToken);
         // "Saved to a device" is LastPlayedAtUtc alone; a finished in-browser listen (LastListenedAtUtc, #593) is a
-        // different signal and deliberately not counted here (docs/architecture/news-reader.md).
-        var saved = await context.PodcastEpisodes.AsNoTracking().News()
-            .Where(e => ids.Contains(e.NewsFeedId) && e.LastPlayedAtUtc != null)
+        // different signal and deliberately not counted here (docs/architecture/news-reader.md). The new-episode count
+        // rides the same grouped read.
+        var marked = await context.PodcastEpisodes.AsNoTracking().News()
+            .Where(e => ids.Contains(e.NewsFeedId) && (e.LastPlayedAtUtc != null || e.IsNew))
             .GroupBy(e => e.NewsFeedId)
-            .Select(g => new { FeedId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(g => g.FeedId, g => g.Count, cancellationToken);
+            .Select(g => new { FeedId = g.Key, Saved = g.Count(e => e.LastPlayedAtUtc != null), New = g.Count(e => e.IsNew) })
+            .ToDictionaryAsync(g => g.FeedId, cancellationToken);
         return ids.ToDictionary(id => id, id =>
         {
             var detail = details.GetValueOrDefault(id);
@@ -672,7 +677,8 @@ public sealed class NewsFeedService(
                 counts?.Episodes ?? 0,
                 counts?.Stored ?? 0,
                 counts?.Bytes ?? 0,
-                saved.GetValueOrDefault(id));
+                marked.GetValueOrDefault(id)?.Saved ?? 0,
+                marked.GetValueOrDefault(id)?.New ?? 0);
         });
     }
 

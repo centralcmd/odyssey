@@ -23,6 +23,21 @@ public partial class NewsFeedDialog
     public const string AutoDownloadHelpId = "nf-form-autodownload-help";
     public const string AutoDeleteHelpId = "nf-form-autodelete-help";
     public const string ImagesHelpId = "nf-form-images-help";
+
+    public const string MarkNewHelpId = "nf-form-mark-new-help";
+
+    /// <summary>The field name a Reload names when the server changed the switch.</summary>
+    public const string MarkNewField = "Mark new items";
+
+    /// <summary>
+    /// One stored switch, worded by the type the dialog shows: an article feed marks new articles read, a podcast marks
+    /// new episodes seen. It changes only items that arrive after the save.
+    /// </summary>
+    public static string MarkNewLabel(bool podcast) => podcast ? "Mark new episodes as seen" : "Mark new articles as read";
+
+    public static string MarkNewHelp(bool podcast) => podcast
+        ? "New episodes arrive without the New badge. Episodes already here are not changed."
+        : "New articles arrive already read and add nothing to the unread count. Articles already here are not changed.";
     public const string ExtractionModeId = "nf-form-extraction-mode";
     public const string ThresholdId = "nf-form-extraction-threshold";
 
@@ -232,6 +247,7 @@ public partial class NewsFeedDialog
     private string? _title;
     private decimal? _interval;
     private bool _downloadImages = true;
+    private bool _markNewItemsRead;
     private bool _active = true;
     private IReadOnlyCollection<string> _tagIds = [];
 
@@ -361,6 +377,7 @@ public partial class NewsFeedDialog
         _title = feed?.CustomTitle ?? string.Empty;
         _interval = feed?.FetchIntervalMinutes;
         _downloadImages = feed?.DownloadImages ?? true;
+        _markNewItemsRead = feed?.MarkNewItemsRead ?? false;
         _active = feed?.IsActive ?? true;
         _tagIds = feed is null ? [] : [.. feed.TagIds.Select(id => id.ToString())];
         _choice = feed is not null ? ChoiceFor(feed)
@@ -479,6 +496,7 @@ public partial class NewsFeedDialog
                 CustomTitle = title,
                 FetchIntervalMinutes = interval,
                 DownloadImages = _downloadImages,
+                MarkNewItemsRead = _markNewItemsRead,
                 IsActive = _active,
                 TagIds = [.. _tagIds.Select(Guid.Parse)],
                 // A PUT is a full replacement (issue #556 §5.1 #2): all four are always sent. With Articles selected
@@ -501,6 +519,7 @@ public partial class NewsFeedDialog
                 CustomTitle = title,
                 FetchIntervalMinutes = interval,
                 DownloadImages = _downloadImages,
+                MarkNewItemsRead = _markNewItemsRead,
                 TagIds = _tagIds.Count == 0 ? null : [.. _tagIds.Select(Guid.Parse)],
                 Kind = _choice,
                 AutoDownload = IsPodcast && _autoDownload,
@@ -722,6 +741,12 @@ public partial class NewsFeedDialog
         {
             _downloadImages = server.DownloadImages;
             updated.Add("Download images");
+        }
+
+        if (before.MarkNewItemsRead != server.MarkNewItemsRead)
+        {
+            _markNewItemsRead = server.MarkNewItemsRead;
+            updated.Add(MarkNewField);
         }
 
         // Not a field here: the dialog only carries the server's value back unchanged.

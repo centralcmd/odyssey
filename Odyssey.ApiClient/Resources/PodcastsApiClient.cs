@@ -17,6 +17,9 @@ public sealed record PodcastEpisodeListFilter
     /// <summary><c>true</c> saved to a device, <c>false</c> never saved, <c>null</c> both.</summary>
     public bool? SavedToDevice { get; init; }
 
+    /// <summary><c>true</c> only episodes marked new, <c>false</c> only seen ones, <c>null</c> both.</summary>
+    public bool? IsNew { get; init; }
+
     public PodcastEpisodeSortBy SortBy { get; init; } = PodcastEpisodeSortBy.Newest;
 }
 
@@ -82,6 +85,12 @@ public interface IPodcastsApiClient
     /// </summary>
     Task<ApiResult> SavePlaybackAsync(Guid id, int? positionSeconds, bool completed, CancellationToken ct = default);
 
+    /// <summary>Marks one episode new or seen (<c>PUT /api/podcast-episodes/{id}/new-state</c>). <c>204</c>.</summary>
+    Task<ApiResult> SetNewStateAsync(Guid id, bool isNew, CancellationToken ct = default);
+
+    /// <summary>Marks every episode of a podcast feed seen (<c>POST /api/news-feeds/{id}/podcast-episodes/mark-seen</c>).</summary>
+    Task<ApiResult<PodcastMarkSeenResult>> MarkFeedSeenAsync(Guid feedId, CancellationToken ct = default);
+
     string ArtworkUrl(Guid artworkId, PodcastArtworkSize size = PodcastArtworkSize.Medium);
 }
 
@@ -112,6 +121,7 @@ public sealed class PodcastsApiClient(IOdysseyApi api) : IPodcastsApiClient
             .Add("search", filter.Search)
             .AddBool("includeArchivedFeeds", filter.IncludeArchivedFeeds ? true : null)
             .AddBool("savedToDevice", filter.SavedToDevice)
+            .AddBool("isNew", filter.IsNew)
             .Add("sortBy", filter.SortBy.ToString())
             .Add("cursor", cursor);
         return api.GetAsync<PodcastEpisodePage>(query.Build(), ct);
@@ -141,6 +151,12 @@ public sealed class PodcastsApiClient(IOdysseyApi api) : IPodcastsApiClient
 
     public Task<ApiResult> SavePlaybackAsync(Guid id, int? positionSeconds, bool completed, CancellationToken ct = default) =>
         api.SendAsync(HttpMethod.Put, $"{Episodes}/{id}/playback", new PodcastPlaybackUpdate { PositionSeconds = positionSeconds, Completed = completed }, ct);
+
+    public Task<ApiResult> SetNewStateAsync(Guid id, bool isNew, CancellationToken ct = default) =>
+        api.SendAsync(HttpMethod.Put, $"{Episodes}/{id}/new-state", new PodcastEpisodeNewState { IsNew = isNew }, ct);
+
+    public Task<ApiResult<PodcastMarkSeenResult>> MarkFeedSeenAsync(Guid feedId, CancellationToken ct = default) =>
+        api.SendAsync<PodcastMarkSeenResult>(HttpMethod.Post, $"api/news-feeds/{feedId}/podcast-episodes/mark-seen", null, ct);
 
     private static string DownloadAll(Guid feedId) => $"api/news-feeds/{feedId}/podcast-audio/download-all";
 

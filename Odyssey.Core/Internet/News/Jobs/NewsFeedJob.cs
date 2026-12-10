@@ -346,6 +346,7 @@ public sealed class NewsFeedJob(
                 Kind = feed.Kind,
                 KindSource = feed.KindSource,
                 AutoDownload = feed.AutoDownload,
+                MarkNewItemsRead = feed.MarkNewItemsRead,
                 KindChangedAtUtc = feed.KindChangedAtUtc,
             };
 

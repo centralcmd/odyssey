@@ -1,6 +1,7 @@
 using System.Net;
 using Bunit;
 using Moq;
+using Odyssey.Client.Pages.Dashboards;
 using Odyssey.ApiClient;
 using Odyssey.ApiClient.Resources;
 using Odyssey.Client.Components;
@@ -31,7 +32,7 @@ public class FeedCardTests
                 CatalogueFeed("A podcast", f => f.Kind = NewsFeedKind.Podcast),
                 CatalogueFeed("Old archive", f => f.State = NewsFeedState.Archived),
             }));
-        context.State.Setup(s => s.LoadAsync<FeedCardSettings>(FeedCard.PageStateKey)).ReturnsAsync(kept);
+        context.State.Setup(s => s.LoadAsync<FeedCardSettings>(DashboardPageState.Key(DashboardKind.Library, FeedCard.Widget))).ReturnsAsync(kept);
         context.News.Setup(n => n.ListArticlesAsync(It.IsAny<NewsArticleListFilter>(), It.IsAny<int>(), null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => Ok(Page(articles, total: articles.Length + 2)));
         return context;
@@ -182,7 +183,7 @@ public class FeedCardTests
         await cut.InvokeAsync(() => picker.ValuesChanged.InvokeAsync([Chosen.ToString()]));
 
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll("li.fd-row")));
-        context.State.Verify(s => s.QueueSave(FeedCard.PageStateKey, It.Is<FeedCardSettings>(k => k.FeedIds.SequenceEqual(new[] { Chosen.ToString() }))), Times.Once);
+        context.State.Verify(s => s.QueueSave(DashboardPageState.Key(DashboardKind.Library, FeedCard.Widget), It.Is<FeedCardSettings>(k => k.FeedIds.SequenceEqual(new[] { Chosen.ToString() }))), Times.Once);
     }
 
     [Theory]
@@ -357,7 +358,7 @@ public class FeedCardTests
 
         cut.WaitForAssertion(() => Assert.Equal(12, limit));
         Assert.Null(asked!.From);
-        context.State.Verify(s => s.QueueSave(FeedCard.PageStateKey, It.Is<FeedCardSettings>(k => k.MaxItems == 12 && k.MaxAgeHours == 0)), Times.Once);
+        context.State.Verify(s => s.QueueSave(DashboardPageState.Key(DashboardKind.Library, FeedCard.Widget), It.Is<FeedCardSettings>(k => k.MaxItems == 12 && k.MaxAgeHours == 0)), Times.Once);
     }
 
     [Fact]
@@ -406,13 +407,16 @@ public class FeedCardTests
         Assert.Equal((wantItems, wantAge), (normal.MaxItems, normal.MaxAgeHours));
     }
 
-    [Fact]
-    public void Home_shows_the_card_to_news_readers_and_passes_news_update()
+    [Theory]
+    [InlineData("Finance", "FinanceDashboard", "Finance")]
+    [InlineData("Dashboards", "LibraryDashboard", "Library")]
+    public void A_dashboard_shows_the_card_to_news_readers_with_its_own_settings_and_passes_news_update(
+        string folder, string page, string dashboard)
     {
-        var markup = string.Join(' ', File.ReadAllText(SourcePath("Odyssey.Client", "Pages", "Finance", "Home.razor")).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        var code = File.ReadAllText(SourcePath("Odyssey.Client", "Pages", "Finance", "Home.razor.cs"));
+        var markup = string.Join(' ', File.ReadAllText(SourcePath("Odyssey.Client", "Pages", folder, page + ".razor")).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        var code = File.ReadAllText(SourcePath("Odyssey.Client", "Pages", folder, page + ".razor.cs"));
 
-        Assert.Matches(@"@if \(_canReadNews\) \{ <Odyssey\.Client\.Pages\.Internet\.FeedCard CanUpdate=""_canUpdateNews"" />", markup);
+        Assert.Matches($@"@if \(_canReadNews\) \{{ <Odyssey\.Client\.Pages\.Internet\.FeedCard Dashboard=""DashboardKind\.{dashboard}"" CanUpdate=""_canUpdateNews"" />", markup);
         Assert.Contains("_canReadNews = user.HasPermission(PermissionClaims.NewsRead);", code, StringComparison.Ordinal);
         Assert.Contains("_canUpdateNews = user.HasPermission(PermissionClaims.NewsUpdate);", code, StringComparison.Ordinal);
     }

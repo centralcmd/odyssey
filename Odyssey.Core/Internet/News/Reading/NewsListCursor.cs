@@ -141,7 +141,8 @@ public sealed record PodcastEpisodeFilter(
     string? Search,
     bool IncludeArchivedFeeds,
     PodcastEpisodeSortBy SortBy,
-    bool? SavedToDevice = null)
+    bool? SavedToDevice = null,
+    bool? IsNew = null)
 {
     public byte[] Hash()
     {
@@ -152,6 +153,7 @@ public sealed record PodcastEpisodeFilter(
             .Append("|ar:").Append(IncludeArchivedFeeds ? '1' : '0')
             .Append("|o:").Append((int)SortBy)
             .Append("|d:").Append(SavedToDevice switch { true => '1', false => '0', null => '-' })
+            .Append(IsNew switch { true => "|n:1", false => "|n:0", null => string.Empty })
             .ToString();
         return SHA256.HashData(Encoding.UTF8.GetBytes(canonical))[..NewsListCursor.FilterHashLength];
     }

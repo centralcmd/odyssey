@@ -1,24 +1,23 @@
-@page "/"
-@using System.Globalization
-@using System.Security.Claims
+@page "/finance/dashboard"
 @using Odyssey.Client.Authorization
 @using Odyssey.Dtos.Finance
 @attribute [Authorize]
 @inject NavigationManager NavigationManager
 @inject AuthenticationStateProvider AuthenticationStateProvider
-@inject ITransactionsApiClient Transactions
 @inject ISnackbar Snackbar
 @inject IAccountsApiClient Accounts
 @inject Odyssey.Client.Theme.IUserPreferenceService UserPreferences
 @inject IReferenceDataCache ReferenceData
 @inject IPageStateService PageState
 
-<PageTitle>Home</PageTitle>
+<PageTitle>Finance dashboard</PageTitle>
 
 @*
-    Dashboard — the home view at "/" (Odyssey Design System · Screens · Dashboard
-    (home) · Dashboard.jsx). A carded greeting PageHeader, the Net worth line
-    chart, and an excerpt of the shared transactions table showing recent activity.
+    Finance dashboard — the Finance module's first page at /finance/dashboard (Odyssey Design System · Screens ·
+    Finance dashboard · Dashboard.jsx · docs/components-dashboards.md). A carded "Finance" PageHeader whose sub-line
+    is the net worth, then the widgets top to bottom: Net worth · Asset allocation + Liability allocation (one
+    DashboardRow) · Budget · Exchange rates · Instrument prices · Watchlist · Recent transactions · Feed. Every
+    widget that keeps a setting keeps it for THIS dashboard (Dashboard="DashboardKind.Finance").
 
     Adapted from the specimen to the real contracts:
       • Net worth comes from GET /api/accounts/totals, which converts every
@@ -42,46 +41,33 @@
       • The chart's period and currency are the reader's (OdsChartSettingsDialog, behind the head's
         settings button): last 6 or 12 months, all time from the earliest account, or a custom
         range, drawn in any active currency (the main one by default). Both persist in the
-        "home-page" page state, so they stick across visits. Only the chart follows the currency;
+        "finance-dashboard-page" page state, so they stick across visits. Only the chart follows the currency;
         the header figure and the donuts stay in the main currency. What the chart is — its
         caption and the disclosure notes — sits behind an info button left of the settings. The figure and
         its change sit in the legend row under the plot rather than in the head.
       • The allocation donuts under the chart draw the totals' own composition rows, already
         converted into one currency: the main one by default, so the slices sum to the header's net
-        worth, or the reader's pick (each well's settings button opens one shared Currency setting,
-        kept in the "home-page" page state), for which the totals are fetched again in that currency.
-      • Recent transactions are the eight newest rows from api/transactions, drawn
-        with the design's Description · Tag · Status · Amount · Date columns.
+        worth, or the reader's pick (each well's settings button opens its own Currency setting,
+        kept in the "finance-dashboard-page" page state), for which the totals are fetched again in that
+        currency. The two wells are two widgets, each one well of OdsAllocationDonuts, side by side.
+      • Recent transactions is RecentTransactionsWidget: the eight newest rows from api/transactions.
       • The exchange-rate history card (ExchangeRateHistoryCard) charts what the currencies the
         reader picks are worth in the main currency over a period of their choosing. The
         instrument-price card (InstrumentPriceHistoryCard) is the same system card (OdsHistoryChartCard)
         charting what the instruments the reader picks closed at, converted into the base currency.
-      • Each region is permission-gated: the chart needs accounts.read, the table
-        needs transactions.read, the exchange-rate card exchangerates.read, the instrument-price
-        card and the Watchlist instrument-prices.read, the budget card budgets.read and transactions.read;
-        each is dropped (not 403'd) when not granted.
+      • Each widget is permission-gated: the chart and the allocation need accounts.read, the table
+        transactions.read, the exchange-rate card exchangerates.read, the instrument-price card and the
+        Watchlist instrument-prices.read, the budget card budgets.read and transactions.read, the Feed
+        news.read; each is dropped (not 403'd) when not granted, and the header always shows.
 *@
 
 <MudStack Spacing="6">
 
-    @* 1 · Greeting header (canonical carded PageHeader) *@
-    <PageHeader Title="@Greeting" Icon="@Icons.Material.Filled.SpaceDashboard"
+    @* 1 · Header (canonical carded PageHeader) — the net worth is its sub-line *@
+    <PageHeader Title="Finance" Icon="@Icons.Material.Filled.SpaceDashboard"
                 Problems="HeaderProblems" ProblemsLabel="@ProblemsLabel">
         <SubLine>@HeaderSubLine</SubLine>
     </PageHeader>
-
-    @* Weather for the caller's place (issue #348) — every role holds weather.read; dropped without it. *@
-    @if (_canReadWeather)
-    {
-        <Odyssey.Client.Pages.Weather.WeatherWidget />
-    }
-
-    @* Short unread articles from the reader's chosen feeds — every role holds news.read; dropped without it.
-       The ✓ and Mark all read need news.update. *@
-    @if (_canReadNews)
-    {
-        <Odyssey.Client.Pages.Internet.FeedCard CanUpdate="_canUpdateNews" />
-    }
 
     @* 2 · Net worth chart (the design-system LineChart), with its period settings *@
     @if (_canReadAccounts)
@@ -147,32 +133,38 @@
                                     MaxDate="@TodayUtc.ToDateTime(TimeOnly.MinValue)" />
         }
 
-        @* 2b · Asset / liability allocation — accounts plus, when the figure includes it, owned
-           property at its in-force estimate. Each well has its own currency (its settings button, its own
-           setting), the main currency by default, so assets can read NOK while liabilities read SEK. *@
+        @* 2b · Asset allocation + Liability allocation — two widgets, each ONE well of OdsAllocationDonuts (accounts
+           plus, when the figure includes it, owned property at its in-force estimate), side by side in a DashboardRow.
+           Each has its own currency (its settings button, its own setting), the main currency by default, so assets
+           can read NOK while liabilities read SEK. *@
         @if (!_isLoadingAccounts && ShownAssetAllocation is { } assetAllocation && ShownLiabilityAllocation is { } liabilityAllocation)
         {
             var assetSlices = DashboardFigures.AllocationSlices(assetAllocation).Assets;
             var liabilitySlices = DashboardFigures.AllocationSlices(liabilityAllocation).Liabilities;
-            <OdsAllocationDonuts AssetSlices="assetSlices"
-                                 LiabilitySlices="liabilitySlices"
-                                 AssetsFormat="AssetAllocationFormat"
-                                 LiabilitiesFormat="LiabilityAllocationFormat"
-                                 AssetsEmpty="Nothing held yet"
-                                 LiabilitiesEmpty="Nothing owed"
-                                 AssetsAriaLabel="@($"Asset allocation in {ShownAssetAllocationCurrency}")"
-                                 LiabilitiesAriaLabel="@($"Liability allocation in {ShownLiabilityAllocationCurrency}")">
-                <AssetsSub>@DashboardFigures.AllocationAssetsSub(assetAllocation, assetSlices)</AssetsSub>
-                <LiabilitiesSub>@DashboardFigures.AllocationLiabilitiesSub(liabilitySlices)</LiabilitiesSub>
-                <AssetsActions>
-                    <OdsIconButton Icon="@Icons.Material.Filled.Settings" Size="OdsSize.Sm" AriaLabel="Asset allocation settings"
-                                   OnClick="@(() => _assetAllocation.DialogOpen = true)" />
-                </AssetsActions>
-                <LiabilitiesActions>
-                    <OdsIconButton Icon="@Icons.Material.Filled.Settings" Size="OdsSize.Sm" AriaLabel="Liability allocation settings"
-                                   OnClick="@(() => _liabilityAllocation.DialogOpen = true)" />
-                </LiabilitiesActions>
-            </OdsAllocationDonuts>
+            <div class="dash-row">
+                <OdsAllocationDonuts Class="odc-alloc-single" ShowLiabilities="false"
+                                     AssetSlices="assetSlices"
+                                     AssetsFormat="AssetAllocationFormat"
+                                     AssetsEmpty="Nothing held yet"
+                                     AssetsAriaLabel="@($"Asset allocation in {ShownAssetAllocationCurrency}")">
+                    <AssetsSub>@DashboardFigures.AllocationAssetsSub(assetAllocation, assetSlices)</AssetsSub>
+                    <AssetsActions>
+                        <OdsIconButton Icon="@Icons.Material.Filled.Settings" Size="OdsSize.Sm" AriaLabel="Asset allocation settings"
+                                       OnClick="@(() => _assetAllocation.DialogOpen = true)" />
+                    </AssetsActions>
+                </OdsAllocationDonuts>
+                <OdsAllocationDonuts Class="odc-alloc-single" ShowAssets="false"
+                                     LiabilitySlices="liabilitySlices"
+                                     LiabilitiesFormat="LiabilityAllocationFormat"
+                                     LiabilitiesEmpty="Nothing owed"
+                                     LiabilitiesAriaLabel="@($"Liability allocation in {ShownLiabilityAllocationCurrency}")">
+                    <LiabilitiesSub>@DashboardFigures.AllocationLiabilitiesSub(liabilitySlices)</LiabilitiesSub>
+                    <LiabilitiesActions>
+                        <OdsIconButton Icon="@Icons.Material.Filled.Settings" Size="OdsSize.Sm" AriaLabel="Liability allocation settings"
+                                       OnClick="@(() => _liabilityAllocation.DialogOpen = true)" />
+                    </LiabilitiesActions>
+                </OdsAllocationDonuts>
+            </div>
             <CurrencySettingsDialog Title="Asset allocation settings" @bind-Open="_assetAllocation.DialogOpen"
                                     Subtitle="Choose the currency the asset allocation is shown in."
                                     Value="@(_assetAllocation.CurrencyCode ?? _mainCurrencyCode)" Options="_currencyOptions"
@@ -190,24 +182,24 @@
        donuts as in the design system. budgets.read and transactions.read: the actuals are transaction sums. *@
     @if (_canReadBudgets)
     {
-        <DashboardBudgetCard />
+        <DashboardBudgetCard Dashboard="DashboardKind.Finance" />
     }
 
-    @* 2c · Exchange-rate history — exchangerates.read only; it fetches once Home has resolved the main currency,
+    @* 2c · Exchange-rate history — exchangerates.read only; it fetches once the page has resolved the main currency,
        above the Watchlist, as in the design system. *@
     @if (_canReadExchangeRates)
     {
-        <ExchangeRateHistoryCard MainCurrencyCode="@_resolvedMainCurrency" HeldCurrencyCodes="_heldCurrencyCodes" />
+        <ExchangeRateHistoryCard Dashboard="DashboardKind.Finance" MainCurrencyCode="@_resolvedMainCurrency" HeldCurrencyCodes="_heldCurrencyCodes" />
     }
 
     @* 2c' · Instrument-price history — instrument-prices.read only; the system's history card with instrument
        closes converted into the base, after the exchange rates and before the Watchlist, as in the design system. *@
     @if (_canReadInstrumentPrices)
     {
-        <Odyssey.Client.Pages.Finance.Instruments.InstrumentPriceHistoryCard MainCurrencyCode="@_resolvedMainCurrency" />
+        <Odyssey.Client.Pages.Finance.Instruments.InstrumentPriceHistoryCard Dashboard="DashboardKind.Finance" MainCurrencyCode="@_resolvedMainCurrency" />
     }
 
-    @* 2d · Watchlist (issue #452) — instrument-prices.read only; it fetches once Home has resolved the
+    @* 2d · Watchlist (issue #452) — instrument-prices.read only; it fetches once the page has resolved the
        display currency, below the chart and the donuts and above Recent transactions, as in the design system. *@
     @if (_canReadInstrumentPrices)
     {
@@ -216,60 +208,17 @@
                                                                 MinorUnitsByCode="_minorUnitsByCode" />
     }
 
-    @* 3 · Recent transactions — an excerpt of the shared transactions table *@
+    @* 3 · Recent transactions — the eight newest, in the shared transactions table *@
     @if (_canReadTransactions)
     {
-        <OdsCard Flush="true" Class="ods-outline" Style="overflow:hidden;">
-            <OdsCardHeader Title="Recent transactions">
-                <Action>
-                    <MudButton Variant="Variant.Text" Color="Color.Primary"
-                               OnClick="@(() => NavigationManager.NavigateTo("transactions"))">View all</MudButton>
-                </Action>
-            </OdsCardHeader>
+        <RecentTransactionsWidget Dashboard="DashboardKind.Finance" />
+    }
 
-            @if (_isLoadingTransactions)
-            {
-                <OdsCardBody>
-                    <OdsSkeleton Variant="OdsSkeletonVariant.Text" Lines="5" />
-                </OdsCardBody>
-            }
-            else
-            {
-                @* Edge-to-edge: the table fills the card, per the design system's CardBody padding:0. *@
-                <OdsCardBody Style="padding:0;">
-                    <OdsTable TRow="ExistingTransaction" Columns="Columns" Rows="RecentTransactions">
-                        <Empty>
-                            <OdsEmptyState Icon="receipt_long">
-                                <Title>No transactions yet</Title>
-                                <Description>New activity will appear here as it lands in your accounts.</Description>
-                            </OdsEmptyState>
-                        </Empty>
-                    </OdsTable>
-                </OdsCardBody>
-            }
-        </OdsCard>
+    @* 4 · Feed — short unread articles from the feeds chosen for THIS dashboard (news.read; dropped without it).
+       The ✓ and Mark all read need news.update. *@
+    @if (_canReadNews)
+    {
+        <Odyssey.Client.Pages.Internet.FeedCard Dashboard="DashboardKind.Finance" CanUpdate="_canUpdateNews" />
     }
 
 </MudStack>
-
-@code {
-    private RenderFragment<ExistingTransaction> IconCell => txn =>
-        @<span class="dsh-txn-avatar @(IsIncome(txn) ? "income" : "expense")">
-            <span class="material-icons">@(IsIncome(txn) ? "arrow_downward" : "arrow_upward")</span>
-        </span>;
-
-    private RenderFragment<ExistingTransaction> DescriptionCell => txn =>
-        @<text>@(string.IsNullOrWhiteSpace(txn.Description) ? "—" : txn.Description)</text>;
-
-    private RenderFragment<ExistingTransaction> TagCell => txn =>
-        @<OdsTagChips Tags="OdsTagChips.Tag.Of(txn.TransactionTags)" Max="2" Empty="—" />;
-
-    private RenderFragment<ExistingTransaction> StatusCell => txn =>
-        @<OdsChip Tone="StatusTone(txn.Status)" Dot="true">@txn.Status.ToString()</OdsChip>;
-
-    private RenderFragment<ExistingTransaction> AmountCell => txn =>
-        @<span class="@(IsIncome(txn) ? "dsh-amt income" : "dsh-amt expense")">@FormatSignedMoney(txn.Amount, txn.CurrencyCode)</span>;
-
-    private RenderFragment<ExistingTransaction> DateCell => txn =>
-        @<span class="dsh-muted">@txn.TimeStamp.ToLocalTime().ToString("MMM d", CultureInfo.InvariantCulture)</span>;
-}

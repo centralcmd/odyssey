@@ -1,5 +1,5 @@
 /* Ported from the Odyssey Design System artifact (version 1795995992-b52c, synced 2026-11-30), ui_kits/web/news.css — issue #473.
-   Page-level layout for the Internet module; every colour is a token. Keep in step with the artifact. */
+   Page-level layout for the news reader (the Library module's News group); every colour is a token. Keep in step with the artifact. */
 
 /* Record cards at phone width (1.4.10, centralcmd/odyssey#473 AC 6). The meta
    line clips its overflow, but its sr-only labels are absolutely positioned and

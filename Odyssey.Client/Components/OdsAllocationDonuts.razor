@@ -1,8 +1,10 @@
 @*
     OdsAllocationDonuts — the asset / liability pair (Odyssey Design System ·
     components/AllocationDonuts). Two recessed wells, each a stacked OdsDonut
-    (ring above ledger + total). Used on the Dashboard only (accounts + owned
-    property at its in-force estimate); the Accounts overview does not carry it.
+    (ring above ledger + total). Used on the Finance dashboard only (accounts + owned
+    property at its in-force estimate), as two widgets: each draws ONE well
+    (ShowAssets / ShowLiabilities) with Class="odc-alloc-single", side by side
+    in a .dash-row. The Accounts overview does not carry it.
 
     Plain data in — the caller resolves its records into slices and states
     anything left out in the sub-line. Slices sort largest-first here and

@@ -114,6 +114,10 @@
     {
         <OdsSwitch Label="Download images" Checked="_downloadImages" CheckedChanged="v => { _downloadImages = v; }" />
     }
+    <div class="pod-switch-row">
+        <OdsSwitch Label="@MarkNewLabel(IsPodcast)" Checked="_markNewItemsRead" CheckedChanged="v => { _markNewItemsRead = v; }" AriaDescribedBy="@MarkNewHelpId" />
+        <p class="pod-help" id="@MarkNewHelpId">@MarkNewHelp(IsPodcast)</p>
+    </div>
     @* Full-text extraction (issue #606 §3.6): article feeds only. A podcast keeps its stored mode, sent unchanged. *@
     @if (!IsPodcast)
     {

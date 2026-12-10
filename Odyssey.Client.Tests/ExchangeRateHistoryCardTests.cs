@@ -3,6 +3,7 @@ using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
+using Odyssey.Client.Pages.Dashboards;
 using Odyssey.ApiClient;
 using Odyssey.ApiClient.Resources;
 using Odyssey.Client.Components;
@@ -52,7 +53,7 @@ public class ExchangeRateHistoryCardTests
                 It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<ExchangeRateHistoryInterval?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(answer);
         var state = new Mock<IPageStateService>();
-        state.Setup(s => s.LoadAsync<ExchangeRateHistoryPageState>(ExchangeRateHistoryCard.PageStateKey)).ReturnsAsync(kept);
+        state.Setup(s => s.LoadAsync<ExchangeRateHistoryPageState>(DashboardPageState.Key(DashboardKind.Finance, ExchangeRateHistoryCard.Widget))).ReturnsAsync(kept);
         var reference = new Mock<IReferenceDataCache>();
         reference.Setup(r => r.CurrenciesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(
         [
@@ -160,7 +161,7 @@ public class ExchangeRateHistoryCardTests
         card.Find(".odc-ms-trigger").Click();
         card.Find(".odc-ms-opt input").Change(true);
 
-        h.State.Verify(s => s.QueueSave(ExchangeRateHistoryCard.PageStateKey,
+        h.State.Verify(s => s.QueueSave(DashboardPageState.Key(DashboardKind.Finance, ExchangeRateHistoryCard.Widget),
             It.Is<ExchangeRateHistoryPageState>(k => k.Codes!.SequenceEqual(new[] { "USD" }))), Times.Once);
         h.Api.Verify(a => a.GetHistoryAsync("NOK", It.Is<IReadOnlyCollection<string>>(c => c.SequenceEqual(new[] { "USD" })),
             It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<ExchangeRateHistoryInterval?>(), It.IsAny<CancellationToken>()), Times.Once);
@@ -197,7 +198,7 @@ public class ExchangeRateHistoryCardTests
         show.QuerySelectorAll("input[type=radio]").Single(r => r.GetAttribute("value") == nameof(OdsStepScale.Indexed)).Change(nameof(OdsStepScale.Indexed));
         card.FindAll("button").First(b => b.TextContent.Trim().EndsWith("Apply", StringComparison.Ordinal)).Click();
 
-        h.State.Verify(s => s.QueueSave(ExchangeRateHistoryCard.PageStateKey,
+        h.State.Verify(s => s.QueueSave(DashboardPageState.Key(DashboardKind.Finance, ExchangeRateHistoryCard.Widget),
             It.Is<ExchangeRateHistoryPageState>(k => k.Scale == OdsStepScale.Indexed && k.Codes!.SequenceEqual(new[] { "USD" }))), Times.AtLeastOnce);
         card.WaitForAssertion(() => Assert.Contains(card.FindAll(".odc-lc-axis text"), t => t.TextContent.EndsWith('%')));
     }
@@ -243,7 +244,7 @@ public class ExchangeRateHistoryCardTests
 
         card.WaitForAssertion(() => h.Api.Verify(a => a.GetHistoryAsync("NOK", It.IsAny<IReadOnlyCollection<string>>(),
             It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), ExchangeRateHistoryInterval.Monthly, It.IsAny<CancellationToken>()), Times.Once));
-        h.State.Verify(s => s.QueueSave(ExchangeRateHistoryCard.PageStateKey,
+        h.State.Verify(s => s.QueueSave(DashboardPageState.Key(DashboardKind.Finance, ExchangeRateHistoryCard.Widget),
             It.Is<ExchangeRateHistoryPageState>(k => k.Interval == ExchangeRateHistoryInterval.Monthly)), Times.Once);
         card.WaitForAssertion(() => Assert.Contains("NOK per 1 unit · monthly", card.Find("[id^='hcc-about-']").TextContent));
     }
@@ -339,7 +340,7 @@ public class ExchangeRateHistoryCardTests
         // Opening the settings again empties the region, so the next "updated" is a change and is read again.
         card.Find("[aria-label='Exchange rates chart settings']").Click();
         Assert.Equal("", card.Find("[role=status]").TextContent);
-        h.State.Verify(s => s.QueueSave(ExchangeRateHistoryCard.PageStateKey,
+        h.State.Verify(s => s.QueueSave(DashboardPageState.Key(DashboardKind.Finance, ExchangeRateHistoryCard.Widget),
             It.Is<ExchangeRateHistoryPageState>(k => k.Scale == OdsStepScale.Indexed)), Times.Once);
     }
 
@@ -418,7 +419,7 @@ public class ExchangeRateHistoryCardTests
 
         card.WaitForAssertion(() => h.Api.Verify(a => a.GetHistoryAsync("EUR", It.IsAny<IReadOnlyCollection<string>>(),
             It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<ExchangeRateHistoryInterval?>(), It.IsAny<CancellationToken>()), Times.Once));
-        h.State.Verify(s => s.QueueSave(ExchangeRateHistoryCard.PageStateKey,
+        h.State.Verify(s => s.QueueSave(DashboardPageState.Key(DashboardKind.Finance, ExchangeRateHistoryCard.Widget),
             It.Is<ExchangeRateHistoryPageState>(k => k.BaseCurrencyCode == "EUR")), Times.Once);
 
         // Back to the main currency: kept as none, so a later change in Preferences carries through.
@@ -427,7 +428,7 @@ public class ExchangeRateHistoryCardTests
         await card.InvokeAsync(() => select.Instance.ValueChanged.InvokeAsync("NOK"));
         card.FindAll("button").First(b => b.TextContent.Trim().EndsWith("Apply", StringComparison.Ordinal)).Click();
 
-        card.WaitForAssertion(() => h.State.Verify(s => s.QueueSave(ExchangeRateHistoryCard.PageStateKey,
+        card.WaitForAssertion(() => h.State.Verify(s => s.QueueSave(DashboardPageState.Key(DashboardKind.Finance, ExchangeRateHistoryCard.Widget),
             It.Is<ExchangeRateHistoryPageState>(k => k.BaseCurrencyCode == null && k.Codes!.Count == 1)), Times.Once));
     }
 

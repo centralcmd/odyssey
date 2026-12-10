@@ -8,7 +8,7 @@
     InstrumentPriceHistoryCard — what one unit of each chosen instrument (a stock, a fund, an ETF, a bond …) has
     closed at, in the card's base currency, over the period (Odyssey Design System · Dashboard.jsx
     InstrumentPriceHistoryCard). The system's OdsHistoryChartCard with instrument data, as the exchange-rate card
-    is with rates. Home renders it only for instrument-prices.read holders and hands it the main currency once
+    is with rates. The Finance dashboard renders it only for instrument-prices.read holders and hands it the main currency once
     resolved; the card makes no request before that.
 
     The server converts each close into the base at that day's exchange rate (GET /api/instruments/history), as

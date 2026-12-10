@@ -4461,6 +4461,9 @@ namespace Odyssey.Context.Migrations
                     b.Property<byte>("KindSource")
                         .HasColumnType("tinyint unsigned");
 
+                    b.Property<bool>("MarkNewItemsRead")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<Guid>("SettingsVersion")
                         .IsConcurrencyToken()
                         .HasColumnType("char(36)");
@@ -5764,6 +5767,9 @@ namespace Odyssey.Context.Migrations
                         .HasColumnType("tinyint unsigned");
 
                     b.Property<bool?>("Explicit")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("IsNew")
                         .HasColumnType("tinyint(1)");
 
                     b.Property<DateTime?>("LastListenedAtUtc")
