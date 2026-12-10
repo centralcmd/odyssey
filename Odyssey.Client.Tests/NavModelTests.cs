@@ -235,6 +235,25 @@ public class NavModelTests
         Assert.Contains("finance", keys);
     }
 
+    /// <summary>
+    /// The dashboards carry no claim (the design: a dashboard drops the widgets the reader lacks the claim for and still
+    /// shows its header), so a reader holding no claim at all still sees Finance, Journal and Library; Journal and
+    /// Library then hold their dashboard alone. The old rule that a module with no readable page disappears no longer hides a content module.
+    /// </summary>
+    [Fact]
+    public void VisibleModules_with_no_claim_keeps_each_content_module_with_its_dashboard_alone()
+    {
+        static bool NoClaims(NavPage page) => page.Claim is null;
+
+        Assert.Equal(["finance", "journal", "library", "user", "system"], NavModel.VisibleModules(NoClaims).Select(m => m.Key));
+        // Finance also has ungated pages (Accounts, Transactions…); Journal and Library have only their dashboards.
+        foreach (var key in new[] { "journal", "library" })
+        {
+            Assert.Equal([$"{key}-dashboard"],
+                NavModel.AllVisiblePages(NoClaims).Where(h => h.ModuleKey == key).Select(h => h.Page.Key));
+        }
+    }
+
     // ── Instruments (issue #452 §3.1) ────────────────────────────────────────────
     /// <summary>
     /// Both instrument pages sit under Finance → Reference straight after Exchange rates, each gated by the

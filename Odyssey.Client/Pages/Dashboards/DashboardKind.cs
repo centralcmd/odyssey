@@ -33,14 +33,32 @@ public static class DashboardPageState
 
     /// <summary>
     /// A widget's kept settings on <paramref name="dashboard"/>. With none kept there yet, the old single dashboard's
-    /// value for the same widget is read once, so nobody loses a setting; every save goes under the new key only.
+    /// value for the same widget is read and copied forward once, so nobody loses a setting; every save goes under the
+    /// new key only.
     /// </summary>
     public static Task<T?> LoadWidgetAsync<T>(this IPageStateService pageState, DashboardKind dashboard, string widget)
         where T : class =>
         pageState.LoadWithFallbackAsync<T>(Key(dashboard, widget), LegacyKey(widget));
 
-    /// <summary>Reads <paramref name="key"/>, falling back to <paramref name="legacyKey"/> when nothing is kept under it.</summary>
+    /// <summary>
+    /// Reads <paramref name="key"/>, falling back to <paramref name="legacyKey"/> when nothing is kept under it. A value
+    /// found only under the old key is copied forward to the new one, so the next load reads one key; the old key is
+    /// never written.
+    /// </summary>
     public static async Task<T?> LoadWithFallbackAsync<T>(this IPageStateService pageState, string key, string legacyKey)
-        where T : class =>
-        await pageState.LoadAsync<T>(key) ?? await pageState.LoadAsync<T>(legacyKey);
+        where T : class
+    {
+        if (await pageState.LoadAsync<T>(key) is { } kept)
+        {
+            return kept;
+        }
+
+        var legacy = await pageState.LoadAsync<T>(legacyKey);
+        if (legacy is not null)
+        {
+            pageState.QueueSave(key, legacy);
+        }
+
+        return legacy;
+    }
 }

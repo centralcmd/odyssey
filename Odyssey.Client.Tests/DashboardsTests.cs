@@ -1,4 +1,5 @@
 using Bunit;
+using Bunit.TestDoubles;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
@@ -67,23 +68,26 @@ public class DashboardsTests
     }
 
     [Fact]
-    public async Task A_dashboard_with_no_state_of_its_own_reads_the_old_key_and_saves_nothing()
+    public async Task A_dashboard_with_no_state_of_its_own_reads_the_old_key_and_copies_it_forward_once()
     {
         var state = new Mock<IPageStateService>();
-        state.Setup(s => s.LoadAsync<Kept>("home-feed-page")).ReturnsAsync(new Kept("old"));
+        var old = new Kept("old");
+        state.Setup(s => s.LoadAsync<Kept>("home-feed-page")).ReturnsAsync(old);
 
         var kept = await state.Object.LoadWidgetAsync<Kept>(DashboardKind.Finance, FeedWidget);
 
-        Assert.Equal("old", kept?.Value);
-        state.Verify(s => s.QueueSave(It.IsAny<string>(), It.IsAny<Kept>()), Times.Never);
+        Assert.Same(old, kept);
+        state.Verify(s => s.QueueSave("finance-dashboard-feed-page", old), Times.Once);
+        state.Verify(s => s.QueueSave("home-feed-page", It.IsAny<Kept>()), Times.Never);
     }
 
     [Fact]
-    public async Task Nothing_kept_anywhere_is_null()
+    public async Task Nothing_kept_anywhere_is_null_and_saves_nothing()
     {
         var state = new Mock<IPageStateService>();
 
         Assert.Null(await state.Object.LoadWithFallbackAsync<Kept>("finance-dashboard-page", "home-page"));
+        state.Verify(s => s.QueueSave(It.IsAny<string>(), It.IsAny<Kept>()), Times.Never);
     }
 
     /// <summary>Every widget that keeps a setting reads it through the carry-over, and never saves under a <c>home-*</c> key.</summary>
@@ -170,6 +174,8 @@ public class DashboardsTests
 
         Assert.Equal("journal/dashboard", nav.ToBaseRelativePath(nav.Uri));
         Assert.Equal(NavModel.HomeHref, nav.ToBaseRelativePath(nav.Uri));
+        // Replacing the entry keeps Back from bouncing through "/".
+        Assert.True(Assert.IsType<BunitNavigationManager>(nav).History.First().Options.ReplaceHistoryEntry);
     }
 
     [Fact]
