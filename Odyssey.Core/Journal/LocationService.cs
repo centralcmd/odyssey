@@ -461,6 +461,10 @@ public class LocationService
                 DistanceKm = match.Km,
                 ForecastEnabled = match.Point.ForecastEnabled,
                 HistoryEnabled = match.Point.HistoryEnabled,
+                AlertsEnabled = match.Point.AlertsEnabled,
+                SunEnabled = match.Point.SunEnabled,
+                MoonEnabled = match.Point.MoonEnabled,
+                AirQualityEnabled = match.Point.AirQualityEnabled,
                 HasStoredHistory = match.Point.HasMeasuredHistory || measured.Contains(match.Point.WeatherPointId),
                 TimeZoneMismatch = !string.Equals(match.Point.TimeZoneId, placeTimeZoneId, StringComparison.Ordinal),
             };

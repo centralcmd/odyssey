@@ -14,13 +14,19 @@ namespace Odyssey.Core.Weather;
 /// caller's question — a point that is no longer selectable is treated as unset on read.
 /// </param>
 /// <param name="NearestMaxDistanceKm">How far a place may be from a weather point and still use it (issue #665).</param>
+/// <param name="FeedBackfillDailyLimit">Backfill requests per (point, feed) per UTC day; 0 pauses backfill (issue #696).</param>
+/// <param name="AlertsLanguage">The language alert text is fetched in, <c>en</c> or <c>no</c>; an unusable stored value reads as the default.</param>
 public sealed record WeatherSettings(
     string? Contact,
     int RefreshIntervalMinutes,
     int MaxTrackedPoints,
     Guid? HouseholdDefaultPointId,
     bool IsDegraded,
-    int NearestMaxDistanceKm = SystemSettingsDefaults.WeatherNearestMaxDistanceKm)
+    int NearestMaxDistanceKm = SystemSettingsDefaults.WeatherNearestMaxDistanceKm,
+    int AlertsRefreshIntervalMinutes = SystemSettingsDefaults.WeatherAlertsRefreshIntervalMinutes,
+    int AirQualityRefreshIntervalMinutes = SystemSettingsDefaults.WeatherAirQualityRefreshIntervalMinutes,
+    int FeedBackfillDailyLimit = SystemSettingsDefaults.WeatherFeedBackfillDailyLimit,
+    string AlertsLanguage = SystemSettingsDefaults.WeatherAlertsLanguage)
 {
     public bool IsConfigured => Contact is not null;
 }

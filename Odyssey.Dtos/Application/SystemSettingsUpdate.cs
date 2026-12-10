@@ -490,6 +490,26 @@ public sealed record SystemSettingsUpdate
         "The nearest-point distance must be a whole number from {1} to {2} km.")]
     public int? WeatherNearestMaxDistanceKm { get; set; }
 
+    [Range(SystemSettingsBounds.WeatherAlertsRefreshIntervalMinutesMin,
+        SystemSettingsBounds.WeatherAlertsRefreshIntervalMinutesMax, ErrorMessage =
+        "The warnings refresh interval must be between {1} and {2} minutes.")]
+    public int? WeatherAlertsRefreshIntervalMinutes { get; set; }
+
+    [Range(SystemSettingsBounds.WeatherAirQualityRefreshIntervalMinutesMin,
+        SystemSettingsBounds.WeatherAirQualityRefreshIntervalMinutesMax, ErrorMessage =
+        "The air-quality refresh interval must be between {1} and {2} minutes.")]
+    public int? WeatherAirQualityRefreshIntervalMinutes { get; set; }
+
+    [Range(SystemSettingsBounds.WeatherFeedBackfillDailyLimitMin,
+        SystemSettingsBounds.WeatherFeedBackfillDailyLimitMax, ErrorMessage =
+        "The daily backfill limit must be between {1} and {2} requests.")]
+    public int? WeatherFeedBackfillDailyLimit { get; set; }
+
+    /// <summary><c>en</c> or <c>no</c>; checked by <c>WeatherRules.ValidateAlertsLanguage</c>.</summary>
+    [StringLength(WeatherAlertRules.LanguageMaxLength, ErrorMessage =
+        "The alert language must be en or no.")]
+    public string? WeatherAlertsLanguage { get; set; }
+
     /// <summary>
     /// A weather location id, or empty for none. Must be selectable — weather on, not archived, not being
     /// purged — which <c>SystemSettingsService</c> checks inside the write's transaction (400 otherwise).

@@ -165,6 +165,58 @@ internal sealed class StubObservationSource : IWeatherObservationSource
 }
 
 /// <summary>
+/// MET's feed endpoints (issue #696) as a delegate over the request path and query. Unanswered requests get a 404,
+/// so a test that sends nothing it did not expect fails on the count, not on a hang.
+/// </summary>
+internal sealed class StubFeedHandler : HttpMessageHandler
+{
+    public Func<HttpRequestMessage, HttpResponseMessage?> Respond { get; set; } = _ => null;
+
+    public List<string> Requests { get; } = [];
+
+    public int Count(string pathPart) => Requests.Count(r => r.Contains(pathPart, StringComparison.Ordinal));
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        lock (Requests)
+        {
+            Requests.Add(request.RequestUri!.PathAndQuery);
+        }
+
+        return Task.FromResult(Respond(request) ?? new HttpResponseMessage(System.Net.HttpStatusCode.NotFound));
+    }
+
+    public static HttpResponseMessage Json(string body, DateTimeOffset? expires = null)
+    {
+        var response = new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+        {
+            Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json"),
+        };
+        if (expires is { } e)
+        {
+            response.Content.Headers.Expires = e;
+        }
+
+        return response;
+    }
+
+    public static HttpResponseMessage Fixture(string name, DateTimeOffset? expires = null) =>
+        Json(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "WeatherFeeds", name)), expires);
+
+    public static HttpResponseMessage Status(System.Net.HttpStatusCode status, string body = "") =>
+        new(status) { Content = new StringContent(body) };
+}
+
+internal static class WeatherFeedServices
+{
+    /// <summary>The feed half of a job's service graph, over the harness's stub MET and clock.</summary>
+    public static IServiceCollection AddWeatherFeedsFor(this IServiceCollection services, WeatherTestHarness h) =>
+        services
+            .AddSingleton(h.FeedProvider)
+            .AddScoped(sp => h.Feeds(sp.GetRequiredService<OdysseyContext>()));
+}
+
+/// <summary>
 /// One shared EF InMemory store and the weather services over it. <see cref="NewContext"/> opens another
 /// context on the same store, which is how the fencing tests act "from another request" mid-fetch.
 /// </summary>
@@ -220,6 +272,22 @@ internal sealed class WeatherTestHarness : IDisposable
 
     private IWeatherStationCatalogue? catalogue;
 
+    public StubFeedHandler FeedHttp { get; } = new();
+
+    public WeatherFeedProviderState FeedProvider => feedProvider ??= new WeatherFeedProviderState(Time);
+
+    private WeatherFeedProviderState? feedProvider;
+
+    public WeatherFeedFetchService Feeds(OdysseyContext? context = null)
+    {
+        var http = new HttpClient(FeedHttp, disposeHandler: false) { BaseAddress = new Uri(MetNorwayForecastSource.BaseAddress) };
+        return new WeatherFeedFetchService(
+            context ?? Context, new MetAlertsSource(http, FeedProvider), new MetSunSource(http), new MetMoonSource(http),
+            new MetAirQualitySource(http), Settings, FeedProvider, Time);
+    }
+
+    public WeatherFeedReadService FeedRead(OdysseyContext? context = null) => new(context ?? NewContext(), Settings, Time);
+
     public WeatherReadService Read(OdysseyContext? context = null) =>
         new(context ?? Context, Fetch(context), Settings, Time);
 
@@ -229,7 +297,7 @@ internal sealed class WeatherTestHarness : IDisposable
     public WeatherPointService Admin(OdysseyContext? context = null)
     {
         var c = context ?? Context;
-        return new WeatherPointService(c, Fetch(c), Settings, new TrackedWeatherHistoryPurger(c), Time);
+        return new WeatherPointService(c, Fetch(c), Settings, new TrackedWeatherHistoryPurger(c), Time, feedProvider: FeedProvider);
     }
 
     public async Task<LocationEntity> AddLocationAsync(

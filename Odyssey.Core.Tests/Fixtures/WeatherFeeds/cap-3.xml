@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+  <identifier>2.49.0.1.578.0.20261208051737.069</identifier>
+  <sender>meteorologi@met.no</sender>
+  <sent>2026-12-08T05:17:37+00:00</sent>
+  <status>Actual</status>
+  <msgType>Update</msgType>
+  <scope>Public</scope>
+  <code>profile:cap:https://git.smhi.se/metcoop/metcoop-cap-profile/blob/version-1.0/metcoop-cap-profile.md</code>
+  <references>meteorologi@met.no,2.49.0.1.578.0.20261207112654.030,2026-12-07T11:27:07+00:00 meteorologi@met.no,2.49.0.1.578.0.20261206112750.080,2026-12-07T10:23:43+00:00</references>
+  <incidents>0000052595</incidents>
+  <info>
+    <language>no</language>
+    <category>Met</category>
+    <category>Transport</category>
+    <category>Infra</category>
+    <event>Snø</event>
+    <responseType>AllClear</responseType>
+    <urgency>Future</urgency>
+    <severity>Minor</severity>
+    <certainty>Likely</certainty>
+    <eventCode>
+        <valueName>OET:v1.0</valueName>
+        <value>OET-184</value>
+    </eventCode>
+    <eventCode>
+        <valueName>eventType</valueName>
+        <value>snow</value>
+    </eventCode>
+    <onset>2026-12-08T05:17:00+00:00</onset>
+    <expires>2026-12-08T06:17:00+00:00</expires>
+    <senderName>Meteorologisk Institutt</senderName>
+    <headline>Nedgradert varsel for snø, Deler av Troms, Vest-Finnmark og nordlige deler av Nordland</headline>
+    <description>Farevarselet er nedgradert. Følg med på oppdaterte prognoser for aktuelt varsel.</description>
+    <web>https://www.met.no/vaer-og-klima/ekstremvaervarsler-og-andre-farevarsler/vaerfenomener-som-kan-gi-farevarsel-fra-met/sno</web>
+    <contact>https://www.met.no/kontakt-oss</contact>
+    <parameter>
+        <valueName>eventEndingTime</valueName>
+        <value>2026-12-08T06:17:00+00:00</value>
+    </parameter>
+    <parameter>
+        <valueName>eventAwarenessName</valueName>
+        <value>Normalt mye snø</value>
+    </parameter>
+    <parameter>        
+        <valueName>awareness_level</valueName>
+        <value>1; green; Minor</value>
+    </parameter>
+    <parameter>
+    <valueName>riskMatrixColor</valueName>
+    <value>Green</value>
+    </parameter>
+    <parameter>
+        <valueName>awareness_type</valueName>
+        <value>2; snow-ice</value>
+    </parameter>
+    <parameter>
+        <valueName>triggerLevel</valueName>
+        <value>15cm/24h</value>
+    </parameter>
+    <parameter>
+        <valueName>awarenessResponse</valueName>
+        <value>Ingen</value>
+    </parameter>
+    <parameter>
+        <valueName>geographicDomain</valueName>
+        <value>land</value>
+    </parameter>
+    <parameter>
+	    <valueName>administrativeId</valueName>
+	    <value>county:56</value>
+    </parameter>
+    <parameter>
+	    <valueName>administrativeId</valueName>
+	    <value>county:18</value>
+    </parameter>
+    <parameter>
+	    <valueName>administrativeId</valueName>
+	    <value>county:55</value>
+    </parameter>
+    <parameter>
+    <valueName>MunicipalityId</valueName>
+    <value>1806;1851;1853;1870;5501;5503;5510;5512;5514;5516;5518;5520;5522;5524;5526;5528;5530;5532;5534;5536;5538;5540;5542;5544;5546;5601;5614;5616</value>
+    </parameter>
+    <resource>
+        <resourceDesc>Kart over Nedgradert varsel for snø, Deler av Troms, Vest-Finnmark og nordlige deler av Nordland</resourceDesc>
+        <mimeType>image/png</mimeType>
+        <uri>https://slaps.met.no/cap-images/891b87a4-0604-44d0-8761-1cad5d5b420d.png</uri>
+    </resource>
+    <area>
+      <areaDesc>Deler av Troms, Vest-Finnmark og nordlige deler av Nordland</areaDesc>
+      
+          <polygon>69.2591,16.9068 68.9264,15.6475 68.5724,15.5656 68.4505,16.3073 68.483,17.2154 68.4128,17.6902 68.3514,18.0005 68.5758,18.3824 68.5395,18.8889 68.7137,19.1841 69.0427,20.0747 69.0557,20.517 69.1004,20.6792 69.0326,20.9803 69.0757,21.0887 69.2166,21.0033 69.3107,21.358 69.459,22.277 69.7027,22.617 70.0712,22.8974 70.2099,22.9882 70.4276,22.9155 70.3145,21.7517 69.9808,20.1841 69.9218,18.8404 69.7504,18.3072 69.3168,16.8614 69.2591,16.9068 69.2591,16.9068 69.2591,16.9068</polygon>
+    <altitude>200</altitude>
+    <ceiling>9000</ceiling>
+    </area>
+  </info>
+  <info>
+    <language>en-GB</language>
+    <category>Met</category>
+    <category>Transport</category>
+    <category>Infra</category>
+    <event>Snow</event>
+    <responseType>AllClear</responseType>
+    <urgency>Future</urgency>
+    <severity>Minor</severity>
+    <certainty>Likely</certainty>
+    <eventCode>
+        <valueName>OET:v1.0</valueName>
+        <value>OET-184</value>
+    </eventCode>
+    <eventCode>
+        <valueName>eventType</valueName>
+        <value>snow</value>
+    </eventCode>
+    <onset>2026-12-08T05:17:00+00:00</onset>
+    <expires>2026-12-08T06:17:00+00:00</expires>
+    <senderName>MET Norway</senderName>
+    <headline>Downgraded alert warning for snow, Parts of Troms, West-Finnmark and northern parts of Nordland</headline>
+    <description>The warning is downgraded. Keep up to date with updated forecasts.</description>
+    <web>https://www.met.no/vaer-og-klima/ekstremvaervarsler-og-andre-farevarsler/vaerfenomener-som-kan-gi-farevarsel-fra-met/sno</web>
+    <contact>https://www.met.no/en/contact-us</contact>
+    <parameter>
+        <valueName>eventEndingTime</valueName>
+        <value>2026-12-08T06:17:00+00:00</value>
+    </parameter>
+    <parameter>
+        <valueName>eventAwarenessName</valueName>
+        <value>Normal snow</value>
+    </parameter>
+    <parameter>        
+        <valueName>awareness_level</valueName>
+        <value>1; green; Minor</value>
+    </parameter>
+    <parameter>
+    <valueName>riskMatrixColor</valueName>
+    <value>Green</value>
+    </parameter>
+    <parameter>
+        <valueName>awareness_type</valueName>
+        <value>2; snow-ice</value>
+    </parameter>
+    <parameter>
+        <valueName>triggerLevel</valueName>
+        <value>15cm/24h</value>
+    </parameter>
+    <parameter>
+        <valueName>awarenessResponse</valueName>
+        <value>None</value>
+    </parameter>
+    <parameter>
+        <valueName>geographicDomain</valueName>
+        <value>land</value>
+    </parameter>
+    <parameter>
+	    <valueName>administrativeId</valueName>
+	    <value>county:56</value>
+    </parameter>
+    <parameter>
+	    <valueName>administrativeId</valueName>
+	    <value>county:18</value>
+    </parameter>
+    <parameter>
+	    <valueName>administrativeId</valueName>
+	    <value>county:55</value>
+    </parameter>
+    <parameter>
+    <valueName>MunicipalityId</valueName>
+    <value>1806;1851;1853;1870;5501;5503;5510;5512;5514;5516;5518;5520;5522;5524;5526;5528;5530;5532;5534;5536;5538;5540;5542;5544;5546;5601;5614;5616</value>
+    </parameter>
+    <resource>
+        <resourceDesc>Map over Downgraded alert warning for snow, Parts of Troms, West-Finnmark and northern parts of Nordland</resourceDesc>
+        <mimeType>image/png</mimeType>
+        <uri>https://slaps.met.no/cap-images/891b87a4-0604-44d0-8761-1cad5d5b420d.png</uri>
+    </resource>
+    <area>
+      <areaDesc>Parts of Troms, West-Finnmark and northern parts of Nordland</areaDesc>
+      
+          <polygon>69.2591,16.9068 68.9264,15.6475 68.5724,15.5656 68.4505,16.3073 68.483,17.2154 68.4128,17.6902 68.3514,18.0005 68.5758,18.3824 68.5395,18.8889 68.7137,19.1841 69.0427,20.0747 69.0557,20.517 69.1004,20.6792 69.0326,20.9803 69.0757,21.0887 69.2166,21.0033 69.3107,21.358 69.459,22.277 69.7027,22.617 70.0712,22.8974 70.2099,22.9882 70.4276,22.9155 70.3145,21.7517 69.9808,20.1841 69.9218,18.8404 69.7504,18.3072 69.3168,16.8614 69.2591,16.9068 69.2591,16.9068 69.2591,16.9068</polygon>
+    <altitude>200</altitude>
+    <ceiling>9000</ceiling>
+    </area>
+  </info>
+</alert>

@@ -10,7 +10,7 @@ next one going ahead, runs never overlapping. Rules:
 
 - **Every replica runs every job.** A job that must not run twice at once coordinates through the rows it
   works on (a lease, a concurrency token — `WeatherScheduleJob`'s claim on `WeatherPointSchedule.Version`
-  is the working pattern), never through process state. That is also why the worker has no in-memory
+  is the working pattern, and each MET feed claims its own `WeatherFeedSchedule.Version`), never through process state. That is also why the worker has no in-memory
   database mode: a private, empty copy would coordinate with nothing.
 - **Share a dependency, don't copy it.** When a job needs something the API already has, move it into
   `Odyssey.Core` behind one registration both hosts call (`AddWeatherFetching`, `AddSecretSettingsReading`).
@@ -70,3 +70,9 @@ next one going ahead, runs never overlapping. Rules:
 - **Settings reach the worker within the cache TTL, not instantly.** A `/settings` save evicts the API's
   `IMemoryCache`, not the worker's, so a changed value applies to jobs on the next read after the 30 s TTL.
   A setting that must bind on the very next job run is read uncached, as `FileAnalysisEnabled` is.
+- **The weather job also runs the MET feeds** (issue #696), after the forecast and history work of each tick. One tick
+  sends at most 30 feed requests (`WeatherScheduleJob.FeedRequestsPerTick`) and 5 CAP lookups, in a fixed order:
+  forward work (alerts, air quality, sun, moon), then CAP lookups, then a round-robin backfill. A `403` or `429` from
+  MET pauses every feed (`WeatherFeedProviderState`, at most 24 h). The run log carries the feed counters
+  (`FeedRequestsAttempted`, `FeedRequestsFailed`, `FeedBackfillRequests`, `AlertsStored`, `AstronomyDaysStored`,
+  `AirQualityStepsStored`).

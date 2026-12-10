@@ -550,6 +550,18 @@ public sealed record WeatherJobRunDetail : JobRunDetail
 
     public int? ObservationDaysStored { get; set; }
 
+    public int? FeedRequestsAttempted { get; set; }
+
+    public int? FeedRequestsFailed { get; set; }
+
+    public int? FeedBackfillRequests { get; set; }
+
+    public int? AlertsStored { get; set; }
+
+    public int? AstronomyDaysStored { get; set; }
+
+    public int? AirQualityStepsStored { get; set; }
+
     public WeatherFetchFailureKind? FailureKind { get; set; }
 }
 

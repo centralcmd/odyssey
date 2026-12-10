@@ -531,6 +531,14 @@ public class OdysseyContext : IdentityDbContext<ApplicationUser>
     public DbSet<WeatherDay> WeatherDays { get; set; }
     public DbSet<WeatherPointHistoryWindow> WeatherPointHistoryWindows { get; set; }
     public DbSet<WeatherObservationCoverage> WeatherObservationCoverages { get; set; }
+
+    // Weather point feeds (issue #696). The three bulk tables reference the point with RESTRICT, like runs and days.
+    public DbSet<WeatherFeedSchedule> WeatherFeedSchedules { get; set; }
+    public DbSet<WeatherAlertArchiveMonth> WeatherAlertArchiveMonths { get; set; }
+    public DbSet<WeatherAlert> WeatherAlerts { get; set; }
+    public DbSet<WeatherAlertReference> WeatherAlertReferences { get; set; }
+    public DbSet<WeatherAstronomyDay> WeatherAstronomyDays { get; set; }
+    public DbSet<WeatherAirQualityStep> WeatherAirQualitySteps { get; set; }
     public DbSet<CalendarEvent> CalendarEvents { get; set; }
     public DbSet<RecurrencePattern> RecurrencePatterns { get; set; }
     public DbSet<RecurrenceExclusion> RecurrenceExclusions { get; set; }
