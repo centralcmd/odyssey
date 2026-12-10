@@ -826,7 +826,7 @@ public class BackgroundJobsPageTests
         Assert.Equal(["Article extraction", "News feeds", "Podcast downloads"], owners.Order(StringComparer.Ordinal));
         var ids = cut.FindAll(".bgj-news [id]").Select(e => e.Id).ToList();
         Assert.Contains(ids, id => id!.EndsWith("-top-audio", StringComparison.Ordinal));
-        Assert.Contains(ids, id => id!.EndsWith("-audio", StringComparison.Ordinal));
+        Assert.Contains(ids, id => id!.EndsWith("-audio", StringComparison.Ordinal) && !id.EndsWith("-top-audio", StringComparison.Ordinal));
         Assert.Equal(ids.Count, ids.Distinct().Count());
         foreach (var labelled in cut.FindAll(".bgj-news [aria-labelledby]"))
         {

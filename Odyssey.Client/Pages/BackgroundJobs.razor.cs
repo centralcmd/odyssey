@@ -191,8 +191,10 @@ public partial class BackgroundJobs
 
     private BackgroundJobSummary? SummaryOf(JobType job) => _overview?.Jobs.FirstOrDefault(j => j.JobType == job);
 
-    /// <summary>One line per worker-health block that reports a problem; a null block (no claim) is not shown (V4).</summary>
-    /// <summary>The worker-health lines alone: what the Refresh announcement compares and reads out.</summary>
+    /// <summary>
+    /// One line per worker-health block that reports a problem; a null block (no claim) is not shown (V4). The lines alone:
+    /// what the Refresh announcement compares and reads out.
+    /// </summary>
     internal static List<string> WorkerHealthLines(BackgroundJobsWorkerHealth? health) =>
         [.. WorkerHealthProblems(health).Select(p => p.Text)];
 
