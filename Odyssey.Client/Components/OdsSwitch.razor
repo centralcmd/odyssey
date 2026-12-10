@@ -29,11 +29,10 @@
            ReadOnly="@(Busy || AriaDisabled)"
            Color="Color.Primary"
            Class="@SwitchClass"
-           @attributes="UserAttributes"
+           @attributes="SplatAttributes"
            id="@_inputId"
            aria-disabled="@(Busy || AriaDisabled ? "true" : null)"
            aria-busy="@(Busy ? "true" : null)"
-           aria-labelledby="@AriaLabelledBy"
            aria-describedby="@AriaDescribedBy" />
 
 @code {
@@ -56,8 +55,8 @@
     /// <summary>
     /// Id(s) of the visible text that names this switch — a dialog toggle's own title line — so the
     /// accessible name IS the text a sighted user reads, rather than a second copy of it in
-    /// <see cref="AriaLabel"/> that can drift (WCAG 2.5.3). Written after the <c>UserAttributes</c>
-    /// splat, like <see cref="AriaDescribedBy"/>, so it reaches the input. Use it INSTEAD of
+    /// <see cref="AriaLabel"/> that can drift (WCAG 2.5.3). Merged over <c>UserAttributes</c> (see
+    /// <c>SplatAttributes</c>), so it wins over a stray one and reaches the input. Use it INSTEAD of
     /// <see cref="AriaLabel"/>: MudSwitch derives its own <c>aria-labelledby</c> from that one.
     /// </summary>
     [Parameter] public string? AriaLabelledBy { get; set; }
@@ -94,6 +93,26 @@
     public Dictionary<string, object>? UserAttributes { get; set; }
 
     private readonly string _inputId = $"ods-switch-{Guid.NewGuid():N}";
+
+    /// <summary>
+    /// <see cref="UserAttributes"/>, with <see cref="AriaLabelledBy"/> on top only when it is set. Never pass
+    /// <c>aria-labelledby</c> as an explicit attribute: even a null one reaches MudSwitch's attribute dictionary and
+    /// replaces the <c>aria-labelledby</c> it derives from <see cref="AriaLabel"/>, leaving the switch unnamed.
+    /// </summary>
+    private IReadOnlyDictionary<string, object>? SplatAttributes
+    {
+        get
+        {
+            if (AriaLabelledBy is null)
+            {
+                return UserAttributes;
+            }
+
+            var attributes = UserAttributes is null ? new Dictionary<string, object>() : new Dictionary<string, object>(UserAttributes);
+            attributes["aria-labelledby"] = AriaLabelledBy;
+            return attributes;
+        }
+    }
     private int _resetKey;
     private bool _focusAfterReset;
     private int? _lastResetKey;
