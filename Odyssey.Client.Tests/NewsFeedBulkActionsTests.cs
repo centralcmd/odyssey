@@ -370,6 +370,8 @@ public class NewsFeedBulkActionsTests
         if (status == HttpStatusCode.NotFound)
         {
             cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".odc-record-name")));
+            // No card left to land on: focus goes to the list start, never to the body.
+            Assert.Contains(context.Ctx.JSInterop.Invocations, i => i.Identifier == "odsNewsFocusListStart");
         }
         else
         {

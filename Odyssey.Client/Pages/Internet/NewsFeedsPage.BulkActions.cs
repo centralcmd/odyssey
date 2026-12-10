@@ -125,6 +125,7 @@ public partial class NewsFeedsPage
         }
 
         StateHasChanged();
+        var next = Neighbour(feed.Id);
         ApiResult<PodcastMarkSeenResult> result;
         try
         {
@@ -149,6 +150,9 @@ public partial class NewsFeedsPage
             _feeds.RemoveAll(f => f.Id == feed.Id);
             Catalogue.Invalidate();
             Say(NewsFeedback.Gone(Snackbar));
+            StateHasChanged();
+            await FocusAfterRemovalAsync(next);
+            return;
         }
         else
         {
