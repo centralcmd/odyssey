@@ -420,6 +420,23 @@ public class PodcastsPageTests
         Assert.Equal("ferry", filter.Search);
     }
 
+    [Theory]
+    [InlineData(new[] { PodcastsPage.NewKey }, true)]
+    [InlineData(new[] { PodcastsPage.SeenKey }, false)]
+    [InlineData(new[] { PodcastsPage.NewKey, PodcastsPage.SeenKey }, null)]
+    [InlineData(new[] { PodcastsPage.SavedKey }, null)]
+    public async Task The_page_sends_the_new_members_on_its_list_query(string[] statuses, bool? isNew)
+    {
+        var feed = Podcast("Tidewater Talks");
+        await using var page = new Harness([feed], [Episode(feed, "One")]);
+        page.Context.State.Setup(s => s.LoadAsync<PodcastsPage.PodcastsPageState>(PodcastsPage.PageStateKey))
+            .ReturnsAsync(new PodcastsPage.PodcastsPageState { Statuses = [.. statuses] });
+
+        page.Render();
+
+        Assert.Equal(isNew, page.Filters[0].IsNew);
+    }
+
     [Fact]
     public async Task A_deep_link_preselects_its_podcast_and_a_non_podcast_id_is_dropped()
     {
@@ -1351,5 +1368,78 @@ public class PodcastsPageTests
         // Save to device is the way out, and it sits in the player's ⋯.
         cut.WaitForAssertion(() => Assert.Contains(page.Context.Ctx.JSInterop.Invocations,
             i => i.Identifier == "odsFocusFirstIn" && Equals(i.Arguments[0], PodcastAudioActions.PlayerActionsId(stored.Id))));
+    }
+
+    // ── New / seen ─────────────────────────────────────────────────────────────────────────────────
+
+    private static string Toasts(IRenderedComponent<Bunit.Rendering.ContainerFragment> cut) =>
+        string.Join(" | ", cut.FindAll(".mud-snackbar").Select(t => t.TextContent.Trim()));
+
+    private static Task ClickMenu(IRenderedComponent<Bunit.Rendering.ContainerFragment> cut, PodcastEpisodeSummary episode, string label)
+    {
+        var page = cut.FindComponent<PodcastsPage>().Instance;
+        return cut.InvokeAsync(() => page.MenuFor(episode).Single(i => i.Label == label).OnClick.InvokeAsync());
+    }
+
+    [Fact]
+    public async Task The_card_menu_offers_mark_as_seen_or_new_first_and_only_with_news_update()
+    {
+        var feed = Podcast("Tidewater Talks");
+        var fresh = Episode(feed, "Fresh", edit: e => e.IsNew = true);
+        var seen = Episode(feed, "Seen");
+        await using (var page = new Harness([feed], [fresh, seen]))
+        {
+            var cut = page.Render();
+            var instance = cut.FindComponent<PodcastsPage>().Instance;
+
+            var freshItem = instance.MenuFor(fresh)[0];
+            var seenItem = instance.MenuFor(seen)[0];
+            Assert.Equal(("Mark as seen", "done"), (freshItem.Label, freshItem.Icon));
+            Assert.Equal(("Mark as new", "fiber_new"), (seenItem.Label, seenItem.Icon));
+            Assert.Single(cut.FindAll($"#pod-{fresh.Id} .odc-chip"), c => c.TextContent.Trim() == "New");
+            Assert.DoesNotContain(cut.FindAll($"#pod-{seen.Id} .odc-chip"), c => c.TextContent.Trim() == "New");
+        }
+
+        await using var guest = new Harness([feed], [fresh], Guest);
+        var guestCut = guest.Render();
+        Assert.DoesNotContain(guestCut.FindComponent<PodcastsPage>().Instance.MenuFor(fresh), i => i.Label is "Mark as seen" or "Mark as new");
+    }
+
+    [Fact]
+    public async Task Mark_as_seen_sends_the_state_updates_the_card_and_says_so()
+    {
+        var feed = Podcast("Tidewater Talks");
+        var fresh = Episode(feed, "Fresh", edit: e => e.IsNew = true);
+        await using var page = new Harness([feed], [fresh]);
+        page.Context.Podcasts.Setup(p => p.SetNewStateAsync(fresh.Id, false, It.IsAny<CancellationToken>())).ReturnsAsync(ApiResult.Success(HttpStatusCode.NoContent));
+        var cut = page.Render();
+
+        await ClickMenu(cut, fresh, "Mark as seen");
+
+        cut.WaitForAssertion(() => Assert.Contains("Marked as seen.", Toasts(cut), StringComparison.Ordinal));
+        Assert.DoesNotContain(cut.FindAll($"#pod-{fresh.Id} .odc-chip"), c => c.TextContent.Trim() == "New");
+        Assert.Equal("Mark as new", cut.FindComponent<PodcastsPage>().Instance.MenuFor(fresh with { IsNew = false })[0].Label);
+        page.Context.Podcasts.Verify(p => p.SetNewStateAsync(fresh.Id, false, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Mark_as_new_on_a_gone_episode_removes_its_card_and_a_failure_is_an_error_toast()
+    {
+        var feed = Podcast("Tidewater Talks");
+        var gone = Episode(feed, "Gone");
+        var kept = Episode(feed, "Kept");
+        await using var page = new Harness([feed], [gone, kept]);
+        page.Context.Podcasts.Setup(p => p.SetNewStateAsync(gone.Id, true, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Fail(HttpStatusCode.NotFound));
+        page.Context.Podcasts.Setup(p => p.SetNewStateAsync(kept.Id, true, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Fail(HttpStatusCode.InternalServerError));
+        var cut = page.Render();
+
+        await ClickMenu(cut, gone, "Mark as new");
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll($"#pod-{gone.Id}")));
+
+        await ClickMenu(cut, kept, "Mark as new");
+        cut.WaitForAssertion(() => Assert.Contains("Couldn’t change the episode. Try again.", Toasts(cut), StringComparison.Ordinal));
+        Assert.DoesNotContain(cut.FindAll($"#pod-{kept.Id} .odc-chip"), c => c.TextContent.Trim() == "New");
     }
 }

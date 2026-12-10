@@ -298,4 +298,87 @@ public class NewsFeedBulkActionsTests
             context.Ctx.JSInterop.Invocations,
             i => i.Identifier == "odsRestoreFocusOwner" && Equals(i.Arguments.SingleOrDefault(), NewsFeedCard.MenuTriggerId(feed.Id))));
     }
+
+    // ── Mark all episodes seen ────────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Mark_all_episodes_seen_comes_first_only_for_a_podcast_with_new_episodes_and_the_claim()
+    {
+        var fresh = PodcastsPageTests.Podcast("Tidewater Talks", f => f.Podcast!.NewEpisodeCount = 2);
+        var caughtUp = PodcastsPageTests.Podcast("Caught Up");
+        var articles = Feed("Harbour Gazette");
+        await using (var context = Context([fresh, caughtUp, articles]))
+        {
+            var (_, page) = Render(context, 3);
+
+            var item = page.MenuFor(fresh).Where(i => !i.Divider).Skip(1).First();
+            Assert.Equal(("Mark all episodes seen", "done_all", "Mark all episodes seen Tidewater Talks"), (item.Label, item.Icon, item.AriaLabel));
+            Assert.DoesNotContain("Mark all episodes seen", Labels(page, caughtUp));
+            Assert.DoesNotContain("Mark all episodes seen", Labels(page, articles));
+        }
+
+        await using var reader = Context([fresh], [PermissionClaims.NewsRead]);
+        var (_, readerPage) = Render(reader, 1);
+        Assert.DoesNotContain("Mark all episodes seen", Labels(readerPage, fresh));
+    }
+
+    [Fact]
+    public async Task Mark_all_episodes_seen_posts_once_rereads_the_feed_and_says_how_many()
+    {
+        var feed = PodcastsPageTests.Podcast("Tidewater Talks", f => f.Podcast!.NewEpisodeCount = 3);
+        await using var context = Context([feed]);
+        context.Podcasts.Setup(p => p.MarkFeedSeenAsync(feed.Id, It.IsAny<CancellationToken>())).ReturnsAsync(Ok(new PodcastMarkSeenResult { MarkedCount = 3 }));
+        var updated = PodcastsPageTests.Podcast("Tidewater Talks", f => f.Id = feed.Id);
+        context.News.Setup(n => n.GetFeedAsync(feed.Id, It.IsAny<CancellationToken>())).ReturnsAsync(Ok(updated));
+        var (cut, page) = Render(context, 1);
+
+        await Click(cut, page, feed, "Mark all episodes seen");
+
+        cut.WaitForAssertion(() => Assert.Contains("Marked 3 episodes as seen.", Toasts(cut), StringComparison.Ordinal));
+        context.Podcasts.Verify(p => p.MarkFeedSeenAsync(feed.Id, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.DoesNotContain("Mark all episodes seen", Labels(page, updated));
+    }
+
+    [Fact]
+    public async Task A_failed_reread_still_clears_the_new_count_after_a_successful_mark()
+    {
+        var feed = PodcastsPageTests.Podcast("Tidewater Talks", f => f.Podcast!.NewEpisodeCount = 3);
+        await using var context = Context([feed]);
+        context.Podcasts.Setup(p => p.MarkFeedSeenAsync(feed.Id, It.IsAny<CancellationToken>())).ReturnsAsync(Ok(new PodcastMarkSeenResult { MarkedCount = 3 }));
+        context.News.Setup(n => n.GetFeedAsync(feed.Id, It.IsAny<CancellationToken>())).ReturnsAsync(Fail<ExistingNewsFeed>(HttpStatusCode.InternalServerError));
+        var (cut, page) = Render(context, 1);
+
+        await Click(cut, page, feed, "Mark all episodes seen");
+
+        cut.WaitForAssertion(() => Assert.Contains("Marked 3 episodes as seen.", Toasts(cut), StringComparison.Ordinal));
+        Assert.DoesNotContain("Mark all episodes seen", Labels(page, feed with { Podcast = feed.Podcast! with { NewEpisodeCount = 0 } }));
+        Assert.Single(cut.FindAll(".odc-record-name"));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.NotFound)]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    public async Task Mark_all_episodes_seen_on_a_gone_feed_removes_its_card_and_another_failure_is_an_error_toast(HttpStatusCode status)
+    {
+        var feed = PodcastsPageTests.Podcast("Tidewater Talks", f => f.Podcast!.NewEpisodeCount = 3);
+        await using var context = Context([feed]);
+        context.Podcasts.Setup(p => p.MarkFeedSeenAsync(feed.Id, It.IsAny<CancellationToken>())).ReturnsAsync(Fail<PodcastMarkSeenResult>(status));
+        var (cut, page) = Render(context, 1);
+
+        await Click(cut, page, feed, "Mark all episodes seen");
+
+        if (status == HttpStatusCode.NotFound)
+        {
+            cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".odc-record-name")));
+            // No card left to land on: focus goes to the list start, never to the body.
+            Assert.Contains(context.Ctx.JSInterop.Invocations, i => i.Identifier == "odsNewsFocusListStart");
+        }
+        else
+        {
+            cut.WaitForAssertion(() => Assert.Contains("Couldn’t mark the episodes. Try again.", Toasts(cut), StringComparison.Ordinal));
+            Assert.Single(cut.FindAll(".odc-record-name"));
+        }
+
+        context.News.Verify(n => n.GetFeedAsync(feed.Id, It.IsAny<CancellationToken>()), Times.Never);
+    }
 }

@@ -89,6 +89,12 @@ public class NewsFeed
 
     /// <summary>Automatic extraction runs for a feed body shorter than this many characters.</summary>
     public int ExtractionThresholdChars { get; set; } = NewsLimits.DefaultExtractionThresholdChars;
+
+    /// <summary>
+    /// Items the worker inserts from now on arrive already consumed: an article read, a podcast episode not new
+    /// (<see cref="PodcastEpisode.IsNew"/>). Read at claim time; turning it on changes no item already stored.
+    /// </summary>
+    public bool MarkNewItemsRead { get; set; }
 }
 
 /// <summary>

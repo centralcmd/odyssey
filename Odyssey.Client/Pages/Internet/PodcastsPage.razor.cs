@@ -37,6 +37,11 @@ public partial class PodcastsPage : IDisposable
 
     public const string UnsavedKey = "unsaved";
 
+    /// <summary>The Status filter's two new-state members (design system <c>POD_NEW_OPTIONS</c>).</summary>
+    public const string NewKey = "new";
+
+    public const string SeenKey = "seen";
+
     public const string NewestKey = "published";
 
     private const int MaxFeedRequests = 10;
@@ -71,7 +76,7 @@ public partial class PodcastsPage : IDisposable
 
     /// <summary>
     /// The Status filter is ONE mixed list, as on Feeds (design system <c>podMatchesStatus</c>): the audio states, then
-    /// Saved to a device · Not saved to a device. Members within a group OR; the two groups AND.
+    /// Saved to a device · Not saved to a device, then New · Seen. Members within a group OR; the groups AND.
     /// </summary>
     internal static readonly IReadOnlyList<OdsOption> StatusOptions =
     [
@@ -82,6 +87,8 @@ public partial class PodcastsPage : IDisposable
         }),
         new(SavedKey, "Saved to a device") { Icon = "phone_iphone", IconColor = OdsBreakdown.Tone("outline") },
         new(UnsavedKey, "Not saved to a device") { Icon = "mobile_off", IconColor = OdsBreakdown.Tone("outline") },
+        new(NewKey, "New") { Icon = "fiber_new", IconColor = OdsBreakdown.Tone("info") },
+        new(SeenKey, "Seen") { Icon = "done", IconColor = OdsBreakdown.Tone("outline") },
     ];
 
     private OdsLiveAnnouncer? _announcer;
@@ -258,7 +265,7 @@ public partial class PodcastsPage : IDisposable
     private bool NoEpisodesYet => EpisodeTotal == 0 && !HasFilters;
 
     /// <summary>Navigation only: the audio actions live in the card's Audio panel (design decision, #559 doc).</summary>
-    private IReadOnlyList<OdsMenuItem> MenuFor(PodcastEpisodeSummary episode)
+    internal IReadOnlyList<OdsMenuItem> MenuFor(PodcastEpisodeSummary episode)
     {
         var feedId = episode.FeedId;
         var items = new List<OdsMenuItem>
@@ -270,6 +277,17 @@ public partial class PodcastsPage : IDisposable
                 OnClick = EventCallback.Factory.Create(this, () => ShowPodcastAsync(feedId)),
             },
         };
+        if (_canSavePlayback)
+        {
+            var markNew = !episode.IsNew;
+            items.Insert(0, new()
+            {
+                Icon = markNew ? "fiber_new" : "done",
+                Label = markNew ? "Mark as new" : "Mark as seen",
+                OnClick = EventCallback.Factory.Create(this, () => SetNewAsync(episode.Id, markNew)),
+            });
+        }
+
         if (_canUpdateFeeds)
         {
             items.Add(new()
@@ -434,6 +452,7 @@ public partial class PodcastsPage : IDisposable
             FeedIds = feeds.Count == 0 ? null : [.. feeds.Take(NewsLimits.MaxFilterIds)],
             AudioStates = states.Count == 0 ? null : states,
             SavedToDevice = SavedFilter(_statuses),
+            IsNew = NewFilter(_statuses),
             Search = search,
             SortBy = _sort.Dir == OdsSortDirection.Asc ? PodcastEpisodeSortBy.Oldest : PodcastEpisodeSortBy.Newest,
         };
@@ -445,6 +464,45 @@ public partial class PodcastsPage : IDisposable
         var saved = statuses.Contains(SavedKey);
         var unsaved = statuses.Contains(UnsavedKey);
         return saved == unsaved ? null : saved;
+    }
+
+    /// <summary>New alone → true, Seen alone → false, both or neither → null (both).</summary>
+    internal static bool? NewFilter(IReadOnlyCollection<string> statuses)
+    {
+        var isNew = statuses.Contains(NewKey);
+        var seen = statuses.Contains(SeenKey);
+        return isNew == seen ? null : isNew;
+    }
+
+    /// <summary>Sets or clears an episode's New badge, then updates its row in place.</summary>
+    private async Task SetNewAsync(Guid id, bool isNew)
+    {
+        var result = await Podcasts.SetNewStateAsync(id, isNew);
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (result.IsSuccess)
+        {
+            var index = _rows.FindIndex(r => r.Id == id);
+            if (index >= 0)
+            {
+                _rows[index] = _rows[index] with { IsNew = isNew };
+            }
+
+            NewsFeedback.Success(Snackbar, isNew ? "Marked as new." : "Marked as seen.");
+        }
+        else if (result.Status == HttpStatusCode.NotFound)
+        {
+            RemoveEpisode(id);
+        }
+        else
+        {
+            NewsFeedback.Failure(Snackbar, "Couldn’t change the episode. Try again.");
+        }
+
+        StateHasChanged();
     }
 
     /// <summary>Restored or linked ids that are not podcasts are dropped before the load (§3.1).</summary>

@@ -210,6 +210,27 @@ public class NewsFeedsApiTests(NewsFeedsApiTests.Host host) : SharedApiHostTests
     }
 
     [Fact]
+    public async Task Mark_new_items_read_is_set_on_create_changed_by_put_and_kept_when_a_put_omits_it()
+    {
+        var factory = Factory.ForCaller(AllNewsClaims);
+        using var client = factory.CreateClient();
+
+        var created = await (await client.PostAsJsonAsync(Feeds, NewFeed("https://marks.example.org/feed.xml") with { MarkNewItemsRead = true }))
+            .ReadAsync<ExistingNewsFeed>();
+        Assert.True(created.MarkNewItemsRead);
+        Assert.True(await factory.WithContextAsync(c => c.NewsFeeds.Where(f => f.NewsFeedId == created.Id).Select(f => f.MarkNewItemsRead).SingleAsync()));
+
+        var update = new UpdateNewsFeed { Version = created.Version, Url = created.Management!.Url, DownloadImages = true, IsActive = true, Kind = NewsFeedKindChoice.Article, AutoDownload = false, AutoDeleteEnabled = false, AutoDeleteAfterDays = 30 };
+        var omitted = await (await client.PutAsJsonAsync($"{Feeds}/{created.Id}", update)).ReadAsync<ExistingNewsFeed>();
+        Assert.True(omitted.MarkNewItemsRead);
+
+        var off = await (await client.PutAsJsonAsync($"{Feeds}/{created.Id}", update with { Version = omitted.Version, MarkNewItemsRead = false }))
+            .ReadAsync<ExistingNewsFeed>();
+        Assert.False(off.MarkNewItemsRead);
+        Assert.False((await (await client.PostAsJsonAsync(Feeds, NewFeed("https://plain.example.org/feed.xml"))).ReadAsync<ExistingNewsFeed>()).MarkNewItemsRead);
+    }
+
+    [Fact]
     public async Task Put_is_not_an_upsert_and_a_stale_version_is_409_news_feed_changed()
     {
         var factory = Factory.ForCaller(AllNewsClaims);

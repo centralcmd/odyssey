@@ -45,7 +45,7 @@ public sealed class PodcastIngestTests : IAsyncLifetime
         await TickAsync();
     }
 
-    private Task<Guid> PodcastAsync(bool autoDownload = false, NewsFeedKind kind = NewsFeedKind.Podcast) =>
+    private Task<Guid> PodcastAsync(bool autoDownload = false, NewsFeedKind kind = NewsFeedKind.Podcast, bool markNewItemsRead = false) =>
         news.AddFeedAsync(FeedUrl).ContinueWith(async created =>
         {
             var id = await created;
@@ -54,6 +54,7 @@ public sealed class PodcastIngestTests : IAsyncLifetime
                 var feed = await c.NewsFeeds.SingleAsync(f => f.NewsFeedId == id);
                 feed.Kind = kind;
                 feed.AutoDownload = autoDownload;
+                feed.MarkNewItemsRead = markNewItemsRead;
                 await c.SaveChangesAsync();
             });
             return id;
@@ -301,6 +302,136 @@ public sealed class PodcastIngestTests : IAsyncLifetime
             Assert.False(article.IsRead);
             Assert.Equal(NewsFeedKind.Article, article.FeedKind);
             Assert.Equal(0, await c.PodcastFeedDetails.CountAsync());
+        });
+    }
+
+    [Fact]
+    public async Task The_first_fetch_back_catalogue_arrives_seen_and_a_later_episode_arrives_new()
+    {
+        news.Server.Feed(FeedUrl, Show(1, 2));
+        var feedId = await PodcastAsync();
+        await TickAsync();
+        Assert.Equal(0, await news.WithContextAsync(c => c.PodcastEpisodes.CountAsync(e => e.IsNew)));
+
+        news.Server.Feed(FeedUrl, Show(1, 2, 3));
+        await NextFetchAsync(feedId);
+
+        await news.WithContextAsync(async c =>
+        {
+            var fresh = await c.PodcastEpisodes.AsNoTracking().Where(e => e.NewsFeedId == feedId && e.IsNew).ToListAsync();
+            var article = await c.NewsArticles.AsNoTracking().SingleAsync(a => a.NewsArticleId == fresh.Single().NewsArticleId);
+            Assert.Equal("Episode 3", article.Title);
+            Assert.True(article.IsRead);
+        });
+    }
+
+    [Fact]
+    public async Task An_article_feed_switched_to_podcasts_gives_its_existing_items_and_a_same_fetch_episode_no_new_badge()
+    {
+        news.Server.Feed(FeedUrl, Show(1, 2));
+        var feedId = await PodcastAsync(kind: NewsFeedKind.Article);
+        await TickAsync();
+
+        await news.WithContextAsync(async c =>
+        {
+            var feed = await c.NewsFeeds.SingleAsync(f => f.NewsFeedId == feedId);
+            feed.Kind = NewsFeedKind.Podcast;
+            feed.KindChangedAtUtc = news.Clock.GetUtcNow().UtcDateTime;
+            (await c.NewsFeedFetchStates.SingleAsync(s => s.NewsFeedId == feedId)).ValidatorsResetRequestedAtUtc = feed.KindChangedAtUtc;
+            await c.SaveChangesAsync();
+        });
+        news.Server.Feed(FeedUrl, Show(1, 2, 3));
+        await NextFetchAsync(feedId);
+
+        await news.WithContextAsync(async c =>
+        {
+            Assert.Equal(3, await c.PodcastEpisodes.CountAsync(e => e.NewsFeedId == feedId));
+            Assert.Equal(0, await c.PodcastEpisodes.CountAsync(e => e.IsNew));
+        });
+    }
+
+    [Fact]
+    public async Task An_episode_published_after_a_baseline_that_predates_a_type_change_is_not_new()
+    {
+        news.Server.Feed(FeedUrl, Show(1));
+        var feedId = await PodcastAsync();
+        await TickAsync();
+
+        // A type change after the baseline makes it invalid (the same rule that holds auto-download back).
+        news.Advance(TimeSpan.FromMinutes(1));
+        await news.WithContextAsync(async c =>
+        {
+            var feed = await c.NewsFeeds.SingleAsync(f => f.NewsFeedId == feedId);
+            feed.KindChangedAtUtc = news.Clock.GetUtcNow().UtcDateTime;
+            (await c.NewsFeedFetchStates.SingleAsync(s => s.NewsFeedId == feedId)).ValidatorsResetRequestedAtUtc = feed.KindChangedAtUtc;
+            await c.SaveChangesAsync();
+        });
+        news.Server.Feed(FeedUrl, Show(1, 2));
+        await NextFetchAsync(feedId);
+
+        await news.WithContextAsync(async c =>
+        {
+            Assert.Equal(2, await c.PodcastEpisodes.CountAsync(e => e.NewsFeedId == feedId));
+            Assert.Equal(0, await c.PodcastEpisodes.CountAsync(e => e.IsNew));
+        });
+    }
+
+    [Fact]
+    public async Task Turning_the_option_on_leaves_articles_already_stored_unread()
+    {
+        news.Server.Feed(FeedUrl, Show(1));
+        var feedId = await PodcastAsync(kind: NewsFeedKind.Article);
+        await TickAsync();
+
+        await news.WithContextAsync(async c =>
+        {
+            (await c.NewsFeeds.SingleAsync(f => f.NewsFeedId == feedId)).MarkNewItemsRead = true;
+            await c.SaveChangesAsync();
+        });
+        news.Server.Feed(FeedUrl, Show(1, 2));
+        await NextFetchAsync(feedId);
+
+        await news.WithContextAsync(async c =>
+        {
+            var articles = await c.NewsArticles.AsNoTracking().Where(a => a.NewsFeedId == feedId).OrderBy(a => a.Title).ToListAsync();
+            Assert.Equal([false, true], articles.Select(a => a.IsRead));
+            Assert.Equal(1, (await c.NewsFeedCounters.SingleAsync(x => x.NewsFeedId == feedId)).UnreadCount);
+        });
+    }
+
+    [Fact]
+    public async Task A_podcast_feed_set_to_mark_new_items_read_stores_a_later_episode_seen()
+    {
+        news.Server.Feed(FeedUrl, Show(1));
+        var feedId = await PodcastAsync(markNewItemsRead: true);
+        await TickAsync();
+
+        news.Server.Feed(FeedUrl, Show(1, 2));
+        await NextFetchAsync(feedId);
+
+        await news.WithContextAsync(async c =>
+        {
+            Assert.Equal(2, await c.PodcastEpisodes.CountAsync(e => e.NewsFeedId == feedId));
+            Assert.Equal(0, await c.PodcastEpisodes.CountAsync(e => e.IsNew));
+        });
+    }
+
+    [Fact]
+    public async Task An_article_feed_set_to_mark_new_items_read_stores_its_articles_read_with_no_unread_count()
+    {
+        news.Server.Feed(FeedUrl, Show(1, 2));
+        var feedId = await PodcastAsync(kind: NewsFeedKind.Article, markNewItemsRead: true);
+
+        await TickAsync();
+
+        await news.WithContextAsync(async c =>
+        {
+            var articles = await c.NewsArticles.AsNoTracking().Where(a => a.NewsFeedId == feedId).ToListAsync();
+            Assert.Equal(2, articles.Count);
+            Assert.All(articles, a => Assert.True(a.IsRead && a.ReadAtUtc is not null));
+            var counter = await c.NewsFeedCounters.SingleAsync(x => x.NewsFeedId == feedId);
+            Assert.Equal(0, counter.UnreadCount);
+            Assert.Equal(2, counter.ArticleCount);
         });
     }
 }

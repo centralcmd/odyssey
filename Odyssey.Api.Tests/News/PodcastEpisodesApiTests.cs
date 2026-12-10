@@ -179,6 +179,154 @@ public class PodcastEpisodesApiTests(PodcastEpisodesApiTests.Host host) : Shared
         Assert.Equal((3, 2), (podcast.EpisodeCount, podcast.SavedEpisodeCount));
     }
 
+    private Task MarkNewAsync(params Guid[] ids) =>
+        Factory.WithContextAsync(async c =>
+        {
+            foreach (var episode in await c.PodcastEpisodes.Where(e => ids.Contains(e.NewsArticleId)).ToListAsync())
+            {
+                episode.IsNew = true;
+            }
+
+            await c.SaveChangesAsync();
+        });
+
+    [Fact]
+    public async Task The_new_filter_and_flag_show_on_the_list_and_feed_the_podcast_new_count()
+    {
+        var feed = await PodcastFeedAsync();
+        var fresh = await EpisodeAsync(feed, sortAt: Base.AddHours(1));
+        var seen = await EpisodeAsync(feed, sortAt: Base);
+        await MarkNewAsync(fresh);
+        using var client = Factory.ForCaller(ReadOnly).CreateClient();
+
+        var onlyNew = await client.GetFromJsonAsync<PodcastEpisodePage>($"{Episodes}?feedIds={feed}&isNew=true");
+        var onlySeen = await client.GetFromJsonAsync<PodcastEpisodePage>($"{Episodes}?feedIds={feed}&isNew=false");
+        var both = await client.GetFromJsonAsync<PodcastEpisodePage>($"{Episodes}?feedIds={feed}");
+        var podcast = (await client.GetFromJsonAsync<ExistingNewsFeed>($"/api/news-feeds/{feed}"))!.Podcast!;
+
+        Assert.Equal([fresh], onlyNew!.Items.Select(i => i.Id));
+        Assert.Equal([seen], onlySeen!.Items.Select(i => i.Id));
+        Assert.Equal([true, false], both!.Items.Select(i => i.IsNew));
+        Assert.Equal(1, podcast.NewEpisodeCount);
+    }
+
+    [Fact]
+    public async Task The_new_state_put_marks_one_episode_both_ways_needs_news_update_and_an_unknown_one_is_404()
+    {
+        var feed = await PodcastFeedAsync();
+        var id = await EpisodeAsync(feed);
+        using (var reader = Factory.ForCaller(ReadOnly).CreateClient())
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, (await reader.PutAsJsonAsync($"{Episodes}/{id}/new-state", new { isNew = true })).StatusCode);
+        }
+
+        using var client = Factory.ForCaller(AllNewsClaims).CreateClient();
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsJsonAsync($"{Episodes}/{id}/new-state", new { isNew = true })).StatusCode);
+        Assert.True((await EpisodeRowAsync(id)).IsNew);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsJsonAsync($"{Episodes}/{id}/new-state", new { isNew = false })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsJsonAsync($"{Episodes}/{id}/new-state", new { isNew = false })).StatusCode);
+        Assert.False((await EpisodeRowAsync(id)).IsNew);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync($"{Episodes}/{Guid.NewGuid()}/new-state", new { isNew = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync($"{Episodes}/{id}/new-state", new { })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Mark_seen_clears_every_new_episode_of_the_feed_only_and_an_article_feed_is_404()
+    {
+        var feed = await PodcastFeedAsync();
+        var other = await PodcastFeedAsync("https://other.example.org/podcast.xml");
+        var first = await EpisodeAsync(feed);
+        var second = await EpisodeAsync(feed);
+        var elsewhere = await EpisodeAsync(other);
+        await MarkNewAsync(first, second, elsewhere);
+        var articles = await Factory.SeedFeedAsync("https://articles.example.org/feed.xml");
+        using var client = Factory.ForCaller(AllNewsClaims).CreateClient();
+
+        var response = await client.PostAsync($"/api/news-feeds/{feed}/podcast-episodes/mark-seen", null);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(2, (await response.Content.ReadFromJsonAsync<PodcastMarkSeenResult>())!.MarkedCount);
+        Assert.False((await EpisodeRowAsync(first)).IsNew);
+        Assert.False((await EpisodeRowAsync(second)).IsNew);
+        Assert.True((await EpisodeRowAsync(elsewhere)).IsNew);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync($"/api/news-feeds/{articles}/podcast-episodes/mark-seen", null)).StatusCode);
+        using var reader = Factory.ForCaller(ReadOnly).CreateClient();
+        Assert.Equal(HttpStatusCode.Forbidden, (await reader.PostAsync($"/api/news-feeds/{feed}/podcast-episodes/mark-seen", null)).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_new_filter_binds_the_cursor_and_no_filter_keeps_the_earlier_cursor_valid()
+    {
+        var feed = await PodcastFeedAsync();
+        var newest = await EpisodeAsync(feed, sortAt: Base.AddHours(2));
+        var middle = await EpisodeAsync(feed, sortAt: Base.AddHours(1));
+        var oldest = await EpisodeAsync(feed, sortAt: Base);
+        await MarkNewAsync(newest, middle, oldest);
+        using var client = Factory.ForCaller(ReadOnly).CreateClient();
+
+        var fresh = await client.GetFromJsonAsync<PodcastEpisodePage>($"{Episodes}?isNew=true&limit=1");
+        var foreignToSeen = await client.GetAsync($"{Episodes}?isNew=false&limit=1&cursor={Uri.EscapeDataString(fresh!.NextCursor!)}");
+        var foreignToNone = await client.GetAsync($"{Episodes}?limit=1&cursor={Uri.EscapeDataString(fresh.NextCursor!)}");
+        var unfiltered = await client.GetFromJsonAsync<PodcastEpisodePage>($"{Episodes}?limit=1");
+        var next = await client.GetFromJsonAsync<PodcastEpisodePage>($"{Episodes}?limit=1&cursor={Uri.EscapeDataString(unfiltered!.NextCursor!)}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, foreignToSeen.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, foreignToNone.StatusCode);
+        Assert.Equal([middle], next!.Items.Select(i => i.Id));
+    }
+
+    [Fact]
+    public async Task The_saved_and_new_counts_are_counted_apart_over_one_feed()
+    {
+        var feed = await PodcastFeedAsync();
+        var savedOnly = await EpisodeAsync(feed);
+        var newOnly = await EpisodeAsync(feed);
+        var both = await EpisodeAsync(feed);
+        await EpisodeAsync(feed);
+        await MarkNewAsync(newOnly, both);
+        await Factory.WithContextAsync(async c =>
+        {
+            foreach (var episode in await c.PodcastEpisodes.Where(e => e.NewsArticleId == savedOnly || e.NewsArticleId == both).ToListAsync())
+            {
+                episode.LastPlayedAtUtc = Base.AddDays(1);
+            }
+
+            await c.SaveChangesAsync();
+        });
+        using var client = Factory.ForCaller(ReadOnly).CreateClient();
+
+        var podcast = (await client.GetFromJsonAsync<ExistingNewsFeed>($"/api/news-feeds/{feed}"))!.Podcast!;
+
+        Assert.Equal((4, 2, 2), (podcast.EpisodeCount, podcast.SavedEpisodeCount, podcast.NewEpisodeCount));
+    }
+
+    [Fact]
+    public async Task Mark_seen_and_new_state_cover_an_archived_feed_and_refuse_one_pending_deletion()
+    {
+        var archived = await PodcastFeedAsync(archived: true);
+        var deleting = await PodcastFeedAsync("https://gone.example.org/podcast.xml");
+        var kept = await EpisodeAsync(archived);
+        var gone = await EpisodeAsync(deleting);
+        await MarkNewAsync(kept, gone);
+        await Factory.WithContextAsync(async c =>
+        {
+            (await c.NewsFeeds.SingleAsync(f => f.NewsFeedId == deleting)).DeletionRequestedAtUtc = Base;
+            await c.SaveChangesAsync();
+        });
+        using var client = Factory.ForCaller(AllNewsClaims).CreateClient();
+
+        var first = await client.PostAsync($"/api/news-feeds/{archived}/podcast-episodes/mark-seen", null);
+        var again = await client.PostAsync($"/api/news-feeds/{archived}/podcast-episodes/mark-seen", null);
+
+        Assert.Equal(1, (await first.Content.ReadFromJsonAsync<PodcastMarkSeenResult>())!.MarkedCount);
+        Assert.Equal(0, (await again.Content.ReadFromJsonAsync<PodcastMarkSeenResult>())!.MarkedCount);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsJsonAsync($"{Episodes}/{kept}/new-state", new { isNew = true })).StatusCode);
+        Assert.True((await EpisodeRowAsync(kept)).IsNew);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync($"/api/news-feeds/{deleting}/podcast-episodes/mark-seen", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync($"{Episodes}/{gone}/new-state", new { isNew = false })).StatusCode);
+        Assert.True((await EpisodeRowAsync(gone)).IsNew);
+    }
+
     [Fact]
     public async Task AC25_The_detail_shows_notes_and_the_highest_precedence_chapters_and_an_article_feed_is_404()
     {
@@ -339,6 +487,7 @@ public class PodcastEpisodesApiTests(PodcastEpisodesApiTests.Host host) : Shared
         var feed = await PodcastFeedAsync();
         var id = await EpisodeAsync(feed, PodcastAudioState.Queued);
         await StoreAudioAsync(feed, id);
+        await MarkNewAsync(id);
         using var client = Factory.ForCaller(AllNewsClaims).CreateClient();
 
         using var request = new HttpRequestMessage(HttpMethod.Get, $"{Episodes}/{id}/audio/content");
@@ -359,6 +508,8 @@ public class PodcastEpisodesApiTests(PodcastEpisodesApiTests.Host host) : Shared
 
         var played = await PlayedAsync(id);
         Assert.Equal(stamps, played is not null);
+        // A device save is a consumption: it clears "new" exactly when it stamps.
+        Assert.Equal(!stamps, (await EpisodeRowAsync(id)).IsNew);
     }
 
     [Fact]
@@ -860,11 +1011,13 @@ public class PodcastEpisodesApiTests(PodcastEpisodesApiTests.Host host) : Shared
         using var client = Factory.ForCaller(AllNewsClaims).CreateClient();
         await client.PutAsync($"{Episodes}/{id}/playback", Playback(new { positionSeconds = 300 }));
 
+        await MarkNewAsync(id);
         var before = DateTime.UtcNow;
         Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsync($"{Episodes}/{id}/playback", Playback(new { completed = true }))).StatusCode);
 
         var detail = await client.GetFromJsonAsync<PodcastEpisodeDetail>($"{Episodes}/{id}");
-        Assert.NotNull(detail!.LastListenedAtUtc);
+        Assert.False(detail!.IsNew);
+        Assert.NotNull(detail.LastListenedAtUtc);
         Assert.InRange(detail.LastListenedAtUtc!.Value, before.AddSeconds(-5), DateTime.UtcNow.AddSeconds(5));
         Assert.Null(detail.PlaybackPositionSeconds);
         Assert.Null(detail.LastPlayedAtUtc);

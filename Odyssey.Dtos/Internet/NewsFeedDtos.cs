@@ -47,6 +47,11 @@ public sealed record NewNewsFeed
     /// <summary>The automatic-extraction threshold in characters; <c>null</c> keeps the current value (500 on create).</summary>
     [Range(NewsLimits.MinExtractionThresholdChars, NewsLimits.MaxExtractionThresholdChars)]
     public int? ExtractionThresholdChars { get; set; }
+
+    /// <summary>
+    /// New items arrive already consumed: an article read, a podcast episode not marked new. Either feed type; off by default.
+    /// </summary>
+    public bool MarkNewItemsRead { get; set; }
 }
 
 /// <summary>
@@ -116,6 +121,12 @@ public sealed record UpdateNewsFeed
     /// <summary>The automatic-extraction threshold in characters; <c>null</c> keeps the current value (500 on create).</summary>
     [Range(NewsLimits.MinExtractionThresholdChars, NewsLimits.MaxExtractionThresholdChars)]
     public int? ExtractionThresholdChars { get; set; }
+
+    /// <summary>
+    /// New items arrive already consumed (<see cref="NewNewsFeed.MarkNewItemsRead"/>). <c>null</c> keeps the stored value, so
+    /// an older caller is unchanged. Affects only items inserted after the save; nothing already stored is marked.
+    /// </summary>
+    public bool? MarkNewItemsRead { get; set; }
 }
 
 /// <summary>The body of <c>PUT /api/news-feeds/{id}/tags</c>: the feed's whole tag set.</summary>
@@ -205,6 +216,9 @@ public sealed record ExistingNewsFeed
     /// <see cref="NewsFeedPodcast.ArtworkId"/> on the feed card. Server-set; never bound from a request.
     /// </summary>
     public Guid? CustomImageVersion { get; set; }
+
+    /// <summary>New items arrive already consumed: an article read, a podcast episode not marked new.</summary>
+    public bool MarkNewItemsRead { get; set; }
 }
 
 /// <summary>A podcast feed's details, automation and stored-audio figures (issue #556 §5.1 #3).</summary>
@@ -227,6 +241,9 @@ public sealed record NewsFeedPodcast
 
     /// <summary>Episodes whose audio was ever saved to a device (<c>LastPlayedAtUtc</c> set), stored now or not.</summary>
     public int SavedEpisodeCount { get; set; }
+
+    /// <summary>Episodes still marked new (<see cref="PodcastEpisodeSummary.IsNew"/>).</summary>
+    public int NewEpisodeCount { get; set; }
 
     public int StoredAudioCount { get; set; }
 

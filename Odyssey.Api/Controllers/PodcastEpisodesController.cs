@@ -112,6 +112,17 @@ public sealed class PodcastEpisodesController(PodcastEpisodeService episodes, Ne
     public async Task<IActionResult> SavePlayback([FromRoute] Guid id, [FromBody] PodcastPlaybackUpdate update, CancellationToken cancellationToken = default) =>
         await episodes.SavePlaybackAsync(id, update, cancellationToken) == PodcastPlaybackOutcome.NotFound ? NotFound(id) : NoContent();
 
+    /// <summary>Marks one episode new or seen, household-wide like the article read state. Idempotent.</summary>
+    [HttpPut("{id:guid}/new-state")]
+    [Authorize(Policy = PermissionClaims.NewsUpdate)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ValidationProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable, Type = typeof(ProblemDetails))]
+    [EndpointSummary("Mark one episode new or seen. Idempotent.")]
+    public async Task<IActionResult> SetNewState([FromRoute] Guid id, [FromBody] PodcastEpisodeNewState request, CancellationToken cancellationToken = default) =>
+        await episodes.SetNewAsync(id, request.IsNew!.Value, cancellationToken) ? NoContent() : NotFound(id);
+
     /// <summary>
     /// The one path both audio endpoints share, so their headers, ETag and 304 cannot drift: authorise (the attribute),
     /// 404 unless stored, the conditional GET, then open. <paramref name="inline"/> is the stream: inline disposition,
