@@ -72,6 +72,26 @@ public class NewsTextTests
         Assert.Equal("short", NewsText.Clamp("short", 5));
     }
 
+    [Theory]
+    [InlineData("one two\nthree four", 12, "one two", true)]
+    [InlineData("one two\nthree four", 13, "one two\nthree", true)]
+    [InlineData("one two\nthree four", 7, "one two", true)]
+    [InlineData("  one two  ", 7, "one two", false)]
+    [InlineData("abcdefghijklmnop", 10, "abcdefghij", true)]
+    [InlineData("short", 10, "short", false)]
+    [InlineData("", 10, "", false)]
+    public void Cut_stops_at_a_word_keeps_line_breaks_and_says_whether_it_dropped_anything(
+        string text, int max, string expected, bool truncated) =>
+        Assert.Equal((expected, truncated), NewsText.Cut(text, max));
+
+    [Fact]
+    public void Cut_counts_code_points_and_never_splits_a_pair() =>
+        Assert.Equal(("😀😀", true), NewsText.Cut("😀😀😀", 2));
+
+    [Fact]
+    public void Cut_drops_a_high_surrogate_left_dangling_by_a_bounded_read() =>
+        Assert.Equal(("ab cd", true), NewsText.Cut("ab cd \uD83D", 5));
+
     [Fact]
     public void Excerpt_is_cut_at_a_word_boundary_and_is_one_line()
     {

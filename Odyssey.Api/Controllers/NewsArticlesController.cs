@@ -15,7 +15,9 @@ namespace Odyssey.Api.Controllers;
 /// <summary>
 /// The news articles (issue #470 §5.2). Reads are <c>news.read</c>, the read-state and tag writes <c>news.update</c>.
 /// Only the detail, the revisions and the image content touch files, so only they can answer
-/// <c>503 news-storage-unavailable</c>; everything else is database-only. A feed pending deletion hides its articles.
+/// <c>503 news-storage-unavailable</c>. The list is database-only unless it is asked for a <c>textLength</c>; it then
+/// reads each item's text file but never answers 503 for one, falling back to the excerpt. A feed pending deletion hides
+/// its articles.
 /// </summary>
 [ApiController]
 [Route("api/news-articles")]
@@ -32,7 +34,7 @@ public sealed class NewsArticlesController(
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status429TooManyRequests, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status503ServiceUnavailable, Type = typeof(ProblemDetails))]
-    [EndpointSummary("One page of articles: feeds OR'd, tags OR'd (own or inherited), the lists AND'd; continue with nextCursor.")]
+    [EndpointSummary("One page of articles: feeds OR'd, tags OR'd (own or inherited), the lists AND'd; continue with nextCursor. textLength adds each item's text, cut at a word.")]
     public async Task<IActionResult> List([FromQuery] NewsArticlesQueryParams query, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(query.Search))

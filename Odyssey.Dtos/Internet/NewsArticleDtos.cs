@@ -60,7 +60,17 @@ public abstract record NewsArticleFields
 }
 
 /// <summary>One item of <see cref="NewsArticlePage"/>.</summary>
-public sealed record NewsArticleSummary : NewsArticleFields;
+public sealed record NewsArticleSummary : NewsArticleFields
+{
+    /// <summary>
+    /// Set only when the list was asked for a <c>textLength</c>: the plain text cut to that many characters at a word
+    /// boundary, line breaks kept. An article whose text file is omitted or unreadable falls back to its excerpt.
+    /// </summary>
+    public string? Text { get; set; }
+
+    /// <summary>Whether <see cref="Text"/> stops short of the article's text; <c>null</c> when <see cref="Text"/> is.</summary>
+    public bool? TextTruncated { get; set; }
+}
 
 /// <summary><c>GET /api/news-articles/{id}</c>: the summary plus the body read from the article's plain-text file.</summary>
 public sealed record NewsArticleDetail : NewsArticleFields

@@ -19,6 +19,19 @@ public static class NewsLimits
     /// <summary>The largest <c>limit</c> any news list accepts.</summary>
     public const int MaxPageSize = 200;
 
+    /// <summary>
+    /// The largest article-list <c>limit</c> with <c>textLength</c>: each item then opens its plain-text file, so the
+    /// page is smaller than <see cref="MaxPageSize"/>. The dashboard Feed card's Number of articles goes up to it.
+    /// </summary>
+    public const int MaxTextPageSize = 50;
+
+    /// <summary>
+    /// The characters one article-list page with <c>textLength</c> reads from text files in all (4 × <see cref="MaxBodyLength"/>,
+    /// about 2 MiB of UTF-16). An item whose read would pass it falls back to its excerpt, so a page of 50 whole articles
+    /// cannot become a 25 MB response.
+    /// </summary>
+    public const int MaxTextPageChars = 4 * MaxBodyLength;
+
     /// <summary>Revisions kept per article; the original is always among them.</summary>
     public const int MaxRevisions = 20;
 

@@ -3212,6 +3212,56 @@
         ]
       }
     },
+    "GET /api/budgets/{id}/totals": {
+      "summary": "Get a budget\u0027s planned and actual income and expense totals.",
+      "description": "Planned income and expenses summed over the budget\u0027s items, and the actuals its item\n                        tags have collected in its period in its base currency \u2014 the same figures the Budgets\n                        page shows. Actual expenses are a magnitude. With currency, every amount is converted\n                        from the base currency at the latest rate; when no rate exists the amounts stay in the\n                        base currency and rateMissing is true. An unsupported or archived currency is rejected\n                        with 400.",
+      "tags": [
+        "Budgets"
+      ],
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "The ID for the budget to total."
+        },
+        {
+          "name": "currency",
+          "in": "query",
+          "required": false,
+          "description": "The currency to show the amounts in. Defaults to the budget\u0027s base currency."
+        }
+      ],
+      "requestContentTypes": [],
+      "responseSchemas": {
+        "200": "BudgetTotals",
+        "400": "ProblemDetails",
+        "404": "ProblemDetails",
+        "500": "ProblemDetails"
+      },
+      "responses": {
+        "200": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "400": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "500": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
     "GET /api/budgets/{id}/transactions": {
       "summary": "Get transactions in a budget based on the budget ID.",
       "description": "Get transactions based on the budget ID.",
@@ -6526,7 +6576,7 @@
       }
     },
     "GET /api/news-articles": {
-      "summary": "One page of articles: feeds OR\u0027d, tags OR\u0027d (own or inherited), the lists AND\u0027d; continue with nextCursor.",
+      "summary": "One page of articles: feeds OR\u0027d, tags OR\u0027d (own or inherited), the lists AND\u0027d; continue with nextCursor. textLength adds each item\u0027s text, cut at a word.",
       "tags": [
         "NewsArticles"
       ],
@@ -6588,6 +6638,11 @@
         },
         {
           "name": "TagIds",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "TextLength",
           "in": "query",
           "required": false
         },
@@ -7533,6 +7588,11 @@
         },
         {
           "name": "IncludeArchivedFeeds",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "IsNew",
           "in": "query",
           "required": false
         },
@@ -13168,6 +13228,42 @@
         ]
       }
     },
+    "POST /api/news-feeds/{id}/podcast-episodes/mark-seen": {
+      "summary": "Mark every episode of the podcast feed seen. No body.",
+      "tags": [
+        "PodcastFeedEpisodes"
+      ],
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "requestContentTypes": [],
+      "responseSchemas": {
+        "200": "PodcastMarkSeenResult",
+        "404": "ProblemDetails",
+        "503": "ProblemDetails"
+      },
+      "responses": {
+        "200": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "503": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
     "POST /api/news-feeds/{id}/refresh": {
       "summary": "Ask the worker to fetch the feed soon (no sooner than 60 s after its last attempt).",
       "tags": [
@@ -16693,6 +16789,48 @@
           "text/plain"
         ],
         "422": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
+    "PUT /api/podcast-episodes/{id}/new-state": {
+      "summary": "Mark one episode new or seen. Idempotent.",
+      "tags": [
+        "PodcastEpisodes"
+      ],
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "requestContentTypes": [
+        "application/*\u002Bjson",
+        "application/json",
+        "text/json"
+      ],
+      "requestSchema": "PodcastEpisodeNewState",
+      "responseSchemas": {
+        "400": "ValidationProblemDetails",
+        "404": "ProblemDetails",
+        "503": "ProblemDetails"
+      },
+      "responses": {
+        "204": [],
+        "400": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "503": [
           "application/json",
           "text/json",
           "text/plain"
