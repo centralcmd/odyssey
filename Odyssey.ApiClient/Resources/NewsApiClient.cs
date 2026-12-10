@@ -1,3 +1,4 @@
+using System.Globalization;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Internet;
 
@@ -105,6 +106,13 @@ public interface INewsApiClient
     /// <c>cursor</c> means the list must restart from a fresh first page. Not a <see cref="PagedResult{T}"/>.
     /// </summary>
     Task<ApiResult<NewsArticlePage>> ListArticlesAsync(NewsArticleListFilter filter, int limit, string? cursor = null, CancellationToken ct = default);
+
+    /// <summary>
+    /// The first page with each item's <see cref="NewsArticleSummary.Text"/> cut to <paramref name="textLength"/> characters
+    /// (<see cref="NewsLimits.MaxBodyLength"/> for the whole text). <paramref name="limit"/> is at most
+    /// <see cref="NewsLimits.MaxTextPageSize"/>.
+    /// </summary>
+    Task<ApiResult<NewsArticlePage>> ListArticleTextsAsync(NewsArticleListFilter filter, int limit, int textLength, CancellationToken ct = default);
 
     Task<ApiResult<NewsArticleDetail>> GetArticleAsync(Guid id, CancellationToken ct = default);
 
@@ -232,11 +240,17 @@ public sealed class NewsApiClient(IOdysseyApi api) : INewsApiClient
     public Task<ApiResult<ExistingNewsFeed>> ReleaseQuarantineAsync(Guid id, CancellationToken ct = default) =>
         api.SendAsync<ExistingNewsFeed>(HttpMethod.Post, $"{Feeds}/{id}/release-quarantine", null, ct);
 
-    public Task<ApiResult<NewsArticlePage>> ListArticlesAsync(NewsArticleListFilter filter, int limit, string? cursor = null, CancellationToken ct = default)
+    public Task<ApiResult<NewsArticlePage>> ListArticlesAsync(NewsArticleListFilter filter, int limit, string? cursor = null, CancellationToken ct = default) =>
+        api.GetAsync<NewsArticlePage>(ArticlesQuery(filter, limit).Add("cursor", cursor).Build(), ct);
+
+    public Task<ApiResult<NewsArticlePage>> ListArticleTextsAsync(NewsArticleListFilter filter, int limit, int textLength, CancellationToken ct = default) =>
+        api.GetAsync<NewsArticlePage>(ArticlesQuery(filter, limit).Add("textLength", textLength.ToString(CultureInfo.InvariantCulture)).Build(), ct);
+
+    private static PagedQuery ArticlesQuery(NewsArticleListFilter filter, int limit)
     {
         ArgumentNullException.ThrowIfNull(filter);
         // Window(1, limit) keeps offset at 0, which the server accepts beside a cursor.
-        var query = PagedQuery.For(Articles)
+        return PagedQuery.For(Articles)
             .Window(1, limit)
             .AddMany("feedIds", filter.FeedIds?.Select(id => id.ToString()))
             .AddMany("tagIds", filter.TagIds?.Select(id => id.ToString()))
@@ -246,9 +260,7 @@ public sealed class NewsApiClient(IOdysseyApi api) : INewsApiClient
             .Add("from", filter.From?.ToString("o"))
             .Add("to", filter.To?.ToString("o"))
             .AddBool("includeArchivedFeeds", filter.IncludeArchivedFeeds ? true : null)
-            .Add("sortBy", filter.SortBy.ToString())
-            .Add("cursor", cursor);
-        return api.GetAsync<NewsArticlePage>(query.Build(), ct);
+            .Add("sortBy", filter.SortBy.ToString());
     }
 
     public Task<ApiResult<NewsArticleDetail>> GetArticleAsync(Guid id, CancellationToken ct = default) =>

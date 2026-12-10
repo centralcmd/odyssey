@@ -179,6 +179,38 @@ public static class NewsText
         return lastSpace > 0 ? head[..lastSpace].TrimEnd() : head;
     }
 
+    /// <summary>
+    /// The list's text cut (<c>textLength</c>): the text trimmed, then cut at a word boundary to at most
+    /// <paramref name="maxCodePoints"/> with its line breaks kept and no ellipsis. A first word longer than the bound is
+    /// cut on a code-point boundary instead. <c>Truncated</c> says whether anything was dropped.
+    /// </summary>
+    public static (string Text, bool Truncated) Cut(string text, int maxCodePoints)
+    {
+        var trimmed = text.Trim();
+        if (CodePointLength(trimmed) <= maxCodePoints)
+        {
+            return (trimmed, false);
+        }
+
+        var head = TakeCodePoints(trimmed, maxCodePoints);
+        if (char.IsWhiteSpace(trimmed[head.Length]))
+        {
+            return (head.TrimEnd(), true);
+        }
+
+        var lastSpace = -1;
+        for (var i = head.Length - 1; i > 0; i--)
+        {
+            if (char.IsWhiteSpace(head[i]))
+            {
+                lastSpace = i;
+                break;
+            }
+        }
+
+        return (lastSpace > 0 ? head[..lastSpace].TrimEnd() : head, true);
+    }
+
     private static bool IsRemovedFormatCharacter(char c) =>
         c is >= '\u200B' and <= '\u200F'
             or >= '\u202A' and <= '\u202E'

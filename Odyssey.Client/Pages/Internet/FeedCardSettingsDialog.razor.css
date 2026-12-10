@@ -1,0 +1,13 @@
+/* The Feed card's ⚙ dialog (design system · kit.css .fd-settings, .fd-set-group): the three fields stacked, and each
+   number with its checkbox (Full article, Keep all) held closer together than the fields are. */
+.fd-settings {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.fd-set-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}

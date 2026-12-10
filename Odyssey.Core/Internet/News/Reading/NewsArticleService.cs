@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Odyssey.Context;
 using Odyssey.Core.FileStorage;
+using Odyssey.Core.Internet.News.Content;
 using Odyssey.Core.Internet.News.Extraction;
 using Odyssey.Core.Internet.News.Files;
 using Odyssey.Core.Pagination;
@@ -114,8 +115,75 @@ public sealed class NewsArticleService(
             }
 
             page.Items = await SummariesAsync(keys.Select(k => k.Id).ToList(), cancellationToken);
+            if (query.TextLength is { } textLength)
+            {
+                await FillTextAsync(page.Items, Math.Clamp(textLength, 1, NewsLimits.MaxBodyLength), cancellationToken);
+            }
+
             return page;
         });
+
+    /// <summary>
+    /// <c>textLength</c>: each item's text, read from its plain-text file as a bounded stream (just enough characters to
+    /// place the cut) and cut by <see cref="NewsText.Cut"/>. One query finds every item's file. The list stays usable
+    /// when files are not: an omitted body, a missing file or an unavailable store falls back to the excerpt, cut the
+    /// same way, and the first unavailable read stops further reads for the page. The page reads at most
+    /// <see cref="NewsLimits.MaxTextPageChars"/> characters in all: an item whose read would pass that budget gets its
+    /// excerpt, so one request cannot read 50 whole bodies.
+    /// </summary>
+    private async Task FillTextAsync(List<NewsArticleSummary> items, int textLength, CancellationToken cancellationToken)
+    {
+        if (items.Count == 0)
+        {
+            return;
+        }
+
+        var ids = items.Select(i => i.Id).ToList();
+        var bodies = await context.NewsArticles.AsNoTracking().News()
+            .Where(a => ids.Contains(a.NewsArticleId))
+            .Select(a => new { a.NewsArticleId, a.BodyOmittedReason, a.BodyLength })
+            .ToDictionaryAsync(a => a.NewsArticleId, cancellationToken);
+        var files = (await context.NewsArticleFiles.AsNoTracking().News()
+                .Where(f => ids.Contains(f.NewsArticleId) && f.NewsArticleRevisionId == null && f.Kind == NewsArticleFileKind.PlainText)
+                .Select(f => new { f.NewsArticleId, f.StoredObjectId })
+                .ToListAsync(cancellationToken))
+            .GroupBy(f => f.NewsArticleId)
+            .ToDictionary(g => g.Key, g => g.First().StoredObjectId);
+
+        // Enough UTF-16 units for textLength + 1 code points, so the cut can see the character after it.
+        var readChars = (int)Math.Min(NewsLimits.MaxBodyLength, (2L * textLength) + 2);
+        var storageUp = StorageAvailable();
+        var budget = NewsLimits.MaxTextPageChars;
+        foreach (var item in items)
+        {
+            string? body = null;
+            if (storageUp && bodies.TryGetValue(item.Id, out var row) && row.BodyOmittedReason is null
+                && files.TryGetValue(item.Id, out var objectId)
+                && Math.Min(readChars, row.BodyLength > 0 ? row.BodyLength : readChars) is var need && need <= budget)
+            {
+                try
+                {
+                    body = await ReadTextAsync(objectId, $"article {item.Id}", cancellationToken, Math.Min(readChars, budget));
+                    budget -= body?.Length ?? 0;
+                }
+                catch (NewsException ex) when (ex.Code == NewsErrorCodes.StorageUnavailable)
+                {
+                    storageUp = false;
+                }
+            }
+
+            if (body is not null)
+            {
+                (item.Text, var truncated) = NewsText.Cut(body, textLength);
+                item.TextTruncated = truncated;
+                continue;
+            }
+
+            var (excerpt, cut) = NewsText.Cut(item.Excerpt, textLength);
+            item.Text = excerpt;
+            item.TextTruncated = cut || (bodies.TryGetValue(item.Id, out var known) && known.BodyLength > item.Excerpt.Length);
+        }
+    }
 
     /// <summary>
     /// The keyset page (§5.3). A single-id filter reads its sort index in order and stops after the limit, so each feed
@@ -836,7 +904,8 @@ public sealed class NewsArticleService(
     /// under the request token. A file the store reports missing (or flagged) is <c>null</c> and logged; an unreadable
     /// volume or an I/O error is <c>503 news-storage-unavailable</c>.
     /// </summary>
-    private async Task<string?> ReadTextAsync(Guid? storedObjectId, string what, CancellationToken cancellationToken)
+    private async Task<string?> ReadTextAsync(
+        Guid? storedObjectId, string what, CancellationToken cancellationToken, int maxChars = NewsLimits.MaxBodyLength)
     {
         if (storedObjectId is not { } objectId)
         {
@@ -865,9 +934,9 @@ public sealed class NewsArticleService(
             using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, bufferSize: 16 * 1024);
             var buffer = new char[8 * 1024];
             var text = new StringBuilder();
-            while (text.Length < NewsLimits.MaxBodyLength)
+            while (text.Length < maxChars)
             {
-                var read = await reader.ReadAsync(buffer.AsMemory(0, Math.Min(buffer.Length, NewsLimits.MaxBodyLength - text.Length)), cancellationToken);
+                var read = await reader.ReadAsync(buffer.AsMemory(0, Math.Min(buffer.Length, maxChars - text.Length)), cancellationToken);
                 if (read == 0)
                 {
                     break;
@@ -887,14 +956,17 @@ public sealed class NewsArticleService(
     /// <summary>No binding, an inactive store or a degraded bound volume: the file endpoints are <c>503</c> (§5).</summary>
     private void EnsureStorage()
     {
-        if (!volumes.IsActive
-            || !volumes.Bindings.TryGetValue(NewsArticleStorage.FeatureKey, out var name)
-            || volumes.Find(name) is not { } volume
-            || volumes.RecheckIfDue(volume))
+        if (!StorageAvailable())
         {
             throw NewsErrors.StorageUnavailable();
         }
     }
+
+    private bool StorageAvailable() =>
+        volumes.IsActive
+        && volumes.Bindings.TryGetValue(NewsArticleStorage.FeatureKey, out var name)
+        && volumes.Find(name) is { } volume
+        && !volumes.RecheckIfDue(volume);
 
     private static NewsArticleTag NewLink(Guid articleId, Guid tagId, DateTime sortAtUtc) =>
         new() { NewsArticleTagId = Guid.NewGuid(), NewsArticleId = articleId, NewsTagId = tagId, SortAtUtc = sortAtUtc };
