@@ -3,10 +3,11 @@
     Design System · components-background-jobs.md "Jobs table", ui_kits/web/BackgroundJobs.jsx, BgjJobDetail). It was the
     job tile: the same facts without the card and heading, since the row names the job. Its health as a chip (icon AND
     word), a "Working" chip beside it while the job is doing work right now (never instead of the health), a
-    "Starting run…" chip while its Run request is in flight, the held line, the news job's quota lines and a grid of meta
-    tiles: Last work done (with its span), Last success, Last checked, Next (or how often it checks for work), Waiting
+    "Starting run…" chip while its Run request is in flight, its runs in progress ("Working now"), the held line, its
+    worker-health alert, the news job's quota lines, a grid of meta tiles Last work done (with its span), Last success, Last checked, Next (or how often it checks for work), Waiting
     (queue jobs) and 24 h. Relative times are computed against the overview's generatedAtUtc, never the render clock; the
-    absolute time beneath is visible text and the screen-reader source of truth (F9, F17, X6). It has no action: the row's
+    absolute time beneath is visible text and the screen-reader source of truth (F9, F17, X6). The three news-storage jobs
+    (NewsStorageJobs) end with the shared News storage panel (NewsStatusPanel) under an h3. It has no action: the row's
     menu holds Run now and Show runs.
 *@
 @using Odyssey.Client.Services
@@ -14,9 +15,27 @@
 
 <div class="bgj-job-detail">
     <BackgroundJobHealthChips Job="Job" Starting="Starting" />
+    @if (Running.Count > 0)
+    {
+        <ul class="bgj-running" aria-label="Working now">
+            @foreach (var run in Running)
+            {
+                <li @key="run.Id">@RunningLine(run, GeneratedAtUtc)</li>
+            }
+        </ul>
+    }
     @if (Job.Health == JobHealth.Held)
     {
         <p class="bgj-held">@HeldLine(Job)</p>
+    }
+    @if (WorkerHealth.Count > 0)
+    {
+        <OdsAlert Severity="Severity.Warning" Live="OdsAlertLive.None">
+            @foreach (var line in WorkerHealth)
+            {
+                <div @key="line">@line</div>
+            }
+        </OdsAlert>
     }
     @if (QuotaWarnings(Job.JobType, NewsStatus) is { Count: > 0 } warnings)
     {
@@ -80,6 +99,13 @@
             @($"{Plural(Job.Totals.Last24h.Runs, "run", "runs")} · {Count(Job.Totals.Last24h.Failed)} failed")
         </OdsMetaTile>
     </div>
+    @if (NewsStatus is { } news && NewsStorageJobs.Contains(Job.JobType))
+    {
+        <section class="bgj-news-sec" aria-label="News storage">
+            <h3 class="bgj-h3">News storage</h3>
+            <NewsStatusPanel Status="news" />
+        </section>
+    }
 </div>
 
 @code {
@@ -88,11 +114,20 @@
     /// <summary>The overview's <c>generatedAtUtc</c>: what every relative time on the tile is measured from.</summary>
     [Parameter, EditorRequired] public DateTimeOffset GeneratedAtUtc { get; set; }
 
-    /// <summary>GET /api/news-status, for the news job's quota warning lines; null without file-storage.read.</summary>
+    /// <summary>
+    /// GET /api/news-status, for the news job's quota warning lines and the news-storage jobs' News storage panel; null
+    /// without file-storage.read.
+    /// </summary>
     [Parameter] public Odyssey.Dtos.Internet.NewsStatus? NewsStatus { get; set; }
 
     /// <summary>This job's Run request is in flight.</summary>
     [Parameter] public bool Starting { get; set; }
+
+    /// <summary>The overview's runs in progress that are this job's.</summary>
+    [Parameter] public IReadOnlyList<RunningJobRun> Running { get; set; } = [];
+
+    /// <summary>The worker-health lines that name this job (file storage, thumbnails).</summary>
+    [Parameter] public IReadOnlyList<string> WorkerHealth { get; set; } = [];
 
     /// <summary>
     /// "Held: storage check failed (VolumeLost)" / "Held: paused after repeated crashes until 11:32" — the check and the

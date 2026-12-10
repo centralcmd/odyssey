@@ -58,6 +58,7 @@ public partial class BackgroundJobRuns
 
     // ── The overview, read quietly: generatedAtUtc and each job's canReadDetail ─────────────────────
     private BackgroundJobsOverview? _overview;
+    private bool _overviewLoading = true;
 
     // ── Filters and the run log ────────────────────────────────────────────────────────────────────
     private JobRunFilters _filters = JobRunFilters.Default;
@@ -166,8 +167,8 @@ public partial class BackgroundJobRuns
         ? new DateTimeOffset(DateTime.SpecifyKind(overview.GeneratedAtUtc, DateTimeKind.Utc))
         : Time.GetUtcNow();
 
-    // A failure leaves the last overview (or none) in place: nothing on this page is built from it but the relative
-    // times and "Not shown", and both have a safe fallback.
+    // A failure leaves the last overview (or none) in place: nothing on this page is built from it but the Totals, the
+    // relative times and "Not shown", and each has a safe fallback.
     private async Task LoadOverviewAsync()
     {
         var response = await _overviewLoader.RunAsync(ct => Api.GetOverviewAsync(ct));
@@ -176,12 +177,19 @@ public partial class BackgroundJobRuns
             return;
         }
 
+        _overviewLoading = false;
         if (response.Value is { IsSuccess: true, Value: { } overview })
         {
             _overview = overview;
-            StateHasChanged();
         }
+
+        StateHasChanged();
     }
+
+    /// <summary>"96%"; null with no runs, which the tile shows as a dash with "No runs" as its text (#410 X15, F15).</summary>
+    internal static string? SuccessRate(JobRunTotalsWindow window) => window.Runs == 0
+        ? null
+        : $"{Math.Round(window.Succeeded * 100.0 / window.Runs).ToString("0", CultureInfo.CurrentCulture)}%";
 
     private BackgroundJobSummary? SummaryOf(JobType job) => _overview?.Jobs.FirstOrDefault(j => j.JobType == job);
 

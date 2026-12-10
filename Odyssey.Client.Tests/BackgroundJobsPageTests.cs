@@ -178,12 +178,16 @@ public class BackgroundJobsPageTests
 
         Assert.NotNull(cut.Find("section[aria-label='Overview']"));
         Assert.Empty(cut.FindAll("section[aria-label='Search']"));
-        Assert.Equal(["Totals", "Working now", "Jobs"], cut.FindAll("h2.bgj-h2").Select(h => h.TextContent.Trim()));
+        Assert.Equal(["Jobs"], cut.FindAll("h2.bgj-h2").Select(h => h.TextContent.Trim()));
+        // The Overview is a glance: three tiles, and the totals live on the run history.
+        Assert.Equal(["Jobs", "Need attention", "Working"], OverviewTiles(cut).Select(t => t.Label));
+        Assert.Equal([$"{BackgroundJobPresentation.Jobs.Count}", "0", "0"], OverviewTiles(cut).Select(t => t.Value));
         Assert.Equal("-1", cut.Find($"#{BackgroundJobs.JobsHeadingId}").GetAttribute("tabindex"));
         Assert.NotNull(cut.Find("table[aria-label='Jobs']"));
         Assert.Empty(cut.FindAll("table[aria-label='Run history']"));
         Assert.DoesNotContain("Attention", cut.Markup);
-        Assert.Contains("Nothing is working right now.", cut.Markup);
+        Assert.DoesNotContain("Nothing is working right now.", cut.Markup);
+        Assert.DoesNotContain("Runs · 24 h", cut.Markup);
         // The run took a minute, so Last work done shows its span rather than the one time it finished.
         Assert.Contains($"{RunTime.Full(Now.UtcDateTime.AddMinutes(-12))} – {RunTime.Clock(Now.UtcDateTime.AddMinutes(-11))}", cut.Markup);
         Assert.Contains("11 minutes ago", cut.Markup);
@@ -373,18 +377,52 @@ public class BackgroundJobsPageTests
         cut.WaitForAssertion(() => Assert.EndsWith("/background-job-runs?job=Weather", nav.Uri));
     }
 
-    [Fact]
-    public async Task Zero_runs_show_a_dash_with_no_runs_as_its_text()
-    {
-        await using var f = NewFixture();
-        var cut = Render(f);
+    private static List<(string Label, string Value)> OverviewTiles(IRenderedComponent<BackgroundJobs> cut) =>
+        [.. cut.FindAll("section[aria-label='Overview'] .odc-infotile").Select(t =>
+            (t.QuerySelector(".odc-infotile-k")!.TextContent.Trim(), t.QuerySelector(".odc-infotile-v")!.TextContent.Trim()))];
 
-        cut.WaitForAssertion(() => Assert.Equal(6, cut.FindAll(".odc-infotile").Count));
-        Assert.Empty(cut.FindAll(".odc-stat"));
-        var success = cut.FindAll(".odc-infotile").Single(s => s.TextContent.Contains("Success · 24 h"));
-        Assert.Equal("true", success.QuerySelector("[aria-hidden]")!.GetAttribute("aria-hidden"));
-        Assert.Contains("No runs", success.QuerySelector(".sr-only")!.TextContent);
+    [Fact]
+    public async Task A_run_in_progress_shows_in_its_jobs_row_and_counts_as_working()
+    {
+        var overview = Overview(Job(JobType.ExchangeRateSync), Job(JobType.Weather, j => j.IsActive = true));
+        overview.Running = [new RunningJobRun { Id = Guid.NewGuid(), JobType = JobType.Weather, Trigger = JobRunTrigger.Manual, StartedAtUtc = Now.UtcDateTime.AddMinutes(-8) }];
+        await using var f = NewFixture(overview);
+        var cut = await RenderLoaded(f, rows: 2);
+
+        Assert.Equal("1", OverviewTiles(cut).Single(t => t.Label == "Working").Value);
+        cut.Find("button[aria-label='Show details for Weather']").Click();
+        var running = cut.Find(".bgj-job-detail ul[aria-label='Working now']");
+        Assert.Equal($"Manual run · started {RunTime.Clock(Now.UtcDateTime.AddMinutes(-8))} (8 minutes ago)", running.TextContent.Trim());
+
+        cut.Find("button[aria-label='Show details for Exchange-rate sync']").Click();
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll(".bgj-job-detail").Count));
+        Assert.Single(cut.FindAll("ul[aria-label='Working now']"));
     }
+
+    [Fact]
+    public async Task A_worker_health_problem_is_an_attention_line_and_an_alert_in_its_jobs_row()
+    {
+        var overview = Overview(Job(JobType.FileStorageMaintenance), Job(JobType.PhotoThumbnails), Job(JobType.Weather));
+        overview.WorkerHealth = new BackgroundJobsWorkerHealth { FileStorage = new FileStorageWorkerHealth { FailingWorkers = 2, FailingChecks = ["V3"] } };
+        await using var f = NewFixture(overview);
+        var cut = await RenderLoaded(f, rows: 3);
+        const string line = "2 workers can’t verify file storage (V3). File-storage maintenance is held on them.";
+
+        Assert.Contains(cut.FindAll(".alert-body"), b => b.TextContent.Contains(line, StringComparison.Ordinal));
+        cut.FindAll("button.alert-fix").Single(b => b.TextContent.Contains("Show file-storage maintenance runs")).Click();
+        var nav = f.Ctx.Services.GetRequiredService<NavigationManager>();
+        cut.WaitForAssertion(() => Assert.EndsWith("/background-job-runs?job=FileStorageMaintenance", nav.Uri));
+        nav.NavigateTo("background-jobs");
+        Assert.Equal("1", OverviewTiles(cut).Single(t => t.Label == "Need attention").Value);
+
+        cut.Find("button[aria-label='Show details for File-storage maintenance']").Click();
+        cut.Find("button[aria-label='Show details for Photo thumbnails']").Click();
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll(".bgj-job-detail").Count));
+        var alert = Assert.Single(cut.FindAll(".bgj-job-detail .mud-alert"));
+        Assert.Contains(line, alert.TextContent, StringComparison.Ordinal);
+        Assert.Contains("File-storage maintenance", alert.Closest("tr")!.PreviousElementSibling!.TextContent, StringComparison.Ordinal);
+    }
+
 
     // ── Run items per canRunNow (AC 12) ─────────────────────────────────────────────────────────────────
 
@@ -703,9 +741,12 @@ public class BackgroundJobsPageTests
         await using var f = NewFixture(claims: [.. Admin, PermissionClaims.FileStorageRead], news: news);
         var cut = Render(f);
 
-        cut.WaitForAssertion(() => Assert.Contains(cut.FindAll("h2.bgj-h2"), h => h.TextContent.Trim() == "News"));
         cut.WaitForElement("button[aria-label='Show details for News feeds']").Click();
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find(".bgj-job-detail h3.bgj-h3")));
         var tile = cut.Find(".bgj-job-detail");
+        Assert.Equal("News storage", tile.QuerySelector("h3")!.TextContent.Trim());
+        Assert.NotNull(tile.QuerySelector("section[aria-label='News storage'] .bgj-news"));
+        Assert.Empty(cut.FindAll("section[aria-label='Overview'] .bgj-news"));
         Assert.Contains("Text storage quota reached — raise it in Settings", tile.TextContent, StringComparison.Ordinal);
         Assert.Equal("settings", tile.QuerySelector(".bgj-warn a")!.GetAttribute("href"));
         Assert.DoesNotContain("Image storage quota reached", tile.TextContent, StringComparison.Ordinal);
@@ -720,8 +761,35 @@ public class BackgroundJobsPageTests
 
         cut.WaitForElement("button[aria-label='Show details for News feeds']").Click();
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".bgj-job-detail")));
-        Assert.DoesNotContain(cut.FindAll("h2.bgj-h2"), h => h.TextContent.Trim() == "News");
+        Assert.Empty(cut.FindAll("section[aria-label='News storage']"));
         Assert.Empty(cut.FindAll(".bgj-warn"));
         news.Verify(n => n.GetStatusAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task The_news_storage_panel_is_shared_by_the_three_news_storage_jobs_with_ids_of_its_own()
+    {
+        var news = NewsWith(TextFull() with { TopFeedsByImageBytes = [new() { FeedId = Guid.NewGuid(), DisplayTitle = "Feed", ImageBytes = 1L << 30 }] });
+        await using var f = NewFixture(claims: [.. Admin, PermissionClaims.FileStorageRead], news: news);
+        var cut = await RenderLoaded(f);
+        cut.WaitForAssertion(() => news.Verify(n => n.GetStatusAsync(It.IsAny<CancellationToken>()), Times.Once));
+
+        foreach (var job in new[] { "News feeds", "Article extraction", "Podcast downloads", "Weather" })
+        {
+            cut.Find($"button[aria-label='Show details for {job}']").Click();
+        }
+
+        cut.WaitForAssertion(() => Assert.Equal(4, cut.FindAll(".bgj-job-detail").Count));
+        var panels = cut.FindAll("section[aria-label='News storage']");
+        Assert.Equal(3, panels.Count);
+        // Each panel sits in its own job's detail row, never in Weather's.
+        var owners = panels.Select(p => p.Closest("tr")!.PreviousElementSibling!.QuerySelector(".bgj-job-name > span:last-child")!.TextContent.Trim()).ToList();
+        Assert.Equal(["Article extraction", "News feeds", "Podcast downloads"], owners.Order(StringComparer.Ordinal));
+        var ids = cut.FindAll(".bgj-news [id]").Select(e => e.Id).ToList();
+        Assert.Equal(ids.Count, ids.Distinct().Count());
+        foreach (var labelled in cut.FindAll(".bgj-news [aria-labelledby]"))
+        {
+            Assert.Single(cut.FindAll($"#{labelled.GetAttribute("aria-labelledby")}"));
+        }
     }
 }
