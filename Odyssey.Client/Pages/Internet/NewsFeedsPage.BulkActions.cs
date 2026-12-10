@@ -137,12 +137,18 @@ public partial class NewsFeedsPage
 
         if (result is { IsSuccess: true, Value: { } marked })
         {
-            if (await News.GetFeedAsync(feed.Id) is { IsSuccess: true, Value: { } updated })
-            {
-                Replace(updated);
-            }
-
+            // A failed re-read still clears the count locally: the server has just marked every episode seen.
+            Replace(await News.GetFeedAsync(feed.Id) is { IsSuccess: true, Value: { } updated }
+                ? updated
+                : feed with { Podcast = feed.Podcast! with { NewEpisodeCount = 0 } });
             Say(NewsFeedback.Success(Snackbar, MarkSeenText(marked.MarkedCount)));
+        }
+        else if (result.Status == HttpStatusCode.NotFound)
+        {
+            // Gone elsewhere (deleted, or no longer a podcast): the card is removed, as for the other feed actions.
+            _feeds.RemoveAll(f => f.Id == feed.Id);
+            Catalogue.Invalidate();
+            Say(NewsFeedback.Gone(Snackbar));
         }
         else
         {

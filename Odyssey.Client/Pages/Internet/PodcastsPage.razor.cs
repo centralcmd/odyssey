@@ -265,7 +265,7 @@ public partial class PodcastsPage : IDisposable
     private bool NoEpisodesYet => EpisodeTotal == 0 && !HasFilters;
 
     /// <summary>Navigation only: the audio actions live in the card's Audio panel (design decision, #559 doc).</summary>
-    private IReadOnlyList<OdsMenuItem> MenuFor(PodcastEpisodeSummary episode)
+    internal IReadOnlyList<OdsMenuItem> MenuFor(PodcastEpisodeSummary episode)
     {
         var feedId = episode.FeedId;
         var items = new List<OdsMenuItem>

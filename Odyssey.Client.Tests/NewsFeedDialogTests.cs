@@ -560,4 +560,73 @@ public class NewsFeedDialogTests
         cut.WaitForAssertion(() => Assert.Contains("Reloaded. Updated from the server: Type (now Articles, from import).", cut.Markup, StringComparison.Ordinal));
         Assert.Equal("Article", CheckedType(cut));
     }
+
+    // ── Mark new items ────────────────────────────────────────────────────────────────────────────
+
+    private static OdsSwitch MarkNewSwitch(IRenderedComponent<Bunit.Rendering.ContainerFragment> cut) =>
+        cut.FindComponents<OdsSwitch>().Single(s => s.Instance.AriaDescribedBy == NewsFeedDialog.MarkNewHelpId).Instance;
+
+    [Fact]
+    public async Task New_feed_offers_mark_new_articles_read_off_described_by_its_help_and_sends_it()
+    {
+        await using var context = new NewsPageTestContext();
+        NewNewsFeed? sent = null;
+        context.News.Setup(n => n.CreateFeedAsync(It.IsAny<NewNewsFeed>(), It.IsAny<CancellationToken>()))
+            .Callback((NewNewsFeed f, CancellationToken _) => sent = f)
+            .ReturnsAsync(Ok(NewsFeedsPageTests.Feed("Example")));
+        var (cut, _) = Render(context);
+
+        var markNew = MarkNewSwitch(cut);
+        Assert.Equal("Mark new articles as read", markNew.Label);
+        Assert.False(markNew.Checked);
+        Assert.Contains("New articles arrive already read and add nothing to the unread count. Articles already here are not changed.",
+            cut.Find($"#{NewsFeedDialog.MarkNewHelpId}").TextContent, StringComparison.Ordinal);
+
+        Input(cut, NewsFeedDialog.UrlId).Input("https://example.com/feed.xml");
+        await cut.InvokeAsync(() => markNew.CheckedChanged.InvokeAsync(true));
+        Assert.True(await Submit(cut));
+
+        Assert.True(sent!.MarkNewItemsRead);
+    }
+
+    [Fact]
+    public async Task Editing_a_podcast_shows_the_episode_wording_seeded_from_the_feed_and_sends_it_on_the_put()
+    {
+        var feed = PodcastsPageTests.Podcast("Tidewater Talks", f => f.MarkNewItemsRead = true);
+        await using var context = new NewsPageTestContext();
+        UpdateNewsFeed? sent = null;
+        context.News.Setup(n => n.UpdateFeedAsync(feed.Id, It.IsAny<UpdateNewsFeed>(), It.IsAny<CancellationToken>()))
+            .Callback((Guid _, UpdateNewsFeed u, CancellationToken _) => sent = u)
+            .ReturnsAsync(Ok(feed));
+        var (cut, _) = Render(context, feed);
+
+        var markNew = MarkNewSwitch(cut);
+        Assert.Equal("Mark new episodes as seen", markNew.Label);
+        Assert.True(markNew.Checked);
+        Assert.Contains("New episodes arrive without the New badge.", cut.Find($"#{NewsFeedDialog.MarkNewHelpId}").TextContent, StringComparison.Ordinal);
+
+        await cut.InvokeAsync(() => markNew.CheckedChanged.InvokeAsync(false));
+        Assert.True(await Submit(cut));
+
+        Assert.False(sent!.MarkNewItemsRead);
+    }
+
+    [Fact]
+    public async Task Reload_takes_the_servers_mark_new_value_and_names_it()
+    {
+        var feed = Editable();
+        await using var context = new NewsPageTestContext();
+        context.News.Setup(n => n.UpdateFeedAsync(feed.Id, It.IsAny<UpdateNewsFeed>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Fail<ExistingNewsFeed>(HttpStatusCode.Conflict, NewsErrorCodes.FeedChanged));
+        context.News.Setup(n => n.GetFeedAsync(feed.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Ok(feed with { Version = Guid.NewGuid(), MarkNewItemsRead = true }));
+        var (cut, _) = Render(context, feed);
+
+        Assert.False(await Submit(cut));
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll($"#{NewsFeedDialog.ReloadId}")));
+        cut.Find($"#{NewsFeedDialog.ReloadId}").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains($"Reloaded. Updated from the server: {NewsFeedDialog.MarkNewField}.", cut.Markup, StringComparison.Ordinal));
+        Assert.True(MarkNewSwitch(cut).Checked);
+    }
 }
