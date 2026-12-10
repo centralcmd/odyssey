@@ -7,7 +7,7 @@ namespace Odyssey.Client.Tests;
 
 /// <summary>
 /// The module rail has one divider, under the module label, and none between a module's page groups (design system,
-/// AppShell.jsx): Finance's Money, Commitments, Documents and Reference, and the dashboards' own groups, run on as one
+/// AppShell.jsx): Finance's Money, Commitments and Reference, and the dashboards' own groups, run on as one
 /// column of buttons.
 /// </summary>
 public class NavRailDividerTests
