@@ -40,7 +40,7 @@ public static class NavModel
     public static readonly IReadOnlyList<NavModule> All =
     [
         // Every content module opens on its own dashboard, the first page of its rail in a group of its own
-        // (design system, docs/components-dashboards.md). The rail draws no divider between groups. There is no Dashboard module; "/" redirects to the
+        // (design system, docs/components-dashboards.md). There is no Dashboard module; "/" redirects to the
         // Journal dashboard, where sign-in lands. The dashboards carry no claim: each drops the widgets the
         // reader lacks the claim for and still shows its header.
         new("finance", "Finance", "account_balance_wallet",
