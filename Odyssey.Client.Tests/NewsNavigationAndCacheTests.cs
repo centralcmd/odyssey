@@ -20,16 +20,17 @@ public class NewsNavigationAndCacheTests
     private static Func<NavPage, bool> Holding(params string[] claims) => page => page.Claim is null || claims.Contains(page.Claim);
 
     [Fact]
-    public void The_news_reader_sits_in_a_library_news_group_with_news_tags_under_reference()
+    public void The_news_reader_opens_the_library_rail_after_its_dashboard()
     {
         Assert.DoesNotContain(NavModel.All, m => m.Key == "internet");
-        var library = NavModel.All.Single(m => m.Key == "library");
-        var news = library.Groups.Single(g => g.Label == "News");
-        Assert.Equal([("News", "news", "feed", PermissionClaims.NewsRead), ("Podcasts", "podcasts", "podcasts", PermissionClaims.NewsRead),
-                ("Feeds", "news-feeds", "rss_feed", PermissionClaims.NewsRead)],
-            news.Items.Select(p => (p.Label, p.Href, p.Icon, p.Claim)));
-        var tags = library.Groups.Single(g => g.Label == "Reference").Items[^1];
+        var pages = NavModel.All.Single(m => m.Key == "library").Groups.SelectMany(g => g.Items).ToList();
+        Assert.Equal([("News", "news", "feed", PermissionClaims.NewsRead), ("Podcasts", "podcasts", "podcasts", PermissionClaims.NewsRead)],
+            pages.Skip(1).Take(2).Select(p => (p.Label, p.Href, p.Icon, p.Claim)));
+        var feeds = pages.Single(p => p.Key == "news-feeds");
+        Assert.Equal(("Feeds", "news-feeds", "rss_feed", PermissionClaims.NewsRead), (feeds.Label, feeds.Href, feeds.Icon, feeds.Claim));
+        var tags = pages.Single(p => p.Key == "news-tags");
         Assert.Equal(("News Tags", "news-tags", "local_offer", PermissionClaims.NewsRead), (tags.Label, tags.Href, tags.Icon, tags.Claim));
+        Assert.Equal(pages.IndexOf(feeds) + 1, pages.IndexOf(tags));
     }
 
     [Fact]
