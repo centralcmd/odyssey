@@ -2,12 +2,6 @@
  "artifact": "https://claude.ai/artifact/VkrcragM9HGn1cXKkANizr",
  "version": "1796926310-3362",
  "syncedOn": "2026-12-10",
- "pending": [
-  "project/README.md",
-  "project/design-system.json",
-  "project/docs/components-files-and-file-analysis.md",
-  "project/ui_kits/web/AppShell.jsx"
- ],
  "files": {
   "project/README.md": "9cfd83ecaea69893cb668d201656bbc55f97926ffca0d8e1f6b1c95e0a2bc85a",
   "project/_ds_manifest.json": "48ae10b5be2f1962b577f19ec7ade4ab0d689925a101a3f071331f386544b6f2",

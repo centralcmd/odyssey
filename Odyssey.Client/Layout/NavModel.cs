@@ -58,10 +58,6 @@ public static class NavModel
                 new("contracts", "Contracts", "handshake", "contracts", PermissionClaims.ContractsRead),
                 new("tax-statements", "Tax Statements", "request_quote", "tax-statements", PermissionClaims.TaxesRead),
             ]),
-            new("Documents",
-            [
-                new("files", "Files", "folder", "files", PermissionClaims.FilesRead),
-            ]),
             new("Reference",
             [
                 new("tags", "Transaction Tags", "local_offer", "transaction-tags"),
@@ -131,6 +127,8 @@ public static class NavModel
                 new("analysis-log", "Analysis log", "policy", "analysis-log", PermissionClaims.FileAnalysisAudit),
                 new("background-jobs", "Background jobs", "update", "background-jobs", PermissionClaims.SystemSettingsRead),
                 new("legal-documents", "Terms of Service", "gavel", "legal-documents", PermissionClaims.UsersManage),
+                // Files (files.read): every stored file across the household, moved here from Finance (design system).
+                new("files", "Files", "folder", "files", PermissionClaims.FilesRead),
                 new("settings", "Settings", "settings", "settings", PermissionClaims.SystemSettingsRead),
                 new("about", "About", GithubIconKey, "https://github.com/centralcmd/odyssey", External: true),
             ]),
