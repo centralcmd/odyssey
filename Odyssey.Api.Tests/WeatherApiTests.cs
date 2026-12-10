@@ -1828,7 +1828,6 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
         }
     }
 
-    /// <summary>The class's shared host: every caller's claims travel per request (<see cref="SharedApiHostClients"/>).</summary>
     // ── Feeds (issue #696) ───────────────────────────────────────────────────────────────────────
 
     [Theory]
@@ -1852,6 +1851,65 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
         Assert.Equal("FeedDisabled", body.RootElement.GetProperty("status").GetString());
         Assert.False(body.RootElement.GetProperty("feedEnabled").GetBoolean());
         Assert.Equal("Explicit", body.RootElement.GetProperty("resolvedFrom").GetString());
+    }
+
+    [Fact]
+    public async Task A_stored_active_alert_reads_back_in_the_ok_wire_shape()
+    {
+        var factory = Factory;
+        using var admin = factory.ClientFor(Admin);
+        var point = await CreatePointAsync(admin, $"Alerts {Guid.NewGuid():N}"[..20], forecast: false, history: false);
+        var now = DateTime.UtcNow;
+        var starts = new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0, DateTimeKind.Utc).AddHours(-1);
+        using (var scope = factory.Services.CreateScope())
+        {
+            // Stored behind the API's back: the job is not part of this tier.
+            var context = scope.ServiceProvider.GetRequiredService<OdysseyContext>();
+            var row = await context.WeatherPoints.SingleAsync(p => p.WeatherPointId == point.WeatherPointId);
+            row.AlertsEnabled = true;
+            context.WeatherAlerts.Add(new WeatherAlert
+            {
+                WeatherAlertId = Guid.NewGuid(),
+                WeatherPointId = point.WeatherPointId,
+                SiteVersion = 1,
+                ProviderAlertId = "2.49.0.1.578.0.20261202130415.097",
+                MessageType = WeatherAlertMessageType.Update,
+                Event = "rain",
+                EventName = "Rain",
+                AwarenessLevel = 3,
+                AwarenessType = 10,
+                Title = "Orange warning for rain",
+                Area = "Oslo",
+                MoreInfoUrl = "https://www.met.no/",
+                StartsAtUtc = starts,
+                EndsAtUtc = starts.AddHours(6),
+                Language = "en",
+                Source = WeatherAlertSource.Recent,
+                FirstSeenUtc = starts,
+                LastSeenUtc = starts,
+            });
+            await context.SaveChangesAsync();
+        }
+
+        using var client = factory.ClientFor(Reader);
+        var response = await client.GetAsync($"/api/weather/alerts?weatherPointId={point.WeatherPointId}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var root = body.RootElement;
+        Assert.Equal("Ok", root.GetProperty("status").GetString());
+        Assert.True(root.GetProperty("feedEnabled").GetBoolean());
+        var alert = Assert.Single(root.GetProperty("alerts").EnumerateArray().ToList());
+        Assert.Equal("2.49.0.1.578.0.20261202130415.097", alert.GetProperty("providerAlertId").GetString());
+        Assert.Equal("Update", alert.GetProperty("messageType").GetString());
+        Assert.True(alert.GetProperty("isActive").GetBoolean());
+        Assert.False(alert.GetProperty("isUpcoming").GetBoolean());
+        Assert.False(alert.GetProperty("isSuperseded").GetBoolean());
+        Assert.Equal(3, alert.GetProperty("awarenessLevel").GetInt32());
+        Assert.Equal("Orange", alert.GetProperty("awarenessColour").GetString());
+        Assert.Equal("https://www.met.no/", alert.GetProperty("moreInfoUrl").GetString());
+        Assert.Equal(starts, alert.GetProperty("startsAt").GetDateTimeOffset().UtcDateTime);
+        Assert.False(alert.TryGetProperty("capUrl", out _));
     }
 
     [Theory]
@@ -1921,6 +1979,7 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
         Assert.Equal(2, queued.FeedsQueued);
     }
 
+    /// <summary>The class's shared host: every caller's claims travel per request (<see cref="SharedApiHostClients"/>).</summary>
     public sealed class Host() : WeatherFactory([]);
 
     public class WeatherFactory : OdysseyApiFactory

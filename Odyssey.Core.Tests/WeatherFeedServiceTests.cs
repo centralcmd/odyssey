@@ -210,6 +210,267 @@ public class WeatherFeedServiceTests
         Assert.Equal(WeatherFeedStatus.OutsideCoverage, read.Status);
     }
 
+    [Fact]
+    public async Task A_429_pause_ends_at_retry_after_and_the_next_feed_is_sent()
+    {
+        using var h = Harness();
+        h.FeedHttp.Respond = request =>
+        {
+            if (request.RequestUri!.AbsolutePath.EndsWith("/sun", StringComparison.Ordinal))
+            {
+                return StubFeedHandler.Fixture("sun.json");
+            }
+
+            var refused = StubFeedHandler.Status(HttpStatusCode.TooManyRequests);
+            refused.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromHours(1));
+            return refused;
+        };
+        await FeedPointAsync(h, alerts: true, sun: true);
+
+        await Job(h).RunOnceAsync(CancellationToken.None);
+        Assert.Single(h.FeedHttp.Requests);
+
+        h.Time.Advance(TimeSpan.FromMinutes(59));
+        await Job(h).RunOnceAsync(CancellationToken.None);
+        Assert.Single(h.FeedHttp.Requests);
+
+        h.Time.Advance(TimeSpan.FromMinutes(2));
+        await Job(h).RunOnceAsync(CancellationToken.None);
+        Assert.True(h.FeedHttp.Count("/sun") > 0);
+        Assert.Equal(1, h.FeedHttp.Count("/all.json"));
+    }
+
+    [Fact]
+    public async Task A_provider_error_backs_off_and_doubles_on_a_repeat()
+    {
+        using var h = Harness();
+        h.FeedHttp.Respond = _ => StubFeedHandler.Status(HttpStatusCode.ServiceUnavailable);
+        var id = await FeedPointAsync(h, alerts: true);
+
+        await Job(h).RunOnceAsync(CancellationToken.None);
+        var first = await h.NewContext().WeatherFeedSchedules.SingleAsync(s => s.WeatherPointId == id);
+        Assert.Equal(WeatherFetchFailureKind.ProviderError, first.FailureKind);
+        Assert.Equal(1, first.ConsecutiveFailures);
+        var firstWait = first.NextFetchAfterUtc!.Value - h.Time.GetUtcNow().UtcDateTime;
+        Assert.True(firstWait > TimeSpan.Zero);
+
+        h.Time.Advance(firstWait + TimeSpan.FromSeconds(1));
+        await Job(h).RunOnceAsync(CancellationToken.None);
+        var second = await h.NewContext().WeatherFeedSchedules.SingleAsync(s => s.WeatherPointId == id);
+        Assert.Equal(2, second.ConsecutiveFailures);
+        Assert.Equal(2 * firstWait, second.NextFetchAfterUtc!.Value - h.Time.GetUtcNow().UtcDateTime);
+        Assert.Equal(2, h.FeedHttp.Count("/all.json"));
+
+        h.FeedHttp.Respond = request => StubFeedHandler.Fixture("metalerts-all.json");
+        h.Time.Advance(2 * firstWait + TimeSpan.FromSeconds(1));
+        await Job(h).RunOnceAsync(CancellationToken.None);
+        var recovered = await h.NewContext().WeatherFeedSchedules.SingleAsync(s => s.WeatherPointId == id);
+        Assert.Null(recovered.FailureKind);
+        Assert.Equal(0, recovered.ConsecutiveFailures);
+    }
+
+    [Fact]
+    public async Task A_malformed_payload_stores_nothing_and_is_recorded()
+    {
+        using var h = Harness();
+        h.FeedHttp.Respond = _ => StubFeedHandler.Json("{\"type\":\"FeatureCollection\"}");
+        var id = await FeedPointAsync(h, alerts: true);
+
+        await Job(h).RunOnceAsync(CancellationToken.None);
+
+        var schedule = await h.NewContext().WeatherFeedSchedules.SingleAsync(s => s.WeatherPointId == id);
+        Assert.Equal(WeatherFetchFailureKind.MalformedPayload, schedule.FailureKind);
+        Assert.False(await h.NewContext().WeatherAlerts.AnyAsync());
+    }
+
+    [Fact]
+    public async Task A_later_expires_header_stretches_the_interval()
+    {
+        using var h = Harness();
+        var expires = h.Time.GetUtcNow().AddHours(20);
+        h.FeedHttp.Respond = _ => StubFeedHandler.Fixture("metalerts-all.json", expires);
+        var id = await FeedPointAsync(h, alerts: true);
+
+        await Job(h).RunOnceAsync(CancellationToken.None);
+
+        var schedule = await h.NewContext().WeatherFeedSchedules.SingleAsync(s => s.WeatherPointId == id);
+        Assert.Equal(expires.UtcDateTime, schedule.NextFetchAfterUtc);
+        Assert.Equal(expires.UtcDateTime, schedule.ExpiresAtUtc);
+    }
+
+    public static TheoryData<string> FeedFencingActions => new() { "switch-off", "purge-start" };
+
+    [Theory]
+    [MemberData(nameof(FeedFencingActions))]
+    public async Task A_feed_fetch_in_flight_when_the_admin_acts_stores_nothing(string action)
+    {
+        using var h = Harness();
+        var id = await FeedPointAsync(h, alerts: true);
+        h.FeedHttp.Respond = _ =>
+        {
+            // The Admin acts while the request is out, from another request's context.
+            var other = h.NewContext();
+            if (action == "switch-off")
+            {
+                var current = h.Admin(other).GetAsync(id, CancellationToken.None).GetAwaiter().GetResult()!;
+                var update = WeatherPointServiceTestExtensions.Update(current);
+                update.AlertsEnabled = false;
+                h.Admin(other).UpdateAsync(id, update, WeatherTestHarness.AdminId, CancellationToken.None).GetAwaiter().GetResult();
+            }
+            else
+            {
+                var point = other.WeatherPoints.Single(p => p.WeatherPointId == id);
+                var schedule = other.WeatherFeedSchedules.Single(s => s.WeatherPointId == id);
+                point.PurgeStartedAt = h.Time.GetUtcNow().UtcDateTime;
+                point.PurgeMode = WeatherPurgeMode.Full;
+                schedule.Version = Guid.NewGuid();
+                other.SaveChanges();
+            }
+
+            return StubFeedHandler.Fixture("metalerts-all.json");
+        };
+
+        var attempt = await h.Feeds(h.NewContext()).ForwardAsync(id, WeatherFeedKind.Alerts, CancellationToken.None);
+
+        Assert.Equal(FeedAttemptStatus.Discarded, attempt.Status);
+        Assert.False(await h.NewContext().WeatherAlerts.AnyAsync());
+    }
+
+    [Fact]
+    public async Task The_job_resolves_cap_references_and_counts_a_failed_lookup()
+    {
+        using var h = Harness();
+        h.FeedHttp.Respond = request =>
+        {
+            var uri = request.RequestUri!;
+            if (uri.AbsolutePath.EndsWith("/all.json", StringComparison.Ordinal))
+            {
+                return StubFeedHandler.Fixture("metalerts-all.json", h.Time.GetUtcNow().AddMinutes(30));
+            }
+
+            return uri.Query switch
+            {
+                "?cap=2.49.0.1.578.0.20261202130415.097" => StubFeedHandler.Fixture("cap-1.xml"),
+                "?cap=2.49.0.1.578.0.20261208051737.069" => StubFeedHandler.Fixture("cap-3.xml"),
+                _ => null,
+            };
+        };
+        var id = await FeedPointAsync(h, alerts: true);
+
+        // Nine Updates are eligible and a tick looks up at most five, so the second tick finishes them.
+        await Job(h).RunOnceAsync(CancellationToken.None);
+        Assert.Equal(WeatherScheduleJob.CapLookupsPerTick, h.FeedHttp.Count("?cap="));
+        h.Time.Advance(TimeSpan.FromMinutes(1));
+        await Job(h).RunOnceAsync(CancellationToken.None);
+        Assert.Equal(9, h.FeedHttp.Count("?cap="));
+
+        var alerts = await h.NewContext().WeatherAlerts.AsNoTracking().Include(a => a.References)
+            .Where(a => a.WeatherPointId == id).ToDictionaryAsync(a => a.ProviderAlertId);
+        var rain = alerts["2.49.0.1.578.0.20261202130415.097"];
+        Assert.True(rain.ReferencesResolved);
+        Assert.Null(rain.CapUrl);
+        Assert.Equal(["2.49.0.1.578.0.20261202112706.038"], rain.References.Select(r => r.ReferencedProviderAlertId));
+        var snow = alerts["2.49.0.1.578.0.20261208051737.069"];
+        Assert.Equal(
+            ["2.49.0.1.578.0.20261206112750.080", "2.49.0.1.578.0.20261207112654.030"],
+            snow.References.Select(r => r.ReferencedProviderAlertId).Order());
+
+        var unanswered = alerts["2.49.0.1.578.0.20261207112654.030"];
+        Assert.False(unanswered.ReferencesResolved);
+        Assert.Equal(1, unanswered.CapAttempts);
+        Assert.NotNull(unanswered.NextCapAttemptUtc);
+        // A first message references nothing, so it is resolved on insert and never looked up.
+        Assert.True(alerts["2.49.0.1.578.0.20261206112750.080"].ReferencesResolved);
+        Assert.Equal(0, alerts["2.49.0.1.578.0.20261206112750.080"].CapAttempts);
+
+        var range = await h.FeedRead().AlertsAsync(
+            new WeatherAlertsQuery { WeatherPointId = id, From = new DateOnly(2026, 12, 7), To = new DateOnly(2026, 12, 8) },
+            WeatherTestHarness.AdminId, CancellationToken.None);
+        var byId = range.Alerts.ToDictionary(a => a.ProviderAlertId);
+        Assert.True(byId["2.49.0.1.578.0.20261207112654.030"].IsSuperseded);
+        Assert.False(byId["2.49.0.1.578.0.20261208051737.069"].IsSuperseded);
+        // 080 shares 030's window and 030 is still unresolved, so the identical-window group shows only 030.
+        Assert.False(byId.ContainsKey("2.49.0.1.578.0.20261206112750.080"));
+    }
+
+    [Fact]
+    public async Task Air_quality_stores_the_newest_run_and_backfills_older_runs_within_the_day_budget()
+    {
+        using var h = new WeatherTestHarness(new DateTimeOffset(2026, 12, 10, 13, 0, 0, TimeSpan.Zero));
+        h.Settings.Value = h.Settings.Value with { FeedBackfillDailyLimit = 3 };
+        h.FeedHttp.Respond = request => request.RequestUri!.AbsolutePath switch
+        {
+            var path when path.EndsWith("/reftimes", StringComparison.Ordinal) => StubFeedHandler.Fixture("airquality-reftimes.json"),
+            var path when path.Contains("airqualityforecast", StringComparison.Ordinal) => StubFeedHandler.Fixture("airquality.json"),
+            _ => null,
+        };
+        var id = await FeedPointAsync(h, airQuality: true);
+
+        await Job(h).RunOnceAsync(CancellationToken.None);
+
+        var read = await h.FeedRead().AirQualityAsync(new WeatherAirQualityQuery { WeatherPointId = id }, WeatherTestHarness.AdminId, CancellationToken.None);
+        Assert.Equal(WeatherFeedStatus.Ok, read.Status);
+        Assert.Equal("Sentrum 1  - Rode 4", read.AreaName);
+        Assert.NotEmpty(read.Steps);
+        Assert.All(read.Steps, step => Assert.True(step.TimeUtc >= new DateTime(2026, 12, 10, 13, 0, 0, DateTimeKind.Utc)));
+        Assert.Contains(read.Steps, step => step.Aqi is not null && step.Band is not null && step.DominantPollutant is not null);
+
+        // The day budget of 3 is the reftimes list and two older runs, oldest first.
+        Assert.Equal(1, h.FeedHttp.Count("/reftimes"));
+        Assert.Equal(2, h.FeedHttp.Count("reftime="));
+        var schedule = await h.NewContext().WeatherFeedSchedules.SingleAsync(s => s.WeatherPointId == id);
+        Assert.Equal(3, schedule.BackfillRequestsUsed);
+        Assert.NotNull(schedule.BackfillCursorUtc);
+        Assert.Null(schedule.BackfillDoneSiteVersion);
+        var row = (await h.Admin(h.NewContext()).GetAsync(id, CancellationToken.None))!.Feeds.Single(f => f.Kind == WeatherFeedKind.AirQuality);
+        Assert.Equal(WeatherFeedBackfillState.Paused, row.Backfill.State);
+
+        // The next UTC day refills the budget: the cached list has expired, so it is the list again and two more runs.
+        h.Time.Advance(TimeSpan.FromHours(12));
+        await Job(h).RunOnceAsync(CancellationToken.None);
+        Assert.Equal(2, h.FeedHttp.Count("/reftimes"));
+        Assert.Equal(4, h.FeedHttp.Count("reftime="));
+    }
+
+    [Fact]
+    public async Task The_alert_archive_walks_back_from_the_latest_archived_month()
+    {
+        using var h = Harness();
+        h.Settings.Value = h.Settings.Value with { FeedBackfillDailyLimit = 3 };
+        h.FeedHttp.Respond = request =>
+        {
+            var uri = request.RequestUri!;
+            if (uri.AbsolutePath.EndsWith("/all.json", StringComparison.Ordinal))
+            {
+                return StubFeedHandler.Fixture("metalerts-all.json");
+            }
+
+            if (!uri.AbsolutePath.EndsWith("/archive.json", StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            return uri.Query.Contains("period=2026-04", StringComparison.Ordinal) || uri.Query.Contains("period=2026-03", StringComparison.Ordinal)
+                ? StubFeedHandler.Fixture("metalerts-archive-2025.json")
+                : StubFeedHandler.Status(HttpStatusCode.BadRequest, File.ReadAllText(
+                    Path.Combine(AppContext.BaseDirectory, "Fixtures", "WeatherFeeds", "metalerts-archive-400.txt")));
+        };
+        var id = await FeedPointAsync(h, alerts: true, history: true);
+
+        await Job(h).RunOnceAsync(CancellationToken.None);
+
+        var archive = h.FeedHttp.Requests.Where(r => r.Contains("/archive.json", StringComparison.Ordinal)).ToList();
+        Assert.Equal(3, archive.Count);
+        Assert.Contains("period=2026-12", archive[0], StringComparison.Ordinal);
+        Assert.Contains("period=2026-04", archive[1], StringComparison.Ordinal);
+        Assert.Contains("period=2026-03", archive[2], StringComparison.Ordinal);
+
+        var months = await h.NewContext().WeatherAlertArchiveMonths.AsNoTracking()
+            .Where(m => m.WeatherPointId == id && m.FetchedAtUtc != null).Select(m => m.Period).ToListAsync();
+        Assert.Equal([new DateOnly(2026, 3, 1), new DateOnly(2026, 4, 1)], months.Order());
+        Assert.True(await h.NewContext().WeatherAlerts.AnyAsync(a => a.WeatherPointId == id && a.Source == WeatherAlertSource.Archive));
+    }
+
     // ── Reads ────────────────────────────────────────────────────────────────────────────────────
 
     [Fact]

@@ -49,6 +49,20 @@ public class WeatherFeedParsingTests
 
         Assert.NotNull(payload);
         Assert.Equal(6, payload.Alerts.Count);
+        Assert.Equal(6, System.Text.RegularExpressions.Regex.Count(Text("metalerts-archive-2023.json"), "\"status\":\\s*null"));
+    }
+
+    [Fact]
+    public void An_alert_with_no_status_property_is_kept()
+    {
+        var json = Text("metalerts-all.json");
+        var all = MetAlertsSource.ParseAlerts(Fixture("metalerts-all.json"))!.Alerts.Count;
+        var stripped = json.Replace("\"status\":\"Actual\",", string.Empty, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"status\"", stripped, StringComparison.Ordinal);
+
+        var payload = MetAlertsSource.ParseAlerts(JsonDocument.Parse(stripped).RootElement);
+
+        Assert.Equal(all, payload!.Alerts.Count);
     }
 
     [Theory]
@@ -169,7 +183,12 @@ public class WeatherFeedParsingTests
     [InlineData(90, MoonPhase.FirstQuarter)]
     [InlineData(180, MoonPhase.FullMoon)]
     [InlineData(270, MoonPhase.LastQuarter)]
+    [InlineData(337.4, MoonPhase.WaningCrescent)]
     [InlineData(337.5, MoonPhase.NewMoon)]
+    [InlineData(359.99, MoonPhase.NewMoon)]
+    [InlineData(360, MoonPhase.NewMoon)]
+    [InlineData(67.4, MoonPhase.WaxingCrescent)]
+    [InlineData(67.5, MoonPhase.FirstQuarter)]
     public void Moon_phase_names_follow_45_degree_sectors(double degrees, MoonPhase expected) =>
         Assert.Equal(expected, MoonPhaseRules.Phase((decimal)degrees));
 
@@ -233,6 +252,8 @@ public class WeatherFeedParsingTests
             WeatherAlertMessageType.Alert, false, 2, Now.AddHours(startHours), Now.AddHours(startHours + 6), true, Now);
 
         Assert.True(Upcoming(47));
+        Assert.True(Upcoming(48));
+        Assert.False(Upcoming(48 + 1.0 / 3600));
         Assert.False(Upcoming(49));
         Assert.True(Active(-1.0 / 60));
         Assert.False(Upcoming(-1.0 / 60));
