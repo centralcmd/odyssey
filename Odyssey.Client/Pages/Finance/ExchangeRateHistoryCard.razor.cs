@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Odyssey.Client.Components;
+using Odyssey.Client.Pages.Dashboards;
 using Odyssey.Dtos.Finance;
 
 namespace Odyssey.Client.Pages.Finance;
@@ -28,8 +29,14 @@ public sealed class ExchangeRateHistoryPageState
 
 public partial class ExchangeRateHistoryCard
 {
-    /// <summary>The card's own page state, kept apart from the net-worth chart's <c>home-page</c>.</summary>
-    internal const string PageStateKey = "home-exchange-rates-page";
+    /// <summary>The dashboard this card sits on: its settings are kept per dashboard (<see cref="DashboardPageState"/>).</summary>
+    [Parameter] public DashboardKind Dashboard { get; set; } = DashboardKind.Finance;
+
+    /// <summary>The card's own page-state key on <see cref="Dashboard"/>, apart from the net-worth chart's.</summary>
+    internal string PageStateKey => DashboardPageState.Key(Dashboard, Widget);
+
+    /// <summary>The widget's name in its page-state key.</summary>
+    internal const string Widget = "exchange-rates";
 
     /// <summary>The design's default period: the last 12 months.</summary>
     internal static readonly NetWorthRange DefaultRange = new(NetWorthRangePreset.TwelveMonths);
@@ -85,7 +92,7 @@ public partial class ExchangeRateHistoryCard
         if (!_stateLoaded)
         {
             _stateLoaded = true;
-            if (await PageState.LoadAsync<ExchangeRateHistoryPageState>(PageStateKey) is { } kept)
+            if (await PageState.LoadWidgetAsync<ExchangeRateHistoryPageState>(Dashboard, Widget) is { } kept)
             {
                 _selection = kept.Codes ?? [];
                 if (kept.Range is { Error: null } range && Enum.IsDefined(range.Preset))

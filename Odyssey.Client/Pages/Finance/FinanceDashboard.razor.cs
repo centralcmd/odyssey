@@ -1,20 +1,19 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using MudBlazor;
 using Odyssey.Client.Authorization;
 using Odyssey.Client.Components;
+using Odyssey.Client.Pages.Dashboards;
 using Odyssey.Client.Services;
 using Odyssey.Dtos.Finance;
 using Odyssey.Dtos.Authorization;
 
 namespace Odyssey.Client.Pages.Finance;
 
-public partial class Home
+public partial class FinanceDashboard
 {
     // ── Data ──
     private List<ExistingAccount> _accounts = [];
-    private List<ExistingTransaction> _transactions = [];
     private List<OdsLinePoint> _chartSeries = [];
 
     // The reconstructed series (GET /api/accounts/net-worth-history). Null means the call did not
@@ -30,19 +29,17 @@ public partial class Home
     // _currencyFormatIsDegraded reports; the figures still render, in the default two decimals.
     private int? _mainCurrencyMinorUnits;
 
-    // Every currency's decimals, for the recent-transaction rows: each is in its OWN account's
-    // currency, not the main one, so one lookup is not enough. Empty on a failed load, which costs
+    // Every currency's decimals, for the allocation wells and the Watchlist: a pick other than the main
+    // currency is written in its own decimals. Empty on a failed load, which costs
     // the precision of a zero-decimal currency and nothing about the denomination.
     private Dictionary<string, int> _minorUnitsByCode = new(StringComparer.OrdinalIgnoreCase);
 
     // ── State ──
     private bool _isLoadingAccounts = true;
     private bool _isLoadingHistory = true;
-    private bool _isLoadingTransactions = true;
 
     // ── Permissions ──
     private bool _canReadAccounts;
-    private bool _canReadWeather;
     private bool _canReadNews;
     private bool _canUpdateNews;
     private bool _canReadTransactions;
@@ -58,10 +55,12 @@ public partial class Home
     // request with a currency the reader has not got.
     private string? _resolvedMainCurrency;
 
-    private string _firstName = string.Empty;
-
     // ── Net-worth chart period ──
-    private const string PageStateKey = "home-page";
+    private const string PageStateKey = "finance-dashboard-page";
+
+    // The single dashboard's key these settings were kept under before the per-module dashboards: read once
+    // when nothing is kept under PageStateKey yet, never written.
+    private const string LegacyPageStateKey = "home-page";
     private NetWorthRange _range = NetWorthRange.Default;
     private bool _rangeDialogOpen;
 
@@ -113,7 +112,7 @@ public partial class Home
         string? keptChartCurrency = null;
         string? keptAssetCurrency = null;
         string? keptLiabilityCurrency = null;
-        if (_canReadAccounts && await PageState.LoadAsync<HomePageState>(PageStateKey) is { } kept)
+        if (_canReadAccounts && await PageState.LoadWithFallbackAsync<HomePageState>(PageStateKey, LegacyPageStateKey) is { } kept)
         {
             if (kept.NetWorthRange is { Error: null } range)
             {
@@ -147,15 +146,6 @@ public partial class Home
             _isLoadingAccounts = false;
         }
 
-        if (_canReadTransactions)
-        {
-            work.Add(LoadTransactionsAsync());
-        }
-        else
-        {
-            _isLoadingTransactions = false;
-        }
-
         await Task.WhenAll(work);
     }
 
@@ -172,16 +162,12 @@ public partial class Home
         var user = await AuthenticationStateProvider.GetUserAsync();
 
         _canReadAccounts = user.HasPermission(PermissionClaims.AccountsRead);
-        _canReadWeather = user.HasPermission(PermissionClaims.WeatherRead);
         _canReadNews = user.HasPermission(PermissionClaims.NewsRead);
         _canUpdateNews = user.HasPermission(PermissionClaims.NewsUpdate);
         _canReadTransactions = user.HasPermission(PermissionClaims.TransactionsRead);
         _canReadInstrumentPrices = user.HasPermission(PermissionClaims.InstrumentPricesRead);
         _canReadExchangeRates = user.HasPermission(PermissionClaims.ExchangeRatesRead);
         _canReadBudgets = user.HasPermission(PermissionClaims.BudgetsRead) && _canReadTransactions;
-
-        var name = user.FindFirst(ClaimTypes.Name)?.Value ?? user.Identity?.Name ?? string.Empty;
-        _firstName = FirstNameFrom(name);
     }
 
     private async Task LoadAccountsAsync()
@@ -409,33 +395,14 @@ public partial class Home
         }
     }
 
-    private async Task LoadTransactionsAsync()
-    {
-        _transactions = (await Transactions.ListAllAsync(sortBy: "date", sortDir: "desc"))
-            .ItemsOrToast(Snackbar, "transactions");
-        _isLoadingTransactions = false;
-    }
-
     // ── Header ──
-    private string Greeting
-    {
-        get
-        {
-            var hour = DateTime.Now.Hour;
-            var partOfDay = hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
-            return string.IsNullOrWhiteSpace(_firstName)
-                ? $"Good {partOfDay}"
-                : $"Good {partOfDay}, {_firstName}";
-        }
-    }
-
     private string HeaderSubLine
     {
         get
         {
             if (!_canReadAccounts)
             {
-                return "Welcome back to Odyssey.";
+                return "Your finances at a glance";
             }
 
             var count = ActiveAccounts.Count;
@@ -597,7 +564,7 @@ public partial class Home
                     {
                         Severity = PageHeaderSeverity.Warning,
                         Message = "Net worth could not be calculated. Totals are unavailable right now.",
-                        Where = "Dashboard header and chart",
+                        Where = "Finance header and net-worth chart",
                     },
                 ];
             }
@@ -611,7 +578,7 @@ public partial class Home
                     Severity = PageHeaderSeverity.Warning,
                     Message = $"Currency details for {_mainCurrencyCode} could not be loaded, so amounts "
                         + "are shown with the currency code instead of its symbol.",
-                    Where = "Dashboard header and chart",
+                    Where = "Finance header and net-worth chart",
                 });
             }
 
@@ -658,29 +625,6 @@ public partial class Home
     private EventCallback NavigateTo(string route) =>
         EventCallback.Factory.Create(this, () => NavigationManager.NavigateTo(route));
 
-    // ── Recent transactions (eight newest) ──
-    private IReadOnlyList<ExistingTransaction> RecentTransactions =>
-        _transactions.OrderByDescending(t => t.TimeStamp).Take(8).ToList();
-
-    private IReadOnlyList<OdsTableColumn<ExistingTransaction>> Columns =>
-    [
-        new() { Key = "icon", HeaderText = "", Width = "56px", Cell = IconCell },
-        new() { Key = "description", HeaderText = "Description", Cell = DescriptionCell },
-        new() { Key = "tag", HeaderText = "Tag", Cell = TagCell },
-        new() { Key = "status", HeaderText = "Status", Cell = StatusCell },
-        new() { Key = "amount", HeaderText = "Amount", Align = OdsAlign.End, Cell = AmountCell },
-        new() { Key = "date", HeaderText = "Date", Align = OdsAlign.End, Cell = DateCell },
-    ];
-
-    private static bool IsIncome(ExistingTransaction txn) => txn.Amount >= 0;
-
-    private static OdsChipTone StatusTone(TransactionStatus status) => status switch
-    {
-        TransactionStatus.Approved => OdsChipTone.Income,
-        TransactionStatus.Flagged => OdsChipTone.Expense,
-        _ => OdsChipTone.Info,
-    };
-
     // Compact y-axis label, e.g. "52k NOK", in the currency the chart's series was requested in. The
     // code trails, as it does on every money figure, so the axis names its own denomination.
     private string KLabel(decimal v) => DashboardFigures.AxisLabel(v, HistoryCurrency);
@@ -702,16 +646,6 @@ public partial class Home
             : OdsMoney.Format(value, currencyCode,
                 _minorUnitsByCode.TryGetValue(currencyCode, out var units) ? units : OdsMoney.DefaultMinorUnits);
 
-    // A per-transaction amount is in its ACCOUNT's own currency, which is not necessarily the main
-    // one, and nothing converts it here — so the row names that currency rather than the main one.
-    // It is presented as signed: the direction is the point of the row, and a bare positive would
-    // read as an ordinary total.
-    // The rule itself lives in DashboardFigures, where it is testable without a renderer: this page
-    // early-returns off the browser without reading IRenderInteractivity, so anything left inline here
-    // is reachable only by reading it.
-    private string FormatSignedMoney(decimal value, string? currencyCode) =>
-        DashboardFigures.TransactionAmount(value, currencyCode, _minorUnitsByCode);
-
     // Matches the API's own fallback when no main-currency preference is set.
     private const string DefaultMainCurrency = "NOK";
 
@@ -719,21 +653,4 @@ public partial class Home
     // call goes out — so the totals request, the history request and the formatting all name the same
     // one, and a failure in any of them cannot change the others' denomination.
     private string _mainCurrencyCode = DefaultMainCurrency;
-
-    private static string FirstNameFrom(string raw)
-    {
-        if (string.IsNullOrWhiteSpace(raw))
-        {
-            return string.Empty;
-        }
-
-        var local = raw.Split('@')[0];
-        var first = local.Split('.', '_', '-', ' ').FirstOrDefault(p => p.Length > 0);
-        if (string.IsNullOrEmpty(first))
-        {
-            return string.Empty;
-        }
-
-        return char.ToUpperInvariant(first[0]) + first[1..];
-    }
 }

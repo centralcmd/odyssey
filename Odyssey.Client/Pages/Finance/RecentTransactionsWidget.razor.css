@@ -1,21 +1,3 @@
-/* ── Dashboard (home) page (Odyssey Design System · Screens · Dashboard) ──────
-   The greeting header, the Net worth line chart (the shared OdsLineChart), and
-   the recent-transactions excerpt of the shared table. All colors use semantic
-   tokens so the page reads in both light and dark themes. */
-
-/* The net-worth chart's info tooltip: the caption, then one line per disclosure note. Authored here, so it
-   carries this page's scope even inside the tooltip's popover. */
-.dsh-nw-about {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    width: max-content;
-    max-width: 44ch;
-    white-space: normal;
-    text-align: left;
-    font-weight: var(--fw-regular);
-}
-
 /* ── Recent transactions card ──
    The card's titled header and body come from OdsCardHeader / OdsCardBody
    (.odc-card-header / .odc-card-body), not from bespoke selectors here. */

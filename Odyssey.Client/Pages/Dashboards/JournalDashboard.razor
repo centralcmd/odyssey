@@ -1,0 +1,25 @@
+@page "/"
+@page "/journal/dashboard"
+@attribute [Authorize]
+
+<PageTitle>Journal</PageTitle>
+
+@*
+    Journal dashboard — the Journal module's first page at /journal/dashboard, and the page every visit starts on:
+    sign-in lands here, and "/" redirects here (OnInitialized replaces the history entry, so the address reads
+    /journal/dashboard and the rail highlights it). It keeps the greeting (Odyssey Design System · Screens ·
+    Journal dashboard · Dashboard.jsx · docs/components-dashboards.md): a carded PageHeader "Good {part of day},
+    {first name}" with the sub-line "Your journal at a glance", then the Weather widget for the caller's weather point
+    — every role holds weather.read; dropped (not refused) without it, and the header still shows.
+*@
+
+<MudStack Spacing="6">
+    <PageHeader Title="@Greeting" Icon="@Icons.Material.Filled.SpaceDashboard">
+        <SubLine>Your journal at a glance</SubLine>
+    </PageHeader>
+
+    @if (_canReadWeather)
+    {
+        <Odyssey.Client.Pages.Weather.WeatherWidget Dashboard="DashboardKind.Journal" />
+    }
+</MudStack>

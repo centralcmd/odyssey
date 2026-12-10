@@ -1,5 +1,5 @@
 /* =============================================================
-   Internet module — Podcasts (/podcasts) and the podcast parts of Feeds
+   Library module, News group — Podcasts (/podcasts) and the podcast parts of Feeds
    (centralcmd/odyssey#559; synced from the design system ui_kits/web/podcasts.css). Loads after news.css and reuses its nw-* rules
    (filter bar, list, reading cards, dialogs); this sheet adds only what an
    episode needs. Page-level layout only: every colour is a token, every

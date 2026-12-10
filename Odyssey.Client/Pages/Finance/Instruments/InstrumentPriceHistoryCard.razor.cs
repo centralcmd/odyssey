@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Odyssey.Client.Components;
+using Odyssey.Client.Pages.Dashboards;
 using Odyssey.Dtos.Finance;
 
 namespace Odyssey.Client.Pages.Finance.Instruments;
@@ -28,8 +29,14 @@ public sealed class InstrumentPriceHistoryPageState
 
 public partial class InstrumentPriceHistoryCard
 {
-    /// <summary>The card's own page state, apart from the exchange-rate card's.</summary>
-    internal const string PageStateKey = "home-instrument-prices-page";
+    /// <summary>The dashboard this card sits on: its settings are kept per dashboard (<see cref="DashboardPageState"/>).</summary>
+    [Parameter] public DashboardKind Dashboard { get; set; } = DashboardKind.Finance;
+
+    /// <summary>The card's own page-state key on <see cref="Dashboard"/>, apart from the net-worth chart's.</summary>
+    internal string PageStateKey => DashboardPageState.Key(Dashboard, Widget);
+
+    /// <summary>The widget's name in its page-state key.</summary>
+    internal const string Widget = "instrument-prices";
 
     /// <summary>The design's default period: the last 12 months.</summary>
     internal static readonly NetWorthRange DefaultRange = new(NetWorthRangePreset.TwelveMonths);
@@ -92,7 +99,7 @@ public partial class InstrumentPriceHistoryCard
         if (!_stateLoaded)
         {
             _stateLoaded = true;
-            if (await PageState.LoadAsync<InstrumentPriceHistoryPageState>(PageStateKey) is { } kept)
+            if (await PageState.LoadWidgetAsync<InstrumentPriceHistoryPageState>(Dashboard, Widget) is { } kept)
             {
                 _selection = (kept.Ids ?? []).Select(id => id.ToString()).ToList();
                 if (kept.Range is { Error: null } range && Enum.IsDefined(range.Preset))

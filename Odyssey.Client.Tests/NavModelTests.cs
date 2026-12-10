@@ -40,11 +40,21 @@ public class NavModelTests
         Assert.False(NavModel.IsActive(Page("accounts"), "accounts-archive"));
 
     [Fact]
-    public void IsActive_root_page_owns_root_only()
+    public void IsActive_a_dashboard_owns_its_own_route_only()
     {
-        Assert.True(NavModel.IsActive(Page("home"), ""));
-        Assert.False(NavModel.IsActive(Page("home"), "accounts"));
+        Assert.True(NavModel.IsActive(Page("finance-dashboard"), "finance/dashboard"));
+        Assert.False(NavModel.IsActive(Page("finance-dashboard"), ""));
+        Assert.False(NavModel.IsActive(Page("finance-dashboard"), "journal/dashboard"));
     }
+
+    /// <summary>"journal/dashboard" sits under the Journal page's "journal" route; only the dashboard may light up.</summary>
+    [Theory]
+    [InlineData("journal/dashboard", "journal-dashboard")]
+    [InlineData("JOURNAL/Dashboard", "journal-dashboard")]
+    [InlineData("journal/42", "journal")]
+    public void IsActive_a_route_another_page_owns_outright_lights_only_that_page(string relative, string expected) =>
+        Assert.Equal([expected], NavModel.All.SelectMany(m => m.Groups).SelectMany(g => g.Items)
+            .Where(p => NavModel.IsActive(p, relative)).Select(p => p.Key));
 
     [Fact]
     public void IsActive_external_page_is_never_active() =>
@@ -64,13 +74,40 @@ public class NavModelTests
     // The Library module (issue #526): Recipes and Recipe Tags.
     [InlineData("recipes", "library")]
     [InlineData("recipe-tags", "library")]
-    [InlineData("", "dashboard")]
+    // Every content module opens on its own dashboard; "/" (no page of its own) resolves to Journal, where it lands.
+    [InlineData("finance/dashboard", "finance")]
+    [InlineData("journal/dashboard", "journal")]
+    [InlineData("library/dashboard", "library")]
+    [InlineData("weather-points", "journal")]
+    [InlineData("news", "library")]
+    [InlineData("", "journal")]
     public void ModuleOf_resolves_owning_module(string relative, string expectedModuleKey) =>
         Assert.Equal(expectedModuleKey, NavModel.ModuleOf(relative).Key);
 
     [Fact]
-    public void ModuleOf_unknown_route_falls_back_to_first_module() =>
-        Assert.Equal(NavModel.All[0].Key, NavModel.ModuleOf("nope-not-a-route").Key);
+    public void ModuleOf_unknown_route_falls_back_to_the_journal_module() =>
+        Assert.Equal(NavModel.HomeModuleKey, NavModel.ModuleOf("nope-not-a-route").Key);
+
+    /// <summary>
+    /// There is no Dashboard module and no Internet module (design system, docs/components-dashboards.md): Finance,
+    /// Journal and Library each open on their own dashboard, the first page of the rail, in a group of its own.
+    /// </summary>
+    [Fact]
+    public void The_modules_are_finance_journal_library_user_system_and_each_content_module_opens_on_its_dashboard()
+    {
+        Assert.Equal(["finance", "journal", "library", "user", "system"], NavModel.All.Select(m => m.Key));
+        foreach (var key in new[] { "finance", "journal", "library" })
+        {
+            var first = NavModel.All.Single(m => m.Key == key).Groups[0];
+            Assert.Null(first.Label);
+            Assert.False(first.NoDivider);
+            var page = Assert.Single(first.Items);
+            Assert.Equal(($"{key}-dashboard", "Dashboard", "space_dashboard", $"{key}/dashboard", (string?)null),
+                (page.Key, page.Label, page.Icon, page.Href, page.Claim));
+        }
+
+        Assert.Equal("journal/dashboard", NavModel.HomeHref);
+    }
 
     // ── NormalizePath ────────────────────────────────────────────────────────────
     [Theory]
@@ -186,16 +223,16 @@ public class NavModelTests
         Assert.Equal(NavModel.All.Count, NavModel.VisibleModules(Admin).Count);
 
     [Fact]
-    public void VisibleModules_drops_the_fully_gated_journal_module_for_a_guest()
+    public void VisibleModules_keeps_a_content_module_for_its_dashboard_alone()
     {
         var keys = NavModel.VisibleModules(NonAdmin).Select(m => m.Key).ToList();
 
-        // Every Journal page is claim-gated, so a user holding none of those claims (a Guest) must not
-        // see the Journal module at all — no dead "0 pages" row in the rail switcher / palette.
-        Assert.DoesNotContain("journal", keys);
-        // Modules that still have at least one ungated page remain.
+        // Every other Journal page is claim-gated, but the dashboard is not (sign-in lands there), so a user holding
+        // none of those claims still sees the Journal module, with the dashboard as its one page.
+        Assert.Contains("journal", keys);
+        Assert.Equal(["journal-dashboard"],
+            NavModel.AllVisiblePages(NonAdmin).Where(h => h.ModuleKey == "journal").Select(h => h.Page.Key));
         Assert.Contains("finance", keys);
-        Assert.Contains("dashboard", keys);
     }
 
     // ── Instruments (issue #452 §3.1) ────────────────────────────────────────────

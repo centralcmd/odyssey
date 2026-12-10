@@ -3,6 +3,7 @@ using Microsoft.JSInterop;
 using MudBlazor;
 using Odyssey.ApiClient.Resources;
 using Odyssey.Client.Components;
+using Odyssey.Client.Pages.Dashboards;
 using Odyssey.Client.Services;
 using Odyssey.Dtos.Internet;
 
@@ -33,7 +34,14 @@ public sealed record FeedCardSettings
 
 public partial class FeedCard
 {
-    internal const string PageStateKey = "home-feed-page";
+    /// <summary>The dashboard this card sits on: its settings are kept per dashboard (<see cref="DashboardPageState"/>).</summary>
+    [Parameter] public DashboardKind Dashboard { get; set; } = DashboardKind.Library;
+
+    /// <summary>The card's own page-state key on <see cref="Dashboard"/>.</summary>
+    internal string PageStateKey => DashboardPageState.Key(Dashboard, Widget);
+
+    /// <summary>The widget's name in its page-state key.</summary>
+    internal const string Widget = "feed";
     internal const int DefaultMaxItems = 5;
     internal const int DefaultMaxAgeHours = 72;
     internal static readonly int[] MaxItemsChoices = [5, 8, 12];
@@ -104,7 +112,7 @@ public partial class FeedCard
 
     protected override async Task OnInitializedAsync()
     {
-        var kept = await PageState.LoadAsync<FeedCardSettings>(PageStateKey);
+        var kept = await PageState.LoadWidgetAsync<FeedCardSettings>(Dashboard, Widget);
         if (kept is not null)
         {
             _settings = Normalise(kept);

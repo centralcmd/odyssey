@@ -1,0 +1,46 @@
+using Odyssey.Client.Services;
+
+namespace Odyssey.Client.Pages.Dashboards;
+
+/// <summary>
+/// The dashboard a widget sits on (design system, docs/components-dashboards.md). Every content module has one;
+/// a widget placed on two dashboards keeps its settings for each apart.
+/// </summary>
+public enum DashboardKind
+{
+    Finance,
+    Journal,
+    Library,
+}
+
+/// <summary>Where a dashboard widget keeps its settings in the reader's page state.</summary>
+public static class DashboardPageState
+{
+    /// <summary>The dashboard's route segment and key prefix: <c>finance</c>, <c>journal</c> or <c>library</c>.</summary>
+    public static string Slug(this DashboardKind dashboard) => dashboard switch
+    {
+        DashboardKind.Finance => "finance",
+        DashboardKind.Journal => "journal",
+        DashboardKind.Library => "library",
+        _ => throw new ArgumentOutOfRangeException(nameof(dashboard), dashboard, null),
+    };
+
+    /// <summary>A widget's key on one dashboard: <c>&lt;dashboard&gt;-dashboard-&lt;widget&gt;-page</c>.</summary>
+    public static string Key(DashboardKind dashboard, string widget) => $"{dashboard.Slug()}-dashboard-{widget}-page";
+
+    /// <summary>The same widget's key on the single dashboard these replaced: <c>home-&lt;widget&gt;-page</c>.</summary>
+    public static string LegacyKey(string widget) => $"home-{widget}-page";
+
+    /// <summary>
+    /// A widget's kept settings on <paramref name="dashboard"/>. With none kept there yet, the old single dashboard's
+    /// value for the same widget is read once, so nobody loses a setting; every save goes under the new key only.
+    /// </summary>
+    public static Task<T?> LoadWidgetAsync<T>(this IPageStateService pageState, DashboardKind dashboard, string widget)
+        where T : class =>
+        pageState.LoadWithFallbackAsync<T>(Key(dashboard, widget), LegacyKey(widget));
+
+    /// <summary>Reads <paramref name="key"/>, falling back to <paramref name="legacyKey"/> when nothing is kept under it.</summary>
+    public static async Task<T?> LoadWithFallbackAsync<T>(this IPageStateService pageState, string key, string legacyKey)
+        where T : class =>
+        await pageState.LoadAsync<T>(key) ?? await pageState.LoadAsync<T>(legacyKey);
+}
