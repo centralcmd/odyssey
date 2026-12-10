@@ -354,7 +354,7 @@ public class ListPageContractTests
         ["Pages/Finance/ContractTermsSection.razor"] = "one read per mounted contract, on init and after its own writes",
         ["Pages/Finance/PropertyContractsSection.razor"] = "one read per mounted property, on init",
         ["Pages/Finance/CreateTransactionDialog.razor"] = "reference data for the pickers, read once with no query input",
-        ["Pages/Finance/Home.razor"] = "dashboard figures, read once with no query input",
+        ["Pages/Finance/RecentTransactionsWidget.razor"] = "the eight newest transactions, read once with no query input",
         ["Pages/Photos/AddToAlbumDialog.razor"] = "every album, read on open and after its own create",
         ["Pages/Photos/AlbumFormDialog.razor"] = "one album's photos, read once per open",
         ["Pages/Photos/EditPhotoDialog.razor"] = "the tag list, read after its own create",

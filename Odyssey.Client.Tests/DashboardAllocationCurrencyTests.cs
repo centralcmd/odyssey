@@ -172,14 +172,14 @@ public class DashboardAllocationCurrencyTests
     private static string Between(string source, string start, string end)
     {
         var from = source.IndexOf(start, StringComparison.Ordinal);
-        Assert.True(from >= 0, $"Home.razor.cs no longer contains '{start}'.");
+        Assert.True(from >= 0, $"FinanceDashboard.razor.cs no longer contains '{start}'.");
         var to = source.IndexOf(end, from, StringComparison.Ordinal);
         return to < 0 ? source[from..] : source[from..to];
     }
 
     private static string CodeBehind() =>
-        File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "Home.razor.cs"));
+        File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "FinanceDashboard.razor.cs"));
 
     private static string Markup() =>
-        File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "Home.razor"));
+        File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "FinanceDashboard.razor"));
 }

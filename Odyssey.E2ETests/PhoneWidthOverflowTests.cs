@@ -26,7 +26,7 @@ public sealed class PhoneWidthOverflowTests(StackFixture fixture) : IAsyncLifeti
     /// <summary>Every signed-in page route.</summary>
     private static readonly string[] Routes =
     [
-        "/", "/accounts", "/transactions", "/transaction-tags", "/users", "/tax-statements", "/account",
+        "/finance/dashboard", "/journal/dashboard", "/library/dashboard", "/accounts", "/transactions", "/transaction-tags", "/users", "/tax-statements", "/account",
         "/budgets", "/contracts", "/properties", "/contacts", "/journal", "/settings",
         "/albums", "/analysis-log", "/background-jobs", "/calendar", "/currencies", "/exchange-rates", "/files",
         "/instrument-prices", "/instruments", "/journal-tags", "/legal-documents", "/locations", "/photo-tags",

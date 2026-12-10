@@ -5,6 +5,7 @@ using Odyssey.ApiClient;
 using Odyssey.ApiClient.Resources;
 using Odyssey.Client.Authorization;
 using Odyssey.Client.Components;
+using Odyssey.Client.Pages.Dashboards;
 using Odyssey.Client.Services;
 using Odyssey.Dtos.Authorization;
 using Odyssey.Dtos.Journal;
@@ -55,8 +56,14 @@ public partial class WeatherWidget
     private WeatherTileMeasures _measures = WeatherTileMeasures.ShowAll;
     private Task<WeatherCardPageState?>? _measuresLoad;
 
-    /// <summary>The card's own page-state key — the exchange-rate card's <c>home-exchange-rates-page</c> precedent.</summary>
-    internal const string PageStateKey = "home-weather-page";
+    /// <summary>The dashboard this card sits on: its settings are kept per dashboard (<see cref="DashboardPageState"/>).</summary>
+    [Parameter] public DashboardKind Dashboard { get; set; } = DashboardKind.Journal;
+
+    /// <summary>The card's own page-state key on <see cref="Dashboard"/>.</summary>
+    internal string PageStateKey => DashboardPageState.Key(Dashboard, Widget);
+
+    /// <summary>The widget's name in its page-state key.</summary>
+    internal const string Widget = "weather";
 
     [Inject] private IPageStateService PageState { get; set; } = default!;
 
@@ -80,7 +87,7 @@ public partial class WeatherWidget
         _canSetUp = user.HasPermission(PermissionClaims.WeatherPointsRead) && user.HasPermission(PermissionClaims.WeatherPointsUpdate);
         _canOpenSettings = user.HasPermission(PermissionClaims.SystemSettingsUpdate);
         _canChoose = user.HasPermission(PermissionClaims.WeatherPreferencesUpdate);
-        _measuresLoad = PageState.LoadAsync<WeatherCardPageState>(PageStateKey);
+        _measuresLoad = PageState.LoadWidgetAsync<WeatherCardPageState>(Dashboard, Widget);
         await LoadAsync();
     }
 

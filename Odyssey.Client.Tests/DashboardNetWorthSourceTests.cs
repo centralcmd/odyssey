@@ -31,10 +31,10 @@ namespace Odyssey.Client.Tests;
 public class DashboardNetWorthSourceTests
 {
     private static string CodeBehind() =>
-        File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "Home.razor.cs"));
+        File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "FinanceDashboard.razor.cs"));
 
     private static string Markup() =>
-        File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "Home.razor"));
+        File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "FinanceDashboard.razor"));
 
     [Fact]
     public void NetWorth_ComesFromTheServerTotalsEndpoint()
@@ -55,7 +55,7 @@ public class DashboardNetWorthSourceTests
         var match = Regex.Match(CodeBehind(), pattern);
         Assert.False(
             match.Success,
-            $"Home.razor.cs:{SourceLint.LineAt(CodeBehind(), match.Index)} sums account balances "
+            $"FinanceDashboard.razor.cs:{SourceLint.LineAt(CodeBehind(), match.Index)} sums account balances "
             + "client-side. Net worth is server-computed by AccountTotalsService — a local sum "
             + "skips FX conversion and the estimate replace policy.");
     }
@@ -351,7 +351,7 @@ public class DashboardNetWorthSourceTests
 
         var match = Regex.Match(text, $@"(?<![\w.]){literal}(?![\w])");
         Assert.False(match.Success,
-            $"Home.razor.cs:{SourceLint.LineAt(text, match.Index)} writes {literal} in. The point caps "
+            $"FinanceDashboard.razor.cs:{SourceLint.LineAt(text, match.Index)} writes {literal} in. The point caps "
             + "and the default window live on NetWorthHistoryQuery in Odyssey.Dtos, which the client can "
             + "reference — name the constant rather than copying the number.");
     }
@@ -370,7 +370,7 @@ public class DashboardNetWorthSourceTests
     private static string Between(string source, string start, string end)
     {
         var from = source.IndexOf(start, StringComparison.Ordinal);
-        Assert.True(from >= 0, $"Home.razor.cs no longer contains '{start}'.");
+        Assert.True(from >= 0, $"FinanceDashboard.razor.cs no longer contains '{start}'.");
         var to = source.IndexOf(end, from, StringComparison.Ordinal);
         return to < 0 ? source[from..] : source[from..to];
     }

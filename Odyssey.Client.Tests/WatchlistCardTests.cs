@@ -243,20 +243,20 @@ public class WatchlistCardTests
     }
 
     /// <summary>
-    /// Home renders the card only for <c>instrument-prices.read</c> (AC 10: no request without it) and passes the
+    /// The Finance dashboard renders the card only for <c>instrument-prices.read</c> (AC 10: no request without it) and passes the
     /// resolved currency, which stays null until <c>UserPreferences.MainCurrency ?? "NOK"</c> has been read (AC 24).
     /// </summary>
     [Fact]
-    public void Home_gates_the_card_and_hands_it_the_resolved_currency()
+    public void The_finance_dashboard_gates_the_card_and_hands_it_the_resolved_currency()
     {
         var root = ClientSource.Root;
-        var markup = File.ReadAllText(Path.Combine(root, "Pages", "Finance", "Home.razor"));
-        var code = File.ReadAllText(Path.Combine(root, "Pages", "Finance", "Home.razor.cs"));
+        var markup = File.ReadAllText(Path.Combine(root, "Pages", "Finance", "FinanceDashboard.razor"));
+        var code = File.ReadAllText(Path.Combine(root, "Pages", "Finance", "FinanceDashboard.razor.cs"));
 
         var gate = markup.IndexOf("@if (_canReadInstrumentPrices)", StringComparison.Ordinal);
         var card = markup.IndexOf("WatchlistCard", gate, StringComparison.Ordinal);
         Assert.True(gate >= 0 && card > gate);
-        Assert.True(card < markup.IndexOf("Recent transactions\">", StringComparison.Ordinal), "the card sits above Recent transactions");
+        Assert.True(card < markup.IndexOf("<RecentTransactionsWidget", StringComparison.Ordinal), "the card sits above Recent transactions");
         Assert.Contains("DisplayCurrencyCode=\"@_resolvedMainCurrency\"", markup);
         Assert.Contains("_canReadInstrumentPrices = user.HasPermission(PermissionClaims.InstrumentPricesRead);", code);
         Assert.Contains("_resolvedMainCurrency = _mainCurrencyCode;", code);

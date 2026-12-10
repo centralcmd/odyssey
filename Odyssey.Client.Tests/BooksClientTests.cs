@@ -23,15 +23,16 @@ public class BooksClientTests
     // ── Navigation ────────────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void Library_sits_between_journal_and_internet_with_books_then_reference_book_tags()
+    public void Library_sits_between_journal_and_user_with_books_then_reference_book_tags()
     {
         var keys = NavModel.All.Select(m => m.Key).ToList();
         Assert.Equal(keys.IndexOf("journal") + 1, keys.IndexOf("library"));
-        Assert.Equal(keys.IndexOf("library") + 1, keys.IndexOf("internet"));
+        Assert.Equal(keys.IndexOf("library") + 1, keys.IndexOf("user"));
 
         var library = NavModel.All.Single(m => m.Key == "library");
         Assert.Equal("local_library", library.Icon);
         Assert.Collection(library.Groups,
+            g => Assert.Equal("library-dashboard", Assert.Single(g.Items).Key),
             g =>
             {
                 Assert.Null(g.Label);
@@ -39,6 +40,7 @@ public class BooksClientTests
                 var books = g.Items[0];
                 Assert.Equal(("books", "auto_stories", PermissionClaims.BooksRead), (books.Href, books.Icon, books.Claim));
             },
+            g => Assert.Equal("News", g.Label),
             g =>
             {
                 Assert.Equal("Reference", g.Label);

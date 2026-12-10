@@ -524,6 +524,11 @@
 .odc-alloc-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .odc-alloc-card { border: 1px solid var(--mud-palette-divider); background: var(--mud-palette-background); border-radius: 8px; padding: 18px 20px; min-width: 0; }
 @media (max-width: 760px) { .odc-alloc-row { grid-template-columns: 1fr; } }
+/* One well alone (an allocation widget on a dashboard): full width of its cell. */
+.odc-alloc-row.odc-alloc-single { grid-template-columns: minmax(0, 1fr); }
+/* DashboardRow — two dashboard widgets side by side, one column under 760px (docs/components-dashboards.md). */
+.dash-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 760px) { .dash-row { grid-template-columns: 1fr; } }
 .odc-alloc-card.income .odc-legend-amt, .odc-alloc-card.income .odc-donut-total-amt { color: var(--finance-income); }
 .odc-alloc-card.expense .odc-legend-amt, .odc-alloc-card.expense .odc-donut-total-amt { color: var(--finance-expense); }
 
@@ -5396,7 +5401,7 @@ fieldset.odc-addrblock { margin: 0; padding: 0; border: 0; }
 .odc-toast-close::after { content: ''; position: absolute; inset: -2px; }
 
 /* ============================================================
-   Internet module — the news reader's shared components (issue #473)
+   The news reader (Library module) — its shared components (issue #473)
    Ported from the design-system artifact v227 (project/components/bundle.css).
    ============================================================ */
 

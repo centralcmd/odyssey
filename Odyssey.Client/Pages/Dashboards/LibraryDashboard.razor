@@ -1,0 +1,22 @@
+@page "/library/dashboard"
+@attribute [Authorize]
+
+<PageTitle>Library dashboard</PageTitle>
+
+@*
+    Library dashboard — the Library module's first page at /library/dashboard (Odyssey Design System · Screens ·
+    Library dashboard · Dashboard.jsx · docs/components-dashboards.md): a carded PageHeader "Library" with the sub-line
+    "Books, recipes and news at a glance", then the Feed widget with the feeds chosen for THIS dashboard (news.read;
+    dropped, not refused, without it — the header still shows). The ✓ and Mark all read need news.update.
+*@
+
+<MudStack Spacing="6">
+    <PageHeader Title="Library" Icon="@Icons.Material.Filled.SpaceDashboard">
+        <SubLine>Books, recipes and news at a glance</SubLine>
+    </PageHeader>
+
+    @if (_canReadNews)
+    {
+        <Odyssey.Client.Pages.Internet.FeedCard Dashboard="DashboardKind.Library" CanUpdate="_canUpdateNews" />
+    }
+</MudStack>

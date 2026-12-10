@@ -2,6 +2,7 @@ using System.Net;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
+using Odyssey.Client.Pages.Dashboards;
 using Odyssey.ApiClient;
 using Odyssey.ApiClient.Resources;
 using Odyssey.Client.Components;
@@ -73,7 +74,7 @@ public class DashboardBudgetCardTests
                     : ApiResult<BudgetTotals>.Success(answer, HttpStatusCode.OK);
             });
         var state = new Mock<IPageStateService>();
-        state.Setup(s => s.LoadAsync<DashboardBudgetPageState>(DashboardBudgetCard.PageStateKey)).ReturnsAsync(kept);
+        state.Setup(s => s.LoadAsync<DashboardBudgetPageState>(DashboardPageState.Key(DashboardKind.Finance, DashboardBudgetCard.Widget))).ReturnsAsync(kept);
         var reference = new Mock<IReferenceDataCache>();
         reference.Setup(r => r.CurrenciesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
         reference.Setup(r => r.CurrencyOptionsAsync(It.IsAny<CancellationToken>()))
@@ -147,13 +148,13 @@ public class DashboardBudgetCardTests
         var picker = cut.FindComponent<OdsInlineSelect>();
         await cut.InvokeAsync(() => picker.Instance.ValueChanged.InvokeAsync(July.BudgetId.ToString()));
 
-        h.State.Verify(s => s.QueueSave(DashboardBudgetCard.PageStateKey,
+        h.State.Verify(s => s.QueueSave(DashboardPageState.Key(DashboardKind.Finance, DashboardBudgetCard.Widget),
             It.Is<DashboardBudgetPageState>(state => state.BudgetId == July.BudgetId && state.CurrencyCode == null)), Times.Once);
         h.Api.Verify(a => a.GetTotalsAsync(July.BudgetId, null, It.IsAny<CancellationToken>()), Times.Once);
         cut.WaitForAssertion(() => Assert.Contains("Budget card now shows July. This is saved for you only.", cut.Markup));
 
         await cut.InvokeAsync(() => cut.FindComponent<OdsInlineSelect>().Instance.ValueChanged.InvokeAsync(DashboardBudget.DefaultValue));
-        h.State.Verify(s => s.QueueSave(DashboardBudgetCard.PageStateKey,
+        h.State.Verify(s => s.QueueSave(DashboardPageState.Key(DashboardKind.Finance, DashboardBudgetCard.Widget),
             It.Is<DashboardBudgetPageState>(state => state.BudgetId == null)), Times.Once);
     }
 
@@ -199,7 +200,7 @@ public class DashboardBudgetCardTests
         Assert.Equal("the budget's base currency", dialog.Instance.DefaultName);
         await cut.InvokeAsync(() => dialog.Instance.OnApply.InvokeAsync("NOK"));
 
-        h.State.Verify(s => s.QueueSave(DashboardBudgetCard.PageStateKey,
+        h.State.Verify(s => s.QueueSave(DashboardPageState.Key(DashboardKind.Finance, DashboardBudgetCard.Widget),
             It.Is<DashboardBudgetPageState>(state => state.CurrencyCode == null)), Times.Once);
         h.Api.Verify(a => a.GetTotalsAsync(June.BudgetId, null, It.IsAny<CancellationToken>()), Times.Once);
     }

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using MudBlazor.Services;
+using Odyssey.Client.Pages.Dashboards;
 using Odyssey.ApiClient;
 using Odyssey.ApiClient.Resources;
 using Odyssey.Client.Pages.Journal;
@@ -483,7 +484,7 @@ public class WeatherClientTests : IDisposable
         WeatherWidget.LocalNow = static () => new DateTime(2026, 10, 23, 12, 0, 0);
         var today = new DateOnly(2026, 10, 23);
         var state = new Mock<IPageStateService>();
-        state.Setup(s => s.LoadAsync<WeatherCardPageState>(WeatherWidget.PageStateKey))
+        state.Setup(s => s.LoadAsync<WeatherCardPageState>(DashboardPageState.Key(DashboardKind.Journal, WeatherWidget.Widget)))
             .ReturnsAsync(new WeatherCardPageState { HiddenMeasures = ["temperature", "wind", "humidity", "pressure", "uv"] });
         await using var ctx = Context(weather =>
         {
@@ -550,7 +551,7 @@ public class WeatherClientTests : IDisposable
 
         card.WaitForAssertion(() => Assert.Equal(3, card.Find(".wx-day-facts").QuerySelectorAll(".wx-day-fact").Length));
         Assert.DoesNotContain("80 %", card.Find(".wx-day").TextContent);
-        state.Verify(s => s.QueueSave(WeatherWidget.PageStateKey,
+        state.Verify(s => s.QueueSave(DashboardPageState.Key(DashboardKind.Journal, WeatherWidget.Widget),
             It.Is<WeatherCardPageState>(k => k.HiddenMeasures!.SequenceEqual(new[] { "humidity" }))), Times.Once);
     }
 
@@ -637,7 +638,7 @@ public class WeatherClientTests : IDisposable
     public async Task Show_all_then_apply_keeps_an_empty_hidden_list()
     {
         var state = new Mock<IPageStateService>();
-        state.Setup(s => s.LoadAsync<WeatherCardPageState>(WeatherWidget.PageStateKey))
+        state.Setup(s => s.LoadAsync<WeatherCardPageState>(DashboardPageState.Key(DashboardKind.Journal, WeatherWidget.Widget)))
             .ReturnsAsync(new WeatherCardPageState { HiddenMeasures = ["wind", "uv"] });
         await using var ctx = DayContext(new WeatherDayForecast { SymbolCode = "rain", CoverageHours = 24 }, state);
         var card = ctx.Render<CardWithProviders>();
@@ -648,7 +649,7 @@ public class WeatherClientTests : IDisposable
         await card.InvokeAsync(() => card.Find("button:contains('Apply')").Click());
 
         card.WaitForAssertion(() => Assert.Equal(4, card.FindAll(".wx-day-fact").Count));
-        state.Verify(s => s.QueueSave(WeatherWidget.PageStateKey,
+        state.Verify(s => s.QueueSave(DashboardPageState.Key(DashboardKind.Journal, WeatherWidget.Widget),
             It.Is<WeatherCardPageState>(k => k.HiddenMeasures != null && k.HiddenMeasures.Count == 0)), Times.Once);
     }
 
@@ -656,7 +657,7 @@ public class WeatherClientTests : IDisposable
     public async Task A_kept_choice_that_cannot_be_read_shows_every_measure()
     {
         var faulted = new Mock<IPageStateService>();
-        faulted.Setup(s => s.LoadAsync<WeatherCardPageState>(WeatherWidget.PageStateKey)).ThrowsAsync(new InvalidOperationException("storage"));
+        faulted.Setup(s => s.LoadAsync<WeatherCardPageState>(DashboardPageState.Key(DashboardKind.Journal, WeatherWidget.Widget))).ThrowsAsync(new InvalidOperationException("storage"));
         await using (var ctx = DayContext(new WeatherDayForecast { SymbolCode = "rain", MinTempC = 4, MaxTempC = 11, CoverageHours = 24 }, faulted))
         {
             var card = ctx.Render<WeatherWidget>();
@@ -665,7 +666,7 @@ public class WeatherClientTests : IDisposable
         }
 
         var none = new Mock<IPageStateService>();
-        none.Setup(s => s.LoadAsync<WeatherCardPageState>(WeatherWidget.PageStateKey)).ReturnsAsync((WeatherCardPageState?)null);
+        none.Setup(s => s.LoadAsync<WeatherCardPageState>(DashboardPageState.Key(DashboardKind.Journal, WeatherWidget.Widget))).ReturnsAsync((WeatherCardPageState?)null);
         await using (var ctx = DayContext(new WeatherDayForecast { SymbolCode = "rain", MinTempC = 4, MaxTempC = 11, CoverageHours = 24 }, none))
         {
             var card = ctx.Render<WeatherWidget>();
@@ -682,7 +683,7 @@ public class WeatherClientTests : IDisposable
         WeatherWidget.LocalNow = static () => new DateTime(2026, 10, 23, 12, 0, 0);
         var today = new DateOnly(2026, 10, 23);
         var state = new Mock<IPageStateService>();
-        state.Setup(s => s.LoadAsync<WeatherCardPageState>(WeatherWidget.PageStateKey))
+        state.Setup(s => s.LoadAsync<WeatherCardPageState>(DashboardPageState.Key(DashboardKind.Journal, WeatherWidget.Widget)))
             .ReturnsAsync(new WeatherCardPageState { HiddenMeasures = ["humidity", "pressure"] });
         Mock<IWeatherApiClient>? client = null;
         await using var ctx = Context(weather =>
@@ -711,7 +712,7 @@ public class WeatherClientTests : IDisposable
 
         card.WaitForAssertion(() => client!.Verify(w => w.CurrentAsync(null, It.IsAny<CancellationToken>()), Times.Exactly(2)));
         Assert.Equal(2, card.FindAll(".wx-day-fact").Count);
-        state.Verify(s => s.LoadAsync<WeatherCardPageState>(WeatherWidget.PageStateKey), Times.Once);
+        state.Verify(s => s.LoadAsync<WeatherCardPageState>(DashboardPageState.Key(DashboardKind.Journal, WeatherWidget.Widget)), Times.Once);
     }
 
     private static BunitContext DayContext(WeatherDayForecast forecast, Mock<IPageStateService> state)

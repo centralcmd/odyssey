@@ -1,0 +1,64 @@
+@using System.Globalization
+@using Odyssey.Dtos.Finance
+
+@*
+    RecentTransactionsWidget — the dashboard widget (Dashboard.jsx · RecentTransactionsWidget): the eight newest
+    rows from api/transactions in the shared table, drawn with the design's Description · Tag · Status · Amount ·
+    Date columns, and "View all" to the Transactions page. The caller places it only for a reader holding
+    transactions.read (dropped, not refused). It keeps no settings, so Dashboard only names where it sits.
+
+    Each amount is in its ACCOUNT's own currency, which is not necessarily the main one, and nothing converts it
+    here: the row names that currency, with its own decimals from the shared reference data.
+*@
+
+<OdsCard Flush="true" Class="ods-outline" Style="overflow:hidden;">
+    <OdsCardHeader Title="Recent transactions">
+        <Action>
+            <MudButton Variant="Variant.Text" Color="Color.Primary"
+                       OnClick="@(() => NavigationManager.NavigateTo("transactions"))">View all</MudButton>
+        </Action>
+    </OdsCardHeader>
+
+    @if (_isLoading)
+    {
+        <OdsCardBody>
+            <OdsSkeleton Variant="OdsSkeletonVariant.Text" Lines="5" />
+        </OdsCardBody>
+    }
+    else
+    {
+        @* Edge-to-edge: the table fills the card, per the design system's CardBody padding:0. *@
+        <OdsCardBody Style="padding:0;">
+            <OdsTable TRow="ExistingTransaction" Columns="Columns" Rows="_recent">
+                <Empty>
+                    <OdsEmptyState Icon="receipt_long">
+                        <Title>No transactions yet</Title>
+                        <Description>New activity will appear here as it lands in your accounts.</Description>
+                    </OdsEmptyState>
+                </Empty>
+            </OdsTable>
+        </OdsCardBody>
+    }
+</OdsCard>
+
+@code {
+    private RenderFragment<ExistingTransaction> IconCell => txn =>
+        @<span class="dsh-txn-avatar @(IsIncome(txn) ? "income" : "expense")">
+            <span class="material-icons">@(IsIncome(txn) ? "arrow_downward" : "arrow_upward")</span>
+        </span>;
+
+    private RenderFragment<ExistingTransaction> DescriptionCell => txn =>
+        @<text>@(string.IsNullOrWhiteSpace(txn.Description) ? "—" : txn.Description)</text>;
+
+    private RenderFragment<ExistingTransaction> TagCell => txn =>
+        @<OdsTagChips Tags="OdsTagChips.Tag.Of(txn.TransactionTags)" Max="2" Empty="—" />;
+
+    private RenderFragment<ExistingTransaction> StatusCell => txn =>
+        @<OdsChip Tone="StatusTone(txn.Status)" Dot="true">@txn.Status.ToString()</OdsChip>;
+
+    private RenderFragment<ExistingTransaction> AmountCell => txn =>
+        @<span class="@(IsIncome(txn) ? "dsh-amt income" : "dsh-amt expense")">@DashboardFigures.TransactionAmount(txn.Amount, txn.CurrencyCode, _minorUnitsByCode)</span>;
+
+    private RenderFragment<ExistingTransaction> DateCell => txn =>
+        @<span class="dsh-muted">@txn.TimeStamp.ToLocalTime().ToString("MMM d", CultureInfo.InvariantCulture)</span>;
+}
