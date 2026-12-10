@@ -3,9 +3,9 @@
 @*
     FeedCard — the dashboard's short unread articles (design system · Dashboard.jsx FeedCard,
     docs/components-feed-card.md). The head is a quiet "Feed" picker of article feeds (podcasts and archived feeds
-    are not offered), the unread count in plain text, ⚙ (how many to show, how old to skip) and ⋮ (Mark all read).
+    are not offered), the unread count in plain text, ⚙ (number of articles, text length, how old to skip) and ⋮ (Mark all read).
     Each row is the title in the link colour, " · time" straight after it, " · feed" revealed on hover or focus,
-    the excerpt below and a ✓ that marks it read (also revealed on hover). Nothing is marked read by opening it:
+    the text below (cut by the server to the chosen length at a word, line breaks kept, "…" when cut) and a ✓ that marks it read (also revealed on hover). Nothing is marked read by opening it:
     only ✓ and Mark all read do. Without news.update there is no ✓ and no ⋮.
 *@
 
@@ -79,9 +79,9 @@
                                         <span class="fd-meta"><span aria-hidden="true"> · </span><OdsRelativeTime Value="@When(article)" /></span>
                                         <span class="fd-meta fd-src"><span aria-hidden="true"> · </span>@article.FeedTitle</span>
                                     </p>
-                                    @if (!string.IsNullOrWhiteSpace(article.Excerpt))
+                                    @if (RowText(article) is { } text)
                                     {
-                                        <p class="fd-text">@article.Excerpt</p>
+                                        <p class="fd-text">@text</p>
                                     }
                                 </div>
                                 @if (CanUpdate)
@@ -101,5 +101,4 @@
     </OdsCardBody>
 </OdsCard>
 
-<FeedCardSettingsDialog @bind-Open="_settingsOpen" MaxItems="_settings.MaxItems" MaxAgeHours="_settings.MaxAgeHours"
-                        OnApply="ApplySettingsAsync" />
+<FeedCardSettingsDialog @bind-Open="_settingsOpen" Settings="_settings" OnApply="ApplySettingsAsync" />

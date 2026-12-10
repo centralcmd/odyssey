@@ -80,11 +80,24 @@ public sealed class NewsArticlesQueryParams : QueryParams<NewsArticleSortBy>, IV
     [StringLength(NewsLimits.MaxCursorLength)]
     public string? Cursor { get; set; }
 
+    /// <summary>
+    /// When set, each item carries <see cref="NewsArticleSummary.Text"/>: its plain text cut to at most this many
+    /// characters at a word boundary, line breaks kept. <see cref="NewsLimits.MaxBodyLength"/> asks for the whole text.
+    /// The page is then at most <see cref="NewsLimits.MaxTextPageSize"/> items.
+    /// </summary>
+    [Range(1, NewsLimits.MaxBodyLength)]
+    public int? TextLength { get; set; }
+
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (Limit is < 1 or > NewsLimits.MaxPageSize)
         {
             yield return new ValidationResult($"The limit must be between 1 and {NewsLimits.MaxPageSize}.", [nameof(Limit)]);
+        }
+        else if (TextLength is not null && Limit > NewsLimits.MaxTextPageSize)
+        {
+            yield return new ValidationResult(
+                $"With a text length the limit must be between 1 and {NewsLimits.MaxTextPageSize}.", [nameof(Limit)]);
         }
 
         if (Cursor is not null && Offset != 0)

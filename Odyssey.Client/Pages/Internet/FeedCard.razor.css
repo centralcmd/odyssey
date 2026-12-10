@@ -89,6 +89,7 @@ a.fd-title:focus-visible {
     font: 400 14px/1.5 var(--font-sans);
     color: var(--mud-palette-text-primary);
     overflow-wrap: anywhere;
+    white-space: pre-line;
 }
 
 .fd-src,

@@ -6,6 +6,7 @@ using Odyssey.Api.Tests.Infrastructure;
 using Odyssey.Context;
 using Odyssey.Core.FileStorage;
 using Odyssey.Core.Internet.News.Files;
+using Odyssey.Dtos;
 using Odyssey.Dtos.Internet;
 using Xunit;
 using static Odyssey.Api.Tests.News.NewsApiTestSupport;
@@ -66,6 +67,76 @@ public class NewsContentApiTests(NewsContentApiTests.Host host) : SharedApiHostT
         Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsync($"{Articles}/{id}/tags/{tag}", null)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsync($"{Articles}/{id}/read-state", JsonBody(new { isRead = true }))).StatusCode);
         registry.MarkAvailable(registry.Volumes.Single());
+    }
+
+    [Fact]
+    public async Task The_list_with_a_text_length_cuts_each_body_at_a_word_and_keeps_its_line_breaks()
+    {
+        var factory = Factory.ForCaller(AllNewsClaims);
+        var feed = await factory.SeedFeedAsync();
+        var ids = await factory.SeedArticlesAsync(feed, 2);
+        await factory.SeedTextAsync(feed, ids[0], "First line here.\nSecond line goes on for a while.");
+        await factory.SeedTextAsync(feed, ids[1], "  Short.  ");
+        using var client = factory.CreateClient();
+
+        var cut = await (await client.GetAsync($"{Articles}?feedIds={feed}&textLength=26")).ReadAsync<NewsArticlePage>();
+        var whole = await (await client.GetAsync($"{Articles}?feedIds={feed}&textLength={NewsLimits.MaxBodyLength}")).ReadAsync<NewsArticlePage>();
+        var none = await (await client.GetAsync($"{Articles}?feedIds={feed}")).ReadAsync<NewsArticlePage>();
+
+        var first = cut.Items.Single(i => i.Id == ids[0]);
+        Assert.Equal(("First line here.\nSecond", true), (first.Text, first.TextTruncated));
+        var second = cut.Items.Single(i => i.Id == ids[1]);
+        Assert.Equal(("Short.", false), (second.Text, second.TextTruncated));
+        var full = whole.Items.Single(i => i.Id == ids[0]);
+        Assert.Equal(("First line here.\nSecond line goes on for a while.", false), (full.Text, full.TextTruncated));
+        Assert.All(none.Items, i => Assert.Equal((null, null), (i.Text, i.TextTruncated)));
+        Assert.All(cut.Items, i => Assert.StartsWith("Excerpt of", i.Excerpt, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_list_with_a_text_length_falls_back_to_the_excerpt_for_a_missing_omitted_or_unreachable_file()
+    {
+        var factory = Factory.ForCaller(AllNewsClaims);
+        var feed = await factory.SeedFeedAsync();
+        var missing = (await factory.SeedArticlesAsync(feed, 1, "Missing"))[0];
+        await DeleteFileAsync(factory, await factory.SeedTextAsync(feed, missing, "Body that is gone"));
+        var omitted = (await factory.SeedArticlesAsync(feed, 1, "Omitted", omitted: NewsBodyOmittedReason.TooComplex))[0];
+        var kept = (await factory.SeedArticlesAsync(feed, 1, "Kept"))[0];
+        await factory.SeedTextAsync(feed, kept, "The stored body.");
+        using var client = factory.CreateClient();
+
+        var page = await (await client.GetAsync($"{Articles}?feedIds={feed}&textLength=10")).ReadAsync<NewsArticlePage>();
+        Assert.Equal(("Excerpt of", true), (page.Items.Single(i => i.Id == missing).Text, page.Items.Single(i => i.Id == missing).TextTruncated));
+        Assert.Equal("Excerpt of", page.Items.Single(i => i.Id == omitted).Text);
+        Assert.Equal(("The stored", true), (page.Items.Single(i => i.Id == kept).Text, page.Items.Single(i => i.Id == kept).TextTruncated));
+
+        var registry = factory.Services.GetRequiredService<FileStorageVolumeRegistry>();
+        registry.MarkDegraded(registry.Volumes.Single(), new IOException("test"));
+        try
+        {
+            var response = await client.GetAsync($"{Articles}?feedIds={feed}&textLength=500");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var degraded = await response.ReadAsync<NewsArticlePage>();
+            Assert.Equal(("Excerpt of Kept 0", false), (degraded.Items.Single(i => i.Id == kept).Text, degraded.Items.Single(i => i.Id == kept).TextTruncated));
+        }
+        finally
+        {
+            registry.MarkAvailable(registry.Volumes.Single());
+        }
+    }
+
+    [Theory]
+    [InlineData("textLength=0")]
+    [InlineData("textLength=262145")]
+    [InlineData("textLength=300&limit=51")]
+    public async Task A_text_length_out_of_range_or_with_a_page_over_its_cap_is_400(string query)
+    {
+        var factory = Factory.ForCaller(AllNewsClaims);
+        using var client = factory.CreateClient();
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"{Articles}?{query}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"{Articles}?limit=51")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"{Articles}?textLength=300&limit={NewsLimits.MaxTextPageSize}")).StatusCode);
     }
 
     [Fact]
