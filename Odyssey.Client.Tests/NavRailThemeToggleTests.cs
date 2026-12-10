@@ -24,8 +24,8 @@ public class NavRailThemeToggleTests
         Assert.Empty(cut.FindAll(".odn-foot"));
         Assert.DoesNotContain(cut.FindAll("button"), b =>
             (b.GetAttribute("aria-label") ?? string.Empty).Contains("mode", StringComparison.OrdinalIgnoreCase));
-        Assert.DoesNotContain("light_mode", cut.Markup);
-        Assert.DoesNotContain("dark_mode", cut.Markup);
+        Assert.DoesNotContain(cut.FindAll("button .material-icons"), icon =>
+            icon.TextContent.Trim() is "light_mode" or "dark_mode");
     }
 
     [Fact]

@@ -24,7 +24,7 @@ public class OdsSwitchAccessibleNameTests
     }
 
     [Fact]
-    public async Task Visible_text_named_by_id_names_the_input()
+    public async Task AriaLabelledBy_wins_over_a_stray_aria_labelledby()
     {
         await using var ctx = NewContext();
         var cut = ctx.Render<OdsSwitch>(p => p

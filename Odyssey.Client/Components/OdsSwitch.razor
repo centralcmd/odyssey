@@ -94,6 +94,10 @@
 
     private readonly string _inputId = $"ods-switch-{Guid.NewGuid():N}";
 
+    private int _resetKey;
+    private bool _focusAfterReset;
+    private int? _lastResetKey;
+
     /// <summary>
     /// <see cref="UserAttributes"/>, with <see cref="AriaLabelledBy"/> on top only when it is set. Never pass
     /// <c>aria-labelledby</c> as an explicit attribute: even a null one reaches MudSwitch's attribute dictionary and
@@ -113,9 +117,6 @@
             return attributes;
         }
     }
-    private int _resetKey;
-    private bool _focusAfterReset;
-    private int? _lastResetKey;
 
     protected override void OnParametersSet()
     {

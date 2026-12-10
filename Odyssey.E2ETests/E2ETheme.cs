@@ -24,6 +24,7 @@ internal static class E2ETheme
     /// back to the page the test was on. Unlike <see cref="IsDarkAsync"/> it cannot race the preference load
     /// that follows sign-in, during which the root shows the dark-first default.
     /// </summary>
+    /// <remarks>Like <see cref="SetAsync"/>, it reloads the page: call it before the test builds page state.</remarks>
     public static async Task<bool> SavedIsDarkAsync(IPage page)
     {
         var returnTo = page.Url;
