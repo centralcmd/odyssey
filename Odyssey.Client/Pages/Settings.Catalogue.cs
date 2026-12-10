@@ -878,7 +878,7 @@ public partial class Settings
         ]),
         // Exchange rates: the two global sync settings save with the page, and
         // Manage currencies links to /currencies, where the sync status, Run now, which currencies are
-        // synced and each one's own start date live. The run history is on /background-jobs (issue #410).
+        // synced and each one's own start date live. The run history is on /background-job-runs (issue #410).
         new("Exchange rates", Icons.Material.Filled.CurrencyExchange,
         [
             new("exchangeRateHistoryStartDate", "history", "History start date",

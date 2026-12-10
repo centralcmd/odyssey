@@ -18,23 +18,16 @@ namespace Odyssey.Client.Pages;
 
 public partial class BackgroundJobs
 {
-    /// <summary>The user-preference key the filters persist under (#410 §3.7).</summary>
-    public const string PageKey = "background-jobs-page";
-
-    public const string HistoryHeadingId = "bgj-history-h";
-
-    public const string FirstFilterId = "bgj-filter-job";
-
-    public const string DatesCaptionId = "bgj-dates-caption";
+    /// <summary>The jobs page's route, without a leading slash (relative to the base href).</summary>
+    public const string Route = "background-jobs";
 
     public const string JobsHeadingId = "bgj-jobs-h";
 
-    /// <summary>A burst of multi-select toggles is one request (X11).</summary>
-    public static readonly TimeSpan FilterDebounce = TimeSpan.FromMilliseconds(300);
+    /// <summary>The order the Health column sorts in: the attention healths first, worst first.</summary>
+    internal static readonly IReadOnlyList<JobHealth> HealthOrder =
+        [JobHealth.NotTicking, JobHealth.Failing, JobHealth.Held, JobHealth.Overdue, JobHealth.Healthy, JobHealth.Idle, JobHealth.NotConfigured];
 
     [Inject] private IBackgroundJobsApiClient Api { get; set; } = default!;
-
-    [Inject] private IPageStateService PageState { get; set; } = default!;
 
     [Inject] private AuthenticationStateProvider AuthenticationStateProvider { get; set; } = default!;
 
@@ -42,17 +35,12 @@ public partial class BackgroundJobs
 
     [Inject] private IJSRuntime Js { get; set; } = default!;
 
-    [Inject] private IClipboardService Clipboard { get; set; } = default!;
+    [Inject] private NavigationManager Navigation { get; set; } = default!;
 
     [Inject] private INewsApiClient News { get; set; } = default!;
 
-    /// <summary><c>?job=</c> — repeatable; each value passes the allow-list (F13, FS3, S-N4).</summary>
-    [SupplyParameterFromQuery(Name = "job")]
-    public string[]? JobQuery { get; set; }
-
     private readonly CancellationTokenSource _lifetime = new();
     private readonly ListLoader _overviewLoader = new();
-    private readonly ListLoader _runsLoader = new();
 
     private OdsLiveAnnouncer? _polite;
     private OdsLiveAnnouncer? _assertive;
@@ -75,24 +63,10 @@ public partial class BackgroundJobs
     private string _workerHealthKey = string.Empty;
     private ITimer? _cooldownTimer;
 
-    // ── Filters and the run log ────────────────────────────────────────────────────────────────────
-    private JobRunFilters _filters = JobRunFilters.Default;
-    private ITimer? _filterDebounce;
-    private bool _tzUtc;
-    private List<ExistingJobRun> _runs = [];
-    private int _total;
-    private int _page = 1;
-    private bool _runsLoading = true;
-    private bool _runsRefetching;
-    private bool _runsError;
-    private bool _runsBadFilters;
-
-    // ── Run now, follows, details ──────────────────────────────────────────────────────────────────
+    // ── Run now, follows ───────────────────────────────────────────────────────────────────────
     private readonly HashSet<JobType> _inFlight = [];
     private readonly List<FollowedRun> _follows = [];
-    private readonly Dictionary<Guid, JobRunDetailState> _details = [];
     private string? _focusAfterRender;
-    private string _appliedJobQuery = string.Empty;
 
     protected override async Task OnInitializedAsync()
     {
@@ -105,8 +79,7 @@ public partial class BackgroundJobs
         _canRun = user.HasPermission(PermissionClaims.SystemSettingsUpdate);
         _canReadNewsStatus = user.HasPermission(PermissionClaims.FileStorageRead);
 
-        await RestoreFiltersAsync();
-        await Task.WhenAll(LoadOverviewAsync(), LoadRunsAsync(RunsAnnouncement.None), LoadNewsStatusAsync());
+        await Task.WhenAll(LoadOverviewAsync(), LoadNewsStatusAsync());
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -123,59 +96,6 @@ public partial class BackgroundJobs
         }
         catch (JSException)
         {
-        }
-    }
-
-    // ── Restore ────────────────────────────────────────────────────────────────────────────────────
-
-    // Stored values and every ?job= value pass the allow-list by exact name and are de-duplicated; anything dropped
-    // rewrites the stored state (FS3). A ?job= link is persisted like any filter choice (S-FS3).
-    private async Task RestoreFiltersAsync()
-    {
-        var stored = await PageState.LoadAsync<BackgroundJobsPageState>(PageKey);
-        var filters = JobRunFilters.FromState(stored);
-        _appliedJobQuery = JobQueryKey;
-        if (JobQuery is { Length: > 0 } query)
-        {
-            var linked = JobRunAllowList.Clean(query, BackgroundJobPresentation.Jobs);
-            if (linked.Count > 0)
-            {
-                filters = filters with { Jobs = linked };
-            }
-        }
-
-        _filters = filters;
-        if (stored is null || stored.Fingerprint != filters.ToState().Fingerprint)
-        {
-            PageState.QueueSave(PageKey, filters.ToState());
-        }
-    }
-
-    private string JobQueryKey => JobQuery is { Length: > 0 } query ? string.Join('\n', query) : string.Empty;
-
-    /// <summary>
-    /// A navigation to <c>/background-jobs?job=…</c> while the page is already showing reuses this component, so the
-    /// link is applied here as well as on first load: the Job filter becomes the linked jobs, persisted like any
-    /// choice (frontend review on PR #418). A link whose every value fails the allow-list changes nothing.
-    /// </summary>
-    protected override async Task OnParametersSetAsync()
-    {
-        var key = JobQueryKey;
-        if (key == _appliedJobQuery)
-        {
-            return;
-        }
-
-        _appliedJobQuery = key;
-        if (JobQuery is not { Length: > 0 } query)
-        {
-            return;
-        }
-
-        var linked = JobRunAllowList.Clean(query, BackgroundJobPresentation.Jobs);
-        if (linked.Count > 0 && !linked.SequenceEqual(_filters.Jobs))
-        {
-            await ApplyAsync(_filters with { Jobs = linked });
         }
     }
 
@@ -272,10 +192,6 @@ public partial class BackgroundJobs
 
     private BackgroundJobSummary? SummaryOf(JobType job) => _overview?.Jobs.FirstOrDefault(j => j.JobType == job);
 
-    /// <summary>A run whose job the caller cannot read the detail of: its nulled counts read "Not shown" (F-N5).</summary>
-    private bool NotShown(ExistingJobRun run) =>
-        JobVisuals.ContainsKey(run.JobType) && SummaryOf(run.JobType) is { CanReadDetail: false };
-
     /// <summary>One line per worker-health block that reports a problem; a null block (no claim) is not shown (V4).</summary>
     internal static List<string> WorkerHealthLines(BackgroundJobsWorkerHealth? health)
     {
@@ -307,7 +223,7 @@ public partial class BackgroundJobs
             Severity = j.Health is JobHealth.Failing or JobHealth.NotTicking ? PageHeaderSeverity.Error : PageHeaderSeverity.Warning,
             Message = ProblemText(j),
             ViewLabel = $"Show {JobOf(j.JobType).Lower} runs",
-            OnView = EventCallback.Factory.Create(this, () => ShowRunsAsync(j.JobType)),
+            OnView = EventCallback.Factory.Create(this, () => ShowRuns(j.JobType)),
         })
         .ToList();
 
@@ -326,249 +242,93 @@ public partial class BackgroundJobs
         };
     }
 
-    // ── Filters ────────────────────────────────────────────────────────────────────────────────────
+    // ── The jobs table ─────────────────────────────────────────────────────────────────────────────
 
-    private string DateCaption => _tzUtc
-        ? "Format yyyy-mm-dd. Days in UTC — your time zone wasn’t recognised"
-        : $"Format yyyy-mm-dd. Days in your time zone, {Time.LocalTimeZone.Id}";
+    private IReadOnlyList<BackgroundJobSummary> JobRows => _overview?.Jobs ?? [];
 
-    /// <summary>Today in the zone the Started days are read in, so neither end can be picked in the future.</summary>
-    private DateTime StartedMax => (_tzUtc ? Time.GetUtcNow().UtcDateTime : Time.GetLocalNow().DateTime).Date;
+    /// <summary>"Show {job} runs" / a row's Show runs: the run history, filtered to that job (X5, F18).</summary>
+    private void ShowRuns(JobType job) => Navigation.NavigateTo(BackgroundJobRuns.RouteFor(job));
 
-    private string TimeZoneToSend => _tzUtc ? "UTC" : Time.LocalTimeZone.Id;
+    private static int HealthRank(BackgroundJobSummary j) => RankIn(HealthOrder, j.Health);
 
-    private Task OnJobsChanged(IReadOnlyCollection<string> values) =>
-        Debounce(_filters with { Jobs = JobRunAllowList.Clean(values, BackgroundJobPresentation.Jobs) });
-
-    private Task OnStatusesChanged(IReadOnlyCollection<string> values) =>
-        Debounce(_filters with { Statuses = JobRunAllowList.Clean(values, BackgroundJobPresentation.Statuses) });
-
-    private Task OnTriggersChanged(IReadOnlyCollection<string> values) =>
-        Debounce(_filters with { Triggers = JobRunAllowList.Clean(values, BackgroundJobPresentation.Triggers) });
-
-    // MudDatePicker raises ValueChanged with the date the page itself just set, so an unchanged day is not a change
-    // (docs/frontend-mudblazor-gotchas.md).
-    private Task OnStartedFromChanged(DateTime? value) => ToDateOnly(value) == _filters.StartedFrom
-        ? Task.CompletedTask
-        : ApplyAsync(_filters with { StartedFrom = ToDateOnly(value) });
-
-    private Task OnStartedToChanged(DateTime? value) => ToDateOnly(value) == _filters.StartedTo
-        ? Task.CompletedTask
-        : ApplyAsync(_filters with { StartedTo = ToDateOnly(value) });
-
-    private Task OnSortChanged(OdsTableSort sort) =>
-        sort == _filters.Sort ? Task.CompletedTask : ApplyAsync(_filters with { Sort = sort });
-
-    private Task OnPageSizeChanged(int size)
+    private static int RankIn<T>(IReadOnlyList<T> order, T value)
     {
-        var next = OdsPageSizes.Batch.Contains(size) ? size : JobRunFilters.DefaultPageSize;
-        return next == _filters.PageSize ? Task.CompletedTask : ApplyAsync(_filters with { PageSize = next });
-    }
-
-    // A multi-select toggle shows at once and is queried 300 ms after the last one, so a burst is one request (X11).
-    private Task Debounce(JobRunFilters next)
-    {
-        _filters = next;
-        _filterDebounce?.Dispose();
-        _filterDebounce = Time.CreateTimer(_ => InvokeAsync(() => ApplyAsync(_filters)), null, FilterDebounce, Timeout.InfiniteTimeSpan);
-        return Task.CompletedTask;
-    }
-
-    // Every application returns to page 1, persists (never the dates) and announces the count (a user change).
-    private Task ApplyAsync(JobRunFilters next)
-    {
-        _filterDebounce?.Dispose();
-        _filterDebounce = null;
-        _filters = next;
-        _page = 1;
-        PageState.QueueSave(PageKey, next.ToState());
-        return LoadRunsAsync(RunsAnnouncement.Count);
-    }
-
-    private async Task ResetFiltersAsync()
-    {
-        _filterDebounce?.Dispose();
-        _filterDebounce = null;
-        _filters = JobRunFilters.Default;
-        _page = 1;
-        PageState.QueueSave(PageKey, _filters.ToState());
-        _focusAfterRender = FirstFilterId;
-        await LoadRunsAsync(RunsAnnouncement.Reset);
-    }
-
-    /// <summary>"Show {job} runs": the Job filter set to that job, page 1, focus on the Run history heading (X5, F18).</summary>
-    private Task ShowRunsAsync(JobType job)
-    {
-        _focusAfterRender = HistoryHeadingId;
-        return ApplyAsync(_filters with { Jobs = [job.ToString()] });
-    }
-
-    private Task OnPageChanged(int page)
-    {
-        _page = page;
-        return LoadRunsAsync(RunsAnnouncement.Count);
-    }
-
-    private static DateOnly? ToDateOnly(DateTime? value) => value is { } date ? DateOnly.FromDateTime(date) : null;
-
-    private static DateTime? ToDateTime(DateOnly? value) => value?.ToDateTime(TimeOnly.MinValue);
-
-    // ── The run log ────────────────────────────────────────────────────────────────────────────────
-
-    private enum RunsAnnouncement { None, Count, Reset }
-
-    // Only a user's filter, sort or page change announces "{n} runs"; a programmatic re-read does not (X11, F-N4).
-    // ListLoader numbers each request and cancels the previous one, so a slower earlier response is dropped (V1).
-    private async Task LoadRunsAsync(RunsAnnouncement announcement)
-    {
-        if (_runsError || _runsBadFilters)
+        for (var i = 0; i < order.Count; i++)
         {
-            _runsError = false;
-            _runsBadFilters = false;
-            _runsLoading = true;
-        }
-        else if (!_runsLoading)
-        {
-            _runsRefetching = true;
-        }
-
-        StateHasChanged();
-
-        var response = await _runsLoader.RunAsync(ct => Api.ListRunsAsync(_page, _filters.PageSize, _filters.ToRequest(TimeZoneToSend), ct));
-        if (response.IsSuperseded)
-        {
-            return;
-        }
-
-        var result = response.Value;
-
-        // A 400 keyed tz retries once in UTC, and the page remembers it for its lifetime (S-N1, V2). A 400 keyed
-        // anything else never retries.
-        if (!_tzUtc && _filters.HasDates && result.Status == HttpStatusCode.BadRequest && result.Problem?.ErrorFor("tz") is not null)
-        {
-            _tzUtc = true;
-            response = await _runsLoader.RunAsync(ct => Api.ListRunsAsync(_page, _filters.PageSize, _filters.ToRequest(TimeZoneToSend), ct));
-            if (response.IsSuperseded)
+            if (EqualityComparer<T>.Default.Equals(order[i], value))
             {
-                return;
-            }
-
-            result = response.Value;
-        }
-
-        _runsLoading = false;
-        _runsRefetching = false;
-        if (result.IsSuccess && result.Value is { } paged)
-        {
-            // Retention pruning (or another tab) can shrink the log under the page being shown: a page past the last
-            // one is re-read as the last, rather than left as "No runs yet" with the pager hidden (frontend review on
-            // PR #418).
-            var lastPage = Math.Max(1, (paged.TotalCount + _filters.PageSize - 1) / _filters.PageSize);
-            if (paged.Items.Count == 0 && paged.TotalCount > 0 && _page > lastPage)
-            {
-                _page = lastPage;
-                await LoadRunsAsync(announcement);
-                return;
-            }
-
-            _runs = [.. paged.Items];
-            _total = paged.TotalCount;
-            var count = Plural(paged.TotalCount, "run", "runs");
-            if (announcement == RunsAnnouncement.Count)
-            {
-                _announce.SayCount(count);
-            }
-            else if (announcement == RunsAnnouncement.Reset)
-            {
-                _announce.SayCount($"Filters reset. {count}");
+                return i;
             }
         }
-        else
-        {
-            _runs = [];
-            _total = 0;
-            _runsBadFilters = result.Status == HttpStatusCode.BadRequest;
-            _runsError = !_runsBadFilters;
-        }
-
-        StateHasChanged();
+        return int.MaxValue;
     }
 
-    private Task RetryRunsAsync() => LoadRunsAsync(RunsAnnouncement.None);
-
-    // Seconds, not minutes: a manual run beside a scheduled one can start in the same minute, and two rows sharing one
-    // "Show details for …" name could not be told apart (frontend review on PR #418).
-    internal static string RowLabel(ExistingJobRun run) => $"{JobOf(run.JobType).Name} run started {RunTime.Precise(run.StartedAtUtc)}";
-
-    private IReadOnlyList<OdsMenuItem> RunActions(ExistingJobRun run, OdsRecordActionContext _) =>
+    private IReadOnlyList<OdsRecordColumn<BackgroundJobSummary>> JobColumns =>
     [
+        new() { Key = "job", HeaderText = "Job", Sortable = true, SortType = OdsSortType.Text, SortValue = j => JobOf(j.JobType).Name, Cell = JobNameCell },
+        new() { Key = "health", HeaderText = "Health", Sortable = true, SortType = OdsSortType.Status, SortValue = j => HealthRank(j), Cell = HealthCell },
         new()
         {
-            Icon = "fingerprint",
-            Label = "Copy run ID",
-            OnClick = EventCallback.Factory.Create(this, () => Clipboard.CopyAsync(run.Id.ToString(), OdsCopied.Id("Run"))),
+            Key = "lastWork", HeaderText = "Last work done", Sortable = true, SortType = OdsSortType.Date,
+            SortValue = j => j.LastRun is { } last ? last.FinishedAtUtc ?? last.StartedAtUtc : null, Cell = LastWorkCell,
+        },
+        new() { Key = "next", HeaderText = "Next", Cell = (j, _) => b => b.AddContent(0, NextLine(j)) },
+        new()
+        {
+            Key = "last24h", HeaderText = "24 h",
+            Cell = (j, _) => b => b.AddContent(0, $"{Plural(j.Totals.Last24h.Runs, "run", "runs")} · {Count(j.Totals.Last24h.Failed)} failed"),
         },
     ];
 
-    private IReadOnlyList<OdsRecordColumn<ExistingJobRun>> Columns =>
-    [
-        new()
-        {
-            Key = nameof(JobRunSortBy.StartedAt), HeaderText = "Started", Sortable = true, SortType = OdsSortType.Date,
-            SortValue = r => r.StartedAtUtc, Cell = StartedCell,
-        },
-        new()
-        {
-            Key = nameof(JobRunSortBy.JobType), HeaderText = "Job", Sortable = true, SortType = OdsSortType.Text,
-            SortValue = r => (int)r.JobType, Cell = (r, _) => b => b.AddContent(0, JobOf(r.JobType).Name),
-        },
-        new() { Key = "trigger", HeaderText = "Trigger", Cell = (r, _) => b => b.AddContent(0, TriggerOf(r.Trigger)) },
-        new()
-        {
-            Key = nameof(JobRunSortBy.Status), HeaderText = "Status", Sortable = true, SortType = OdsSortType.Status,
-            SortValue = r => (int)r.Status, Cell = StatusCell,
-        },
-        new()
-        {
-            Key = nameof(JobRunSortBy.Duration), HeaderText = "Duration", Sortable = true, SortType = OdsSortType.Number,
-            Align = OdsAlign.End, SortValue = r => r.DurationMs,
-            Cell = (r, _) => b => b.AddContent(0, r.DurationMs is { } ms ? Duration(ms) : r.Status == JobRunStatus.Running ? "Running" : "Ongoing"),
-        },
-        new() { Key = "processed", HeaderText = "Processed", Align = OdsAlign.End, Cell = (r, _) => CountCell(r, r.ItemsProcessed) },
-        new() { Key = "failed", HeaderText = "Failed", Align = OdsAlign.End, Cell = (r, _) => CountCell(r, r.ItemsFailed) },
-        new() { Key = "problem", HeaderText = "Problem", Cell = (r, _) => b => b.AddContent(0, ProblemOf(r)) },
-    ];
-
-    private string ProblemOf(ExistingJobRun run) => run.FailureCategory is { } category
-        ? FailureOf(category)
-        : run.Status == JobRunStatus.Held
-            ? HeldOf(run.HeldReason) is { } held ? JobRunDetailBodyBase.Capitalize(held) : NotShown(run) ? "Not shown" : "Held"
-            : "None";
-
-    // ── Details ────────────────────────────────────────────────────────────────────────────────────
-
-    private JobRunDetailState? DetailStateOf(Guid id) => _details.GetValueOrDefault(id);
-
-    // On first expand (and again when a Refresh dropped a live entry while it was open). A retry replaces a failure.
-    private async Task EnsureDetailAsync(Guid id)
+    /// <summary>
+    /// A row's actions: Run now — the job's Run item under the header menu's rules, so absent where the menu has none —
+    /// and Show runs. An unavailable Run now is kept and names its state ("Run now — available 10:52"), as the menu item
+    /// does; OdsMenuItem omits a Disabled item, so choosing it says when the job can run instead.
+    /// </summary>
+    internal IReadOnlyList<OdsMenuItem> JobActions(BackgroundJobSummary job, OdsRecordActionContext _)
     {
-        if (_details.TryGetValue(id, out var current) && current.Status != JobRunDetailStatus.Failed)
+        var items = new List<OdsMenuItem>(2);
+        if (RunItemFor(job.JobType) is { } run)
         {
-            return;
+            var visual = JobOf(job.JobType);
+            var label = _inFlight.Contains(job.JobType)
+                ? $"Starting {visual.Lower}…"
+                : run.Disabled && job.ManualRunAvailableAtUtc is { } at ? $"Run now — available {RunTime.Clock(at)}" : "Run now";
+            items.Add(new OdsMenuItem
+            {
+                Icon = "play_arrow",
+                Label = label,
+                AriaLabel = $"{label} — {visual.Name}",
+                OnClick = EventCallback.Factory.Create(this, () =>
+                {
+                    if (run.Disabled)
+                    {
+                        SayUnavailable(job);
+                    }
+                    else
+                    {
+                        Detach(() => RunNowAsync(job.JobType));
+                    }
+                }),
+            });
         }
 
-        _details[id] = JobRunDetailState.Loading;
-        StateHasChanged();
-        var result = await Api.GetRunAsync(id, _lifetime.Token);
-        if (_lifetime.IsCancellationRequested)
+        items.Add(new OdsMenuItem
         {
-            return;
-        }
+            Icon = "manage_search",
+            Label = "Show runs",
+            AriaLabel = $"Show runs — {JobOf(job.JobType).Name}",
+            OnClick = EventCallback.Factory.Create(this, () => ShowRuns(job.JobType)),
+        });
+        return items;
+    }
 
-        _details[id] = result.IsSuccess && result.Value is { } detail
-            ? new JobRunDetailState(JobRunDetailStatus.Loaded, detail)
-            : new JobRunDetailState(result.Status == HttpStatusCode.NotFound ? JobRunDetailStatus.Gone : JobRunDetailStatus.Failed);
-        StateHasChanged();
+    private void SayUnavailable(BackgroundJobSummary job)
+    {
+        var name = JobOf(job.JobType).Name;
+        _announce.Say(_inFlight.Contains(job.JobType)
+            ? $"{name} is starting."
+            : job.ManualRunAvailableAtUtc is { } at ? $"{name} can run again at {RunTime.Clock(at)}." : $"{name} can’t run right now.");
     }
 
     // ── Run now ────────────────────────────────────────────────────────────────────────────────────
@@ -585,44 +345,39 @@ public partial class BackgroundJobs
     {
         get
         {
-            if (!_canRun)
-            {
-                return [];
-            }
-
-            var now = Time.GetUtcNow().UtcDateTime;
-            var items = new List<RunItem>();
-            foreach (var job in BackgroundJobPresentation.Jobs)
-            {
-                var visual = JobOf(job);
-                // A job with no Run label has no manual run at all (the file-analysis queue, issue #444).
-                if (visual.RunLabel is null)
-                {
-                    continue;
-                }
-
-                var summary = SummaryOf(job);
-                if (_overview is not null && summary is not { CanRunNow: true })
-                {
-                    continue;
-                }
-
-                if (_inFlight.Contains(job))
-                {
-                    items.Add(new RunItem(job, $"Starting {visual.Lower}…", visual.MenuIcon, true));
-                }
-                else if (summary?.ManualRunAvailableAtUtc is { } at && DateTime.SpecifyKind(at, DateTimeKind.Utc) > now)
-                {
-                    items.Add(new RunItem(job, $"{visual.RunLabel} — available {RunTime.Clock(at)}", visual.MenuIcon, true));
-                }
-                else
-                {
-                    items.Add(new RunItem(job, visual.RunLabel!, visual.MenuIcon, false));
-                }
-            }
-
-            return items;
+            return [.. BackgroundJobPresentation.Jobs.Select(RunItemFor).OfType<RunItem>()];
         }
+    }
+
+    /// <summary>One job's Run item, or <c>null</c> where it has none (see <see cref="RunItems"/>).</summary>
+    internal RunItem? RunItemFor(JobType job)
+    {
+        if (!_canRun)
+        {
+            return null;
+        }
+
+        var visual = JobOf(job);
+        // A job with no Run label has no manual run at all (the file-analysis queue, issue #444).
+        if (visual.RunLabel is null)
+        {
+            return null;
+        }
+
+        var summary = SummaryOf(job);
+        if (_overview is not null && summary is not { CanRunNow: true })
+        {
+            return null;
+        }
+
+        if (_inFlight.Contains(job))
+        {
+            return new RunItem(job, $"Starting {visual.Lower}…", visual.MenuIcon, true);
+        }
+
+        return summary?.ManualRunAvailableAtUtc is { } at && DateTime.SpecifyKind(at, DateTimeKind.Utc) > Time.GetUtcNow().UtcDateTime
+            ? new RunItem(job, $"{visual.RunLabel} — available {RunTime.Clock(at)}", visual.MenuIcon, true)
+            : new RunItem(job, visual.RunLabel!, visual.MenuIcon, false);
     }
 
     /// <summary>Runs a menu item's work without holding the menu open (MudMenu waits for its handler) — the Currencies pattern (F20).</summary>
@@ -686,8 +441,8 @@ public partial class BackgroundJobs
         }
     }
 
-    // The overview and the runs, re-read without announcing a count.
-    private Task ReloadAsync() => Task.WhenAll(LoadOverviewAsync(), LoadRunsAsync(RunsAnnouncement.None), LoadNewsStatusAsync());
+    // The overview and the news status, re-read.
+    private Task ReloadAsync() => Task.WhenAll(LoadOverviewAsync(), LoadNewsStatusAsync());
 
     private async Task LoadNewsStatusAsync()
     {
@@ -706,13 +461,8 @@ public partial class BackgroundJobs
 
     private async Task RefreshAsync()
     {
-        foreach (var id in _details.Where(pair => pair.Value.IsLive).Select(pair => pair.Key).ToList())
-        {
-            _details.Remove(id);
-        }
-
         _announce.Say("Background jobs refreshed", AnnouncementKind.Refresh);
-        await Task.WhenAll(LoadOverviewAsync(announceChanges: true), LoadRunsAsync(RunsAnnouncement.None), LoadNewsStatusAsync());
+        await Task.WhenAll(LoadOverviewAsync(announceChanges: true), LoadNewsStatusAsync());
     }
 
     // ── Follow ─────────────────────────────────────────────────────────────────────────────────────
@@ -750,7 +500,9 @@ public partial class BackgroundJobs
 
     private async Task FollowAsync(FollowedRun follow)
     {
-        var result = await JobRunFollower.FollowAsync(Api, follow.RunId, Time, detail => InvokeAsync(() => ApplyTick(detail)), follow.Cancellation.Token, FollowDelay);
+        // A tick changes nothing on screen: the run history is another page, and the job's row changes when the follow
+        // ends and the overview is re-read.
+        var result = await JobRunFollower.FollowAsync(Api, follow.RunId, Time, _ => Task.CompletedTask, follow.Cancellation.Token, FollowDelay);
         if (result.End == FollowEnd.Stopped || _lifetime.IsCancellationRequested)
         {
             return;
@@ -774,28 +526,6 @@ public partial class BackgroundJobs
                     break;
             }
         });
-    }
-
-    // A tick touches only the followed run: its detail entry and its table row, updated in place (F-N2).
-    private void ApplyTick(JobRunDetail detail)
-    {
-        _details[detail.Id] = new JobRunDetailState(JobRunDetailStatus.Loaded, detail);
-        var index = _runs.FindIndex(r => r.Id == detail.Id);
-        if (index >= 0)
-        {
-            _runs[index] = _runs[index] with
-            {
-                Status = detail.Status,
-                FailureCategory = detail.FailureCategory,
-                HeldReason = detail.HeldReason,
-                FinishedAtUtc = detail.FinishedAtUtc,
-                DurationMs = detail.DurationMs,
-                ItemsProcessed = detail.ItemsProcessed,
-                ItemsFailed = detail.ItemsFailed,
-            };
-        }
-
-        StateHasChanged();
     }
 
     private async Task StopFollowingAsync(FollowedRun follow)
@@ -827,7 +557,7 @@ public partial class BackgroundJobs
         follow.Cancellation.Dispose();
         if (active == follow.StopId)
         {
-            _focusAfterRender = _follows.Count == 0 ? HistoryHeadingId : _follows[Math.Min(index, _follows.Count - 1)].StopId;
+            _focusAfterRender = _follows.Count == 0 ? JobsHeadingId : _follows[Math.Min(index, _follows.Count - 1)].StopId;
         }
 
         StateHasChanged();
@@ -836,7 +566,6 @@ public partial class BackgroundJobs
     public void Dispose()
     {
         _lifetime.Cancel();
-        _filterDebounce?.Dispose();
         _cooldownTimer?.Dispose();
         foreach (var follow in _follows)
         {
@@ -844,7 +573,6 @@ public partial class BackgroundJobs
         }
 
         _overviewLoader.Dispose();
-        _runsLoader.Dispose();
         _announce?.Dispose();
         _lifetime.Dispose();
     }
