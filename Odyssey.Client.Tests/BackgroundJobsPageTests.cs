@@ -545,8 +545,12 @@ public class BackgroundJobsPageTests
         await using var f = NewFixture();
         Starts(f, JobType.Weather, runId);
         var status = JobRunStatus.Running;
+        // A tick that finds the run still Running renders nothing, so WaitForAssertion (which re-checks on renders)
+        // could miss the read: the test awaits the read itself instead.
+        var firstRead = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         f.Api.Setup(a => a.GetRunAsync(runId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() => Detail(runId, JobType.Weather, status));
+            .ReturnsAsync(() => Detail(runId, JobType.Weather, status))
+            .Callback(() => firstRead.TrySetResult());
         var steps = new FollowSteps();
         var cut = await RenderLoaded(f, steps);
         await cut.InvokeAsync(() => cut.Instance.RunNowAsync(JobType.Weather));
@@ -555,7 +559,8 @@ public class BackgroundJobsPageTests
         cut.WaitForAssertion(() => f.Api.Verify(a => a.GetOverviewAsync(It.IsAny<CancellationToken>()), Times.Exactly(2)));
 
         steps.Step();
-        cut.WaitForAssertion(() => f.Api.Verify(a => a.GetRunAsync(runId, It.IsAny<CancellationToken>()), Times.Once));
+        await firstRead.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        f.Api.Verify(a => a.GetRunAsync(runId, It.IsAny<CancellationToken>()), Times.Once);
         f.Api.Verify(a => a.GetOverviewAsync(It.IsAny<CancellationToken>()), Times.Exactly(2));
 
         status = JobRunStatus.Succeeded;
