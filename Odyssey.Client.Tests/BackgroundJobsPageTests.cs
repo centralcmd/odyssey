@@ -16,6 +16,7 @@ using Odyssey.Client.Services;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Application;
 using Odyssey.Dtos.Authorization;
+using Odyssey.Dtos.Journal;
 using Xunit;
 
 namespace Odyssey.Client.Tests;
@@ -400,6 +401,38 @@ public class BackgroundJobsPageTests
     }
 
     [Fact]
+    public async Task A_thumbnail_worker_problem_is_an_alert_in_the_photo_thumbnails_row()
+    {
+        var overview = Overview(Job(JobType.FileStorageMaintenance), Job(JobType.PhotoThumbnails));
+        overview.WorkerHealth = new BackgroundJobsWorkerHealth { Thumbnails = new ThumbnailWorkerHealth { State = ThumbnailWorkerState.PolicyFailed } };
+        await using var f = NewFixture(overview);
+        var cut = await RenderLoaded(f, rows: 2);
+        const string line = "Photo thumbnails are stopped: the image decoder failed its security check.";
+
+        Assert.Contains(cut.FindAll(".alert-body"), b => b.TextContent.Contains(line, StringComparison.Ordinal));
+        Assert.Contains(cut.FindAll("button.alert-fix"), b => b.TextContent.Contains("Show photo thumbnails runs", StringComparison.Ordinal));
+
+        cut.Find("button[aria-label='Show details for File-storage maintenance']").Click();
+        cut.Find("button[aria-label='Show details for Photo thumbnails']").Click();
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll(".bgj-job-detail").Count));
+        var alert = Assert.Single(cut.FindAll(".bgj-job-detail .mud-alert"));
+        Assert.Contains(line, alert.TextContent, StringComparison.Ordinal);
+        Assert.Contains("Photo thumbnails", alert.Closest("tr")!.PreviousElementSibling!.TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_job_held_by_its_worker_problem_counts_once_in_need_attention()
+    {
+        var overview = Overview(Job(JobType.FileStorageMaintenance, j => j.Health = JobHealth.Held), Job(JobType.Weather, j => j.Health = JobHealth.Failing));
+        overview.WorkerHealth = new BackgroundJobsWorkerHealth { FileStorage = new FileStorageWorkerHealth { FailingWorkers = 1, FailingChecks = ["V3"] } };
+        await using var f = NewFixture(overview);
+        var cut = await RenderLoaded(f, rows: 2);
+
+        Assert.Equal("2", OverviewTiles(cut).Single(t => t.Label == "Need attention").Value);
+        Assert.Equal(2, BackgroundJobs.JobsNeedingAttention(overview));
+    }
+
+    [Fact]
     public async Task A_worker_health_problem_is_an_attention_line_and_an_alert_in_its_jobs_row()
     {
         var overview = Overview(Job(JobType.FileStorageMaintenance), Job(JobType.PhotoThumbnails), Job(JobType.Weather));
@@ -422,7 +455,6 @@ public class BackgroundJobsPageTests
         Assert.Contains(line, alert.TextContent, StringComparison.Ordinal);
         Assert.Contains("File-storage maintenance", alert.Closest("tr")!.PreviousElementSibling!.TextContent, StringComparison.Ordinal);
     }
-
 
     // ── Run items per canRunNow (AC 12) ─────────────────────────────────────────────────────────────────
 
@@ -679,7 +711,8 @@ public class BackgroundJobsPageTests
         current = failing;
         await Refresh(f, cut, 2);
 
-        cut.WaitForAssertion(() => Assert.Contains("1 job needs attention", cut.Instance.Announcements.Requested));
+        // Exchange-rate sync failing, and file-storage maintenance held by its worker: two jobs, as the tile counts.
+        cut.WaitForAssertion(() => Assert.Contains("2 jobs need attention", cut.Instance.Announcements.Requested));
         Assert.Contains(workerLine, cut.Instance.Announcements.Requested);
 
         current = healthy;
@@ -745,7 +778,7 @@ public class BackgroundJobsPageTests
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find(".bgj-job-detail h3.bgj-h3")));
         var tile = cut.Find(".bgj-job-detail");
         Assert.Equal("News storage", tile.QuerySelector("h3")!.TextContent.Trim());
-        Assert.NotNull(tile.QuerySelector("section[aria-label='News storage'] .bgj-news"));
+        Assert.NotNull(tile.QuerySelector(".bgj-news-sec .bgj-news"));
         Assert.Empty(cut.FindAll("section[aria-label='Overview'] .bgj-news"));
         Assert.Contains("Text storage quota reached — raise it in Settings", tile.TextContent, StringComparison.Ordinal);
         Assert.Equal("settings", tile.QuerySelector(".bgj-warn a")!.GetAttribute("href"));
@@ -761,7 +794,7 @@ public class BackgroundJobsPageTests
 
         cut.WaitForElement("button[aria-label='Show details for News feeds']").Click();
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".bgj-job-detail")));
-        Assert.Empty(cut.FindAll("section[aria-label='News storage']"));
+        Assert.Empty(cut.FindAll(".bgj-news-sec"));
         Assert.Empty(cut.FindAll(".bgj-warn"));
         news.Verify(n => n.GetStatusAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -769,7 +802,13 @@ public class BackgroundJobsPageTests
     [Fact]
     public async Task The_news_storage_panel_is_shared_by_the_three_news_storage_jobs_with_ids_of_its_own()
     {
-        var news = NewsWith(TextFull() with { TopFeedsByImageBytes = [new() { FeedId = Guid.NewGuid(), DisplayTitle = "Feed", ImageBytes = 1L << 30 }] });
+        // Image, text and audio all filled, so every id the panel can carry is rendered three times.
+        var news = NewsWith(TextFull() with
+        {
+            TopFeedsByImageBytes = [new() { FeedId = Guid.NewGuid(), DisplayTitle = "Feed", ImageBytes = 1L << 30 }],
+            AudioQuotaBytes = 2L << 30,
+            TopFeedsByAudioBytes = [new() { FeedId = Guid.NewGuid(), DisplayTitle = "Podcast", AudioBytes = 1L << 30 }],
+        });
         await using var f = NewFixture(claims: [.. Admin, PermissionClaims.FileStorageRead], news: news);
         var cut = await RenderLoaded(f);
         cut.WaitForAssertion(() => news.Verify(n => n.GetStatusAsync(It.IsAny<CancellationToken>()), Times.Once));
@@ -780,12 +819,14 @@ public class BackgroundJobsPageTests
         }
 
         cut.WaitForAssertion(() => Assert.Equal(4, cut.FindAll(".bgj-job-detail").Count));
-        var panels = cut.FindAll("section[aria-label='News storage']");
+        var panels = cut.FindAll(".bgj-news-sec");
         Assert.Equal(3, panels.Count);
         // Each panel sits in its own job's detail row, never in Weather's.
         var owners = panels.Select(p => p.Closest("tr")!.PreviousElementSibling!.QuerySelector(".bgj-job-name > span:last-child")!.TextContent.Trim()).ToList();
         Assert.Equal(["Article extraction", "News feeds", "Podcast downloads"], owners.Order(StringComparer.Ordinal));
         var ids = cut.FindAll(".bgj-news [id]").Select(e => e.Id).ToList();
+        Assert.Contains(ids, id => id!.EndsWith("-top-audio", StringComparison.Ordinal));
+        Assert.Contains(ids, id => id!.EndsWith("-audio", StringComparison.Ordinal));
         Assert.Equal(ids.Count, ids.Distinct().Count());
         foreach (var labelled in cut.FindAll(".bgj-news [aria-labelledby]"))
         {

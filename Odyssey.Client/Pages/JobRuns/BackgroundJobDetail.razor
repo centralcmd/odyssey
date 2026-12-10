@@ -101,10 +101,12 @@
     </div>
     @if (NewsStatus is { } news && NewsStorageJobs.Contains(Job.JobType))
     {
-        <section class="bgj-news-sec" aria-label="News storage">
+        @* A plain block under its h3, not a region: up to three such rows can be open, and three landmarks of one name
+           would crowd the landmark list (accessibility review on PR #700). *@
+        <div class="bgj-news-sec">
             <h3 class="bgj-h3">News storage</h3>
             <NewsStatusPanel Status="news" />
-        </section>
+        </div>
     }
 </div>
 

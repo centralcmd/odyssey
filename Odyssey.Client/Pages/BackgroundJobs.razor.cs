@@ -118,7 +118,7 @@ public partial class BackgroundJobs
         {
             _overview = overview;
             _overviewError = false;
-            var problems = overview.Jobs.Count(j => AttentionHealths.Contains(j.Health));
+            var problems = JobsNeedingAttention(overview);
             var workerHealth = string.Join('\n', WorkerHealthLines(overview.WorkerHealth));
             if (announceChanges)
             {
@@ -192,13 +192,23 @@ public partial class BackgroundJobs
     private BackgroundJobSummary? SummaryOf(JobType job) => _overview?.Jobs.FirstOrDefault(j => j.JobType == job);
 
     /// <summary>One line per worker-health block that reports a problem; a null block (no claim) is not shown (V4).</summary>
+    /// <summary>The worker-health lines alone: what the Refresh announcement compares and reads out.</summary>
     internal static List<string> WorkerHealthLines(BackgroundJobsWorkerHealth? health) =>
         [.. WorkerHealthProblems(health).Select(p => p.Text)];
 
-    /// <summary>The Overview's "Need attention": the Attention lines, jobs and worker-health problems alike.</summary>
-    private int AttentionCount => _overview is { } overview
-        ? overview.Jobs.Count(j => AttentionHealths.Contains(j.Health)) + WorkerHealthProblems(overview.WorkerHealth).Count
-        : 0;
+    /// <summary>The Overview's "Need attention": what <see cref="JobsNeedingAttention"/> counts, or 0 before the overview.</summary>
+    private int AttentionCount => _overview is { } overview ? JobsNeedingAttention(overview) : 0;
+
+    /// <summary>
+    /// The jobs behind the Attention lines: those Failing, Not ticking, Held or Overdue, and those a worker-health problem
+    /// holds. A job held by its worker problem counts once, though it has two lines; the Refresh announcement uses the
+    /// same count, so the tile and "{n} jobs need attention" agree (architecture and frontend reviews on PR #700).
+    /// </summary>
+    internal static int JobsNeedingAttention(BackgroundJobsOverview overview) =>
+        overview.Jobs.Where(j => AttentionHealths.Contains(j.Health)).Select(j => j.JobType)
+            .Concat(WorkerHealthProblems(overview.WorkerHealth).Select(p => p.Job))
+            .Distinct()
+            .Count();
 
     private IReadOnlyList<RunningJobRun> RunningOf(JobType job) =>
         _overview is { } overview ? [.. overview.Running.Where(r => r.JobType == job)] : [];
