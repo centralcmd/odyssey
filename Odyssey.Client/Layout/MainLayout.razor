@@ -33,9 +33,9 @@
                 <a class="ods-skip-link" href="#main-content" inert="@_paletteOpen">Skip to main content</a>
 
                 <NavRail @ref="_navRail" Current="@_current" CanView="_canView" SwitcherOpen="_switcherOpen"
-                         IsDark="_isDark" Inert="_paletteOpen"
+                         Inert="_paletteOpen"
                          OnNavigate="OnNavigate" OnOpenSwitcher="ToggleSwitcher"
-                         OnOpenPalette="OpenPalette" OnToggleDark="ToggleDark" />
+                         OnOpenPalette="OpenPalette" />
 
                 @if (_switcherOpen)
                 {

@@ -90,12 +90,6 @@ public sealed class CalendarAttachmentReflowTests(StackFixture fixture) : IAsync
     private static Task SetTextScaleAsync(IPage page, string scale) =>
         page.EvaluateAsync("s => { document.documentElement.style.fontSize = s; }", scale);
 
-    private static async Task<bool> IsDarkAsync(IPage page) =>
-        await page.EvaluateAsync<bool>("() => document.documentElement.dataset.theme === 'dark'");
-
-    private static Task ToggleThemeAsync(IPage page, bool fromDark) =>
-        page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = fromDark ? "Switch to light mode" : "Switch to dark mode" }).ClickAsync();
-
     // ── Fixtures over the API ────────────────────────────────────────────────
 
     private sealed record Api(IAPIRequestContext Request, string BaseUrl, string Token);
@@ -200,8 +194,8 @@ public sealed class CalendarAttachmentReflowTests(StackFixture fixture) : IAsync
             })).GetProperty("recurrencePatternId").GetGuid();
 
             await page.GotoAsync("/calendar");
+            startedDark = await E2ETheme.SavedIsDarkAsync(page);
             await page.GetByRole(AriaRole.Radio, new PageGetByRoleOptions { Name = "Month" }).ClickAsync();
-            startedDark = await IsDarkAsync(page);
 
             foreach (var pass in new[] { "first theme", "second theme" })
             {
@@ -232,10 +226,10 @@ public sealed class CalendarAttachmentReflowTests(StackFixture fixture) : IAsync
 
                 if (!flipped)
                 {
-                    await ToggleThemeAsync(page, startedDark);
+                    // The theme is set on Preferences, so the calendar reloads: back to the month view.
+                    await E2ETheme.SetAsync(page, !startedDark);
                     flipped = true;
-                    await page.WaitForFunctionAsync(
-                        $"() => (document.documentElement.dataset.theme === 'dark') === {(!startedDark).ToString().ToLowerInvariant()}");
+                    await page.GetByRole(AriaRole.Radio, new PageGetByRoleOptions { Name = "Month" }).ClickAsync();
                 }
             }
         }
@@ -246,7 +240,7 @@ public sealed class CalendarAttachmentReflowTests(StackFixture fixture) : IAsync
             if (flipped)
             {
                 await page.Keyboard.PressAsync("Escape");
-                await ToggleThemeAsync(page, !startedDark);
+                await E2ETheme.SetAsync(page, startedDark);
             }
 
             if (eventId is { } e)

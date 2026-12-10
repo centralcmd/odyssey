@@ -1,6 +1,7 @@
 @* Icon rail — the resting navigation for the active module (design-system module-nav redesign).
-   Brand · search (⌘K) · module switcher chip · module label · the active module's page buttons ·
-   theme toggle pinned to the bottom. Plain buttons + material-icons ligatures, matching the .odn-* kit. *@
+   Brand · search (⌘K) · module switcher chip · module label · the active module's page buttons.
+   No theme toggle: light/dark is set in User → Preferences only (design system).
+   Plain buttons + material-icons ligatures, matching the .odn-* kit. *@
 
 <aside class="odn-rail" inert="@Inert">
     <div class="odn-brand"><OdsBrandMark Size="30" /></div>
@@ -35,15 +36,6 @@
             }
         }
     </nav>
-
-    <div class="odn-foot">
-        <button type="button" class="odn-railbtn odn-tip"
-                data-tip="@(IsDark ? "Light mode" : "Dark mode")"
-                aria-label="@(IsDark ? "Switch to light mode" : "Switch to dark mode")"
-                @onclick="OnToggleDark">
-            <span class="material-icons" aria-hidden="true">@(IsDark ? "light_mode" : "dark_mode")</span>
-        </button>
-    </div>
 </aside>
 
 @code {
@@ -54,7 +46,6 @@
     [Parameter, EditorRequired] public Func<NavPage, bool> CanView { get; set; } = _ => true;
 
     [Parameter] public bool SwitcherOpen { get; set; }
-    [Parameter] public bool IsDark { get; set; }
 
     /// <summary>When true, the rail is removed from tab order + the AT tree (a modal overlay is open).</summary>
     [Parameter] public bool Inert { get; set; }
@@ -62,7 +53,6 @@
     [Parameter] public EventCallback<NavPage> OnNavigate { get; set; }
     [Parameter] public EventCallback OnOpenSwitcher { get; set; }
     [Parameter] public EventCallback OnOpenPalette { get; set; }
-    [Parameter] public EventCallback OnToggleDark { get; set; }
 
     private NavModule _module = NavModel.All[0];
     private IReadOnlyList<NavGroup> _groups = [];
