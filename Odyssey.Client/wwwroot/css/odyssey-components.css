@@ -3000,7 +3000,6 @@ tr:focus-within > .odc-rowactions.reveal,
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 0 auto;
 }
 .odn-divider { height: 1px; width: 30px; background: var(--mud-palette-divider); margin: 2px 0 6px; flex: 0 0 auto; }
-.odn-subdiv { height: 1px; width: 24px; background: var(--mud-palette-divider); margin: 5px 0; flex: 0 0 auto; }
 .odn-foot { margin-top: auto; padding-top: 10px; display: flex; }
 
 /* module popover */

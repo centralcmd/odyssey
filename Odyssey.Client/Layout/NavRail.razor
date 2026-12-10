@@ -20,13 +20,9 @@
     <div class="odn-divider"></div>
 
     <nav aria-label="@($"{_module.Label} pages")" style="display:contents;">
-        @for (var gi = 0; gi < _groups.Count; gi++)
+        @* One run of buttons: the divider under the module label is the rail's only one (design system). *@
+        @foreach (var group in _groups)
         {
-            var group = _groups[gi];
-            @if (gi > 0 && !group.NoDivider)
-            {
-                <div class="odn-subdiv"></div>
-            }
             @foreach (var item in group.Items)
             {
                 var active = NavModel.IsActive(item, Current);
