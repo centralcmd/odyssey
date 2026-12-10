@@ -11,23 +11,23 @@
          advisory GHSA-q939-rpr3-3284. 4.14.0 depends on SSH.NET 2026.0.0 and clears it. -->
     <PackageVersion Include="Testcontainers.MySql" Version="4.17.0" />
     <PackageVersion Include="Xunit.SkippableFact" Version="1.5.85" />
-    <PackageVersion Include="MailKit" Version="5.0.0" />
+    <PackageVersion Include="MailKit" Version="5.1.0" />
     <PackageVersion Include="Ical.Net" Version="5.2.4" />
     <PackageVersion Include="Mapster" Version="10.0.14" />
     <!-- Pure-managed (Apache-2.0) EXIF/IPTC/XMP reader for the Photos module (issue #321). No native
          dependency — chosen over ImageSharp (Split license) / Magick.NET / SkiaSharp for METADATA, which is all
          the API reads. It stays the only image library the API loads. -->
-    <PackageVersion Include="MetadataExtractor" Version="2.9.3" />
+    <PackageVersion Include="MetadataExtractor" Version="2.10.0" />
     <!-- Photo thumbnails (issue #362, user decision): Magick.NET Q8 (Apache-2.0), a native ImageMagick, referenced by
          Odyssey.Worker ONLY — it decodes untrusted uploads, so it never loads in the API, Odyssey.Core or the
          migrations image (a source lint enforces it). Patch policy (§7.5.8): a critical or actively exploited
          ImageMagick or libwebp CVE within 72 h, other Magick.NET security releases within 14 days. 15.x ships the
          linux-musl-x64 native the Alpine worker image needs, but no linux-musl-arm64 one. -->
-    <PackageVersion Include="Magick.NET-Q8-AnyCPU" Version="15.1.1" />
+    <PackageVersion Include="Magick.NET-Q8-AnyCPU" Version="15.1.2" />
     <!-- News reader HTML (issue #470 §7.10, §7.11): AngleSharp (MIT), a managed HTML5 parser run on untrusted feed
          content with no loader, no scripting and no CSS, and only after the nesting pre-scan has accepted the fragment.
          Never below 1.5.0 (GHSA-pgww-w46g-26qg, the annotation-xml mXSS); nothing serialises its tree back to HTML. -->
-    <PackageVersion Include="AngleSharp" Version="1.11.0" />
+    <PackageVersion Include="AngleSharp" Version="1.11.1" />
     <PackageVersion Include="Microsoft.AspNetCore.App.Internal.Assets" Version="10.0.16" />
     <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.16" />
     <PackageVersion Include="Microsoft.AspNetCore.Components.Authorization" Version="10.0.16" />
@@ -51,14 +51,14 @@
          Keep this on the same version as the other three EF entries. -->
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="9.0.23" />
     <PackageVersion Include="Microsoft.NET.Sdk.WebAssembly.Pack" Version="10.0.16" />
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <!-- Deliberately ahead of Pomelo 9.0.0's own dependency (MySqlConnector >= 2.4.0, compiled
          against 2.x). Pomelo only floors it, so restore accepts 3.x, and a binary break would surface
          only at runtime against a real server: Odyssey.IntegrationTests (Testcontainers MariaDB) is the
          tier that proves this pairing. If that tier fails after a bump here, hold this at 2.x until
          Pomelo supports 3.x. -->
     <PackageVersion Include="MySqlConnector" Version="3.0.0" />
-    <PackageVersion Include="MudBlazor" Version="9.14.0" />
+    <PackageVersion Include="MudBlazor" Version="9.15.0" />
     <PackageVersion Include="Pomelo.EntityFrameworkCore.MySql" Version="9.0.0" />
     <PackageVersion Include="QRCoder" Version="1.9.0" />
     <PackageVersion Include="Scalar.AspNetCore" Version="3.4.3" />
