@@ -1,6 +1,6 @@
 {
  "artifact": "https://claude.ai/artifact/VkrcragM9HGn1cXKkANizr",
- "version": "1796926310-3362",
+ "version": "1796927392-9bd3",
  "syncedOn": "2026-12-10",
  "files": {
   "project/README.md": "9cfd83ecaea69893cb668d201656bbc55f97926ffca0d8e1f6b1c95e0a2bc85a",
@@ -854,7 +854,7 @@
   "project/docs/components-dialogs.md": "837b81775b4496d5d0d284df030fc947b84f77858e0621ed1bf9327e7d8f8fae",
   "project/docs/components-event-rail.md": "24ee46b155841dfcdcefb88ce4ae35f70ff5649d77f0925aeaec40f1392a54b9",
   "project/docs/components-exchange-rate-sync.md": "d5d56d7d3c5909b0f60bb518711de6bc0412fa91560f5d93bba16dd51a1e2a97",
-  "project/docs/components-feed-card.md": "ee0c67fc9f67b27f183571fb2513eb797fb8a9e14268595930d6752d13ccec5d",
+  "project/docs/components-feed-card.md": "8da76e2863602d97924b986a19892092d9dd8cc3271b1ac29647fde9d82b0936",
   "project/docs/components-files-and-file-analysis.md": "b3c97f4e87580757c9a717886633c113c59ad023ed83bc5b94f0c9cc05f7b341",
   "project/docs/components-instruments.md": "f3e02b2f1058fbed42965f085d9ae392fb122a895107e1f181fcda811c750bc0",
   "project/docs/components-locations.md": "58d5245b7258ebe9c3ccc18485d07c76248397bb38d257c0707e488d3c309571",

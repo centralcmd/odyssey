@@ -125,6 +125,38 @@ public class NewsContentApiTests(NewsContentApiTests.Host host) : SharedApiHostT
         }
     }
 
+    [Fact]
+    public async Task The_list_reads_at_most_its_page_budget_of_text_and_gives_later_items_their_excerpt()
+    {
+        var factory = Factory.ForCaller(AllNewsClaims);
+        var feed = await factory.SeedFeedAsync();
+        var whole = NewsLimits.MaxTextPageChars / NewsLimits.MaxBodyLength;
+        var ids = await factory.SeedArticlesAsync(feed, whole + 1, step: TimeSpan.FromMinutes(-1));
+        var body = new string('w', NewsLimits.MaxBodyLength - 1) + ".";
+        foreach (var id in ids)
+        {
+            await factory.SeedTextAsync(feed, id, body);
+        }
+
+        await factory.WithContextAsync(async context =>
+        {
+            foreach (var article in context.NewsArticles.Where(a => ids.Contains(a.NewsArticleId)))
+            {
+                article.BodyLength = body.Length;
+            }
+
+            await context.SaveChangesAsync();
+        });
+        using var client = factory.CreateClient();
+
+        var page = await (await client.GetAsync($"{Articles}?feedIds={feed}&limit={whole + 1}&textLength={NewsLimits.MaxBodyLength}")).ReadAsync<NewsArticlePage>();
+
+        Assert.Equal(whole + 1, page.Items.Count);
+        Assert.All(page.Items.Take(whole), i => Assert.Equal((body.Length, false), (i.Text!.Length, i.TextTruncated)));
+        var last = page.Items[^1];
+        Assert.Equal((last.Excerpt, true), (last.Text, last.TextTruncated));
+    }
+
     [Theory]
     [InlineData("textLength=0")]
     [InlineData("textLength=262145")]

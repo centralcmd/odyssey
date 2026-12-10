@@ -89,6 +89,10 @@ public class NewsTextTests
         Assert.Equal(("😀😀", true), NewsText.Cut("😀😀😀", 2));
 
     [Fact]
+    public void Cut_drops_a_high_surrogate_left_dangling_by_a_bounded_read() =>
+        Assert.Equal(("ab cd", true), NewsText.Cut("ab cd \uD83D", 5));
+
+    [Fact]
     public void Excerpt_is_cut_at_a_word_boundary_and_is_one_line()
     {
         var excerpt = NewsText.Excerpt("one two\n\nthree four five", 14);

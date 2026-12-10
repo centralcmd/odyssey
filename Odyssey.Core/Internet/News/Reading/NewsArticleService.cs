@@ -127,7 +127,9 @@ public sealed class NewsArticleService(
     /// <c>textLength</c>: each item's text, read from its plain-text file as a bounded stream (just enough characters to
     /// place the cut) and cut by <see cref="NewsText.Cut"/>. One query finds every item's file. The list stays usable
     /// when files are not: an omitted body, a missing file or an unavailable store falls back to the excerpt, cut the
-    /// same way, and the first unavailable read stops further reads for the page.
+    /// same way, and the first unavailable read stops further reads for the page. The page reads at most
+    /// <see cref="NewsLimits.MaxTextPageChars"/> characters in all: an item whose read would pass that budget gets its
+    /// excerpt, so one request cannot read 50 whole bodies.
     /// </summary>
     private async Task FillTextAsync(List<NewsArticleSummary> items, int textLength, CancellationToken cancellationToken)
     {
@@ -151,15 +153,18 @@ public sealed class NewsArticleService(
         // Enough UTF-16 units for textLength + 1 code points, so the cut can see the character after it.
         var readChars = (int)Math.Min(NewsLimits.MaxBodyLength, (2L * textLength) + 2);
         var storageUp = StorageAvailable();
+        var budget = NewsLimits.MaxTextPageChars;
         foreach (var item in items)
         {
             string? body = null;
             if (storageUp && bodies.TryGetValue(item.Id, out var row) && row.BodyOmittedReason is null
-                && files.TryGetValue(item.Id, out var objectId))
+                && files.TryGetValue(item.Id, out var objectId)
+                && Math.Min(readChars, row.BodyLength > 0 ? row.BodyLength : readChars) is var need && need <= budget)
             {
                 try
                 {
-                    body = await ReadTextAsync(objectId, $"article {item.Id}", cancellationToken, readChars);
+                    body = await ReadTextAsync(objectId, $"article {item.Id}", cancellationToken, Math.Min(readChars, budget));
+                    budget -= body?.Length ?? 0;
                 }
                 catch (NewsException ex) when (ex.Code == NewsErrorCodes.StorageUnavailable)
                 {
