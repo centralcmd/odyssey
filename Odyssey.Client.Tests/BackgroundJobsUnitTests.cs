@@ -375,10 +375,10 @@ public class BackgroundJobsUnitTests
     [Fact]
     public void A_held_tile_and_attention_row_fall_back_when_the_reason_is_withheld_or_unknown()
     {
-        Assert.Equal("Held — details need photo access", BackgroundJobTile.HeldLine(Held(JobType.PhotoThumbnails, null, canRead: false)));
-        Assert.Equal("Held", BackgroundJobTile.HeldLine(Held(JobType.PhotoThumbnails, null, canRead: true)));
-        Assert.Equal("Held", BackgroundJobTile.HeldLine(Held(JobType.PhotoThumbnails, JobHeldReason.Unknown, canRead: true)));
-        Assert.Equal("Held: storage check failed (VolumeLost)", BackgroundJobTile.HeldLine(
+        Assert.Equal("Held — details need photo access", BackgroundJobDetail.HeldLine(Held(JobType.PhotoThumbnails, null, canRead: false)));
+        Assert.Equal("Held", BackgroundJobDetail.HeldLine(Held(JobType.PhotoThumbnails, null, canRead: true)));
+        Assert.Equal("Held", BackgroundJobDetail.HeldLine(Held(JobType.PhotoThumbnails, JobHeldReason.Unknown, canRead: true)));
+        Assert.Equal("Held: storage check failed (VolumeLost)", BackgroundJobDetail.HeldLine(
             Held(JobType.FileStorageMaintenance, JobHeldReason.StorageCheckFailed, canRead: true) with { HeldCheck = "VolumeLost" }));
 
         Assert.Equal("Photo thumbnails is held.", BackgroundJobs.ProblemText(Held(JobType.PhotoThumbnails, null, canRead: false)));

@@ -638,7 +638,7 @@ as a queued job; the match step runs in the **api**.
   queued.
 - **Nothing is re-sent automatically.** A worker that dies mid-call leaves the job `Failed / interrupted`,
   reported to the user as "possibly sent"; a job no worker claims within 15 minutes fails as `not_started`,
-  "not sent". The run log at `/background-jobs` has a **File analysis** entry with no *Run now*.
+  "not sent". The run history at `/background-job-runs` has a **File analysis** entry with no *Run now*.
 - **What the match step sends**: contact names and aliases, and tag names and descriptions — never alias
   labels, notes or organisation numbers. Each request is bounded at 200 000 characters: over it, aliases are
   left out for that run, then tag descriptions; names are never shed, so a household whose names alone are
@@ -1743,7 +1743,7 @@ Issue #409 records the runs of every catalogued worker job in one table, `JobRun
 last tick per job in `JobHeartbeats`. The catalogue, with each job's claims, is `Odyssey.Core/Jobs/JobCatalogue.cs`:
 exchange-rate sync, weather, file-storage maintenance, photo thumbnails, statement analysis (issue #444),
 instrument-price sync (#446), the news fetch (#470) and the recurrence key backfill (#519).
-**`/background-jobs`** reads both; everything there is under `system-settings.read` (Admin), and a job's own
+**`/background-jobs`** (the jobs) and **`/background-job-runs`** (the run history) read both; everything there is under `system-settings.read` (Admin), and a job's own
 counters additionally need that job's read claim (`weather.points.read`, `file-storage.read`, `photos.read`,
 `file-analysis.read`, `news-feeds.update`, `calendar.read`; the two syncs need none).
 

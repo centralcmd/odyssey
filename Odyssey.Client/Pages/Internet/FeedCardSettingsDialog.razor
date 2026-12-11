@@ -1,18 +1,36 @@
 @using System.Globalization
+@using Microsoft.JSInterop
 @using Odyssey.Client.Components
+@using Odyssey.Dtos
+@inject IJSRuntime JS
 @*
-    FeedCardSettingsDialog — the dashboard Feed card's ⚙ (design system · Dashboard.jsx FeedSettingsDialog): how
-    many unread articles the card shows and how old an unread article may be before the card skips it. Which feeds
-    is the card head's picker, not this dialog's. The draft is re-seeded each time the dialog opens, so Cancel and
-    Esc drop the edits. Its wording is the design system’s.
+    FeedCardSettingsDialog — the dashboard Feed card's ⚙ (design system · Dashboard.jsx FeedSettingsDialog,
+    docs/components-feed-card.md § Settings): three whole numbers — Number of articles, Text length (or Full article)
+    and Skip articles older than N hours (or Keep all). Which feeds is the card head's picker, not this dialog's.
+    A ticked box disables its number but keeps it, so unticking brings the last value back. Save checks every enabled
+    field and moves focus to the first wrong one (WCAG 3.3.1). The draft is re-seeded each time the dialog opens, so
+    Cancel and Esc drop the edits. Its wording is the design system’s.
 *@
 
 <OdsModal Open="Open" OpenChanged="OpenChanged" OnClose="Close" Icon="rss_feed" RequiredLegend="false"
           Title="@TitleFragment" Subtitle="@SubtitleFragment">
     <ChildContent>
         <div class="ods-modal-body fd-settings">
-            <OdsSelect Label="Show at most" Value="@_maxItems" ValueChanged="@(v => _maxItems = v)" Options="MaxItemsOptions" />
-            <OdsSelect Label="Skip flashes older than" Value="@_maxAge" ValueChanged="@(v => _maxAge = v)" Options="MaxAgeOptions" />
+            <OdsNumberField Id="@MaxItemsId" Label="Number of articles" Min="1" Max="FeedCard.MaxItemsLimit" Step="1"
+                            Help="@($"1 to {FeedCard.MaxItemsLimit}.")" Error="@_maxItemsError"
+                            Value="_maxItems" ValueChanged="@(v => _maxItems = v)" />
+            <div class="fd-set-group">
+                <OdsNumberField Id="@TextLengthId" Label="Text length" Unit="characters" Min="1" Max="NewsLimits.MaxBodyLength" Step="1"
+                                Help="Each article's text is cut at a word." Error="@(_fullText ? null : _textLengthError)"
+                                Disabled="_fullText" Value="_textLength" ValueChanged="@(v => _textLength = v)" />
+                <OdsCheckbox Label="Full article" Checked="_fullText" CheckedChanged="@(v => _fullText = v)" />
+            </div>
+            <div class="fd-set-group">
+                <OdsNumberField Id="@MaxAgeId" Label="Skip articles older than" Unit="hours" Min="1" Max="FeedCard.MaxAgeHoursLimit" Step="1"
+                                Error="@(_keepAll ? null : _maxAgeError)"
+                                Disabled="_keepAll" Value="_maxAge" ValueChanged="@(v => _maxAge = v)" />
+                <OdsCheckbox Label="Keep all" Checked="_keepAll" CheckedChanged="@(v => _keepAll = v)" />
+            </div>
         </div>
     </ChildContent>
     <Footer>
@@ -24,52 +42,103 @@
 @code {
     [Parameter] public bool Open { get; set; }
     [Parameter] public EventCallback<bool> OpenChanged { get; set; }
-    [Parameter] public int MaxItems { get; set; } = FeedCard.DefaultMaxItems;
-    [Parameter] public int MaxAgeHours { get; set; } = FeedCard.DefaultMaxAgeHours;
-    [Parameter] public EventCallback<(int MaxItems, int MaxAgeHours)> OnApply { get; set; }
+    [Parameter] public FeedCardSettings Settings { get; set; } = new();
+    [Parameter] public EventCallback<FeedCardSettings> OnApply { get; set; }
 
-    private static readonly IReadOnlyList<OdsOption> MaxItemsOptions =
-        [.. FeedCard.MaxItemsChoices.Select(n => new OdsOption(Key(n), $"{n} flashes"))];
-
-    private static readonly IReadOnlyList<OdsOption> MaxAgeOptions =
-        [.. FeedCard.MaxAgeChoices.Select(hours => new OdsOption(Key(hours), AgeLabel(hours)))];
-
-    internal static string AgeLabel(int hours) => hours switch
-    {
-        0 => "Keep all",
-        < 48 => $"{hours} hours",
-        _ when hours % 24 == 0 => $"{hours / 24} days",
-        _ => $"{hours} hours",
-    };
-
-    private string? _maxItems;
-    private string? _maxAge;
+    private readonly string _id = $"fd-set-{Guid.NewGuid():N}";
+    private decimal? _maxItems;
+    private decimal? _textLength;
+    private bool _fullText;
+    private decimal? _maxAge;
+    private bool _keepAll;
+    private string? _maxItemsError;
+    private string? _textLengthError;
+    private string? _maxAgeError;
     private bool _wasOpen;
+    private string? _focusNext;
+
+    private string MaxItemsId => $"{_id}-max";
+
+    private string TextLengthId => $"{_id}-len";
+
+    private string MaxAgeId => $"{_id}-age";
 
     private RenderFragment TitleFragment => @<text>Feed settings</text>;
 
     private RenderFragment SubtitleFragment => @<text>Saved for you only.</text>;
 
-    private static string Key(int value) => value.ToString(CultureInfo.InvariantCulture);
+    /// <summary>The value as a whole number in <paramref name="min"/>..<paramref name="max"/>, else <c>null</c>.</summary>
+    internal static int? Whole(decimal? value, int min, int max) =>
+        value is { } v && v == decimal.Truncate(v) && v >= min && v <= max ? (int)v : null;
+
+    internal static string RangeError(int max) =>
+        $"Enter a whole number from 1 to {max.ToString("N0", CultureInfo.InvariantCulture)}.";
 
     protected override void OnParametersSet()
     {
         if (Open && !_wasOpen)
         {
-            _maxItems = Key(MaxItems);
-            _maxAge = Key(MaxAgeHours);
+            _maxItems = Settings.MaxItems;
+            _textLength = Settings.TextLength;
+            _fullText = Settings.FullText;
+            _maxAge = Settings.MaxAgeHours;
+            _keepAll = Settings.KeepAll;
+            _maxItemsError = _textLengthError = _maxAgeError = null;
         }
 
         _wasOpen = Open;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusNext is not { } id)
+        {
+            return;
+        }
+
+        _focusNext = null;
+        try
+        {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/feed-card.js");
+            await module.InvokeVoidAsync("focusFirst", (object)new[] { id });
+        }
+        catch (JSException)
+        {
+            // Focus is best-effort: the dialog may have closed meanwhile.
+        }
+        catch (JSDisconnectedException)
+        {
+        }
     }
 
     private async Task Close() => await OpenChanged.InvokeAsync(false);
 
     private async Task Apply()
     {
-        var items = int.TryParse(_maxItems, CultureInfo.InvariantCulture, out var n) ? n : MaxItems;
-        var age = int.TryParse(_maxAge, CultureInfo.InvariantCulture, out var h) ? h : MaxAgeHours;
-        await OnApply.InvokeAsync((items, age));
+        var items = Whole(_maxItems, 1, FeedCard.MaxItemsLimit);
+        var length = Whole(_textLength, 1, NewsLimits.MaxBodyLength);
+        var age = Whole(_maxAge, 1, FeedCard.MaxAgeHoursLimit);
+        _maxItemsError = items is null ? RangeError(FeedCard.MaxItemsLimit) : null;
+        _textLengthError = !_fullText && length is null ? RangeError(NewsLimits.MaxBodyLength) : null;
+        _maxAgeError = !_keepAll && age is null ? RangeError(FeedCard.MaxAgeHoursLimit) : null;
+        _focusNext = _maxItemsError is not null ? MaxItemsId
+            : _textLengthError is not null ? TextLengthId
+            : _maxAgeError is not null ? MaxAgeId
+            : null;
+        if (_focusNext is not null)
+        {
+            return;
+        }
+
+        // A ticked box keeps the number it disabled; an invalid one there falls back to what was saved.
+        await OnApply.InvokeAsync(Settings with
+        {
+            MaxItems = items!.Value,
+            TextLength = length ?? Settings.TextLength,
+            FullText = _fullText,
+            MaxAgeHours = age ?? Settings.MaxAgeHours,
+            KeepAll = _keepAll,
+        });
         await OpenChanged.InvokeAsync(false);
     }
 }

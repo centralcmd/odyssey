@@ -2,7 +2,8 @@
 @using Odyssey.Dtos.Internet
 @using static Odyssey.Client.Pages.JobRuns.BackgroundJobPresentation
 @*
-    NewsStatusPanel — the Background jobs overview's News section (issue #473 §3.6; Odyssey Design System ·
+    NewsStatusPanel — the News storage panel in the rows of the news-storage jobs on Background jobs (News feeds, Article
+    extraction, Podcast downloads; BackgroundJobDetail) (issue #473 §3.6; Odyssey Design System ·
     ui_kits/web/BackgroundJobs.jsx, BgjNewsPanel), from GET /api/news-status (file-storage.read). The storage state
     in words, the volume, the article and feed counts, the image and text quota bars, free space, quarantined feeds,
     and the ten feeds using the most image storage. Every number comes from the response: the client holds no quota
@@ -29,12 +30,12 @@
     @if (Status.Storage != NewsStorageState.Unconfigured)
     {
         <div class="bgj-quotas">
-            @QuotaBar("bgj-news-image", "Images and artwork", Status.ImageBytes + Status.ArtworkBytes, Status.ImageQuotaBytes, Status.ImageQuotaReached)
-            @QuotaBar("bgj-news-text", "Text storage", Status.TextAndSourceBytes, Status.TextAndSourceQuotaBytes, Status.TextAndSourceQuotaReached)
+            @QuotaBar($"{_uid}-image", "Images and artwork", Status.ImageBytes + Status.ArtworkBytes, Status.ImageQuotaBytes, Status.ImageQuotaReached)
+            @QuotaBar($"{_uid}-text", "Text storage", Status.TextAndSourceBytes, Status.TextAndSourceQuotaBytes, Status.TextAndSourceQuotaReached)
             @if (Status.AudioQuotaBytes > 0)
             {
                 <div class="bgj-quota-group">
-                    @QuotaBar("bgj-news-audio", "Audio", Status.AudioBytes + Status.AudioPendingReleaseBytes, Status.AudioQuotaBytes, Status.AudioQuotaReached)
+                    @QuotaBar($"{_uid}-audio", "Audio", Status.AudioBytes + Status.AudioPendingReleaseBytes, Status.AudioQuotaBytes, Status.AudioQuotaReached)
                     @if (Status.AudioPendingReleaseBytes > 0)
                     {
                         <p class="bgj-news-caption">@($"{GiB(Status.AudioPendingReleaseBytes)} GiB awaiting removal")</p>
@@ -46,8 +47,8 @@
     @if (Status.TopFeedsByImageBytes.Count > 0)
     {
         <div class="bgj-news-topwrap">
-            <p class="bgj-news-cap" id="bgj-news-top">Feeds using the most image storage</p>
-            <ol class="bgj-news-top" aria-labelledby="bgj-news-top">
+            <p class="bgj-news-cap" id="@($"{_uid}-top")">Feeds using the most image storage</p>
+            <ol class="bgj-news-top" aria-labelledby="@($"{_uid}-top")">
                 @foreach (var feed in Status.TopFeedsByImageBytes.Take(TopFeeds))
                 {
                     <li @key="feed.FeedId">
@@ -61,8 +62,8 @@
     @if (Status.TopFeedsByAudioBytes.Count > 0)
     {
         <div class="bgj-news-topwrap">
-            <p class="bgj-news-cap" id="bgj-news-top-audio">Largest podcasts by audio</p>
-            <ol class="bgj-news-top" aria-labelledby="bgj-news-top-audio">
+            <p class="bgj-news-cap" id="@($"{_uid}-top-audio")">Largest podcasts by audio</p>
+            <ol class="bgj-news-top" aria-labelledby="@($"{_uid}-top-audio")">
                 @foreach (var feed in Status.TopFeedsByAudioBytes.Take(TopFeeds))
                 {
                     <li @key="feed.FeedId">
@@ -80,6 +81,12 @@
     public const int TopFeeds = 10;
 
     [Parameter, EditorRequired] public NewsStatus Status { get; set; } = default!;
+
+    /// <summary>
+    /// The prefix of this panel's caption ids. The panel is rendered in each news-storage job's row and several rows can
+    /// be open at once, so every instance labels its bars and lists with ids of its own.
+    /// </summary>
+    private readonly string _uid = $"bgj-news-{Guid.NewGuid():N}";
 
     public static string StateText(NewsStorageState state) => state switch
     {

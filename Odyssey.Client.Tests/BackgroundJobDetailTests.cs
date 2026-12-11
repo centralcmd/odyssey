@@ -8,17 +8,17 @@ using Xunit;
 namespace Odyssey.Client.Tests;
 
 /// <summary>
-/// The job tile's health and activity split (Odyssey Design System · components-background-jobs.md, "Health and
+/// A job's detail (the former job tile): the health and activity split (Odyssey Design System · components-background-jobs.md, "Health and
 /// activity"): the health chip and a separate Working chip, Last work done with its span, Last checked, the check
 /// interval on the Next line, and the Waiting line of a queue job.
 /// </summary>
-public class BackgroundJobTileTests : IAsyncLifetime
+public class BackgroundJobDetailTests : IAsyncLifetime
 {
     private static readonly DateTime Now = new(2026, 11, 5, 10, 0, 0, DateTimeKind.Utc);
 
     private readonly BunitContext ctx = new();
 
-    public BackgroundJobTileTests()
+    public BackgroundJobDetailTests()
     {
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();
@@ -42,18 +42,18 @@ public class BackgroundJobTileTests : IAsyncLifetime
         return job;
     }
 
-    private IRenderedComponent<BackgroundJobTile> Render(BackgroundJobSummary job) =>
-        ctx.Render<BackgroundJobTile>(p => p
+    private IRenderedComponent<BackgroundJobDetail> Render(BackgroundJobSummary job) =>
+        ctx.Render<BackgroundJobDetail>(p => p
             .Add(c => c.Job, job)
             .Add(c => c.GeneratedAtUtc, new DateTimeOffset(Now)));
 
     /// <summary>The tiles in render order (label, value): an ordered list, so an order assertion means what it says.</summary>
-    private static List<KeyValuePair<string, string>> TileList(IRenderedComponent<BackgroundJobTile> cut) =>
+    private static List<KeyValuePair<string, string>> TileList(IRenderedComponent<BackgroundJobDetail> cut) =>
         cut.FindAll(".odc-meta-tile").Select(t => KeyValuePair.Create(
             t.QuerySelector(".odc-meta-tile-label")!.TextContent.Trim(),
             t.QuerySelector(".odc-meta-tile-value")!.TextContent.Trim())).ToList();
 
-    private static Dictionary<string, string> Tiles(IRenderedComponent<BackgroundJobTile> cut) =>
+    private static Dictionary<string, string> Tiles(IRenderedComponent<BackgroundJobDetail> cut) =>
         TileList(cut).ToDictionary(t => t.Key, t => t.Value);
 
     [Fact]

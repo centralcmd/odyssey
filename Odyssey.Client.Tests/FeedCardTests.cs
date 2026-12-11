@@ -6,6 +6,7 @@ using Odyssey.ApiClient;
 using Odyssey.ApiClient.Resources;
 using Odyssey.Client.Components;
 using Odyssey.Client.Pages.Internet;
+using Odyssey.Dtos;
 using Odyssey.Dtos.Internet;
 using Xunit;
 using static Odyssey.Client.Tests.NewsPageTestContext;
@@ -33,7 +34,7 @@ public class FeedCardTests
                 CatalogueFeed("Old archive", f => f.State = NewsFeedState.Archived),
             }));
         context.State.Setup(s => s.LoadAsync<FeedCardSettings>(DashboardPageState.Key(DashboardKind.Library, FeedCard.Widget))).ReturnsAsync(kept);
-        context.News.Setup(n => n.ListArticlesAsync(It.IsAny<NewsArticleListFilter>(), It.IsAny<int>(), null, It.IsAny<CancellationToken>()))
+        context.News.Setup(n => n.ListArticleTextsAsync(It.IsAny<NewsArticleListFilter>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => Ok(Page(articles, total: articles.Length + 2)));
         return context;
     }
@@ -54,7 +55,7 @@ public class FeedCardTests
         Assert.Equal(["Market notes"], picker.Options.Select(o => o.Label));
         Assert.Equal("Feed", picker.Label);
         Assert.Empty(cut.FindAll(".fd-count"));
-        context.News.Verify(n => n.ListArticlesAsync(It.IsAny<NewsArticleListFilter>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+        context.News.Verify(n => n.ListArticleTextsAsync(It.IsAny<NewsArticleListFilter>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -63,8 +64,8 @@ public class FeedCardTests
         NewsArticleListFilter? asked = null;
         int? limit = null;
         await using var context = Context(ChosenFeed(), Article("Rates held"), Article("Patch notes"));
-        context.News.Setup(n => n.ListArticlesAsync(It.IsAny<NewsArticleListFilter>(), It.IsAny<int>(), null, It.IsAny<CancellationToken>()))
-            .Callback((NewsArticleListFilter f, int l, string? _, CancellationToken _) => (asked, limit) = (f, l))
+        context.News.Setup(n => n.ListArticleTextsAsync(It.IsAny<NewsArticleListFilter>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .Callback((NewsArticleListFilter f, int l, int _, CancellationToken _) => (asked, limit) = (f, l))
             .ReturnsAsync(Ok(Page([Article("Rates held"), Article("Patch notes")], total: 4)));
         var cut = Render(context);
 
@@ -91,7 +92,7 @@ public class FeedCardTests
         context.News.Setup(n => n.SetReadAsync(first.Id, true, It.IsAny<CancellationToken>())).ReturnsAsync(ApiResult.Success(HttpStatusCode.NoContent));
         var cut = Render(context);
         cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("li.fd-row").Count));
-        context.News.Setup(n => n.ListArticlesAsync(It.IsAny<NewsArticleListFilter>(), It.IsAny<int>(), null, It.IsAny<CancellationToken>()))
+        context.News.Setup(n => n.ListArticleTextsAsync(It.IsAny<NewsArticleListFilter>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Ok(Page([Article("Patch notes"), Article("Fresh one")], total: 2)));
 
         await cut.InvokeAsync(() => cut.Find("button[aria-label='Mark read: Rates held']").Click());
@@ -130,7 +131,7 @@ public class FeedCardTests
             .ReturnsAsync(Ok(new MarkNewsReadResult { MarkedCount = 3, HasMore = false }));
         var cut = Render(context);
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll("li.fd-row")));
-        context.News.Setup(n => n.ListArticlesAsync(It.IsAny<NewsArticleListFilter>(), It.IsAny<int>(), null, It.IsAny<CancellationToken>()))
+        context.News.Setup(n => n.ListArticleTextsAsync(It.IsAny<NewsArticleListFilter>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Ok(Page([], total: 0)));
 
         var menu = cut.FindComponent<OdsMenu>().Instance;
@@ -160,12 +161,12 @@ public class FeedCardTests
     public async Task A_failed_load_offers_retry()
     {
         await using var context = Context(ChosenFeed());
-        context.News.Setup(n => n.ListArticlesAsync(It.IsAny<NewsArticleListFilter>(), It.IsAny<int>(), null, It.IsAny<CancellationToken>()))
+        context.News.Setup(n => n.ListArticleTextsAsync(It.IsAny<NewsArticleListFilter>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Fail<NewsArticlePage>(HttpStatusCode.InternalServerError));
         var cut = Render(context);
 
         cut.WaitForAssertion(() => Assert.Equal("alert", cut.Find(".fd-msg").GetAttribute("role")));
-        context.News.Setup(n => n.ListArticlesAsync(It.IsAny<NewsArticleListFilter>(), It.IsAny<int>(), null, It.IsAny<CancellationToken>()))
+        context.News.Setup(n => n.ListArticleTextsAsync(It.IsAny<NewsArticleListFilter>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Ok(Page([Article("Rates held")])));
         await cut.InvokeAsync(() => cut.FindAll("button").First(b => b.TextContent.Contains("Retry", StringComparison.Ordinal)).Click());
 
@@ -221,7 +222,7 @@ public class FeedCardTests
         var module = context.Ctx.JSInterop.SetupModule("./js/feed-card.js");
         module.SetupVoid("focusFirst", _ => true).SetVoidResult();
         context.News.Setup(n => n.SetReadAsync(It.IsAny<Guid>(), true, It.IsAny<CancellationToken>())).ReturnsAsync(ApiResult.Success(HttpStatusCode.NoContent));
-        context.News.Setup(n => n.ListArticlesAsync(It.IsAny<NewsArticleListFilter>(), It.IsAny<int>(), null, It.IsAny<CancellationToken>()))
+        context.News.Setup(n => n.ListArticleTextsAsync(It.IsAny<NewsArticleListFilter>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Ok(Page([first, second], total: 2)));
         var cut = Render(context);
         cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("li.fd-row").Count));
@@ -243,7 +244,7 @@ public class FeedCardTests
         context.News.Setup(n => n.SetReadAsync(first.Id, true, It.IsAny<CancellationToken>())).ReturnsAsync(Fail(HttpStatusCode.NotFound));
         var cut = Render(context);
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll("li.fd-row")));
-        context.News.Setup(n => n.ListArticlesAsync(It.IsAny<NewsArticleListFilter>(), It.IsAny<int>(), null, It.IsAny<CancellationToken>()))
+        context.News.Setup(n => n.ListArticleTextsAsync(It.IsAny<NewsArticleListFilter>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Ok(Page([], total: 0)));
 
         await cut.InvokeAsync(() => cut.Find("button[aria-label='Mark read: Rates held']").Click());
@@ -276,7 +277,7 @@ public class FeedCardTests
     public async Task A_capped_count_says_so()
     {
         await using var context = Context(ChosenFeed());
-        context.News.Setup(n => n.ListArticlesAsync(It.IsAny<NewsArticleListFilter>(), It.IsAny<int>(), null, It.IsAny<CancellationToken>()))
+        context.News.Setup(n => n.ListArticleTextsAsync(It.IsAny<NewsArticleListFilter>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Ok(Page([Article("Rates held")], total: 1000, capped: true)));
         var cut = Render(context);
 
@@ -290,7 +291,7 @@ public class FeedCardTests
         var cut = Render(context);
 
         cut.WaitForAssertion(() => Assert.Contains("Choose article feeds", cut.Markup, StringComparison.Ordinal));
-        context.News.Verify(n => n.ListArticlesAsync(It.IsAny<NewsArticleListFilter>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+        context.News.Verify(n => n.ListArticleTextsAsync(It.IsAny<NewsArticleListFilter>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -342,55 +343,157 @@ public class FeedCardTests
     }
 
     [Fact]
-    public async Task Settings_change_how_many_and_how_old_and_are_kept()
+    public async Task Settings_change_how_many_how_long_and_how_old_and_are_kept()
     {
         NewsArticleListFilter? asked = null;
         int? limit = null;
+        int? length = null;
         await using var context = Context(ChosenFeed(), Article("Rates held"));
         var cut = Render(context);
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll("li.fd-row")));
-        context.News.Setup(n => n.ListArticlesAsync(It.IsAny<NewsArticleListFilter>(), It.IsAny<int>(), null, It.IsAny<CancellationToken>()))
-            .Callback((NewsArticleListFilter f, int l, string? _, CancellationToken _) => (asked, limit) = (f, l))
+        Assert.Equal(FeedCard.DefaultTextLength, cut.FindComponent<FeedCard>().Instance.RequestedTextLength);
+        context.News.Setup(n => n.ListArticleTextsAsync(It.IsAny<NewsArticleListFilter>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .Callback((NewsArticleListFilter f, int l, int t, CancellationToken _) => (asked, limit, length) = (f, l, t))
             .ReturnsAsync(Ok(Page([Article("Rates held")])));
 
         var dialog = cut.FindComponent<FeedCardSettingsDialog>().Instance;
-        await cut.InvokeAsync(() => dialog.OnApply.InvokeAsync((12, 0)));
+        await cut.InvokeAsync(() => dialog.OnApply.InvokeAsync(new FeedCardSettings
+        {
+            MaxItems = 17,
+            TextLength = 900,
+            FullText = true,
+            MaxAgeHours = 30,
+            KeepAll = true,
+        }));
 
-        cut.WaitForAssertion(() => Assert.Equal(12, limit));
+        cut.WaitForAssertion(() => Assert.Equal(17, limit));
+        Assert.Equal(NewsLimits.MaxBodyLength, length);
         Assert.Null(asked!.From);
-        context.State.Verify(s => s.QueueSave(DashboardPageState.Key(DashboardKind.Library, FeedCard.Widget), It.Is<FeedCardSettings>(k => k.MaxItems == 12 && k.MaxAgeHours == 0)), Times.Once);
+        Assert.Equal([Chosen], asked.FeedIds);
+        context.State.Verify(s => s.QueueSave(DashboardPageState.Key(DashboardKind.Library, FeedCard.Widget), It.Is<FeedCardSettings>(k =>
+            k.MaxItems == 17 && k.TextLength == 900 && k.FullText && k.MaxAgeHours == 30 && k.KeepAll
+            && k.FeedIds.SequenceEqual(new[] { Chosen.ToString() }))), Times.Once);
+
+        await cut.InvokeAsync(() => dialog.OnApply.InvokeAsync(new FeedCardSettings { MaxItems = 3, TextLength = 120, MaxAgeHours = 30 }));
+
+        cut.WaitForAssertion(() => Assert.Equal(3, limit));
+        Assert.Equal(120, length);
+        Assert.Equal(Now.AddHours(-30), asked!.From);
     }
 
     [Fact]
-    public async Task The_settings_dialog_offers_the_choices_and_hands_back_the_picked_ones()
+    public async Task A_row_shows_the_servers_cut_text_with_an_ellipsis_when_cut_and_keeps_its_line_breaks()
     {
-        await using var context = new NewsPageTestContext();
-        (int, int)? applied = null;
-        var closed = false;
-        var cut = context.Render<FeedCardSettingsDialog>(new Dictionary<string, object?>
+        await using var context = Context(ChosenFeed(),
+            Article("Cut", a => (a.Text, a.TextTruncated) = ("First line\nsecond", true)),
+            Article("Whole", a => (a.Text, a.TextTruncated) = ("All of it.", false)),
+            Article("Older server", a => a.Excerpt = "Only the excerpt."),
+            Article("Empty", a => (a.Excerpt, a.Text, a.TextTruncated) = ("", "  ", false)));
+        var cut = Render(context);
+
+        cut.WaitForAssertion(() => Assert.Equal(4, cut.FindAll("li.fd-row").Count));
+        var rows = cut.FindAll("li.fd-row");
+        Assert.Equal("First line\nsecond…", rows[0].QuerySelector(".fd-text")!.TextContent);
+        Assert.Equal("All of it.", rows[1].QuerySelector(".fd-text")!.TextContent);
+        Assert.Equal("Only the excerpt.", rows[2].QuerySelector(".fd-text")!.TextContent);
+        Assert.Null(rows[3].QuerySelector(".fd-text"));
+        Assert.Contains("white-space: pre-line;", File.ReadAllText(SourcePath("Odyssey.Client", "Pages", "Internet", "FeedCard.razor.css")), StringComparison.Ordinal);
+    }
+
+    private static IRenderedComponent<Bunit.Rendering.ContainerFragment> RenderDialog(
+        NewsPageTestContext context, FeedCardSettings settings, Action<FeedCardSettings> applied, Action closed) =>
+        context.Render<FeedCardSettingsDialog>(new Dictionary<string, object?>
         {
             [nameof(FeedCardSettingsDialog.Open)] = true,
-            [nameof(FeedCardSettingsDialog.MaxItems)] = 5,
-            [nameof(FeedCardSettingsDialog.MaxAgeHours)] = 72,
+            [nameof(FeedCardSettingsDialog.Settings)] = settings,
             [nameof(FeedCardSettingsDialog.OnApply)] =
-                Microsoft.AspNetCore.Components.EventCallback.Factory.Create<(int, int)>(new object(), v => applied = v),
+                Microsoft.AspNetCore.Components.EventCallback.Factory.Create<FeedCardSettings>(new object(), applied),
             [nameof(FeedCardSettingsDialog.OpenChanged)] =
-                Microsoft.AspNetCore.Components.EventCallback.Factory.Create<bool>(new object(), open => closed = !open),
+                Microsoft.AspNetCore.Components.EventCallback.Factory.Create<bool>(new object(), open =>
+                {
+                    if (!open)
+                    {
+                        closed();
+                    }
+                }),
         });
 
-        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindComponents<OdsSelect>().Count));
-        var selects = cut.FindComponents<OdsSelect>();
-        Assert.Equal(["Show at most", "Skip flashes older than"], selects.Select(s => s.Instance.Label));
-        Assert.Equal(["5 flashes", "8 flashes", "12 flashes"], selects[0].Instance.Options.Select(o => o.Label));
-        Assert.Equal(["24 hours", "3 days", "7 days", "Keep all"], selects[1].Instance.Options.Select(o => o.Label));
-        Assert.Equal(("5", "72"), (selects[0].Instance.Value, selects[1].Instance.Value));
+    [Fact]
+    public async Task The_settings_dialog_offers_three_numbers_and_two_boxes_and_hands_back_the_picked_ones()
+    {
+        await using var context = new NewsPageTestContext();
+        FeedCardSettings? applied = null;
+        var closed = false;
+        var kept = new FeedCardSettings { FeedIds = ["a"], MaxItems = 5, TextLength = 300, MaxAgeHours = 72 };
+        var cut = RenderDialog(context, kept, v => applied = v, () => closed = true);
 
-        await cut.InvokeAsync(() => selects[0].Instance.ValueChanged.InvokeAsync("8"));
-        await cut.InvokeAsync(() => selects[1].Instance.ValueChanged.InvokeAsync("0"));
+        cut.WaitForAssertion(() => Assert.Equal(3, cut.FindComponents<OdsNumberField>().Count));
+        var numbers = cut.FindComponents<OdsNumberField>();
+        Assert.Equal(["Number of articles", "Text length", "Skip articles older than"], numbers.Select(n => n.Instance.Label));
+        Assert.Equal([5m, 300m, 72m], numbers.Select(n => n.Instance.Value));
+        Assert.Equal([null, "characters", "hours"], numbers.Select(n => n.Instance.Unit));
+        Assert.Equal([(double?)FeedCard.MaxItemsLimit, NewsLimits.MaxBodyLength, FeedCard.MaxAgeHoursLimit], numbers.Select(n => n.Instance.Max));
+        var boxes = cut.FindComponents<OdsCheckbox>();
+        Assert.Equal(["Full article", "Keep all"], boxes.Select(b => b.Instance.Label));
+        Assert.Empty(cut.FindAll("[class*='odc-select']"));
+
+        await cut.InvokeAsync(() => numbers[0].Instance.ValueChanged.InvokeAsync(20m));
+        await cut.InvokeAsync(() => numbers[1].Instance.ValueChanged.InvokeAsync(1200m));
+        await cut.InvokeAsync(() => boxes[1].Instance.CheckedChanged.InvokeAsync(true));
+        cut.WaitForAssertion(() => Assert.True(cut.FindComponents<OdsNumberField>()[2].Instance.Disabled));
         await cut.InvokeAsync(() => cut.FindAll("button").First(b => b.TextContent.Trim() == "Save").Click());
 
-        Assert.Equal((8, 0), applied);
+        Assert.Equal(new FeedCardSettings { FeedIds = kept.FeedIds, MaxItems = 20, TextLength = 1200, MaxAgeHours = 72, KeepAll = true }, applied);
         Assert.True(closed);
+    }
+
+    [Theory]
+    [InlineData(0, 300, 72, "Number of articles")]
+    [InlineData(51, 300, 72, "Number of articles")]
+    [InlineData(5, 0, 72, "Text length")]
+    [InlineData(5, 262_145, 72, "Text length")]
+    [InlineData(5, 300, 0, "Skip articles older than")]
+    [InlineData(5, 300, 8_761, "Skip articles older than")]
+    public async Task Save_refuses_a_number_out_of_range_under_its_field_and_keeps_the_dialog_open(
+        int items, int length, int hours, string field)
+    {
+        await using var context = new NewsPageTestContext();
+        FeedCardSettings? applied = null;
+        var closed = false;
+        var cut = RenderDialog(context, new FeedCardSettings(), v => applied = v, () => closed = true);
+        cut.WaitForAssertion(() => Assert.Equal(3, cut.FindComponents<OdsNumberField>().Count));
+        var numbers = cut.FindComponents<OdsNumberField>();
+        await cut.InvokeAsync(() => numbers[0].Instance.ValueChanged.InvokeAsync((decimal?)items));
+        await cut.InvokeAsync(() => numbers[1].Instance.ValueChanged.InvokeAsync((decimal?)length));
+        await cut.InvokeAsync(() => numbers[2].Instance.ValueChanged.InvokeAsync((decimal?)hours));
+
+        await cut.InvokeAsync(() => cut.FindAll("button").First(b => b.TextContent.Trim() == "Save").Click());
+
+        var wrong = cut.FindComponents<OdsNumberField>().Single(n => n.Instance.Error is not null);
+        Assert.Equal(field, wrong.Instance.Label);
+        Assert.StartsWith("Enter a whole number from 1 to ", wrong.Instance.Error, StringComparison.Ordinal);
+        Assert.Null(applied);
+        Assert.False(closed);
+    }
+
+    [Fact]
+    public async Task A_ticked_box_skips_the_check_of_the_number_it_disables_and_keeps_the_saved_one()
+    {
+        await using var context = new NewsPageTestContext();
+        FeedCardSettings? applied = null;
+        var cut = RenderDialog(context, new FeedCardSettings { TextLength = 500, MaxAgeHours = 48 }, v => applied = v, () => { });
+        cut.WaitForAssertion(() => Assert.Equal(3, cut.FindComponents<OdsNumberField>().Count));
+        var numbers = cut.FindComponents<OdsNumberField>();
+        var boxes = cut.FindComponents<OdsCheckbox>();
+        await cut.InvokeAsync(() => numbers[1].Instance.ValueChanged.InvokeAsync(null));
+        await cut.InvokeAsync(() => numbers[2].Instance.ValueChanged.InvokeAsync(2.5m));
+        await cut.InvokeAsync(() => boxes[0].Instance.CheckedChanged.InvokeAsync(true));
+        await cut.InvokeAsync(() => boxes[1].Instance.CheckedChanged.InvokeAsync(true));
+
+        await cut.InvokeAsync(() => cut.FindAll("button").First(b => b.TextContent.Trim() == "Save").Click());
+
+        Assert.NotNull(applied);
+        Assert.Equal((500, true, 48, true), (applied!.TextLength, applied.FullText, applied.MaxAgeHours, applied.KeepAll));
     }
 
     [Fact]
@@ -398,13 +501,23 @@ public class FeedCardTests
         Assert.Empty(FeedCard.Normalise(new FeedCardSettings { FeedIds = null! }).FeedIds);
 
     [Theory]
-    [InlineData(5, 72, 5, 72)]
-    [InlineData(12, 0, 12, 0)]
-    [InlineData(7, 50, FeedCard.DefaultMaxItems, FeedCard.DefaultMaxAgeHours)]
-    public void Kept_settings_outside_the_offered_choices_fall_back_to_the_defaults(int items, int age, int wantItems, int wantAge)
+    [InlineData(5, 300, 72, 5, 300, 72, false)]
+    [InlineData(50, 262_144, 8_760, 50, 262_144, 8_760, false)]
+    [InlineData(0, 0, 9_000, FeedCard.DefaultMaxItems, FeedCard.DefaultTextLength, FeedCard.DefaultMaxAgeHours, false)]
+    [InlineData(51, 262_145, -1, FeedCard.DefaultMaxItems, FeedCard.DefaultTextLength, FeedCard.DefaultMaxAgeHours, false)]
+    [InlineData(12, 300, 0, 12, 300, FeedCard.DefaultMaxAgeHours, true)]
+    public void Kept_settings_out_of_range_fall_back_to_the_defaults_and_an_old_zero_age_means_keep_all(
+        int items, int length, int age, int wantItems, int wantLength, int wantAge, bool wantKeepAll)
     {
-        var normal = FeedCard.Normalise(new FeedCardSettings { MaxItems = items, MaxAgeHours = age });
-        Assert.Equal((wantItems, wantAge), (normal.MaxItems, normal.MaxAgeHours));
+        var normal = FeedCard.Normalise(new FeedCardSettings { MaxItems = items, TextLength = length, MaxAgeHours = age });
+        Assert.Equal((wantItems, wantLength, wantAge, wantKeepAll), (normal.MaxItems, normal.TextLength, normal.MaxAgeHours, normal.KeepAll));
+    }
+
+    [Fact]
+    public void The_upper_bounds_name_the_servers_declarations()
+    {
+        Assert.Equal(NewsLimits.MaxTextPageSize, FeedCard.MaxItemsLimit);
+        Assert.Equal(NewsLimits.MaxExcerptLength, FeedCard.DefaultTextLength);
     }
 
     [Theory]

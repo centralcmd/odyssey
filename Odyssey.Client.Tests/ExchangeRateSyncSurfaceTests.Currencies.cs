@@ -166,7 +166,7 @@ public partial class ExchangeRateSyncSurfaceTests
         Assert.Contains("Synced", RowOf(cut, "USD").TextContent);
         var menu = MenuOf(cut, "USD");
         Assert.DoesNotContain("Stop sync", menu);
-        // The run history lives on Background jobs, not here.
+        // The run history lives on Background jobs run history, not here.
         Assert.DoesNotContain("Run history", cut.Markup);
         sync.Verify(c => c.ListRunsAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -231,7 +231,7 @@ public partial class ExchangeRateSyncSurfaceTests
         OpenHeaderMenu(cut);
 
         var link = _popover!.FindAll("a").Single(a => a.TextContent.Contains("View exchange-rate sync runs"));
-        Assert.EndsWith("background-jobs?job=ExchangeRateSync", link.GetAttribute("href"));
+        Assert.EndsWith("background-job-runs?job=ExchangeRateSync", link.GetAttribute("href"));
     }
 
     [Fact]
@@ -275,12 +275,14 @@ public partial class ExchangeRateSyncSurfaceTests
         cut.WaitForAssertion(() => sync.Verify(c => c.RunNowAsync(It.IsAny<CancellationToken>()), Times.Once));
     }
 
-    // ── Background jobs: the run history's page (the unified log itself: BackgroundJobsPageTests) ──────────────────────────────────────────────────────────
+    // ── Background jobs and its run history (the pages themselves: BackgroundJobsPageTests, BackgroundJobRunsPageTests) ──────────────────────────────────────────────────────────
 
-    [Fact]
-    public void Background_jobs_is_read_under_system_settings_read() =>
+    [Theory]
+    [InlineData(typeof(Odyssey.Client.Pages.BackgroundJobs))]
+    [InlineData(typeof(Odyssey.Client.Pages.BackgroundJobRuns))]
+    public void Background_jobs_and_its_run_history_are_read_under_system_settings_read(Type page) =>
         Assert.Equal(PermissionClaims.SystemSettingsRead,
-            typeof(Odyssey.Client.Pages.BackgroundJobs).GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), false)
+            page.GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), false)
                 .Cast<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>().Single().Policy);
 
     [Fact]

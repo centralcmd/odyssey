@@ -5,6 +5,7 @@ using Odyssey.ApiClient.Resources;
 using Odyssey.Client.Components;
 using Odyssey.Client.Pages.Dashboards;
 using Odyssey.Client.Services;
+using Odyssey.Dtos;
 using Odyssey.Dtos.Internet;
 
 namespace Odyssey.Client.Pages.Internet;
@@ -25,11 +26,23 @@ public sealed record FeedCardSettings
 {
     public List<string> FeedIds { get; set; } = [];
 
-    /// <summary>How many rows the card shows: one of <see cref="FeedCard.MaxItemsChoices"/>.</summary>
+    /// <summary>Number of articles: how many rows the card shows, 1 to <see cref="FeedCard.MaxItemsLimit"/>.</summary>
     public int MaxItems { get; set; } = FeedCard.DefaultMaxItems;
 
-    /// <summary>Unread articles older than this many hours are skipped; <c>0</c> keeps all.</summary>
+    /// <summary>Text length: each row's text is cut to this many characters at a word, unless <see cref="FullText"/>.</summary>
+    public int TextLength { get; set; } = FeedCard.DefaultTextLength;
+
+    /// <summary>Full article: the whole text; <see cref="TextLength"/> is kept for when it is unticked.</summary>
+    public bool FullText { get; set; }
+
+    /// <summary>
+    /// Unread articles older than this many hours (1 to <see cref="FeedCard.MaxAgeHoursLimit"/>) are skipped, unless
+    /// <see cref="KeepAll"/>. A <c>0</c> kept before Keep all existed means Keep all.
+    /// </summary>
     public int MaxAgeHours { get; set; } = FeedCard.DefaultMaxAgeHours;
+
+    /// <summary>Keep all: no age limit; <see cref="MaxAgeHours"/> is kept for when it is unticked.</summary>
+    public bool KeepAll { get; set; }
 }
 
 public partial class FeedCard
@@ -43,9 +56,17 @@ public partial class FeedCard
     /// <summary>The widget's name in its page-state key.</summary>
     internal const string Widget = "feed";
     internal const int DefaultMaxItems = 5;
+    internal const int DefaultTextLength = NewsLimits.MaxExcerptLength;
     internal const int DefaultMaxAgeHours = 72;
-    internal static readonly int[] MaxItemsChoices = [5, 8, 12];
-    internal static readonly int[] MaxAgeChoices = [24, 72, 168, 0];
+
+    /// <summary>Number of articles' upper bound: the server's page size for a list with text.</summary>
+    internal const int MaxItemsLimit = NewsLimits.MaxTextPageSize;
+
+    /// <summary>Skip articles older than's upper bound, one year: the card's own, not a server rule.</summary>
+    internal const int MaxAgeHoursLimit = 8_760;
+
+    /// <summary>The <c>textLength</c> the card asks for: the chosen length, or the whole text for Full article.</summary>
+    internal int RequestedTextLength => _settings.FullText ? NewsLimits.MaxBodyLength : _settings.TextLength;
 
     /// <summary>Whether the reader holds <c>news.update</c>: the ✓ per row and ⋮ Mark all read.</summary>
     [Parameter] public bool CanUpdate { get; set; }
@@ -147,15 +168,18 @@ public partial class FeedCard
     internal static FeedCardSettings Normalise(FeedCardSettings kept) => new()
     {
         FeedIds = kept.FeedIds ?? [],
-        MaxItems = MaxItemsChoices.Contains(kept.MaxItems) ? kept.MaxItems : DefaultMaxItems,
-        MaxAgeHours = MaxAgeChoices.Contains(kept.MaxAgeHours) ? kept.MaxAgeHours : DefaultMaxAgeHours,
+        MaxItems = kept.MaxItems is >= 1 and <= MaxItemsLimit ? kept.MaxItems : DefaultMaxItems,
+        TextLength = kept.TextLength is >= 1 and <= NewsLimits.MaxBodyLength ? kept.TextLength : DefaultTextLength,
+        FullText = kept.FullText,
+        MaxAgeHours = kept.MaxAgeHours is >= 1 and <= MaxAgeHoursLimit ? kept.MaxAgeHours : DefaultMaxAgeHours,
+        KeepAll = kept.KeepAll || kept.MaxAgeHours == 0,
     };
 
     private NewsArticleListFilter Filter() => new()
     {
         FeedIds = [.. _feedIds.Select(Guid.Parse)],
         Statuses = [NewsArticleReadStatus.Unread],
-        From = _settings.MaxAgeHours > 0 ? Time.GetUtcNow().AddHours(-_settings.MaxAgeHours) : null,
+        From = _settings.KeepAll ? null : Time.GetUtcNow().AddHours(-_settings.MaxAgeHours),
     };
 
     private async Task LoadAsync()
@@ -169,7 +193,7 @@ public partial class FeedCard
         }
 
         _state = FeedCardState.Loading;
-        var result = await News.ListArticlesAsync(Filter(), _settings.MaxItems);
+        var result = await News.ListArticleTextsAsync(Filter(), _settings.MaxItems, RequestedTextLength);
         if (version != _loadVersion)
         {
             return;
@@ -209,14 +233,21 @@ public partial class FeedCard
         await LoadAsync();
     }
 
-    private async Task ApplySettingsAsync((int MaxItems, int MaxAgeHours) chosen)
+    private async Task ApplySettingsAsync(FeedCardSettings chosen)
     {
-        _settings = Normalise(_settings with { MaxItems = chosen.MaxItems, MaxAgeHours = chosen.MaxAgeHours });
+        _settings = Normalise(chosen with { FeedIds = _settings.FeedIds });
         Save();
         await LoadAsync();
     }
 
     private void Save() => PageState.QueueSave(PageStateKey, _settings);
+
+    /// <summary>The row's text: the server's cut (the excerpt from an older server), "…" when it was cut short.</summary>
+    internal static string? RowText(NewsArticleSummary article)
+    {
+        var text = article.Text ?? article.Excerpt;
+        return string.IsNullOrWhiteSpace(text) ? null : article.TextTruncated == true ? text + "…" : text;
+    }
 
     /// <summary>The row's time: when it was published, else when the reader first saw it.</summary>
     private static DateTimeOffset When(NewsArticleSummary article) =>
@@ -282,7 +313,7 @@ public partial class FeedCard
     private async Task TopUpAsync()
     {
         var version = ++_loadVersion;
-        var result = await News.ListArticlesAsync(Filter(), _settings.MaxItems);
+        var result = await News.ListArticleTextsAsync(Filter(), _settings.MaxItems, RequestedTextLength);
         if (version != _loadVersion || !result.IsSuccess || result.Value is not { } page)
         {
             return;

@@ -61,7 +61,7 @@ public sealed record JobRunFilters
         Ascending = Sort.Dir == OdsSortDirection.Asc,
     };
 
-    /// <summary>What is persisted under <c>background-jobs-page</c>: never the dates, which go stale (F14).</summary>
+    /// <summary>What is persisted under <c>background-job-runs-page</c>: never the dates, which go stale (F14).</summary>
     public BackgroundJobsPageState ToState() => new()
     {
         Jobs = [.. Jobs],

@@ -15,7 +15,6 @@ public partial class MainLayout
     private string _current = "";
     private bool _switcherOpen;
     private bool _paletteOpen;
-    private bool _isDark;
 
     // Onboarding gate (issue #316 §5): the app body renders only once completeness is resolved.
     private bool _gateChecked;
@@ -43,7 +42,6 @@ public partial class MainLayout
     {
         _current = NavModel.NormalizePath(NavigationManager.ToBaseRelativePath(NavigationManager.Uri));
         NavigationManager.LocationChanged += OnLocationChanged;
-        UserPreferences.DarkModeChanged += OnDarkModeChanged;
         // A mid-session forced reset (an admin triggers one while the user is working) never reaches the
         // check below — that runs once per full page load. PasswordChangeRequiredHandler sees the 403 on
         // whatever call fails first and raises this instead (issue #406 §7).
@@ -111,7 +109,8 @@ public partial class MainLayout
             return;
         }
 
-        _isDark = await UserPreferences.GetDarkModePreferencesAsync();
+        // Load the saved preferences (theme, currencies) once every gate has passed; a no-op when loaded.
+        await UserPreferences.GetDarkModePreferencesAsync();
         _gateChecked = true;
     }
 
@@ -197,12 +196,6 @@ public partial class MainLayout
         InvokeAsync(StateHasChanged);
     }
 
-    private void OnDarkModeChanged(bool isDark)
-    {
-        _isDark = isDark;
-        InvokeAsync(StateHasChanged);
-    }
-
     // Several calls can fail in one render pass, so this fires more than once; navigating to the page
     // we're already on is a no-op, and RedirectToGate's self-reference guard keeps a failing call made BY
     // the gate page from bouncing it off itself.
@@ -272,15 +265,6 @@ public partial class MainLayout
         _pendingFocus = FocusTarget.Chip;
     }
 
-    // Flip + persist the dark-mode preference. PreviewDarkMode fires DarkModeChanged, which flips the
-    // theme immediately and updates _isDark via OnDarkModeChanged; the save persists it.
-    private async Task ToggleDark()
-    {
-        var next = !_isDark;
-        UserPreferences.PreviewDarkMode(next);
-        await UserPreferences.SaveUserPreferencesAsync(UserPreferences.Current with { DarkModeEnabled = next });
-    }
-
     private void OnAuthenticationStateChanged(Task<Microsoft.AspNetCore.Components.Authorization.AuthenticationState> state) =>
         _ = InvokeAsync(async () =>
         {
@@ -323,7 +307,6 @@ public partial class MainLayout
             AuthStateProvider.AuthenticationStateChanged -= OnAuthenticationStateChanged;
         }
 
-        UserPreferences.DarkModeChanged -= OnDarkModeChanged;
         PasswordChangeRequired.PasswordChangeRequired -= OnPasswordChangeRequired;
 
         if (_jsModule is not null)

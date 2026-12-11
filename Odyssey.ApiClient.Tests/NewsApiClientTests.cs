@@ -73,6 +73,33 @@ public class NewsApiClientTests
     }
 
     [Fact]
+    public async Task ListArticleTextsAsync_sends_the_text_length_and_the_filters_but_no_cursor_and_reads_the_text()
+    {
+        var (client, handler) = Create(HttpStatusCode.OK, $$"""
+            {"items":[{"id":"{{ArticleId}}","feedId":"{{FeedId}}","feedTitle":"Example","title":"Hello","excerpt":"…",
+              "sortAtUtc":"2026-11-01T12:00:00Z","firstSeenAtUtc":"2026-11-01T12:00:00Z","revisionCount":0,"isRead":false,
+              "tagIds":[],"feedTagIds":[],"imageCount":0,"text":"Line one\nline","textTruncated":true}],
+             "totalCount":1,"totalCountCapped":false,"nextCursor":null,"asOfUtc":"2026-11-01T12:30:00Z"}
+            """);
+
+        var result = await client.ListArticleTextsAsync(new NewsArticleListFilter
+        {
+            FeedIds = [FeedId],
+            Statuses = [NewsArticleReadStatus.Unread],
+        }, 12, 900);
+
+        Assert.True(result.IsSuccess);
+        var query = handler.LastRequest!.RequestUri!.Query;
+        Assert.Contains("offset=0&limit=12", query, StringComparison.Ordinal);
+        Assert.Contains("textLength=900", query, StringComparison.Ordinal);
+        Assert.Contains($"feedIds={FeedId}", query, StringComparison.Ordinal);
+        Assert.Contains("statuses=Unread", query, StringComparison.Ordinal);
+        Assert.DoesNotContain("cursor=", query, StringComparison.Ordinal);
+        var item = Assert.Single(result.Value!.Items);
+        Assert.Equal(("Line one\nline", true), (item.Text, item.TextTruncated));
+    }
+
+    [Fact]
     public async Task ListFeedsAsync_sends_state_health_and_sort_and_reads_the_paged_result()
     {
         var (client, handler) = Create(HttpStatusCode.OK, $$"""

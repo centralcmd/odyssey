@@ -6,8 +6,8 @@ using static Microsoft.Playwright.Assertions;
 namespace Odyssey.E2ETests;
 
 /// <summary>
-/// The rail's dark-mode toggle stamps <c>data-theme="dark"</c> on the root element, and clears it for
-/// light mode (issue #228).
+/// The Preferences page's Dark mode switch stamps <c>data-theme="dark"</c> on the root element, and clears it
+/// for light mode (issue #228). It is the only theme control: the rail has no toggle.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -70,7 +70,7 @@ public sealed class DarkThemeAttributeTests(StackFixture fixture) : IAsyncLifeti
         var user = DemoUsers.All.First(candidate => candidate.Role == "Admin");
         await page.GotoAsync("/login");
 
-        // The saved preference arrives after sign-in; until it does, the rail shows the dark-first
+        // The saved preference arrives after sign-in; until it does, the root shows the dark-first
         // default, so reading the starting state any earlier could race a light-mode preference.
         var preferenceLoaded = page.WaitForResponseAsync(
             response => response.Url.Contains(PreferencesPath, StringComparison.Ordinal)
@@ -79,16 +79,17 @@ public sealed class DarkThemeAttributeTests(StackFixture fixture) : IAsyncLifeti
         await E2ESignIn.SignInAsync(page, user.Email, user.Password);
         await preferenceLoaded;
 
-        var startedDark = await SettledThemeAsync(page);
+        var toggle = await E2ETheme.DarkModeSwitchAsync(page);
+        var startedDark = await SettledThemeAsync(page, toggle);
         await ExpectThemeAsync(page, startedDark);
 
         var current = startedDark;
         try
         {
-            current = await ToggleAsync(page, current);
+            current = await ToggleAsync(page, toggle, current);
             await ExpectThemeAsync(page, current);
 
-            current = await ToggleAsync(page, current);
+            current = await ToggleAsync(page, toggle, current);
             await ExpectThemeAsync(page, current);
         }
         finally
@@ -96,39 +97,37 @@ public sealed class DarkThemeAttributeTests(StackFixture fixture) : IAsyncLifeti
             // A mid-test failure must not leave the seeded Admin on the other theme for every later run.
             if (current != startedDark)
             {
-                await ToggleAsync(page, current);
+                await ToggleAsync(page, toggle, current);
             }
         }
     }
 
     /// <summary>
-    /// Polls until the rail's toggle label and the root attribute agree, and returns whether that
-    /// agreed state is dark. Polling the state itself rather than a network-idle heuristic, which a
-    /// Blazor render that follows a response does not wait for.
+    /// Polls until the Preferences switch and the root attribute agree, and returns whether that agreed state
+    /// is dark. Polling the state itself rather than a network-idle heuristic, which a Blazor render that
+    /// follows a response does not wait for.
     /// </summary>
-    private static async Task<bool> SettledThemeAsync(IPage page)
+    private static async Task<bool> SettledThemeAsync(IPage page, ILocator toggle)
     {
+        var input = await toggle.ElementHandleAsync();
         var handle = await page.WaitForFunctionAsync(
             """
-            () => {
-                const toggle = document.querySelector(
-                    'button[aria-label="Switch to light mode"], button[aria-label="Switch to dark mode"]');
-                if (!toggle) return null;
-                const dark = toggle.getAttribute('aria-label') === 'Switch to light mode';
+            toggle => {
+                const dark = toggle.checked;
                 return (document.documentElement.dataset.theme === 'dark') === dark ? (dark ? 'dark' : 'light') : null;
             }
             """,
-            null,
+            input,
             new PageWaitForFunctionOptions { Timeout = 30_000 });
         return await handle.JsonValueAsync<string>() == "dark";
     }
 
-    /// <summary>Flips the theme from the rail and waits for the save, so the stored preference follows.</summary>
-    private static async Task<bool> ToggleAsync(IPage page, bool fromDark)
+    /// <summary>Flips the Preferences switch and saves, waiting for the save so the stored preference follows.</summary>
+    private static async Task<bool> ToggleAsync(IPage page, ILocator toggle, bool fromDark)
     {
-        var name = fromDark ? "Switch to light mode" : "Switch to dark mode";
+        await toggle.SetCheckedAsync(!fromDark, new LocatorSetCheckedOptions { Force = true });
         await page.RunAndWaitForResponseAsync(
-            () => page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = name }).ClickAsync(),
+            () => page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Save changes" }).ClickAsync(),
             response => response.Url.Contains(PreferencesPath, StringComparison.Ordinal)
                         && response.Request.Method == "PUT");
         return !fromDark;

@@ -28,7 +28,7 @@ public sealed class PhoneWidthOverflowTests(StackFixture fixture) : IAsyncLifeti
     [
         "/finance/dashboard", "/journal/dashboard", "/library/dashboard", "/accounts", "/transactions", "/transaction-tags", "/users", "/tax-statements", "/account",
         "/budgets", "/contracts", "/properties", "/contacts", "/journal", "/settings",
-        "/albums", "/analysis-log", "/background-jobs", "/calendar", "/currencies", "/exchange-rates", "/files",
+        "/albums", "/analysis-log", "/background-jobs", "/background-job-runs", "/calendar", "/currencies", "/exchange-rates", "/files",
         "/instrument-prices", "/instruments", "/journal-tags", "/legal-documents", "/locations", "/photo-tags",
         "/photos", "/preferences", "/roles", "/task-tags", "/tasks", "/weather-points",
     ];
