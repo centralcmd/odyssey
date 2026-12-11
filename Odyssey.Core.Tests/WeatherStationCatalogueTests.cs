@@ -587,6 +587,7 @@ public sealed class WeatherStationCatalogueTests
             .AddSingleton<IWeatherSettingsLookup>(h.Settings)
             .AddSingleton<ISecretSettingsReader>(h.Secrets)
             .AddSingleton<IWeatherObservationSource>(h.Observations)
+            .AddWeatherFeedsFor(h)
             .AddJobRunRecordingWith(h.Time)
             .BuildServiceProvider();
         return new WeatherScheduleJob(services.GetRequiredService<IServiceScopeFactory>(), h.Time, NullLogger<WeatherScheduleJob>.Instance);

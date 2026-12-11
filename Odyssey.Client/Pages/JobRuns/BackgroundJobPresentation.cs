@@ -171,6 +171,7 @@ public static class BackgroundJobPresentation
         [WeatherFetchFailureKind.MalformedPayload] = "MET Norway sent data we couldn’t read",
         [WeatherFetchFailureKind.NotConfigured] = "Weather isn’t set up",
         [WeatherFetchFailureKind.ResponseTooLarge] = "MET Norway’s response was too large",
+        [WeatherFetchFailureKind.OutsideCoverage] = "The point is outside MET Norway’s coverage",
     };
 
     public static string WeatherFailureOf(WeatherFetchFailureKind kind) => WeatherFailureWords.GetValueOrDefault(kind, "Unknown");

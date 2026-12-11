@@ -48,8 +48,18 @@ public static class WeatherServiceCollectionExtensions
 
         services.AddTransient<IWeatherForecastSource>(sp =>
             new MetNorwayForecastSource(sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(MetNorwayForecastSource))));
+        // The feed sources (issue #696) take the forecast's named client: no new registration (finding S4).
+        services.AddSingleton<WeatherFeedProviderState>();
+        services.AddTransient(sp => new MetAlertsSource(MetClient(sp), sp.GetRequiredService<WeatherFeedProviderState>()));
+        services.AddTransient(sp => new MetSunSource(MetClient(sp)));
+        services.AddTransient(sp => new MetMoonSource(MetClient(sp)));
+        services.AddTransient(sp => new MetAirQualitySource(MetClient(sp)));
+        services.AddScoped<WeatherFeedFetchService>();
         services.AddTransient<IWeatherObservationSource>(sp =>
             new FrostObservationSource(sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(FrostObservationSource))));
         return services;
     }
+
+    private static HttpClient MetClient(IServiceProvider services) =>
+        services.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(MetNorwayForecastSource));
 }

@@ -97,13 +97,14 @@ public class SystemSettingsBoundsTests
     /// vocabulary cap, 48 once issue #446 added the three instrument-price settings, 56 once issue
     /// #470 added the eight news-reader int settings, 58 once issue #508 added the two OPML import caps, and 59 once
     /// issue #521 added the calendar link cap, and 63 once issue #556 added the four podcast settings, and 64 once issue #602 added the recipe-import retention,
-    /// and 65 once issue #605 added the extraction page-size cap, and 66 once its Phase 2 added the AI extraction day cap, and 67 with the per-fetch item cap, and 68 once issue #665 added the nearest-weather-point cutoff.
+    /// and 65 once issue #605 added the extraction page-size cap, and 66 once its Phase 2 added the AI extraction day cap, and 67 with the per-fetch item cap, and 68 once issue #665 added the nearest-weather-point cutoff, and 71 once issue #696 added the alert and
+    /// air-quality intervals and the feed backfill limit.
     /// </summary>
     [Fact]
-    public void The_int_key_census_is_sixty_eight()
+    public void The_int_key_census_is_seventy_one()
     {
-        Assert.Equal(68, SystemSettingsRegistry.All.OfType<IntSetting>().Count());
-        Assert.Equal(68, IntProperties.Count);
+        Assert.Equal(71, SystemSettingsRegistry.All.OfType<IntSetting>().Count());
+        Assert.Equal(71, IntProperties.Count);
 
         // …and the whole registry equals the persisted key catalogue, which is the check that the
         // per-kind counts are right rather than merely consistent with each other. Issue #8 added four:
@@ -124,10 +125,12 @@ public class SystemSettingsBoundsTests
         // Issue #605 added one int (the extraction page-size cap), and its Phase 2 one bool (the AI extraction switch)
         // and one int (the AI extraction day cap). The per-fetch item cap added one int. Issue #665 added one int
         // (the nearest-weather-point cutoff).
-        Assert.Equal(100, SystemSettingsRegistry.All.Count);
+        // Issue #696 added three ints (the alerts and air-quality refresh intervals, the feed backfill day limit)
+        // and one string (the alert language).
+        Assert.Equal(104, SystemSettingsRegistry.All.Count);
         Assert.Equal(7, SystemSettingsRegistry.All.OfType<BoolSetting>().Count());
         Assert.Equal(8, SystemSettingsRegistry.All.OfType<CapacitySetting>().Count());
-        Assert.Equal(16, SystemSettingsRegistry.All.OfType<StringSetting>().Count());
+        Assert.Equal(17, SystemSettingsRegistry.All.OfType<StringSetting>().Count());
         Assert.Single(SystemSettingsRegistry.All.OfType<DecimalSetting>());
     }
 

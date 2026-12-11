@@ -170,8 +170,9 @@ public class SystemSettingsApiTests(SystemSettingsApiTests.Host host) : SharedAp
         // settings (issue #446), then +9 for the news reader (issue #470), then +2 for the OPML import caps (issue #508),
         // then +1 for the calendar link cap (issue #521), then +4 for podcasts (issue #556), then +2 for AI recipe import (issue #602),
         // then +1 for the full-article extraction page-size cap (issue #605), then +2 for AI extraction (issue #605 Phase 2),
-        // then +1 for the per-fetch item cap, then +1 for the nearest-weather-point cutoff (issue #665).
-        Assert.Equal(100, rows.Count);
+        // then +1 for the per-fetch item cap, then +1 for the nearest-weather-point cutoff (issue #665), then +4 for the
+        // weather feeds (issue #696).
+        Assert.Equal(104, rows.Count);
         Assert.Equal(SystemSettingsKeys.AllKeys.OrderBy(k => k), rows.Select(r => r.Key).OrderBy(k => k));
     }
 

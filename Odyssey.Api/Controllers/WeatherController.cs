@@ -16,7 +16,7 @@ namespace Odyssey.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/weather")]
-public sealed class WeatherController(WeatherReadService service, WeatherBatchReadService batch) : ControllerBase
+public sealed class WeatherController(WeatherReadService service, WeatherBatchReadService batch, WeatherFeedReadService feeds) : ControllerBase
 {
     [HttpGet("current", Name = "GetWeatherCurrent")]
     [Authorize(Policy = PermissionClaims.WeatherRead)]
@@ -66,6 +66,62 @@ public sealed class WeatherController(WeatherReadService service, WeatherBatchRe
         }
 
         return Ok(await service.DailyAsync(query, userId, cancellationToken));
+    }
+
+    // ── Feeds (issue #696 §5) ────────────────────────────────────────────────────────────────────
+
+    [HttpGet("alerts", Name = "GetWeatherAlerts")]
+    [Authorize(Policy = PermissionClaims.WeatherRead)]
+    [EnableRateLimiting(WeatherRateLimiting.ReadPolicy)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(WeatherAlertsResponse))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    [EndpointSummary("MET's weather warnings for a point: the active and upcoming ones, or every one overlapping a date range (from/to).")]
+    public async Task<IActionResult> Alerts([FromQuery] WeatherAlertsQuery query, CancellationToken cancellationToken = default)
+    {
+        if (User.ActingUserId() is not { } userId)
+        {
+            return this.MissingUserProblem();
+        }
+
+        Response.Headers.CacheControl = NoStore;
+        return Ok(await feeds.AlertsAsync(query, userId, cancellationToken));
+    }
+
+    [HttpGet("astronomy", Name = "GetWeatherAstronomy")]
+    [Authorize(Policy = PermissionClaims.WeatherRead)]
+    [EnableRateLimiting(WeatherRateLimiting.ReadPolicy)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(WeatherAstronomyResponse))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    [EndpointSummary("Sunrise, sunset and the moon per day for a point; seven days from today unless from/to say otherwise.")]
+    public async Task<IActionResult> Astronomy([FromQuery] WeatherAstronomyQuery query, CancellationToken cancellationToken = default)
+    {
+        if (User.ActingUserId() is not { } userId)
+        {
+            return this.MissingUserProblem();
+        }
+
+        Response.Headers.CacheControl = NoStore;
+        return Ok(await feeds.AstronomyAsync(query, userId, cancellationToken));
+    }
+
+    [HttpGet("air-quality", Name = "GetWeatherAirQuality")]
+    [Authorize(Policy = PermissionClaims.WeatherRead)]
+    [EnableRateLimiting(WeatherRateLimiting.ReadPolicy)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(WeatherAirQualityResponse))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    [EndpointSummary("The hourly air-quality forecast for a point; the next 24 hours unless fromUtc/toUtc say otherwise.")]
+    public async Task<IActionResult> AirQuality([FromQuery] WeatherAirQualityQuery query, CancellationToken cancellationToken = default)
+    {
+        if (User.ActingUserId() is not { } userId)
+        {
+            return this.MissingUserProblem();
+        }
+
+        Response.Headers.CacheControl = NoStore;
+        return Ok(await feeds.AirQualityAsync(query, userId, cancellationToken));
     }
 
     [HttpGet("~/api/calendar-events/{id:guid}/weather", Name = "GetCalendarEventWeather")]

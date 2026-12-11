@@ -19,6 +19,7 @@
     <!-- Recorded live responses from Kartverket and Open-Meteo (issue #350 AC 8). -->
     <None Include="Fixtures\Geocoding\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Fixtures\Weather\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures\WeatherFeeds\*" CopyToOutputDirectory="PreserveNewest" />
     <!-- MET's full symbol legend, shared with Odyssey.Client.Tests. -->
     <None Include="..\TestShared\Fixtures\met-symbol-codes.txt" Link="Fixtures\met-symbol-codes.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Fixtures\NorgesBank\*.json" CopyToOutputDirectory="PreserveNewest" />

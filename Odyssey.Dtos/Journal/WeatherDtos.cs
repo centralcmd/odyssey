@@ -22,6 +22,9 @@ public enum WeatherFetchFailureKind
     MalformedPayload = 5,
     NotConfigured = 6,
     ResponseTooLarge = 7,
+
+    /// <summary>The provider does not cover the position (air quality outside Norway, issue #696 §9).</summary>
+    OutsideCoverage = 8,
 }
 
 /// <summary>The outcome every weather read reports beside its data (§5).</summary>
@@ -364,6 +367,12 @@ public sealed record MatchedWeatherPoint
     public bool HistoryEnabled { get; set; }
     public bool HasStoredHistory { get; set; }
     public bool TimeZoneMismatch { get; set; }
+
+    /// <summary>The point's feed switches (issue #696 §5.4, #699 G1), read from the row the match already loads.</summary>
+    public bool AlertsEnabled { get; set; }
+    public bool SunEnabled { get; set; }
+    public bool MoonEnabled { get; set; }
+    public bool AirQualityEnabled { get; set; }
 }
 
 /// <summary>
@@ -920,6 +929,12 @@ public sealed record ExistingWeatherPoint
     public DateTime EnabledAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 
+    /// <summary>
+    /// The four feeds (issue #696 §5.4), always in the order Alerts, Sun, Moon, AirQuality: the switch, fetch health
+    /// and backfill progress.
+    /// </summary>
+    public IReadOnlyList<WeatherPointFeed> Feeds { get; set; } = [];
+
     /// <summary>Redacted: the name may be an address, and a record prints its members wherever it is logged.</summary>
     public override string ToString() => nameof(ExistingWeatherPoint) + " { (redacted) }";
 }
@@ -965,6 +980,12 @@ public sealed record NewWeatherPoint : IValidatableObject
     /// <summary>Scheduled forecast refresh; meaningful only with <see cref="ForecastEnabled"/>.</summary>
     [Required]
     public bool? IsTracked { get; set; }
+
+    /// <summary>The feed switches (issue #696): null means off.</summary>
+    public bool? AlertsEnabled { get; set; }
+    public bool? SunEnabled { get; set; }
+    public bool? MoonEnabled { get; set; }
+    public bool? AirQualityEnabled { get; set; }
 
     /// <summary>
     /// <see langword="null"/>: one ongoing window from the create date − 1 year, stored whatever
@@ -1050,6 +1071,15 @@ public sealed record UpdateWeatherPoint : IValidatableObject
 
     /// <summary><see langword="null"/> keeps the stored set; an array replaces it whole.</summary>
     public List<WeatherHistoryWindowDto>? HistoryWindows { get; set; }
+
+    /// <summary>
+    /// The feed switches (issue #696 §5.4). <see langword="null"/> keeps the stored value: a deliberate exception to
+    /// this PUT's full-replacement contract, so a client that predates the feeds keeps working.
+    /// </summary>
+    public bool? AlertsEnabled { get; set; }
+    public bool? SunEnabled { get; set; }
+    public bool? MoonEnabled { get; set; }
+    public bool? AirQualityEnabled { get; set; }
 
     [Required]
     public Guid? SettingsVersion { get; set; }
@@ -1156,6 +1186,10 @@ public sealed record WeatherPointOption
     public string Name { get; set; } = string.Empty;
     public bool ForecastEnabled { get; set; }
     public bool HistoryEnabled { get; set; }
+    public bool AlertsEnabled { get; set; }
+    public bool SunEnabled { get; set; }
+    public bool MoonEnabled { get; set; }
+    public bool AirQualityEnabled { get; set; }
 
     /// <summary>Whole kilometres from <c>nearLocationId</c>; null without it or when that place has no coordinates.</summary>
     public int? DistanceKm { get; set; }
@@ -1171,7 +1205,12 @@ public sealed record WeatherPointOptions
 
 public sealed record WeatherRefreshResult
 {
+    /// <summary>Whether the forecast was fetched; it says nothing about the feeds.</summary>
     public bool Fetched { get; set; }
+
+    /// <summary>The enabled alert and air-quality feeds made due for the next tick (issue #696 §5.4).</summary>
+    public int FeedsQueued { get; set; }
+
     public DateTime? IssuedAtUtc { get; set; }
     public WeatherFetchFailureKind? ForecastFailureKind { get; set; }
 }

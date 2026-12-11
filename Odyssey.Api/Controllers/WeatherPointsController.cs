@@ -133,7 +133,7 @@ public sealed class WeatherPointsController(WeatherPointService service) : Contr
         }
 
         var result = await service.RefreshAsync(weatherPointId, userId, cancellationToken);
-        return result is null ? this.NotFoundProblem($"No weather point ID {weatherPointId} with its forecast on.") : Ok(result);
+        return result is null ? this.NotFoundProblem($"No weather point ID {weatherPointId} with its forecast, alerts or air quality on.") : Ok(result);
     }
 
     [HttpDelete("{weatherPointId:guid}/history", Name = "DeleteWeatherPointHistory")]

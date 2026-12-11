@@ -21,7 +21,10 @@
   details and address/email/phone children.
 - **Identity and auth** — the ASP.NET Identity schema plus `UserProfile`, `UserPreference`,
   `SystemSetting`, the encrypted `SystemSettingSecret` store and the three legal-acceptance tables.
-- **Everything else** — locations and weather points, exchange rates and their sync, instruments and
+- **Everything else** — locations and weather points (with their MET feeds since issue #696: `WeatherFeedSchedules`
+  and `WeatherAlertArchiveMonths` cascade with the point; `WeatherAlerts`, `WeatherAstronomyDays` and
+  `WeatherAirQualitySteps` are `RESTRICT` and go through the batched purger; `WeatherAlertReferences` cascade with
+  their alert), exchange rates and their sync, instruments and
   their prices, the news reader, the shared background-job run log and the file object store. The
   per-area rules are in [`docs/architecture/`](../docs/architecture/).
 

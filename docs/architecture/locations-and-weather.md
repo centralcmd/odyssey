@@ -71,3 +71,31 @@ Nothing links a place to a point: `Locations` has no weather column. Rules that 
   `WeatherRules.IsStationId` are stored or sent to Frost.
 - **A converted point kept its location's GUID.** Nothing may resolve a bare id across `Locations` and
   `WeatherPoints`.
+
+**A point also carries four MET feeds: alerts, sun, moon and air quality** (issue #696). Each has its own switch on
+`WeatherPoint`, its own `WeatherFeedSchedule` row (PK point + `Kind`) and its own tables. Rules that are easy to get
+backwards:
+
+- **The switches are independent of `ForecastEnabled` and `IsTracked`.** `WeatherFeedQueue` decides which points a
+  feed serves: switch on, not purging, at most `WeatherMaxTrackedPoints` per feed by `EnabledAt` then id. Turning one on
+  beyond the cap is a `422` naming the switch field. A `PUT` with a feed switch `null` keeps the stored value.
+- **Each feed schedule is its own fence.** A feed fetch claims `WeatherFeedSchedule.Version`, never the forecast's.
+  A switch change rotates that feed's fence; a move, a window edit or a history switch rotates all four; a move also
+  resets expiry, both backoffs, the air-quality run cursor and `AreaName`. Purge checks the feed leases too and
+  rotates them in its first step.
+- **Feed rows are owned per site, like history.** An astronomy half shows only when its `*SiteVersion` owns the date
+  (`SiteForDate`); an air-quality hour only when its `SiteVersion` owns the instant (`SiteForInstant`). Alerts are the
+  exception: a read keeps one row per `ProviderAlertId` (newest `LastSeenUtc`) across sites, and only *active* and
+  *upcoming* require the current site.
+- **Superseded, active and upcoming are derived at read time, never stored** (`WeatherAlertRules`). Superseded means
+  another alert of the point references it (`WeatherAlertReference`, from the CAP `<references>` lookup). Until that
+  lookup resolves, identical (`Event`, `AwarenessType`, `Area`, start, end) alerts collapse to the highest
+  `ProviderAlertId`.
+- **Alerts, astronomy days and air-quality steps reference the point with `RESTRICT`**; the feed schedules and archive
+  months cascade. The full purge deletes alerts (references first) in batches of 1 000, astronomy and air quality in
+  batches of 10 000; a history-only purge leaves every feed table alone.
+- **Backfill spends a daily per-feed budget** (`WeatherFeedBackfillDailyLimit`), counted when the request is claimed.
+  Air quality's run backfill ignores `HistoryEnabled`; the others need it.
+- **Every MET payload is untrusted input**: ids, URLs (`met.no`/`yr.no` only for `moreInfoUrl`, the fixed CAP path for
+  `capUrl`) and text are checked or cleaned before they are stored, and CAP XML is read with DTDs prohibited.
+

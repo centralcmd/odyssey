@@ -329,6 +329,18 @@ public static class SystemSettingsDefaults
     /// <summary>A place uses the nearest weather point within 50 km (issue #665); farther places show no weather.</summary>
     public const int WeatherNearestMaxDistanceKm = 50;
 
+    /// <summary>Warnings every 12 hours (issue #696); MET's own Expires can stretch it.</summary>
+    public const int WeatherAlertsRefreshIntervalMinutes = 720;
+
+    /// <summary>Air quality hourly: MET publishes a new forecast run about every hour.</summary>
+    public const int WeatherAirQualityRefreshIntervalMinutes = 60;
+
+    /// <summary>Backfill requests per (point, feed) per UTC day; a 1950-wide window finishes in about 111 days.</summary>
+    public const int WeatherFeedBackfillDailyLimit = 250;
+
+    /// <summary>Alert text in English.</summary>
+    public const string WeatherAlertsLanguage = "en";
+
     /// <summary>Empty: no household default weather location.</summary>
     public const string WeatherDefaultPointId = "";
 

@@ -33,6 +33,10 @@ public sealed class WeatherSettingsLookup(
         SystemSettingsKeys.WeatherMaxTrackedPoints,
         SystemSettingsKeys.WeatherNearestMaxDistanceKm,
         SystemSettingsKeys.WeatherDefaultPointId,
+        SystemSettingsKeys.WeatherAlertsRefreshIntervalMinutes,
+        SystemSettingsKeys.WeatherAirQualityRefreshIntervalMinutes,
+        SystemSettingsKeys.WeatherFeedBackfillDailyLimit,
+        SystemSettingsKeys.WeatherAlertsLanguage,
     ];
 
     private static readonly IntSettingSpec Interval = new(
@@ -55,6 +59,28 @@ public sealed class WeatherSettingsLookup(
         SystemSettingsBounds.WeatherNearestMaxDistanceKmMin,
         SystemSettingsBounds.WeatherNearestMaxDistanceKmMax);
 
+    /// <summary>Issue #696: polling intervals resolve longer when degraded.</summary>
+    private static readonly IntSettingSpec AlertsInterval = new(
+        SystemSettingsKeys.WeatherAlertsRefreshIntervalMinutes,
+        SystemSettingsDefaults.WeatherAlertsRefreshIntervalMinutes,
+        SystemSettingsBounds.WeatherAlertsRefreshIntervalMinutesMin,
+        SystemSettingsBounds.WeatherAlertsRefreshIntervalMinutesMax,
+        ConservativeDirection.Larger);
+
+    private static readonly IntSettingSpec AirQualityInterval = new(
+        SystemSettingsKeys.WeatherAirQualityRefreshIntervalMinutes,
+        SystemSettingsDefaults.WeatherAirQualityRefreshIntervalMinutes,
+        SystemSettingsBounds.WeatherAirQualityRefreshIntervalMinutesMin,
+        SystemSettingsBounds.WeatherAirQualityRefreshIntervalMinutesMax,
+        ConservativeDirection.Larger);
+
+    /// <summary>Issue #696: the daily limit resolves smaller when degraded, so a fault never raises the request volume.</summary>
+    private static readonly IntSettingSpec BackfillDailyLimit = new(
+        SystemSettingsKeys.WeatherFeedBackfillDailyLimit,
+        SystemSettingsDefaults.WeatherFeedBackfillDailyLimit,
+        SystemSettingsBounds.WeatherFeedBackfillDailyLimitMin,
+        SystemSettingsBounds.WeatherFeedBackfillDailyLimitMax);
+
     private readonly IntSettingResolver resolver = new(cache, logger, CacheKey);
 
     public async Task<WeatherSettings> GetAsync(CancellationToken cancellationToken = default)
@@ -68,8 +94,12 @@ public sealed class WeatherSettingsLookup(
         var interval = resolver.Resolve(Interval, values, readFailed);
         var maxTracked = resolver.Resolve(MaxTracked, values, readFailed);
         var nearest = resolver.Resolve(NearestMaxDistance, values, readFailed);
+        var alertsInterval = resolver.Resolve(AlertsInterval, values, readFailed);
+        var airQualityInterval = resolver.Resolve(AirQualityInterval, values, readFailed);
+        var backfillLimit = resolver.Resolve(BackfillDailyLimit, values, readFailed);
 
-        var degraded = readFailed || interval.IsDegraded || maxTracked.IsDegraded || nearest.IsDegraded;
+        var degraded = readFailed || interval.IsDegraded || maxTracked.IsDegraded || nearest.IsDegraded
+            || alertsInterval.IsDegraded || airQualityInterval.IsDegraded || backfillLimit.IsDegraded;
         string? contact = null;
         if (values.TryGetValue(SystemSettingsKeys.WeatherUserAgentContact, out var storedContact) && storedContact.Length > 0)
         {
@@ -97,7 +127,22 @@ public sealed class WeatherSettingsLookup(
             }
         }
 
-        var settings = new WeatherSettings(contact, interval.Value, maxTracked.Value, householdDefault, degraded, nearest.Value);
+        var language = SystemSettingsDefaults.WeatherAlertsLanguage;
+        if (values.TryGetValue(SystemSettingsKeys.WeatherAlertsLanguage, out var storedLanguage))
+        {
+            if (WeatherRules.ValidateAlertsLanguage(storedLanguage) is null)
+            {
+                language = storedLanguage;
+            }
+            else
+            {
+                degraded = true;
+            }
+        }
+
+        var settings = new WeatherSettings(
+            contact, interval.Value, maxTracked.Value, householdDefault, degraded, nearest.Value,
+            alertsInterval.Value, airQualityInterval.Value, backfillLimit.Value, language);
         if (!degraded)
         {
             cache.Set(CacheKey, settings, IntSettingResolver.CacheTtl);
