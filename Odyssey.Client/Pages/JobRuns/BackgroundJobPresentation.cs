@@ -179,6 +179,44 @@ public static class BackgroundJobPresentation
     /// <summary>The sync's own error words — the existing exchange-rate sync vocabulary, not a second copy.</summary>
     public static string ExchangeRateErrorOf(ExchangeRateSyncErrorKind kind) => OdsTypeRegistries.ExchangeRateSyncErrorOf(kind);
 
+    /// <summary>
+    /// The jobs whose rows carry the News storage panel (GET /api/news-status): the news fetch, article extraction and
+    /// podcast downloads all write to the news volume. One shared NewsStatusPanel, rendered in each.
+    /// </summary>
+    public static readonly IReadOnlySet<JobType> NewsStorageJobs = new HashSet<JobType>
+    {
+        JobType.NewsFeedFetch,
+        JobType.NewsArticleExtraction,
+        JobType.PodcastAudioDownload,
+    };
+
+    /// <summary>A worker-health problem and the job it holds: shown in that job's row and as an Attention line.</summary>
+    public sealed record WorkerHealthProblem(JobType Job, string Text);
+
+    /// <summary>The reported worker-health problems, each with its job; empty when every block is fine or absent (no claim).</summary>
+    public static IReadOnlyList<WorkerHealthProblem> WorkerHealthProblems(BackgroundJobsWorkerHealth? health)
+    {
+        var problems = new List<WorkerHealthProblem>(2);
+        if (health?.FileStorage is { FailingWorkers: > 0 } storage)
+        {
+            var checks = storage.FailingChecks.Count > 0 ? $" ({string.Join(", ", storage.FailingChecks)})" : string.Empty;
+            problems.Add(new(JobType.FileStorageMaintenance,
+                $"{Plural(storage.FailingWorkers, "worker", "workers")} can’t verify file storage{checks}. "
+                + $"File-storage maintenance is held on {(storage.FailingWorkers == 1 ? "it" : "them")}."));
+        }
+
+        if (health?.Thumbnails is { } thumbnails && ThumbnailWorkerLine(thumbnails.State, thumbnails.ResumesAtUtc) is { } line)
+        {
+            problems.Add(new(JobType.PhotoThumbnails, line));
+        }
+
+        return problems;
+    }
+
+    /// <summary>A run in progress, in its job's row: "Scheduled run · started 10:52 (8 min ago)".</summary>
+    public static string RunningLine(RunningJobRun run, DateTimeOffset generatedAtUtc) =>
+        $"{TriggerOf(run.Trigger)} run · started {RunTime.Clock(run.StartedAtUtc)} ({RunTime.Relative(run.StartedAtUtc, generatedAtUtc)})";
+
     /// <summary>The worker-health alert's line for a non-running thumbnail worker; <c>null</c> while it runs.</summary>
     public static string? ThumbnailWorkerLine(ThumbnailWorkerState state, DateTime? resumesAtUtc) => state switch
     {

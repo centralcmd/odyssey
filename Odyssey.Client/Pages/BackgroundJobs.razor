@@ -14,12 +14,14 @@
     ui_kits/web/BackgroundJobs.jsx). Gated on system-settings.read. The run log is its own page, Background jobs run
     history (/background-job-runs, BackgroundJobRuns).
 
-    PageHeader carries two regions — Attention (only while a job is Failing, Not ticking, Held or Overdue; each line's
-    "Show {job} runs" opens the run history filtered to that job) and Overview (totals, what is running, the news status,
-    worker health; every figure an OdsInfoTile) — and the header menu: one "Run {job}" item per job, built from the
+    PageHeader carries two regions — Attention (only while a job is Failing, Not ticking, Held or Overdue, or a worker
+    reports a problem; each line's "Show {job} runs" opens the run history filtered to that job) and Overview (three
+    OdsInfoTiles: Jobs, Need attention, Working) — and the header menu: one "Run {job}" item per job, built from the
     presentation map so they exist while the overview loads or has failed, then View run history and Refresh. Below, the
     Jobs: the follow list and one OdsRecordTable of the overview's jobs (Job · Health · Last work done · Next · 24 h), each
-    row opening to the job's detail (BackgroundJobDetail, the former tile) with Run now and Show runs as row actions.
+    row opening to the job's detail (BackgroundJobDetail, the former tile: its runs in progress, its worker-health alert
+    and, for the news-storage jobs, the shared News storage panel) with Run now and Show runs as row actions. The run
+    totals are on the run history.
 
     Two earlier rules are retired here: "a job's controls stay with what it works on" (every job's Run now is on this
     page) and "nothing polls" (a run started here is FOLLOWED — bounded, single-flight, with a Stop button). There is
@@ -52,47 +54,14 @@
                     }
                     @if (_overview is { } loaded)
                     {
-                        <h2 class="bgj-h2">Totals</h2>
+                        @* A glance and nothing more: what belongs to one job is in that job's row (its runs in progress,
+                           its worker-health problem, the news-storage jobs' News storage panel); the Totals are on the
+                           run history. *@
                         <OdsInfoTileGrid>
-                            @StatTile("play_circle", "Runs · 24 h", Count(loaded.Totals.Last24h.Runs))
-                            @StatTile("error_outline", "Failed · 24 h", Count(loaded.Totals.Last24h.Failed))
-                            @StatTile("task_alt", "Success · 24 h", SuccessRate(loaded.Totals.Last24h))
-                            @StatTile("play_circle", "Runs · 7 d", Count(loaded.Totals.Last7d.Runs))
-                            @StatTile("error_outline", "Failed · 7 d", Count(loaded.Totals.Last7d.Failed))
-                            @StatTile("task_alt", "Success · 7 d", SuccessRate(loaded.Totals.Last7d))
+                            <OdsInfoTile Icon="work_outline" Label="Jobs"><Value>@Count(loaded.Jobs.Count)</Value></OdsInfoTile>
+                            <OdsInfoTile Icon="report_problem" Label="Need attention"><Value>@Count(AttentionCount)</Value></OdsInfoTile>
+                            <OdsInfoTile Icon="sync" Label="Working"><Value>@Count(loaded.Jobs.Count(j => j.IsActive))</Value></OdsInfoTile>
                         </OdsInfoTileGrid>
-                        <h2 class="bgj-h2">Working now</h2>
-                        @if (loaded.Running.Count > 0)
-                        {
-                            <ul class="bgj-running">
-                                @foreach (var running in loaded.Running)
-                                {
-                                    <li @key="running.Id">
-                                        <OdsChip Tone="OdsChipTone.Info" Icon="sync">@JobOf(running.JobType).Name</OdsChip>
-                                        <span>@($"{TriggerOf(running.Trigger)} · started {RunTime.Clock(running.StartedAtUtc)} ({RunTime.Relative(running.StartedAtUtc, GeneratedAt)})")</span>
-                                    </li>
-                                }
-                            </ul>
-                        }
-                        else
-                        {
-                            <OdsEmptyLine Text="Nothing is working right now." Pad="OdsSize.Sm" />
-                        }
-                        @if (_newsStatus is { } newsStatus)
-                        {
-                            @* GET /api/news-status, its own request, only with file-storage.read (issue #473 §3.6). *@
-                            <h2 class="bgj-h2">News</h2>
-                            <NewsStatusPanel Status="newsStatus" />
-                        }
-                        @if (WorkerHealthLines(loaded.WorkerHealth) is { Count: > 0 } lines)
-                        {
-                            <OdsAlert Severity="Severity.Warning" Live="OdsAlertLive.None">
-                                @foreach (var line in lines)
-                                {
-                                    <div>@line</div>
-                                }
-                            </OdsAlert>
-                        }
                     }
                 </section>
             </OverviewContent>
@@ -159,22 +128,6 @@
 </div>
 
 @code {
-    @* The overview's figures are OdsInfoTiles — the tile every other Overview uses — in an OdsInfoTileGrid. *@
-    private RenderFragment StatTile(string icon, string label, string? value) =>
-        @<OdsInfoTile Icon="@icon" Label="@label">
-            <Value>
-                @if (value is not null)
-                {
-                    @value
-                }
-                else
-                {
-                    @* 0 runs has no rate: a visible dash, "No runs" as its text (#410 X15, F15). *@
-                    <span aria-hidden="true">—</span><span class="sr-only">No runs</span>
-                }
-            </Value>
-        </OdsInfoTile>;
-
     private RenderFragment JobsEmpty => _overviewError
         ? @<OdsEmptyLine Text="The jobs couldn’t be loaded. Retry from the overview." Pad="OdsSize.Lg" Align="OdsEmptyLineAlign.Center" />
         : @<OdsEmptyLine Text="No jobs to show." Pad="OdsSize.Lg" Align="OdsEmptyLineAlign.Center" />;
@@ -203,7 +156,8 @@
     }
 
     private RenderFragment JobDetail(BackgroundJobSummary j) =>
-        @<BackgroundJobDetail Job="j" GeneratedAtUtc="GeneratedAt" Starting="_inFlight.Contains(j.JobType)" NewsStatus="_newsStatus" />;
+        @<BackgroundJobDetail Job="j" GeneratedAtUtc="GeneratedAt" Starting="_inFlight.Contains(j.JobType)" NewsStatus="_newsStatus"
+                              Running="RunningOf(j.JobType)" WorkerHealth="WorkerHealthOf(j.JobType)" />;
 
     private static RenderFragment Text(string value) => builder => builder.AddContent(0, value);
 }

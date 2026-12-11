@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -119,7 +118,7 @@ public partial class BackgroundJobs
         {
             _overview = overview;
             _overviewError = false;
-            var problems = overview.Jobs.Count(j => AttentionHealths.Contains(j.Health));
+            var problems = JobsNeedingAttention(overview);
             var workerHealth = string.Join('\n', WorkerHealthLines(overview.WorkerHealth));
             if (announceChanges)
             {
@@ -192,30 +191,37 @@ public partial class BackgroundJobs
 
     private BackgroundJobSummary? SummaryOf(JobType job) => _overview?.Jobs.FirstOrDefault(j => j.JobType == job);
 
-    /// <summary>One line per worker-health block that reports a problem; a null block (no claim) is not shown (V4).</summary>
-    internal static List<string> WorkerHealthLines(BackgroundJobsWorkerHealth? health)
-    {
-        var lines = new List<string>();
-        if (health?.FileStorage is { FailingWorkers: > 0 } storage)
-        {
-            var checks = storage.FailingChecks.Count > 0 ? $" ({string.Join(", ", storage.FailingChecks)})" : string.Empty;
-            lines.Add($"{Plural(storage.FailingWorkers, "worker", "workers")} can’t verify file storage{checks}. "
-                + $"File-storage maintenance is held on {(storage.FailingWorkers == 1 ? "it" : "them")}.");
-        }
+    /// <summary>
+    /// One line per worker-health block that reports a problem; a null block (no claim) is not shown (V4). The lines alone:
+    /// what the Refresh announcement compares and reads out.
+    /// </summary>
+    internal static List<string> WorkerHealthLines(BackgroundJobsWorkerHealth? health) =>
+        [.. WorkerHealthProblems(health).Select(p => p.Text)];
 
-        if (health?.Thumbnails is { } thumbnails && ThumbnailWorkerLine(thumbnails.State, thumbnails.ResumesAtUtc) is { } line)
-        {
-            lines.Add(line);
-        }
+    /// <summary>The Overview's "Need attention": what <see cref="JobsNeedingAttention"/> counts, or 0 before the overview.</summary>
+    private int AttentionCount => _overview is { } overview ? JobsNeedingAttention(overview) : 0;
 
-        return lines;
-    }
+    /// <summary>
+    /// The jobs behind the Attention lines: those Failing, Not ticking, Held or Overdue, and those a worker-health problem
+    /// holds. A job held by its worker problem counts once, though it has two lines; the Refresh announcement uses the
+    /// same count, so the tile and "{n} jobs need attention" agree (architecture and frontend reviews on PR #700).
+    /// </summary>
+    internal static int JobsNeedingAttention(BackgroundJobsOverview overview) =>
+        overview.Jobs.Where(j => AttentionHealths.Contains(j.Health)).Select(j => j.JobType)
+            .Concat(WorkerHealthProblems(overview.WorkerHealth).Select(p => p.Job))
+            .Distinct()
+            .Count();
 
-    private static string? SuccessRate(JobRunTotalsWindow window) => window.Runs == 0
-        ? null
-        : $"{Math.Round(window.Succeeded * 100.0 / window.Runs).ToString("0", CultureInfo.CurrentCulture)}%";
+    private IReadOnlyList<RunningJobRun> RunningOf(JobType job) =>
+        _overview is { } overview ? [.. overview.Running.Where(r => r.JobType == job)] : [];
 
-    /// <summary>One row per job whose health needs attention, worded with absolute times so it never reads stale (F17).</summary>
+    private IReadOnlyList<string> WorkerHealthOf(JobType job) =>
+        _overview is { } overview ? [.. WorkerHealthProblems(overview.WorkerHealth).Where(p => p.Job == job).Select(p => p.Text)] : [];
+
+    /// <summary>
+    /// One row per job whose health needs attention, worded with absolute times so it never reads stale (F17), then one
+    /// per worker-health problem with the job it holds.
+    /// </summary>
     private IReadOnlyCollection<PageHeaderProblem>? Problems => _overview?.Jobs
         .Where(j => AttentionHealths.Contains(j.Health))
         .Select(j => new PageHeaderProblem
@@ -225,6 +231,14 @@ public partial class BackgroundJobs
             ViewLabel = $"Show {JobOf(j.JobType).Lower} runs",
             OnView = EventCallback.Factory.Create(this, () => ShowRuns(j.JobType)),
         })
+        .Concat(WorkerHealthProblems(_overview.WorkerHealth).Select(p => new PageHeaderProblem
+        {
+            // A worker-health problem, after the jobs': the job it holds is named, and its runs are one click away.
+            Severity = PageHeaderSeverity.Warning,
+            Message = p.Text,
+            ViewLabel = $"Show {JobOf(p.Job).Lower} runs",
+            OnView = EventCallback.Factory.Create(this, () => ShowRuns(p.Job)),
+        }))
         .ToList();
 
     internal static string ProblemText(BackgroundJobSummary job)
