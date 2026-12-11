@@ -29,8 +29,6 @@ public partial class BackgroundJobRuns
 
     public const string FirstFilterId = "bgj-filter-job";
 
-    public const string DatesCaptionId = "bgj-dates-caption";
-
     /// <summary>A burst of multi-select toggles is one request (X11).</summary>
     public static readonly TimeSpan FilterDebounce = TimeSpan.FromMilliseconds(300);
 
@@ -198,10 +196,6 @@ public partial class BackgroundJobRuns
         JobVisuals.ContainsKey(run.JobType) && SummaryOf(run.JobType) is { CanReadDetail: false };
 
     // ── Filters ────────────────────────────────────────────────────────────────────────────────────
-
-    private string DateCaption => _tzUtc
-        ? "Format yyyy-mm-dd. Days in UTC — your time zone wasn’t recognised"
-        : $"Format yyyy-mm-dd. Days in your time zone, {Time.LocalTimeZone.Id}";
 
     /// <summary>Today in the zone the Started days are read in, so neither end can be picked in the future.</summary>
     private DateTime StartedMax => (_tzUtc ? Time.GetUtcNow().UtcDateTime : Time.GetLocalNow().DateTime).Date;
