@@ -555,6 +555,8 @@ public class BackgroundJobRunsPageTests
         Assert.Equal("Started", range.Instance.Label);
         Assert.Equal("Filter by date started", range.Instance.AriaLabel);
         Assert.Equal(["From", "To"], range.FindComponents<OdsDatePicker>().Select(p => p.Instance.Placeholder));
+        // Each input keeps its own name, derived from the caption, so the two are told apart once a date fills them.
+        Assert.Equal(["Started from", "Started to"], range.FindComponents<OdsDatePicker>().Select(p => p.Instance.AriaLabel));
         Assert.All(range.FindComponents<OdsDatePicker>(), p => Assert.Null(p.Instance.AriaDescribedBy));
         Assert.DoesNotContain("Format yyyy-mm-dd", cut.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("time zone", cut.Markup, StringComparison.Ordinal);
