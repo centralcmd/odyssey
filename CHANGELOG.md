@@ -8,6 +8,21 @@ automatically by [release-please](https://github.com/googleapis/release-please) 
 Entries start at 0.16.0; releases before it are recorded only in the
 [GitHub tags](https://github.com/centralcmd/odyssey/tags).
 
+## [0.59.0](https://github.com/centralcmd/odyssey/compare/v0.58.0...v0.59.0) (2026-12-11)
+
+
+### Features
+
+* **client:** give each module its own dashboard and retire the internet module ([#691](https://github.com/centralcmd/odyssey/issues/691)) ([72a6ede](https://github.com/centralcmd/odyssey/commit/72a6edeb2d51e208d74a91d4610443f5ec23a078))
+* **client:** move the background jobs overview into job rows and the run history ([#700](https://github.com/centralcmd/odyssey/issues/700)) ([7293ad2](https://github.com/centralcmd/odyssey/commit/7293ad2de5c96d4b82b960cbff4e20ad07b7c0d4))
+* **client:** move the files page to the system module ([#693](https://github.com/centralcmd/odyssey/issues/693)) ([a4ce795](https://github.com/centralcmd/odyssey/commit/a4ce795619e2a14130b8ec0bffe5164653eeb877))
+* **client:** one rail divider and a new library order ([#692](https://github.com/centralcmd/odyssey/issues/692)) ([bb5b704](https://github.com/centralcmd/odyssey/commit/bb5b704c376eeb0c9a776bb5e491d770bf6bb784))
+* **client:** remove the light/dark toggle from the nav rail ([#697](https://github.com/centralcmd/odyssey/issues/697)) ([7918c6c](https://github.com/centralcmd/odyssey/commit/7918c6cc0bb3c3ea46970588060c985cd593ae7f))
+* **client:** show the run history's started range like the photo library's ([#702](https://github.com/centralcmd/odyssey/issues/702)) ([ad48824](https://github.com/centralcmd/odyssey/commit/ad488247dcd3226289ca49b5b896a3fe6035a203))
+* **client:** split background jobs into a jobs table and a run history page ([#698](https://github.com/centralcmd/odyssey/issues/698)) ([6fd81ea](https://github.com/centralcmd/odyssey/commit/6fd81ea78010070986254a7ca4880517a457a5ff))
+* let a feed mark new items read and track new podcast episodes ([#689](https://github.com/centralcmd/odyssey/issues/689)) ([5785b96](https://github.com/centralcmd/odyssey/commit/5785b96f4762d0aa50887dd67af312766ecc1966))
+* let the dashboard feed card choose its number of articles, text length and age in hours ([#694](https://github.com/centralcmd/odyssey/issues/694)) ([c6bbfbb](https://github.com/centralcmd/odyssey/commit/c6bbfbb5d186ec2a7cf88cd5caa122e3bebeda81))
+
 ## [0.58.0](https://github.com/centralcmd/odyssey/compare/v0.57.0...v0.58.0) (2026-12-08)
 
 
