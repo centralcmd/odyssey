@@ -344,13 +344,11 @@ public class BackgroundJobRunsPageTests
     {
         await using var f = NewFixture();
         var cut = Render(f);
-        Assert.Contains("Days in your time zone, Europe/Oslo", cut.Markup);
         f.ListRuns(filter => filter?.TimeZone == "Europe/Oslo" ? BadRequest("tz") : Page(Run(JobType.Weather)));
 
         await PickTo(cut, new DateTime(2026, 11, 5));
 
-        cut.WaitForAssertion(() => Assert.Contains("Days in UTC — your time zone wasn’t recognised", cut.Markup));
-        Assert.Equal(["Europe/Oslo", "UTC"], f.Requests.Skip(1).Select(r => r!.TimeZone));
+        cut.WaitForAssertion(() => Assert.Equal(["Europe/Oslo", "UTC"], f.Requests.Skip(1).Select(r => r!.TimeZone)));
         Assert.Equal(new DateOnly(2026, 11, 5), f.Requests[^1]!.StartedTo);
 
         await cut.InvokeAsync(() => cut.FindComponent<OdsDateRangePicker>().Instance.FromChanged.InvokeAsync(new DateTime(2026, 11, 1)));
@@ -370,9 +368,8 @@ public class BackgroundJobRunsPageTests
 
         f.ListRuns(filter => filter?.TimeZone == "Europe/Oslo" ? BadRequest("tz") : Page(Run(JobType.Weather)));
         await PickTo(cut, new DateTime(2026, 11, 5));
-        cut.WaitForAssertion(() => Assert.Contains("Days in UTC — your time zone wasn’t recognised", cut.Markup));
 
-        Assert.Equal(new DateTime(2026, 11, 5), cut.FindComponent<OdsDateRangePicker>().Instance.Max);
+        cut.WaitForAssertion(() => Assert.Equal(new DateTime(2026, 11, 5), cut.FindComponent<OdsDateRangePicker>().Instance.Max));
     }
 
     [Fact]
@@ -386,7 +383,7 @@ public class BackgroundJobRunsPageTests
 
         cut.WaitForAssertion(() => Assert.Contains("These filters couldn’t be applied.", cut.Markup));
         Assert.Equal(2, f.Requests.Count);
-        Assert.Contains("Days in your time zone", cut.Markup);
+        Assert.All(f.Requests.Skip(1), r => Assert.Equal("Europe/Oslo", r!.TimeZone));
     }
 
     // ── Expanding a row (AC 10) ─────────────────────────────────────────────────────────────────────────
@@ -549,16 +546,20 @@ public class BackgroundJobRunsPageTests
     // ── Frontend and accessibility review fixes (PR #418) ───────────────────────────────────────────────
 
     [Fact]
-    public async Task Each_date_input_has_its_own_name_and_is_described_by_the_caption()
+    public async Task The_started_range_is_the_photo_librarys_picker_with_no_caption()
     {
         await using var f = NewFixture();
         var cut = await RenderLoaded(f);
 
-        var pickers = cut.FindComponent<OdsDateRangePicker>().FindComponents<OdsDatePicker>();
-
-        Assert.Equal(["Started from", "Started to"], pickers.Select(p => p.Instance.AriaLabel));
-        Assert.All(pickers, p => Assert.Equal(BackgroundJobRuns.DatesCaptionId, p.Instance.AriaDescribedBy));
-        Assert.NotNull(cut.Find($"p#{BackgroundJobRuns.DatesCaptionId}"));
+        var range = cut.FindComponent<OdsDateRangePicker>();
+        Assert.Equal("Started", range.Instance.Label);
+        Assert.Equal("Filter by date started", range.Instance.AriaLabel);
+        Assert.Equal(["From", "To"], range.FindComponents<OdsDatePicker>().Select(p => p.Instance.Placeholder));
+        // Each input keeps its own name, derived from the caption, so the two are told apart once a date fills them.
+        Assert.Equal(["Started from", "Started to"], range.FindComponents<OdsDatePicker>().Select(p => p.Instance.AriaLabel));
+        Assert.All(range.FindComponents<OdsDatePicker>(), p => Assert.Null(p.Instance.AriaDescribedBy));
+        Assert.DoesNotContain("Format yyyy-mm-dd", cut.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("time zone", cut.Markup, StringComparison.Ordinal);
     }
 
     [Fact]
