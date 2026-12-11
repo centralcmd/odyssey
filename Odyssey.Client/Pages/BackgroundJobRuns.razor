@@ -12,13 +12,15 @@
     Gated on system-settings.read. It was the lower half of Background jobs (/background-jobs), which keeps the jobs,
     their health and every job's Run.
 
-    PageHeader carries the Search region (the run log's filters; no Reset button in the bar, the empty states keep
+    PageHeader carries the Overview region (h2 Totals: six OdsInfoTiles — runs, failed and success for 24 h and 7 d —
+    counting every job's runs, not the filtered ones), the Search region (the run log's filters; no Reset button in the bar, the empty states keep
     theirs) and the header menu: View background jobs, then Refresh. Below, one server-paged OdsRecordTable of the runs,
     each row opening to its per-job detail. ?job= (repeatable) sets the Job filter and is persisted like any choice: the
     Attention line and the jobs table's Show runs, Currencies and the instrument price sources link here.
 
-    The overview is read too, quietly: its generatedAtUtc measures the relative times and each job's canReadDetail tells
-    "Not shown" from "Not recorded". A failed read shows nothing here; the times fall back to the clock.
+    The overview is read too, quietly: its totals fill the Overview, its generatedAtUtc measures the relative times and
+    each job's canReadDetail tells "Not shown" from "Not recorded". A failed read raises no alert: the Totals say they
+    couldn't be loaded and the times fall back to the clock.
 
     Copy is the client's own, keyed by enum name; nothing the server writes is rendered. Two announcers speak, through one
     policy (JobRunAnnouncements).
@@ -27,8 +29,32 @@
 <div class="bgj-page">
     <MudStack Spacing="6">
         <PageHeader Title="Background jobs run history" Icon="@Icons.Material.Filled.History"
-                    SearchOpenByDefault="true">
+                    OverviewOpenByDefault="true" SearchOpenByDefault="true">
             <SubLine>Every run of every background job, and how it went</SubLine>
+            <OverviewContent>
+                <section class="bgj-region bgj-overview" aria-label="Overview" aria-busy="@(_overviewLoading ? "true" : null)">
+                    <h2 class="bgj-h2">Totals</h2>
+                    @if (_overview is { } loaded)
+                    {
+                        <OdsInfoTileGrid>
+                            @StatTile("play_circle", "Runs · 24 h", Count(loaded.Totals.Last24h.Runs))
+                            @StatTile("error_outline", "Failed · 24 h", Count(loaded.Totals.Last24h.Failed))
+                            @StatTile("task_alt", "Success · 24 h", SuccessRate(loaded.Totals.Last24h))
+                            @StatTile("play_circle", "Runs · 7 d", Count(loaded.Totals.Last7d.Runs))
+                            @StatTile("error_outline", "Failed · 7 d", Count(loaded.Totals.Last7d.Failed))
+                            @StatTile("task_alt", "Success · 7 d", SuccessRate(loaded.Totals.Last7d))
+                        </OdsInfoTileGrid>
+                    }
+                    else if (_overviewLoading)
+                    {
+                        <OdsSkeleton Variant="OdsSkeletonVariant.Text" Lines="2" />
+                    }
+                    else
+                    {
+                        <OdsEmptyLine Text="The totals couldn’t be loaded. Refresh to try again." Pad="OdsSize.Sm" />
+                    }
+                </section>
+            </OverviewContent>
             <SearchContent>
                 <section class="bgj-region bgj-search" aria-label="Search">
                     <div class="ph-filter-bar bgj-filter-bar">
@@ -97,6 +123,22 @@
 </div>
 
 @code {
+    @* The overview's figures are OdsInfoTiles — the tile every other Overview uses — in an OdsInfoTileGrid. *@
+    private RenderFragment StatTile(string icon, string label, string? value) =>
+        @<OdsInfoTile Icon="@icon" Label="@label">
+            <Value>
+                @if (value is not null)
+                {
+                    @value
+                }
+                else
+                {
+                    @* 0 runs has no rate: a visible dash, "No runs" as its text (#410 X15, F15). *@
+                    <span aria-hidden="true">—</span><span class="sr-only">No runs</span>
+                }
+            </Value>
+        </OdsInfoTile>;
+
     private RenderFragment RunsEmpty => _runsBadFilters
         ? @<div class="bgj-empty">
               <OdsEmptyLine Text="These filters couldn’t be applied." />

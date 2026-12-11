@@ -176,7 +176,7 @@ public class BackgroundJobRunsPageTests
     // ── The page (design system: the run history is its own page) ──────────────────────────────────
 
     [Fact]
-    public async Task The_page_has_its_search_region_and_one_labelled_runs_table_and_no_overview()
+    public async Task The_page_has_its_totals_its_search_region_and_one_labelled_runs_table()
     {
         await using var f = NewFixture();
         var cut = await RenderLoaded(f);
@@ -184,7 +184,11 @@ public class BackgroundJobRunsPageTests
         Assert.Contains("Background jobs run history", cut.Find("h1").TextContent);
         Assert.NotNull(cut.Find("section[aria-label='Search']"));
         Assert.NotNull(cut.Find("section[aria-label='Run history']"));
-        Assert.Empty(cut.FindAll("section[aria-label='Overview']"));
+        var overview = cut.Find("section[aria-label='Overview']");
+        Assert.Equal("Totals", overview.QuerySelector("h2")!.TextContent.Trim());
+        cut.WaitForAssertion(() => Assert.Equal(
+            ["Runs · 24 h", "Failed · 24 h", "Success · 24 h", "Runs · 7 d", "Failed · 7 d", "Success · 7 d"],
+            cut.FindAll("section[aria-label='Overview'] .odc-infotile-k").Select(k => k.TextContent.Trim())));
         Assert.DoesNotContain("Attention", cut.Markup);
         Assert.Equal(2, cut.FindAll("button.odc-rec-expand").Count);
     }
@@ -624,5 +628,40 @@ public class BackgroundJobRunsPageTests
         await item.ClickAsync(new());
 
         f.Clipboard.Verify(c => c.CopyAsync(run.Id.ToString(), "Run ID copied."), Times.Once);
+    }
+
+    [Fact]
+    public async Task Zero_runs_show_a_dash_with_no_runs_as_its_text()
+    {
+        await using var f = NewFixture();
+        var cut = Render(f);
+
+        cut.WaitForAssertion(() => Assert.Equal(6, cut.FindAll("section[aria-label='Overview'] .odc-infotile").Count));
+        var success = cut.FindAll(".odc-infotile").Single(s => s.TextContent.Contains("Success · 24 h"));
+        Assert.Equal("true", success.QuerySelector("[aria-hidden]")!.GetAttribute("aria-hidden"));
+        Assert.Contains("No runs", success.QuerySelector(".sr-only")!.TextContent);
+    }
+
+    [Fact]
+    public async Task The_totals_count_every_job_and_say_when_they_could_not_be_loaded()
+    {
+        var overview = Overview();
+        overview.Totals = new JobRunTotals
+        {
+            Last24h = new JobRunTotalsWindow { Runs = 40, Succeeded = 38, Failed = 2 },
+            Last7d = new JobRunTotalsWindow { Runs = 300, Succeeded = 297, Failed = 3 },
+        };
+        await using var f = NewFixture(overview);
+        var cut = await RenderLoaded(f);
+        cut.WaitForAssertion(() => Assert.Equal(["40", "2", "95%", "300", "3", "99%"],
+            cut.FindAll("section[aria-label='Overview'] .odc-infotile-v").Select(v => v.TextContent.Trim())));
+
+        await using var failing = NewFixture();
+        failing.Api.Setup(a => a.GetOverviewAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResult<BackgroundJobsOverview>.Failure(HttpStatusCode.InternalServerError, new ApiProblem { Status = 500 }));
+        var failed = await RenderLoaded(failing);
+        failed.WaitForAssertion(() => Assert.Contains("The totals couldn’t be loaded. Refresh to try again.",
+            failed.Find("section[aria-label='Overview']").TextContent, StringComparison.Ordinal));
+        Assert.Empty(failed.FindAll(".mud-alert"));
     }
 }
