@@ -1,6 +1,6 @@
 {
  "artifact": "https://claude.ai/artifact/VkrcragM9HGn1cXKkANizr",
- "version": "1797111111-4208",
+ "version": "1797112092-f604",
  "syncedOn": "2026-12-12",
  "files": {
   "project/README.md": "c7a901421252f07be80baa93dc1dca7526681da0572d1eb90c1c68e83fa32ecb",
@@ -868,7 +868,7 @@
   "project/docs/components-server-pagination.md": "8461e80a0f4ce30833b8207a640d7940aa33eb6a77a6137ec8428c4416474f09",
   "project/docs/components-tax-statements-page.md": "86997ce5ebdcd35f449bb0d2573c920c914727e60c78b0e942532e9a416b13e6",
   "project/docs/components-transactions.md": "c15c7177bf2e2baa32a09371e95c29fd199d46a3381dc087ca9c4b37837f3fd6",
-  "project/docs/components-weather.md": "54b82d7f6a47136abc7586e55e5a6e59fc1335f92345ed8b9b7add1e92f3faaa",
+  "project/docs/components-weather.md": "70f55160f7d407c7fa0d729794213632c95e65c2ef46e7dc52c977bf34a37282",
   "project/docs/glyph-contrast.md": "915d34dc851d044142f4bfb94049cdc5b7c64305dbfd3a4a2f633b991c640a0c",
   "project/docs/reference-data.md": "f7e483227d3929700ca7929a67f8b0d5cc5f88821d5172c0fa7723dbbba65dd3",
   "project/github.md": "24a1eca8aaeaeab96472079b27aec2a39b5b6dfd6d836592c83c2a7f3f3788a3",

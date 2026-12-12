@@ -28,10 +28,13 @@ public partial class WeatherClientTests
     [InlineData(WeatherAlertMessageType.Update, true, true, false, "Updated")]
     [InlineData(WeatherAlertMessageType.Alert, false, true, false, "Active")]
     [InlineData(WeatherAlertMessageType.Alert, false, false, false, "Upcoming")]
+    [InlineData(WeatherAlertMessageType.Alert, false, false, true, "Ended")]
+    [InlineData(WeatherAlertMessageType.Cancel, false, false, true, "Cancelled")]
+    [InlineData(WeatherAlertMessageType.Update, true, false, true, "Updated")]
     public void A_warnings_status_word_comes_from_server_fields_first_match_wins(
         WeatherAlertMessageType type, bool superseded, bool active, bool ended, string expected)
     {
-        var alert = new WeatherAlertDto { MessageType = type, IsSuperseded = superseded, IsActive = active, IsUpcoming = !active, HasEnded = ended };
+        var alert = new WeatherAlertDto { MessageType = type, IsSuperseded = superseded, IsActive = active, IsUpcoming = !active && !ended, HasEnded = ended };
         Assert.Equal(expected, WeatherFeedText.AlertStatus(alert));
     }
 
@@ -56,6 +59,10 @@ public partial class WeatherClientTests
         Assert.Equal("12 min ago", WeatherFeedText.Ago(now.AddMinutes(-12), now));
         Assert.Equal("3 h ago", WeatherFeedText.Ago(now.AddHours(-3), now));
         Assert.Equal("yesterday", WeatherFeedText.Ago(now.AddHours(-30), now));
+        Assert.Equal(WeatherVisuals.Date(now.AddDays(-3)), WeatherFeedText.Ago(now.AddDays(-3), now));
+        Assert.Equal("1 day", WeatherFeedText.Units(WeatherFeedKind.Sun, 1));
+        Assert.Equal("1 run", WeatherFeedText.Units(WeatherFeedKind.AirQuality, 1));
+        Assert.Equal("1 month", WeatherFeedText.Units(WeatherFeedKind.Alerts, 1));
         Assert.Equal("never", WeatherFeedText.Ago(null));
         Assert.Equal("nb", WeatherFeedText.Lang(WeatherAlertRules.LanguageNorwegian));
         Assert.Null(WeatherFeedText.Lang(WeatherAlertRules.LanguageEnglish));
@@ -188,6 +195,33 @@ public partial class WeatherClientTests
         Assert.DoesNotContain("Air quality", card.Markup);
     }
 
+    [Fact]
+    public async Task A_feed_read_that_throws_settles_as_its_error_and_not_a_skeleton()
+    {
+        await using var ctx = FeedCard(weather => weather.Setup(w => w.AlertsAsync(null, null, null, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new HttpRequestException("down")));
+
+        var card = ctx.Render<WeatherWidget>();
+
+        card.WaitForAssertion(() => Assert.Contains("Couldn’t check for weather warnings.", card.Find(".wx-alert-err").TextContent));
+    }
+
+    [Fact]
+    public async Task Hiding_warnings_in_the_card_settings_is_announced_as_well_as_described()
+    {
+        await using var ctx = FeedCard(_ => { });
+        var card = ctx.Render<CardWithProviders>();
+        card.WaitForAssertion(() => Assert.Single(card.FindAll("button[aria-label='Weather card settings']")));
+        await card.InvokeAsync(() => card.Find("button[aria-label='Weather card settings']").Click());
+
+        var warnings = card.FindAll(".wx-show-feeds input[type=checkbox]")[0];
+        await card.InvokeAsync(() => card.Find($"#{warnings.Id}").Change(false));
+
+        const string said = "You won’t see warnings for this point on the dashboard.";
+        card.WaitForAssertion(() => Assert.Contains(card.FindAll("[role=status]"), r => r.TextContent.Contains(said)));
+        Assert.Contains(said, card.Find($"#{card.Find($"#{warnings.Id}").GetAttribute("aria-describedby")!.Split(' ')[1]}").TextContent);
+    }
+
     private static WeatherAlertDto Alert(string id, WeatherAwarenessColour colour, bool active, string eventName, string language) => new()
     {
         ProviderAlertId = id,
@@ -215,7 +249,7 @@ public partial class WeatherClientTests
             {
                 Point = home,
                 Status = WeatherStatus.Ok,
-                Step = new WeatherStep { SymbolCode = "rain", AirTemperatureC = 7, WindSpeedMps = 5, IssuedAtUtc = DateTime.UtcNow },
+                Step = new WeatherStep { SymbolCode = "rain", AirTemperatureC = 7, WindSpeedMps = 5, IssuedAtUtc = new DateTime(2026, 10, 23, 10, 0, 0, DateTimeKind.Utc) },
             }));
             weather.Setup(w => w.DailyAsync(It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), null, It.IsAny<CancellationToken>())).ReturnsAsync(Ok(new WeatherDailyResponse
             {

@@ -38,16 +38,17 @@
                     var warnOff = key == WeatherCardFeeds.Alerts && !_feedDraft.Shows(key);
                     <div class="wx-show-row">
                         <OdsCheckbox Id="@($"{_id}-feed-{key}")" Label="@feed.Label" Checked="@_feedDraft.Shows(key)"
-                                     CheckedChanged="@((bool on) => _feedDraft = _feedDraft.With(key, on))"
+                                     CheckedChanged="@((bool on) => OnFeedChanged(key, on))"
                                      aria-describedby="@(warnOff ? $"{helpId} {offId}" : helpId)" />
                         <span class="wx-show-help" id="@helpId"><OdsMIcon Name="@feed.Icon" Size="14" />@feed.Help</span>
                         @if (warnOff)
                         {
-                            <span class="wx-show-help wx-show-warn" id="@offId"><OdsMIcon Name="visibility_off" Size="14" />You won’t see warnings for this point on the dashboard.</span>
+                            <span class="wx-show-help wx-show-warn" id="@offId"><OdsMIcon Name="visibility_off" Size="14" />@WarningsHiddenText</span>
                         }
                     </div>
                 }
             </fieldset>
+            <OdsLiveAnnouncer Message="@_feedSaid" />
         </div>
     </ChildContent>
     <Footer>
@@ -74,6 +75,13 @@
     private readonly string _id = $"wx-show-{Guid.NewGuid():N}";
     private WeatherTileMeasures _draft = WeatherTileMeasures.ShowAll;
     private WeatherCardFeeds _feedDraft = WeatherCardFeeds.ShowAll;
+
+    /// <summary>
+    /// Said when warnings are hidden: the described line alone may not be re-read on a checkbox that already has focus.
+    /// </summary>
+    private string _feedSaid = "";
+
+    private const string WarningsHiddenText = "You won’t see warnings for this point on the dashboard.";
     private bool _wasOpen;
 
     private RenderFragment TitleFragment => @<text>Weather card</text>;
@@ -86,9 +94,16 @@
         {
             _draft = Value;
             _feedDraft = Feeds;
+            _feedSaid = "";
         }
 
         _wasOpen = Open;
+    }
+
+    private void OnFeedChanged(string key, bool on)
+    {
+        _feedDraft = _feedDraft.With(key, on);
+        _feedSaid = key == WeatherCardFeeds.Alerts && !on ? WarningsHiddenText : "";
     }
 
     private void ShowAll() => _draft = WeatherTileMeasures.ShowAll;

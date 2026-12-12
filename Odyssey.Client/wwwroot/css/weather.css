@@ -512,6 +512,24 @@
 .wx-alert-details dl { margin: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .wx-alert-details dt { font: var(--fw-medium) var(--fs-caption)/1.3 var(--font-sans); color: var(--mud-palette-text-secondary); }
 .wx-alert-details dd { margin: 2px 0 0; font: var(--fw-regular) var(--fs-body2)/1.5 var(--font-sans); color: var(--mud-palette-text-primary); text-wrap: pretty; white-space: pre-line; }
+/* OdsAlert is a FILLED MudAlert: its background is the solid Warning/Error colour, and the palette's *ContrastText is
+   the only text colour checked against it. Everything inside the banner inherits that colour — the kit's tinted alert
+   can use text-primary, the client's filled one cannot (1.4.3). The stale line keeps --warning-text only on the card. */
+.wx-alerts .mud-alert-message .wx-alert-head,
+.wx-alerts .mud-alert-message .wx-alert-details dt,
+.wx-alerts .mud-alert-message .wx-alert-details dd,
+.wx-alerts .mud-alert-message .wx-feed-stale,
+.wx-alerts .mud-alert-message .odc-collapsible-trigger,
+.wx-alerts .mud-alert-message .odc-collapsible-title,
+.wx-alerts .mud-alert-message .material-icons.odc-collapsible-chev,
+.wx-alerts .mud-alert-message .odc-extlink,
+.wx-alerts .mud-alert-message .odc-extlink-url,
+.wx-alerts .mud-alert-message .odc-extlink-urllink,
+.wx-alerts .mud-alert-message .odc-extlink-open,
+.wx-alerts .mud-alert-message .odc-extlink-host,
+.wx-alerts .mud-alert-message .odc-extlink-status { color: inherit; }
+.wx-alerts .mud-alert-message .wx-alert-more > li { border-top-color: currentColor; }
+.wx-alerts .mud-alert-message :focus-visible { outline-color: currentColor; }
 .wx-alert-err { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
 .wx-feed-stale, .wx-feed-stale-inline { color: var(--warning-text); }
 .wx-feed-stale { display: inline-flex; align-items: center; gap: var(--space-1); font: var(--fw-regular) var(--fs-caption)/1.4 var(--font-sans); }

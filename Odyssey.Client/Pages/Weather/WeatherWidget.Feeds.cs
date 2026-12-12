@@ -28,9 +28,6 @@ public partial class WeatherWidget
     private bool _astroBusy;
     private bool _airBusy;
 
-    /// <summary>The status of the feed answer applied last: a Try again that hits a 429 waits out the cool-down.</summary>
-    private HttpStatusCode _lastFeedStatus;
-
     /// <summary>Bumped by every card reload, so a late feed answer for an earlier point is dropped.</summary>
     private int _feedSeq;
 
@@ -75,9 +72,9 @@ public partial class WeatherWidget
         }
     }
 
-    private async Task Settle(int seq, Task<Action> read)
+    private async Task Settle(int seq, Task<FeedRead> read)
     {
-        var apply = await read;
+        var apply = (await read).Apply;
         if (seq != _feedSeq)
         {
             return;
@@ -94,39 +91,42 @@ public partial class WeatherWidget
         : result.Value.Status == WeatherFeedStatus.Ok ? WeatherFeedLoad.Ok
         : WeatherFeedLoad.Omitted;
 
+    /// <summary>A finished feed read: how to apply it to the card, and the HTTP status it ended with.</summary>
+    private readonly record struct FeedRead(Action Apply, HttpStatusCode Status);
+
     // The card's reads carry no point and no dates: the server resolves the same point the forecast did, and uses
     // the point's own today.
-    private async Task<Action> ReadAlertsAsync()
-    {
-        var result = await Weather.AlertsAsync();
-        return () =>
-        {
-            _lastFeedStatus = result.Status;
-            _alertsLoad = Outcome(result);
-            _alerts = _alertsLoad == WeatherFeedLoad.Ok ? result.Value : null;
-        };
-    }
+    private Task<FeedRead> ReadAlertsAsync() =>
+        ReadFeedAsync(() => Weather.AlertsAsync(), (load, value) => (_alertsLoad, _alerts) = (load, value));
 
-    private async Task<Action> ReadAstroAsync()
-    {
-        var result = await Weather.AstronomyAsync();
-        return () =>
-        {
-            _lastFeedStatus = result.Status;
-            _astroLoad = Outcome(result);
-            _astro = _astroLoad == WeatherFeedLoad.Ok ? result.Value : null;
-        };
-    }
+    private Task<FeedRead> ReadAstroAsync() =>
+        ReadFeedAsync(() => Weather.AstronomyAsync(), (load, value) => (_astroLoad, _astro) = (load, value));
 
-    private async Task<Action> ReadAirAsync()
+    private Task<FeedRead> ReadAirAsync() =>
+        ReadFeedAsync(() => Weather.AirQualityAsync(), (load, value) => (_airLoad, _air) = (load, value));
+
+    /// <summary>
+    /// One feed read. A read that throws rather than returning a failed result still settles, as that feed's error
+    /// state: a skeleton left forever under the warnings would read as "no warnings yet".
+    /// </summary>
+    private async Task<FeedRead> ReadFeedAsync<T>(Func<Task<ApiResult<T>>> call, Action<WeatherFeedLoad, T?> set)
+        where T : WeatherFeedResponse
     {
-        var result = await Weather.AirQualityAsync();
-        return () =>
+        ApiResult<T> result;
+        try
         {
-            _lastFeedStatus = result.Status;
-            _airLoad = Outcome(result);
-            _air = _airLoad == WeatherFeedLoad.Ok ? result.Value : null;
-        };
+            result = await call();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return new FeedRead(() => set(WeatherFeedLoad.Error, null), default);
+        }
+
+        return new FeedRead(() =>
+        {
+            var load = Outcome(result);
+            set(load, load == WeatherFeedLoad.Ok ? result.Value : null);
+        }, result.Status);
     }
 
     /// <summary>The current warnings the banner shows: active and upcoming, in server order.</summary>
@@ -150,7 +150,7 @@ public partial class WeatherWidget
     /// result is announced; on failure focus stays on the button and "Still couldn't load …" is announced. A 429 waits
     /// out <see cref="WeatherRetry.CoolDown"/> first.
     /// </summary>
-    private async Task RetryAsync(Func<bool> busy, Action<bool> setBusy, Func<Task<Action>> read, Func<WeatherFeedLoad> load,
+    private async Task RetryAsync(Func<bool> busy, Action<bool> setBusy, Func<Task<FeedRead>> read, Func<WeatherFeedLoad> load,
         string focusId, Func<string> said, string feed)
     {
         if (busy())
@@ -161,17 +161,17 @@ public partial class WeatherWidget
         var seq = _feedSeq;
         setBusy(true);
         StateHasChanged();
-        var apply = await read();
+        var done = await read();
         if (seq != _feedSeq)
         {
             setBusy(false);
             return;
         }
 
-        apply();
+        done.Apply();
         if (load() == WeatherFeedLoad.Error)
         {
-            if (_lastFeedStatus == HttpStatusCode.TooManyRequests)
+            if (done.Status == HttpStatusCode.TooManyRequests)
             {
                 // Still "Trying again…": the button cannot be pressed into another 429 straight away.
                 await Task.Delay(WeatherRetry.CoolDown);
