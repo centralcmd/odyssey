@@ -492,3 +492,73 @@
   .wx-stations-dl { grid-template-columns: 1fr; gap: 0; }
   .wx-stations-dl dd { margin-bottom: 6px; }
 }
+
+/* ==== MET feeds: warnings, sun, moon, air quality (issue #699; design system · weather.css) ====
+   Tokens only, both themes. Band and stale words use the theme-aware TEXT tokens (never a -500 step):
+   Low → --finance-income (the kit's --color-success), Medium → --warning-text, High / Very high →
+   --mud-palette-error (the kit's --color-danger). The word always carries the meaning. */
+.wx-alerts { padding: var(--space-3) var(--space-4) 0; }
+.wx-alerts.inline { padding: 0 0 var(--space-3); }
+.wx-alerts:focus-visible { outline: var(--focus-ring-width, 2px) solid var(--focus-ring); outline-offset: 2px; border-radius: 10px; }
+/* OdsAlert is a MudAlert: its body is .mud-alert-message. */
+.wx-alerts .mud-alert-message { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); overflow-wrap: anywhere; }
+.wx-alert-head { font: var(--fw-regular) var(--fs-body2)/1.45 var(--font-sans); color: var(--mud-palette-text-primary); }
+.wx-alert-head b { font-weight: var(--fw-medium); }
+.wx-alert-more { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.wx-alert-more > li { padding-top: var(--space-2); border-top: 1px solid var(--mud-palette-divider); }
+.wx-alert-details { display: flex; flex-direction: column; gap: 10px; padding: var(--space-1) 0 var(--space-2); overflow-wrap: anywhere; }
+.wx-alert-details dl { margin: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.wx-alert-details dt { font: var(--fw-medium) var(--fs-caption)/1.3 var(--font-sans); color: var(--mud-palette-text-secondary); }
+.wx-alert-details dd { margin: 2px 0 0; font: var(--fw-regular) var(--fs-body2)/1.5 var(--font-sans); color: var(--mud-palette-text-primary); text-wrap: pretty; white-space: pre-line; }
+.wx-alert-err { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.wx-feed-stale, .wx-feed-stale-inline { color: var(--warning-text); }
+.wx-feed-stale { display: inline-flex; align-items: center; gap: var(--space-1); font: var(--fw-regular) var(--fs-caption)/1.4 var(--font-sans); }
+.wx-card > .wx-feed-stale { padding: 10px var(--space-4) 0; }
+.wx-card > .wx-feed-stale:focus-visible { outline: var(--focus-ring-width, 2px) solid var(--focus-ring); outline-offset: 2px; }
+
+/* Today strip — up to three compact tiles; one per row at 320 px. */
+.wx-today { margin: 0 0 14px; border-radius: 10px; }
+.wx-today:focus-visible { outline: var(--focus-ring-width, 2px) solid var(--focus-ring); outline-offset: 2px; }
+.wx-today-grid { grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
+.wx-today-v { display: inline-flex; align-items: flex-start; gap: 6px; }
+.wx-today-v > .material-icons { flex: none; margin-top: 2px; color: var(--mud-palette-text-secondary); }
+.wx-today-skel .odc-skeleton { height: 56px; border-radius: 10px; }
+.wx-today-err { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.wx-today-err .odc-meta-tile-value { display: inline-flex; gap: 6px; align-items: flex-start; color: var(--mud-palette-text-primary); }
+.wx-today-err .material-icons { color: var(--mud-palette-error); flex: none; }
+.wx-band { font-weight: var(--fw-medium); }
+.wx-band-low { color: var(--finance-income); }
+.wx-band-medium { color: var(--warning-text); }
+.wx-band-high { color: var(--mud-palette-error); }
+/* The air-quality chart's figure is the band now, in words; its colour repeats the band. */
+.wx-aq-now-low .odc-lc-num { color: var(--finance-income); }
+.wx-aq-now-medium .odc-lc-num { color: var(--warning-text); }
+.wx-aq-now-high .odc-lc-num { color: var(--mud-palette-error); }
+.wx-pollutant { white-space: nowrap; }
+.wx-unit { font-weight: var(--fw-regular); color: var(--mud-palette-text-secondary); }
+
+/* Card settings "Also show" and the dialog's feed group. */
+.wx-show-feeds { margin-top: 14px; }
+.wx-show-warn { color: var(--warning-text); }
+.wx-feeds-group { display: flex; flex-direction: column; gap: 10px; }
+.wx-feed-foot { display: flex; flex-direction: column; gap: 2px; }
+
+/* The three sections. */
+.wx-feed-range { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-1); }
+.wx-feed-range-err { display: inline-flex; align-items: center; gap: var(--space-1); font: var(--fw-regular) var(--fs-caption)/1.4 var(--font-sans); color: var(--mud-palette-error); }
+.wx-feed-card > .wx-note { margin: 0 0 10px; }
+.wx-alert-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.wx-alert-item + .wx-alert-item { border-top: 1px solid var(--mud-palette-divider); }
+.wx-alert-trigger { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-1); text-align: start; overflow-wrap: anywhere; }
+.wx-alert-when { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.wx-alert-status { font-weight: var(--fw-medium); }
+.wx-alert-item.muted .wx-alert-status { color: var(--mud-palette-text-secondary); }
+.wx-feed-more { display: flex; justify-content: center; padding: var(--space-2) 0 0; }
+.wx-aq-bands { margin: var(--space-2) 0 0; font: var(--fw-regular) var(--fs-caption)/1.5 var(--font-sans); color: var(--mud-palette-text-secondary); }
+.wx-aq-note { display: flex; align-items: center; gap: var(--space-1); margin: var(--space-1) 0 var(--space-2); font: var(--fw-regular) var(--fs-caption)/1.5 var(--font-sans); color: var(--mud-palette-text-secondary); }
+.wx-feed-table { overflow-x: auto; max-width: 100%; border-radius: var(--radius-md); }
+.wx-feed-table:focus-visible { outline: var(--focus-ring-width, 2px) solid var(--focus-ring); outline-offset: 2px; }
+.wx-feed-table .odc-table td, .wx-feed-table .odc-table th { white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 360px) { .wx-feed-range { align-items: stretch; } }
+@media (prefers-reduced-motion: reduce) { .wx-today-skel .odc-skeleton, .wx-feed .odc-skeleton { animation: none; } }
+@media (forced-colors: active) { .wx-band, .wx-feed-stale, .wx-feed-stale-inline, .wx-show-warn { color: CanvasText; } }

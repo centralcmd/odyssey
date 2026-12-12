@@ -17,6 +17,9 @@ public sealed class WeatherCardPageState
 {
     /// <summary>The day-tile measures turned off (<see cref="WeatherTileMeasures"/> keys); null or empty shows all.</summary>
     public List<string>? HiddenMeasures { get; set; }
+
+    /// <summary>The MET feeds turned off (<see cref="WeatherCardFeeds"/> keys); null or empty shows all (issue #699 §3.2).</summary>
+    public List<string>? HiddenFeeds { get; set; }
 }
 
 public partial class WeatherWidget
@@ -141,6 +144,7 @@ public partial class WeatherWidget
         var dailyResult = await daily;
         _days = dailyResult.IsSuccess && dailyResult.Value is { } d && d.Point?.WeatherPointId == _resolved?.WeatherPointId ? d.Days : [];
         _phase = Phase.Ready;
+        StartFeeds();
         _announce = _current.Status == WeatherStatus.Ok && _resolved is { } place
             ? _current.Stale ? $"Weather for {place.Name} is not up to date: MET Norway didn't answer the last refresh." : $"Weather for {place.Name} loaded."
             : "";
@@ -185,20 +189,22 @@ public partial class WeatherWidget
         _measuresLoad = null;
         try
         {
-            _measures = WeatherTileMeasures.FromHidden((await kept)?.HiddenMeasures);
+            var state = await kept;
+            _measures = WeatherTileMeasures.FromHidden(state?.HiddenMeasures);
+            _feeds = WeatherCardFeeds.FromHidden(state?.HiddenFeeds);
         }
         catch (Exception)
         {
             _measures = WeatherTileMeasures.ShowAll;
+            _feeds = WeatherCardFeeds.ShowAll;
         }
     }
 
-    /// <summary>Applies and keeps the reader's day-tile measures.</summary>
-    private void ApplyMeasures(WeatherTileMeasures measures)
-    {
-        _measures = measures;
-        PageState.QueueSave(PageStateKey, new WeatherCardPageState { HiddenMeasures = measures.Hidden });
-    }
+    /// <summary>
+    /// Applies the reader's day-tile measures. The dialog's <c>OnApplyFeeds</c> follows on the same Apply and keeps both
+    /// in one save (<see cref="ApplyFeeds"/>).
+    /// </summary>
+    private void ApplyMeasures(WeatherTileMeasures measures) => _measures = measures;
 
     /// <summary>The step the ⓘ describes: only while a forecast shows.</summary>
     private WeatherStep? AboutStep => ShowHeader && _current is { Status: WeatherStatus.Ok, Step: { } step } ? step : null;

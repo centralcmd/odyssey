@@ -1,0 +1,115 @@
+@using Odyssey.Client.Components
+@using Odyssey.Dtos.Journal
+@inherits WeatherFeedSectionBase<WeatherAirQualityResponse>
+@*
+    WeatherAirQualitySection — the hourly air-quality forecast of one point over a range (issue #699 §3.5; design
+    system · Weather.jsx WeatherAirQualitySection). An OdsLineChart of the index (its figure the band now, in words),
+    the band edges as text from the shared AirQualityBands constants, the note that past hours are forecasts, and the
+    table behind "Show as table", open by default up to WeatherFeedUi.TableCollapseRows hours.
+*@
+<WeatherFeedShell Label="Air quality" Kind="aq" HeadingId="@HeadingId" Response="Response" Phase="Phase" ShowWhileLoading="ShowWhileLoading"
+                  Source="@Source" MetaOk="@(Response?.AreaName is { Length: > 0 } area ? $"{area} · forecast" : "forecast")" FeedName="Air quality" PointName="@PointName"
+                  CanSetUp="CanSetUp" CanOpenSettings="CanOpenSettings" IsEmpty="@(Steps.Count == 0)" EmptyText="No data in this range."
+                  From="From" To="To" Min="MinPick" Max="MaxPick" RangeError="@RangeError" Said="@Said"
+                  OnFrom="PickFrom" OnTo="PickTo" OnRetry="Retry">
+    @{ var now = WeatherTodayStrip.Today(Response, WeatherFeedText.UtcNow()); }
+    <OdsLineChart Series="Series" Area="false" Legend="false" XTickEveryAuto="true" Color="var(--chart-4)"
+                  Format="@(x => x.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))"
+                  Figure="@(now is not null ? $"{WeatherFeedText.Band(now.Now.Band!.Value)} now" : null)" ShowFigure="@(now is not null)"
+                  Class="@(now is not null ? $"wx-aq-chart wx-aq-now-{BandKey(now.Now.Band!.Value)}" : "wx-aq-chart")"
+                  TextEquivalent="true" TextEquivalentLabel="Hour"
+                  AriaLabel="@($"Air quality index, {RangeText}, {PointName}")" />
+    <p class="wx-aq-bands">
+        <span class="@WeatherFeedText.BandClass(AirQualityBand.Low)">Low</span> below @Num(AirQualityBands.MediumFrom) ·
+        <span class="@WeatherFeedText.BandClass(AirQualityBand.Medium)">Medium</span> @Num(AirQualityBands.MediumFrom)–@Num(AirQualityBands.HighFrom) ·
+        <span class="@WeatherFeedText.BandClass(AirQualityBand.High)">High</span> @Num(AirQualityBands.HighFrom)–@Num(AirQualityBands.VeryHighFrom) ·
+        <span class="@WeatherFeedText.BandClass(AirQualityBand.VeryHigh)">Very high</span> @Num(AirQualityBands.VeryHighFrom) and above
+    </p>
+    <p class="wx-aq-note"><OdsMIcon Name="info" Size="14" />Past hours show the last forecast, not measurements.</p>
+    <OdsCollapsible @key="@($"{From}:{To}")" Flush="true" HeadingLevel="0" Title="@TableTitle" DefaultOpen="@(Steps.Count <= WeatherFeedUi.TableCollapseRows)">
+        <WeatherScrollTable Name="Air quality table" FocusFallbackId="@HeadingId">
+            <OdsTable TRow="WeatherAirQualityStepDto" Dense="true" Caption="@($"Air quality by hour, {RangeText}")" CaptionHidden="true" RowHeader="hour"
+                      Rows="Steps" Columns="Columns" />
+        </WeatherScrollTable>
+    </OdsCollapsible>
+    <div class="wx-hist-foot"><WeatherAttributionLine Attribution="Response?.Attribution" /></div>
+</WeatherFeedShell>
+
+@code {
+    protected override string Kind => "air-quality";
+
+    protected override int Cap => WeatherRules.AirQualityRangeMaxDays;
+
+    /// <summary>The last 7 days through the end of tomorrow.</summary>
+    protected override (DateOnly From, DateOnly To) DefaultRange(DateOnly today) => (today.AddDays(-7), today.AddDays(1));
+
+    /// <summary>
+    /// Local dates in the point's zone (the viewer's until a read has named it), from the start of From to the start of
+    /// the day after To; never longer than the cap, which a DST change could otherwise stretch by an hour.
+    /// </summary>
+    protected override Task<ApiResult<WeatherAirQualityResponse>> ReadAsync(DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        var (fromUtc, toUtc) = UtcRange(from, to, WeatherFeedText.Zone(Response?.TimeZoneId) ?? TimeZoneInfo.Local);
+        return Weather.AirQualityAsync(WeatherPointId, fromUtc, toUtc, ct);
+    }
+
+    internal static (DateTime FromUtc, DateTime ToUtc) UtcRange(DateOnly from, DateOnly to, TimeZoneInfo zone)
+    {
+        var fromUtc = Odyssey.Client.Pages.Calendar.CalendarZoneClock.ToUtc(from.ToDateTime(TimeOnly.MinValue), zone);
+        var toUtc = Odyssey.Client.Pages.Calendar.CalendarZoneClock.ToUtc(to.AddDays(1).ToDateTime(TimeOnly.MinValue), zone);
+        var cap = fromUtc.AddDays(WeatherRules.AirQualityRangeMaxDays);
+        return (fromUtc, toUtc > cap ? cap : toUtc);
+    }
+
+    protected override string Announcement(WeatherAirQualityResponse response) => $"Air quality for {RangeText}.";
+
+    private string HeadingId => $"wx-feed-h-aq-{WeatherPointId:N}";
+
+    private IReadOnlyList<WeatherAirQualityStepDto> Steps => Response?.Steps ?? [];
+
+    private TimeZoneInfo? Zone => WeatherFeedText.Zone(Response?.TimeZoneId);
+
+    private IReadOnlyList<OdsLinePoint> Series =>
+    [
+        .. Steps.Select(s => new OdsLinePoint(WeatherFeedText.DayClock(WeatherFeedText.InZone(s.TimeUtc, Zone)), s.Aqi)),
+    ];
+
+    private static string Num(decimal value) => value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static string BandKey(AirQualityBand band) => band switch
+    {
+        AirQualityBand.High or AirQualityBand.VeryHigh => "high",
+        AirQualityBand.Medium => "medium",
+        _ => "low",
+    };
+
+    private static readonly RenderFragment TableTitle = b => b.AddContent(0, "Show as table");
+
+    private IReadOnlyList<OdsTableColumn<WeatherAirQualityStepDto>> Columns =>
+    [
+        new() { Key = "hour", HeaderText = "Hour", Cell = r => HourCell(WeatherFeedText.InZone(r.TimeUtc, Zone)) },
+        new() { Key = "band", HeaderText = "Level", Cell = r => r.Band is { } band ? BandCell(band) : None },
+        new() { Key = "aqi", HeaderText = "AQI", Align = OdsAlign.End, Cell = r => r.Aqi is { } aqi ? Text(aqi.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)) : None },
+        new() { Key = "dom", HeaderText = "Main pollutant", Cell = r => r.DominantPollutant is { } p ? PollutantCell(p) : None },
+        new() { Key = "no2", Header = PollutantHeader(AirQualityPollutant.No2), Align = OdsAlign.End, Cell = r => Micrograms(r.No2) },
+        new() { Key = "pm10", Header = PollutantHeader(AirQualityPollutant.Pm10), Align = OdsAlign.End, Cell = r => Micrograms(r.Pm10) },
+        new() { Key = "pm25", Header = PollutantHeader(AirQualityPollutant.Pm25), Align = OdsAlign.End, Cell = r => Micrograms(r.Pm25) },
+        new() { Key = "o3", Header = PollutantHeader(AirQualityPollutant.O3), Align = OdsAlign.End, Cell = r => Micrograms(r.O3) },
+    ];
+
+    private static RenderFragment Text(string text) => b => b.AddContent(0, text);
+
+    private static RenderFragment None => @<WeatherNone />;
+
+    private static RenderFragment HourCell(DateTimeOffset value) => @<WeatherFeedTime Value="value" />;
+
+    private static RenderFragment BandCell(AirQualityBand band) => @<span class="@WeatherFeedText.BandClass(band)">@WeatherFeedText.Band(band)</span>;
+
+    private static RenderFragment PollutantCell(AirQualityPollutant pollutant) => @<WeatherPollutant Value="pollutant" />;
+
+    private static RenderFragment PollutantHeader(AirQualityPollutant pollutant) =>
+        @<span><WeatherPollutant Value="pollutant" /> <span class="wx-unit">µg/m³</span></span>;
+
+    private static RenderFragment Micrograms(decimal? value) =>
+        value is { } v ? Text(Math.Round(v, MidpointRounding.AwayFromZero).ToString("0", System.Globalization.CultureInfo.InvariantCulture)) : None;
+}

@@ -99,3 +99,8 @@ backwards:
 - **Every MET payload is untrusted input**: ids, URLs (`met.no`/`yr.no` only for `moreInfoUrl`, the fixed CAP path for
   `capUrl`) and text are checked or cleaned before they are stored, and CAP XML is read with DTDs prohibited.
 
+- **The client shows feed times in the point's zone, never the viewer's** (issue #699). Alert, sun and moon times
+  arrive with the point's offset and are printed as they are; air-quality steps are UTC and go through the point's
+  `timeZoneId`. A feed's `422` maps to its switch only through the closed allow-list in `WeatherPointFeedSwitch`; any
+  other key is shown as the dialog's problem alert and never echoed. The card's warnings banner is not a live region:
+  a warning present on load is content, not an event.

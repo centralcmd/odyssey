@@ -27,6 +27,17 @@
             <Value>Yes</Value>
         </OdsInfoTile>
     }
+    @* One tile per enabled MET feed (issue #699 §3.4): when it was last checked, any problem, and its history backfill. *@
+    @if (!Row.PurgeInProgress)
+    {
+        @foreach (var feed in Row.Feeds.Where(f => f.Enabled))
+        {
+            <OdsInfoTile @key="feed.Kind" Icon="@WeatherFeedText.FeedIcon(feed.Kind)" Label="@WeatherFeedText.FeedName(feed.Kind)"
+                         ValueVariant="OdsInfoTileVariant.Text" Foot="@FeedFoot(feed)">
+                <Value>@(feed.LastSuccessUtc is { } at ? $"Checked {WeatherFeedText.Ago(at)}" : "Not checked yet")</Value>
+            </OdsInfoTile>
+        }
+    }
 </OdsInfoTileGrid>
 
 @code {
@@ -61,6 +72,22 @@
         : OdsInfoTile.Caption(HistorySpan + (!Row.HasObservationStation
             ? "no MET station in reach"
             : (Row.LastObservationSuccessUtc is { } at ? $"last fetched {WeatherVisuals.Stamp(at)}" : "not fetched yet")));
+
+    private static RenderFragment FeedFoot(WeatherPointFeed feed) => @<span class="wx-feed-foot">
+        @if (WeatherFeedText.Failure(feed.Kind, feed.FailureKind) is { } fail)
+        {
+            @Failure(fail)
+        }
+        @if (feed.TrackingSuspended)
+        {
+            <span class="wx-fail"><OdsMIcon Name="pause_circle" Size="14" />Paused — schedule full</span>
+        }
+        <span>@WeatherFeedText.Backfill(feed)</span>
+        @if (WeatherFeedText.Failure(feed.Kind, feed.Backfill.FailureKind) is { } backfillFail)
+        {
+            @Failure(backfillFail)
+        }
+    </span>;
 
     private static RenderFragment Failure(WeatherFailureInfo fail) =>
         @<span class="wx-fail"><OdsMIcon Name="error_outline" Size="14" />@fail.Label<span class="wx-fail-help">@(string.IsNullOrEmpty(fail.Help) ? null : $" — {fail.Help}")</span></span>;

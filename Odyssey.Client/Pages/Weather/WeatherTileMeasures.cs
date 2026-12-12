@@ -6,7 +6,7 @@ public sealed record WeatherTileMeasure(string Key, string Label, string Icon, s
 /// <summary>
 /// Which measures the dashboard card's day tiles show — the reader's own choice, from the card's ⚙ (design system ·
 /// Weather.jsx <c>WeatherCardSettingsDialog</c>). It holds the measures turned OFF, as persisted, so a measure added
-/// later shows until the reader hides it; an unknown key is dropped. It never touches the card head's now (glyph,
+/// later shows until the reader hides it; an unknown key is dropped (<see cref="WeatherHiddenKeys"/>). It never touches the card head's now (glyph,
 /// temperature, wind), the hours panel, a place's Weather section or the event dialog.
 /// </summary>
 public sealed class WeatherTileMeasures
@@ -30,39 +30,27 @@ public sealed class WeatherTileMeasures
     ];
 
     /// <summary>Every measure shown: the default.</summary>
-    public static WeatherTileMeasures ShowAll { get; } = new([]);
+    public static WeatherTileMeasures ShowAll { get; } = new(new WeatherHiddenKeys([.. All.Select(m => m.Key)], null));
 
-    private readonly HashSet<string> hidden;
+    private static readonly IReadOnlyList<string> Keys = [.. All.Select(m => m.Key)];
 
-    private WeatherTileMeasures(IEnumerable<string> hidden) =>
-        this.hidden = new HashSet<string>(hidden.Where(key => All.Any(m => m.Key == key)), StringComparer.Ordinal);
+    private readonly WeatherHiddenKeys hidden;
+
+    private WeatherTileMeasures(WeatherHiddenKeys hidden) => this.hidden = hidden;
 
     /// <summary>From the persisted list of hidden keys; null or empty shows everything.</summary>
     public static WeatherTileMeasures FromHidden(IEnumerable<string>? hidden) =>
-        hidden is null ? ShowAll : new WeatherTileMeasures(hidden);
+        hidden is null ? ShowAll : new WeatherTileMeasures(new WeatherHiddenKeys(Keys, hidden));
 
-    public bool Shows(string key) => !hidden.Contains(key);
+    public bool Shows(string key) => hidden.Shows(key);
 
     /// <summary>The hidden keys in display order, for persisting.</summary>
-    public List<string> Hidden => [.. All.Where(m => hidden.Contains(m.Key)).Select(m => m.Key)];
+    public List<string> Hidden => hidden.Hidden;
 
-    public bool ShowsEverything => hidden.Count == 0;
+    public bool ShowsEverything => hidden.ShowsEverything;
 
     /// <summary>Whether any of the facts under the precipitation line (wind, humidity, pressure, UV) shows.</summary>
     public bool ShowsAnyFact => Shows(Wind) || Shows(Humidity) || Shows(Pressure) || Shows(Uv);
 
-    public WeatherTileMeasures With(string key, bool shown)
-    {
-        var next = new HashSet<string>(hidden, StringComparer.Ordinal);
-        if (shown)
-        {
-            next.Remove(key);
-        }
-        else
-        {
-            next.Add(key);
-        }
-
-        return new WeatherTileMeasures(next);
-    }
+    public WeatherTileMeasures With(string key, bool shown) => new(hidden.With(key, shown));
 }

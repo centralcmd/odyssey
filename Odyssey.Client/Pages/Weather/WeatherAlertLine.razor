@@ -1,0 +1,22 @@
+@using Odyssey.Dtos.Journal
+@*
+    WeatherAlertLine — the one-line form of a current warning (issue #699 §3.1; design system · Weather.jsx
+    WeatherAlertLine). Active: "Yellow warning: Gale · Ytre Oslofjord · until Thu 06:00". Upcoming: "Orange warning
+    from Fri 03:00: Snow · Oslo · until Fri 18:00" — the word "from" carries "upcoming". isActive and isUpcoming decide
+    the form; the client compares no times. Not a heading.
+*@
+<span class="wx-alert-line">
+    @if (Alert.IsUpcoming && !Alert.IsActive)
+    {
+        <b>@WeatherFeedText.Colour(Alert.AwarenessColour) warning from <WeatherFeedTime Value="Alert.StartsAt" />:</b>
+    }
+    else
+    {
+        <b>@WeatherFeedText.Colour(Alert.AwarenessColour) warning:</b>
+    }
+    @(" ")<WeatherMetText Text="@Alert.EventName" Language="@Alert.Language" /><span aria-hidden="true"> · </span><span class="odc-sr-only">, </span><WeatherMetText Text="@Alert.Area" Language="@Alert.Language" /><span aria-hidden="true"> · </span><span class="odc-sr-only">, </span>until <WeatherFeedTime Value="Alert.EndsAt" />
+</span>
+
+@code {
+    [Parameter, EditorRequired] public WeatherAlertDto Alert { get; set; } = default!;
+}

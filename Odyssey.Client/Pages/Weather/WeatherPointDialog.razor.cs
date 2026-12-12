@@ -37,6 +37,9 @@ public partial class WeatherPointDialog
     /// </summary>
     [Parameter] public bool CanSearchLocations { get; set; }
 
+    /// <summary>system-settings.update: the feeds note links to Settings only for someone who can use it.</summary>
+    [Parameter] public bool CanOpenSettings { get; set; }
+
     [Parameter] public string? ReturnFocusToId { get; set; }
 
     /// <summary>A created point (<c>201</c>); <c>FromLocation</c> says whether it copied a place.</summary>
@@ -95,6 +98,11 @@ public partial class WeatherPointDialog
     private bool _forecast;
     private bool _history;
     private bool _tracked;
+
+    // The four MET feeds (issue #699 §3.3), in display order. A capacity 422 names one by its DTO key.
+    private readonly Dictionary<WeatherFeedKind, bool> _feedOn = WeatherPointFeedSwitch.All.ToDictionary(f => f.Kind, _ => false);
+    private readonly Dictionary<WeatherFeedKind, string> _feedErrors = [];
+    private string? _feedProblem;
 
     // History windows (issue #437 §3.2). Settings loads them from the single-point read — the list carries only a
     // summary — so until that read succeeds there is no editor and Save is off: an empty editor would save no windows.
@@ -265,6 +273,10 @@ public partial class WeatherPointDialog
         _forecast = p.ForecastEnabled;
         _history = p.HistoryEnabled;
         _tracked = p.IsTracked;
+        foreach (var feed in WeatherPointFeedSwitch.All)
+        {
+            _feedOn[feed.Kind] = p.Feeds.FirstOrDefault(f => f.Kind == feed.Kind)?.Enabled == true;
+        }
     }
 
     /// <summary>
@@ -537,6 +549,8 @@ public partial class WeatherPointDialog
         _submitted = true;
         _conflict = null;
         _trackedError = null;
+        _feedErrors.Clear();
+        _feedProblem = null;
         _note = null;
         Validate();
         if (_errors.Count > 0)
@@ -596,6 +610,11 @@ public partial class WeatherPointDialog
         request.HistoryEnabled = _history;
         request.IsTracked = _forecast && _tracked;
         request.HistoryWindows = WindowsRequest;
+        // All four, never null from this client: the dialog is the single source of the point's state.
+        request.AlertsEnabled = _feedOn[WeatherFeedKind.Alerts];
+        request.SunEnabled = _feedOn[WeatherFeedKind.Sun];
+        request.MoonEnabled = _feedOn[WeatherFeedKind.Moon];
+        request.AirQualityEnabled = _feedOn[WeatherFeedKind.AirQuality];
 
         var result = await Weather.CreatePointAsync(request);
         await OnStatus.InvokeAsync(result.Status);
@@ -638,6 +657,10 @@ public partial class WeatherPointDialog
             HistoryEnabled = _history,
             IsTracked = _forecast && _tracked,
             HistoryWindows = WindowsRequest,
+            AlertsEnabled = _feedOn[WeatherFeedKind.Alerts],
+            SunEnabled = _feedOn[WeatherFeedKind.Sun],
+            MoonEnabled = _feedOn[WeatherFeedKind.Moon],
+            AirQualityEnabled = _feedOn[WeatherFeedKind.AirQuality],
             SettingsVersion = point.SettingsVersion,
         });
         await OnStatus.InvokeAsync(result.Status);
@@ -675,6 +698,23 @@ public partial class WeatherPointDialog
                 : tracked;
             _announce = _trackedError;
             return;
+        }
+
+        // A feed's capacity 422 names its switch. Only the four DTO keys are honoured (a closed allow-list): that
+        // switch goes back off, the server's message shows under it as text, and focus moves to it — no live region
+        // as well, which would read the message twice.
+        if (status == HttpStatusCode.UnprocessableEntity)
+        {
+            foreach (var feed in WeatherPointFeedSwitch.All)
+            {
+                if (problem?.ErrorFor(feed.Field) is { } message)
+                {
+                    _feedOn[feed.Kind] = false;
+                    _feedErrors[feed.Kind] = message;
+                    await FocusAsync(FeedSwitchId(feed));
+                    return;
+                }
+            }
         }
 
         if (status == HttpStatusCode.Conflict && problem?.Code == "duplicate-name")
@@ -721,6 +761,14 @@ public partial class WeatherPointDialog
             return;
         }
 
+        if (status == HttpStatusCode.UnprocessableEntity)
+        {
+            // A 422 naming no field this dialog knows: the dialog-level problem, focused.
+            _feedProblem = problem?.Message ?? "Try again.";
+            await FocusAsync(FeedProblemId);
+            return;
+        }
+
         _conflict = status == HttpStatusCode.TooManyRequests
             ? "Weather actions have been used many times in the last few minutes. Wait a moment, then try again."
             : problem?.Message ?? "The weather point couldn’t be saved. Try again.";
@@ -764,6 +812,26 @@ public partial class WeatherPointDialog
     {
         await OpenChanged.InvokeAsync(false);
         await OnContinueDeleting.InvokeAsync();
+    }
+
+    private string FeedGroupHeadId => $"{_uid}-feeds-h";
+
+    private string FeedProblemId => $"{_uid}-feed-problem";
+
+    private string FeedSwitchId(WeatherPointFeedSwitch feed) => $"{_uid}-{feed.Id}-sw";
+
+    /// <summary>Whether the point has fetched this feed before: turning it off keeps what is stored.</summary>
+    private bool FeedStored(WeatherFeedKind kind) =>
+        Point?.Feeds.FirstOrDefault(f => f.Kind == kind)?.LastSuccessUtc is not null;
+
+    private string FeedHelp(WeatherPointFeedSwitch feed) =>
+        (_history ? feed.HistoryOn : feed.HistoryOff)
+        + (!_feedOn[feed.Kind] && FeedStored(feed.Kind) ? " What is stored stays and is still shown." : "");
+
+    private void OnFeedChanged(WeatherFeedKind kind, bool on)
+    {
+        _feedOn[kind] = on;
+        _feedErrors.Remove(kind);
     }
 
     private async Task FocusAsync(string id)

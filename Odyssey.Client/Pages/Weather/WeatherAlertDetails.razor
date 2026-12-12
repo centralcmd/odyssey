@@ -1,0 +1,31 @@
+@using Odyssey.Client.Components
+@using Odyssey.Dtos.Journal
+@*
+    WeatherAlertDetails — MET's own text for one warning (issue #699 §3.1; design system · Weather.jsx
+    WeatherAlertDetails): what to expect, consequences and advice as PLAIN text, each in its own element with the
+    language switch, then MET's link through OdsExternalLink — host visible, not copyable. A null link renders none.
+*@
+<div class="wx-alert-details">
+    <dl>
+        @if (!string.IsNullOrEmpty(Alert.Description))
+        {
+            <div><dt>What to expect</dt><dd><WeatherMetText Text="@Alert.Description" Language="@Alert.Language" /></dd></div>
+        }
+        @if (!string.IsNullOrEmpty(Alert.Consequences))
+        {
+            <div><dt>Consequences</dt><dd><WeatherMetText Text="@Alert.Consequences" Language="@Alert.Language" /></dd></div>
+        }
+        @if (!string.IsNullOrEmpty(Alert.Instruction))
+        {
+            <div><dt>Advice</dt><dd><WeatherMetText Text="@Alert.Instruction" Language="@Alert.Language" /></dd></div>
+        }
+    </dl>
+    @if (!string.IsNullOrEmpty(Alert.MoreInfoUrl))
+    {
+        <OdsExternalLink Url="@Alert.MoreInfoUrl" Text="More from MET Norway" Copyable="false" />
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public WeatherAlertDto Alert { get; set; } = default!;
+}

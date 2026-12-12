@@ -25,7 +25,11 @@
           role="@(HeadingLevel > 0 ? "heading" : null)"
           aria-level="@(HeadingLevel > 0 ? HeadingLevel.ToString(System.Globalization.CultureInfo.InvariantCulture) : null)">@Label</span>
     <span class="odc-sectiondivider-rule" aria-hidden="true"></span>
-    @if (!string.IsNullOrEmpty(Meta))
+    @if (MetaContent is not null)
+    {
+        <span class="odc-sectiondivider-meta">@MetaContent</span>
+    }
+    else if (!string.IsNullOrEmpty(Meta))
     {
         <span class="odc-sectiondivider-meta">@Meta</span>
     }
@@ -37,6 +41,9 @@
 
     /// <summary>Optional right-aligned mono note: a count, a date, "in force since 12 Mar 2021".</summary>
     [Parameter] public string? Meta { get; set; }
+
+    /// <summary>The meta as markup, for a note with a toned part ("from Oslo · 2 km · Last checked 3 h ago"); wins over <see cref="Meta"/>.</summary>
+    [Parameter] public RenderFragment? MetaContent { get; set; }
 
     /// <summary>Heading level for the label, so assistive tech can navigate a record body by
     /// section. Default 3 (under the card trigger's level 2); 0 opts out.</summary>

@@ -89,13 +89,13 @@
 @if (_dialogKey != Guid.Empty && _dialog == Dialog.Create)
 {
     <WeatherPointDialog @key="_dialogKey" @bind-Open="_dialogOpen" TrackedCount="TrackedCount" Cap="_cap"
-                        CanReadLocations="_canReadLocations" CanSearchLocations="_canSearchLocations" ReturnFocusToId="@PageHeader.HeadingId"
+                        CanReadLocations="_canReadLocations" CanSearchLocations="_canSearchLocations" CanOpenSettings="_canOpenSettings" ReturnFocusToId="@PageHeader.HeadingId"
                         OnCreated="OnCreatedAsync" OnStatus="OnStatusAsync" />
 }
 @if (_dialogKey != Guid.Empty && _dialog == Dialog.Settings && _target is not null)
 {
     <WeatherPointDialog @key="_dialogKey" @bind-Open="_dialogOpen" Point="_target" TrackedCount="TrackedCount" Cap="_cap"
-                        CanReadLocations="_canReadLocations" ReturnFocusToId="@MenuId(_target.WeatherPointId)"
+                        CanReadLocations="_canReadLocations" CanOpenSettings="_canOpenSettings" ReturnFocusToId="@MenuId(_target.WeatherPointId)"
                         OnUpdated="OnUpdatedAsync" OnContinueDeleting="@(() => OpenPurge(_target, WeatherPurgeMode.Full))"
                         OnStatus="OnStatusAsync" />
 }
@@ -116,7 +116,7 @@
                         Open="IsExpanded(p.WeatherPointId)"
                         OnToggle="@(_ => ToggleExpand(p.WeatherPointId))">
             <Chips>
-                <WeatherPointChip ForecastEnabled="p.ForecastEnabled" HistoryEnabled="p.HistoryEnabled" PurgeInProgress="p.PurgeInProgress" />
+                <WeatherPointChip ForecastEnabled="p.ForecastEnabled" HistoryEnabled="p.HistoryEnabled" PurgeInProgress="p.PurgeInProgress" Feeds="p.Feeds" />
             </Chips>
             <Alert>
                 @if (p.PurgeInProgress)
@@ -171,6 +171,24 @@
                 {
                     <WeatherHistorySection @key="@($"h:{p.WeatherPointId}")" WeatherPointId="p.WeatherPointId" PointName="@p.Name"
                                            HistoryOff="@(!p.HistoryEnabled)" CanSetUp="_canUpdate" CanOpenSettings="_canOpenSettings" />
+                    @* The MET feeds (issue #699 §3.4): each while the feed is on or has fetched something; a section
+                       whose read says FeedDisabled hides itself. Sun and moon share one, shown when either qualifies. *@
+                    @if (FeedShown(p, WeatherFeedKind.Alerts))
+                    {
+                        <WeatherAlertsSection @key="@($"alerts:{p.WeatherPointId}")" WeatherPointId="p.WeatherPointId" PointName="@p.Name"
+                                              ShowWhileLoading="@FeedOn(p, WeatherFeedKind.Alerts)" CanSetUp="_canUpdate" CanOpenSettings="_canOpenSettings" />
+                    }
+                    @if (FeedShown(p, WeatherFeedKind.Sun) || FeedShown(p, WeatherFeedKind.Moon))
+                    {
+                        <WeatherAstronomySection @key="@($"astronomy:{p.WeatherPointId}")" WeatherPointId="p.WeatherPointId" PointName="@p.Name"
+                                                 ShowWhileLoading="@(FeedOn(p, WeatherFeedKind.Sun) || FeedOn(p, WeatherFeedKind.Moon))"
+                                                 CanSetUp="_canUpdate" CanOpenSettings="_canOpenSettings" />
+                    }
+                    @if (FeedShown(p, WeatherFeedKind.AirQuality))
+                    {
+                        <WeatherAirQualitySection @key="@($"air-quality:{p.WeatherPointId}")" WeatherPointId="p.WeatherPointId" PointName="@p.Name"
+                                                  ShowWhileLoading="@FeedOn(p, WeatherFeedKind.AirQuality)" CanSetUp="_canUpdate" CanOpenSettings="_canOpenSettings" />
+                    }
                 }
             </Details>
         </OdsRecordCard>;
