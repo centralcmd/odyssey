@@ -219,7 +219,9 @@ public partial class WeatherClientTests
 
         const string said = "You won’t see warnings for this point on the dashboard.";
         card.WaitForAssertion(() => Assert.Contains(card.FindAll("[role=status]"), r => r.TextContent.Contains(said)));
-        Assert.Contains(said, card.Find($"#{card.Find($"#{warnings.Id}").GetAttribute("aria-describedby")!.Split(' ')[1]}").TextContent);
+        var line = card.Find(".wx-show-feeds .wx-show-warn");
+        Assert.Contains(said, line.TextContent);
+        Assert.Contains(line.Id, card.Find($"#{warnings.Id}").GetAttribute("aria-describedby")!.Split(' '));
     }
 
     private static WeatherAlertDto Alert(string id, WeatherAwarenessColour colour, bool active, string eventName, string language) => new()
