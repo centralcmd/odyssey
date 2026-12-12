@@ -711,7 +711,7 @@ public partial class WeatherPointDialog
                 {
                     _feedOn[feed.Kind] = false;
                     _feedErrors[feed.Kind] = message;
-                    await FocusAsync(FeedSwitchId(feed));
+                    await FocusFirstInAsync(FeedRowId(feed));
                     return;
                 }
             }
@@ -818,7 +818,8 @@ public partial class WeatherPointDialog
 
     private string FeedProblemId => $"{_uid}-feed-problem";
 
-    private string FeedSwitchId(WeatherPointFeedSwitch feed) => $"{_uid}-{feed.Id}-sw";
+    // The row, not the switch: OdsSwitch renders its own input id, so focus goes to the first control in the row.
+    private string FeedRowId(WeatherPointFeedSwitch feed) => $"{_uid}-{feed.Id}-row";
 
     /// <summary>Whether the point has fetched this feed before: turning it off keeps what is stored.</summary>
     private bool FeedStored(WeatherFeedKind kind) =>
@@ -832,6 +833,16 @@ public partial class WeatherPointDialog
     {
         _feedOn[kind] = on;
         _feedErrors.Remove(kind);
+    }
+
+    private async Task FocusFirstInAsync(string id)
+    {
+        StateHasChanged();
+        await Task.Yield();
+        try
+        { await Js.InvokeVoidAsync("odsFocusFirstIn", id, false); }
+        catch (JSException) { }
+        catch (InvalidOperationException) { }
     }
 
     private async Task FocusAsync(string id)

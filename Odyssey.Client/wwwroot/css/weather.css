@@ -351,6 +351,8 @@
   .wp-page .ph-actions { flex-wrap: wrap; }
   .wp-page .odc-sortsel { flex-wrap: wrap; max-width: 100%; min-width: 0; }
   .wp-page .ph-filter-bar > * { max-width: 100%; min-width: 0 !important; }
+  /* The state chip and one chip per MET feed (issue #699) wrap under the name rather than pushing it out. */
+  .wp-page .odc-record-namerow { flex-wrap: wrap; row-gap: var(--space-1); }
 }
 
 /* New weather point → Search address (design system · weather.css). The search sits in the dialog body like the

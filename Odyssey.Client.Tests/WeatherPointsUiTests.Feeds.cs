@@ -52,6 +52,10 @@ public partial class WeatherPointsUiTests
         cut.WaitForAssertion(() => Assert.Contains("5 of 5 air-quality points are in use. Air quality was turned off.", cut.Find(".wx-toggle-error").TextContent));
         var row = cut.Find(".wx-toggle.error");
         Assert.Contains("Air quality", row.TextContent);
+        // Focus lands on the switch through its row: OdsSwitch renders its own input id.
+        var focus = ctx.JSInterop.Invocations.Single(i => i.Identifier == "odsFocusFirstIn");
+        Assert.Equal(row.Id, focus.Arguments[0]);
+        Assert.NotNull(row.QuerySelector("input[type=checkbox]"));
         Assert.Null(cut.FindComponents<OdsProblemAlert>().FirstOrDefault(a => a.Instance.Title == "The weather point couldn’t be saved"));
     }
 

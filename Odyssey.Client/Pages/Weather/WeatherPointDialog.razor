@@ -225,7 +225,7 @@
                     var labelId = $"{_uid}-{feed.Id}-l";
                     var helpId = $"{_uid}-{feed.Id}-h";
                     var errorId = $"{_uid}-{feed.Id}-e";
-                    <div class="wx-toggle @(error is not null ? "error" : null)">
+                    <div class="wx-toggle @(error is not null ? "error" : null)" id="@FeedRowId(feed)">
                         <div class="wx-toggle-text">
                             <div class="wx-toggle-label" id="@labelId">@feed.Label</div>
                             <div class="wx-toggle-help" id="@helpId">@FeedHelp(feed)</div>
@@ -234,7 +234,7 @@
                                 <div class="wx-toggle-error" id="@errorId"><OdsMIcon Name="error_outline" Size="16" /><span>@error @feed.Label was turned off.</span></div>
                             }
                         </div>
-                        <OdsSwitch id="@FeedSwitchId(feed)" Checked="@_feedOn[kind]" CheckedChanged="@(v => OnFeedChanged(kind, v))"
+                        <OdsSwitch Checked="@_feedOn[kind]" CheckedChanged="@(v => OnFeedChanged(kind, v))"
                                    AriaLabelledBy="@labelId" AriaDescribedBy="@(error is null ? helpId : $"{helpId} {errorId}")" />
                     </div>
                 }
