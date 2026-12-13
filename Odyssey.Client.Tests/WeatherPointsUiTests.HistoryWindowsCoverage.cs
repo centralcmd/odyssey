@@ -371,7 +371,8 @@ public partial class WeatherPointsUiTests
 
         var list = cut.Find("ol.wx-hw-list");
         Assert.Equal("History windows", cut.Find($"#{list.GetAttribute("aria-labelledby")}").TextContent.Trim());
-        Assert.NotNull(cut.Find($"#{list.GetAttribute("aria-describedby")}"));
+        // The notes are gone: the list is named by its divider and described by nothing.
+        Assert.Null(list.GetAttribute("aria-describedby"));
         // "collected every day" describes the open row's checkbox, not its disabled To.
         var openBox = rows[1].QuerySelector("input[type=checkbox]")!;
         Assert.Equal("collected every day", cut.Find($"#{openBox.GetAttribute("aria-describedby")}").TextContent.Trim());
@@ -379,16 +380,36 @@ public partial class WeatherPointsUiTests
     }
 
     [Fact]
-    public async Task The_editor_says_measured_days_are_visible_to_everyone_who_can_see_weather()
+    public async Task The_editors_divider_counts_the_windows_and_shows_no_count_at_zero()
     {
         await using var ctx = PageContext(Weather(), AdminClaims);
         var cut = ctx.Render<ProvidersHost>(p => p.AddChildContent<WeatherPointDialog>(d => d.Add(x => x.Open, true)));
         cut.WaitForAssertion(() => Assert.Single(FromIds(cut)));
 
-        var list = cut.Find("ol.wx-hw-list");
-        var help = cut.Find($"#{list.GetAttribute("aria-describedby")}").TextContent;
-        Assert.Contains("Days outside every window are not fetched. Days already stored stay.", help);
-        Assert.Contains("Measured days can be seen by everyone who can see weather, so they show when you were here.", help);
+        var head = cut.Find(".wx-hw-head .odc-sectiondivider");
+        Assert.Equal("History windows", head.QuerySelector(".odc-sectiondivider-l")!.TextContent.Trim());
+        Assert.Equal("1 window", head.QuerySelector(".odc-sectiondivider-meta")!.TextContent.Trim());
+        Assert.DoesNotContain("Days outside every window are not fetched", cut.Markup);
+
+        var remove = cut.FindAll("button").Single(b => b.GetAttribute("aria-label") == "Remove window 1");
+        await cut.InvokeAsync(() => remove.Click());
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".wx-hw-head .odc-sectiondivider-meta")));
+    }
+
+    [Fact]
+    public async Task The_dialog_has_one_information_section_with_the_feed_switches_between_schedule_and_history()
+    {
+        await using var ctx = PageContext(Weather(), AdminClaims);
+        var cut = ctx.Render<ProvidersHost>(p => p.AddChildContent<WeatherPointDialog>(d => d.Add(x => x.Open, true)));
+        cut.WaitForAssertion(() => Assert.Single(FromIds(cut)));
+
+        var dividers = cut.FindAll(".wx-dialog .odc-sectiondivider-l").Select(d => d.TextContent.Trim()).ToList();
+        Assert.Equal(["Information", "History windows"], dividers);
+        Assert.DoesNotContain("More from MET Norway", cut.Markup);
+        Assert.Empty(cut.FindAll("[role=group].wx-feeds-group"));
+        var toggles = cut.FindAll(".wx-toggle .wx-toggle-label").Select(l => l.TextContent.Trim()).ToList();
+        Assert.Equal(["Forecast", "Refresh on a schedule", "Air quality", "Weather warnings", "Sun", "Moon", "Historical data"], toggles);
     }
 
     // ── AC 20: the purge dialog's copy ───────────────────────────────────────────────────────────────

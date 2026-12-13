@@ -12,10 +12,9 @@
 
 <div class="wx-hw">
     <div class="wx-hw-head">
-        <div class="wx-toggle-label" id="@HeadId" tabindex="-1">History windows</div>
-        <div class="wx-toggle-help" id="@DescId">
-            Days outside every window are not fetched. Days already stored stay. Measured days can be seen by everyone who can see weather, so they show when you were here.
-        </div>
+        @* The count rides in the divider's meta; none while there are no windows. *@
+        <OdsSectionDivider Label="History windows" HeadingId="@HeadId"
+                           Meta="@(Rows.Count > 0 ? $"{Rows.Count} {(Rows.Count == 1 ? "window" : "windows")}" : null)" />
         @if (ListError is not null)
         {
             <div class="wx-toggle-error" id="@ListErrorId"><OdsMIcon Name="error_outline" Size="16" />@ListError</div>
@@ -23,7 +22,7 @@
     </div>
     @if (Rows.Count > 0)
     {
-        <ol class="wx-hw-list" aria-labelledby="@HeadId" aria-describedby="@DescId">
+        <ol class="wx-hw-list" aria-labelledby="@HeadId">
             @for (var i = 0; i < Rows.Count; i++)
             {
                 var row = Rows[i];
@@ -91,7 +90,6 @@
     private DateTime Max => WeatherHistoryWindows.MaxDate(DateOnly.FromDateTime(DateTime.Today)).ToDateTime(TimeOnly.MinValue);
 
     internal string HeadId => $"hw-h-{Uid}";
-    private string DescId => $"hw-d-{Uid}";
     private string ListErrorId => $"hw-le-{Uid}";
     private string AddId => $"hw-add-{Uid}";
     internal string FromId(WeatherWindowRow r) => $"hw-{Uid}-{r.Key}-from";

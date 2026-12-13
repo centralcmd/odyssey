@@ -37,9 +37,6 @@ public partial class WeatherPointDialog
     /// </summary>
     [Parameter] public bool CanSearchLocations { get; set; }
 
-    /// <summary>system-settings.update: the feeds note links to Settings only for someone who can use it.</summary>
-    [Parameter] public bool CanOpenSettings { get; set; }
-
     [Parameter] public string? ReturnFocusToId { get; set; }
 
     /// <summary>A created point (<c>201</c>); <c>FromLocation</c> says whether it copied a place.</summary>
@@ -813,8 +810,6 @@ public partial class WeatherPointDialog
         await OpenChanged.InvokeAsync(false);
         await OnContinueDeleting.InvokeAsync();
     }
-
-    private string FeedGroupHeadId => $"{_uid}-feeds-h";
 
     private string FeedProblemId => $"{_uid}-feed-problem";
 

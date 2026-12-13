@@ -133,10 +133,12 @@
                     </ul>
                     <WeatherDisclosure />
                 }
-                <OdsSectionDivider Label="Weather" />
             }
 
-            @* Two independent settings: forecast and historical data each fetch on their own. *@
+            @* One Information section, in both modes: Forecast, Refresh on a schedule, Air quality, Weather warnings,
+               Sun, Moon, Historical data. Each switch fetches on its own. The history windows follow as a section of
+               their own, its divider counting the windows. *@
+            <OdsSectionDivider Label="Information" />
             <div class="wx-toggle">
                 <div class="wx-toggle-text">
                     <div class="wx-toggle-label" id="@($"{_uid}-fc-l")">Forecast</div>
@@ -174,6 +176,28 @@
                 }
             }
 
+            @* The four MET feeds (issue #699 §3.3): switch rows inside Information, no group of their own. *@
+            @foreach (var feed in WeatherPointFeedSwitch.All)
+            {
+                var kind = feed.Kind;
+                var error = _feedErrors.GetValueOrDefault(kind);
+                var labelId = $"{_uid}-{feed.Id}-l";
+                var helpId = $"{_uid}-{feed.Id}-h";
+                var errorId = $"{_uid}-{feed.Id}-e";
+                <div class="wx-toggle @(error is not null ? "error" : null)" id="@FeedRowId(feed)">
+                    <div class="wx-toggle-text">
+                        <div class="wx-toggle-label" id="@labelId">@feed.Label</div>
+                        <div class="wx-toggle-help" id="@helpId">@FeedHelp(feed)</div>
+                        @if (error is not null)
+                        {
+                            <div class="wx-toggle-error" id="@errorId"><OdsMIcon Name="error_outline" Size="16" /><span>@error @feed.Label was turned off.</span></div>
+                        }
+                    </div>
+                    <OdsSwitch Checked="@_feedOn[kind]" CheckedChanged="@(v => OnFeedChanged(kind, v))"
+                               AriaLabelledBy="@labelId" AriaDescribedBy="@(error is null ? helpId : $"{helpId} {errorId}")" />
+                </div>
+            }
+
             <div class="wx-toggle">
                 <div class="wx-toggle-text">
                     <div class="wx-toggle-label" id="@($"{_uid}-hs-l")">Historical data</div>
@@ -194,11 +218,12 @@
                         break;
                     case WindowsLoad.Loading:
                         <div class="wx-hw" aria-busy="true">
-                            <div class="wx-toggle-label">History windows</div>
+                            <OdsSectionDivider Label="History windows" />
                             <OdsSkeleton Variant="OdsSkeletonVariant.Block" Class="wx-hw-skel" />
                         </div>
                         break;
                     default:
+                        <OdsSectionDivider Label="History windows" />
                         <div class="wx-alert-row">
                             <OdsAlert Severity="Severity.Error">Couldn’t load this point’s history windows. Save stays off until they load.</OdsAlert>
                             <OdsButton Variant="OdsButtonVariant.Outlined" Icon="refresh" OnClick="RetryWindowsAsync">Retry</OdsButton>
@@ -215,38 +240,6 @@
                 }
             </div>
 
-            @* More from MET Norway (issue #699 §3.3): four switch rows in a labelled group. *@
-            <div class="wx-feeds-group" role="group" aria-labelledby="@FeedGroupHeadId">
-                <OdsSectionDivider Label="More from MET Norway" HeadingId="@FeedGroupHeadId" />
-                @foreach (var feed in WeatherPointFeedSwitch.All)
-                {
-                    var kind = feed.Kind;
-                    var error = _feedErrors.GetValueOrDefault(kind);
-                    var labelId = $"{_uid}-{feed.Id}-l";
-                    var helpId = $"{_uid}-{feed.Id}-h";
-                    var errorId = $"{_uid}-{feed.Id}-e";
-                    <div class="wx-toggle @(error is not null ? "error" : null)" id="@FeedRowId(feed)">
-                        <div class="wx-toggle-text">
-                            <div class="wx-toggle-label" id="@labelId">@feed.Label</div>
-                            <div class="wx-toggle-help" id="@helpId">@FeedHelp(feed)</div>
-                            @if (error is not null)
-                            {
-                                <div class="wx-toggle-error" id="@errorId"><OdsMIcon Name="error_outline" Size="16" /><span>@error @feed.Label was turned off.</span></div>
-                            }
-                        </div>
-                        <OdsSwitch Checked="@_feedOn[kind]" CheckedChanged="@(v => OnFeedChanged(kind, v))"
-                                   AriaLabelledBy="@labelId" AriaDescribedBy="@(error is null ? helpId : $"{helpId} {errorId}")" />
-                    </div>
-                }
-                <div class="wx-note"><OdsMIcon Name="info" Size="16" /><span>Past data is fetched a little at a time, within the daily request limit in @if (CanOpenSettings)
-                    {
-                        <a class="wx-link" href="/settings">Settings</a>
-                    }
-                    else
-                    {
-                        <text>Settings</text>
-                    }.</span></div>
-            </div>
             @if (_feedProblem is not null)
             {
                 <div id="@FeedProblemId" tabindex="-1">

@@ -89,13 +89,13 @@
 @if (_dialogKey != Guid.Empty && _dialog == Dialog.Create)
 {
     <WeatherPointDialog @key="_dialogKey" @bind-Open="_dialogOpen" TrackedCount="TrackedCount" Cap="_cap"
-                        CanReadLocations="_canReadLocations" CanSearchLocations="_canSearchLocations" CanOpenSettings="_canOpenSettings" ReturnFocusToId="@PageHeader.HeadingId"
+                        CanReadLocations="_canReadLocations" CanSearchLocations="_canSearchLocations" ReturnFocusToId="@PageHeader.HeadingId"
                         OnCreated="OnCreatedAsync" OnStatus="OnStatusAsync" />
 }
 @if (_dialogKey != Guid.Empty && _dialog == Dialog.Settings && _target is not null)
 {
     <WeatherPointDialog @key="_dialogKey" @bind-Open="_dialogOpen" Point="_target" TrackedCount="TrackedCount" Cap="_cap"
-                        CanReadLocations="_canReadLocations" CanOpenSettings="_canOpenSettings" ReturnFocusToId="@MenuId(_target.WeatherPointId)"
+                        CanReadLocations="_canReadLocations" ReturnFocusToId="@MenuId(_target.WeatherPointId)"
                         OnUpdated="OnUpdatedAsync" OnContinueDeleting="@(() => OpenPurge(_target, WeatherPurgeMode.Full))"
                         OnStatus="OnStatusAsync" />
 }
