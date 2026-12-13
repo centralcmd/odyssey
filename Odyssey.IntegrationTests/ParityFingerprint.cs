@@ -8,6 +8,7 @@ using MySqlConnector;
 using Odyssey.Context;
 using Odyssey.Context.Migrations;
 using Odyssey.MigrationService.Fingerprint;
+using Odyssey.Testing;
 
 namespace Odyssey.IntegrationTests;
 
@@ -39,17 +40,8 @@ internal static partial class ParityFingerprint
         Path.Combine(AppContext.BaseDirectory, "Baseline", $"{baselineId}.fingerprint.txt");
 
     /// <summary>The same file in the checkout, for the explicit regeneration step of the runbook.</summary>
-    public static string SourcePath(string baselineId)
-    {
-        var dir = AppContext.BaseDirectory;
-        while (dir is not null && !File.Exists(Path.Combine(dir, "Odyssey.sln")))
-        {
-            dir = Path.GetDirectoryName(dir.TrimEnd(Path.DirectorySeparatorChar));
-        }
-
-        return Path.Combine(dir ?? throw new InvalidOperationException("No repository root."),
-            "Odyssey.Context", "Migrations", "Baseline", $"{baselineId}.fingerprint.txt");
-    }
+    public static string SourcePath(string baselineId) =>
+        SourceTree.File("Odyssey.Context", "Migrations", "Baseline", $"{baselineId}.fingerprint.txt");
 
     /// <param name="Reason">Why the value differs between two fresh migrations.</param>
     /// <param name="Shape">What the value must look like; anything else fails rather than being masked.</param>

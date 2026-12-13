@@ -6,6 +6,7 @@ using Microsoft.Extensions.Configuration;
 using Odyssey.Context;
 using Odyssey.Context.Migrations;
 using Odyssey.MigrationService.Fingerprint;
+using Odyssey.Testing;
 using Xunit;
 
 namespace Odyssey.MigrationService.Tests;
@@ -48,7 +49,7 @@ public partial class MigrationRebaselineTests
     [Fact]
     public void A_committed_fingerprint_exists_for_the_baseline_and_only_for_it()
     {
-        var directory = Path.Combine(RepositoryFiles.Root, "Odyssey.Context", "Migrations", "Baseline");
+        var directory = Path.Combine(SourceTree.Root, "Odyssey.Context", "Migrations", "Baseline");
         var files = Directory.GetFiles(directory, "*.fingerprint.txt").Select(Path.GetFileName).ToList();
 
         Assert.Equal([$"{MigrationBaseline.Current.BaselineMigrationId}.fingerprint.txt"], files);
@@ -106,14 +107,14 @@ public partial class MigrationRebaselineTests
         var names = MigrationIds().Select(id => id[(id.IndexOf('_') + 1)..]).ToHashSet(StringComparer.Ordinal);
         var offenders = new List<string>();
 
-        foreach (var file in RepositoryFiles.SourceFiles("Odyssey.MigrationService").Concat(RepositoryFiles.SourceFiles("Odyssey.Core")))
+        foreach (var file in SourceTree.Files("Odyssey.MigrationService").Concat(SourceTree.Files("Odyssey.Core")))
         {
             foreach (Match literal in StringLiteral().Matches(File.ReadAllText(file)))
             {
                 var value = literal.Groups[1].Value;
                 if (names.Contains(value) || (value.StartsWith('_') && names.Contains(value[1..])))
                 {
-                    offenders.Add($"{Path.GetRelativePath(RepositoryFiles.Root, file)}: \"{value}\"");
+                    offenders.Add($"{Path.GetRelativePath(SourceTree.Root, file)}: \"{value}\"");
                 }
             }
         }
@@ -158,7 +159,7 @@ public partial class MigrationRebaselineTests
     [Fact]
     public void The_fingerprint_reads_rows_in_exactly_one_place()
     {
-        var directory = Path.Combine(RepositoryFiles.Root, "Odyssey.MigrationService", "Fingerprint");
+        var directory = Path.Combine(SourceTree.Root, "Odyssey.MigrationService", "Fingerprint");
         var rowReads = new List<string>();
 
         foreach (var file in Directory.GetFiles(directory, "*.cs"))
