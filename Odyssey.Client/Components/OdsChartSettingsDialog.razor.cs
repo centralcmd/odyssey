@@ -39,13 +39,13 @@ public partial class OdsChartSettingsDialog
     [Parameter] public EventCallback<string> OnApplyBaseCurrency { get; set; }
 
     /// <summary>How the chart is sampled, when the reader may choose; null hides the Resolution group.</summary>
-    [Parameter] public ExchangeRateHistoryInterval? Interval { get; set; }
+    [Parameter] public OdsChartInterval? Interval { get; set; }
 
     /// <summary>
     /// The Resolution on Apply, after <see cref="OnApplyBaseCurrency"/> and before <see cref="OnApplyScale"/> and
     /// <see cref="OnApply"/>. Only raised when <see cref="Interval"/> is set.
     /// </summary>
-    [Parameter] public EventCallback<ExchangeRateHistoryInterval> OnApplyInterval { get; set; }
+    [Parameter] public EventCallback<OdsChartInterval> OnApplyInterval { get; set; }
 
     /// <summary>
     /// What the chart is of when that is not a currency (a weather point's id); null hides the Subject select, which
@@ -95,10 +95,10 @@ public partial class OdsChartSettingsDialog
     /// <summary>The Resolution group's wording for a card of currencies, the default.</summary>
     public static readonly IReadOnlyList<OdsRadioOption> DefaultIntervalOptions =
     [
-        new(nameof(ExchangeRateHistoryInterval.Daily), "Daily") { Description = "A point per business day" },
-        new(nameof(ExchangeRateHistoryInterval.Weekly), "Weekly") { Description = "A point per week" },
-        new(nameof(ExchangeRateHistoryInterval.Monthly), "Monthly") { Description = "A point per month" },
-        new(nameof(ExchangeRateHistoryInterval.Yearly), "Yearly") { Description = "A point per year" },
+        new(nameof(OdsChartInterval.Daily), "Daily") { Description = "A point per business day" },
+        new(nameof(OdsChartInterval.Weekly), "Weekly") { Description = "A point per week" },
+        new(nameof(OdsChartInterval.Monthly), "Monthly") { Description = "A point per month" },
+        new(nameof(OdsChartInterval.Yearly), "Yearly") { Description = "A point per year" },
     ];
 
     /// <summary>The View group's wording, the default (DS <c>CHART_VIEW_OPTIONS</c>).</summary>
@@ -152,7 +152,7 @@ public partial class OdsChartSettingsDialog
 
     private OdsStepScale _scale;
 
-    private ExchangeRateHistoryInterval _interval;
+    private OdsChartInterval _interval;
 
     private string? _subject;
 
@@ -174,7 +174,7 @@ public partial class OdsChartSettingsDialog
             _to = Value.To?.ToDateTime(TimeOnly.MinValue);
             _scale = Scale ?? OdsStepScale.Auto;
             _base = BaseCurrency;
-            _interval = Interval ?? ExchangeRateHistoryInterval.Weekly;
+            _interval = Interval ?? OdsChartInterval.Weekly;
             _subject = Subject;
             _view = View ?? OdsChartView.Chart;
             _tried = false;
@@ -213,7 +213,7 @@ public partial class OdsChartSettingsDialog
 
     private void OnIntervalChanged(string value)
     {
-        if (Enum.TryParse<ExchangeRateHistoryInterval>(value, out var interval) && Enum.IsDefined(interval))
+        if (Enum.TryParse<OdsChartInterval>(value, out var interval) && Enum.IsDefined(interval))
         {
             _interval = interval;
         }

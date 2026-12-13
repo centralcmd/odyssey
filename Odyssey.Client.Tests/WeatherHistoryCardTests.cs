@@ -157,7 +157,7 @@ public class WeatherHistoryCardTests
         ApiResult<WeatherHistoryResponse>.Failure(new HttpRequestException("down"));
 
     private static OdsHistoryChartSettings Settings(Guid point, OdsChartView view = OdsChartView.Chart,
-        ExchangeRateHistoryInterval interval = ExchangeRateHistoryInterval.Weekly) =>
+        OdsChartInterval interval = OdsChartInterval.Weekly) =>
         new(new NetWorthRange(NetWorthRangePreset.TwelveMonths), default, null, interval, point.ToString(), view);
 
     private static Task ApplyAsync(IRenderedComponent<WeatherHistoryCard> cut, OdsHistoryChartSettings settings) =>
@@ -228,12 +228,77 @@ public class WeatherHistoryCardTests
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".odc-sc-leg")));
         HistoryAnswers(h, Down());
 
-        await ApplyAsync(cut, Settings(Oslo, interval: ExchangeRateHistoryInterval.Monthly));
+        await ApplyAsync(cut, Settings(Oslo, interval: OdsChartInterval.Monthly));
 
         cut.WaitForAssertion(() => Assert.Contains("Couldn’t update the chart.", cut.Find(".odc-hcc-refetch[role=alert]").TextContent));
         Assert.Single(cut.FindAll(".odc-sc-leg"));
         h.Api.Verify(a => a.HistoryAsync(It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), WeatherHistoryResolution.Month,
             Oslo, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    private static WeatherHistoryPeriod Hour(DateTimeOffset at, decimal aqi) => new()
+    {
+        Start = DateOnly.FromDateTime(at.DateTime),
+        End = DateOnly.FromDateTime(at.DateTime),
+        At = at,
+        AirQualityDays = 1,
+        AirQualityHours = 1,
+        Aqi = aqi,
+    };
+
+    [Fact]
+    public async Task Hourly_asks_for_hours_and_charts_air_quality_at_each_local_time_keeping_other_picks_for_later()
+    {
+        var offset = TimeSpan.FromHours(1);
+        var response = Response(
+            Hour(new DateTimeOffset(2026, 11, 9, 9, 0, 0, offset), 1.4m),
+            Hour(new DateTimeOffset(2026, 11, 9, 10, 0, 0, offset), 2.6m));
+        response.Resolution = WeatherHistoryResolution.Hour;
+        var h = NewContext(Options(), response, preferred: Oslo);
+        await using var _ = h.Ctx;
+        var cut = h.Ctx.Render<WeatherHistoryCard>();
+        cut.WaitForAssertion(() => VerifyHistory(h, Oslo, Times.Once()));
+
+        await ApplyAsync(cut, Settings(Oslo, OdsChartView.Both, OdsChartInterval.Hourly));
+
+        cut.WaitForAssertion(() => h.Api.Verify(a => a.HistoryAsync(Today.AddMonths(-12), Today, WeatherHistoryResolution.Hour,
+            Oslo, It.IsAny<CancellationToken>()), Times.Once));
+        var aqi = WeatherHistoryMeasures.All[WeatherHistoryMeasures.Aqi].Field;
+        await cut.InvokeAsync(() => cut.FindComponent<OdsTermHistoryChart>().Instance.SelectedChanged.InvokeAsync([aqi]));
+        cut.WaitForAssertion(() => Assert.Contains("Air quality index", cut.Find(".odc-sc-leg").TextContent));
+
+        // The table names each hour at its local time, newest first, under a Time column.
+        var rows = cut.FindAll(".odc-thc-scroll tbody th").Select(th => th.TextContent.Trim()).ToList();
+        Assert.Equal(["Mon, 9 Nov 2026, 10:00", "Mon, 9 Nov 2026, 09:00"], rows);
+        Assert.Contains("Time", cut.Find(".odc-thc-scroll thead").TextContent);
+        // The chart's present is the point's clock: 12:00 UTC is 13:00 at +01:00, so neither hour reads as scheduled.
+        Assert.Equal(new DateTime(2026, 11, 9, 13, 0, 0), cut.Instance.ChartNow);
+        Assert.DoesNotContain("Scheduled", cut.Find(".odc-lc").InnerHtml);
+
+        var about = cut.Find("[id^='hcc-about-']").TextContent;
+        Assert.StartsWith("Oslo · hourly · last 12 months.", about);
+        Assert.Contains("Hourly offers air quality only: weather, sun and moon are stored a value per day.", about);
+        Assert.DoesNotContain("folds its days", about);
+
+        // Mean temperature, not offered at Hourly, is still kept behind the new pick.
+        var mean = WeatherHistoryMeasures.All[WeatherHistoryMeasures.MeanTempC].Field;
+        Mock.Get(h.Ctx.Services.GetRequiredService<IPageStateService>()).Verify(ps => ps.QueueSave(
+            "journal-dashboard-weather-history-page",
+            It.Is<WeatherHistoryPageState>(k => k.Measures!.SequenceEqual(new[] { aqi, mean }) && k.Interval == OdsChartInterval.Hourly)), Times.Once);
+    }
+
+    [Fact]
+    public void An_hours_point_carries_its_local_time_and_the_resolution_maps_to_the_hour_read()
+    {
+        var at = new DateTimeOffset(2026, 10, 25, 2, 0, 0, TimeSpan.FromHours(2));
+        var series = WeatherHistoryMeasureVisuals.BuildSeries([Hour(at, 3.2m)]);
+
+        var point = Assert.Single(Assert.Single(series).Points);
+        Assert.Equal(new DateOnly(2026, 10, 25), point.Date);
+        Assert.Equal(new TimeOnly(2, 0), point.Time);
+        Assert.Equal(WeatherHistoryResolution.Hour, WeatherHistoryCard.ResolutionFor(OdsChartInterval.Hourly));
+        Assert.Equal("Time", WeatherHistoryCard.PeriodLabelFor(OdsChartInterval.Hourly));
+        Assert.Equal(nameof(OdsChartInterval.Hourly), WeatherHistoryCard.IntervalOptions[0].Value);
     }
 
     [Fact]

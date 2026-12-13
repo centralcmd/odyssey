@@ -58,6 +58,12 @@ public sealed record OdsLinePoint(string Label, decimal? Value, OdsLinePointKind
 /// </summary>
 public sealed record OdsStepPoint(DateOnly Date, decimal? Value)
 {
+    /// <summary>
+    /// The wall-clock time on <see cref="Date"/> the value takes effect (an hour of air quality, DS
+    /// <c>YYYY-MM-DDTHH:mm</c>): it plots at that time, and the readout and the tables say it. Null: the day.
+    /// </summary>
+    public TimeOnly? Time { get; init; }
+
     /// <summary>Stable key for the dot; falls back to the index.</summary>
     public string? Id { get; init; }
 

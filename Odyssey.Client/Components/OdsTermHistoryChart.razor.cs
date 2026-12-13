@@ -86,6 +86,12 @@ public partial class OdsTermHistoryChart
     /// <summary>Writes a period's date in the table's first column; null writes "3 Nov 2026".</summary>
     [Parameter] public Func<DateOnly, string>? PeriodFormat { get; set; }
 
+    /// <summary>
+    /// Where a screen-reader user reads a line too dense to list in the chart's text equivalent (more than
+    /// <see cref="OdsStepChart.DenseThreshold"/> points) — forwarded as <see cref="OdsStepChart.TextEquivalentDense"/>.
+    /// </summary>
+    [Parameter] public string? DenseNote { get; set; }
+
     /// <summary>The table pager's rows-per-page presets.</summary>
     [Parameter] public IReadOnlyList<int> PageSizeOptions { get; set; } = OdsPageSizes.Default;
 
@@ -331,7 +337,13 @@ public partial class OdsTermHistoryChart
     }
 
     /// <summary>One row of the table view: a period and each picked line's value at it.</summary>
-    internal sealed record TableRow(DateOnly Date, IReadOnlyDictionary<string, decimal> Values);
+    internal sealed record TableRow(DateOnly Date, IReadOnlyDictionary<string, decimal> Values)
+    {
+        /// <summary>The period's time on <see cref="Date"/>, for a timed point (an hour); null for a day or longer.</summary>
+        public TimeOnly? Time { get; init; }
+
+        internal DateTime At => Date.ToDateTime(Time ?? TimeOnly.MinValue);
+    }
 
     /// <summary>
     /// The table's rows, a row per period any picked line has a value at, sorted by <paramref name="sort"/>: the period,
@@ -339,7 +351,7 @@ public partial class OdsTermHistoryChart
     /// </summary>
     internal static List<TableRow> TableRows(IReadOnlyList<OdsTermHistorySeries> tabled, OdsTableSort sort)
     {
-        var byDate = new Dictionary<DateOnly, Dictionary<string, decimal>>();
+        var byDate = new Dictionary<(DateOnly Date, TimeOnly? Time), Dictionary<string, decimal>>();
         foreach (var x in tabled)
         {
             foreach (var p in x.Points)
@@ -349,9 +361,9 @@ public partial class OdsTermHistoryChart
                     continue;
                 }
 
-                if (!byDate.TryGetValue(p.Date, out var values))
+                if (!byDate.TryGetValue((p.Date, p.Time), out var values))
                 {
-                    byDate[p.Date] = values = new Dictionary<string, decimal>(StringComparer.Ordinal);
+                    byDate[(p.Date, p.Time)] = values = new Dictionary<string, decimal>(StringComparer.Ordinal);
                 }
                 values[x.Key] = value;
             }
@@ -359,31 +371,33 @@ public partial class OdsTermHistoryChart
 
         var key = sort.Key == DateKey || tabled.Any(x => x.Key == sort.Key) ? sort.Key : DateKey;
         var sign = sort.Dir == OdsSortDirection.Asc ? 1 : -1;
-        var rows = byDate.Select(kv => new TableRow(kv.Key, kv.Value)).ToList();
+        var rows = byDate.Select(kv => new TableRow(kv.Key.Date, kv.Value) { Time = kv.Key.Time }).ToList();
         rows.Sort((a, b) =>
         {
             if (key == DateKey)
             {
-                return a.Date.CompareTo(b.Date) * sign;
+                return a.At.CompareTo(b.At) * sign;
             }
 
             var hasA = a.Values.TryGetValue(key, out var av);
             var hasB = b.Values.TryGetValue(key, out var bv);
             if (!hasA || !hasB)
             {
-                return hasA == hasB ? b.Date.CompareTo(a.Date) : hasA ? -1 : 1;
+                return hasA == hasB ? b.At.CompareTo(a.At) : hasA ? -1 : 1;
             }
 
             var byValue = av.CompareTo(bv) * sign;
-            return byValue != 0 ? byValue : b.Date.CompareTo(a.Date);
+            return byValue != 0 ? byValue : b.At.CompareTo(a.At);
         });
         return rows;
     }
 
     private bool WithTable => EffectiveView != OdsChartView.Chart && _tabled.Count > 0;
 
-    private string PeriodText(DateOnly date) =>
-        PeriodFormat?.Invoke(date) ?? date.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+    /// <summary>The period column: the date through <see cref="PeriodFormat"/>, then the time for a timed period ("…, 14:00").</summary>
+    private string PeriodText(TableRow row) =>
+        (PeriodFormat?.Invoke(row.Date) ?? row.Date.ToString("d MMM yyyy", CultureInfo.InvariantCulture))
+        + (row.Time is { } t ? $", {t.ToString("HH:mm", CultureInfo.InvariantCulture)}" : "");
 
     private static string CellText(OdsTermHistorySeries x, decimal value) =>
         (x.TableFormat ?? x.Format ?? DefaultFormat)(value);

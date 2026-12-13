@@ -19,8 +19,11 @@ public sealed class WeatherHistoryPageState
 
     public NetWorthRange? Range { get; set; }
 
-    /// <summary>The resolution (the settings dialog's Resolution); null reads as Weekly. Stored by number.</summary>
-    public ExchangeRateHistoryInterval? Interval { get; set; }
+    /// <summary>
+    /// The resolution (the settings dialog's Resolution); null reads as Weekly. Stored by number, which the four
+    /// finance-shared values kept when this was the exchange-rate interval.
+    /// </summary>
+    public OdsChartInterval? Interval { get; set; }
 
     /// <summary>What the card shows (the settings dialog's View); null reads as Chart. Stored by number.</summary>
     public OdsChartView? View { get; set; }
@@ -44,17 +47,21 @@ public partial class WeatherHistoryCard
     /// <summary>The design's defaults: the last 12 months, a point per week, Mean temperature picked.</summary>
     internal static readonly NetWorthRange DefaultRange = new(NetWorthRangePreset.TwelveMonths);
 
-    internal const ExchangeRateHistoryInterval DefaultInterval = ExchangeRateHistoryInterval.Weekly;
+    internal const OdsChartInterval DefaultInterval = OdsChartInterval.Weekly;
 
     internal static readonly IReadOnlyList<string> DefaultMeasures = [WeatherHistoryMeasures.All[WeatherHistoryMeasures.MeanTempC].Field];
 
-    /// <summary>The Resolution group in weather words: a coarser point folds its days by each measure's rule.</summary>
+    /// <summary>
+    /// The Resolution group in weather words: a coarser point folds its days by each measure's rule. Hourly comes first
+    /// and offers air quality alone — the only store that keeps hours.
+    /// </summary>
     internal static readonly IReadOnlyList<OdsRadioOption> IntervalOptions =
     [
-        new(nameof(ExchangeRateHistoryInterval.Daily), "Daily") { Description = "A point per day" },
-        new(nameof(ExchangeRateHistoryInterval.Weekly), "Weekly") { Description = "A point per week, folded by each measure’s rule" },
-        new(nameof(ExchangeRateHistoryInterval.Monthly), "Monthly") { Description = "A point per month, folded by each measure’s rule" },
-        new(nameof(ExchangeRateHistoryInterval.Yearly), "Yearly") { Description = "A point per year, folded by each measure’s rule" },
+        new(nameof(OdsChartInterval.Hourly), "Hourly") { Description = "A point per hour · air quality only" },
+        new(nameof(OdsChartInterval.Daily), "Daily") { Description = "A point per day" },
+        new(nameof(OdsChartInterval.Weekly), "Weekly") { Description = "A point per week, folded by each measure’s rule" },
+        new(nameof(OdsChartInterval.Monthly), "Monthly") { Description = "A point per month, folded by each measure’s rule" },
+        new(nameof(OdsChartInterval.Yearly), "Yearly") { Description = "A point per year, folded by each measure’s rule" },
     ];
 
     /// <summary>The View group in measure words.</summary>
@@ -70,7 +77,7 @@ public partial class WeatherHistoryCard
     private List<OdsTermHistorySeries> _series = [];
     private List<string> _selection = [.. DefaultMeasures];
     private NetWorthRange _range = DefaultRange;
-    private ExchangeRateHistoryInterval _interval = DefaultInterval;
+    private OdsChartInterval _interval = DefaultInterval;
     private OdsChartView _view = OdsChartView.Chart;
     private Guid? _pointKept;
     private List<WeatherPointOption> _measured = [];
@@ -96,6 +103,15 @@ public partial class WeatherHistoryCard
         historyThrough is { } through && through > utcToday ? through : utcToday;
 
     private string PointName => _point?.Name ?? "this point";
+
+    /// <summary>
+    /// The present on the point's clock, at Hourly: the hours are its local wall-clock times, so the chart's today
+    /// marker (and what reads as scheduled) must be too. Null at a daily or coarser resolution, whose days need no zone.
+    /// </summary>
+    internal DateTime? ChartNow => _interval == OdsChartInterval.Hourly
+        && _history?.Periods.LastOrDefault(p => p.At is not null)?.At is { } at
+            ? Time.GetUtcNow().ToOffset(at.Offset).DateTime
+            : null;
 
     protected override async Task OnInitializedAsync()
     {
@@ -218,20 +234,22 @@ public partial class WeatherHistoryCard
         return from > to ? (to, to) : (from, to);
     }
 
-    internal static WeatherHistoryResolution ResolutionFor(ExchangeRateHistoryInterval interval) => interval switch
+    internal static WeatherHistoryResolution ResolutionFor(OdsChartInterval interval) => interval switch
     {
-        ExchangeRateHistoryInterval.Daily => WeatherHistoryResolution.Day,
-        ExchangeRateHistoryInterval.Monthly => WeatherHistoryResolution.Month,
-        ExchangeRateHistoryInterval.Yearly => WeatherHistoryResolution.Year,
+        OdsChartInterval.Hourly => WeatherHistoryResolution.Hour,
+        OdsChartInterval.Daily => WeatherHistoryResolution.Day,
+        OdsChartInterval.Monthly => WeatherHistoryResolution.Month,
+        OdsChartInterval.Yearly => WeatherHistoryResolution.Year,
         _ => WeatherHistoryResolution.Week,
     };
 
     /// <summary>The period column: weather periods are dated on their first day (a week starts Monday).</summary>
-    internal static string PeriodLabelFor(ExchangeRateHistoryInterval interval) => interval switch
+    internal static string PeriodLabelFor(OdsChartInterval interval) => interval switch
     {
-        ExchangeRateHistoryInterval.Daily => "Date",
-        ExchangeRateHistoryInterval.Monthly => "Month",
-        ExchangeRateHistoryInterval.Yearly => "Year",
+        OdsChartInterval.Hourly => "Time",
+        OdsChartInterval.Daily => "Date",
+        OdsChartInterval.Monthly => "Month",
+        OdsChartInterval.Yearly => "Year",
         _ => "Week of",
     };
 
@@ -312,23 +330,29 @@ public partial class WeatherHistoryCard
     internal static IReadOnlyList<string> AboutLinesFor(
         string name,
         NetWorthRange range,
-        ExchangeRateHistoryInterval interval,
+        OdsChartInterval interval,
         WeatherHistoryResponse? history,
         IReadOnlyList<WeatherHistoryMeasure> shown)
     {
         var step = interval switch
         {
-            ExchangeRateHistoryInterval.Daily => "daily",
-            ExchangeRateHistoryInterval.Monthly => "monthly",
-            ExchangeRateHistoryInterval.Yearly => "yearly",
+            OdsChartInterval.Hourly => "hourly",
+            OdsChartInterval.Daily => "daily",
+            OdsChartInterval.Monthly => "monthly",
+            OdsChartInterval.Yearly => "yearly",
             _ => "weekly",
         };
         var period = range.Preset is NetWorthRangePreset.Custom or NetWorthRangePreset.All && history is { } h
             ? $"{h.From:yyyy-MM-dd} – {h.To:yyyy-MM-dd}"
             : NetWorthRange.Options.First(o => o.Preset == range.Preset).Label.ToLowerInvariant();
-        var daily = interval == ExchangeRateHistoryInterval.Daily;
+        var daily = interval == OdsChartInterval.Daily;
+        var hourly = interval == OdsChartInterval.Hourly;
         var lines = new List<string> { $"{name} · {step} · {period}" };
-        if (!daily)
+        if (hourly)
+        {
+            lines.Add("Hourly offers air quality only: weather, sun and moon are stored a value per day");
+        }
+        else if (!daily)
         {
             var folds = shown.Where(m => m.Rule is not null).Select(m => $"{m.Label.ToLowerInvariant()} — {m.Rule}").ToList();
             lines.Add($"Each point folds its days: {(folds.Count > 0 ? string.Join(", ", folds) : "by each measure’s rule")}");
@@ -336,7 +360,7 @@ public partial class WeatherHistoryCard
 
         lines.AddRange(shown.Select(m => m.Store).Distinct().Select(WeatherHistoryMeasureVisuals.SourceLine));
         var periods = history?.Periods ?? [];
-        if (!daily && periods.Any(p => WeatherHistoryMeasureVisuals.Has(p, WeatherHistoryStore.Moon)))
+        if (!daily && !hourly && periods.Any(p => WeatherHistoryMeasureVisuals.Has(p, WeatherHistoryStore.Moon)))
         {
             lines.Add("Moonrise and moonset are offered at Daily resolution only");
         }
@@ -368,10 +392,13 @@ public partial class WeatherHistoryCard
     /// <summary>Empties the live region before the settings open, so a repeated "updated" is announced again.</summary>
     private void OnSettingsOpen() => _status = string.Empty;
 
-    /// <summary>Every measure is already fetched: a pick only redraws, and is kept.</summary>
+    /// <summary>
+    /// Every measure is already fetched: a pick only redraws, and is kept. A kept pick the card does not offer now (a
+    /// temperature at Hourly) stays kept behind the new picks, so it comes back at a resolution that offers it.
+    /// </summary>
     private void OnSelectedChanged(IReadOnlyList<string> keys)
     {
-        _selection = [.. keys];
+        _selection = [.. keys, .. _selection.Where(k => !keys.Contains(k) && _series.All(s => s.Key != k))];
         PageState.QueueSave(PageStateKey, Kept);
     }
 
