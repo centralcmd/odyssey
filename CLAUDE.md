@@ -380,7 +380,12 @@ alongside feature work; `MergedProjectNamespaceLayoutTests` must stay green afte
 ## Code Style
 
 [Microsoft C# Coding Conventions](https://learn.microsoft.com/en-us/dotnet/csharp/fundamentals/coding-style/coding-conventions),
-with comments used sparingly.
+with comments used sparingly. Two rules the build enforces (`EnforceCodeStyleInBuild`, `Directory.Build.props`):
+
+- **Braces on every `if`/`else`/`for`/`foreach`/`while` body** (`csharp_prefer_braces`, IDE0011 at warning, which fails
+  the build). Analyzers don't see `.razor` `@code` blocks, so review covers those.
+- **Doc comments must stay valid**: a stale `cref`/`paramref` or malformed doc XML fails the build. A cref to a type in
+  a project this one cannot reference is written as `<c>…</c>`.
 
 **A comment explains why the code looks like this now; its history lives in git and the issue.** Keep one issue
 reference per rationale, write no "previously …, then …" narrative, and never keep a running count in a comment
@@ -389,12 +394,7 @@ comment when you touch its file.
 
 **A file over 800 lines needs a reason in the PR.** Split along seams that already exist (export/import,
 read/write, a dialog's sub-forms as child components; see `CalendarIcsService.{Export,Import,ImportApply}`) when a
-feature touches it, never as a big-bang change. Two rules the build enforces (`EnforceCodeStyleInBuild`, `Directory.Build.props`):
-
-- **Braces on every `if`/`else`/`for`/`foreach`/`while` body** (`csharp_prefer_braces`, IDE0011 at warning, which fails
-  the build). Analyzers don't see `.razor` `@code` blocks, so review covers those.
-- **Doc comments must stay valid**: a stale `cref`/`paramref` or malformed doc XML fails the build. A cref to a type in
-  a project this one cannot reference is written as `<c>…</c>`.
+feature touches it, never as a big-bang change.
 
 **Whitespace is checked in CI** (`dotnet format whitespace Odyssey.sln --verify-no-changes`, `ci.yml`) against
 `.editorconfig` — one member per line in object initializers among it. Run `dotnet format whitespace Odyssey.sln`
