@@ -1,4 +1,6 @@
 using System.Text.RegularExpressions;
+using Bunit;
+using MudBlazor.Services;
 using Odyssey.Client.Components;
 using Odyssey.Dtos.Journal;
 using Odyssey.Testing;
@@ -12,10 +14,9 @@ namespace Odyssey.Client.Tests;
 /// the claim/archival gating on the row menu.
 ///
 /// <para>
-/// These are source lints where the defect IS a literal in source — a missing <c>loading</c> attribute,
-/// a cap typed as a number, an <c>OdsModal</c> hand-rolled instead of composed. A behavioural test
-/// cannot see any of those; it would render exactly as well without them and simply stop honouring the
-/// contract.
+/// The avatar and the record card's image mark are rendered, so they test what the browser receives. The
+/// rest are source lints where the defect IS a literal in source — a cap typed as a number, an
+/// <c>OdsModal</c> hand-rolled instead of composed, a call site in a browser-only page.
 /// </para>
 /// </summary>
 public class ContactAvatarSurfaceTests
@@ -38,18 +39,34 @@ public class ContactAvatarSurfaceTests
 
     // ── OdsAvatar renders an <img>, not MudImage (AC 33) ──────────────────────────────────────────
 
-    [Fact]
-    public void OdsAvatar_renders_a_plain_img_with_lazy_loading_and_an_error_hook()
+    private static BunitContext NewContext()
     {
-        var markup = Component("OdsAvatar.razor");
+        var ctx = new BunitContext();
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+        ctx.Services.AddMudServices();
+        return ctx;
+    }
 
-        // MudImage exposes none of loading, decoding or onerror naturally, and this was the client's
-        // only MudImage call site — OdsPhotoTile and JournalPhotoGallery already use a bare <img>.
-        Assert.DoesNotContain("<MudImage", markup, StringComparison.Ordinal);
-        Assert.Contains("<img src=\"@Src\"", markup, StringComparison.Ordinal);
-        Assert.Contains("loading=\"lazy\"", markup, StringComparison.Ordinal);
-        Assert.Contains("decoding=\"async\"", markup, StringComparison.Ordinal);
-        Assert.Contains("@onerror=", markup, StringComparison.Ordinal);
+    [Fact]
+    public async Task OdsAvatar_renders_a_plain_img_with_lazy_loading_and_an_error_hook()
+    {
+        using var ctx = NewContext();
+        var errors = 0;
+
+        // MudImage exposes none of loading, decoding or onerror naturally; a contact list under no-cache
+        // issues one conditional GET per avatar, so the off-screen ones must defer.
+        var cut = ctx.Render<OdsAvatar>(p => p
+            .Add(a => a.Src, "https://example.test/avatar")
+            .Add(a => a.Alt, "")
+            .Add(a => a.OnError, () => errors++));
+
+        var img = cut.Find("img");
+        Assert.Equal("https://example.test/avatar", img.GetAttribute("src"));
+        Assert.Equal("lazy", img.GetAttribute("loading"));
+        Assert.Equal("async", img.GetAttribute("decoding"));
+
+        await img.TriggerEventAsync("onerror", new Microsoft.AspNetCore.Components.Web.ErrorEventArgs());
+        Assert.Equal(1, errors);
     }
 
     [Fact]
@@ -65,42 +82,60 @@ public class ContactAvatarSurfaceTests
             + string.Join(", ", offenders));
     }
 
-    [Fact]
-    public void OdsAvatar_exposes_the_three_parameters_the_design_system_gained()
+    [Theory]
+    [InlineData(false, OdsAvatarFit.Cover, "odc-avatar")]
+    [InlineData(true, OdsAvatarFit.Cover, "odc-avatar sq")]
+    [InlineData(true, OdsAvatarFit.Contain, "odc-avatar sq contain")]
+    public void OdsAvatar_frames_its_image_by_the_square_and_fit_parameters(bool square, OdsAvatarFit fit, string expected)
     {
-        var markup = Component("OdsAvatar.razor");
+        using var ctx = NewContext();
 
-        Assert.Contains("public bool Square", markup, StringComparison.Ordinal);
-        Assert.Contains("public OdsAvatarFit Fit", markup, StringComparison.Ordinal);
-        Assert.Contains("public EventCallback OnError", markup, StringComparison.Ordinal);
+        var cut = ctx.Render<OdsAvatar>(p => p
+            .Add(a => a.Src, "https://example.test/logo")
+            .Add(a => a.Square, square)
+            .Add(a => a.Fit, fit));
+
+        var root = cut.Find(".odc-avatar");
+        var frame = root.ClassList.Where(c => c is "odc-avatar" or "sq" or "contain");
+        Assert.Equal(expected, string.Join(' ', frame));
     }
 
     // ── The record card's image mark (AC 31, 32) ──────────────────────────────────────────────────
 
     [Fact]
-    public void The_record_card_falls_back_to_its_type_glyph_when_the_image_fails()
+    public async Task The_record_card_falls_back_to_its_type_glyph_when_the_image_fails()
     {
-        var markup = Component("OdsRecordCard.razor");
+        using var ctx = NewContext();
+
+        var cut = ctx.Render<OdsRecordCard>(p => p
+            .Add(c => c.Name, "Acme AS")
+            .Add(c => c.Icon, "business")
+            .Add(c => c.Image, new OdsRecordImage("https://example.test/logo")));
 
         // Under no-cache a deleted image 404s on EVERY revalidation rather than hiding behind a cached
-        // 200, so the fallback is a mechanism the state needs, not a nicety.
-        Assert.Contains("@onerror=\"OnImageError\"", markup, StringComparison.Ordinal);
-        Assert.Contains("!_imageFailed", markup, StringComparison.Ordinal);
-        Assert.Contains("else if (!string.IsNullOrEmpty(Icon))", markup, StringComparison.Ordinal);
+        // 200, so the fallback is a mechanism the state needs, not a nicety — and nothing is surfaced.
+        Assert.Empty(cut.FindAll(".odc-record-trigger .material-icons"));
+        await cut.Find(".odc-record-trigger img").TriggerEventAsync("onerror", new Microsoft.AspNetCore.Components.Web.ErrorEventArgs());
+
+        Assert.Empty(cut.FindAll(".odc-record-trigger img"));
+        Assert.Equal("business", cut.Find(".odc-record-trigger .odc-record-mark .material-icons").TextContent);
     }
 
     [Fact]
     public void The_record_cards_image_mark_is_decorative_and_lazy()
     {
-        var markup = SourceLint.StripComments(Component("OdsRecordCard.razor"));
-        var imgTag = markup[markup.IndexOf("<img src=\"@image.Src\"", StringComparison.Ordinal)..];
-        imgTag = imgTag[..imgTag.IndexOf("/>", StringComparison.Ordinal)];
+        using var ctx = NewContext();
+
+        var cut = ctx.Render<OdsRecordCard>(p => p
+            .Add(c => c.Name, "Kari Nordmann")
+            .Add(c => c.Image, new OdsRecordImage("https://example.test/avatar", OdsAvatarFit.Cover, true)));
 
         // alt="" because the adjacent cell already names the record; lazy because a 50-row view under
         // no-cache would otherwise issue fifty conditional GETs at once.
-        Assert.Contains("alt=\"\"", imgTag, StringComparison.Ordinal);
-        Assert.Contains("loading=\"lazy\"", imgTag, StringComparison.Ordinal);
-        Assert.Contains("decoding=\"async\"", imgTag, StringComparison.Ordinal);
+        var img = cut.Find(".odc-record-trigger img");
+        Assert.Equal("", img.GetAttribute("alt"));
+        Assert.Equal("lazy", img.GetAttribute("loading"));
+        Assert.Equal("async", img.GetAttribute("decoding"));
     }
 
     [Theory]
