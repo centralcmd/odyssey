@@ -2,11 +2,11 @@
 @using Odyssey.Dtos.Journal
 @*
     WeatherAlertBanner — the current MET warnings of a point (issue #699 §3.1; design system · Weather.jsx
-    WeatherAlertBanner). Alerts are the CURRENT warnings in server order (active, then upcoming). One OdsAlert with
-    Live = None: a warning present on load is content, not an event, and must not speak on every dashboard load. Its
-    severity follows the highest level. The first is the headline, and its line is the disclosure (WeatherAlertToggle);
-    "{N} more warnings" lists the rest, each the same kind of disclosure. The collapsible sets HeadingLevel 0. A stale read adds "Warnings last checked …", so no banner is
-    never read as no warnings.
+    WeatherAlertBanner). Alerts are the CURRENT warnings in server order (active, then upcoming). Each warning is its
+    own OdsAlert in a list, with Live = None: a warning present on load is content, not an event, and must not speak on
+    every dashboard load. Each alert's severity follows its own level, and its line is its own disclosure
+    (WeatherAlertToggle). No headline and no "{N} more" collapse: every current warning shows, one line each until
+    opened. A stale read adds "Warnings last checked …" under the list, so no banner is never read as no warnings.
 *@
 @if (Alerts.Count == 0)
 {
@@ -17,29 +17,21 @@
 }
 else
 {
-    var first = Alerts[0];
-    var rest = Alerts.Skip(1).ToList();
     <div class="@($"wx-alerts{(Inline ? " inline" : null)}")" id="@FocusId" tabindex="@(FocusId is null ? null : "-1")">
-        <OdsAlert Severity="@WeatherFeedText.AlertSeverity(Alerts.Max(a => a.AwarenessLevel))" Live="OdsAlertLive.None">
-            <WeatherAlertToggle Alert="first" />
-            @if (rest.Count > 0)
+        <ul class="wx-alert-list" aria-label="Weather warnings">
+            @foreach (var alert in Alerts)
             {
-                <OdsCollapsible Flush="true" HeadingLevel="0" Title="@MoreTitle(rest.Count)">
-                    <ul class="wx-alert-more">
-                        @foreach (var alert in rest)
-                        {
-                            <li @key="alert.ProviderAlertId">
-                                <WeatherAlertToggle Alert="alert" />
-                            </li>
-                        }
-                    </ul>
-                </OdsCollapsible>
+                <li @key="alert.ProviderAlertId">
+                    <OdsAlert Severity="@WeatherFeedText.AlertSeverity(alert.AwarenessLevel)" Live="OdsAlertLive.None">
+                        <WeatherAlertToggle Alert="alert" />
+                    </OdsAlert>
+                </li>
             }
-            @if (Stale)
-            {
-                <div class="wx-feed-stale">@StaleLine</div>
-            }
-        </OdsAlert>
+        </ul>
+        @if (Stale)
+        {
+            <div class="wx-feed-stale">@StaleLine</div>
+        }
     </div>
 }
 
@@ -59,6 +51,4 @@ else
     [Parameter] public string? FocusId { get; set; }
 
     private RenderFragment StaleLine => @<text><OdsMIcon Name="schedule" Size="14" />Warnings last checked @WeatherFeedText.Ago(LastSuccessUtc)</text>;
-
-    private static RenderFragment MoreTitle(int count) => @<text>@count more @(count == 1 ? "warning" : "warnings")</text>;
 }
