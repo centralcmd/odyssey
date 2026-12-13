@@ -1,7 +1,11 @@
 using System.Text.Json;
+using Bunit;
+using Moq;
 using Odyssey.Client.Components;
 using Odyssey.Client.Pages.Finance;
+using Odyssey.Dtos.Finance;
 using Xunit;
+using static Odyssey.Client.Tests.FinanceDashboardHarness;
 
 namespace Odyssey.Client.Tests;
 
@@ -9,8 +13,8 @@ namespace Odyssey.Client.Tests;
 /// The net-worth chart's currency and info button (Odyssey Design System · Dashboard · NetWorthChart): the
 /// reader picks the currency in the chart's settings, it is kept in the <c>home-page</c> page state, only the
 /// chart follows it, and the caption and disclosure notes sit behind an info button left of the settings.
-/// The page returns early off the browser, so its wiring is checked in source and its rule in
-/// <see cref="DashboardFigures.KeptCurrency"/>.
+/// The rule is tested in <see cref="DashboardFigures.KeptCurrency"/>; the page's wiring is rendered through
+/// <see cref="FinanceDashboardHarness"/>.
 /// </summary>
 public class DashboardNetWorthCurrencyTests
 {
@@ -58,73 +62,88 @@ public class DashboardNetWorthCurrencyTests
     }
 
     [Fact]
-    public void The_history_is_requested_in_the_chart_currency_while_the_totals_stay_in_the_main_one()
+    public async Task The_history_is_requested_in_the_chart_currency_while_the_totals_stay_in_the_main_one()
     {
-        var source = CodeBehind();
+        await using var harness = new Harness();
+        harness.Answer("NOK", success: true);
+        var page = harness.Render();
 
-        Assert.Contains("var currency = ChartCurrency;", source, StringComparison.Ordinal);
-        Assert.Contains("Accounts.GetNetWorthHistoryAsync(currency, interval, from, to)", source, StringComparison.Ordinal);
-        Assert.Contains("_historyCurrencyCode = currency;", source, StringComparison.Ordinal);
-        Assert.Contains("Accounts.GetTotalsAsync(_mainCurrencyCode)", source, StringComparison.Ordinal);
+        await ApplyChartAsync(page, "EUR", NetWorthRange.Default);
+        harness.Accounts.Verify(a => a.GetNetWorthHistoryAsync("EUR", It.IsAny<NetWorthInterval?>(), It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()), Times.Once);
+
+        // Only the chart follows the pick: the header's totals are fetched in the main currency.
+        await page.InvokeAsync(() => Call(page.Instance, "LoadTotalsAndAllocationAsync"));
+        harness.Accounts.Verify(a => a.GetTotalsAsync("NOK", It.IsAny<CancellationToken>()), Times.Once);
+        harness.Accounts.Verify(a => a.GetTotalsAsync("EUR", It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
-    public void The_chart_formats_in_the_currency_its_series_was_requested_in()
+    public async Task The_chart_formats_in_the_currency_its_series_was_requested_in()
     {
-        var markup = Markup();
-        var source = CodeBehind();
+        await using var harness = new Harness();
+        var page = harness.Render();
+        Assert.Contains("NOK", Chart(page).Format(1234m), StringComparison.Ordinal);
 
-        Assert.Contains("Format=\"FormatChartMoney\"", markup, StringComparison.Ordinal);
-        Assert.Contains("DashboardFigures.AxisLabel(v, HistoryCurrency)", source, StringComparison.Ordinal);
-        Assert.Contains("ChartInterval, HistoryCurrency, ChartIsAccountsOnly", source, StringComparison.Ordinal);
-        Assert.Contains("CompositionNote(_history, FormatChartMoney)", source, StringComparison.Ordinal);
-        // The header keeps the main currency; each allocation well has a currency of its own.
-        Assert.Contains("FormatIn(ShownAssetAllocationCurrency, value)", source, StringComparison.Ordinal);
-        Assert.Contains("FormatIn(ShownLiabilityAllocationCurrency, value)", source, StringComparison.Ordinal);
+        await ApplyChartAsync(page, "EUR", NetWorthRange.Default);
+
+        var chart = Chart(page);
+        Assert.Contains("EUR", chart.Format(1234m), StringComparison.Ordinal);
+        Assert.Contains("EUR", chart.AxisFormat!(52000m), StringComparison.Ordinal);
+
+        // The allocation wells keep their own currency (the main one here), not the chart's.
+        var assets = Assert.Single(page.FindComponents<OdsAllocationDonuts>(), d => d.Instance.AssetsFormat is not null).Instance;
+        var liabilities = Assert.Single(page.FindComponents<OdsAllocationDonuts>(), d => d.Instance.LiabilitiesFormat is not null).Instance;
+        Assert.Contains("NOK", assets.AssetsFormat!(1234m, null), StringComparison.Ordinal);
+        Assert.Contains("NOK", liabilities.LiabilitiesFormat!(1234m, null), StringComparison.Ordinal);
     }
 
     [Fact]
-    public void The_settings_dialog_offers_the_currency_and_the_choice_is_saved_with_the_range()
+    public async Task The_settings_dialog_offers_the_currency_and_the_choice_is_saved_with_the_range()
     {
-        var markup = Markup();
-        var source = CodeBehind();
+        await using var harness = new Harness();
+        var page = harness.Render();
 
-        Assert.Contains("BaseCurrency=\"@ChartCurrency\"", markup, StringComparison.Ordinal);
-        Assert.Contains("OnApplyBaseCurrency=\"ApplyChartCurrency\"", markup, StringComparison.Ordinal);
-        Assert.Contains("BaseCurrencyHelp=\"Net worth is shown in this currency.\"", markup, StringComparison.Ordinal);
-        var save = source[source.IndexOf("private void SavePageState()", StringComparison.Ordinal)..];
-        save = save[..save.IndexOf("});", StringComparison.Ordinal)];
-        Assert.Contains("NetWorthCurrencyCode = _chartCurrencyCode", save, StringComparison.Ordinal);
-        Assert.Contains("SavePageState();", Between(source, "private async Task ApplyRangeAsync", "private void SavePageState()"), StringComparison.Ordinal);
+        page.Find("button[aria-label='Chart settings']").Click();
+        var dialog = page.FindComponent<OdsChartSettingsDialog>().Instance;
+        Assert.True(dialog.Open);
+        Assert.Equal("NOK", dialog.BaseCurrency);
+        Assert.Equal("Net worth is shown in this currency.", dialog.BaseCurrencyHelp);
+        Assert.Equal(["NOK", "EUR", "SEK"], dialog.BaseCurrencyOptions.Select(o => o.Value));
+
+        var range = NetWorthRange.Default;
+        await ApplyChartAsync(page, "EUR", range);
+
+        var saved = Assert.Single(harness.Saved);
+        Assert.Equal("EUR", saved.NetWorthCurrencyCode);
+        Assert.Equal(range, saved.NetWorthRange);
+        Assert.Equal("EUR", page.FindComponent<OdsChartSettingsDialog>().Instance.BaseCurrency);
     }
 
     [Fact]
-    public void The_caption_and_notes_sit_behind_an_info_button_left_of_the_settings_that_describes_itself()
+    public async Task The_caption_and_notes_sit_behind_an_info_button_left_of_the_settings_that_describes_itself()
     {
-        var markup = Markup();
-        var controls = markup[markup.IndexOf("<ControlsEnd>", StringComparison.Ordinal)..markup.IndexOf("</ControlsEnd>", StringComparison.Ordinal)];
+        await using var harness = new Harness();
+        var page = harness.Render();
 
-        Assert.DoesNotContain("<Sub>", markup, StringComparison.Ordinal);
-        Assert.Contains("<OdsTooltip Label=\"@ChartAboutText\" ShowOnClick=\"true\">", controls, StringComparison.Ordinal);
-        Assert.Contains("aria-describedby=\"@ChartAboutId\"", controls, StringComparison.Ordinal);
-        Assert.Contains("<span class=\"odc-sr-only\" id=\"@ChartAboutId\">@ChartAboutText</span>", controls, StringComparison.Ordinal);
-        Assert.True(
-            controls.IndexOf("AriaLabel=\"About this chart\"", StringComparison.Ordinal)
-            < controls.IndexOf("AriaLabel=\"Chart settings\"", StringComparison.Ordinal),
-            "The info button sits left of the settings button.");
+        Assert.Null(Chart(page).Sub);
+
+        var info = page.Find("button[aria-label='About this chart']");
+        var description = page.Find($"#{info.GetAttribute("aria-describedby")}");
+        Assert.Contains("odc-sr-only", description.ClassList);
+        Assert.False(string.IsNullOrWhiteSpace(description.TextContent));
+        Assert.Equal(description.TextContent, page.FindComponents<OdsTooltip>().Single(t => t.Instance.ShowOnClick && t.Instance.Label == description.TextContent).Instance.Label);
+
+        var buttons = page.FindAll("button").Select(b => b.GetAttribute("aria-label")).ToList();
+        Assert.True(buttons.IndexOf("About this chart") < buttons.IndexOf("Chart settings"), "The info button sits left of the settings button.");
     }
 
-    private static string Between(string source, string start, string end)
+    private static OdsLineChart Chart(IRenderedComponent<FinanceDashboard> page) => page.FindComponent<OdsLineChart>().Instance;
+
+    /// <summary>What the chart's settings dialog does on Apply: the currency first, then the range.</summary>
+    private static async Task ApplyChartAsync(IRenderedComponent<FinanceDashboard> page, string code, NetWorthRange range)
     {
-        var from = source.IndexOf(start, StringComparison.Ordinal);
-        Assert.True(from >= 0, $"FinanceDashboard.razor.cs no longer contains '{start}'.");
-        var to = source.IndexOf(end, from, StringComparison.Ordinal);
-        return to < 0 ? source[from..] : source[from..to];
+        var dialog = page.FindComponent<OdsChartSettingsDialog>().Instance;
+        await page.InvokeAsync(() => dialog.OnApplyBaseCurrency.InvokeAsync(code));
+        await page.InvokeAsync(() => dialog.OnApply.InvokeAsync(range));
     }
-
-    private static string CodeBehind() =>
-        File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "FinanceDashboard.razor.cs"));
-
-    private static string Markup() =>
-        File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "FinanceDashboard.razor"));
 }
