@@ -10,7 +10,6 @@ using Odyssey.Dtos.Journal;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
 using Odyssey.Api.Tests.Infrastructure;
 
@@ -423,29 +422,9 @@ public class TaskIcsApiTests(TaskIcsApiTests.Host host) : SharedApiHostTests<Tas
         return metadataId;
     }
 
-    public class ApiFactory : OdysseyApiFactory
-    {
-        private readonly string databaseName;
-
-        // sharingStoreWith: a second caller (other claims) over the same database and file volume.
-        public ApiFactory(IReadOnlyCollection<string>? permissions, ApiFactory? sharingStoreWith = null)
-            : this(permissions, sharingStoreWith?.databaseName ?? $"domain-{Guid.NewGuid()}", sharingStoreWith)
-        {
-        }
-
-        private ApiFactory(IReadOnlyCollection<string>? permissions, string databaseName, ApiFactory? sharingStoreWith)
-            : base(permissions, ActorUserId, configureServices: services => IsolateDomainContext(services, databaseName),
-                sharingStoreWith: sharingStoreWith)
-        {
-            this.databaseName = databaseName;
-        }
-
-        private static void IsolateDomainContext(IServiceCollection services, string databaseName)
-        {
-            services.RemoveAll<DbContextOptions<OdysseyContext>>();
-            services.AddDbContext<OdysseyContext>(options => options.UseInMemoryDatabase(databaseName));
-        }
-    }
+    // sharingStoreWith: a second caller (other claims) over the same database and file volume.
+    public class ApiFactory(IReadOnlyCollection<string>? permissions, ApiFactory? sharingStoreWith = null)
+        : OdysseyApiFactory(permissions, ActorUserId, sharingStoreWith: sharingStoreWith);
 
     /// <summary>The class's shared host: every caller's claims travel per request (<see cref="SharedApiHostClients"/>).</summary>
     public sealed class Host() : ApiFactory(permissions: null);

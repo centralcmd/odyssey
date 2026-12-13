@@ -909,7 +909,6 @@ public static partial class OdsTypeRegistries
     public static readonly IReadOnlyList<OdsOption> InstrumentOptions = ToOptions(InstrumentTypes);
     public static readonly IReadOnlyList<OdsOption> ContractFileOptions = ToOptions(ContractFileTypes);
     public static readonly IReadOnlyList<OdsOption> PropertyFileOptions = ToOptions(PropertyFileTypes);
-    public static readonly IReadOnlyList<OdsOption> ContractPartyRoleOptions = ToOptions(ContractPartyRoles);
 
     /// <summary>
     /// The document-type vocabulary for a file attached to <paramref name="kind"/> — the DS

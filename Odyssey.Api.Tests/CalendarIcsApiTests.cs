@@ -3,11 +3,8 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using Odyssey.Dtos.Authorization;
-using CalendarContext = Odyssey.Context.OdysseyContext;
 using Odyssey.Dtos.Journal;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
 using Odyssey.Api.Tests.Infrastructure;
 
@@ -108,7 +105,7 @@ public class CalendarIcsApiTests(CalendarIcsApiTests.Host host) : SharedApiHostT
         Assert.Empty(result.Skipped);
 
         using var scope = factory.Services.CreateScope();
-        var ctx = scope.ServiceProvider.GetRequiredService<CalendarContext>();
+        var ctx = scope.ServiceProvider.GetRequiredService<Odyssey.Context.OdysseyContext>();
         var rows = ctx.CalendarEvents.Where(e => e.CalendarId == calendar.CalendarId).ToList();
         Assert.Equal(3, rows.Count);
         Assert.All(rows, r => Assert.False(string.IsNullOrEmpty(r.ExternalUid)));
@@ -142,7 +139,7 @@ public class CalendarIcsApiTests(CalendarIcsApiTests.Host host) : SharedApiHostT
         int patternsBefore, eventsBefore;
         using (var scope = factory.Services.CreateScope())
         {
-            var ctx = scope.ServiceProvider.GetRequiredService<CalendarContext>();
+            var ctx = scope.ServiceProvider.GetRequiredService<Odyssey.Context.OdysseyContext>();
             patternsBefore = ctx.RecurrencePatterns.Count(p => p.CalendarId == calendar.CalendarId);
             eventsBefore = ctx.CalendarEvents.Count(e => e.CalendarId == calendar.CalendarId);
         }
@@ -155,7 +152,7 @@ public class CalendarIcsApiTests(CalendarIcsApiTests.Host host) : SharedApiHostT
 
         using (var scope = factory.Services.CreateScope())
         {
-            var ctx = scope.ServiceProvider.GetRequiredService<CalendarContext>();
+            var ctx = scope.ServiceProvider.GetRequiredService<Odyssey.Context.OdysseyContext>();
             Assert.Equal(patternsBefore, ctx.RecurrencePatterns.Count(p => p.CalendarId == calendar.CalendarId));
             Assert.Equal(eventsBefore, ctx.CalendarEvents.Count(e => e.CalendarId == calendar.CalendarId));
         }
@@ -285,15 +282,8 @@ public class CalendarIcsApiTests(CalendarIcsApiTests.Host host) : SharedApiHostT
     public class ApiFactory : OdysseyApiFactory
     {
         public ApiFactory(IReadOnlyCollection<string>? permissions)
-            : base(permissions, ActorUserId, configureServices: IsolateCalendarContext)
+            : base(permissions, ActorUserId)
         {
-        }
-
-        private static void IsolateCalendarContext(IServiceCollection services)
-        {
-            var calendarDatabaseName = $"calendar-{Guid.NewGuid()}";
-            services.RemoveAll<DbContextOptions<CalendarContext>>();
-            services.AddDbContext<CalendarContext>(options => options.UseInMemoryDatabase(calendarDatabaseName));
         }
     }
 

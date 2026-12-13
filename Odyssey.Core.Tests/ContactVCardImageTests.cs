@@ -139,7 +139,7 @@ public class ContactVCardImageTests
         var reimported = await ImportAsync(vCard, export.Content.Replace(created.ExternalUid, "urn:uuid:round-trip", StringComparison.Ordinal));
         Assert.Equal(1, reimported.CreatedCount);
 
-        var fresh = (await service.ListAllMatching(new ContactsQueryParams(), 1000))
+        var fresh = (await service.ListAsync(new ContactsQueryParams { Limit = 1000 })).Items
             .Single(c => c.ExternalUid == "urn:uuid:round-trip");
 
         Assert.Equal(originalBytes, await AvatarBytesAsync(context, fresh.ContactId));
@@ -380,7 +380,7 @@ public class ContactVCardImageTests
     }
 
     private static async Task<ExistingContact> FindByUidAsync(ContactService service, string externalUid) =>
-        (await service.ListAllMatching(new ContactsQueryParams(), 1000))
+        (await service.ListAsync(new ContactsQueryParams { Limit = 1000 })).Items
             .Single(c => c.ExternalUid == externalUid);
 
     private static async Task<VCardImportResult> ImportAsync(ContactVCardService vCard, string content)

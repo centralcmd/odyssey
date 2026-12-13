@@ -8,7 +8,6 @@ using Odyssey.Dtos;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
 
 namespace Odyssey.Api.Tests;
@@ -166,19 +165,8 @@ public class JournalPhotoUnificationApiTests(JournalPhotoUnificationApiTests.Hos
     public class ApiFactory : OdysseyApiFactory
     {
         public ApiFactory(IReadOnlyCollection<string>? permissions)
-            : base(permissions, ActorUserId, configureServices: IsolateDomainContext)
+            : base(permissions, ActorUserId)
         {
-        }
-
-        // Re-isolate OdysseyContext to a store name captured once for this factory, so these
-        // cross-module unification tests get a clean, self-contained journal/photo store.
-        private static void IsolateDomainContext(IServiceCollection services)
-        {
-            // Capture the name ONCE — the options action runs on every context construction, so an inlined
-            // Guid would give each OdysseyContext its own store and lose data between calls.
-            var databaseName = $"domain-{Guid.NewGuid()}";
-            services.RemoveAll<DbContextOptions<OdysseyContext>>();
-            services.AddDbContext<OdysseyContext>(options => options.UseInMemoryDatabase(databaseName));
         }
     }
 }

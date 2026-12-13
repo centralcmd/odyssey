@@ -459,7 +459,6 @@ public class OdsTypeRegistriesTests
         { "TaxStatementFileOptions", OdsTypeRegistries.TaxStatementFileOptions, OdsTypeRegistries.TaxStatementFileTypes },
         { "ContractOptions", OdsTypeRegistries.ContractOptions, OdsTypeRegistries.ContractTypes },
         { "ContractFileOptions", OdsTypeRegistries.ContractFileOptions, OdsTypeRegistries.ContractFileTypes },
-        { "ContractPartyRoleOptions", OdsTypeRegistries.ContractPartyRoleOptions, OdsTypeRegistries.ContractPartyRoles },
         { "PropertyFileOptions", OdsTypeRegistries.PropertyFileOptions, OdsTypeRegistries.PropertyFileTypes },
     };
 

@@ -1,11 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Odyssey.Dtos.Authorization;
-using CalendarContext = Odyssey.Context.OdysseyContext;
 using Odyssey.Dtos.Journal;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
 using Odyssey.Api.Tests.Infrastructure;
 
@@ -309,15 +305,8 @@ public class CalendarEventsApiTests(CalendarEventsApiTests.Host host) : SharedAp
     public class ApiFactory : OdysseyApiFactory
     {
         public ApiFactory(IReadOnlyCollection<string>? permissions)
-            : base(permissions, ActorUserId, configureServices: IsolateCalendarContext)
+            : base(permissions, ActorUserId)
         {
-        }
-
-        private static void IsolateCalendarContext(IServiceCollection services)
-        {
-            var calendarDatabaseName = $"calendar-{Guid.NewGuid()}";
-            services.RemoveAll<DbContextOptions<CalendarContext>>();
-            services.AddDbContext<CalendarContext>(options => options.UseInMemoryDatabase(calendarDatabaseName));
         }
     }
 

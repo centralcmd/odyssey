@@ -101,9 +101,6 @@ public partial class OdsLocationMap
 
     internal int Generation => _generation;
 
-    /// <summary>The secondary pins drawn now, after validation.</summary>
-    internal IReadOnlyList<OdsMapMarker> ShownMarkers => _shownMarkers;
-
     /// <summary>The pan pad's centre button: the point alone, or the point and its secondary pins (#659 §3.1 step 4).</summary>
     internal string RecentreLabel => _shownMarkers.Count > 0 ? $"Re-centre on {MarkerNoun.Main} and {MarkerNoun.Other}" : "Re-centre on pin";
 

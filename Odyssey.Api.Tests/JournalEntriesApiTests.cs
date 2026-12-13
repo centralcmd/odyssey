@@ -8,7 +8,6 @@ using Odyssey.Dtos;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
 using Odyssey.Api.Tests.Infrastructure;
 
@@ -1058,17 +1057,8 @@ public class JournalEntriesApiTests(JournalEntriesApiTests.Host host) : SharedAp
     public class ApiFactory : OdysseyApiFactory
     {
         public ApiFactory(IReadOnlyCollection<string>? permissions)
-            : base(permissions, ActorUserId, configureServices: IsolateDomainContext)
+            : base(permissions, ActorUserId)
         {
-        }
-
-        // A second isolation on top of the base factory's, giving this test class its own in-memory
-        // database rather than sharing the factory-wide one.
-        private static void IsolateDomainContext(IServiceCollection services)
-        {
-            var databaseName = $"domain-{Guid.NewGuid()}";
-            services.RemoveAll<DbContextOptions<OdysseyContext>>();
-            services.AddDbContext<OdysseyContext>(options => options.UseInMemoryDatabase(databaseName));
         }
     }
 

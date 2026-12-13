@@ -79,9 +79,6 @@ public sealed class WeatherFeedFetchService
     private static readonly TimeSpan Budget = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan ArchiveBudget = TimeSpan.FromSeconds(20);
 
-    /// <summary>How many past days one backfill planning query inspects at a time, newest first.</summary>
-    private const int BackfillScanDays = 1000;
-
     private readonly OdysseyContext context;
     private readonly MetAlertsSource alerts;
     private readonly MetSunSource sun;

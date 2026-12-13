@@ -96,28 +96,6 @@ public partial class ContactService
     }
 
     /// <summary>
-    /// Unpaginated read matching the same search/type/status filters as <see cref="ListAsync"/>. Throws
-    /// <see cref="DomainValidationException"/> if the matched set exceeds <paramref name="maxRows"/> before any
-    /// row is materialized. It once backed the vCard collection export, which now streams
-    /// (<c>ContactVCardService.ExportManyStreamingAsync</c>); tests keep it as a lookup helper, hence internal.
-    /// </summary>
-    internal async Task<IReadOnlyList<ExistingContact>> ListAllMatching(
-        ContactsQueryParams query, int maxRows, CancellationToken cancellationToken = default)
-    {
-        var q = ApplyFilters(ReadQuery(), query);
-
-        var count = await q.CountAsync(cancellationToken);
-        if (count > maxRows)
-        {
-            throw new DomainValidationException(
-                $"{count} contacts match the current filters, which exceeds the maximum of {maxRows} exportable at once. Narrow your filters and try again.");
-        }
-
-        var rows = await q.OrderBy(c => c.ContactId).ToListAsync(cancellationToken);
-        return rows.Select(MapWithOrderedContacts).ToList();
-    }
-
-    /// <summary>
     /// The coordinates (and time zone, when set) of the places the given address rows link to, keyed by
     /// address id — only places that carry both coordinates. Core-internal: read only by the vCard export,
     /// which writes them beside the address under <c>contacts.read</c>.
