@@ -8,6 +8,7 @@ namespace Odyssey.Client.Tests;
 /// conversion; the Dashboard's pair converts every slice into one currency the reader picks. This keeps
 /// the Accounts overview from growing the pair back.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class AccountsOverviewTests
 {
     [Fact]

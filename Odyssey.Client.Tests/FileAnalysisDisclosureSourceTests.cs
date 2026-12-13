@@ -21,6 +21,7 @@ namespace Odyssey.Client.Tests;
 /// something complete rather than a blank disclosure — and that is exactly where it belongs.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class FileAnalysisDisclosureSourceTests
 {
     /// <summary>The four values that must never be re-hardcoded in a page.</summary>

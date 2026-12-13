@@ -8,6 +8,7 @@ namespace Odyssey.Client.Tests;
 /// template with the image's semantics itself — only <c>${MAP_ALLOWED_ORIGINS}</c> is replaced, because
 /// the Dockerfile's <c>NGINX_ENVSUBST_FILTER</c> admits that one variable — and asserts on the OUTPUT.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class MapCspTemplateTests
 {
     internal const string Placeholder = "${MAP_ALLOWED_ORIGINS}";

@@ -21,6 +21,7 @@ namespace Odyssey.Client.Tests;
 /// A book tag in use refuses delete with <c>409 book-tag-in-use</c> and the book count (design system Books.jsx BookTags ·
 /// blockers): the page opens the blocked dialog naming how many books carry it instead of a toast.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class BookTagsPageTests
 {
     private static readonly string[] AllTagClaims =

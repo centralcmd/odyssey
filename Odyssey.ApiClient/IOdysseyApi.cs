@@ -293,7 +293,7 @@ public sealed class OdysseyApi(HttpClient http) : IOdysseyApi
     }
 
     private static int? ExportRows(HttpResponseMessage response) =>
-        response.Headers.TryGetValues("X-Odyssey-Export-Rows", out var values)
+        response.Headers.TryGetValues(ExportHeaders.Rows, out var values)
         && int.TryParse(values.FirstOrDefault(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var rows)
             ? rows
             : null;
@@ -306,7 +306,7 @@ public sealed class OdysseyApi(HttpClient http) : IOdysseyApi
     // delete from a cut-off transfer, and accepting actual <= declared would accept every truncated download.
     private static bool IsComplete(HttpResponseMessage response, ApiFile file, string completenessMarker)
     {
-        if (!response.Headers.TryGetValues("X-Odyssey-Export-Rows", out var values))
+        if (!response.Headers.TryGetValues(ExportHeaders.Rows, out var values))
         {
             return false;
         }
@@ -429,13 +429,13 @@ public sealed class OdysseyApi(HttpClient http) : IOdysseyApi
     /// </summary>
     private static string? TruncationReport(HttpResponseMessage response)
     {
-        if (!response.TrailingHeaders.TryGetValues("X-Odyssey-Export-Truncated", out var flag)
+        if (!response.TrailingHeaders.TryGetValues(ExportHeaders.Truncated, out var flag)
             || !string.Equals(flag.FirstOrDefault(), "true", StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }
 
-        var delivered = response.TrailingHeaders.TryGetValues("X-Odyssey-Export-Delivered-Rows", out var rows)
+        var delivered = response.TrailingHeaders.TryGetValues(ExportHeaders.DeliveredRows, out var rows)
             ? rows.FirstOrDefault()
             : null;
 

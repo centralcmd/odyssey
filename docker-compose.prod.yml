@@ -118,8 +118,8 @@ services:
       # in PRODUCTION — a tenfold weaker limit on the only unauthenticated write surface in the app
       # (/login, /register and the two mail routes), silently, as a side effect of a test fix.
       #
-      # `!reset` rather than a literal 30: it drops the key entirely, so the value falls back to
-      # appsettings.json, which is where the production number is actually decided. Pinning 30 here
+      # `!reset` rather than a literal 30: it drops the key entirely, so the value falls back to the
+      # code default (IdentityRateLimitOptions), which is where the production number is decided. Pinning 30 here
       # would put the same number in two files that must agree — the duplication this overlay just
       # removed for DataProtection__KeysPath.
       RateLimiting__Identity__PermitLimit: !reset null

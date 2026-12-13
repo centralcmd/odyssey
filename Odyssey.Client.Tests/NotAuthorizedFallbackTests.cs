@@ -24,6 +24,7 @@ namespace Odyssey.Client.Tests;
 /// no definitive answer must show the retry panel — a signed-in user's cookie is still valid, and sending
 /// them to <c>/login</c> during an outage (or a <c>429</c>) is the bug. A genuine <c>401</c> still redirects.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class NotAuthorizedFallbackTests
 {
     private const string Route = "/accounts";

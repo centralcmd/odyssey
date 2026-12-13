@@ -8,6 +8,7 @@ namespace Odyssey.Client.Tests;
 /// success without a request; these pin that it now goes through the first-party endpoint and keeps the
 /// accessibility properties its review asked for.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class AccountEmailSectionSourceTests
 {
     private const string Section = "Pages/AccountEmailSection.razor";

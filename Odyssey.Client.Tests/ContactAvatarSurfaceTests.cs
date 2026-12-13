@@ -18,6 +18,7 @@ namespace Odyssey.Client.Tests;
 /// contract.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class ContactAvatarSurfaceTests
 {
     private static string Component(string name) =>

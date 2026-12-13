@@ -8,6 +8,7 @@ using MySqlConnector;
 using Odyssey.Context;
 using Odyssey.Context.Migrations;
 using Odyssey.MigrationService.Fingerprint;
+using Odyssey.Testing;
 
 namespace Odyssey.IntegrationTests;
 
@@ -39,17 +40,8 @@ internal static partial class ParityFingerprint
         Path.Combine(AppContext.BaseDirectory, "Baseline", $"{baselineId}.fingerprint.txt");
 
     /// <summary>The same file in the checkout, for the explicit regeneration step of the runbook.</summary>
-    public static string SourcePath(string baselineId)
-    {
-        var dir = AppContext.BaseDirectory;
-        while (dir is not null && !File.Exists(Path.Combine(dir, "Odyssey.sln")))
-        {
-            dir = Path.GetDirectoryName(dir.TrimEnd(Path.DirectorySeparatorChar));
-        }
-
-        return Path.Combine(dir ?? throw new InvalidOperationException("No repository root."),
-            "Odyssey.Context", "Migrations", "Baseline", $"{baselineId}.fingerprint.txt");
-    }
+    public static string SourcePath(string baselineId) =>
+        SourceTree.File("Odyssey.Context", "Migrations", "Baseline", $"{baselineId}.fingerprint.txt");
 
     /// <param name="Reason">Why the value differs between two fresh migrations.</param>
     /// <param name="Shape">What the value must look like; anything else fails rather than being masked.</param>
@@ -78,7 +70,7 @@ internal static partial class ParityFingerprint
 
         var connectionString = new MySqlConnectionStringBuilder(fixture.ConnectionStringFor(database)) { Pooling = false }.ConnectionString;
         await using var context = new OdysseyContext(new DbContextOptionsBuilder<OdysseyContext>()
-            .UseMySql(connectionString, new MariaDbServerVersion(new Version(11, 4, 0))).Options);
+            .UseMySql(connectionString, OdysseyDatabase.ServerVersion).Options);
         await context.GetService<IMigrator>().MigrateAsync(migrationId);
         return connectionString;
     }
@@ -180,7 +172,7 @@ internal static partial class ParityFingerprint
         if (tables.Contains(SchemaFingerprint.HistoryTable))
         {
             using var context = new OdysseyContext(new DbContextOptionsBuilder<OdysseyContext>()
-                .UseMySql("server=localhost;database=odyssey", new MariaDbServerVersion(new Version(11, 4, 0))).Options);
+                .UseMySql("server=localhost;database=odyssey", OdysseyDatabase.ServerVersion).Options);
             var known = context.GetService<IMigrationsAssembly>().Migrations.Keys.ToHashSet(StringComparer.Ordinal);
 
             await using var command = connection.CreateCommand();

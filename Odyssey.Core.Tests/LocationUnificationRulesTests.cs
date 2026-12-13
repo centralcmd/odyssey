@@ -12,6 +12,7 @@ namespace Odyssey.Core.Tests;
 /// composition and suffixing, link-like detection, the exact-letter match and the conversion's in-memory
 /// index. The SQL driver around them is covered by <c>Odyssey.IntegrationTests</c> against MariaDB.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public partial class LocationUnificationRulesTests
 {
     // ── LocationTextCleaner: the single implementation (§4, V7-1) ────────────

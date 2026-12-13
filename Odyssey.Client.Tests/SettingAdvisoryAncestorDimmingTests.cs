@@ -39,6 +39,7 @@ namespace Odyssey.Client.Tests;
 /// to it.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class SettingAdvisoryAncestorDimmingTests
 {
     /// <summary>

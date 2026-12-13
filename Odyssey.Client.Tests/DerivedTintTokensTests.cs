@@ -11,6 +11,7 @@ namespace Odyssey.Client.Tests;
 /// permitted shape over a base that is declared, the design system's set is fully present, and no tint
 /// has been reintroduced as a hand-written literal.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public sealed class DerivedTintTokensTests
 {
     private const string DarkSelector = @"\[data-theme='dark'\]\s*\{[^}]*\}";

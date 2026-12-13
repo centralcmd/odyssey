@@ -18,6 +18,7 @@ namespace Odyssey.Client.Tests;
 /// they prove. The page's half of the hand-off (the toast and the refresh it owns) is
 /// <see cref="CalendarPageIcsTests"/>.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class ImportCalendarDialogTests
 {
     static ImportCalendarDialogTests() => BunitContext.DefaultWaitTimeout = TimeSpan.FromSeconds(10);

@@ -9,6 +9,7 @@ namespace Odyssey.Core.Tests;
 /// nothing under <c>Odyssey.Core/Finance/</c> may reference <c>Odyssey.Core.Recipes</c>. One project, so this lint is
 /// the only thing that keeps the direction.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public partial class RecipeModuleSourceLintTests
 {
     [Fact]

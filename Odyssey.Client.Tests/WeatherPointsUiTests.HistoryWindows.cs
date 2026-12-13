@@ -10,6 +10,7 @@ using Xunit;
 namespace Odyssey.Client.Tests;
 
 /// <summary>History windows in the client (issue #437 §11). Same harness as the rest of the Weather points tests.</summary>
+[Trait("Category", "SourceLint")]
 public partial class WeatherPointsUiTests
 {
     private static ExistingWeatherHistoryWindow Win(string from, string? to, WeatherHistoryWindowStatus status = WeatherHistoryWindowStatus.Complete, int covered = 8, int? fetchable = 8) =>

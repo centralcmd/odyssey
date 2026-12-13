@@ -21,6 +21,7 @@ namespace Odyssey.Client.Tests;
 /// no menu and its read-only Source text, claim-gated manual-row actions, <c>RowBusy</c> while a delete is in
 /// flight, and the <c>?instrument=</c> / <c>&amp;add=1</c> deep link.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class InstrumentPricesPageTests
 {
     static InstrumentPricesPageTests() => BunitContext.DefaultWaitTimeout = TimeSpan.FromSeconds(10);

@@ -27,6 +27,7 @@ namespace Odyssey.Client.Tests;
 /// IS covered behaviourally, by <see cref="ContractPartyTileTests"/>, which renders the menu.
 /// </para>
 /// </remarks>
+[Trait("Category", "SourceLint")]
 public class ContractsCardRowActionTests
 {
     /// <summary>

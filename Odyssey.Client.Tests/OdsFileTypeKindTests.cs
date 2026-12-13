@@ -15,6 +15,7 @@ namespace Odyssey.Client.Tests;
 /// account vocabulary; these pin every kind to its own registry and filter glyph, and every attachment
 /// surface to the kind it attaches to.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public sealed class OdsFileTypeKindTests
 {
     public static TheoryData<OdsFileTypeKind, string, string> Kinds => new()

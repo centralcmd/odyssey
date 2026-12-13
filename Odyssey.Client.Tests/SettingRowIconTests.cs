@@ -30,6 +30,7 @@ namespace Odyssey.Client.Tests;
 /// <em>actual font</em> rather than against inference. Its header carries the regeneration recipe.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class SettingRowIconTests
 {
     /// <summary>

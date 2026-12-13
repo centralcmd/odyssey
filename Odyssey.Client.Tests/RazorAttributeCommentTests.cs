@@ -31,6 +31,7 @@ namespace Odyssey.Client.Tests;
 /// tag never closed the way a naive match assumed.
 /// </para>
 /// </remarks>
+[Trait("Category", "SourceLint")]
 public class RazorAttributeCommentTests
 {
     [Fact]

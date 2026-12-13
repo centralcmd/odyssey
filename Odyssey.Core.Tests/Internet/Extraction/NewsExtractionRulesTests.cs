@@ -13,6 +13,7 @@ namespace Odyssey.Core.Tests.Internet.Extraction;
 /// The extraction's derived rules and timing (issue #605 §3 <i>Timing</i>, §4.2, §5.2, §9): the fetchable link, the
 /// throttle key, auto eligibility, staleness, the summary block, the failure-code mapping and the lease arithmetic.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public sealed class NewsExtractionRulesTests
 {
     private static readonly DateTime Now = new(2026, 11, 29, 10, 0, 0, DateTimeKind.Utc);

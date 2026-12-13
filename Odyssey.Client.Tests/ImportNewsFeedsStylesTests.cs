@@ -8,6 +8,7 @@ namespace Odyssey.Client.Tests;
 /// that make a row wrap, a list grow without a scroll region and the tiles stack at phone width are pinned from the
 /// stylesheet. Colours are tokens only, which is what the contrast check (AC 23) rests on.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class ImportNewsFeedsStylesTests
 {
     private static readonly Lazy<string> Css = new(() =>

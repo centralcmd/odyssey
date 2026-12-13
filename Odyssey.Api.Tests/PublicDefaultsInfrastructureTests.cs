@@ -14,6 +14,7 @@ namespace Odyssey.Api.Tests;
 /// <see cref="SecretSettingsInfrastructureTests"/> — the only way to keep them in step is to read them.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class PublicDefaultsInfrastructureTests
 {
     /// <summary>

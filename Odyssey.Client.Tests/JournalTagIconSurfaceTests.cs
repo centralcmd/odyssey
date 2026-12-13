@@ -20,6 +20,7 @@ namespace Odyssey.Client.Tests;
 /// the photo dialog leads with its own tag's icon, no glyph sits beside a card's title, the photo dialog
 /// always leads with the library glyph, and the icon field on the tag pages.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class JournalTagIconSurfaceTests : IAsyncLifetime
 {
     private readonly BunitContext ctx = new();

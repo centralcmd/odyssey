@@ -16,6 +16,7 @@ namespace Odyssey.Api.Tests;
 /// 4–7). A failing configuration must stop the host naming the key and the rule — never the value, which
 /// could be a mistakenly pasted keyed URL.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class MapStylesApiTests(MapStylesApiTests.Host host) : SharedApiHostTests<MapStylesApiTests.Host>(host)
 {
     private const string Path = "/api/map-styles";

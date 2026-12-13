@@ -13,6 +13,7 @@ namespace Odyssey.Client.Tests;
 /// docs/components-data-table-menu-form-controls.md · Dropdowns): one popover surface, a popover never narrower than its trigger, a filter-bar
 /// trigger sized to a short option list, and Status filters that wear the overview's glyphs.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class DropdownConsistencyTests
 {
     private static BunitContext NewContext() => NestedInteractiveControlTests.NewContext();

@@ -10,6 +10,7 @@ namespace Odyssey.Client.Tests;
 /// Before it existed the same action toasted "File ID copied.", "ID copied to clipboard." and
 /// "Exchange rate ID copied to clipboard." depending on the page.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class CopyToastWordingLintTests
 {
     private static readonly Regex ToClipboard = new(@"copied to (the )?clipboard", RegexOptions.IgnoreCase);

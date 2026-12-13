@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using Microsoft.EntityFrameworkCore;
+using Odyssey.Dtos;
 
 namespace Odyssey.Context;
 
@@ -35,7 +36,7 @@ public class FileAnalysisCandidateTransaction
     public string? CategoryHint { get; set; }
 
     [Required]
-    [Precision(18, 6)]
+    [Precision(MoneyBounds.AmountPrecision, MoneyBounds.AmountScale)]
     public required decimal Amount { get; set; }
 
     [Required]

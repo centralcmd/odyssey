@@ -1,132 +1,80 @@
-using Odyssey.Core;
-using Odyssey.Context;
-using Odyssey.Core.Journal;
-using Odyssey.Dtos.Finance;
-using Odyssey.Core.Pagination;
-using Odyssey.Dtos;
 using Mapster;
+using Odyssey.Context;
+using Odyssey.Core.Pagination;
+using Odyssey.Core.Tags;
+using Odyssey.Dtos;
+using Odyssey.Dtos.Finance;
 using Microsoft.EntityFrameworkCore;
 
 namespace Odyssey.Core.Finance;
 
-public class TransactionTagService
+/// <summary>
+/// CRUD for the transaction tags, on the shared <see cref="ModuleTagService{TEntity}"/> contract with the finance
+/// differences: the search matches the name only, the sort also offers the description, the name is stored as sent,
+/// an update looks the tag up before validating it, and a delete names every blocker class with its count.
+/// </summary>
+public class TransactionTagService(OdysseyContext context, TimeProvider? timeProvider = null)
+    : ModuleTagService<TransactionTag>(context, timeProvider)
 {
-    private readonly OdysseyContext context;
-    private readonly TimeProvider timeProvider;
-
-    public TransactionTagService(OdysseyContext context, TimeProvider? timeProvider = null)
-    {
-        this.context = context;
-        this.timeProvider = timeProvider ?? TimeProvider.System;
-    }
-
     /// <summary>Server-side paged list (issue #277): name search + status filter + name/description/status sort.</summary>
-    public async Task<PagedResult<ExistingTransactionTag>> ListAsync(
+    public Task<PagedResult<ExistingTransactionTag>> ListAsync(
         TransactionTagsQueryParams query,
-        CancellationToken cancellationToken = default)
-    {
-        var q = context.TransactionTags.AsNoTracking().AsQueryable();
+        CancellationToken cancellationToken = default) =>
+        ListTagsAsync(
+            query,
+            query.Status,
+            (q, ascending) => query.SortBy switch
+            {
+                TransactionTagSortBy.Description => ascending ? q.OrderBy(t => t.Description) : q.OrderByDescending(t => t.Description),
+                TransactionTagSortBy.Status => ByStatus(q, ascending),
+                _ => ByName(q, ascending),
+            },
+            t => t.Adapt<ExistingTransactionTag>(),
+            cancellationToken);
 
-        var term = ListQuery.NormalizeSearch(query.Search);
-        if (term is not null)
-        {
-            var pattern = ListQuery.ContainsPattern(term);
-            q = q.Where(t => EF.Functions.Like(t.Name, pattern));
-        }
+    public async Task<ExistingTransactionTag?> Get(Guid transactionTagId, CancellationToken cancellationToken = default) =>
+        (await FindTagAsync(transactionTagId, tracked: true, cancellationToken))?.Adapt<ExistingTransactionTag>();
 
-        q = query.Status switch
-        {
-            ArchivalStatus.Archived => q.Where(t => t.Archived != null),
-            ArchivalStatus.Active => q.Where(t => t.Archived == null),
-            _ => q,
-        };
+    public async Task<ExistingTransactionTag> Create(NewTransactionTag newTransactionTag, CancellationToken cancellationToken = default) =>
+        (await CreateTagAsync(
+            newTransactionTag.Name, newTransactionTag.Description, newTransactionTag.Icon, newTransactionTag.Color, cancellationToken))
+        .Adapt<ExistingTransactionTag>();
 
-        // Status sorts on the derived archival flag (active before archived when ascending).
-        var ascending = ListQuery.Ascending(query.SortDir, naturalDefaultAscending: true);
-        IOrderedQueryable<TransactionTag> sorted = query.SortBy switch
-        {
-            TransactionTagSortBy.Description => ascending ? q.OrderBy(t => t.Description) : q.OrderByDescending(t => t.Description),
-            TransactionTagSortBy.Status => ascending ? q.OrderBy(t => t.Archived != null) : q.OrderByDescending(t => t.Archived != null),
-            _ => ascending ? q.OrderBy(t => t.Name) : q.OrderByDescending(t => t.Name),
-        };
-        q = sorted.ThenBy(t => t.TransactionTagId);
+    public async Task<ExistingTransactionTag?> Update(Guid id, NewTransactionTag putTransactionTag, CancellationToken cancellationToken = default) =>
+        (await UpdateTagAsync(
+            id,
+            putTransactionTag.Name,
+            putTransactionTag.Description,
+            putTransactionTag.Icon,
+            putTransactionTag.Color,
+            putTransactionTag.Archived,
+            cancellationToken))
+        ?.Adapt<ExistingTransactionTag>();
 
-        return await q.ToPagedResultAsync(query.Offset, query.Limit, t => t.Adapt<ExistingTransactionTag>(), cancellationToken);
-    }
+    /// <summary>Deletes the tag; an unknown id is a no-op. A tag in use throws <see cref="TransactionTagInUseException"/>.</summary>
+    public async Task Delete(Guid id, CancellationToken cancellationToken = default) =>
+        await DeleteTagAsync(id, cancellationToken);
 
-    public async Task<ExistingTransactionTag?> Get(Guid transactionTagId, CancellationToken cancellationToken = default)
-    {
-        var transactionTag = await context.TransactionTags
-            .FirstOrDefaultAsync(tag => tag.TransactionTagId == transactionTagId, cancellationToken);
+    protected override bool SearchesDescription => false;
 
-        return transactionTag?.Adapt<ExistingTransactionTag>();
-    }
+    protected override bool LooksUpBeforeValidating => true;
 
-    public async Task<ExistingTransactionTag> Create(NewTransactionTag newTransactionTag, CancellationToken cancellationToken = default)
-    {
-        TagIconGuard.EnsureKnown(newTransactionTag.Icon);
-        TagColorGuard.EnsureValid(newTransactionTag.Color);
-        await EnsureNameIsUnique(newTransactionTag.Name, null, cancellationToken);
+    protected override string StoredName(string name) => name;
 
-        var transactionTag = new TransactionTag
-        {
-            Name = newTransactionTag.Name,
-            Description = newTransactionTag.Description,
-            Archived = null,
-            Icon = newTransactionTag.Icon,
-            Color = HexColor.Normalize(newTransactionTag.Color),
-        };
+    protected override TransactionTag NewTag(string name) => new() { Name = name };
 
-        context.TransactionTags.Add(transactionTag);
-        await SaveGuardingDuplicateName(newTransactionTag.Name, cancellationToken);
-
-        return transactionTag.Adapt<ExistingTransactionTag>();
-    }
-
-    public async Task<ExistingTransactionTag?> Update(Guid id, NewTransactionTag putTransactionTag, CancellationToken cancellationToken = default)
-    {
-        var transactionTag = await context.TransactionTags
-            .FirstOrDefaultAsync(tag => tag.TransactionTagId == id, cancellationToken);
-
-        if (transactionTag is null)
-        {
-            return null;
-        }
-
-        TagIconGuard.EnsureKnown(putTransactionTag.Icon);
-        TagColorGuard.EnsureValid(putTransactionTag.Color);
-        await EnsureNameIsUnique(putTransactionTag.Name, id, cancellationToken);
-
-        transactionTag.Name = putTransactionTag.Name;
-        transactionTag.Description = putTransactionTag.Description;
-        // Full replacement: an omitted or null icon resets the tag to the default.
-        transactionTag.Icon = putTransactionTag.Icon;
-        transactionTag.Color = HexColor.Normalize(putTransactionTag.Color);
-        ApplyArchiveTransition(transactionTag, putTransactionTag.Archived);
-
-        await SaveGuardingDuplicateName(putTransactionTag.Name, cancellationToken);
-
-        return transactionTag.Adapt<ExistingTransactionTag>();
-    }
-
-    public async Task Delete(Guid id, CancellationToken cancellationToken = default)
-    {
-        var transactionTag = await context.TransactionTags
-            .FirstOrDefaultAsync(tag => tag.TransactionTagId == id, cancellationToken);
-
-        if (transactionTag is null)
-        {
-            return;
-        }
-
-        if (await CountDeleteBlockers(id, cancellationToken) is { } inUse)
-        {
-            throw inUse;
-        }
-
-        context.TransactionTags.Remove(transactionTag);
-        await context.SaveChangesAsync(cancellationToken);
-    }
+    /// <summary>
+    /// A tag name is unique case-insensitively across ALL tags, archived included (issue #75 §5.11) — it is an identity
+    /// now, naming every budget item that plans for the tag, so two same-named tags would render as two
+    /// indistinguishable budget rows. The message names the holder's stored spelling, keyed to <c>Name</c> so the tag
+    /// dialogs render it at the field. Naming the archived case matters: an archived clash has no inline remedy —
+    /// restoring or renaming the archived tag is an action on the transaction tags page.
+    /// </summary>
+    protected override DomainConflictException NameTaken(string name, string existingName, bool archived) =>
+        new(archived
+                ? $"A tag called '{existingName}' already exists but is archived. Restore it, or rename it, to reuse the name."
+                : $"A tag called '{existingName}' already exists. Pick a different name.",
+            nameof(NewTransactionTag.Name));
 
     /// <summary>
     /// Every reason the tag cannot be hard-deleted, one explaining clause per blocker class
@@ -159,11 +107,11 @@ public class TransactionTagService
     /// <c>transactions.tags.delete</c>'s own boundary.
     /// </para>
     /// </remarks>
-    private async Task<TransactionTagInUseException?> CountDeleteBlockers(Guid id, CancellationToken cancellationToken)
+    protected override async Task<DomainException?> FindDeleteBlockerAsync(Guid id, CancellationToken cancellationToken)
     {
         var blockers = new List<string>();
 
-        var plannedFor = await context.BudgetItems
+        var plannedFor = await Context.BudgetItems
             .CountAsync(item => item.TransactionTagId == id, cancellationToken);
 
         if (plannedFor > 0)
@@ -173,7 +121,7 @@ public class TransactionTagService
                 + "Remove those items on the Budgets page first.");
         }
 
-        var watchedBy = await context.AccountSmartTags
+        var watchedBy = await Context.AccountSmartTags
             .CountAsync(link => link.TransactionTagId == id, cancellationToken);
 
         if (watchedBy > 0)
@@ -183,7 +131,7 @@ public class TransactionTagService
                 + "Remove it there first.");
         }
 
-        var watchedByContracts = await context.ContractSmartTags
+        var watchedByContracts = await Context.ContractSmartTags
             .CountAsync(link => link.TransactionTagId == id, cancellationToken);
 
         if (watchedByContracts > 0)
@@ -193,7 +141,7 @@ public class TransactionTagService
                 + $"contract{(watchedByContracts == 1 ? "" : "s")}. Remove it there first.");
         }
 
-        var watchedByProperties = await context.PropertySmartTags
+        var watchedByProperties = await Context.PropertySmartTags
             .CountAsync(link => link.TransactionTagId == id, cancellationToken);
 
         if (watchedByProperties > 0)
@@ -203,7 +151,7 @@ public class TransactionTagService
                 + $"propert{(watchedByProperties == 1 ? "y" : "ies")}. Remove it there first.");
         }
 
-        var appliedTo = await context.TransactionTagLinks
+        var appliedTo = await Context.TransactionTagLinks
             .CountAsync(link => link.TransactionTagId == id, cancellationToken);
 
         if (appliedTo > 0)
@@ -218,85 +166,4 @@ public class TransactionTagService
             : new TransactionTagInUseException(
                 string.Join(" ", blockers), plannedFor, watchedBy, watchedByContracts, watchedByProperties, appliedTo);
     }
-
-    /// <summary>
-    /// A tag name is unique case-insensitively across ALL tags, archived included (issue #75 §5.11) —
-    /// it is an identity now, naming every budget item that plans for the tag, so two same-named tags
-    /// would render as two indistinguishable budget rows.
-    /// </summary>
-    /// <remarks>
-    /// The comparison is <see cref="StringComparison.OrdinalIgnoreCase"/> rather than a database
-    /// collation, so it holds on the EF InMemory tiers, which have no collation at all. The unique
-    /// index is the other half; this is what turns the violation into an explaining, field-keyed
-    /// <c>409</c>.
-    /// </remarks>
-    private async Task EnsureNameIsUnique(string name, Guid? transactionTagIdToIgnore, CancellationToken cancellationToken)
-    {
-        var candidate = (name ?? string.Empty).Trim();
-        if (candidate.Length == 0)
-        {
-            return;
-        }
-
-        // Materialised rather than compared in SQL: EF cannot translate OrdinalIgnoreCase, and the tag
-        // table is small reference data the pickers already load whole.
-        var clash = (await context.TransactionTags
-                .AsNoTracking()
-                .Where(tag => tag.TransactionTagId != transactionTagIdToIgnore)
-                .Select(tag => new { tag.TransactionTagId, tag.Name, tag.Archived })
-                .ToListAsync(cancellationToken))
-            .FirstOrDefault(tag => string.Equals(tag.Name, candidate, StringComparison.OrdinalIgnoreCase));
-
-        if (clash is null)
-        {
-            return;
-        }
-
-        throw DuplicateName(clash.Name, clash.Archived is not null);
-    }
-
-    /// <summary>
-    /// Saves, translating the unique index's duplicate-key error into the <b>same</b> field-keyed
-    /// <c>409</c> the pre-check throws, so the concurrent loser of a race is not handed a conflict the
-    /// form cannot attach to a control.
-    /// </summary>
-    private async Task SaveGuardingDuplicateName(string name, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await context.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException ex) when (DbErrors.IsDuplicateKey(ex))
-        {
-            // The failed write is still tracked; leaving it would flush on the next save. The winner's
-            // archived state is not known here, so the message takes the plain form.
-            context.ChangeTracker.Clear();
-            throw DuplicateName((name ?? string.Empty).Trim(), archived: false);
-        }
-    }
-
-    // Keyed to `name` so the tag dialogs render it at the field rather than as an unattributed toast.
-    // Naming the archived case matters: an archived clash has no inline remedy — restoring or renaming
-    // the archived tag is an action on the transaction tags page.
-    private static DomainConflictException DuplicateName(string name, bool archived) =>
-        new(archived
-                ? $"A tag called '{name}' already exists but is archived. Restore it, or rename it, to reuse the name."
-                : $"A tag called '{name}' already exists. Pick a different name.",
-            nameof(NewTransactionTag.Name));
-    private void ApplyArchiveTransition(TransactionTag transactionTag, bool requestedArchived)
-    {
-        var currentArchived = transactionTag.Archived is not null;
-
-        if (!currentArchived && requestedArchived)
-        {
-            transactionTag.Archived = timeProvider.GetUtcNow().UtcDateTime;
-            return;
-        }
-
-        if (currentArchived && !requestedArchived)
-        {
-            transactionTag.Archived = null;
-        }
-    }
-
 }

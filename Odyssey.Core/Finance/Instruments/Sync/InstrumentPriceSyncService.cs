@@ -155,7 +155,7 @@ public sealed class InstrumentPriceSyncService(
         {
             await context.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException exception) when (InstrumentDbErrors.IsDuplicateKey(exception))
+        catch (DbUpdateException exception) when (DbErrors.IsDuplicateKey(exception))
         {
             // Another replica took the ExclusiveGuard first.
             context.Entry(run).State = EntityState.Detached;

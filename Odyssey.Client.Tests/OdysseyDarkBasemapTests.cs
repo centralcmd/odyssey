@@ -14,6 +14,7 @@ namespace Odyssey.Client.Tests;
 /// that brings either back fails here. The compose and <c>.env</c> copies of the default are
 /// pinned by <see cref="MapDefaultsAgreementTests"/>.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class OdysseyDarkBasemapTests
 {
     private static readonly Lazy<JsonDocument> Style = new(() =>

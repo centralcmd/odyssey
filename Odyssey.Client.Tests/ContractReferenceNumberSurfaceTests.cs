@@ -24,6 +24,7 @@ namespace Odyssey.Client.Tests;
 /// <see cref="ContractPauseSurfaceTests"/> records: its rows arrive through <c>OdsInfiniteList</c>,
 /// which materialises nothing under bUnit.
 /// </remarks>
+[Trait("Category", "SourceLint")]
 public class ContractReferenceNumberSurfaceTests : IAsyncLifetime
 {
     private readonly BunitContext _ctx = new();

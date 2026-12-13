@@ -20,6 +20,7 @@ namespace Odyssey.Client.Tests;
 /// type pickers, the files table's renamed danger item, the delete dialog's document line and the
 /// Properties row menu's "Attach documents" gate.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class PropertyDocumentsSurfaceTests
 {
     static PropertyDocumentsSurfaceTests() => BunitContext.DefaultWaitTimeout = TimeSpan.FromSeconds(10);

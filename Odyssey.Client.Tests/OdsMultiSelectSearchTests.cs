@@ -18,6 +18,7 @@ namespace Odyssey.Client.Tests;
 /// contract the script reads (<c>.odc-ms-search input</c>, <c>.odc-ms-opt</c> checkboxes,
 /// <c>.odc-ms-foot</c> buttons, the "{trigger}-panel" id).
 /// </remarks>
+[Trait("Category", "SourceLint")]
 public class OdsMultiSelectSearchTests
 {
     private static IReadOnlyList<OdsOption> OptionsOf(int count) =>

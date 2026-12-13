@@ -32,73 +32,16 @@
                     Imported from <b>@(_fileName ?? "file")</b>
                 </h3>
 
-                <div class="cp-imp-stats">
-                    <div class="cp-imp-stat ok">
-                        <span class="material-icons" aria-hidden="true">person_add</span>
-                        <div class="cp-imp-stat-body">
-                            <span class="cp-imp-stat-n">@_result.CreatedCount</span>
-                            <span class="cp-imp-stat-l">created</span>
-                        </div>
-                    </div>
-                    <div class="cp-imp-stat upd">
-                        <span class="material-icons" aria-hidden="true">sync</span>
-                        <div class="cp-imp-stat-body">
-                            <span class="cp-imp-stat-n">@_result.UpdatedCount</span>
-                            <span class="cp-imp-stat-l">updated</span>
-                        </div>
-                    </div>
-                    <div class="@($"cp-imp-stat{(SkippedTotal > 0 ? " skip" : "")}")">
-                        <span class="material-icons" aria-hidden="true">@(SkippedTotal > 0 ? "rule" : "check_circle")</span>
-                        <div class="cp-imp-stat-body">
-                            <span class="cp-imp-stat-n">@SkippedTotal</span>
-                            <span class="cp-imp-stat-l">skipped</span>
-                        </div>
-                    </div>
-                </div>
-
-                <Odyssey.Client.Pages.Journal.LocationImportLines
-                    Lines="@([Odyssey.Client.Pages.Journal.LocationVisuals.AddressesImportLine(_result.AddressesLinked, _result.PlacesCreated),
-                             Odyssey.Client.Pages.Journal.LocationVisuals.SkippedAddressesLine(_result.SkippedAddressCount)])" />
-
-                @if (SkippedTotal > 0)
-                {
-                    <div class="cp-imp-skips">
-                        <div class="cp-imp-skips-head">Skipped entries, by reason</div>
-                        @foreach (var group in _result.Skipped)
-                        {
-                            var open = _openReasons.Contains(group.Reason);
-                            <div class="@($"cp-imp-skip{(open ? " open" : "")}")">
-                                <button type="button" class="cp-imp-skip-head" aria-expanded="@(open ? "true" : "false")" @onclick="@(() => ToggleReason(group.Reason))">
-                                    <span class="material-icons cp-imp-skip-chev" aria-hidden="true">chevron_right</span>
-                                    <span class="cp-imp-skip-reason">@group.Reason</span>
-                                    <span class="cp-imp-skip-count">@group.Count</span>
-                                </button>
-                                @if (open)
-                                {
-                                    <ul class="cp-imp-skip-list">
-                                        @foreach (var name in group.SampleNames)
-                                        {
-                                            <li class="cp-imp-skip-item">
-                                                <span class="material-icons" aria-hidden="true">person_off</span>
-                                                <span>@(string.IsNullOrWhiteSpace(name) ? "(unnamed)" : name)</span>
-                                            </li>
-                                        }
-                                        @if (group.Count > group.SampleNames.Count)
-                                        {
-                                            <li class="cp-imp-skip-more">+@(group.Count - group.SampleNames.Count) more</li>
-                                        }
-                                    </ul>
-                                }
-                            </div>
-                        }
-                    </div>
-                }
-                else
-                {
-                    <div class="cp-imp-clean">
-                        <span class="material-icons" aria-hidden="true">task_alt</span>Every contact in the file imported cleanly.
-                    </div>
-                }
+                <ImportResultSummary Prefix="cp-imp" AddedIcon="person_add" AddedLabel="created" AddedCount="_result.CreatedCount"
+                                     UpdatedCount="_result.UpdatedCount" SkippedCount="SkippedTotal" SkipsHeading="Skipped entries, by reason"
+                                     SkipGroups="@(_result.Skipped.Select(g => new ImportResultSummary.Group(g.Reason, g.Count, g.SampleNames)))"
+                                     SampleIcon="person_off" SampleText="@(n => string.IsNullOrWhiteSpace(n) ? "(unnamed)" : n)"
+                                     CleanText="Every contact in the file imported cleanly."
+                                     OpenReasons="_openReasons" OnToggle="ToggleReason">
+                    <Odyssey.Client.Pages.Journal.LocationImportLines
+                        Lines="@([Odyssey.Client.Pages.Journal.LocationVisuals.AddressesImportLine(_result.AddressesLinked, _result.PlacesCreated),
+                                 Odyssey.Client.Pages.Journal.LocationVisuals.SkippedAddressesLine(_result.SkippedAddressCount)])" />
+                </ImportResultSummary>
             </div>
         }
         else if (_isImporting)

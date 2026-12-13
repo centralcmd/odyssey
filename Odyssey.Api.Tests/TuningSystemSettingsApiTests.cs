@@ -30,6 +30,7 @@ namespace Odyssey.Api.Tests;
 /// today would fail the second.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class TuningSystemSettingsApiTests(TuningSystemSettingsApiTests.Host host) : SharedApiHostTests<TuningSystemSettingsApiTests.Host>(host)
 {
     private const string Path = "/api/system-settings";

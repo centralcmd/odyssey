@@ -7,6 +7,7 @@ namespace Odyssey.Core.Tests;
 /// The shared comment stripper every source-lint reads through (<c>TestShared/SourceLint.cs</c>). A lint is only as
 /// good as this: a stripper that eats code produces false negatives, one that keeps comments false positives.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public sealed class SourceLintTests
 {
     [Theory]

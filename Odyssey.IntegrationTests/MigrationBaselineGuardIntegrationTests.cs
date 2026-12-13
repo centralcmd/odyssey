@@ -258,13 +258,13 @@ public class MigrationBaselineGuardIntegrationTests(MariaDbFixture fixture)
 
     private OdysseyContext Context() =>
         new(new DbContextOptionsBuilder<OdysseyContext>()
-            .UseMySql(fixture.ConnectionStringFor(Database), new MariaDbServerVersion(new Version(11, 4, 0)))
+            .UseMySql(fixture.ConnectionStringFor(Database), OdysseyDatabase.ServerVersion)
             .Options);
 
     /// <summary>The context as a rebaselined build would see the database: one migration, carrying the head id.</summary>
     private OdysseyContext SquashedContext() =>
         new(new DbContextOptionsBuilder<OdysseyContext>()
-            .UseMySql(fixture.ConnectionStringFor(Database), new MariaDbServerVersion(new Version(11, 4, 0)))
+            .UseMySql(fixture.ConnectionStringFor(Database), OdysseyDatabase.ServerVersion)
             .ReplaceService<IMigrationsAssembly, SquashedMigrationsAssembly>()
             .Options);
 

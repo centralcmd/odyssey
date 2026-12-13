@@ -31,12 +31,36 @@ public class EnumMirrorParityTests
         return data;
     }
 
+    /// <summary>
+    /// The pairs that predate the "new entities use the Dtos enum" rule (issue #718, DU-8; <c>Odyssey.Context/README.md</c>).
+    /// The list may only shrink: a pair is retired by pointing its entity at the Dtos enum, and a new pair fails here.
+    /// </summary>
+    private static readonly HashSet<string> LegacyMirroredPairs =
+    [
+        "AccountFileType", "AccountType", "BudgetCategoryType", "CandidateTransactionReviewStatus", "ContractEventSource",
+        "ContractEventType", "ContractFileType", "ContractPartyRole", "ContractType", "DaysOfWeekFlags",
+        "FileAnalysisJobStatus", "FileAnalysisMatchStatus", "Interval", "MatchMethod", "PropertyEventType",
+        "PropertyFileType", "RecurrenceFrequency", "TaxStatementFileType", "TermDirection", "TermValueUnit",
+        "TransactionFileType",
+    ];
+
     [Fact]
     public void The_scan_finds_the_mirrored_pairs()
     {
-        // 21 at the time of writing; a floor rather than an exact count, so adding a pair needs no edit
-        // here, while a scan broken into finding nothing cannot pass vacuously.
-        Assert.True(MirroredPairs().Count >= 21);
+        // A scan broken into finding nothing cannot pass vacuously.
+        Assert.NotEmpty(MirroredPairs());
+    }
+
+    [Fact]
+    public void No_new_mirrored_pair_is_declared()
+    {
+        var names = MirroredPairs().Select(row => ((Type)row[0]).Name).ToList();
+
+        Assert.All(names, name => Assert.True(LegacyMirroredPairs.Contains(name),
+            $"{name} is declared in both Odyssey.Context and Odyssey.Dtos. A new entity uses the Dtos enum directly "
+            + "(Odyssey.Context/README.md, \"Enums\")."));
+        // A retired pair leaves the list too, so it cannot quietly come back.
+        Assert.All(LegacyMirroredPairs, name => Assert.Contains(name, names));
     }
 
     [Theory]

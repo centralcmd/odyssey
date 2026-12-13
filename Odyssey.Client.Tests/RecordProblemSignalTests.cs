@@ -12,6 +12,7 @@ namespace Odyssey.Client.Tests;
 /// Contracts, Properties and Tax statements pages, so the source lints at the end keep a fifth copy
 /// from growing back.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class RecordProblemSignalTests
 {
     static RecordProblemSignalTests() => BunitContext.DefaultWaitTimeout = TimeSpan.FromSeconds(10);

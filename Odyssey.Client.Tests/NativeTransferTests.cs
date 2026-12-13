@@ -14,6 +14,7 @@ namespace Odyssey.Client.Tests;
 /// read exactly like the typed client's, so the dialog handles both paths alike — and the service worker must let its
 /// download navigation reach the API.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class NativeTransferTests
 {
     [Fact]

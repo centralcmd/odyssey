@@ -8,6 +8,7 @@ namespace Odyssey.Client.Tests;
 /// navigation (it follows a real <c>POST /login</c>) and the <c>HttpClient</c> pipeline assembled in
 /// <c>Program.cs</c>.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class AuthNavigationSourceTests
 {
     /// <summary>

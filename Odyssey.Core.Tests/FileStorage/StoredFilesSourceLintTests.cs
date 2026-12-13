@@ -10,6 +10,7 @@ namespace Odyssey.Core.Tests.FileStorage;
 /// avatar path writes the <c>ContactAvatars</c> feature, and Finance code takes no new dependency on Journal.
 /// Comments are stripped before matching, so a doc comment naming <c>FileBlob</c> is not a read.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public partial class StoredFilesSourceLintTests
 {
     private static readonly string[] ProductionProjects = ["Odyssey.Core", "Odyssey.Api", "Odyssey.Worker"];
@@ -17,14 +18,6 @@ public partial class StoredFilesSourceLintTests
     private static readonly HashSet<string> MetadataRemovalAllowList =
     [
         "Odyssey.Core/FileStorage/Files/StoredFileRemoval.cs",
-    ];
-
-    /// <summary>Finance files that already imported Journal before issue #448; the list may only shrink.</summary>
-    private static readonly HashSet<string> FinanceToJournalAllowList =
-    [
-        "Odyssey.Core/Finance/BudgetItemService.cs",
-        "Odyssey.Core/Finance/TransactionTagService.cs",
-        "Odyssey.Core/Finance/ExchangeRateSync/ExchangeRateSyncService.cs",
     ];
 
     /// <summary>
@@ -72,8 +65,8 @@ public partial class StoredFilesSourceLintTests
 
         Assert.NotEmpty(files);
         var offenders = files.Where(f => JournalReference().IsMatch(f.Code)).Select(f => f.Path).ToList();
-        Assert.All(offenders, path => Assert.True(FinanceToJournalAllowList.Contains(path), $"{path} references Odyssey.Core.Journal."));
-        Assert.All(FinanceToJournalAllowList, path => Assert.Contains(path, offenders));
+        // The allow-list of older files emptied when DbErrors moved to the root namespace (issue #718, DU-4).
+        Assert.All(offenders, path => Assert.Fail($"{path} references Odyssey.Core.Journal."));
     }
 
     /// <summary>Each pattern matches the shapes it exists to catch and skips its look-alikes, so a lint cannot pass by never matching.</summary>

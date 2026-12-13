@@ -43,7 +43,7 @@ public partial class AnalysisLog
         }
         else
         {
-            Snackbar.Add($"Unable to load the analysis log: {result.Error}", Severity.Error);
+            _ = result.OrToast(Snackbar, "Unable to load the analysis log");
             _entries = [];
             _loadError = true;
             _announce = "Couldn't load the analysis log.";

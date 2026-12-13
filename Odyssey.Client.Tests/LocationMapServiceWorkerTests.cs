@@ -8,6 +8,7 @@ namespace Odyssey.Client.Tests;
 /// map's files are excluded so the first visit downloads no MapLibre. These run the worker's own exclusion
 /// patterns, extracted from the file, against the manifest URLs a publish produces.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class LocationMapServiceWorkerTests
 {
     private static readonly Lazy<IReadOnlyList<Regex>> Exclusions = new(() =>

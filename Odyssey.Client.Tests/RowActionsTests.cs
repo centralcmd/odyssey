@@ -22,6 +22,7 @@ namespace Odyssey.Client.Tests;
 /// and be unreachable by keyboard.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class RowActionsTests
 {
     private static BunitContext NewContext()

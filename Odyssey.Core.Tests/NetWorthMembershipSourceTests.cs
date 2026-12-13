@@ -29,6 +29,7 @@ namespace Odyssey.Core.Tests;
 /// would need adding here.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class NetWorthMembershipSourceTests
 {
     private static readonly string[] ValuationServices =

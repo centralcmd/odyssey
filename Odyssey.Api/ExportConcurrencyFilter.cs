@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.AspNetCore.Mvc;
+using Odyssey.Dtos;
 
 namespace Odyssey.Api;
 
@@ -99,7 +100,7 @@ public sealed class ExportConcurrencyFilter(
         var counting = new ProgressCountingStream(originalFeature, clock);
         var guard = new ProgressGuard(counting, clock, clock.GetUtcNow(), (rule, elapsed) =>
         {
-            var rows = httpContext.Response.Headers.TryGetValue("X-Odyssey-Export-Rows", out var value)
+            var rows = httpContext.Response.Headers.TryGetValue(ExportHeaders.Rows, out var value)
                 ? value.ToString()
                 : "(not yet available)";
 

@@ -39,7 +39,8 @@ namespace Odyssey.IntegrationTests;
 /// </remarks>
 public sealed class MariaDbFixture : IAsyncLifetime
 {
-    private const string Image = "mariadb:11.4";
+    /// <summary>The image the stack runs; <c>MariaDbVersionParityTests</c> ties it to <c>OdysseyDatabase.MariaDbVersion</c>.</summary>
+    internal const string Image = "mariadb:11.4";
     private const int ContainerPort = 3306;
     private const string RootPassword = "root_password";
     private const string AppUser = "odyssey";
@@ -112,7 +113,7 @@ public sealed class MariaDbFixture : IAsyncLifetime
         // Resolving an id needs the migrations assembly but no connection, so the server version is pinned rather
         // than auto-detected and the connection string is never dialled.
         using var context = new OdysseyContext(new DbContextOptionsBuilder<OdysseyContext>()
-            .UseMySql("server=localhost;database=odyssey", new MariaDbServerVersion(new Version(11, 4, 0)))
+            .UseMySql("server=localhost;database=odyssey", OdysseyDatabase.ServerVersion)
             .Options);
         return MigrationSeam.IdOf(context, nameSuffix);
     }

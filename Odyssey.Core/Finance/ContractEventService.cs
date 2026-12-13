@@ -44,7 +44,9 @@ public sealed record ContractEventPage(
 /// <para>
 /// <b>Every read is contract-scoped and paged in SQL</b>, served by the
 /// <c>(ContractId, OccurredAt)</c> index. There are no related-entity projections to resolve, so this
-/// path carries no <c>N+1</c> risk.
+/// path carries no <c>N+1</c> risk. The filters, sort, window and owner-scoped lookup are
+/// <see cref="OwnedEventQueries"/>, shared with the property log (issue #718 DU-3); the type filter and
+/// this log's <c>400</c> for a future <c>occurredAt</c> stay here.
 /// </para>
 /// <para>
 /// <b>Attribution is stamped, never accepted.</b> <c>CreatedByUserId</c> and <c>CreatedAtUtc</c> come
@@ -107,93 +109,23 @@ public class ContractEventService
             q = q.Where(e => typeFilter.Contains(e.Type));
         }
 
-        if (query.Source is { } source)
-        {
-            var sourceFilter = (ContextContractEventSource)source;
-            q = q.Where(e => e.Source == sourceFilter);
-        }
-
-        if (query.From is { } from)
-        {
-            var fromUtc = NormalizeToUtc(from);
-            q = q.Where(e => e.OccurredAt >= fromUtc);
-        }
-
-        if (query.To is { } to)
-        {
-            var toUtc = NormalizeToUtc(to);
-            q = q.Where(e => e.OccurredAt <= toUtc);
-        }
-
-        var term = ListQuery.NormalizeSearch(query.Search);
-        if (term is not null)
-        {
-            var pattern = ListQuery.ContainsPattern(term);
-            q = q.Where(e =>
-                EF.Functions.Like(e.Title, pattern) ||
-                (e.Description != null && EF.Functions.Like(e.Description, pattern)) ||
-                (e.Notes != null && EF.Functions.Like(e.Notes, pattern)));
-        }
-
-        // The two date keys read newest-first by default (this is a log); the two label-ish keys read
-        // A-Z. ContractEventId is the tiebreaker, so a page boundary is stable across requests — two
-        // events recorded at the same instant would otherwise be free to swap between pages.
-        var ascending = ListQuery.Ascending(
-            query.SortDir,
-            naturalDefaultAscending: query.SortBy is ContractEventSortBy.Title or ContractEventSortBy.Type);
-
-        q = query.SortBy switch
-        {
-            ContractEventSortBy.Title => ascending
-                ? q.OrderBy(e => e.Title).ThenBy(e => e.EventId)
-                : q.OrderByDescending(e => e.Title).ThenBy(e => e.EventId),
-            ContractEventSortBy.Type => ascending
-                ? q.OrderBy(e => e.Type).ThenBy(e => e.EventId)
-                : q.OrderByDescending(e => e.Type).ThenBy(e => e.EventId),
-            ContractEventSortBy.CreatedAtUtc => ascending
-                ? q.OrderBy(e => e.CreatedAtUtc).ThenBy(e => e.EventId)
-                : q.OrderByDescending(e => e.CreatedAtUtc).ThenBy(e => e.EventId),
-            _ => ascending
-                ? q.OrderBy(e => e.OccurredAt).ThenBy(e => e.EventId)
-                : q.OrderByDescending(e => e.OccurredAt).ThenBy(e => e.EventId),
-        };
-
-        // Hand-materialised rather than ListQuery.ToPagedResultAsync, for one reason: the author id has
-        // to come out of the SAME window read as the DTOs — the shared helper's map would either drop
-        // it or have to smuggle it out by side effect, and a second query for it would be a per-page
-        // round trip the read does not need. The count and window are otherwise exactly the helper's.
-        var totalCount = await q.CountAsync(cancellationToken);
-        var (safeOffset, safeLimit) = ListQuery.ResolveWindow(query.Offset, query.Limit);
-
-        var rows = await q
-            .Skip(safeOffset)
-            .Take(safeLimit)
-            .Select(e => new EventRow
-            {
-                ContractEventId = e.EventId,
-                ContractId = e.ContractId,
-                Type = e.Type,
-                Source = e.Source,
-                Title = e.Title,
-                Description = e.Description,
-                Notes = e.Notes,
-                OccurredAt = e.OccurredAt,
-                CreatedByUserId = e.CreatedByUserId,
-                CreatedAtUtc = e.CreatedAtUtc,
-            })
-            .ToListAsync(cancellationToken);
+        var window = await q
+            .WhereCommonFilters(query.Source, query.From, query.To, query.Search)
+            .OrderByEventKey(SortKey(query.SortBy), query.SortDir, e => e.Type)
+            .ReadWindowAsync(query.Offset, query.Limit, cancellationToken);
+        var rows = window.Rows;
 
         var page = new PagedResult<ExistingContractEvent>
         {
             Items = rows.Select(ToDto).ToList(),
-            Offset = safeOffset,
-            Limit = safeLimit,
-            TotalCount = totalCount,
+            Offset = window.Offset,
+            Limit = window.Limit,
+            TotalCount = window.TotalCount,
         };
 
         return new ContractEventPage(
             page,
-            rows.ToDictionary(row => row.ContractEventId, row => row.CreatedByUserId));
+            rows.ToDictionary(row => row.EventId, row => row.CreatedByUserId));
     }
 
     /// <summary>
@@ -255,7 +187,7 @@ public class ContractEventService
         ArgumentNullException.ThrowIfNull(request);
 
         var entity = await context.ContractEvents
-            .FirstOrDefaultAsync(e => e.EventId == eventId && e.ContractId == contractId, cancellationToken);
+            .FindOwnedAsync(e => e.ContractId, contractId, eventId, cancellationToken);
         if (entity is null)
         {
             return null;
@@ -286,7 +218,7 @@ public class ContractEventService
         // Tracked Remove rather than ExecuteDeleteAsync: the latter lives in the relational package and
         // throws on the EF InMemory provider the fast test tiers run on.
         var entity = await context.ContractEvents
-            .FirstOrDefaultAsync(e => e.EventId == eventId && e.ContractId == contractId, cancellationToken);
+            .FindOwnedAsync(e => e.ContractId, contractId, eventId, cancellationToken);
         if (entity is null)
         {
             return false;
@@ -310,17 +242,12 @@ public class ContractEventService
         CreatedAtUtc = e.CreatedAtUtc,
     };
 
-    private static ExistingContractEvent ToDto(EventRow row) => new()
+    private static OwnedEventSortKey SortKey(ContractEventSortBy? sortBy) => sortBy switch
     {
-        ContractEventId = row.ContractEventId,
-        ContractId = row.ContractId,
-        Type = (DtoContractEventType)row.Type,
-        Source = (DtoContractEventSource)row.Source,
-        Title = row.Title,
-        Description = row.Description,
-        Notes = row.Notes,
-        OccurredAt = row.OccurredAt,
-        CreatedAtUtc = row.CreatedAtUtc,
+        ContractEventSortBy.Title => OwnedEventSortKey.Title,
+        ContractEventSortBy.Type => OwnedEventSortKey.Type,
+        ContractEventSortBy.CreatedAtUtc => OwnedEventSortKey.CreatedAtUtc,
+        _ => OwnedEventSortKey.OccurredAt,
     };
 
     private DateTime ValidateOccurredAt(DateTime occurredAt) =>
@@ -329,24 +256,4 @@ public class ContractEventService
     private static string RequireTitle(string? title) => EventFieldRules.RequireTitle(title);
 
     private static string? Blank(string? value) => EventFieldRules.Blank(value);
-
-    private static DateTime NormalizeToUtc(DateTime value) => EventFieldRules.NormalizeToUtc(value);
-
-    /// <summary>
-    /// The SQL-side row shape: the DTO's fields plus the author id the DTO does not carry. Private, so
-    /// nothing outside this service can hand it to a serializer.
-    /// </summary>
-    private sealed class EventRow
-    {
-        public required Guid ContractEventId { get; init; }
-        public required Guid ContractId { get; init; }
-        public required ContextContractEventType Type { get; init; }
-        public required ContextContractEventSource Source { get; init; }
-        public required string Title { get; init; }
-        public string? Description { get; init; }
-        public string? Notes { get; init; }
-        public required DateTime OccurredAt { get; init; }
-        public string? CreatedByUserId { get; init; }
-        public required DateTime CreatedAtUtc { get; init; }
-    }
 }

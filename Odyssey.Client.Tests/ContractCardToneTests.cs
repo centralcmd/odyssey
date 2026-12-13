@@ -14,6 +14,7 @@ namespace Odyssey.Client.Tests;
 /// headline's own urgency where it has one and from the status chip otherwise. The header mark does NOT
 /// follow it — the design system retired that tint, so the mark reads the type accent.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class ContractCardToneTests
 {
     [Theory]

@@ -8,6 +8,7 @@ namespace Odyssey.Client.Tests;
 /// news API response or news image is never answered from the cache. Both lists are read out of the worker file and
 /// run against the URLs they must catch, as <see cref="LocationMapServiceWorkerTests"/> does for the map.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class NewsServiceWorkerTests
 {
     private static readonly Lazy<string> Worker = new(() =>

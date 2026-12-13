@@ -13,6 +13,7 @@ namespace Odyssey.Client.Tests;
 /// controls) — always invisible in code review because the file still compiles and the "wrong" value
 /// only shows up as a placeholder at runtime. No bUnit needed: this is a pure source-text check.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class RazorStringBindingTests
 {
     // Matches a bare identifier field reference ("_type") or a dotted member-access expression on a

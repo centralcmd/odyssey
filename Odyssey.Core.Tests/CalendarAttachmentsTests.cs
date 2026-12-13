@@ -19,6 +19,7 @@ namespace Odyssey.Core.Tests;
 /// Calendar event attachments (issue #521) at the unit tier: pass 1's skim and kinds, the spooler's line cap, the link
 /// service's rules, the disk check, the series-delete bound and the single-writer source-lint.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class CalendarAttachmentsTests
 {
     private static readonly DateTime Now = new(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);

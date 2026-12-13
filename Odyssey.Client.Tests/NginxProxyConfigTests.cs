@@ -8,6 +8,7 @@ namespace Odyssey.Client.Tests;
 /// regressing. Each was found by stopping or probing the live stack, and neither leaves a trace in a unit
 /// test: removing one only changes what a running nginx does.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class NginxProxyConfigTests
 {
     private static readonly Lazy<string> Config = new(() =>

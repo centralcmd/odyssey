@@ -23,6 +23,7 @@ namespace Odyssey.Api.Tests.FileStorage;
 /// The store over HTTP (issue #346): the status endpoint and its claim, the serving rules through a consumer
 /// endpoint, the problem mapping, the reservation context factory and the no-op rule (AC 7, 21, 24, 26, 27, 29, A3-5).
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class FileStorageApiTests(FileStorageApiTests.Host host) : SharedApiHostTests<FileStorageApiTests.Host>(host)
 {
     private const string VolumesPath = "/api/file-storage/volumes";

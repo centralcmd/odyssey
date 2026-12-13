@@ -11,6 +11,7 @@ namespace Odyssey.Client.Tests;
 /// has no bUnit or render harness, so these pin the acceptance criteria that are genuinely
 /// source-shaped (§16 AC 31-35g) rather than needing a live DOM.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class ImportExportSettingsSourceTests
 {
     private static readonly string[] ImportDialogFiles =
@@ -22,6 +23,7 @@ public class ImportExportSettingsSourceTests
         "Pages/Journal/ImportTasksDialog.razor.cs",
         "Pages/Journal/ImportJournalEntriesDialog.razor",
         "Pages/Journal/ImportJournalEntriesDialog.razor.cs",
+        "Pages/Journal/IcsImportDialogBase.cs",
     ];
 
     // ─────────────────────────────────────────────────────────────────────────

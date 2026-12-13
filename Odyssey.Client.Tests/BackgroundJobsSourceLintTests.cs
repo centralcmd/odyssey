@@ -10,6 +10,7 @@ namespace Odyssey.Client.Tests;
 /// from a string — and no reference to a user id, worker id, file name, path or place-name field. Modelled on
 /// <see cref="LocationMapSourceLintTests"/>; the scan set is the page and its page-local folder.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class BackgroundJobsSourceLintTests
 {
     private static readonly (string Name, Regex Pattern)[] Forbidden =

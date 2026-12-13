@@ -16,6 +16,7 @@ namespace Odyssey.Client.Tests;
 /// attributes, so a leftover <c>Optional="true"</c> still compiles — and then either splats a stray
 /// attribute onto the DOM or throws when the component is first rendered.
 /// </remarks>
+[Trait("Category", "SourceLint")]
 public class RequiredMarkerConventionTests
 {
     private static readonly Regex RazorComment = new(@"@\*.*?\*@", RegexOptions.Singleline | RegexOptions.Compiled);

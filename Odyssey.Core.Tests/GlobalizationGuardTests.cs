@@ -25,6 +25,7 @@ namespace Odyssey.Core.Tests;
 /// property of the runtime, not of this code.
 /// </para>
 /// </remarks>
+[Trait("Category", "SourceLint")]
 public class GlobalizationGuardTests
 {
     [Fact]

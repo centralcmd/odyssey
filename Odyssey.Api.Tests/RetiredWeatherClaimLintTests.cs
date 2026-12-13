@@ -9,6 +9,7 @@ namespace Odyssey.Api.Tests;
 /// satisfied again or documentation sending an operator after a claim no role holds. The release notes and
 /// <c>CHANGELOG.md</c> must name them, so they are exempt — they live outside the scanned folders.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class RetiredWeatherClaimLintTests
 {
     private static readonly string[] ScannedFolders = ["Odyssey.Client", "Odyssey.ApiClient", "docs"];

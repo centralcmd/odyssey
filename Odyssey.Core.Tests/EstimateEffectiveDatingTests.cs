@@ -13,6 +13,7 @@ namespace Odyssey.Core.Tests;
 /// that no estimate service grows a second copy, which is what keeps the anti-divergence argument true
 /// after merge rather than only at it.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class EstimateEffectiveDatingTests
 {
     private static readonly DateTime Jan1 = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -140,6 +141,12 @@ public class EstimateEffectiveDatingTests
     private const string HelperFile = "EstimateEffectiveDating.cs";
 
     /// <summary>
+    /// The owner-generic estimate service base (issue #718 DU-3) names no estimate table — its subclasses
+    /// pass the tables in — so it is added to the scan by name: it runs both rules' queries for both owners.
+    /// </summary>
+    private const string OwnerGenericServiceFile = "OwnedEstimateService.cs";
+
+    /// <summary>
     /// Scoped to files in <c>Odyssey.Core/Finance/</c> that touch an estimate table, so <c>TermService</c>
     /// — a different rule set over a different table — is not swept in. <c>EffectiveDatedExtensions</c> is
     /// the sanctioned in-memory counterpart and mentions no estimate table, so it is outside the scan by
@@ -148,7 +155,8 @@ public class EstimateEffectiveDatingTests
     private static IReadOnlyList<string> ScannedFiles() =>
         SourceTree.Files(Path.Combine("Odyssey.Core", "Finance"))
             .Where(path => Path.GetFileName(path) != HelperFile)
-            .Where(path => TouchesAnEstimateTable.IsMatch(SourceLint.StripComments(File.ReadAllText(path))))
+            .Where(path => Path.GetFileName(path) == OwnerGenericServiceFile
+                           || TouchesAnEstimateTable.IsMatch(SourceLint.StripComments(File.ReadAllText(path))))
             .ToList();
 
     [Fact]
@@ -158,6 +166,7 @@ public class EstimateEffectiveDatingTests
         var names = ScannedFiles().Select(Path.GetFileName).ToList();
         Assert.Contains("AccountEstimateService.cs", names);
         Assert.Contains("PropertyEstimateService.cs", names);
+        Assert.Contains(OwnerGenericServiceFile, names);
         Assert.Contains("PropertyService.cs", names);
         // The two net-worth valuation services read both estimate tables (issue #214).
         Assert.Contains("NetWorthHistoryService.cs", names);

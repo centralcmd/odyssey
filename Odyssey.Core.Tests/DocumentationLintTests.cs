@@ -14,6 +14,7 @@ namespace Odyssey.Core.Tests;
 /// libraries it builds on, and every package a shipped project references is named in <c>THIRD-PARTY-NOTICES.md</c>.
 /// Prose is free to be wrong in other ways; these are the three kinds of claim a machine can check.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public sealed partial class DocumentationLintTests
 {
     /// <summary>This file names every allow-listed name, so it must not count as the source that defines them.</summary>

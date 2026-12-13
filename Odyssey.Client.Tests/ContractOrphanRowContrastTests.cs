@@ -25,6 +25,7 @@ namespace Odyssey.Client.Tests;
 /// Hardcoding the endpoint hex would only have caught the first.
 /// </para>
 /// </remarks>
+[Trait("Category", "SourceLint")]
 public class ContractOrphanRowContrastTests
 {
     /// <summary>The role label and the party id both sit on the row's own surface, and both are text.</summary>

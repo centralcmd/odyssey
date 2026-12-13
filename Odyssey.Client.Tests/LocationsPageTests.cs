@@ -15,6 +15,7 @@ namespace Odyssey.Client.Tests;
 /// through <c>OdsInfiniteList</c>, which renders nothing without the JS observer bUnit lacks (the same
 /// trade-off <see cref="ContractsCardRowActionTests"/> records).
 /// </remarks>
+[Trait("Category", "SourceLint")]
 public class LocationsPageTests
 {
     private static ExistingLocation Row(bool archived = false) => new()
