@@ -116,8 +116,8 @@ a web project. Where a service needs something only a host can provide, the **in
 the implementation in the host.
 
 **Nothing may make Finance depend on Journal.** Journal imports `Odyssey.Core.Finance` explicitly so the
-direction stays visible. `StoredFilesSourceLintTests` fails on a new `using Odyssey.Core.Journal` in Finance;
-its allow-list of three older files may only shrink.
+direction stays visible. `StoredFilesSourceLintTests` fails on any `using Odyssey.Core.Journal` in Finance
+(no exceptions). Shared helpers such as `DbErrors` live in the root namespace `Odyssey.Core`.
 
 ### `Odyssey.Dtos` and `Odyssey.Context` layout
 

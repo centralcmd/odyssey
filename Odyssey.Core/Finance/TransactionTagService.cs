@@ -1,6 +1,5 @@
 using Odyssey.Core;
 using Odyssey.Context;
-using Odyssey.Core.Journal;
 using Odyssey.Dtos.Finance;
 using Odyssey.Core.Pagination;
 using Odyssey.Dtos;

@@ -1,9 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using MySqlConnector;
 
-namespace Odyssey.Core.Journal;
+namespace Odyssey.Core;
 
-/// <summary>Provider-specific DB error helpers for the module's find-or-create hot paths.</summary>
+/// <summary>
+/// Provider-specific (MariaDB) DB error predicates, shared by every module. It sits in the root namespace so no module
+/// imports another module's namespace to read a driver error number (issue #718, DU-4).
+/// </summary>
 internal static class DbErrors
 {
     // MariaDB/MySQL error 1062 = ER_DUP_ENTRY: a unique-index violation. On the concurrent find-or-create
