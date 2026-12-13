@@ -136,10 +136,9 @@ public class AccountContractsApiTests(AccountContractsApiTests.Host host) : Shar
     [InlineData(PermissionClaims.ContractsRead)]
     public async Task GetAccountContracts_WithOnlyOneOfTheTwoClaims_Returns403(string onlyClaim)
     {
-        await using var owner = new ApiFactory(Reader);
-        var accountId = await SeedAccountAsync(owner);
-        await using var factory = new ApiFactory([onlyClaim], owner);
-        using var client = factory.CreateClient();
+        var factory = Factory.ForCaller(Reader);
+        var accountId = await SeedAccountAsync(factory);
+        using var client = factory.ClientFor([onlyClaim]);
 
         var response = await client.GetAsync($"/api/accounts/{accountId}/contracts");
 
@@ -176,11 +175,10 @@ public class AccountContractsApiTests(AccountContractsApiTests.Host host) : Shar
     [Fact]
     public async Task ContractCount_WithoutContractsRead_IsNull_OnListAndGet()
     {
-        await using var owner = new ApiFactory(Reader);
-        var accountId = await SeedAccountAsync(owner);
-        await SeedContractAsync(owner, "Mortgage", ContextContractType.Loan, (accountId, ContextContractPartyRole.Borrower));
-        await using var guest = new ApiFactory([PermissionClaims.AccountsRead], owner);
-        using var client = guest.CreateClient();
+        var factory = Factory.ForCaller(Reader);
+        var accountId = await SeedAccountAsync(factory);
+        await SeedContractAsync(factory, "Mortgage", ContextContractType.Loan, (accountId, ContextContractPartyRole.Borrower));
+        using var client = factory.ClientFor([PermissionClaims.AccountsRead]);
 
         var page = await client.GetFromJsonAsync<PagedResult<ExistingAccount>>("/api/accounts");
         Assert.Null(page!.Items.Single(a => a.AccountId == accountId).ContractCount);
@@ -195,12 +193,6 @@ public class AccountContractsApiTests(AccountContractsApiTests.Host host) : Shar
 
         public ApiFactory(IReadOnlyCollection<string>? permissions)
             : base(permissions, ActorUserId, configuration: null, configureServices: Clock)
-        {
-        }
-
-        public ApiFactory(IReadOnlyCollection<string>? permissions, OdysseyApiFactory sharing)
-            : base(permissions, ActorUserId, configuration: null, configureServices: Clock,
-                sharingStoreWith: sharing)
         {
         }
 

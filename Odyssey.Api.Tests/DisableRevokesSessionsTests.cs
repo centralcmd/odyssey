@@ -31,7 +31,8 @@ namespace Odyssey.Api.Tests;
 /// over the real cookie pipeline, which is the only place the question "does the cookie they already hold
 /// still work?" can actually be asked.
 /// </remarks>
-public class DisableRevokesSessionsTests
+public class DisableRevokesSessionsTests(DisableRevokesSessionsTests.Host host)
+    : SharedApiHostTests<DisableRevokesSessionsTests.Host>(host)
 {
     private const string ActorUserId = "revoke-admin-actor-id";
     private const string TargetUserId = "revoke-target-id";
@@ -40,7 +41,7 @@ public class DisableRevokesSessionsTests
     [Fact]
     public async Task DisablingAUser_RotatesTheSecurityStamp()
     {
-        await using var factory = new ApiFactory([PermissionClaims.UsersUpdate]);
+        var factory = Factory;
         await CreateUserAsync(factory, TargetUserId, TargetEmail, RoleDefinitions.User);
         var stampBefore = await SecurityStampAsync(factory, TargetUserId);
         using var client = factory.CreateClient();
@@ -61,7 +62,7 @@ public class DisableRevokesSessionsTests
     [Fact]
     public async Task DisablingAnAlreadyDisabledUser_RotatesTheStampAgain()
     {
-        await using var factory = new ApiFactory([PermissionClaims.UsersUpdate]);
+        var factory = Factory;
         await CreateUserAsync(factory, TargetUserId, TargetEmail, RoleDefinitions.User);
         await DisableDirectlyAsync(factory, TargetUserId);
         var stampBefore = await SecurityStampAsync(factory, TargetUserId);
@@ -76,7 +77,7 @@ public class DisableRevokesSessionsTests
     [Fact]
     public async Task EnablingAUser_LeavesTheStampAlone()
     {
-        await using var factory = new ApiFactory([PermissionClaims.UsersUpdate]);
+        var factory = Factory;
         await CreateUserAsync(factory, TargetUserId, TargetEmail, RoleDefinitions.User);
         await DisableDirectlyAsync(factory, TargetUserId);
         var stampBefore = await SecurityStampAsync(factory, TargetUserId);
@@ -96,7 +97,7 @@ public class DisableRevokesSessionsTests
     [Fact]
     public async Task AnUnrelatedFlagChange_LeavesTheStampAlone()
     {
-        await using var factory = new ApiFactory([PermissionClaims.UsersUpdate]);
+        var factory = Factory;
         await CreateUserAsync(factory, TargetUserId, TargetEmail, RoleDefinitions.User, emailConfirmed: false);
         var stampBefore = await SecurityStampAsync(factory, TargetUserId);
         using var client = factory.CreateClient();
@@ -114,7 +115,7 @@ public class DisableRevokesSessionsTests
     [Fact]
     public async Task ARefusedDisable_LeavesTheStampAlone()
     {
-        await using var factory = new ApiFactory([PermissionClaims.UsersUpdate]);
+        var factory = Factory;
         await CreateUserAsync(factory, "revoke-last-admin-id", "revoke-last-admin@example.com", RoleDefinitions.Admin);
         var stampBefore = await SecurityStampAsync(factory, "revoke-last-admin-id");
         using var client = factory.CreateClient();
@@ -243,9 +244,14 @@ public class DisableRevokesSessionsTests
         await context.SaveChangesAsync();
     }
 
-    private sealed class ApiFactory(IReadOnlyCollection<string> permissions)
+    /// <summary>
+    /// The class's shared host for the stamp tests (<see cref="SharedApiHostTests{THost}"/>): one caller holding
+    /// <c>users.update</c>, its store reset before each test. The two live-session tests keep a
+    /// <see cref="PasswordGateFactory"/> of their own: they sign in for real and need a zero revalidation interval.
+    /// </summary>
+    public sealed class Host()
         : OdysseyApiFactory(
-            permissions,
+            [PermissionClaims.UsersUpdate],
             ActorUserId,
             configureServices: services =>
             {

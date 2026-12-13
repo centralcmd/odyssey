@@ -758,11 +758,10 @@ public class ContractPartyRoleMatrixApiTests(ContractPartyRoleMatrixApiTests.Hos
     [Fact]
     public async Task DeleteContact_WithoutContractsRead_Returns409_WithCountsButNoNames()
     {
-        await using var factory = new ApiFactory([.. ReadWrite, PermissionClaims.ContactsDelete]);
+        var factory = Factory.ForCaller([.. ReadWrite, PermissionClaims.ContactsDelete]);
         var (contactId, _) = await SeedBeneficiaryAsync(factory);
 
-        await using var blindFactory = new ApiFactory([PermissionClaims.ContactsDelete], factory);
-        using var blind = blindFactory.CreateClient();
+        using var blind = factory.ClientFor([PermissionClaims.ContactsDelete]);
 
         var delete = await blind.DeleteAsync($"/api/contacts/{contactId}");
 
@@ -795,12 +794,11 @@ public class ContractPartyRoleMatrixApiTests(ContractPartyRoleMatrixApiTests.Hos
     [Fact]
     public async Task DeleteContact_WithDetach_WithoutContractsUpdate_Returns403_AndKeepsTheContact()
     {
-        await using var factory = new ApiFactory([.. ReadWrite, PermissionClaims.ContactsDelete]);
+        var factory = Factory.ForCaller([.. ReadWrite, PermissionClaims.ContactsDelete]);
         var (contactId, _) = await SeedBeneficiaryAsync(factory);
 
         // contacts.delete alone: enough to ask, not enough to destroy a contract party.
-        await using var deleterFactory = new ApiFactory([PermissionClaims.ContactsDelete], factory);
-        using var deleter = deleterFactory.CreateClient();
+        using var deleter = factory.ClientFor([PermissionClaims.ContactsDelete]);
 
         var delete = await deleter.DeleteAsync($"/api/contacts/{contactId}?detachBlockingLinks=true");
 
@@ -884,17 +882,6 @@ public class ContractPartyRoleMatrixApiTests(ContractPartyRoleMatrixApiTests.Hos
 
         public ApiFactory(IReadOnlyCollection<string>? permissions)
             : base(permissions, ActorUserId, configuration: null, configureServices: Clock)
-        {
-        }
-
-        /// <summary>
-        /// A second principal over the SAME in-memory store, so a test can exercise one caller's write
-        /// against another caller's claims — the only way to reach the claim-conditional 409 and the
-        /// composed detach gate.
-        /// </summary>
-        public ApiFactory(IReadOnlyCollection<string>? permissions, OdysseyApiFactory sharing)
-            : base(permissions, ActorUserId, configuration: null, configureServices: Clock,
-                sharingStoreWith: sharing)
         {
         }
 

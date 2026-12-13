@@ -395,9 +395,8 @@ public class LocationsApiTests(LocationsApiTests.Host host) : SharedApiHostTests
     [Fact]
     public async Task Search_returns_the_providers_normalized_candidates()
     {
-        var fakes = new FakeSources();
-        await using var factory = new ApiFactory(ReadWrite, fakes);
-        using var client = factory.CreateClient();
+        var fakes = Factory.Sources;
+        using var client = Factory.ForCaller(ReadWrite).CreateClient();
 
         var response = await client.PostAsJsonAsync($"{Path}/search",
             new LocationSearchRequest { Query = "Storgata 1", Region = LocationSearchRegion.Norway });
@@ -416,9 +415,8 @@ public class LocationsApiTests(LocationsApiTests.Host host) : SharedApiHostTests
     [InlineData("ab", LocationSearchRegion.World)]
     public async Task A_query_under_the_regions_minimum_is_400(string query, LocationSearchRegion region)
     {
-        var fakes = new FakeSources();
-        await using var factory = new ApiFactory(ReadWrite, fakes);
-        using var client = factory.CreateClient();
+        var fakes = Factory.Sources;
+        using var client = Factory.ForCaller(ReadWrite).CreateClient();
 
         var response = await client.PostAsJsonAsync($"{Path}/search", new LocationSearchRequest { Query = query, Region = region });
 
@@ -430,9 +428,7 @@ public class LocationsApiTests(LocationsApiTests.Host host) : SharedApiHostTests
     [Fact]
     public async Task A_two_character_Norwegian_query_is_allowed()
     {
-        var fakes = new FakeSources();
-        await using var factory = new ApiFactory(ReadWrite, fakes);
-        using var client = factory.CreateClient();
+        using var client = Factory.ForCaller(ReadWrite).CreateClient();
 
         var response = await client.PostAsJsonAsync($"{Path}/search",
             new LocationSearchRequest { Query = "Ål", Region = LocationSearchRegion.Norway });
@@ -445,8 +441,7 @@ public class LocationsApiTests(LocationsApiTests.Host host) : SharedApiHostTests
     [InlineData("""{"query":"storgata"}""")]
     public async Task An_unknown_or_missing_region_is_400(string json)
     {
-        await using var factory = new ApiFactory(ReadWrite, new FakeSources());
-        using var client = factory.CreateClient();
+        using var client = Factory.ForCaller(ReadWrite).CreateClient();
 
         var response = await client.PostAsync($"{Path}/search",
             new StringContent(json, System.Text.Encoding.UTF8, "application/json"));
@@ -457,8 +452,7 @@ public class LocationsApiTests(LocationsApiTests.Host host) : SharedApiHostTests
     [Fact]
     public async Task A_101_character_query_is_400()
     {
-        await using var factory = new ApiFactory(ReadWrite, new FakeSources());
-        using var client = factory.CreateClient();
+        using var client = Factory.ForCaller(ReadWrite).CreateClient();
 
         var response = await client.PostAsJsonAsync($"{Path}/search",
             new LocationSearchRequest { Query = new string('q', 101), Region = LocationSearchRegion.World });
@@ -469,8 +463,8 @@ public class LocationsApiTests(LocationsApiTests.Host host) : SharedApiHostTests
     [Fact]
     public async Task An_unavailable_provider_is_503_geocoding_unavailable_with_no_provider_text()
     {
-        await using var factory = new ApiFactory(ReadWrite, new FakeSources { Fail = true });
-        using var client = factory.CreateClient();
+        Factory.Sources.Fail = true;
+        using var client = Factory.ForCaller(ReadWrite).CreateClient();
 
         var response = await client.PostAsJsonAsync($"{Path}/search",
             new LocationSearchRequest { Query = "storgata", Region = LocationSearchRegion.Norway });
@@ -668,7 +662,7 @@ public class LocationsApiTests(LocationsApiTests.Host host) : SharedApiHostTests
     /// <summary>In-process stand-ins for the two providers. They record the query they receive.</summary>
     public sealed class FakeSources
     {
-        public bool Fail { get; init; }
+        public bool Fail { get; set; }
 
         public ConcurrentQueue<string> NorwayQueryLog { get; } = new();
 
@@ -677,6 +671,14 @@ public class LocationsApiTests(LocationsApiTests.Host host) : SharedApiHostTests
         public IReadOnlyList<string> NorwayQueries => [.. NorwayQueryLog];
 
         public IReadOnlyList<string> WorldQueries => [.. WorldQueryLog];
+
+        /// <summary>Back to a working provider with no recorded query: what the shared host does before each test.</summary>
+        public void Reset()
+        {
+            Fail = false;
+            NorwayQueryLog.Clear();
+            WorldQueryLog.Clear();
+        }
 
         public IEnumerable<ILocationSearchSource> All() =>
             [new Fake(this, LocationSearchRegion.Norway), new Fake(this, LocationSearchRegion.World)];
@@ -737,6 +739,38 @@ public class LocationsApiTests(LocationsApiTests.Host host) : SharedApiHostTests
             },
             sharingStoreWith);
 
-    /// <summary>The class's shared host: every caller's claims travel per request (<see cref="SharedApiHostClients"/>).</summary>
-    public sealed class Host() : ApiFactory(permissions: null);
+    /// <summary>
+    /// The class's shared host: every caller's claims travel per request (<see cref="SharedApiHostClients"/>), and the
+    /// geocoding providers are fakes reset before each test. The search tests that need their own configuration (a
+    /// rate limit, trace logging, a log recorder) keep a host of their own.
+    /// </summary>
+    public sealed class Host : ApiFactory
+    {
+        public Host()
+            : this(new FakeSources())
+        {
+        }
+
+        // The search cache is a singleton outside IMemoryCache, which the reset does not clear, so on the shared host
+        // it is per request instead: no test can be answered from a search another test made. The cache's own
+        // behaviour is tested on a host of its own (A_cache_hit_spends_none_of_the_instance_wide_budget).
+        private Host(FakeSources sources)
+            : base(permissions: null, sources, extra: services =>
+            {
+                services.RemoveAll<LocationSearchCache>();
+                services.AddTransient<LocationSearchCache>();
+            })
+        {
+            Sources = sources;
+        }
+
+        /// <summary>The fake providers, reset before each test.</summary>
+        public FakeSources Sources { get; }
+
+        public override async Task ResetStoreAsync()
+        {
+            await base.ResetStoreAsync();
+            Sources.Reset();
+        }
+    }
 }
