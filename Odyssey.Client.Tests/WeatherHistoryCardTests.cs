@@ -146,6 +146,108 @@ public class WeatherHistoryCardTests
             WeatherHistoryCard.RequestWindow(new NetWorthRange(NetWorthRangePreset.Custom, null, new DateOnly(2025, 1, 1)), Today, earliest));
     }
 
+    // ── Failure, retry and apply ────────────────────────────────────────────────────────────────
+
+    private static void HistoryAnswers(Harness h, ApiResult<WeatherHistoryResponse> result) =>
+        h.Api.Setup(a => a.HistoryAsync(It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<WeatherHistoryResolution>(),
+                It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(result);
+
+    private static ApiResult<WeatherHistoryResponse> Down() =>
+        ApiResult<WeatherHistoryResponse>.Failure(new HttpRequestException("down"));
+
+    private static OdsHistoryChartSettings Settings(Guid point, OdsChartView view = OdsChartView.Chart,
+        ExchangeRateHistoryInterval interval = ExchangeRateHistoryInterval.Weekly) =>
+        new(new NetWorthRange(NetWorthRangePreset.TwelveMonths), default, null, interval, point.ToString(), view);
+
+    private static Task ApplyAsync(IRenderedComponent<WeatherHistoryCard> cut, OdsHistoryChartSettings settings) =>
+        cut.InvokeAsync(() => cut.FindComponent<OdsHistoryChartCard>().Instance.OnSettingsChange.InvokeAsync(settings));
+
+    private static void VerifyHistory(Harness h, Guid point, Times times) =>
+        h.Api.Verify(a => a.HistoryAsync(It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<WeatherHistoryResolution>(),
+            point, It.IsAny<CancellationToken>()), times);
+
+    [Fact]
+    public async Task A_failed_first_read_shows_the_error_card_and_retry_draws_the_chart()
+    {
+        var h = NewContext(Options(), Response(Period(Today, 1m)), preferred: Oslo);
+        HistoryAnswers(h, Down());
+        await using var _ = h.Ctx;
+
+        var cut = h.Ctx.Render<WeatherHistoryCard>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Couldn’t load the weather history.", cut.Find("[role=alert]").TextContent));
+        HistoryAnswers(h, ApiResult<WeatherHistoryResponse>.Success(Response(Period(Today, 1m)), HttpStatusCode.OK));
+        cut.Find("[role=alert] button").Click();
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".odc-sc-leg")));
+        Assert.Empty(cut.FindAll("[role=alert]"));
+        VerifyHistory(h, Oslo, Times.Exactly(2));
+    }
+
+    [Fact]
+    public async Task A_failed_options_read_shows_the_error_card_and_asks_for_no_history()
+    {
+        var h = NewContext(Options(), Response(Period(Today, 1m)));
+        var cache = new Mock<IWeatherPointOptionsCache>();
+        cache.Setup(c => c.GetAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResult<WeatherPointOptions>.Failure(new HttpRequestException("down")));
+        h.Ctx.Services.AddSingleton(cache.Object);
+        await using var _ = h.Ctx;
+
+        var cut = h.Ctx.Render<WeatherHistoryCard>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Couldn’t load the weather history.", cut.Find("[role=alert]").TextContent));
+        h.Api.Verify(a => a.HistoryAsync(It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<WeatherHistoryResolution>(),
+            It.IsAny<Guid?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Applying_another_point_asks_again_while_a_view_change_alone_only_redraws()
+    {
+        var h = NewContext(Options(), Response(Period(Today, 1m)), preferred: Oslo);
+        await using var _ = h.Ctx;
+        var cut = h.Ctx.Render<WeatherHistoryCard>();
+        cut.WaitForAssertion(() => VerifyHistory(h, Oslo, Times.Once()));
+
+        await ApplyAsync(cut, Settings(Bergen));
+        cut.WaitForAssertion(() => VerifyHistory(h, Bergen, Times.Once()));
+
+        await ApplyAsync(cut, Settings(Bergen, OdsChartView.Table));
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".odc-thc-scroll table")));
+        VerifyHistory(h, Bergen, Times.Once());
+        VerifyHistory(h, Oslo, Times.Once());
+    }
+
+    [Fact]
+    public async Task A_failed_redraw_after_apply_keeps_the_chart_and_says_so_inline()
+    {
+        var h = NewContext(Options(), Response(Period(Today, 1m)), preferred: Oslo);
+        await using var _ = h.Ctx;
+        var cut = h.Ctx.Render<WeatherHistoryCard>();
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".odc-sc-leg")));
+        HistoryAnswers(h, Down());
+
+        await ApplyAsync(cut, Settings(Oslo, interval: ExchangeRateHistoryInterval.Monthly));
+
+        cut.WaitForAssertion(() => Assert.Contains("Couldn’t update the chart.", cut.Find(".odc-hcc-refetch[role=alert]").TextContent));
+        Assert.Single(cut.FindAll(".odc-sc-leg"));
+        h.Api.Verify(a => a.HistoryAsync(It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), WeatherHistoryResolution.Month,
+            Oslo, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public void The_latest_day_is_the_points_own_today_when_it_is_already_tomorrow_in_utc_terms()
+    {
+        var utcToday = new DateOnly(2026, 12, 12);
+
+        // East of UTC around local midnight the point's newest stored day is already the 13th.
+        Assert.Equal(new DateOnly(2026, 12, 13), WeatherHistoryCard.LatestDay(utcToday, new DateOnly(2026, 12, 13)));
+        // An older newest day, or none, never pulls the window back before today.
+        Assert.Equal(utcToday, WeatherHistoryCard.LatestDay(utcToday, new DateOnly(2026, 11, 30)));
+        Assert.Equal(utcToday, WeatherHistoryCard.LatestDay(utcToday, null));
+    }
+
     [Fact]
     public void Only_measures_with_a_value_are_offered_each_with_its_unit_for_the_table()
     {

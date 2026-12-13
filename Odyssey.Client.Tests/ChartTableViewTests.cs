@@ -88,8 +88,11 @@ public class ChartTableViewTests
         Assert.Equal(3, rows.Length);
         Assert.Equal("March 2026", rows[0].QuerySelector("th[scope=row]")!.TextContent.Trim());
         Assert.Equal("4.0", rows[0].QuerySelectorAll("td")[0].TextContent.Trim());
-        // January has no precipitation: an em dash, never zero.
-        Assert.Equal("—", rows[2].QuerySelectorAll("td")[1].TextContent.Trim());
+        // January has no precipitation: an em dash, never zero — hidden from a screen reader, which hears "No value".
+        var missing = rows[2].QuerySelectorAll("td")[1];
+        Assert.Equal("—", missing.QuerySelector("[aria-hidden=true]")!.TextContent.Trim());
+        Assert.Equal("No value", missing.QuerySelector(".sr-only")!.TextContent.Trim());
+        Assert.Null(missing.QuerySelector("[aria-label]"));
         Assert.Equal("Mean temperature, Precipitation by month", table.QuerySelector("caption")!.TextContent.Trim());
         Assert.NotNull(cut.Find("nav.odc-pager[aria-label='Table pages']"));
     }
@@ -135,7 +138,7 @@ public class ChartTableViewTests
 
         cut.FindAll(".odc-thc-scroll thead th button")[2].Click();
 
-        var cells = cut.FindAll(".odc-thc-scroll tbody tr").Select(r => r.QuerySelectorAll("td")[1].TextContent.Trim()).ToList();
+        var cells = cut.FindAll(".odc-thc-scroll tbody tr").Select(r => Visible(r.QuerySelectorAll("td")[1])).ToList();
         Assert.Equal(["40.0", "12.0", "—"], cells);
     }
 
@@ -344,4 +347,8 @@ public class ChartTableViewTests
         Assert.Equal("Understated", rows[0].QuerySelectorAll("td")[3].TextContent.Trim());
         Assert.NotNull(cut.Find("nav.odc-pager[aria-label='Net worth table pages']"));
     }
+
+    /// <summary>A cell's text as it is seen: a missing value's dash without its screen-reader words.</summary>
+    private static string Visible(AngleSharp.Dom.IElement cell) =>
+        (cell.QuerySelector("[aria-hidden=true]") ?? cell).TextContent.Trim();
 }

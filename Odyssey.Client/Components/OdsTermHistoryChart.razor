@@ -117,7 +117,7 @@
                 Align = OdsAlign.End,
                 Cell = r => r.Values.TryGetValue(line.Key, out var v)
                     ? @<text>@CellText(line, v)</text>
-                    : @<span aria-label="No value">—</span>,
+                    : @<text><span aria-hidden="true">—</span><span class="sr-only">No value</span></text>,
             });
         }
         <div class="odc-thc-table">

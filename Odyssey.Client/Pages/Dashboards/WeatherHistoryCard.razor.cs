@@ -85,7 +85,15 @@ public partial class WeatherHistoryCard
     private bool _focusChart;
     private OdsHistoryChartCard? _card;
 
-    private DateOnly Today => DateOnly.FromDateTime(Time.GetUtcNow().UtcDateTime);
+    /// <summary>
+    /// The latest day the read can answer for: the point's own today, which east of UTC can already be tomorrow's
+    /// UTC date. The point's newest stored day (<see cref="WeatherPointOption.HistoryThrough"/>, never past its
+    /// local today) carries that, so the window never ends a day short around local midnight.
+    /// </summary>
+    private DateOnly Today => LatestDay(DateOnly.FromDateTime(Time.GetUtcNow().UtcDateTime), _point?.HistoryThrough);
+
+    internal static DateOnly LatestDay(DateOnly utcToday, DateOnly? historyThrough) =>
+        historyThrough is { } through && through > utcToday ? through : utcToday;
 
     private string PointName => _point?.Name ?? "this point";
 
