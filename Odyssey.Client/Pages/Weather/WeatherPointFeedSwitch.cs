@@ -12,6 +12,9 @@ public sealed record WeatherPointFeedSwitch(WeatherFeedKind Kind, string Field, 
     /// <summary>The four, in display order. <see cref="Field"/> is the closed allow-list a 422 is matched against.</summary>
     public static IReadOnlyList<WeatherPointFeedSwitch> All { get; } =
     [
+        new(WeatherFeedKind.AirQuality, "airQualityEnabled", "aq", "Air quality",
+            "Air-quality forecast for points in Norway. Each hour’s forecast is kept.",
+            "Air-quality forecast for points in Norway. Each hour’s forecast is kept."),
         new(WeatherFeedKind.Alerts, "alertsEnabled", "al", "Weather warnings",
             "Checks MET’s warnings for this point. Past warnings are fetched for the history windows.",
             "Checks MET’s warnings for this point. History is off, so only current warnings are fetched."),
@@ -21,8 +24,5 @@ public sealed record WeatherPointFeedSwitch(WeatherFeedKind Kind, string Field, 
         new(WeatherFeedKind.Moon, "moonEnabled", "mn", "Moon",
             "Moonrise, moonset and phase. Past days are fetched for the history windows.",
             "Moonrise, moonset and phase. History is off, so only coming days are fetched."),
-        new(WeatherFeedKind.AirQuality, "airQualityEnabled", "aq", "Air quality",
-            "Air-quality forecast for points in Norway. Each hour’s forecast is kept.",
-            "Air-quality forecast for points in Norway. Each hour’s forecast is kept."),
     ];
 }

@@ -105,6 +105,7 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
         { "GET", "/api/weather/hourly?fromUtc=2026-10-23T00:00:00Z&toUtc=2026-10-24T00:00:00Z" },
         { "GET", "/api/weather/hourly?date=2026-10-23" },
         { "GET", "/api/weather/daily?from=2026-10-23&to=2026-10-24" },
+        { "GET", "/api/weather/history?from=2026-10-23&to=2026-10-24&resolution=Day" },
         { "GET", $"/api/calendar-events/{Guid.Empty}/weather" },
         { "GET", $"/api/journal-entries/{Guid.Empty}/weather" },
         { "GET", $"/api/calendar-events/weather?ids={Guid.Empty}" },
@@ -557,7 +558,8 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
         Assert.Equal(["points", "householdDefaultPointId"], plain.RootElement.EnumerateObject().Select(p => p.Name));
         var entry = Assert.Single(plain.RootElement.GetProperty("points").EnumerateArray());
         Assert.Equal(
-            ["weatherPointId", "name", "forecastEnabled", "historyEnabled", "alertsEnabled", "sunEnabled", "moonEnabled", "airQualityEnabled", "distanceKm"],
+            ["weatherPointId", "name", "forecastEnabled", "historyEnabled", "alertsEnabled", "sunEnabled", "moonEnabled", "airQualityEnabled", "distanceKm",
+                "measuredFrom", "measuredThrough", "historyFrom", "historyThrough"],
             entry.EnumerateObject().Select(p => p.Name));
         Assert.Equal(JsonValueKind.Null, entry.GetProperty("distanceKm").ValueKind);
 
@@ -1826,6 +1828,125 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
         {
             Assert.True(before[i] == after[i], $"{paths[i]} changed when only the windows did:\n{before[i]}\n---\n{after[i]}");
         }
+    }
+
+    // ── History (issue #710) ─────────────────────────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData("from=2026-01-01&to=2026-01-02", "resolution")]
+    [InlineData("from=2026-01-01&to=2026-01-02&resolution=Fortnight", "resolution")]
+    [InlineData("from=2026-01-01&to=2026-01-02&resolution=99", "resolution")]
+    [InlineData("from=2026-01-01&to=2026-01-02&resolution=3", "resolution")]
+    [InlineData("from=2026-01-01&to=2026-01-02&resolution=Day,Week", "resolution")]
+    [InlineData("from=2026-01-01&to=2026-01-02&resolution=Day,Month", "resolution")]
+    [InlineData("from=2026-03-05&to=2026-03-01&resolution=Day", "to")]
+    [InlineData("to=2026-03-01&resolution=Day", "from")]
+    [InlineData("from=2026-03-01&resolution=Day", "to")]
+    [InlineData("from=2026-13-01&to=2026-03-01&resolution=Day", "from")]
+    public async Task History_names_the_rejected_field(string query, string field)
+    {
+        var response = await Factory.ClientFor(Reader).GetAsync($"/api/weather/history?{query}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+        Assert.Contains(field, problem!.Errors.Keys, StringComparer.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task History_404s_an_unknown_explicit_point()
+    {
+        var response = await Factory.ClientFor(Reader).GetAsync(
+            $"/api/weather/history?weatherPointId={Guid.NewGuid()}&from=2026-01-01&to=2026-01-02&resolution=Day");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task History_folds_stored_days_for_every_role_in_the_named_wire_shape()
+    {
+        var factory = Factory;
+        using var admin = factory.ClientFor(Admin);
+        var point = await CreatePointAsync(admin, $"History {Guid.NewGuid():N}"[..20]);
+        await SeedMeasuredAsync(factory, point.WeatherPointId, new DateOnly(2025, 3, 2), new DateOnly(2025, 3, 3), new DateOnly(2025, 5, 9));
+        var path = $"/api/weather/history?weatherPointId={point.WeatherPointId}&from=2025-01-01&to=2025-12-31&resolution=Month";
+
+        foreach (var role in new[] { RolePermissions.AdminClaims, RolePermissions.OwnerClaims, RolePermissions.UserClaims, RolePermissions.GuestClaims })
+        {
+            Assert.Equal(HttpStatusCode.OK, (await factory.ClientFor(role).GetAsync(path)).StatusCode);
+        }
+
+        using var body = JsonDocument.Parse(await factory.ClientFor(Reader).GetStringAsync(path));
+        var root = body.RootElement;
+        Assert.Equal("Ok", root.GetProperty("status").GetString());
+        Assert.Equal("Month", root.GetProperty("resolution").GetString());
+        Assert.Equal("Forecast", root.GetProperty("airQualityBasis").GetString());
+        Assert.Equal("Explicit", root.GetProperty("resolvedFrom").GetString());
+        Assert.Equal("2025-01-01", root.GetProperty("from").GetString());
+        var periods = root.GetProperty("periods").EnumerateArray().ToList();
+        Assert.Equal(["2025-03-01", "2025-05-01"], periods.Select(p => p.GetProperty("start").GetString()));
+        Assert.Equal("2025-03-31", periods[0].GetProperty("end").GetString());
+        Assert.Equal(2, periods[0].GetProperty("observedDays").GetInt32());
+        Assert.Equal(4.5m, periods[0].GetProperty("meanTempC").GetDecimal());
+        Assert.Equal(JsonValueKind.Null, periods[0].GetProperty("aqi").ValueKind);
+        Assert.Equal(JsonValueKind.Null, periods[0].GetProperty("moonriseMinutes").ValueKind);
+        Assert.Equal("2025-05-09", root.GetProperty("history").GetProperty("measuredThrough").GetString());
+    }
+
+    [Fact]
+    public async Task History_has_no_span_cap_and_reads_the_whole_calendar()
+    {
+        var factory = Factory;
+        using var admin = factory.ClientFor(Admin);
+        var point = await CreatePointAsync(admin, $"Decades {Guid.NewGuid():N}"[..20]);
+        await SeedMeasuredAsync(factory, point.WeatherPointId, new DateOnly(2006, 1, 2), new DateOnly(2016, 6, 1), new DateOnly(2025, 12, 31));
+        using var client = factory.ClientFor(Reader);
+
+        var twentyYears = await client.GetFromJsonAsync<WeatherHistoryResponse>(
+            $"/api/weather/history?weatherPointId={point.WeatherPointId}&from=2006-01-01&to=2025-12-31&resolution=Day", Json);
+        var calendar = await client.GetFromJsonAsync<WeatherHistoryResponse>(
+            $"/api/weather/history?weatherPointId={point.WeatherPointId}&from=0001-01-01&to=9999-12-31&resolution=Year", Json);
+        var numeric = await client.GetFromJsonAsync<WeatherHistoryResponse>(
+            $"/api/weather/history?weatherPointId={point.WeatherPointId}&from=0001-01-01&to=9999-12-31&resolution=4", Json);
+
+        Assert.Equal(3, twentyYears!.Periods.Count);
+        Assert.Equal([2006, 2016, 2025], calendar!.Periods.Select(p => p.Start.Year));
+        Assert.Equal(WeatherHistoryResolution.Month, numeric!.Resolution);
+        Assert.Equal(3, numeric.Periods.Count);
+    }
+
+    [Fact]
+    public async Task Point_options_carry_the_history_bounds()
+    {
+        var factory = Factory;
+        using var admin = factory.ClientFor(Admin);
+        var point = await CreatePointAsync(admin, $"Bounds {Guid.NewGuid():N}"[..20]);
+        await SeedMeasuredAsync(factory, point.WeatherPointId, new DateOnly(2024, 4, 1), new DateOnly(2025, 4, 1));
+
+        using var body = JsonDocument.Parse(await factory.ClientFor(Reader).GetStringAsync("/api/weather/points/options"));
+        var option = body.RootElement.GetProperty("points").EnumerateArray()
+            .Single(p => p.GetProperty("weatherPointId").GetGuid() == point.WeatherPointId);
+
+        Assert.Equal("2024-04-01", option.GetProperty("measuredFrom").GetString());
+        Assert.Equal("2025-04-01", option.GetProperty("measuredThrough").GetString());
+        Assert.Equal("2024-04-01", option.GetProperty("historyFrom").GetString());
+        Assert.Equal("2025-04-01", option.GetProperty("historyThrough").GetString());
+    }
+
+    private static async Task SeedMeasuredAsync(Host factory, Guid pointId, params DateOnly[] dates)
+    {
+        using var scope = factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<OdysseyContext>();
+        var fetched = new DateTime(2026, 1, 1, 6, 0, 0, DateTimeKind.Utc);
+        context.WeatherDays.AddRange(dates.Select((date, i) => new WeatherDay
+        {
+            WeatherPointId = pointId,
+            LocalDate = date,
+            ObservedMeanTempC = 4m + i,
+            ObservedFetchedAtUtc = fetched,
+            ObservedSiteVersion = 1,
+            UpdatedAtUtc = fetched,
+        }));
+        await context.SaveChangesAsync();
     }
 
     // ── Feeds (issue #696) ───────────────────────────────────────────────────────────────────────

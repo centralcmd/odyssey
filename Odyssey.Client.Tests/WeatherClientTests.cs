@@ -544,8 +544,9 @@ public partial class WeatherClientTests : IDisposable
         card.WaitForAssertion(() => Assert.Equal(4, card.Find(".wx-day-facts").QuerySelectorAll(".wx-day-fact").Length));
 
         await card.InvokeAsync(() => card.Find("button[aria-label='Weather card settings']").Click());
-        var boxes = card.FindAll(".wx-show:not(.wx-show-feeds) input[type=checkbox]");
-        Assert.Equal(6, boxes.Count);
+        // One list: the six forecast measures, Sun, Moon, Air quality, then Weather warnings.
+        var boxes = card.FindAll(".wx-show input[type=checkbox]");
+        Assert.Equal(10, boxes.Count);
         Assert.All(boxes, b => Assert.NotNull(card.Find($"#{b.GetAttribute("aria-describedby")}")));
         await card.InvokeAsync(() => card.Find($"#{boxes[3].Id}").Change(false));
         await card.InvokeAsync(() => card.Find("button:contains('Apply')").Click());
@@ -636,20 +637,30 @@ public partial class WeatherClientTests : IDisposable
     }
 
     [Fact]
-    public async Task Show_all_then_apply_keeps_an_empty_hidden_list()
+    public async Task Ticking_every_hidden_box_then_apply_keeps_an_empty_hidden_list()
     {
         var state = new Mock<IPageStateService>();
         state.Setup(s => s.LoadAsync<WeatherCardPageState>(DashboardPageState.Key(DashboardKind.Journal, WeatherWidget.Widget)))
             .ReturnsAsync(new WeatherCardPageState { HiddenMeasures = ["wind", "uv"] });
         await using var ctx = DayContext(new WeatherDayForecast { SymbolCode = "rain", CoverageHours = 24 }, state);
         var card = ctx.Render<CardWithProviders>();
-        card.WaitForAssertion(() => Assert.Equal(2, card.FindAll(".wx-day-fact").Count));
+        card.WaitForAssertion(() => Assert.Equal(2, card.FindAll(".wx-day-facts .wx-day-fact").Count));
 
         await card.InvokeAsync(() => card.Find("button[aria-label='Weather card settings']").Click());
-        await card.InvokeAsync(() => card.Find("button:contains('Show all')").Click());
+        // One plain list: no "Show all", no visible group heading — the legend is for a screen reader only.
+        Assert.Empty(card.FindAll("button:contains('Show all')"));
+        Assert.Equal("Show on the card", card.Find(".wx-show legend.odc-sr-only").TextContent);
+        var labels = card.FindAll(".wx-show .wx-show-row .odc-check-label").Select(l => l.TextContent.Trim()).ToList();
+        Assert.Equal(["Temperature", "Precipitation", "Wind", "Humidity", "Pressure", "UV index", "Sun", "Moon", "Air quality", "Weather warnings"], labels);
+        foreach (var key in new[] { "wind", "uv" })
+        {
+            var box = card.FindAll(".wx-show input[type=checkbox]").Single(b => b.Id!.EndsWith($"-{key}", StringComparison.Ordinal));
+            await card.InvokeAsync(() => card.Find($"#{box.Id}").Change(true));
+        }
+
         await card.InvokeAsync(() => card.Find("button:contains('Apply')").Click());
 
-        card.WaitForAssertion(() => Assert.Equal(4, card.FindAll(".wx-day-fact").Count));
+        card.WaitForAssertion(() => Assert.Equal(4, card.FindAll(".wx-day-facts .wx-day-fact").Count));
         state.Verify(s => s.QueueSave(DashboardPageState.Key(DashboardKind.Journal, WeatherWidget.Widget),
             It.Is<WeatherCardPageState>(k => k.HiddenMeasures != null && k.HiddenMeasures.Count == 0)), Times.Once);
     }

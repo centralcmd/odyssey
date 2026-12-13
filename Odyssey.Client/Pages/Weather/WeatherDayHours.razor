@@ -7,7 +7,9 @@
     renders one phase of one response. A native table labelled by the panel's visually hidden heading: rows are hours or 6-hour
     blocks, gaps are full-width rows, and "Forecast ends at" sits outside the scroll wrapper. The wrapper becomes
     a focusable region only while the table overflows (a data table is exempt from reflow, WCAG 1.4.10). Times
-    are the POINT's clock; the heading says so when that differs from the viewer's.
+    are the POINT's clock; the heading says so when that differs from the viewer's. On the dashboard card the day's
+    sun, moon and air quality come too, whatever the card's Show boxes say: a daylight and moon line above the table,
+    rises and sets in the Time cells, and the air-quality columns (design system · Weather.jsx WeatherDayHours).
 *@
 
 @* The title is for assistive technology only: the open card above already shows the day. The panel itself is the
@@ -61,8 +63,12 @@
                 {
                     <p class="wx-hours-note wx-stale"><OdsMIcon Name="cloud_off" Size="16" />Not up to date — showing the last forecast MET Norway sent.</p>
                 }
+                @if (AstroLine(Astro) is { } astroLine)
+                {
+                    <p class="wx-hours-note"><OdsMIcon Name="@(Astro?.Sun is { State: SunState.PolarNight } ? "dark_mode" : "wb_twilight")" Size="16" />@astroLine</p>
+                }
                 <WeatherStepTable Steps="r.Steps" Day="r.Day" LabelledBy="@HeadingId" RegionLabel="Hourly table, scrolls sideways"
-                                  FocusFallbackId="@FocusIdFor(HeadingId)" />
+                                  FocusFallbackId="@FocusIdFor(HeadingId)" Astro="Astro" AirQuality="AirQuality" />
                 @if (EndsAt(r) is { } end)
                 {
                     <p class="wx-hours-end">Forecast ends at @end</p>

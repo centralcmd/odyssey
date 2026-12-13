@@ -4,24 +4,20 @@ namespace Odyssey.Client.Pages.Weather;
 public sealed record WeatherCardFeed(string Key, string Label, string Icon, string Help);
 
 /// <summary>
-/// Which MET feeds the dashboard card shows — the reader's own choice, the card settings' "Also show" (issue #699
-/// §3.2; design system · Weather.jsx <c>WeatherCardFeedsFieldset</c>). Kept as the feeds turned OFF, by the same rule
-/// as the day-tile measures (<see cref="WeatherHiddenKeys"/>). A hidden feed is not requested.
+/// Which MET feeds the dashboard card shows besides the day values — only Weather warnings, the last row of the card
+/// settings' one list (issue #699 §3.2; design system · Weather.jsx <c>WX_CARD_FEEDS</c>, <c>WeatherCardFeedRows</c>).
+/// Sun, Moon and Air quality are day values now, in <see cref="WeatherTileMeasures"/>; a stored key for them here is
+/// dropped as unknown (and carried into the measures by <see cref="WeatherTileMeasures.FromKept"/>). Kept as the feeds
+/// turned OFF, by the same rule as the day-tile measures (<see cref="WeatherHiddenKeys"/>). A hidden feed is not requested.
 /// </summary>
 public sealed class WeatherCardFeeds
 {
     public const string Alerts = "alerts";
-    public const string Sun = "sun";
-    public const string Moon = "moon";
-    public const string AirQuality = "airQuality";
 
     /// <summary>Every feed, in the order the dialog shows them.</summary>
     public static IReadOnlyList<WeatherCardFeed> All { get; } =
     [
         new(Alerts, "Weather warnings", "warning_amber", "Current and upcoming MET warnings for this point"),
-        new(Sun, "Sun", "wb_twilight", "Sunrise, sunset and day length today"),
-        new(Moon, "Moon", "nightlight", "Phase and how much is lit"),
-        new(AirQuality, "Air quality", "air", "The air-quality level now and later today"),
     ];
 
     private static readonly IReadOnlyList<string> Keys = [.. All.Select(f => f.Key)];

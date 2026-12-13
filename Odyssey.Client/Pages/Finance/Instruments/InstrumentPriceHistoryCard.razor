@@ -15,7 +15,10 @@
     the watchlist does, and never 1:1. The picker offers every active instrument with a price, the watchlist's
     (Show on dashboard) first, then by symbol; one whose currency has no rate into the base is left out and the
     info button counts it. The selection, the base, the period (default last 12 months), the resolution (default
-    Weekly) and how the chart reads (Automatic, Value, Change) are kept per user in their own page state.
+    Weekly), what the card shows (View: Chart, Table, Chart and table) and how the chart reads (Automatic, Value,
+    Change) are kept per user in their own page state. A table holds up to InstrumentPriceHistoryQuery.MaxInstruments
+    picks — the server's cap, never a copy of it — a column each headed by its symbol and the base; the chart still
+    draws up to four.
 *@
 
 <OdsHistoryChartCard @ref="_card"
@@ -41,7 +44,11 @@
                      Scale="_scale"
                      BaseCurrency="@Base"
                      Interval="_interval"
-                     TextEquivalentLabelOverride="@OdsHistoryChartCard.TextEquivalentLabelFor(_history?.Interval)"
+                     ViewToggle="true"
+                     View="_view"
+                     ViewOptions="ViewOptions"
+                     TableCap="InstrumentPriceHistoryQuery.MaxInstruments"
+                     TextEquivalentLabelOverride="@OdsHistoryChartCard.FinancePeriodLabelFor(_history?.Interval)"
                      BaseOptions="_baseOptions"
                      MainCurrencyCode="@MainCurrencyCode"
                      BaseHelp="Prices are shown in this currency."

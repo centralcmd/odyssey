@@ -135,6 +135,15 @@ public partial class OdsLineChart : IAsyncDisposable
     /// <summary>Shown when the series has no plottable points. State the cause.</summary>
     [Parameter] public string EmptyLabel { get; set; } = "No data yet.";
 
+    /// <summary>
+    /// Draw the plot, the legend and the hidden text equivalent. False keeps only the head and
+    /// <see cref="ChildContent"/> — a host's table view (DS <c>showPlot</c>).
+    /// </summary>
+    [Parameter] public bool ShowPlot { get; set; } = true;
+
+    /// <summary>Rendered inside the card under the plot and its legend — a host's table of the values (DS <c>children</c>).</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
     // Fall back to the visible title so an unlabeled chart still names itself to AT.
     private string EffectiveAriaLabel =>
         !string.IsNullOrEmpty(AriaLabel) ? AriaLabel
@@ -295,7 +304,7 @@ public partial class OdsLineChart : IAsyncDisposable
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         _widthObserver ??= new PlotWidthObserver(JS, OnPlotWidth);
-        await _widthObserver.SyncAsync(_pts.Count > 0 ? _plotRef : null);
+        await _widthObserver.SyncAsync(_pts.Count > 0 && ShowPlot ? _plotRef : null);
     }
 
     private Task OnPlotWidth(double width) => InvokeAsync(() =>

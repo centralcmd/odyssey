@@ -62,6 +62,17 @@ public partial class FinanceDashboard
     // when nothing is kept under PageStateKey yet, never written.
     private const string LegacyPageStateKey = "home-page";
     private NetWorthRange _range = NetWorthRange.Default;
+
+    // What the net-worth card shows: the chart, a table of its points, or both (kept per user).
+    private OdsChartView _netWorthView = OdsChartView.Chart;
+
+    /// <summary>The net-worth card's View group, in its own words.</summary>
+    internal static readonly IReadOnlyList<OdsRadioOption> NetWorthViewOptions =
+    [
+        new(nameof(OdsChartView.Chart), "Chart") { Description = "Net worth over time as a line" },
+        new(nameof(OdsChartView.Table), "Table") { Description = "A row per period: net worth, assets and liabilities" },
+        new(nameof(OdsChartView.Both), "Chart and table") { Description = "The table under the chart" },
+    ];
     private bool _rangeDialogOpen;
 
     // ── Net-worth chart currency ──
@@ -120,6 +131,10 @@ public partial class FinanceDashboard
             }
 
             keptChartCurrency = kept.NetWorthCurrencyCode;
+            if (kept.NetWorthView is { } view && Enum.IsDefined(view))
+            {
+                _netWorthView = view;
+            }
             (keptAssetCurrency, keptLiabilityCurrency) = DashboardFigures.KeptAllocationCurrencies(kept);
         }
 
@@ -251,6 +266,7 @@ public partial class FinanceDashboard
     {
         NetWorthRange = _range,
         NetWorthCurrencyCode = _chartCurrencyCode,
+        NetWorthView = _netWorthView,
         AssetAllocationCurrencyCode = _assetAllocation.CurrencyCode,
         LiabilityAllocationCurrencyCode = _liabilityAllocation.CurrencyCode,
     });
@@ -637,6 +653,12 @@ public partial class FinanceDashboard
     // The chart's figures are in the currency its series was requested in: the main currency's own
     // decimals when that is it, otherwise the chosen currency's from the reference data.
     private string FormatChartMoney(decimal value) => FormatIn(HistoryCurrency, value);
+
+    // The table's figure alone, in the chart currency's decimals: its code is in the column header.
+    private string FormatChartNumber(decimal value) =>
+        OdsMoney.Format(value, null, string.Equals(HistoryCurrency, _mainCurrencyCode, StringComparison.OrdinalIgnoreCase)
+            ? _mainCurrencyMinorUnits ?? OdsMoney.DefaultMinorUnits
+            : _minorUnitsByCode.TryGetValue(HistoryCurrency, out var units) ? units : OdsMoney.DefaultMinorUnits);
 
     // Money in a given currency: the main currency's own decimals when that is it, otherwise that currency's
     // from the reference data.

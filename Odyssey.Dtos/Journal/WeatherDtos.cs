@@ -1193,6 +1193,21 @@ public sealed record WeatherPointOption
 
     /// <summary>Whole kilometres from <c>nearLocationId</c>; null without it or when that place has no coordinates.</summary>
     public int? DistanceKm { get; set; }
+
+    /// <summary>The oldest stored day with a measured half (issue #710 §5.2); null when none.</summary>
+    public DateOnly? MeasuredFrom { get; set; }
+
+    /// <summary>The newest stored day with a measured half; null when none.</summary>
+    public DateOnly? MeasuredThrough { get; set; }
+
+    /// <summary>
+    /// The oldest stored day in any history store — a measured day, a fetched sun or moon half up to the point's local
+    /// today, an air-quality hour up to now — as a row bound (site ownership is not applied); null when none.
+    /// </summary>
+    public DateOnly? HistoryFrom { get; set; }
+
+    /// <summary>The newest such day; never a forward astronomy row or a future air-quality hour.</summary>
+    public DateOnly? HistoryThrough { get; set; }
 }
 
 public sealed record WeatherPointOptions

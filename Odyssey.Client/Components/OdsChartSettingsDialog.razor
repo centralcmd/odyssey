@@ -16,6 +16,11 @@
     through OnApplyInterval after the base and before the Show. The net-worth chart passes BaseCurrency
     alone, with BaseCurrencyHelp saying what the currency denominates. A card whose lines are not currencies
     passes its own ScaleOptions / IntervalOptions wording (the instrument card: "one instrument", "trading day").
+    A chart of something that is not a currency passes Subject (with SubjectLabel, SubjectNoun, SubjectOptions and
+    SubjectHelp): a select of what the chart is OF leads the dialog (the weather-history card's Weather point), handed
+    back through OnApplySubject first. A card that can also draw a table passes View: a View group (Chart · Table ·
+    Chart and table) follows Resolution, handed back through OnApplyView before Show. Groups, top to bottom:
+    Subject · Base currency · Date range · Resolution · View · Show, each only when its value is passed.
     Parameters and logic live in OdsChartSettingsDialog.razor.cs.
 *@
 
@@ -23,6 +28,11 @@
           Title="@TitleFragment" Subtitle="@SubtitleFragment">
     <ChildContent>
         <div class="ods-modal-body odc-csd">
+            @if (Subject is not null)
+            {
+                <OdsSelect Label="@SubjectLabel" Value="@_subject" ValueChanged="@((string v) => _subject = v)"
+                           Options="SubjectOptions" Help="@SubjectHelp" />
+            }
             @if (BaseCurrency is not null)
             {
                 <OdsCurrencySelect Label="Base currency" Value="@_base" ValueChanged="@((string v) => _base = v)"
@@ -46,6 +56,11 @@
             {
                 <OdsRadioGroup Label="Resolution" Value="@_interval.ToString()" ValueChanged="OnIntervalChanged"
                                Options="EffectiveIntervalOptions" />
+            }
+            @if (View is not null)
+            {
+                <OdsRadioGroup Label="View" Value="@_view.ToString()" ValueChanged="OnViewChanged"
+                               Options="EffectiveViewOptions" />
             }
             @if (Scale is not null)
             {

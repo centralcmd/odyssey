@@ -39,6 +39,37 @@ public partial class WeatherDayHours
 
     [Parameter] public EventCallback OnRetry { get; set; }
 
+    /// <summary>The day's sun and moon (the dashboard card only).</summary>
+    [Parameter] public WeatherAstronomyDayDto? Astro { get; set; }
+
+    /// <summary>The day's hourly air-quality steps (the dashboard card only; empty past tomorrow).</summary>
+    [Parameter] public IReadOnlyList<WeatherAirQualityStepDto> AirQuality { get; set; } = [];
+
+    /// <summary>
+    /// The line above the table: "5 h 57 min of daylight · Waxing crescent, 26 % lit", or the polar sentence; null
+    /// when there is neither a sun nor a moon with a phase.
+    /// </summary>
+    internal static string? AstroLine(WeatherAstronomyDayDto? astro)
+    {
+        var parts = new List<string>();
+        if (astro?.Sun is { } sun)
+        {
+            parts.Add(sun.State switch
+            {
+                SunState.PolarNight => "Polar night — the sun does not rise",
+                SunState.PolarDay => "Midnight sun — the sun does not set",
+                _ => $"{WeatherFeedText.DayLength(sun.DayLengthMinutes)} of daylight",
+            });
+        }
+
+        if (astro?.Moon is { Phase: { } phase } moon)
+        {
+            parts.Add($"{WeatherFeedText.MoonPhase(phase)}, {Math.Round(moon.IlluminationPct ?? 0m, MidpointRounding.AwayFromZero).ToString(CultureInfo.InvariantCulture)} % lit");
+        }
+
+        return parts.Count > 0 ? string.Join(" · ", parts) : null;
+    }
+
     /// <summary>The id of the panel itself — the focus destination, since the heading is visually hidden.</summary>
     internal static string FocusIdFor(string headingId) => $"{headingId}-panel";
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Odyssey.Client.Pages.Finance;
 using Odyssey.Dtos.Finance;
@@ -12,12 +13,18 @@ public enum OdsHistoryChartState
     Error,
 }
 
-/// <summary>What the settings dialog applied, in one piece: the host keeps it and fetches when it must.</summary>
+/// <summary>
+/// What the settings dialog applied, in one piece: the host keeps it and fetches when it must. <see cref="BaseCurrency"/>
+/// is null on a card that is not in a currency; <see cref="Subject"/> is set only on a card that offers one, and
+/// <see cref="View"/> is <see cref="OdsChartView.Chart"/> on a card without a table.
+/// </summary>
 public sealed record OdsHistoryChartSettings(
     NetWorthRange Range,
     OdsStepScale Scale,
-    string BaseCurrency,
-    ExchangeRateHistoryInterval Interval);
+    string? BaseCurrency,
+    ExchangeRateHistoryInterval Interval,
+    string? Subject = null,
+    OdsChartView View = OdsChartView.Chart);
 
 public partial class OdsHistoryChartCard
 {
@@ -72,8 +79,49 @@ public partial class OdsHistoryChartCard
     /// <summary>How the chart reads.</summary>
     [Parameter] public OdsStepScale Scale { get; set; } = OdsStepScale.Auto;
 
-    /// <summary>The currency the card is drawn in: named over the value axis and offered in the dialog.</summary>
-    [Parameter] public string BaseCurrency { get; set; } = "";
+    /// <summary>
+    /// The currency the card is drawn in: named over the value axis and offered in the dialog. Null on a card that is
+    /// not in a currency (weather history): no Base currency select.
+    /// </summary>
+    [Parameter] public string? BaseCurrency { get; set; }
+
+    /// <summary>The value axis's unit (°C, mm, local time); null names <see cref="BaseCurrency"/>.</summary>
+    [Parameter] public string? AxisUnit { get; set; }
+
+    /// <summary>The chart always reads this way and the dialog has no Show group (weather history: Absolute).</summary>
+    [Parameter] public OdsStepScale? FixedScale { get; set; }
+
+    /// <summary>
+    /// What the card is of when that is not a currency (a weather point's id): the dialog leads with a Subject select.
+    /// Null: no select.
+    /// </summary>
+    [Parameter] public string? Subject { get; set; }
+
+    [Parameter] public string SubjectLabel { get; set; } = "";
+
+    [Parameter] public string SubjectNoun { get; set; } = "";
+
+    [Parameter] public IReadOnlyList<OdsOption> SubjectOptions { get; set; } = [];
+
+    [Parameter] public string? SubjectHelp { get; set; }
+
+    /// <summary>Offer View (Chart · Table · Chart and table) in the dialog and draw <see cref="View"/>.</summary>
+    [Parameter] public bool ViewToggle { get; set; }
+
+    /// <summary>What the card shows, while <see cref="ViewToggle"/> is on.</summary>
+    [Parameter] public OdsChartView View { get; set; } = OdsChartView.Chart;
+
+    /// <summary>The View choices' wording; null keeps the dialog's default.</summary>
+    [Parameter] public IReadOnlyList<OdsRadioOption>? ViewOptions { get; set; }
+
+    /// <summary>Writes a period's date in the table; null writes it by <see cref="Interval"/> (<see cref="PeriodTextFor"/>).</summary>
+    [Parameter] public Func<DateOnly, string>? PeriodFormat { get; set; }
+
+    /// <summary>With a table, any mix of groups and no palette cap (see <see cref="OdsTermHistoryChart.TableAnyMix"/>).</summary>
+    [Parameter] public bool TableAnyMix { get; set; } = true;
+
+    /// <summary>With a table, the most picks: the server read's own cap. Null: every series.</summary>
+    [Parameter] public int? TableCap { get; set; }
 
     [Parameter] public ExchangeRateHistoryInterval Interval { get; set; } = ExchangeRateHistoryInterval.Weekly;
 
@@ -107,6 +155,14 @@ public partial class OdsHistoryChartCard
     private string? _draftBase;
     private OdsStepScale? _draftScale;
     private ExchangeRateHistoryInterval? _draftInterval;
+    private string? _draftSubject;
+    private OdsChartView? _draftView;
+
+    private OdsChartView EffectiveView => ViewToggle ? View : OdsChartView.Chart;
+
+    private OdsStepScale ChartScale => FixedScale ?? Scale;
+
+    private Func<DateOnly, string> EffectivePeriodFormat => PeriodFormat ?? (d => PeriodTextFor(d, Interval));
 
     /// <summary>Unique per card instance: the id the info button's description is found by.</summary>
     private string AboutId { get; } = $"hcc-about-{Guid.NewGuid():N}";
@@ -137,6 +193,29 @@ public partial class OdsHistoryChartCard
         _ => "Date",
     };
 
+    /// <summary>
+    /// A period's date in the table, by resolution: "Mon, 3 Nov 2026" · "3 Nov 2026" · "November 2026" · "2026".
+    /// </summary>
+    public static string PeriodTextFor(DateOnly date, ExchangeRateHistoryInterval interval) => interval switch
+    {
+        ExchangeRateHistoryInterval.Daily => date.ToString("ddd, d MMM yyyy", CultureInfo.InvariantCulture),
+        ExchangeRateHistoryInterval.Monthly => date.ToString("MMMM yyyy", CultureInfo.InvariantCulture),
+        ExchangeRateHistoryInterval.Yearly => date.ToString("yyyy", CultureInfo.InvariantCulture),
+        _ => date.ToString("d MMM yyyy", CultureInfo.InvariantCulture),
+    };
+
+    /// <summary>
+    /// The period column of a finance card (exchange rates, instrument prices), whose point is the value in force at
+    /// the period's close: Date · Week ending · Month · Year — a month or a year is named, not dated.
+    /// </summary>
+    public static string FinancePeriodLabelFor(ExchangeRateHistoryInterval? interval) => interval switch
+    {
+        ExchangeRateHistoryInterval.Weekly => "Week ending",
+        ExchangeRateHistoryInterval.Monthly => "Month",
+        ExchangeRateHistoryInterval.Yearly => "Year",
+        _ => "Date",
+    };
+
     /// <summary>Moves focus to the chart region (after a successful retry). Quiet when it is not rendered.</summary>
     public async Task FocusAsync()
     {
@@ -155,6 +234,8 @@ public partial class OdsHistoryChartCard
         _draftBase = null;
         _draftScale = null;
         _draftInterval = null;
+        _draftSubject = null;
+        _draftView = null;
         await OnSettingsOpen.InvokeAsync();
         _settingsOpen = true;
     }
@@ -163,7 +244,9 @@ public partial class OdsHistoryChartCard
     private Task ApplyRangeAsync(NetWorthRange range) =>
         OnSettingsChange.InvokeAsync(new OdsHistoryChartSettings(
             range,
-            _draftScale ?? Scale,
+            FixedScale ?? _draftScale ?? Scale,
             _draftBase ?? BaseCurrency,
-            _draftInterval ?? Interval));
+            _draftInterval ?? Interval,
+            _draftSubject ?? Subject,
+            _draftView ?? EffectiveView));
 }

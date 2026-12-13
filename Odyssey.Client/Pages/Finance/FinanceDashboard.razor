@@ -41,7 +41,8 @@
       • The chart's period and currency are the reader's (OdsChartSettingsDialog, behind the head's
         settings button): last 6 or 12 months, all time from the earliest account, or a custom
         range, drawn in any active currency (the main one by default). Both persist in the
-        "finance-dashboard-page" page state, so they stick across visits. Only the chart follows the currency;
+        "finance-dashboard-page" page state, so they stick across visits, as does the same dialog's View: Chart, Table
+        (a NetWorthTable of the points in the plot's place) or Chart and table (the table under the legend). Only the chart follows the currency;
         the header figure and the donuts stay in the main currency. What the chart is — its
         caption and the disclosure notes — sits behind an info button left of the settings. The figure and
         its change sit in the legend row under the plot rather than in the head.
@@ -99,7 +100,8 @@
                           PartialDescription="@ChartPartialDescription"
                           RevaluedDescription="@ChartRevaluedDescription"
                           AriaLabel="@ChartAriaLabel"
-                          EmptyLabel="@ChartEmptyLabel">
+                          EmptyLabel="@ChartEmptyLabel"
+                          ShowPlot="@(_netWorthView != OdsChartView.Table)">
                 <ControlsEnd>
                     @* What the chart is — the caption and one sentence per disclosure — behind an info button
                        left of the settings. A tap opens it too, and the same text describes the button for a
@@ -123,12 +125,21 @@
                     <OdsIconButton Icon="@Icons.Material.Filled.Settings" Size="OdsSize.Sm" AriaLabel="Chart settings"
                                    OnClick="@(() => _rangeDialogOpen = true)" />
                 </ControlsEnd>
+                <ChildContent>
+                    @if (_netWorthView != OdsChartView.Chart && HistoryPoints.Count > 0)
+                    {
+                        <NetWorthTable Points="HistoryPoints" Interval="ChartInterval" Currency="@HistoryCurrency"
+                                       PropertiesIncluded="HistoryIncludesProperties" Format="FormatChartNumber" />
+                    }
+                </ChildContent>
             </OdsLineChart>
 
             <OdsChartSettingsDialog Title="Net worth chart" @bind-Open="_rangeDialogOpen" Value="_range" OnApply="ApplyRangeAsync"
                                     BaseCurrency="@ChartCurrency" BaseCurrencyOptions="_currencyOptions"
                                     MainCurrencyCode="@_mainCurrencyCode" BaseCurrencyHelp="Net worth is shown in this currency."
                                     OnApplyBaseCurrency="ApplyChartCurrency"
+                                    View="_netWorthView" ViewOptions="NetWorthViewOptions"
+                                    OnApplyView="@((OdsChartView v) => _netWorthView = v)"
                                     MinDate="@(EarliestOpened?.ToDateTime(TimeOnly.MinValue))"
                                     MaxDate="@TodayUtc.ToDateTime(TimeOnly.MinValue)" />
         }

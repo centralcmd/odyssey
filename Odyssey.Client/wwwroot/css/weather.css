@@ -108,7 +108,6 @@
 .wx-day-fact .material-icons { color: var(--mud-palette-text-secondary); }
 /* The card settings' "Show" fieldset: one checkbox per measure, its icon + help line under the label. */
 .wx-show { border: 0; margin: 0 0 var(--space-2); padding: 0; display: flex; flex-direction: column; gap: calc(var(--space-2) + 2px); }
-.wx-show-legend { padding: 0; margin-bottom: calc(var(--space-1) + 2px); font: var(--fw-medium) var(--fs-caption)/1.3 var(--font-sans); letter-spacing: 0.02em; color: var(--mud-palette-text-secondary); }
 .wx-show-row { display: flex; flex-direction: column; gap: 2px; }
 .wx-show-help { display: inline-flex; align-items: center; gap: var(--space-1); padding-left: 30px; font: var(--fw-regular) var(--fs-caption)/1.3 var(--font-sans); color: var(--mud-palette-text-secondary); }
 .wx-day-precip { display: inline-flex; align-items: center; gap: var(--space-1); font: var(--fw-regular) var(--fs-caption)/1.2 var(--font-sans); color: var(--mud-palette-text-secondary); }
@@ -506,6 +505,13 @@
 .wx-alerts .mud-alert-message { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); overflow-wrap: anywhere; }
 .wx-alert-head { font: var(--fw-regular) var(--fs-body2)/1.45 var(--font-sans); color: var(--mud-palette-text-primary); }
 .wx-alert-head b { font-weight: var(--fw-medium); }
+/* The warning's own line is the disclosure (WeatherAlertToggle): one full-width button, the chevron on the right. */
+.wx-alert-tog { min-width: 0; }
+.wx-alert-btn { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); width: 100%; margin: 0; padding: 2px 0; border: 0; background: none; text-align: start; cursor: pointer; border-radius: var(--space-1); }
+.wx-alert-btn:focus-visible { outline: var(--focus-ring-width, 2px) solid var(--focus-ring); outline-offset: 2px; }
+.wx-alert-chev { display: inline-block; flex: none; font-size: var(--icon-md, 20px); color: var(--mud-palette-text-secondary); transition: transform .15s ease; }
+.wx-alert-tog[data-open] .wx-alert-chev { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .wx-alert-chev { transition: none; } }
 .wx-alert-more { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .wx-alert-more > li { padding-top: var(--space-2); border-top: 1px solid var(--mud-palette-divider); }
 .wx-alert-details { display: flex; flex-direction: column; gap: 10px; padding: var(--space-1) 0 var(--space-2); overflow-wrap: anywhere; }
@@ -522,6 +528,7 @@
 .wx-alerts .mud-alert-message .odc-collapsible-trigger,
 .wx-alerts .mud-alert-message .odc-collapsible-title,
 .wx-alerts .mud-alert-message .material-icons.odc-collapsible-chev,
+.wx-alerts .mud-alert-message .wx-alert-chev,
 .wx-alerts .mud-alert-message .odc-extlink,
 .wx-alerts .mud-alert-message .odc-extlink-url,
 .wx-alerts .mud-alert-message .odc-extlink-urllink,
@@ -536,16 +543,26 @@
 .wx-card > .wx-feed-stale { padding: 10px var(--space-4) 0; }
 .wx-card > .wx-feed-stale:focus-visible { outline: var(--focus-ring-width, 2px) solid var(--focus-ring); outline-offset: 2px; }
 
-/* Today strip — up to three compact tiles; one per row at 320 px. */
-.wx-today { margin: 0 0 14px; border-radius: 10px; }
-.wx-today:focus-visible { outline: var(--focus-ring-width, 2px) solid var(--focus-ring); outline-offset: 2px; }
-.wx-today-grid { grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
-.wx-today-v { display: inline-flex; align-items: flex-start; gap: 6px; }
-.wx-today-v > .material-icons { flex: none; margin-top: 2px; color: var(--mud-palette-text-secondary); }
-.wx-today-skel .odc-skeleton { height: 56px; border-radius: 10px; }
-.wx-today-err { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
-.wx-today-err .odc-meta-tile-value { display: inline-flex; gap: 6px; align-items: flex-start; color: var(--mud-palette-text-primary); }
-.wx-today-err .material-icons { color: var(--mud-palette-error); flex: none; }
+/* Sun, moon and air quality on a day tile (WeatherDayFeeds), and a failed or stale day feed under the tiles. */
+.wx-day-feeds { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; }
+.wx-day-feeds-skel.odc-skeleton, .wx-day-feeds .wx-day-feeds-skel { display: block; width: 70%; height: 30px; border-radius: calc(var(--space-1) + 2px); }
+.wx-feed-notes { display: flex; flex-direction: column; gap: calc(var(--space-1) + 2px); margin-top: var(--space-3); }
+.wx-feed-note { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--space-1) + 2px) var(--space-3); font: var(--fw-regular) var(--fs-body2)/1.4 var(--font-sans); color: var(--mud-palette-text-primary); }
+.wx-feed-note > .material-icons { color: var(--mud-palette-error); flex: none; }
+
+/* The day's MET feeds in its hours: rises and sets in the Time cell, a marker row for one no row holds, and the
+   air-quality columns — the pollutant AQIs dotted-underlined (a tooltip holds the concentration), bold where it sets
+   the level. */
+.wx-hours-evs { display: inline-flex; flex-wrap: wrap; gap: 2px 10px; margin-left: 10px; vertical-align: middle; }
+.wx-hours-ev { display: inline-flex; align-items: center; gap: 3px; font: var(--fw-regular) var(--fs-caption)/1.2 var(--font-mono); color: var(--mud-palette-text-secondary); white-space: nowrap; }
+.wx-hours-ev-ic { display: inline-flex; align-items: center; color: var(--mud-palette-text-secondary); }
+.wx-hours-ev-ic .material-icons + .material-icons { margin-left: -2px; }
+.wx-hours-event td { padding: var(--space-1) 10px; color: var(--mud-palette-text-secondary); }
+.wx-hours-aq { white-space: nowrap; }
+.wx-hours-aq .wx-muted { font-family: var(--font-mono); }
+.wx-aq-v { text-decoration: underline dotted var(--mud-palette-text-secondary); text-underline-offset: 3px; cursor: help; border-radius: 2px; }
+.wx-aq-v.top { font-weight: var(--fw-bold, 700); }
+.wx-aq-v:focus-visible { outline: var(--focus-ring-width, 2px) solid var(--focus-ring); outline-offset: 2px; }
 .wx-band { font-weight: var(--fw-medium); }
 .wx-band-low { color: var(--finance-income); }
 .wx-band-medium { color: var(--warning-text); }
@@ -557,10 +574,8 @@
 .wx-pollutant { white-space: nowrap; }
 .wx-unit { font-weight: var(--fw-regular); color: var(--mud-palette-text-secondary); }
 
-/* Card settings "Also show" and the dialog's feed group. */
-.wx-show-feeds { margin-top: 14px; }
+/* Card settings: unticking Weather warnings adds a warning-tone line. */
 .wx-show-warn { color: var(--warning-text); }
-.wx-feeds-group { display: flex; flex-direction: column; gap: 10px; }
 .wx-feed-foot { display: flex; flex-direction: column; gap: 2px; }
 
 /* The three sections. */
@@ -580,5 +595,5 @@
 .wx-feed-table:focus-visible { outline: var(--focus-ring-width, 2px) solid var(--focus-ring); outline-offset: 2px; }
 .wx-feed-table .odc-table td, .wx-feed-table .odc-table th { white-space: nowrap; font-variant-numeric: tabular-nums; }
 @media (max-width: 360px) { .wx-feed-range { align-items: stretch; } }
-@media (prefers-reduced-motion: reduce) { .wx-today-skel .odc-skeleton, .wx-feed .odc-skeleton { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .wx-day-feeds .odc-skeleton, .wx-feed .odc-skeleton { animation: none; } }
 @media (forced-colors: active) { .wx-band, .wx-feed-stale, .wx-feed-stale-inline, .wx-show-warn { color: CanvasText; } }

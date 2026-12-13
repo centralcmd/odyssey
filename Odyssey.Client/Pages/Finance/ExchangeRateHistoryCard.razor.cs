@@ -25,6 +25,9 @@ public sealed class ExchangeRateHistoryPageState
 
     /// <summary>The sampling (the settings dialog's Resolution); null reads as Weekly. Stored by number.</summary>
     public ExchangeRateHistoryInterval? Interval { get; set; }
+
+    /// <summary>What the card shows (the settings dialog's View); null reads as Chart. Stored by number.</summary>
+    public OdsChartView? View { get; set; }
 }
 
 public partial class ExchangeRateHistoryCard
@@ -58,6 +61,8 @@ public partial class ExchangeRateHistoryCard
     private NetWorthRange _range = DefaultRange;
     private OdsStepScale _scale = OdsStepScale.Auto;
     private ExchangeRateHistoryInterval _interval = DefaultInterval;
+    private OdsChartView _view = OdsChartView.Chart;
+    private List<string> _requestedCodes = [];
     private string? _baseCode;
     private IReadOnlyList<OdsOption> _baseOptions = [];
     private bool _stateLoaded;
@@ -109,6 +114,11 @@ public partial class ExchangeRateHistoryCard
                 if (kept.Interval is { } interval && Enum.IsDefined(interval))
                 {
                     _interval = interval;
+                }
+
+                if (kept.View is { } view && Enum.IsDefined(view))
+                {
+                    _view = view;
                 }
             }
 
@@ -166,6 +176,27 @@ public partial class ExchangeRateHistoryCard
         }
     }
 
+    /// <summary>The View group in currency words.</summary>
+    internal static readonly IReadOnlyList<OdsRadioOption> ViewOptions =
+    [
+        new(nameof(OdsChartView.Chart), "Chart") { Description = "Each currency over time as a line" },
+        new(nameof(OdsChartView.Table), "Table") { Description = "A row per period, a column per currency" },
+        new(nameof(OdsChartView.Both), "Chart and table") { Description = "The table under the chart" },
+    ];
+
+    /// <summary>
+    /// The codes a request asks for: the chart draws up to the palette, a table up to the server's own cap
+    /// (<see cref="ExchangeRateHistoryQuery.MaxCurrencies"/>). The base itself is never charted against itself, so a
+    /// kept pick equal to it is left out.
+    /// </summary>
+    internal static List<string> RequestCodes(IEnumerable<string> selection, string main, OdsChartView view) =>
+        selection
+            .Where(c => !string.Equals(c, main, StringComparison.OrdinalIgnoreCase))
+            .Take(view == OdsChartView.Chart
+                ? Math.Min(ExchangeRateHistoryQuery.MaxCurrencies, OdsTermHistoryChart.DefaultPalette.Count)
+                : ExchangeRateHistoryQuery.MaxCurrencies)
+            .ToList();
+
     /// <summary>
     /// Asks for the chosen currencies over the chosen period. A newer request supersedes one in flight, so a slow
     /// reply for an older selection never overwrites the newer one.
@@ -174,15 +205,9 @@ public partial class ExchangeRateHistoryCard
     {
         var request = ++_request;
         var (from, to) = RequestWindow(_range, Today);
-        // The base itself is never charted against itself: a kept pick equal to it is left out of the request.
         var main = Base;
-        var result = await ExchangeRates.GetHistoryAsync(
-            main,
-            _selection.Where(c => !string.Equals(c, main, StringComparison.OrdinalIgnoreCase))
-                .Take(Math.Min(ExchangeRateHistoryQuery.MaxCurrencies, OdsTermHistoryChart.DefaultPalette.Count)).ToList(),
-            from,
-            to,
-            _interval);
+        var codes = RequestCodes(_selection, main, _view);
+        var result = await ExchangeRates.GetHistoryAsync(main, codes, from, to, _interval);
         if (request != _request)
         {
             return;
@@ -192,6 +217,7 @@ public partial class ExchangeRateHistoryCard
         if (result is { IsSuccess: true, Value: { } history })
         {
             _history = history;
+            _requestedCodes = codes;
             BuildSeries();
             _state = OdsHistoryChartState.Ready;
             _refetchFailed = false;
@@ -254,6 +280,9 @@ public partial class ExchangeRateHistoryCard
                 Group = $"rate:{main}",
                 Format = Format,
                 AxisFormat = AxisFormat,
+                Unit = main,
+                TableLabel = a.CurrencyCode,
+                TableFormat = FormatRate,
                 Points = sampled.TryGetValue(a.CurrencyCode, out var series)
                     ? series.Points.Select(p => new OdsStepPoint(p.Date, p.Rate)).ToList()
                     : [new OdsStepPoint(history.To, a.LatestRate)],
@@ -272,7 +301,7 @@ public partial class ExchangeRateHistoryCard
         ? $"Choose one or more currencies to see what each is worth in {Main} over time."
         : $"No currency has an exchange rate against {Main} yet. Rates recorded by hand or synced from Norges Bank appear here.";
 
-    private string TextEquivalentLabel => OdsHistoryChartCard.TextEquivalentLabelFor(_history?.Interval);
+    private string TextEquivalentLabel => OdsHistoryChartCard.FinancePeriodLabelFor(_history?.Interval);
 
     /// <summary>The unit, the sampling and the period: "NOK per 1 unit · weekly · last 12 months".</summary>
     internal string AboutUnit => _history is null ? string.Empty : AboutUnitFor(_history, _range);
@@ -306,6 +335,7 @@ public partial class ExchangeRateHistoryCard
         Scale = _scale,
         BaseCurrencyCode = _baseCode,
         Interval = _interval,
+        View = _view,
     };
 
     /// <summary>
@@ -323,7 +353,7 @@ public partial class ExchangeRateHistoryCard
     }
 
     /// <summary>
-    /// The dialog's Apply: base, resolution, Show and range in one save. The main currency itself is kept as
+    /// The dialog's Apply: base, resolution, View, Show and range in one save. The main currency itself is kept as
     /// "none", so the card follows a later change of it. How the chart reads needs no request: only a new range,
     /// base or resolution fetches.
     /// </summary>
@@ -334,11 +364,14 @@ public partial class ExchangeRateHistoryCard
             : settings.BaseCurrency;
         _interval = settings.Interval;
         _scale = settings.Scale;
+        _view = settings.View;
         var range = settings.Range;
-        // A failed redraw is retried even for the same window: the reader re-applied to get the chart back.
+        // A failed redraw is retried even for the same window: the reader re-applied to get the chart back. A view
+        // with a table may ask for more currencies than the chart drew, so a changed request fetches too.
         var sameWindow = range == _range && !_refetchFailed
             && string.Equals(_history?.MainCurrencyCode, Base, StringComparison.OrdinalIgnoreCase)
-            && _history?.Interval == _interval;
+            && _history?.Interval == _interval
+            && RequestCodes(_selection, Base, _view).SequenceEqual(_requestedCodes, StringComparer.OrdinalIgnoreCase);
         _range = range;
         PageState.QueueSave(PageStateKey, Kept);
         if (sameWindow)

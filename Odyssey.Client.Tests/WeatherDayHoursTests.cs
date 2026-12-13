@@ -22,7 +22,7 @@ namespace Odyssey.Client.Tests;
 /// failure states, the announcements and the markup-free source.
 /// </summary>
 [Collection(nameof(WeatherWidgetSeam))]
-public class WeatherDayHoursTests : IDisposable
+public partial class WeatherDayHoursTests : IDisposable
 {
     private static readonly Guid PointId = Guid.Parse("6f9619ff-8b86-d011-b42d-00cf4fc964ff");
     private static readonly WeatherPointRef Point = new() { WeatherPointId = PointId, Name = "Oslo" };

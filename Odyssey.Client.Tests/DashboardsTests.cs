@@ -35,6 +35,7 @@ public class DashboardsTests
     [InlineData(DashboardKind.Finance, FeedWidget, "finance-dashboard-feed-page")]
     [InlineData(DashboardKind.Library, FeedWidget, "library-dashboard-feed-page")]
     [InlineData(DashboardKind.Journal, WeatherWidgetName, "journal-dashboard-weather-page")]
+    [InlineData(DashboardKind.Journal, WeatherHistoryWidgetName, "journal-dashboard-weather-history-page")]
     public void A_widget_keeps_its_settings_under_its_dashboard(DashboardKind dashboard, string widget, string key) =>
         Assert.Equal(key, DashboardPageState.Key(dashboard, widget));
 
@@ -43,6 +44,7 @@ public class DashboardsTests
     private const string InstrumentPricesWidget = InstrumentPriceHistoryCard.Widget;
     private const string FeedWidget = FeedCard.Widget;
     private const string WeatherWidgetName = WeatherWidget.Widget;
+    private const string WeatherHistoryWidgetName = WeatherHistoryCard.Widget;
 
     [Theory]
     [InlineData(BudgetWidget, "home-budget-page")]
@@ -189,6 +191,7 @@ public class DashboardsTests
         Assert.StartsWith("Good ", page.Find("h1").TextContent.Trim(), StringComparison.Ordinal);
         Assert.Contains("Your journal at a glance", page.Markup, StringComparison.Ordinal);
         Assert.Equal(DashboardKind.Journal, page.FindComponent<WeatherWidget>().Instance.Dashboard);
+        Assert.Equal(DashboardKind.Journal, page.FindComponent<WeatherHistoryCard>().Instance.Dashboard);
     }
 
     [Fact]
@@ -201,6 +204,7 @@ public class DashboardsTests
 
         Assert.Single(page.FindAll("h1"));
         Assert.Empty(page.FindComponents<WeatherWidget>());
+        Assert.Empty(page.FindComponents<WeatherHistoryCard>());
     }
 
     [Theory]

@@ -1,0 +1,25 @@
+@using Odyssey.Dtos.Journal
+@*
+    WeatherAlertToggle — one warning in the banner, its own line the disclosure (issue #699 §3.1; design system ·
+    Weather.jsx WxAlertToggle): one full-width button — the line, a chevron on the right — with aria-expanded and
+    aria-controls, which opens MET's text under it. No second "Details" line repeating the first. The button's name is
+    the line itself, so the lang on MET's words reaches the accessible name.
+*@
+<div class="wx-alert-tog" data-open="@(_open ? "" : null)">
+    <button type="button" class="wx-alert-head wx-alert-btn" aria-expanded="@(_open ? "true" : "false")" aria-controls="@_bodyId"
+            @onclick="() => _open = !_open">
+        <WeatherAlertLine Alert="Alert" />
+        <span class="material-icons wx-alert-chev" aria-hidden="true">expand_more</span>
+    </button>
+    @if (_open)
+    {
+        <div id="@_bodyId"><WeatherAlertDetails Alert="Alert" /></div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public WeatherAlertDto Alert { get; set; } = default!;
+
+    private readonly string _bodyId = $"wx-alert-{Guid.NewGuid():N}";
+    private bool _open;
+}

@@ -455,6 +455,19 @@
 .odc-thc-val { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .odc-thc-dir { color: var(--mud-palette-text-secondary); }
 .odc-thc-end { display: inline-flex; align-items: center; gap: 8px; }
+/* The table view (TermHistoryChart View, the net-worth table): under the legend (Chart and table) or alone under
+   the head (Table). The table scrolls sideways inside the card on a narrow screen; the Pager stays put under it. */
+.odc-thc-table { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.odc-sc-legend + .odc-thc-table, .odc-lc > .odc-sr-only + .odc-thc-table { margin-top: var(--space-5); }
+.odc-thc-scroll { overflow-x: auto; min-width: 0; }
+/* The period column stays put while a wide table scrolls sideways; a hairline marks its edge. */
+.odc-thc-scroll .odc-table thead th:first-child,
+.odc-thc-scroll .odc-table tbody th[scope="row"] { position: sticky; left: 0; z-index: 1; background: var(--mud-palette-surface); box-shadow: inset -1px 0 0 var(--mud-palette-divider); }
+.odc-thc-scroll .odc-table thead th:first-child { z-index: 2; }
+.odc-thc-scroll .odc-table th, .odc-thc-scroll .odc-table td { white-space: nowrap; }
+/* A unit keeps its case under the header's capitals: mm is not MM. */
+.odc-thc-unit { text-transform: none; letter-spacing: normal; }
+.odc-thc-note { margin: 0; font: var(--fw-regular) var(--fs-caption)/1.45 var(--font-sans); color: var(--mud-palette-text-secondary); }
 .odc-lc-num { font: var(--fw-medium) var(--fs-h6)/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--mud-palette-text-primary); white-space: nowrap; }
 .odc-lc-delta { font: var(--fw-medium) var(--fs-caption)/1 var(--font-mono); white-space: nowrap; }
 .odc-lc-delta.income  { color: var(--finance-income); }

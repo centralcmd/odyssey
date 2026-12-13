@@ -8,7 +8,8 @@
     around it, because it owns that button's reference for its focus moves and its aria-controls; this adds the
     short day name and the chevron, and shows the measures the reader chose (Measures, from the card's ⚙): the
     high / low, the precipitation and the facts under it — wind (arrow + mean speed), humidity, pressure, UV — each
-    aria-hidden, with one sentence carrying what shows. Static (the event dialog): wrapped in a plain div, with the full date, the
+    aria-hidden, with one sentence carrying what shows; then, on the dashboard card (Feeds), the day's sun, moon and
+    highest air-quality band (design system · Weather.jsx WeatherDayFeeds). Static (the event dialog): wrapped in a plain div, with the full date, the
     glyph named by its words, and a "measured"/"forecast" marker. PreferMeasured shows Frost's half when the day
     has one; the forecast's symbol stays the glyph, since measured days carry none.
 *@
@@ -61,6 +62,36 @@
             }
         </span>
     }
+    @if (Feeds is { } feeds)
+    {
+        @* The MET feeds for the day (dashboard card only): one caption line each, aria-hidden, one spoken sentence.
+           A value the feed has not got (air quality past tomorrow, a day without a phase) is left out, never a dash. *@
+        @if (feeds.IsLoading)
+        {
+            @if (Measures.ShowsAnyFeed)
+            {
+                <span class="wx-day-feeds" aria-hidden="true"><OdsSkeleton Variant="OdsSkeletonVariant.Block" Class="wx-day-feeds-skel" /></span>
+            }
+        }
+        else if (FeedLine(feeds) is { } line)
+        {
+            <span class="wx-day-feeds">
+                @if (line.Sun is { } sun)
+                {
+                    <span class="wx-day-fact" aria-hidden="true"><OdsMIcon Name="@(sun.State == SunState.PolarNight ? "dark_mode" : "wb_twilight")" Size="14" />@SunShort(sun)</span>
+                }
+                @if (line.Moon is { IlluminationPct: var lit })
+                {
+                    <span class="wx-day-fact" aria-hidden="true"><OdsMIcon Name="nightlight" Size="14" />@Lit(lit) %</span>
+                }
+                @if (line.AirQuality is { Band: { } band })
+                {
+                    <span class="wx-day-fact" aria-hidden="true"><OdsMIcon Name="air" Size="14" /><span class="@WeatherFeedText.BandClass(band)">@WeatherFeedText.Band(band)</span></span>
+                }
+                <span class="sr-only">@FeedSentence(line)</span>
+            </span>
+        }
+    }
     @if (f?.CoverageHours < 24)
     {
         <span class="wx-day-partial">@f.CoverageHours h of forecast</span>
@@ -104,6 +135,60 @@ else
     /// <summary>The measures the interactive card shows (the dashboard card's choice); every one by default.</summary>
     [Parameter] public WeatherTileMeasures Measures { get; set; } = WeatherTileMeasures.ShowAll;
 
+    /// <summary>The MET feeds per day (the dashboard card only); null shows no feed line.</summary>
+    [Parameter] public WeatherCardDayFeeds? Feeds { get; set; }
+
     /// <summary>Show the measured half when the day has one (the event dialog).</summary>
     [Parameter] public bool PreferMeasured { get; set; }
+
+    /// <summary>The feed values a tile shows for its day, each only when its Show box is on and the feed has it.</summary>
+    internal sealed record DayFeedLine(WeatherSunDto? Sun, WeatherMoonDto? Moon, WeatherAirQualityStepDto? AirQuality);
+
+    private DayFeedLine? FeedLine(WeatherCardDayFeeds feeds) => Line(feeds, Day.Date, Measures);
+
+    internal static DayFeedLine? Line(WeatherCardDayFeeds feeds, DateOnly date, WeatherTileMeasures measures)
+    {
+        var astro = feeds.AstroFor(date);
+        var sun = measures.Shows(WeatherTileMeasures.Sun) ? astro?.Sun : null;
+        var moon = measures.Shows(WeatherTileMeasures.Moon) && astro?.Moon is { Phase: not null, IlluminationPct: not null } m ? m : null;
+        var air = measures.Shows(WeatherTileMeasures.AirQuality) ? feeds.TopAirQuality(date) : null;
+        return sun is null && moon is null && air is null ? null : new DayFeedLine(sun, moon, air);
+    }
+
+    private static string Lit(decimal? pct) => Math.Round(pct ?? 0m, MidpointRounding.AwayFromZero).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>"09:17–15:16" (point-local), "Polar night", "Midnight sun"; a missing rise or set is "–".</summary>
+    internal static string SunShort(WeatherSunDto sun) => sun.State switch
+    {
+        SunState.PolarNight => "Polar night",
+        SunState.PolarDay => "Midnight sun",
+        _ => $"{(sun.Sunrise is { } rise ? WeatherFeedText.Clock(rise) : "–")}–{(sun.Sunset is { } set ? WeatherFeedText.Clock(set) : "–")}",
+    };
+
+    /// <summary>"sunrise 09:17, sunset 15:16, waxing crescent, 26 % lit, air quality at worst medium".</summary>
+    internal static string FeedSentence(DayFeedLine line)
+    {
+        var parts = new List<string>();
+        if (line.Sun is { } sun)
+        {
+            parts.Add(sun.State switch
+            {
+                SunState.PolarNight => "polar night, the sun does not rise",
+                SunState.PolarDay => "midnight sun, the sun does not set",
+                _ => $"{(sun.Sunrise is { } rise ? $"sunrise {WeatherFeedText.Clock(rise)}" : "no sunrise")}, {(sun.Sunset is { } set ? $"sunset {WeatherFeedText.Clock(set)}" : "no sunset")}",
+            });
+        }
+
+        if (line.Moon is { Phase: { } phase } moon)
+        {
+            parts.Add($"{WeatherFeedText.MoonPhase(phase).ToLowerInvariant()}, {Lit(moon.IlluminationPct)} % lit");
+        }
+
+        if (line.AirQuality is { Band: { } band })
+        {
+            parts.Add($"air quality at worst {WeatherFeedText.Band(band).ToLowerInvariant()}");
+        }
+
+        return string.Join(", ", parts);
+    }
 }

@@ -1,8 +1,10 @@
+using System.Linq.Expressions;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Odyssey.Context;
 using Odyssey.Core.Preferences;
 using Odyssey.Dtos.Journal;
+using Expr = System.Linq.Expressions.Expression;
 
 namespace Odyssey.Core.Weather;
 
@@ -488,6 +490,7 @@ public sealed class WeatherReadService
                 .ToListAsync(cancellationToken);
         }
 
+        await AddHistoryBoundsAsync(points, cancellationToken);
         var household = (await settings.GetAsync(cancellationToken)).HouseholdDefaultPointId;
         return new WeatherPointOptions
         {
@@ -495,6 +498,120 @@ public sealed class WeatherReadService
             HouseholdDefaultPointId = household is { } id && await IsSelectableAsync(id, cancellationToken) ? id : null,
         };
     }
+
+    /// <summary>
+    /// The options' history bounds (issue #710 §5.2): one grouped <c>MIN/MAX</c> query per store for the returned
+    /// points only, after the truncation, plus one site query. Row bounds — site ownership is not applied. An astronomy
+    /// row counts up to each point's OWN local today, applied per point inside the query (astronomy rows run ahead),
+    /// and an air-quality hour up to now, grouped by (point, site version) so each group reads the ends of the key.
+    /// </summary>
+    private async Task AddHistoryBoundsAsync(List<WeatherPointOption> points, CancellationToken cancellationToken)
+    {
+        if (points.Count == 0)
+        {
+            return;
+        }
+
+        var ids = points.Select(p => p.WeatherPointId).ToList();
+        var measured = await context.WeatherDays.AsNoTracking()
+            .Where(d => ids.Contains(d.WeatherPointId) && d.ObservedFetchedAtUtc != null)
+            .GroupBy(d => d.WeatherPointId)
+            .Select(g => new { Id = g.Key, From = g.Min(d => d.LocalDate), Through = g.Max(d => d.LocalDate) })
+            .ToDictionaryAsync(g => g.Id, cancellationToken);
+
+        var now = Now;
+        var timelines = (await context.WeatherPointSites.AsNoTracking()
+                .Where(s => ids.Contains(s.WeatherPointId))
+                .ToListAsync(cancellationToken))
+            .GroupBy(s => s.WeatherPointId)
+            .ToDictionary(g => g.Key, g => new WeatherSiteTimeline(g));
+        var todays = timelines.ToDictionary(t => t.Key, t => t.Value.DateForInstant(now));
+
+        var astronomy = todays.Count == 0
+            ? []
+            : await context.WeatherAstronomyDays.AsNoTracking()
+                .Where(AstronomyUpToToday(todays))
+                .GroupBy(d => d.WeatherPointId)
+                .Select(g => new { Id = g.Key, From = g.Min(d => d.LocalDate), Through = g.Max(d => d.LocalDate) })
+                .ToDictionaryAsync(g => g.Id, cancellationToken);
+
+        var airQuality = (await context.WeatherAirQualitySteps.AsNoTracking()
+                .Where(s => ids.Contains(s.WeatherPointId) && s.TimeUtc <= now)
+                .GroupBy(s => new { s.WeatherPointId, s.SiteVersion })
+                .Select(g => new { g.Key.WeatherPointId, From = g.Min(s => s.TimeUtc), Through = g.Max(s => s.TimeUtc) })
+                .ToListAsync(cancellationToken))
+            .Where(g => timelines.ContainsKey(g.WeatherPointId))
+            .GroupBy(g => g.WeatherPointId)
+            .ToDictionary(
+                g => g.Key,
+                g => (From: g.Min(x => timelines[g.Key].DateForInstant(x.From)), Through: g.Max(x => timelines[g.Key].DateForInstant(x.Through))));
+
+        foreach (var option in points)
+        {
+            var id = option.WeatherPointId;
+            DateOnly? from = null;
+            DateOnly? through = null;
+            void Widen(DateOnly first, DateOnly last)
+            {
+                from = from is { } f && f <= first ? f : first;
+                through = through is { } t && t >= last ? t : last;
+            }
+
+            if (measured.TryGetValue(id, out var m))
+            {
+                option.MeasuredFrom = m.From;
+                option.MeasuredThrough = m.Through;
+                Widen(m.From, m.Through);
+            }
+
+            if (astronomy.TryGetValue(id, out var a))
+            {
+                Widen(a.From, a.Through);
+            }
+
+            if (airQuality.TryGetValue(id, out var q))
+            {
+                Widen(q.From, q.Through);
+            }
+
+            option.HistoryFrom = from;
+            option.HistoryThrough = through;
+        }
+    }
+
+    /// <summary>
+    /// <c>(fetched sun or moon half) AND ((point = a AND date ≤ todayA) OR (point = b AND date ≤ todayB) …)</c>: each
+    /// point's own local today, inside the query, so a forward row never decides a bound.
+    /// </summary>
+    private static Expression<Func<WeatherAstronomyDay, bool>> AstronomyUpToToday(
+        IReadOnlyDictionary<Guid, DateOnly> todays)
+    {
+        var day = Expr.Parameter(typeof(WeatherAstronomyDay), "d");
+        var pointId = Expr.Property(day, nameof(WeatherAstronomyDay.WeatherPointId));
+        var localDate = Expr.Property(day, nameof(WeatherAstronomyDay.LocalDate));
+        Expr? any = null;
+        foreach (var (id, today) in todays)
+        {
+            var term = Expr.AndAlso(
+                Expr.Equal(pointId, Parameter(id)),
+                Expr.LessThanOrEqual(localDate, Parameter(today)));
+            any = any is null ? term : Expr.OrElse(any, term);
+        }
+
+        var none = Expr.Constant(null, typeof(DateTime?));
+        var fetched = Expr.OrElse(
+            Expr.NotEqual(Expr.Property(day, nameof(WeatherAstronomyDay.SunFetchedAtUtc)), none),
+            Expr.NotEqual(Expr.Property(day, nameof(WeatherAstronomyDay.MoonFetchedAtUtc)), none));
+        var body = Expr.AndAlso(fetched, any!);
+        return Expr.Lambda<Func<WeatherAstronomyDay, bool>>(body, day);
+    }
+
+    /// <summary>A value EF sends as a query parameter, not a literal: a closure member, as a captured local would be.</summary>
+    private static Expr Parameter<T>(T value) =>
+        Expr.Property(
+            Expr.Constant(new Box<T>(value)), nameof(Box<T>.Value));
+
+    private sealed record Box<T>(T Value);
 
     public async Task<WeatherPreferences> PreferencesAsync(string userId, CancellationToken cancellationToken)
     {
@@ -662,27 +779,8 @@ public sealed class WeatherReadService
         return (dayStations, stations);
     }
 
-    private async Task<WeatherHistoryBounds> HistoryBoundsAsync(Guid pointId, CancellationToken cancellationToken)
-    {
-        var measured = await context.WeatherDays.AsNoTracking()
-            .Where(d => d.WeatherPointId == pointId && d.ObservedFetchedAtUtc != null)
-            .GroupBy(d => d.WeatherPointId)
-            .Select(g => new { From = g.Min(d => d.LocalDate), Through = g.Max(d => d.LocalDate) })
-            .FirstOrDefaultAsync(cancellationToken);
-        // "No station" is a lookup's answer, never the absence of one: an unresolved position is not reported
-        // as having no station just because nothing has asked Frost yet.
-        var resolvedAt = await context.WeatherPoints.AsNoTracking()
-            .Where(w => w.WeatherPointId == pointId).Select(w => w.StationResolvedAtUtc).FirstOrDefaultAsync(cancellationToken);
-        var stations = await context.WeatherStations.AsNoTracking().Where(st => st.WeatherPointId == pointId).ToListAsync(cancellationToken);
-        return new WeatherHistoryBounds
-        {
-            MeasuredFrom = measured?.From,
-            MeasuredThrough = measured?.Through,
-            HasObservationStation = WeatherStationGroups.HasAny(resolvedAt, stations),
-            Stations = WeatherStationGroups.Refs(stations),
-            ObservationsConfigured = await fetch.ObservationsConfiguredAsync(cancellationToken),
-        };
-    }
+    private Task<WeatherHistoryBounds> HistoryBoundsAsync(Guid pointId, CancellationToken cancellationToken) =>
+        new WeatherHistoryBoundsReader(context, fetch).ReadAsync(pointId, cancellationToken);
 
     private Task<bool> HasAnyDataAsync(Guid pointId, CancellationToken cancellationToken) =>
         context.WeatherDays.AsNoTracking().AnyAsync(d => d.WeatherPointId == pointId, cancellationToken);

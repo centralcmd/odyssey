@@ -46,6 +46,12 @@ public partial class WeatherForecastBody : IAsyncDisposable
     /// <summary>The measures the day cards show (the dashboard card's choice); every one by default.</summary>
     [Parameter] public WeatherTileMeasures Measures { get; set; } = WeatherTileMeasures.ShowAll;
 
+    /// <summary>
+    /// The MET feeds per day (the dashboard card only, design system · Weather.jsx <c>feeds</c>): sun, moon and air
+    /// quality on the tiles and in the hours. Null shows no feed.
+    /// </summary>
+    [Parameter] public WeatherCardDayFeeds? Feeds { get; set; }
+
     /// <summary>Up to nine days from today, as the design shows.</summary>
     internal const int DaysShown = 9;
 
