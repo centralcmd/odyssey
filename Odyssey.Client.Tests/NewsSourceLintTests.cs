@@ -16,6 +16,7 @@ namespace Odyssey.Client.Tests;
 /// <c>Pages/Internet/**</c>, the news components and the News status panel; the /news page (F2b) lands in the same
 /// folder and so inherits every check here.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class NewsSourceLintTests
 {
     private static IEnumerable<string> NewsFiles()

@@ -9,6 +9,7 @@ namespace Odyssey.Client.Tests;
 /// tile's own surface, and as a meaningful graphic it needs 3:1 (WCAG 2.2 1.4.11) in both themes. The colours are
 /// resolved from the stylesheet's declared token and the theme's palette, not restated here.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class CalendarImportRemovedTileContrastTests
 {
     [Fact]

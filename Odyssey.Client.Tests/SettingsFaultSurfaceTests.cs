@@ -24,6 +24,7 @@ namespace Odyssey.Client.Tests;
 /// through a full page render would cost far more than it proves.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class SettingsFaultSurfaceTests
 {
     private const string Window = nameof(SystemSettingsUpdate.ContractEndingWindowDays);

@@ -9,6 +9,7 @@ namespace Odyssey.Client.Tests;
 /// node is built with createElement + textContent, and MapLibre's attribution control stays off, so the
 /// style's own HTML attribution never reaches the DOM.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class LocationMapSourceLintTests
 {
     private static readonly string[] Forbidden =

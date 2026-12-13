@@ -19,6 +19,7 @@ namespace Odyssey.Client.Tests;
 /// ship.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class SettingAdvisoryTests
 {
     private static string ComponentMarkup() =>

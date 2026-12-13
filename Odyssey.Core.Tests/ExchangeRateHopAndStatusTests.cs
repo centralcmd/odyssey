@@ -12,6 +12,7 @@ namespace Odyssey.Core.Tests;
 /// future-dated <c>Upcoming</c> rows, the fetched-row write rules, the summary, and the one-ordering
 /// source-lint.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class ExchangeRateHopAndStatusTests
 {
     private static readonly DateTime Now = new(2026, 10, 23, 10, 0, 0, DateTimeKind.Utc);

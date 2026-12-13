@@ -728,7 +728,7 @@ public partial class CalendarPage
         var result = await CalendarApi.UpdateEventWithResultAsync(existing.CalendarEventId, update);
         if (!result.IsSuccess)
         {
-            Snackbar.Add($"Unable to reschedule event: {result.Error}", Severity.Error);
+            _ = result.OrToast(Snackbar, "Unable to reschedule event", requireInteraction: true);
             return;
         }
 

@@ -17,6 +17,7 @@ namespace Odyssey.Client.Tests;
 /// currency, the hidden caption naming that currency, Symbol as the row header, one hidden announcement per row
 /// with the visual delta and sparkline aria-hidden, and every card and row state.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class WatchlistCardTests
 {
     static WatchlistCardTests() => BunitContext.DefaultWaitTimeout = TimeSpan.FromSeconds(10);

@@ -30,6 +30,7 @@ namespace Odyssey.Client.Tests;
 /// replacement whose cleared fields go as <c>null</c> (§5.3).
 /// </para>
 /// </remarks>
+[Trait("Category", "SourceLint")]
 public class ContractEventSurfaceTests
 {
     private static readonly Guid ContractId = Guid.NewGuid();

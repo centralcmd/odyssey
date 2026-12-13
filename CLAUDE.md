@@ -104,6 +104,8 @@ between layers with Mapster.
 | `Finance/`, `Journal/` (+ `Journal/Interop/`) | The two main business modules |
 | `FileStorage/`, `Imaging/` | The object store and the one image-validation pipeline |
 | `Locations/`, `Weather/`, `Internet/` (news) | Places, weather points, the news reader |
+| `Books/`, `Recipes/` (+ `Recipes/Import/`) | The library and the recipe book |
+| `Ai/` | What every Claude flow shares: the processor facts, the API key, the message wire types |
 | `Jobs/`, `SystemSettings/` | What both hosts (API and worker) need: `IPeriodicJob`, settings resolution, the secret reader |
 | `Configuration/`, `Pagination/` | Config plumbing (`ConnectionStringConfiguration`, `GlobalizationGuard`) and the `ListQuery` clamps |
 | `UserAdministration/`, `Profiles/`, `Preferences/`, `Legal/`, `FileExport/` | Account-level services |
@@ -123,7 +125,7 @@ its allow-list of three older files may only shrink.
 |---|---|
 | *(root)*, `SystemSettings/` | `Odyssey.Dtos` — cross-module types, `SystemSettingsDefaults`, `SystemSettingsBounds` |
 | `Authorization/` | `Odyssey.Dtos.Authorization` — `PermissionClaims` |
-| `Application/`, `Finance/`, `Journal/`, `Internet/` | `Odyssey.Dtos.<Folder>` |
+| `Application/`, `Finance/`, `Journal/`, `Internet/`, `Books/`, `Recipes/` | `Odyssey.Dtos.<Folder>` |
 
 `Odyssey.Dtos` keeps **zero project references**; that is what lets the API and the WASM client name one
 symbol — the shared rule declarations (`ContractPartyRoleMatrix`, `SystemSettingsBounds`, `LocationAddressKey`)
@@ -286,6 +288,13 @@ Background and the dataset reference: [`docs/test-environment-and-e2e-spec.md`](
 | `Odyssey.E2ETests.Api` | API permissions/contracts over real HTTP + real login | a **running, seeded stack**; self-skips otherwise |
 | *perf* (`[Trait("Category", "Perf")]`) | Volume, memory and time budgets | `ODYSSEY_REQUIRE_TIER` naming `perf`; **skips otherwise**. Run on the Release PR by `perf.yml` |
 
+**Source-text tests carry `[Trait("Category", "SourceLint")]`** on the class: any test class that reads the
+tree through `SourceTree`, `ClientSource`, `RepositoryFiles`, `DesignSystemSource` or `SourceLint`
+(`SourceLintTraitTests` enforces it both ways). The trait is per class, so a class that mixes behaviour and
+source-text tests is in the tier whole, and `Category!=SourceLint` skips its behaviour tests too: put new
+source-text tests in a class of their own. Prefer a behavioural bUnit test to a new assertion on a code substring;
+when a source-text test breaks on a behaviour-preserving refactor, rewrite it as one.
+
 **Only an ABSENT prerequisite self-skips** (issue #257). A present-but-broken one (image pull, a stack that
 never turns healthy) **fails**. `ODYSSEY_REQUIRE_TIER=integration,e2e,e2e-api,design-system,perf` (or `all`)
 makes the absent case fail too — a CI job meant to run a tier must set it, or green can mean nothing ran.
@@ -353,6 +362,20 @@ per-page UI-state key is `<route>-page` (e.g. `contracts-page`).
 - **List-query binding models** (`QueryParams<TSortBy>`-derived, issue #277) are `sealed class` (query-string
   binding, not forms) and follow the same annotation rule; the `ListQuery` clamps stay in services as
   defense in depth.
+- **No new positional records** (`sealed record X(...)`), even for a response; the older ones in
+  `Dtos/Finance` are not a pattern. New DTOs in a folder follow that folder's file layout (one type per file in
+  `Dtos/Journal`, grouped files elsewhere).
+
+**Decimal columns name `MoneyBounds`** (`AmountPrecision`/`AmountScale`, `ExchangeRatePrecision`/`ExchangeRateScale`),
+never a literal `(18, 6)`.
+
+**An API error toast goes through `ApiInteropExtensions`** (`OrToast`, `Toast`, `ValueOrToast`, …), never a
+hand-rolled `Snackbar.Add($"Unable to …: {result.Error}", Severity.Error)`. A failed write passes
+`requireInteraction: true`, so the error stays until dismissed (WCAG 2.2.1, issue #517).
+
+**Placement for new client code:** a routed page is named `*Page` (rename an old `*Card` page when a change
+touches it), and a new account or admin page goes in a folder, not loose in `Pages/`. Move existing files only
+alongside feature work; `MergedProjectNamespaceLayoutTests` must stay green after any namespace move.
 
 ## Code Style
 
@@ -363,6 +386,15 @@ with comments used sparingly. Two rules the build enforces (`EnforceCodeStyleInB
   the build). Analyzers don't see `.razor` `@code` blocks, so review covers those.
 - **Doc comments must stay valid**: a stale `cref`/`paramref` or malformed doc XML fails the build. A cref to a type in
   a project this one cannot reference is written as `<c>…</c>`.
+
+**A comment explains why the code looks like this now; its history lives in git and the issue.** Keep one issue
+reference per rationale, write no "previously …, then …" narrative, and never keep a running count in a comment
+(assert it in code instead). Security rationale (rate limits, SSRF, the key ring) always stays. Trim a changelog
+comment when you touch its file.
+
+**A file over 800 lines needs a reason in the PR.** Split along seams that already exist (export/import,
+read/write, a dialog's sub-forms as child components; see `CalendarIcsService.{Export,Import,ImportApply}`) when a
+feature touches it, never as a big-bang change.
 
 **Whitespace is checked in CI** (`dotnet format whitespace Odyssey.sln --verify-no-changes`, `ci.yml`) against
 `.editorconfig` — one member per line in object initializers among it. Run `dotnet format whitespace Odyssey.sln`

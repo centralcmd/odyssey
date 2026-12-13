@@ -20,6 +20,7 @@ namespace Odyssey.Client.Tests;
 /// AddPropertyEventModal.jsx), rendered rather than derived: the rail, the matrix-driven picker, the
 /// system-only rules, and the full-replacement edit.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class PropertyEventSurfaceTests
 {
     private static readonly Guid PropertyId = Guid.NewGuid();

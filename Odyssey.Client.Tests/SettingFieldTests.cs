@@ -15,6 +15,7 @@ namespace Odyssey.Client.Tests;
 /// edits the markup.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class SettingFieldTests
 {
     private static string Component(string name) =>

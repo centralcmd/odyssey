@@ -11,6 +11,7 @@ namespace Odyssey.Client.Tests;
 /// builds, and the Stations list under the map. The history's Measured at line is in
 /// <see cref="WeatherHistorySectionTests"/>; the map's handling of the pins in <see cref="LocationMapTests"/>.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class WeatherStationsUiTests
 {
     private static WeatherPointStation Station(

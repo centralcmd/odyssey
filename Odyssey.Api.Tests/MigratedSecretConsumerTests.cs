@@ -27,6 +27,7 @@ namespace Odyssey.Api.Tests;
 /// distinctive sentinel that must not appear anywhere in the outcome or the log.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class MigratedSecretConsumerTests
 {
     /// <summary>

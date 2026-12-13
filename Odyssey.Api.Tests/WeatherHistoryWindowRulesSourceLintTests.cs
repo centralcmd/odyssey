@@ -14,6 +14,7 @@ namespace Odyssey.Api.Tests;
 /// scan set is asserted non-empty, so a moved folder cannot make the lint pass forever (the
 /// <c>EstimateEffectiveDatingTests</c> precedent).
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class WeatherHistoryWindowRulesSourceLintTests
 {
     private static readonly string RulesFile = Path.Combine("Odyssey.Dtos", "Journal", "WeatherHistoryWindowDtos.cs");

@@ -18,6 +18,7 @@ namespace Odyssey.Client.Tests;
 /// build, and does not even render blank — it silently renders as "Other". These tests assert the
 /// registries and the enums they mirror are the same set, in both directions.
 /// </remarks>
+[Trait("Category", "SourceLint")]
 public class OdsTypeRegistriesTests
 {
     /// <summary>Every registry paired with the enum it mirrors. Add a row when a registry is added.</summary>

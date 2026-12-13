@@ -11,6 +11,7 @@ namespace Odyssey.Client.Tests;
 /// value total. The rows come from <see cref="PropertyValueSummary.UnconvertedProperties"/>, so these
 /// pin what the page does with them — which rows it keeps and what the copy says.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class PropertyRateGapTests
 {
     private static readonly Guid Cabin = Guid.Parse("11111111-1111-1111-1111-111111111111");

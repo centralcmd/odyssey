@@ -24,6 +24,7 @@ namespace Odyssey.Api.Tests;
 /// Endpoint contract for property documents (issue #210 §5): attach, list, update, download and detach,
 /// their claim gating, validation, the shared content-type allow-list and the absence of a cap.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class PropertyFilesApiTests(PropertyFilesApiTests.Host host) : SharedApiHostTests<PropertyFilesApiTests.Host>(host)
 {
     private const string ActorUserId = "property-doc-actor";

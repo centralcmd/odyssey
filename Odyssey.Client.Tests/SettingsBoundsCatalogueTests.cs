@@ -46,19 +46,8 @@ public class SettingsBoundsCatalogueTests
     }
 
     /// <summary>
-    /// Scope, stated rather than implied: 68 int rows since issue #665 added the nearest weather point cutoff; 67 with the news per-fetch item cap; 65 int rows since issue #606 added the news full-article page size cap; 59 int rows since issue #521 added the calendar link cap (58 since issue #508
-    /// added the two news OPML import caps, 56 before,
-    /// since issue #473 added the eight News caps; 48 before that; 46 of 54 numeric rows, 45 of 53 before issue
-    /// #409 added the background-job run retention, 44 of 52 before issue
-    /// #346 added the file-storage deletion grace, 43 of 51 before issue
-    /// #349 added the exchange-rate sync interval, 41 of 49 before issue #348 added the weather
-    /// refresh interval and tracked cap, 40 of 48 before issue
-    /// #167 added the per-property smart-tag cap, 45 of 53 before the
-    /// standalone insurance-policy feature was removed with its five knobs; 48 of 56 before the
-    /// standalone subscriptions feature went with its three summary limits; 47 of 55 before issue #166
-    /// added the per-contract smart-tag cap, 44 of 52 before the Contracts summary gained its two
-    /// windows and its next-charge row cap, 43 of 51 before issue #135 added the per-contract term
-    /// cap).
+    /// Scope, stated rather than implied: the guard covers every numeric <c>int</c> row, and the count below pins
+    /// it, so a new row is a deliberate change to this test.
     /// The eight <c>CapacityLimit?</c> rows are correctly excluded by the
     /// <c>int?</c> selector — their properties carry no <c>[Range]</c> at all, so their
     /// <c>Min: 1, Max: 1_000_000</c> is a client-only invention with no server end to name.
@@ -66,7 +55,6 @@ public class SettingsBoundsCatalogueTests
     [Fact]
     public void The_guard_covers_every_int_row()
     {
-        // 71 since issue #696 added the alert and air-quality intervals and the feed backfill limit.
         Assert.Equal(71, NumericRows.Count);
         Assert.Equal(
             8,

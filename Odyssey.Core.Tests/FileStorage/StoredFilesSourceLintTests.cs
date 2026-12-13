@@ -10,6 +10,7 @@ namespace Odyssey.Core.Tests.FileStorage;
 /// avatar path writes the <c>ContactAvatars</c> feature, and Finance code takes no new dependency on Journal.
 /// Comments are stripped before matching, so a doc comment naming <c>FileBlob</c> is not a read.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public partial class StoredFilesSourceLintTests
 {
     private static readonly string[] ProductionProjects = ["Odyssey.Core", "Odyssey.Api", "Odyssey.Worker"];

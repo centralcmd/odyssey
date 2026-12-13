@@ -16,6 +16,7 @@ namespace Odyssey.Client.Tests;
 /// is picked up without the dialog re-rendering. The markup half is asserted by render, the visibility
 /// half from the stylesheet, since bUnit applies no CSS.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class ModalRequiredLegendTests
 {
     [Fact]

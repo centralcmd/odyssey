@@ -11,6 +11,7 @@ namespace Odyssey.Core.Tests;
 /// silently gaining every one of them. <c>LocationClaims.Trusted</c> is an explicit opt-in for the seeder and
 /// tests only, and never appears in a host or the business-logic project.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public partial class LocationClaimsFailClosedLintTests
 {
     private static readonly string[] ProductionProjects = ["Odyssey.Core", "Odyssey.Api", "Odyssey.Worker"];

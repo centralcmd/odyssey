@@ -14,6 +14,7 @@ namespace Odyssey.Client.Tests;
 /// drop, and heading rows. The pointer geometry and the key-dependent event control are JS
 /// (<c>wwwroot/js/sortable-list.js</c>); its contract is pinned by a source check here.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class OdsSortableListTests
 {
     private static BunitContext NewContext()

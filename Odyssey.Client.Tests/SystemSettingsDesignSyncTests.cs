@@ -20,6 +20,7 @@ namespace Odyssey.Client.Tests;
 /// system-settings-data.js): the section order, the explicit tighten-only rows, the per-row "last
 /// changed" stamp, the header rollup's label and the persistent alert a 403 save raises.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class SystemSettingsDesignSyncTests
 {
     private const string DesignData = "ui_kits/web/system-settings-data.js";

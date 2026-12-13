@@ -19,6 +19,7 @@ namespace Odyssey.Client.Tests;
 /// server's preview, echoes its <c>UpdatedAt</c> verbatim, sends a name only when it was edited, and
 /// turns the two <c>409</c>s into the refusal and the stale state rather than a toast.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class ContactConvertDialogTests : IAsyncLifetime
 {
     private static readonly DateTime UpdatedAt = new(2026, 10, 21, 9, 12, 44, 123, DateTimeKind.Utc);

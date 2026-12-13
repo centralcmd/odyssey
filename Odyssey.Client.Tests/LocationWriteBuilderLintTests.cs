@@ -9,6 +9,7 @@ namespace Odyssey.Client.Tests;
 /// argument (§5.2, AC 1) — a path added later (an occurrence override, a series split, a duplicate, an inline
 /// edit) fails here until it uses them. And the location surfaces render plain text only (AC 12, SEC N3).
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class LocationWriteBuilderLintTests
 {
     private static IEnumerable<string> ClientCode() =>

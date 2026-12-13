@@ -25,6 +25,7 @@ namespace Odyssey.Client.Tests;
 /// that drift is half of what issue #97 reports.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class ChartAxisContrastTests
 {
     /// <summary>WCAG 2.2 SC 1.4.11 (Non-text Contrast, Level AA) for graphical objects.</summary>

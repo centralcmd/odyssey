@@ -16,6 +16,7 @@ namespace Odyssey.Client.Tests;
 /// The calendar page's half of issue #522: the attachment indicator on every event surface (§3.3) and the export flow's
 /// attachments choice (§3.4, v3 §A, v4). Each test names the acceptance criterion it proves.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class CalendarAttachmentPageTests
 {
     static CalendarAttachmentPageTests() => BunitContext.DefaultWaitTimeout = TimeSpan.FromSeconds(10);

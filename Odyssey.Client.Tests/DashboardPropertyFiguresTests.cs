@@ -22,6 +22,7 @@ namespace Odyssey.Client.Tests;
 /// browser), so, per <see cref="DashboardFiguresTests"/>, the rules live in pure functions and are
 /// asserted there; the source-lints prove <c>Home</c> reaches them only through the gate.
 /// </remarks>
+[Trait("Category", "SourceLint")]
 public class DashboardPropertyFiguresTests
 {
     static DashboardPropertyFiguresTests() => BunitContext.DefaultWaitTimeout = TimeSpan.FromSeconds(10);

@@ -17,6 +17,7 @@ namespace Odyssey.Client.Tests;
 /// carrying the route and the expiry reason. Asking first is the accessibility half (WCAG 2.2.1,
 /// 3.3.4) — a silent reload would discard unsaved input with no warning.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class SessionExpiryRedirectTests
 {
     private const string Route = "/accounts";

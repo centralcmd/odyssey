@@ -20,6 +20,7 @@ namespace Odyssey.Api.Tests;
 /// last-known-good watermark with no expiry. A row per lookup here means a future copy that drifts fails
 /// by name.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class SettingsLookupReadPathContractTests
 {
     /// <summary>One lookup, reduced to the one key it is probed through.</summary>

@@ -7,6 +7,7 @@ namespace Odyssey.Client.Tests;
 /// Source-lints for the album icon work (issue #406): the album glyph has one declaration, and an album
 /// <c>PUT</c> body is built in only two places.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class AlbumSourceLintTests
 {
     /// <summary>

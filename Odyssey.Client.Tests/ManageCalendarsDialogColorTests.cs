@@ -20,6 +20,7 @@ namespace Odyssey.Client.Tests;
 /// without No color, a Custom hex saved canonical, and an empty Custom hex that blocks the save with
 /// the picker's own message rather than sending anything.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class ManageCalendarsDialogColorTests : IAsyncLifetime
 {
     private readonly BunitContext ctx = new();

@@ -18,6 +18,7 @@ namespace Odyssey.Client.Tests;
 /// rendered — bUnit computes no styles — so it pins the declarations that produce the ratios, the
 /// <c>SettingAdvisoryTests</c> pattern.
 /// </remarks>
+[Trait("Category", "SourceLint")]
 public class PageHeaderAccessibilityTests
 {
     static PageHeaderAccessibilityTests() => BunitContext.DefaultWaitTimeout = TimeSpan.FromSeconds(10);

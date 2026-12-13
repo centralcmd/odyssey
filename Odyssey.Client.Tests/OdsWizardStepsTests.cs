@@ -14,6 +14,7 @@ namespace Odyssey.Client.Tests;
 /// <c>aria-current="step"</c>, every state in words as well as the disc, and the wizard dialog's head, width class
 /// and footer.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class OdsWizardStepsTests
 {
     private static readonly IReadOnlyList<OdsWizardStep> Three =

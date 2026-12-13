@@ -20,6 +20,7 @@ namespace Odyssey.Client.Tests;
 /// trip. A lint is the cheapest thing that fails when the await is dropped or moved after the build.
 /// </para>
 /// </remarks>
+[Trait("Category", "SourceLint")]
 public class StagedCreateSettleGateTests
 {
     /// <summary>

@@ -33,6 +33,7 @@ namespace Odyssey.Client.Tests;
 /// catalogue can be inspected directly instead of being pattern-matched as text.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class SettingsCatalogueTests
 {
     private static IReadOnlyList<Settings.SettingItem> AllItems => Settings.AllItems.ToList();

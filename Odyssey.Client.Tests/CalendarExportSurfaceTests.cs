@@ -21,6 +21,7 @@ namespace Odyssey.Client.Tests;
 /// occurrence-or-series prompt (E4), the event dialog's Export (E5) and <see cref="OdsIconButton"/>'s busy state —
 /// plus the source-lint that keeps byte-returning exports out of the calendar pages (AC 1).
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class CalendarExportSurfaceTests
 {
     static CalendarExportSurfaceTests() => BunitContext.DefaultWaitTimeout = TimeSpan.FromSeconds(10);

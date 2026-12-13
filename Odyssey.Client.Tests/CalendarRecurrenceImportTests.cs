@@ -15,6 +15,7 @@ namespace Odyssey.Client.Tests;
 /// no-permission wording for a gated series, and the plain-text, capped skip titles. Test names carry the acceptance
 /// criterion they prove.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class CalendarRecurrenceImportTests
 {
     static CalendarRecurrenceImportTests() => BunitContext.DefaultWaitTimeout = TimeSpan.FromSeconds(10);

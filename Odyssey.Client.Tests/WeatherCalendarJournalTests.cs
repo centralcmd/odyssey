@@ -28,6 +28,7 @@ namespace Odyssey.Client.Tests;
 /// markup-free source.
 /// </summary>
 [Collection(nameof(WeatherWidgetSeam))]
+[Trait("Category", "SourceLint")]
 public class WeatherCalendarJournalTests : IDisposable
 {
     private static readonly WeatherPointRef Oslo = new() { WeatherPointId = Guid.Parse("6f9619ff-8b86-d011-b42d-00cf4fc964ff"), Name = "Oslo" };

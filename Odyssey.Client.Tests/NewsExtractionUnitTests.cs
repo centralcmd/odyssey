@@ -22,6 +22,7 @@ namespace Odyssey.Client.Tests;
 /// The extraction bar's derivation and rendering per state (issue #606 §3.3–§3.4; AC 7, 8, 18), the feed dialog's two
 /// fields (§3.6; AC 12), the feed card tile, the job's presentation and the source-lints (AC 10, 11).
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class NewsExtractionUnitTests
 {
     private static readonly DateTime Clock = Now.UtcDateTime;

@@ -11,6 +11,7 @@ namespace Odyssey.Client.Tests;
 /// that well follows it. The rules live in <see cref="DashboardFigures"/>; the page returns early off the browser,
 /// so its wiring is checked in source.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class DashboardAllocationCurrencyTests
 {
     private static AccountTotals Totals(string code) =>

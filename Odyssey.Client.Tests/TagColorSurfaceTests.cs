@@ -18,6 +18,7 @@ namespace Odyssey.Client.Tests;
 /// The client half of tag colours (issue #394): the <see cref="UserColor"/> sink, the colour picker, the
 /// avatar and chip parameters, the chip components and the tag-admin write body.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class TagColorSurfaceTests : IAsyncLifetime
 {
     private readonly BunitContext ctx = new();

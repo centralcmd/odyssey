@@ -43,6 +43,7 @@ namespace Odyssey.Api.Tests;
 /// halves depend on, which is text in files no assembly compiles.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class SecretSettingsInfrastructureTests
 {
     private const string KeysPath = "/var/odyssey/dataprotection-keys";

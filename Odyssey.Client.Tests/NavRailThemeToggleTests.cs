@@ -8,6 +8,7 @@ namespace Odyssey.Client.Tests;
 /// The rail has no light/dark toggle (design system, AppShell.jsx): the theme is set in User → Preferences only,
 /// so the rail ends with the active module's page buttons.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class NavRailThemeToggleTests
 {
     [Theory]

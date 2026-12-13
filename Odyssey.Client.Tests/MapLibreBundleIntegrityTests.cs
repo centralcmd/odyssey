@@ -10,6 +10,7 @@ namespace Odyssey.Client.Tests;
 /// unreviewed change to any of them fails CI. A bump updates these hashes, the folder's README and its
 /// re-check record in one change.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class MapLibreBundleIntegrityTests
 {
     private const string Version = "6.14.0";

@@ -18,6 +18,7 @@ namespace Odyssey.Api.Tests;
 /// <c>properties.read</c> <b>and</b> <c>properties.estimates.read</c> — and for anyone else both
 /// endpoints answer exactly the accounts-only figure, byte for byte, whatever the property tables hold.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class PropertyNetWorthApiTests
 {
     private const string ActorUserId = "property-net-worth-actor-id";
