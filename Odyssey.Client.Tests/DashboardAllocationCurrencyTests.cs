@@ -1,4 +1,18 @@
+using System.Net;
+using System.Reflection;
+using System.Security.Claims;
+using Bunit;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.Extensions.DependencyInjection;
+using Moq;
+using MudBlazor;
+using MudBlazor.Services;
+using Odyssey.ApiClient;
+using Odyssey.ApiClient.Resources;
+using Odyssey.Client.Components;
 using Odyssey.Client.Pages.Finance;
+using Odyssey.Client.Services;
+using Odyssey.Client.Theme;
 using Odyssey.Dtos.Finance;
 using Xunit;
 
@@ -8,9 +22,16 @@ namespace Odyssey.Client.Tests;
 /// The allocation wells' currencies (Odyssey Design System · Dashboard · AllocationCard): each well — assets and
 /// liabilities — has its own settings button, dialog and currency, kept in the <c>home-page</c> page state, so one
 /// can read NOK while the other reads SEK. Any currency but the main one fetches the totals again in it, and only
-/// that well follows it. The rules live in <see cref="DashboardFigures"/>; the page returns early off the browser,
-/// so its wiring is checked in source.
+/// that well follows it. The rules live in <see cref="DashboardFigures"/> and are tested directly; the page's wiring
+/// is rendered.
 /// </summary>
+/// <remarks>
+/// <c>FinanceDashboard</c> loads nothing outside a browser (<c>OperatingSystem.IsBrowser()</c>), so the state its
+/// browser-only initialiser would have set — the accounts permission, the currency options, the header's totals — is
+/// set by name, the way <see cref="UnifiedLocationsWritePathRenderTests"/> does; the first-load fan-out is called by
+/// name for the same reason. Everything after that goes through the rendered page: its buttons, its dialogs, its
+/// donuts, the API it calls and the page state it saves. A renamed member fails <see cref="Field"/> loudly.
+/// </remarks>
 public class DashboardAllocationCurrencyTests
 {
     private static AccountTotals Totals(string code) =>
@@ -76,110 +97,202 @@ public class DashboardAllocationCurrencyTests
     }
 
     [Fact]
-    public void A_failure_that_beats_the_headers_totals_on_the_first_load_is_still_announced()
+    public async Task A_failure_that_beats_the_headers_totals_on_the_first_load_is_still_announced()
     {
-        var source = CodeBehind();
-        var accounts = Between(source, "private async Task LoadAccountsAsync()", "private async Task LoadHistoryAsync()");
-        var all = Between(source, "private async Task LoadTotalsAndAllocationAsync()", "// The reconstructed series");
-        var announce = Between(source, "private void AnnounceAllocationFallback(AllocationPick pick)", "// Raised by the dialog");
+        var header = new TaskCompletionSource<ApiResult<AccountTotals>>();
+        await using var harness = new Harness();
+        harness.Accounts.Setup(a => a.GetTotalsAsync("NOK", It.IsAny<CancellationToken>())).Returns(header.Task);
+        harness.Answer("EUR", success: false);
+        var page = harness.Render();
+        Set(page.Instance, "_totals", null);
+        // The asset well's pick, kept from an earlier visit.
+        await page.InvokeAsync(() => Call(page.Instance, "ResolveKeptCurrenciesAsync", null, "EUR", null));
 
-        // The first load fetches the header's totals and both wells' side by side, then announces once all settled.
-        Assert.Contains("var totalsTask = LoadTotalsAndAllocationAsync();", accounts, StringComparison.Ordinal);
-        Assert.Contains(
-            "await Task.WhenAll(LoadTotalsAsync(), LoadAllocationAsync(_assetAllocation), LoadAllocationAsync(_liabilityAllocation));",
-            all, StringComparison.Ordinal);
-        var settled = all.IndexOf("await Task.WhenAll(", StringComparison.Ordinal);
-        Assert.True(all.IndexOf("AnnounceAllocationFallback(_assetAllocation);", StringComparison.Ordinal) > settled,
-            "The first load must announce the asset well after all fetches settle.");
-        Assert.True(all.IndexOf("AnnounceAllocationFallback(_liabilityAllocation);", StringComparison.Ordinal) > settled,
-            "The first load must announce the liability well after all fetches settle.");
+        // The first load fetches the header's totals and both wells' side by side: the EUR well fails first.
+        var load = page.InvokeAsync(() => Call(page.Instance, "LoadTotalsAndAllocationAsync"));
+        harness.Accounts.Verify(a => a.GetTotalsAsync("EUR", It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Empty(harness.Snackbar.ShownSnackbars);
 
-        // Said once: the failure is cleared when announced, and names its well.
-        Assert.Contains("DashboardFigures.AllocationFallbackToAnnounce(pick.UnannouncedFailure, _totals)", announce, StringComparison.Ordinal);
-        Assert.Contains("pick.UnannouncedFailure = null;", announce, StringComparison.Ordinal);
-        Assert.Contains("DashboardFigures.AllocationFallbackMessage(pick.Side, code, _mainCurrencyCode)", announce, StringComparison.Ordinal);
+        // Announced once everything has settled, naming its well — and said once only.
+        header.SetResult(Ok(Totals("NOK")));
+        await load;
+        var shown = Assert.Single(harness.Snackbar.ShownSnackbars);
+        Assert.Equal("Couldn’t load the asset allocation in EUR. Showing it in NOK.", shown.Message);
+        Assert.Equal(Severity.Warning, shown.Severity);
     }
 
     [Fact]
-    public void Each_well_is_fetched_in_its_own_currency_and_the_header_keeps_the_main_one()
+    public async Task Each_well_is_fetched_in_its_own_currency_and_the_header_keeps_the_main_one()
     {
-        var source = CodeBehind();
-        var load = Between(source, "private async Task LoadAllocationAsync(AllocationPick pick)", "// The pick is a setting");
+        await using var harness = new Harness();
+        harness.Answer("EUR", success: true);
+        harness.Answer("SEK", success: false);
+        var page = harness.Render();
+
+        await harness.ApplyAsync(page, "Asset allocation settings", "EUR");
+
+        // The asset well alone is fetched again and drawn in EUR; the liability well keeps the header's NOK.
+        harness.Accounts.Verify(a => a.GetTotalsAsync("EUR", It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Equal("Asset allocation in EUR", AssetsLabel(page));
+        Assert.Equal("Liability allocation in NOK", LiabilitiesLabel(page));
+
+        // A failed fetch is said, the well falls back to the header's totals, and the pick (a setting) stays.
+        await harness.ApplyAsync(page, "Liability allocation settings", "SEK");
+        Assert.Equal("Liability allocation in NOK", LiabilitiesLabel(page));
+        Assert.Equal("Couldn’t load the liability allocation in SEK. Showing it in NOK.", Assert.Single(harness.Snackbar.ShownSnackbars).Message);
+        Assert.Equal("SEK", harness.Dialog(page, "Liability allocation settings").Instance.Value);
+        Assert.Equal("Asset allocation in EUR", AssetsLabel(page));
 
         // The main currency needs no second call: the header's totals are already in it.
-        Assert.Contains("if (pick.CurrencyCode is not { } code)", load, StringComparison.Ordinal);
-        Assert.Contains("Accounts.GetTotalsAsync(code)", load, StringComparison.Ordinal);
-        Assert.Contains("version != pick.Request", load, StringComparison.Ordinal);
-        Assert.Contains("Accounts.GetTotalsAsync(_mainCurrencyCode)", source, StringComparison.Ordinal);
-        Assert.Contains("private decimal? NetWorth => _totals?.NetWorth;", source, StringComparison.Ordinal);
-        // A failed fetch is said, and the pick (a setting) stays.
-        Assert.Contains("pick.UnannouncedFailure = pick.Totals is null ? code : null;", load, StringComparison.Ordinal);
-        Assert.Contains("AnnounceAllocationFallback(pick);", load, StringComparison.Ordinal);
-        Assert.DoesNotContain("pick.CurrencyCode =", load, StringComparison.Ordinal);
-        // Each well is drawn and formatted from its own totals, through the rules tested above.
-        Assert.Contains("DashboardFigures.ShownAllocation(_assetAllocation.Totals, _totals)", source, StringComparison.Ordinal);
-        Assert.Contains("DashboardFigures.ShownAllocation(_liabilityAllocation.Totals, _totals)", source, StringComparison.Ordinal);
-        Assert.Contains("DashboardFigures.AllocationCurrency(ShownAssetAllocation, _mainCurrencyCode)", source, StringComparison.Ordinal);
-        Assert.Contains("DashboardFigures.AllocationCurrency(ShownLiabilityAllocation, _mainCurrencyCode)", source, StringComparison.Ordinal);
+        await harness.ApplyAsync(page, "Asset allocation settings", "NOK");
+        harness.Accounts.Verify(a => a.GetTotalsAsync("NOK", It.IsAny<CancellationToken>()), Times.Never);
+        Assert.Equal("Asset allocation in NOK", AssetsLabel(page));
     }
 
     [Fact]
-    public void Both_currencies_are_kept_with_the_rest_of_the_page_state()
+    public async Task Both_currencies_are_kept_with_the_rest_of_the_page_state()
     {
-        var source = CodeBehind();
-        var save = Between(source, "private void SavePageState()", "});");
-        var apply = Between(source, "private async Task ApplyAllocationCurrencyAsync(AllocationPick pick, string code)", "// A well's totals");
+        await using var harness = new Harness();
+        harness.Answer("EUR", success: true);
+        harness.Answer("SEK", success: true);
+        var page = harness.Render();
 
-        Assert.Contains("AssetAllocationCurrencyCode = _assetAllocation.CurrencyCode", save, StringComparison.Ordinal);
-        Assert.Contains("LiabilityAllocationCurrencyCode = _liabilityAllocation.CurrencyCode", save, StringComparison.Ordinal);
-        Assert.Contains("NetWorthRange = _range", save, StringComparison.Ordinal);
-        // The shared pre-split field is read to migrate, never written again.
-        Assert.DoesNotContain(" AllocationCurrencyCode =", save, StringComparison.Ordinal);
-        Assert.Contains("pick.CurrencyCode = DashboardFigures.KeptCurrency(code, _currencyOptions, _mainCurrencyCode);", apply, StringComparison.Ordinal);
-        Assert.Contains("SavePageState();", apply, StringComparison.Ordinal);
-        Assert.Contains("await LoadAllocationAsync(pick);", apply, StringComparison.Ordinal);
-        Assert.Contains("DashboardFigures.KeptAllocationCurrencies(kept)", source, StringComparison.Ordinal);
-        Assert.Contains(
-            "_assetAllocation.CurrencyCode = DashboardFigures.KeptCurrency(keptAsset, _currencyOptions, _mainCurrencyCode);",
-            source, StringComparison.Ordinal);
-        Assert.Contains(
-            "_liabilityAllocation.CurrencyCode = DashboardFigures.KeptCurrency(keptLiability, _currencyOptions, _mainCurrencyCode);",
-            source, StringComparison.Ordinal);
-        // Only one place writes the page state, so no surface's save can drop another's setting.
-        Assert.Single(System.Text.RegularExpressions.Regex.Matches(source, @"PageState\.QueueSave\("));
+        await harness.ApplyAsync(page, "Asset allocation settings", "EUR");
+        await harness.ApplyAsync(page, "Liability allocation settings", "SEK");
+
+        // One save per pick, each carrying both wells and the chart's own settings; the shared pre-split field
+        // is never written again.
+        Assert.Equal(2, harness.Saved.Count);
+        Assert.Equal(("EUR", (string?)null), (harness.Saved[0].AssetAllocationCurrencyCode, harness.Saved[0].LiabilityAllocationCurrencyCode));
+        var last = harness.Saved[1];
+        Assert.Equal(("EUR", "SEK"), (last.AssetAllocationCurrencyCode, last.LiabilityAllocationCurrencyCode));
+        Assert.Equal(NetWorthRange.Default, last.NetWorthRange);
+        Assert.All(harness.Saved, state => Assert.Null(state.AllocationCurrencyCode));
+
+        // A currency that is no longer active is not kept: the well follows the main currency again.
+        await harness.ApplyAsync(page, "Asset allocation settings", "XYZ");
+        Assert.Null(harness.Saved[^1].AssetAllocationCurrencyCode);
+
+        // Kept picks seed each well's dialog on the next visit (an older shared pick seeds both).
+        var next = harness.Render();
+        await next.InvokeAsync(() => Call(next.Instance, "ResolveKeptCurrenciesAsync", null, "EUR", "SEK"));
+        next.Render();
+        Assert.Equal("EUR", harness.Dialog(next, "Asset allocation settings").Instance.Value);
+        Assert.Equal("SEK", harness.Dialog(next, "Liability allocation settings").Instance.Value);
     }
 
     [Fact]
-    public void Each_allocation_well_has_its_own_settings_button_and_currency_dialog()
+    public async Task Each_allocation_well_has_its_own_settings_button_and_currency_dialog()
     {
-        var markup = Markup();
+        await using var harness = new Harness();
+        var page = harness.Render();
 
-        Assert.Contains("AriaLabel=\"Asset allocation settings\"", markup, StringComparison.Ordinal);
-        Assert.Contains("AriaLabel=\"Liability allocation settings\"", markup, StringComparison.Ordinal);
-        Assert.Single(System.Text.RegularExpressions.Regex.Matches(markup, @"_assetAllocation\.DialogOpen = true"));
-        Assert.Single(System.Text.RegularExpressions.Regex.Matches(markup, @"_liabilityAllocation\.DialogOpen = true"));
-        Assert.Contains("<CurrencySettingsDialog Title=\"Asset allocation settings\" @bind-Open=\"_assetAllocation.DialogOpen\"", markup, StringComparison.Ordinal);
-        Assert.Contains("<CurrencySettingsDialog Title=\"Liability allocation settings\" @bind-Open=\"_liabilityAllocation.DialogOpen\"", markup, StringComparison.Ordinal);
-        Assert.Contains("OnApply=\"ApplyAssetAllocationCurrencyAsync\"", markup, StringComparison.Ordinal);
-        Assert.Contains("OnApply=\"ApplyLiabilityAllocationCurrencyAsync\"", markup, StringComparison.Ordinal);
-        // Each well is formatted and named in its own currency.
-        Assert.Contains("AssetsFormat=\"AssetAllocationFormat\"", markup, StringComparison.Ordinal);
-        Assert.Contains("LiabilitiesFormat=\"LiabilityAllocationFormat\"", markup, StringComparison.Ordinal);
-        Assert.Contains("AssetsAriaLabel=\"@($\"Asset allocation in {ShownAssetAllocationCurrency}\")\"", markup, StringComparison.Ordinal);
-        Assert.Contains("LiabilitiesAriaLabel=\"@($\"Liability allocation in {ShownLiabilityAllocationCurrency}\")\"", markup, StringComparison.Ordinal);
+        Assert.False(harness.Dialog(page, "Asset allocation settings").Instance.Open);
+        page.Find("button[aria-label='Asset allocation settings']").Click();
+        Assert.True(harness.Dialog(page, "Asset allocation settings").Instance.Open);
+        Assert.False(harness.Dialog(page, "Liability allocation settings").Instance.Open);
+
+        page.Find("button[aria-label='Liability allocation settings']").Click();
+        Assert.True(harness.Dialog(page, "Liability allocation settings").Instance.Open);
+
+        // Each well is named in its own currency, the main one until a pick lands.
+        Assert.Equal("Asset allocation in NOK", AssetsLabel(page));
+        Assert.Equal("Liability allocation in NOK", LiabilitiesLabel(page));
+        Assert.Equal("NOK", harness.Dialog(page, "Asset allocation settings").Instance.Value);
     }
 
-    private static string Between(string source, string start, string end)
+    // Each well is its own OdsAllocationDonuts, and its donut draws the labelled svg only when the well has slices;
+    // the label each is handed is what names the well.
+    private static string? AssetsLabel(IRenderedComponent<FinanceDashboard> page) =>
+        Assert.Single(page.FindComponents<OdsAllocationDonuts>(), d => d.Instance.AssetsAriaLabel is not null).Instance.AssetsAriaLabel;
+
+    private static string? LiabilitiesLabel(IRenderedComponent<FinanceDashboard> page) =>
+        Assert.Single(page.FindComponents<OdsAllocationDonuts>(), d => d.Instance.LiabilitiesAriaLabel is not null).Instance.LiabilitiesAriaLabel;
+
+    private static ApiResult<AccountTotals> Ok(AccountTotals totals) => ApiResult<AccountTotals>.Success(totals, HttpStatusCode.OK);
+
+    private static FieldInfo Field(object component, string name) =>
+        component.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)
+        ?? throw new InvalidOperationException($"{component.GetType().Name}.{name} was renamed; update this test.");
+
+    private static void Set(object component, string name, object? value) => Field(component, name).SetValue(component, value);
+
+    private static Task Call(object component, string name, params object?[] args) =>
+        (Task)(component.GetType().GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)
+            ?? throw new InvalidOperationException($"{component.GetType().Name}.{name} was renamed; update this test."))
+        .Invoke(component, args)!;
+
+    /// <summary>
+    /// The dashboard with the accounts permission, NOK as the main currency, three active currencies and the
+    /// header's totals landed: what its browser-only initialiser would have left behind.
+    /// </summary>
+    private sealed class Harness : IAsyncDisposable
     {
-        var from = source.IndexOf(start, StringComparison.Ordinal);
-        Assert.True(from >= 0, $"FinanceDashboard.razor.cs no longer contains '{start}'.");
-        var to = source.IndexOf(end, from, StringComparison.Ordinal);
-        return to < 0 ? source[from..] : source[from..to];
+        private readonly BunitContext ctx = new();
+
+        public Harness()
+        {
+            ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+            ctx.Services.AddMudServices();
+            ctx.Services.AddSingleton(Accounts.Object);
+            ctx.Services.AddSingleton(new Mock<IUserPreferenceService>().Object);
+            var referenceData = new Mock<IReferenceDataCache>();
+            referenceData.Setup(r => r.CurrencyOptionsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(CurrencyOptions);
+            ctx.Services.AddSingleton(referenceData.Object);
+            var pageState = new Mock<IPageStateService>();
+            pageState.Setup(p => p.QueueSave(It.IsAny<string>(), It.IsAny<HomePageState>()))
+                .Callback<string, HomePageState>((key, state) =>
+                {
+                    Assert.Equal("finance-dashboard-page", key);
+                    Saved.Add(state);
+                });
+            ctx.Services.AddSingleton(pageState.Object);
+            ctx.Services.AddSingleton<AuthenticationStateProvider>(new SignedIn());
+            ctx.Render<MudPopoverProvider>();
+            ctx.Render<MudSnackbarProvider>();
+        }
+
+        private static readonly IReadOnlyList<OdsOption> CurrencyOptions = [new("NOK", "NOK"), new("EUR", "EUR"), new("SEK", "SEK")];
+
+        public Mock<IAccountsApiClient> Accounts { get; } = new();
+
+        public List<HomePageState> Saved { get; } = [];
+
+        public ISnackbar Snackbar => ctx.Services.GetRequiredService<ISnackbar>();
+
+        public void Answer(string code, bool success) =>
+            Accounts.Setup(a => a.GetTotalsAsync(code, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(success ? Ok(Totals(code)) : ApiResult<AccountTotals>.Failure(HttpStatusCode.InternalServerError, new ApiProblem()));
+
+        public IRenderedComponent<FinanceDashboard> Render()
+        {
+            var page = ctx.Render<FinanceDashboard>();
+            Set(page.Instance, "_canReadAccounts", true);
+            Set(page.Instance, "_isLoadingAccounts", false);
+            Set(page.Instance, "_currencyOptions", CurrencyOptions);
+            Set(page.Instance, "_totals", Totals("NOK"));
+            page.Render();
+            return page;
+        }
+
+        public IRenderedComponent<CurrencySettingsDialog> Dialog(IRenderedComponent<FinanceDashboard> page, string title) =>
+            page.FindComponents<CurrencySettingsDialog>().Single(d => d.Instance.Title == title);
+
+        /// <summary>Opens the well's dialog through its settings button and applies <paramref name="code"/>.</summary>
+        public async Task ApplyAsync(IRenderedComponent<FinanceDashboard> page, string title, string code)
+        {
+            page.Find($"button[aria-label='{title}']").Click();
+            var dialog = Dialog(page, title);
+            Assert.True(dialog.Instance.Open);
+            await page.InvokeAsync(() => dialog.Instance.OnApply.InvokeAsync(code));
+        }
+
+        public ValueTask DisposeAsync() => ctx.DisposeAsync();
     }
 
-    private static string CodeBehind() =>
-        File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "FinanceDashboard.razor.cs"));
-
-    private static string Markup() =>
-        File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "FinanceDashboard.razor"));
+    private sealed class SignedIn : AuthenticationStateProvider
+    {
+        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
+            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity("Test"))));
+    }
 }
