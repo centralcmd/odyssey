@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Odyssey.ApiClient.Auth;
 using Odyssey.ApiClient.Contracts;
 using Odyssey.ApiClient.Resources;
+using Odyssey.Dtos.Application;
 using Odyssey.Dtos.Finance;
 using Odyssey.Dtos.Internet;
 using Odyssey.Dtos.Journal;
@@ -34,10 +35,11 @@ public class ClientMethodRouteTests
     private static readonly Dictionary<string, (string Method, string Path, Func<Clients, Task> Call)> Routes = new(StringComparer.Ordinal)
     {
         // ── Limits and disclosure lookups ───────────────────────────────────────────────────────────────
-        ["AccountLimitsApiClient.GetAsync"] = ("GET", "/api/account-limits", c => new AccountLimitsApiClient(c.Api).GetAsync()),
-        ["ContractLimitsApiClient.GetAsync"] = ("GET", "/api/contract-limits", c => new ContractLimitsApiClient(c.Api).GetAsync()),
+        // The per-area limits clients are bound to their route at registration, so they are resolved from AddOdysseyApiClient.
+        ["AreaLimitsApiClient<AccountLimitsDto>.GetAsync"] = ("GET", "/api/account-limits", c => c.Registered<IAreaLimitsApiClient<AccountLimitsDto>>().GetAsync()),
+        ["AreaLimitsApiClient<ContractLimitsDto>.GetAsync"] = ("GET", "/api/contract-limits", c => c.Registered<IAreaLimitsApiClient<ContractLimitsDto>>().GetAsync()),
+        ["AreaLimitsApiClient<PropertyLimitsDto>.GetAsync"] = ("GET", "/api/property-limits", c => c.Registered<IAreaLimitsApiClient<PropertyLimitsDto>>().GetAsync()),
         ["ImportLimitsApiClient.GetAsync"] = ("GET", "/api/import-limits", c => new ImportLimitsApiClient(c.Api).GetAsync()),
-        ["PropertyLimitsApiClient.GetAsync"] = ("GET", "/api/property-limits", c => new PropertyLimitsApiClient(c.Api).GetAsync()),
         ["UploadLimitsApiClient.GetAsync"] = ("GET", "/api/upload-limits", c => new UploadLimitsApiClient(c.Api).GetAsync()),
         ["FileAnalysisDisclosureApiClient.GetAsync"] = ("GET", "/api/file-analysis/disclosure", c => new FileAnalysisDisclosureApiClient(c.Api).GetAsync()),
 
@@ -252,12 +254,19 @@ public class ClientMethodRouteTests
             Handler = new RecordingHttpHandler(HttpStatusCode.NoContent);
             http = new HttpClient(Handler) { BaseAddress = new Uri("http://localhost/") };
             Api = new OdysseyApi(http);
-            services = new ServiceCollection().AddSingleton(http).BuildServiceProvider();
+            services = new ServiceCollection()
+                .AddSingleton(http)
+                .AddOdysseyApiClient()
+                .AddSingleton<IOdysseyApi>(Api)
+                .BuildServiceProvider();
             Antiforgery = new AntiforgeryTokenStore(services);
             Auth = new AuthApiClient(http, Antiforgery);
         }
 
         public RecordingHttpHandler Handler { get; }
+
+        /// <summary>A client as <c>AddOdysseyApiClient</c> registers it, sending through <see cref="Api"/>.</summary>
+        public T Registered<T>() where T : notnull => services.GetRequiredService<T>();
 
         public OdysseyApi Api { get; }
 
