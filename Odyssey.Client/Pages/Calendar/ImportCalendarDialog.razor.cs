@@ -106,6 +106,9 @@ public partial class ImportCalendarDialog
     private readonly CancellationTokenSource _lifetime = new();
 
     private IcsImportResult? _result;
+
+    // The result's skip reasons, mapped once when the result arrives rather than on every render.
+    private IReadOnlyList<ImportResultSummary.Group> _skipGroups = [];
     private OdsTagChips.Tag? _target;
     private OdsLiveAnnouncer? _announcer;
     private bool _focusResultPending;
@@ -412,6 +415,7 @@ public partial class ImportCalendarDialog
         if (outcome.IsSuccess && outcome.Value is { } result)
         {
             _result = result;
+            _skipGroups = [.. CalendarImportCopy.EventSkipGroups(result).Select(g => new ImportResultSummary.Group(g.Reason, g.Count, g.SampleTitles))];
             _phase = Phase.Result;
             _focusResultPending = true;
             Announce(CalendarImportCopy.Announcement(result, CanDelete));
@@ -546,6 +550,7 @@ public partial class ImportCalendarDialog
         _pending = null;
         _phase = Phase.Compose;
         _result = null;
+        _skipGroups = [];
         _files = [];
         _calendarError = null;
         _fileError = null;

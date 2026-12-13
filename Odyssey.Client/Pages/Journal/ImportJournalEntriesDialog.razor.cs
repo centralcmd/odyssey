@@ -1,4 +1,5 @@
 using Odyssey.ApiClient;
+using Odyssey.Client.Components;
 using Odyssey.Dtos.Application;
 using Odyssey.Dtos.Journal;
 
@@ -23,6 +24,9 @@ public partial class ImportJournalEntriesDialog
     protected override int ImportedCount(JournalEntryIcsImportResult result) => result.ImportedCount;
 
     protected override int UpdatedCount(JournalEntryIcsImportResult result) => result.UpdatedCount;
+
+    protected override IEnumerable<ImportResultSummary.Group> SkipGroupsOf(JournalEntryIcsImportResult result) =>
+        result.Skipped.Select(g => new ImportResultSummary.Group(g.Reason, g.Count, g.SampleTitles));
 
     protected override int SkippedTotal => Result?.Skipped.Sum(g => g.Count) ?? 0;
 

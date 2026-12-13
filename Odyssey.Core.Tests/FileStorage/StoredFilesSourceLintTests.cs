@@ -65,8 +65,7 @@ public partial class StoredFilesSourceLintTests
 
         Assert.NotEmpty(files);
         var offenders = files.Where(f => JournalReference().IsMatch(f.Code)).Select(f => f.Path).ToList();
-        // The allow-list of older files emptied when DbErrors moved to the root namespace (issue #718, DU-4).
-        Assert.All(offenders, path => Assert.Fail($"{path} references Odyssey.Core.Journal."));
+        Assert.True(offenders.Count == 0, "Finance must not reference Odyssey.Core.Journal: " + string.Join(", ", offenders));
     }
 
     /// <summary>Each pattern matches the shapes it exists to catch and skips its look-alikes, so a lint cannot pass by never matching.</summary>

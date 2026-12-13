@@ -93,7 +93,7 @@ else
     /// <summary>The skipped list's heading, e.g. "Skipped entries, by reason".</summary>
     [Parameter, EditorRequired] public string SkipsHeading { get; set; } = "";
 
-    [Parameter, EditorRequired] public IEnumerable<Group> SkipGroups { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<Group> SkipGroups { get; set; } = [];
 
     /// <summary>The decorative glyph before each sample title.</summary>
     [Parameter, EditorRequired] public string SampleIcon { get; set; } = "";

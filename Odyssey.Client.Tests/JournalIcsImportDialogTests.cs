@@ -202,4 +202,21 @@ public class JournalIcsImportDialogTests
         h.Cut.WaitForAssertion(() => Assert.Contains("Not a calendar.", h.Cut.Markup, StringComparison.Ordinal));
         Assert.Equal(string.Empty, h.Announced);
     }
+
+    [Fact]
+    public async Task A_failed_task_import_shows_the_error_and_clears_the_announcement()
+    {
+        await using var h = new Harness<ImportTasksDialog>();
+        var api = new Mock<ITaskApiClient>();
+        api.Setup(a => a.ImportIcsAsync(It.IsAny<ApiUpload>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResult<TaskIcsImportResult>.Failure(HttpStatusCode.BadRequest, new ApiProblem { Status = 400, Detail = "Not a calendar." }));
+        h.Ctx.Services.AddSingleton(api.Object);
+        h.Start();
+
+        await h.Pick("tasks.ics");
+        h.Click("Import");
+
+        h.Cut.WaitForAssertion(() => Assert.Contains("Not a calendar.", h.Cut.Markup, StringComparison.Ordinal));
+        Assert.Equal(string.Empty, h.Announced);
+    }
 }
