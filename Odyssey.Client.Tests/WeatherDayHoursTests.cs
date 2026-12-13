@@ -603,7 +603,6 @@ public partial class WeatherDayHoursTests : IDisposable
 
     // ── Hosts ─────────────────────────────────────────────────────────────────────────────────────
 
-    [Trait("Category", "SourceLint")]
     private sealed class Claims(IReadOnlyList<string> permissions) : AuthenticationStateProvider
     {
         public override Task<AuthenticationState> GetAuthenticationStateAsync() =>

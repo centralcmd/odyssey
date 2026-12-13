@@ -57,7 +57,6 @@ public sealed class InstrumentsPageTests
 
     private static ApiResult<T> Ok<T>(T value) => ApiResult<T>.Success(value, HttpStatusCode.OK);
 
-    [Trait("Category", "SourceLint")]
     private sealed class Harness
     {
         public required BunitContext Ctx { get; init; }

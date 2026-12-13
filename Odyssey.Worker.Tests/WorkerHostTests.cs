@@ -268,7 +268,6 @@ public sealed class WorkerHostTests : IDisposable
         }
     }
 
-    [Trait("Category", "SourceLint")]
     private sealed class CountingJob : Core.Jobs.IPeriodicJob
     {
         public TaskCompletionSource Ran { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);

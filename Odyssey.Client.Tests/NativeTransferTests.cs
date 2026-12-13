@@ -81,7 +81,6 @@ public class NativeTransferTests
 
     // ── The calendar import's upload (issue #517 §3 step 4, AC 7) ──────────────
 
-    [Trait("Category", "SourceLint")]
     private sealed class TokenHandler : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>

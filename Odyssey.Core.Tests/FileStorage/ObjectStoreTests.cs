@@ -146,7 +146,6 @@ public class ObjectStoreTests : FileStorageTestBase
         Assert.Equal(1, await check.ServiceProvider.GetRequiredService<OdysseyContext>().StoredObjects.CountAsync());
     }
 
-    [Trait("Category", "SourceLint")]
     private sealed class ForwardOnlyStream(byte[] data) : Stream
     {
         private int position;

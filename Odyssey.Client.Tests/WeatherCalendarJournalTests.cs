@@ -341,7 +341,6 @@ public class WeatherCalendarJournalTests : IDisposable
 
     // ── The list loader (AC 1, 8, 9, 14, 25) ──────────────────────────────────────────────────────
 
-    [Trait("Category", "SourceLint")]
     private sealed class CountingFetch
     {
         public List<IReadOnlyCollection<Guid>> Calls { get; } = [];

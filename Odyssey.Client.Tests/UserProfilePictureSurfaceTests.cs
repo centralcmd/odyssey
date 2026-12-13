@@ -171,7 +171,6 @@ public class UserProfilePictureSurfaceTests
     /// <c>UserDisplay</c> is <c>internal</c> to the client, and the test assembly sees it through
     /// <c>InternalsVisibleTo</c> — this shim just keeps the reflection-free call readable.
     /// </summary>
-    [Trait("Category", "SourceLint")]
     private static class UserDisplayAccessor
     {
         public static string AvatarBg(string role) => Odyssey.Client.Pages.UserDisplay.AvatarBg(role);

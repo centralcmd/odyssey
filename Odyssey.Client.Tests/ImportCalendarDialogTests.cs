@@ -25,7 +25,6 @@ public class ImportCalendarDialogTests
 
     private const long Megabyte = 1L << 20;
 
-    [Trait("Category", "SourceLint")]
     internal sealed class Harness : IAsyncDisposable
     {
         public CalendarIcsTestContext Context { get; } = new();

@@ -290,9 +290,10 @@ Background and the dataset reference: [`docs/test-environment-and-e2e-spec.md`](
 
 **Source-text tests carry `[Trait("Category", "SourceLint")]`** on the class: any test class that reads the
 tree through `SourceTree`, `ClientSource`, `RepositoryFiles`, `DesignSystemSource` or `SourceLint`
-(`SourceLintTraitTests` enforces it). Filter with `--filter Category=SourceLint` or `Category!=SourceLint`. Prefer
-a behavioural bUnit test to a new assertion on a code substring; when a source-text test breaks on a
-behaviour-preserving refactor, rewrite it as one.
+(`SourceLintTraitTests` enforces it both ways). The trait is per class, so a class that mixes behaviour and
+source-text tests is in the tier whole, and `Category!=SourceLint` skips its behaviour tests too: put new
+source-text tests in a class of their own. Prefer a behavioural bUnit test to a new assertion on a code substring;
+when a source-text test breaks on a behaviour-preserving refactor, rewrite it as one.
 
 **Only an ABSENT prerequisite self-skips** (issue #257). A present-but-broken one (image pull, a stack that
 never turns healthy) **fails**. `ODYSSEY_REQUIRE_TIER=integration,e2e,e2e-api,design-system,perf` (or `all`)
