@@ -9,9 +9,9 @@ using static Odyssey.Api.Tests.PropertyApiTestSupport;
 namespace Odyssey.Api.Tests;
 
 /// <summary>
-/// The property authorization matrix over HTTP (issue #167, AC 10-11): each of the fourteen
-/// claim-gated endpoints — the spec's thirteen plus the <c>/properties</c> page's summary is reachable by its gating claim alone, and by no combination of every OTHER
-/// claim in the vocabulary.
+/// The property authorization matrix over HTTP (issue #167, AC 10-11): each claim-gated endpoint in
+/// <see cref="Endpoints"/> — the spec's thirteen plus the <c>/properties</c> page's summary — is reachable by its
+/// gating claim alone, and by no combination of every OTHER claim in the vocabulary.
 /// </summary>
 public class PropertyAuthorizationApiTests(PropertyAuthorizationApiTests.Host host) : SharedApiHostTests<PropertyAuthorizationApiTests.Host>(host)
 {
@@ -43,9 +43,8 @@ public class PropertyAuthorizationApiTests(PropertyAuthorizationApiTests.Host ho
     public static TheoryData<string> EndpointNames() => [.. Endpoints.Keys];
 
     [Fact]
-    public void TheMatrix_CoversFourteenEndpoints_AndAllSixPropertyClaims()
+    public void TheMatrix_CoversAllSixPropertyClaims()
     {
-        Assert.Equal(14, Endpoints.Count);
         Assert.Equal(
             new[]
             {

@@ -85,55 +85,16 @@ public class SystemSettingsBoundsTests
     }
 
     /// <summary>
-    /// The census, so a wrong denominator cannot scope a future fix to a subset of its own defect class.
-    /// 38 int keys before issue #437, 41 after, 42 once issue #8 added the SMTP port, 43 once issue #27
-    /// added the insurance link cap, 44 once issue #135 added the per-contract term cap, 47 once the
-    /// Contracts summary gained its two windows and its next-charge row cap, 48 once issue #166 added
-    /// the per-contract smart-tag cap, 45 once the standalone subscriptions feature was removed and
-    /// took its three summary limits with it, and 40 once the standalone insurance-policy feature went
-    /// and took its five, 41 once issue #167 added the per-property smart-tag cap, 43 once issue
-    /// #348 added the weather refresh interval and tracked-location cap, 44 once issue #349 added the
-    /// exchange-rate sync interval, 45 once issue #346 added the file-storage deletion grace, 46 once
-    /// issue #409 added the background-job run retention, and 45 once issue #433 retired the match
-    /// vocabulary cap, 48 once issue #446 added the three instrument-price settings, 56 once issue
-    /// #470 added the eight news-reader int settings, 58 once issue #508 added the two OPML import caps, and 59 once
-    /// issue #521 added the calendar link cap, and 63 once issue #556 added the four podcast settings, and 64 once issue #602 added the recipe-import retention,
-    /// and 65 once issue #605 added the extraction page-size cap, and 66 once its Phase 2 added the AI extraction day cap, and 67 with the per-fetch item cap, and 68 once issue #665 added the nearest-weather-point cutoff, and 71 once issue #696 added the alert and
-    /// air-quality intervals and the feed backfill limit.
+    /// The census, so a wrong denominator cannot scope a future fix to a subset of its own defect class:
+    /// every registry key with its kind, against a committed snapshot. The whole registry equals the
+    /// persisted key catalogue, which is the check that the per-kind split is right rather than merely
+    /// consistent with itself; a failure names the key that was added, removed or changed kind.
     /// </summary>
     [Fact]
-    public void The_int_key_census_is_seventy_one()
-    {
-        Assert.Equal(71, SystemSettingsRegistry.All.OfType<IntSetting>().Count());
-        Assert.Equal(71, IntProperties.Count);
-
-        // …and the whole registry equals the persisted key catalogue, which is the check that the
-        // per-kind counts are right rather than merely consistent with each other. Issue #8 added four:
-        // one int (the SMTP port), one bool (STARTTLS) and two strings (the host and the link origin).
-        // Issue #135 added one more int, ContractMaxTermsPerContract; the Contracts summary windows
-        // added three more; issue #166 the per-contract smart-tag cap. Removing the subscriptions
-        // feature took three int keys back out, and removing the standalone insurance-policy feature
-        // took five more. Issue #167 added one int, the per-property smart-tag cap. Issue #348 added
-        // four: two ints (the refresh interval and the tracked cap) and two strings (the contact and the
-        // household default). Issue #349 added one int (the sync interval) and one string (the history
-        // start date). Issue #346 added one int (the file-storage deletion grace). Issue #409 added one int
-        // (the background-job run retention). Issue #433 retired one int (the match vocabulary cap) and
-        // added two strings (the extraction and match prompt guidance). Issue #446 added three ints (the
-        // instrument-price stale window, sync interval and history depth). Issue #470 added eight ints (the
-        // news-reader defaults, caps and quotas) and one string (the private-host allow-list). Issue #508 added two
-        // ints (the OPML import's size and entry caps). Issue #521 added one int (the calendar link cap). Issue #556
-        // added four ints (the podcast audio quota, episode size cap and two auto-download caps). Issue #602 added one bool (the recipe-import switch) and one int (its retention).
-        // Issue #605 added one int (the extraction page-size cap), and its Phase 2 one bool (the AI extraction switch)
-        // and one int (the AI extraction day cap). The per-fetch item cap added one int. Issue #665 added one int
-        // (the nearest-weather-point cutoff).
-        // Issue #696 added three ints (the alerts and air-quality refresh intervals, the feed backfill day limit)
-        // and one string (the alert language).
-        Assert.Equal(104, SystemSettingsRegistry.All.Count);
-        Assert.Equal(7, SystemSettingsRegistry.All.OfType<BoolSetting>().Count());
-        Assert.Equal(8, SystemSettingsRegistry.All.OfType<CapacitySetting>().Count());
-        Assert.Equal(17, SystemSettingsRegistry.All.OfType<StringSetting>().Count());
-        Assert.Single(SystemSettingsRegistry.All.OfType<DecimalSetting>());
-    }
+    public void The_registry_key_census_matches_the_snapshot() =>
+        SortedSnapshot.AssertMatches(
+            SystemSettingsRegistry.All.Select(setting => $"{setting.Key} {setting.GetType().Name}"),
+            "Odyssey.Api.Tests", "Snapshots", "system-settings-keys.txt");
 
     /// <summary>
     /// Three pairs must ALIAS <see cref="SystemSettingsDefaults"/> rather than restate its literal:

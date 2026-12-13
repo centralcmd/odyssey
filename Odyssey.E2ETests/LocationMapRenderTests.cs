@@ -354,11 +354,21 @@ public sealed class LocationMapRenderTests(StackFixture fixture) : IAsyncLifetim
             await Control(page, "Re-centre on pin").ClickAsync();
             var before = await PinAsync();
             await act();
-            await page.WaitForTimeoutAsync(400);
-            var after = await PinAsync();
-            Assert.True(
-                Math.Sign(Math.Round(after.X - before.X)) == dx && Math.Sign(Math.Round(after.Y - before.Y)) == dy,
-                $"{what}: the pin moved from {before} to {after}.");
+            // Wait for the pin itself to have moved the expected way, however long the browser takes to draw it.
+            try
+            {
+                await page.WaitForFunctionAsync(
+                    @"([x, y, dx, dy]) => {
+                        const b = document.querySelector('.loc-map-pin').getBoundingClientRect();
+                        return Math.sign(Math.round(b.x - x)) === dx && Math.sign(Math.round(b.y - y)) === dy;
+                    }",
+                    new object[] { before.X, before.Y, dx, dy },
+                    new() { Timeout = 10_000 });
+            }
+            catch (TimeoutException)
+            {
+                Assert.Fail($"{what}: the pin moved from {before} to {await PinAsync()}.");
+            }
         }
 
         await AssertMovesAsync(() => Control(page, "Pan north").ClickAsync(), "Pan north", 0, 1);
@@ -397,7 +407,12 @@ public sealed class LocationMapRenderTests(StackFixture fixture) : IAsyncLifetim
         }
 
         await page.Keyboard.UpAsync("Control");
-        await page.WaitForTimeoutAsync(800);
+        // data-zoom follows every zoom frame, and MapLibre clamps each one to the cap, so any value past 13 is both
+        // the proof the wheel zoomed and a value the cap applies to.
+        await page.WaitForFunctionAsync(
+            "() => parseFloat(document.querySelector('.loc-map-host').dataset.zoom) > 13",
+            null,
+            new() { Timeout = 10_000 });
         var zoomed = double.Parse((await host.GetAttributeAsync("data-zoom"))!, System.Globalization.CultureInfo.InvariantCulture);
         Assert.True(zoomed > 13.0, $"Ctrl + wheel should zoom in, zoom is {zoomed}.");
         Assert.True(zoomed <= 24.0, $"Zoom passed the cap: {zoomed}.");
@@ -435,7 +450,14 @@ public sealed class LocationMapRenderTests(StackFixture fixture) : IAsyncLifetim
         for (var i = 0; i < 6 && await alert.CountAsync() == 0; i++)
         {
             await Control(page, i % 2 == 0 ? "Zoom out" : "Pan east").ClickAsync();
-            await page.WaitForTimeoutAsync(500);
+            // Moves on as soon as the alert is up; otherwise the next input asks for more (failing) tiles.
+            try
+            {
+                await alert.WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 500 });
+            }
+            catch (TimeoutException)
+            {
+            }
         }
 
         await Expect(alert).ToContainTextAsync("Some map tiles didn't load.", new() { Timeout = 10_000 });
@@ -484,7 +506,8 @@ public sealed class LocationMapRenderTests(StackFixture fixture) : IAsyncLifetim
         await page.Locator(".loc-map canvas").FocusAsync();
 
         await LoseContextAsync(page);
-        await page.WaitForTimeoutAsync(500);
+        // Restore only once the map has seen the loss: a restore that lands first finds no pending timer and is ignored.
+        await page.WaitForFunctionAsync("() => window.__locMapContextLost === true", null, new() { Timeout = 2_000 });
         await page.EvaluateAsync("() => window.__locMapLoseContext.restoreContext()");
 
         await WaitReadyAsync(page);
@@ -511,8 +534,14 @@ public sealed class LocationMapRenderTests(StackFixture fixture) : IAsyncLifetim
         await page.CloseAsync();
     }
 
+    /// <summary>
+    /// Loses the map's WebGL context. <c>window.__locMapContextLost</c> turns true once the loss event has been
+    /// dispatched; this listener is registered after the map's own, so the map has handled it by then.
+    /// </summary>
     private static Task LoseContextAsync(IPage page) => page.EvaluateAsync(@"() => {
         const canvas = document.querySelector('.loc-map canvas');
+        window.__locMapContextLost = false;
+        canvas.addEventListener('webglcontextlost', () => { window.__locMapContextLost = true; }, { once: true });
         const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
         window.__locMapLoseContext = gl.getExtension('WEBGL_lose_context');
         window.__locMapLoseContext.loseContext();

@@ -369,10 +369,11 @@ public class NewsOpmlApiTests(NewsOpmlApiTests.Host host) : SharedApiHostTests<N
     public async Task AC14_The_import_makes_no_outbound_request_and_no_dns_lookup()
     {
         var dns = new FailingDns();
+        var sends = new SendCount();
         await using var factory = new OdysseyApiFactory(ImportClaims, configureServices: s =>
         {
             s.Replace(ServiceDescriptor.Singleton<INewsDnsResolver>(dns));
-            s.AddHttpClient(NewsEgress.HttpClientName).AddHttpMessageHandler(() => new FailingHandler());
+            s.AddHttpClient(NewsEgress.HttpClientName).AddHttpMessageHandler(() => new FailingHandler(sends));
         });
         using var client = factory.CreateClient();
 
@@ -380,7 +381,7 @@ public class NewsOpmlApiTests(NewsOpmlApiTests.Host host) : SharedApiHostTests<N
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(0, dns.Calls);
-        Assert.Equal(0, FailingHandler.Sends);
+        Assert.Equal(0, sends.Value);
     }
 
     [Fact]
@@ -468,8 +469,9 @@ public class NewsOpmlApiTests(NewsOpmlApiTests.Host host) : SharedApiHostTests<N
 
         // Two task imports whose bodies have not finished arriving hold both shared permits.
         var gates = new[] { new TaskCompletionSource(), new TaskCompletionSource() };
+        var holding = Factory.PermitHolders.Expect(2);
         var held = gates.Select(gate => client.PostAsync("/api/tasks/ics", SlowUpload(gate.Task, "tasks.ics", "text/calendar"))).ToList();
-        await Task.Delay(300);
+        await holding.WaitAsync(TimeSpan.FromSeconds(30));
         Assert.All(held, h => Assert.False(h.IsCompleted));
         try
         {
@@ -493,8 +495,9 @@ public class NewsOpmlApiTests(NewsOpmlApiTests.Host host) : SharedApiHostTests<N
         var factory = Factory.ForCaller(ImportClaims);
         using var client = StreamingClient(factory);
         var gate = new TaskCompletionSource();
+        var holding = Factory.PermitHolders.Expect(1);
         var held = client.PostAsync(Opml, SlowUpload(gate.Task, "feeds.opml", "text/x-opml"));
-        await Task.Delay(300);
+        await holding.WaitAsync(TimeSpan.FromSeconds(30));
         try
         {
             Assert.Equal(HttpStatusCode.TooManyRequests, (await client.PostAsync(Opml, Upload(Document("https://a.example/rss")))).StatusCode);
@@ -648,13 +651,17 @@ public class NewsOpmlApiTests(NewsOpmlApiTests.Host host) : SharedApiHostTests<N
         }
     }
 
-    private sealed class FailingHandler : DelegatingHandler
+    /// <summary>One count shared by every <see cref="FailingHandler"/> the client factory builds for one test's host.</summary>
+    private sealed class SendCount
     {
-        public static int Sends;
+        public int Value;
+    }
 
+    private sealed class FailingHandler(SendCount sends) : DelegatingHandler
+    {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            Interlocked.Increment(ref Sends);
+            Interlocked.Increment(ref sends.Value);
             throw new InvalidOperationException("The import must not send a request.");
         }
     }
@@ -709,6 +716,61 @@ public class NewsOpmlApiTests(NewsOpmlApiTests.Host host) : SharedApiHostTests<N
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
+    /// <summary>
+    /// Completes once the expected number of requests have passed every resource filter — so each holds the shared
+    /// <c>ImportConcurrencyPolicy</c> permit (taken by the middleware before MVC) and, on the OPML arm, the
+    /// <see cref="NewsOpmlImportConcurrencyFilter"/> permit (an action filter, which runs before this global one with
+    /// the last order) — but has not started binding its body. A request those permits refuse never reaches it.
+    /// </summary>
+    public sealed class PermitHolderProbe : IAsyncResourceFilter, IOrderedFilter
+    {
+        private readonly Lock gate = new();
+        private TaskCompletionSource? waiting;
+        private int remaining;
+
+        public int Order => int.MaxValue;
+
+        /// <summary>Arms the probe for this test's next <paramref name="requests"/> requests.</summary>
+        public Task Expect(int requests)
+        {
+            lock (gate)
+            {
+                remaining = requests;
+                waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                return waiting.Task;
+            }
+        }
+
+        public Task OnResourceExecutionAsync(ResourceExecutingContext context, ResourceExecutionDelegate next)
+        {
+            lock (gate)
+            {
+                if (waiting is not null && --remaining == 0)
+                {
+                    waiting.SetResult();
+                    waiting = null;
+                }
+            }
+
+            return next();
+        }
+    }
+
     /// <summary>The class's shared host: every caller's claims travel per request (<see cref="SharedApiHostClients"/>).</summary>
-    public sealed class Host() : OdysseyApiFactory([]);
+    public sealed class Host : OdysseyApiFactory
+    {
+        public Host()
+            : this(new PermitHolderProbe())
+        {
+        }
+
+        private Host(PermitHolderProbe probe)
+            : base([], configureServices: s => s.Configure<MvcOptions>(o => o.Filters.Add(probe)))
+        {
+            PermitHolders = probe;
+        }
+
+        /// <summary>Signals when held uploads have taken their import permits.</summary>
+        public PermitHolderProbe PermitHolders { get; }
+    }
 }

@@ -21,7 +21,7 @@ public class SourceLintTraitTests
 
     /// <summary>The shared locators. Their own files define them and hold no tests.</summary>
     private static readonly string[] Locators =
-        ["SourceTree", "ClientSource", "RepositoryFiles", "DesignSystemSource", "SourceLint"];
+        ["SourceTree", "ClientSource", "RepositoryFiles", "DesignSystemSource", "SourceLint", "SortedSnapshot"];
 
     private static readonly Regex LocatorUse = new(
         $@"\b({string.Join('|', Locators)})\.[A-Z]", RegexOptions.Compiled);
