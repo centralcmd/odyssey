@@ -27,7 +27,6 @@ public class PropertyNetWorthApiTests
 
     private static readonly DateTime FixedNow = new(2026, 6, 15, 12, 0, 0, DateTimeKind.Utc);
 
-    [Trait("Category", "SourceLint")]
     private sealed class ApiFactory(IReadOnlyCollection<string>? permissions)
         : OdysseyApiFactory(
             permissions,

@@ -66,7 +66,7 @@ public class SourceLintTraitTests
             .SelectMany(file => Scan(Path.GetRelativePath(SourceTree.Root, file), File.ReadAllText(file)));
 
     /// <summary>
-    /// Every class in <paramref name="source"/> with a body: whether that body (nested types included) names a
+    /// Every class in <paramref name="source"/>: whether its body (nested types included) names a
     /// locator and holds a test, and whether the class carries the trait. Bodies are found by matching braces in the
     /// text with comments and string contents blanked, so a brace or a declaration inside a literal cannot end one.
     /// </summary>
@@ -76,12 +76,8 @@ public class SourceLintTraitTests
         var code = SourceLint.StripCommentsAndStrings(source);
         foreach (Match declaration in ClassDeclaration.Matches(code))
         {
-            if (BodyOf(code, declaration.Index + declaration.Length) is not { } span)
-            {
-                continue;
-            }
-
-            var body = code[span.Start..span.End];
+            // A body-less declaration (a primary constructor ending in ';') holds no test, but may still carry a stray trait.
+            var body = BodyOf(code, declaration.Index + declaration.Length) is { } span ? code[span.Start..span.End] : string.Empty;
             yield return new ScannedClass(
                 $"{path}: {declaration.Groups[2].Value}",
                 LocatorUse.IsMatch(body) && TestAttribute.IsMatch(body),
@@ -140,6 +136,9 @@ public class SourceLintTraitTests
         Assert.Equal(
             [new ScannedClass("sample: Outer", ReadsTree: true, Tagged: false), new ScannedClass("sample: Helper", ReadsTree: false, Tagged: false)],
             Scan("sample", nested));
+
+        var bodiless = Trait + "\npublic class Factory(string name) : Base(name);\n";
+        Assert.Equal([new ScannedClass("sample: Factory", ReadsTree: false, Tagged: true)], Scan("sample", bodiless));
     }
 
     /// <summary>The attribute and blank lines directly above a declaration (comments are already blanked).</summary>

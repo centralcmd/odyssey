@@ -40,7 +40,6 @@ public class PropertyFilesApiTests(PropertyFilesApiTests.Host host) : SharedApiH
     private static readonly DateTime ValidTo = new(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime IssuedAt = new(2021, 5, 20, 0, 0, 0, DateTimeKind.Utc);
 
-    [Trait("Category", "SourceLint")]
     public class ApiFactory(IReadOnlyCollection<string>? permissions, OdysseyApiFactory? sharingStoreWith = null)
         : OdysseyApiFactory(permissions, ActorUserId, sharingStoreWith: sharingStoreWith);
 
