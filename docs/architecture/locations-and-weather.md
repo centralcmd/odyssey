@@ -105,7 +105,8 @@ backwards:
   other key is shown as the dialog's problem alert and never echoed. The card's warnings banner is not a live region:
   a warning present on load is content, not an event.
 
-**`GET /api/weather/history` folds every measured day into Day, Week, Month or Year periods** (issue #710). It is
+**`GET /api/weather/history` folds every measured day into Day, Week, Month or Year periods** (issue #710), or
+answers air quality hour by hour (`Hour`). It is
 `WeatherHistoryReadService` plus the pure `WeatherHistoryFold`; the 22 measures and their rules are declared once in
 `WeatherHistoryMeasures` (`Odyssey.Dtos`). Rules that are easy to get backwards:
 
@@ -126,4 +127,9 @@ backwards:
 - **Clock times are unwrapped minutes from local midnight** (a sunset after midnight is > 1 440), so a mean never folds
   across midnight. Moonrise and moonset are `Day`-only (`null` otherwise); a long mean of moon illumination trends to
   ~50 %, which is correct, not a bug.
+- **`Hour` reads the air-quality store alone**, the only store that holds hours: one query, each owned stored hour up to
+  now its own period (`start` = `end` = its local date), unfolded, stamped with `at` — its local start **with the
+  offset**, so the two 02:00 hours of a daylight-saving fall-back stay apart. Every other measure is null; the observed
+  and astronomy stores are not queried. It is as uncapped as the rest (§7.9): an all-time hourly read is one period per
+  stored hour.
 - **`airQualityBasis` is always `Forecast`:** MET serves air quality as a model forecast, never a measurement.

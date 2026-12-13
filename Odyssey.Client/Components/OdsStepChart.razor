@@ -22,6 +22,11 @@
     ControlsEnd sits where the figure does (a toggle that changes how the chart reads). AxisUnit names the
     value axis's unit over its ticks while it shows real figures.
 
+    A point may carry a Time (an hour of air quality): it plots at that time, the readout and the text equivalent say
+    it, and the axis names days within 92 days and hours within 2. Past DenseThreshold (400) entries in one line — a
+    year of hours — only each line's in-force dot is drawn, strips over the plot stand in for a disc per entry, and the
+    text equivalent counts the entries (TextEquivalentDense says where to read them).
+
     Hovering an entry pins OdsLineChart's readout above it: series (when several), date, a
     "Scheduled" mark past today, value, change from the entry before, and the entry's note. The
     plot is one tab stop with the same keyboard contract as OdsLineChart (Left / Right through the
@@ -81,7 +86,7 @@
             @* One tab stop per chart, as OdsLineChart: focus opens the readout on the value in force,
                Left / Right step through every entry by date, Escape or leaving closes it; the live region
                speaks keyboard steps only. *@
-            <div class="odc-lc-plot" tabindex="0" role="group" aria-label="@PlotKeyLabel" @ref="_plotRef"
+            <div class="odc-lc-plot" tabindex="0" role="group" aria-label="@PlotKeyLabel" @ref="_plotRef" data-page-keys
                  @onmouseleave="ClearHover" @onfocus="OnPlotFocus" @onblur="ClearHover" @onkeydown="OnPlotKey">
             <svg class="odc-line-svg" viewBox="@ViewBox" preserveAspectRatio="xMidYMid meet"
                  role="img" aria-label="@EffectiveAriaLabel">
@@ -128,15 +133,30 @@
                     <g transform="@DodgeTransform(p)">@((MarkupString)DotsMarkup(p))</g>
                 }
 
-                @* Hover targets — generous invisible discs over each entry. *@
-                @foreach (var p in _plots)
+                @* Hover targets — generous invisible discs over each entry; a dense chart has strips over the plot
+                   instead, each cell standing for the nearest entry of the nearest line (DS hoverNearest). *@
+                @if (_dense)
+                {
+                    @if (_hover is { } dh && _plots.FirstOrDefault(q => q.Id == dh.PlotId) is { } dp && dh.Index < dp.Pts.Count)
+                    {
+                        <circle class="odc-lc-hring" cx="@F(Sx(Days(dp.Pts[dh.Index])))"
+                                cy="@F(Sy(Plotted(dp.Pts, dp.Pts[dh.Index].Value)) + dp.Dodge)" r="7.5" stroke="@dp.Color" />
+                    }
+                    @foreach (var cell in _strips)
+                    {
+                        var target = (cell.PlotId, cell.Index);
+                        <rect class="odc-lc-hit" x="@F(cell.X)" y="@F(cell.Y)" width="@F(cell.Width)" height="@F(cell.Height)"
+                              @onmouseenter="@(() => ShowHover(target, byKey: false))" />
+                    }
+                }
+                @foreach (var p in _dense ? [] : _plots)
                 {
                     <g @key="@($"hit-{p.Id}")" transform="@DodgeTransform(p)">
                         @for (var i = 0; i < p.Pts.Count; i++)
                         {
                             var index = i;
                             var plotId = p.Id;
-                            var cx = F(Sx(Days(p.Pts[i].Date)));
+                            var cx = F(Sx(Days(p.Pts[i])));
                             var cy = F(Sy(Plotted(p.Pts, p.Pts[i].Value)));
                             @if (_hover == (plotId, index))
                             {
@@ -151,11 +171,11 @@
             @if (_hover is { } h && _plots.FirstOrDefault(q => q.Id == h.PlotId) is { } hp && h.Index < hp.Pts.Count)
             {
                 var pt = hp.Pts[h.Index];
-                var left = Sx(Days(pt.Date)) / _vbW * 100;
+                var left = Sx(Days(pt)) / _vbW * 100;
                 var top = (Sy(Plotted(hp.Pts, pt.Value)) + hp.Dodge) / OdsLineChart.ViewBoxHeight * 100;
                 var d = h.Index > 0 ? pt.Value - hp.Pts[h.Index - 1].Value : 0;
                 <div class="@($"odc-lc-tip{OdsLineChart.TipEdge(left)}")" style="@OdsLineChart.TipStyle(left, top)" aria-hidden="true">
-                    <div class="odc-lc-tip-k">@TipKey(hp, pt.Date)</div>
+                    <div class="odc-lc-tip-k">@TipKey(hp, pt)</div>
                     <div class="odc-lc-tip-v" style="@($"color:{hp.Color}")">
                         @Format((decimal)pt.Value)
                         @if (h.Index > 0 && d != 0)
@@ -191,7 +211,11 @@
                 }
             </div>
 
-            @if (TextEquivalent)
+            @if (TextEquivalent && _dense)
+            {
+                <p class="odc-sr-only">@DenseText</p>
+            }
+            else if (TextEquivalent)
             {
                 @* The wrapper, not the table, carries the visually-hidden rule: a <table> ignores width, so
                    a hidden table still lays out at its content width, and with nothing positioned above it
@@ -227,7 +251,7 @@
                                         {
                                             <td>@p.Label</td>
                                         }
-                                        <th scope="row">@pt.Date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)</th>
+                                        <th scope="row">@RowDate(pt)</th>
                                         <td>@Format((decimal)pt.Value)</td>
                                         <td>@ChangeText(p, i)</td>
                                         <td>@state</td>

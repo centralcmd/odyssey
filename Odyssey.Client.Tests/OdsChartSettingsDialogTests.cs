@@ -31,8 +31,8 @@ public class OdsChartSettingsDialogTests
         [Parameter] public string? MainCurrency { get; set; } = "NOK";
         [Parameter] public List<string> Calls { get; set; } = [];
         [Parameter] public List<OdsStepScale> AppliedScales { get; set; } = [];
-        [Parameter] public ExchangeRateHistoryInterval? Interval { get; set; }
-        [Parameter] public List<ExchangeRateHistoryInterval> AppliedIntervals { get; set; } = [];
+        [Parameter] public OdsChartInterval? Interval { get; set; }
+        [Parameter] public List<OdsChartInterval> AppliedIntervals { get; set; } = [];
         [Parameter] public string? BaseCurrencyHelp { get; set; }
 
         protected override void BuildRenderTree(RenderTreeBuilder builder)
@@ -73,7 +73,7 @@ public class OdsChartSettingsDialogTests
                 }));
             builder.AddComponentParameter(15, nameof(OdsChartSettingsDialog.Interval), Interval);
             builder.AddComponentParameter(16, nameof(OdsChartSettingsDialog.OnApplyInterval),
-                EventCallback.Factory.Create<ExchangeRateHistoryInterval>(this, i =>
+                EventCallback.Factory.Create<OdsChartInterval>(this, i =>
                 {
                     AppliedIntervals.Add(i);
                     Calls.Add("interval");
@@ -409,7 +409,7 @@ public class OdsChartSettingsDialogTests
         var cut = ctx.Render<DialogHost>(p => p
             .Add(h => h.Scale, OdsStepScale.Auto)
             .Add(h => h.BaseCurrency, "NOK")
-            .Add(h => h.Interval, ExchangeRateHistoryInterval.Weekly)
+            .Add(h => h.Interval, OdsChartInterval.Weekly)
             .Add(h => h.Calls, calls));
 
         ClickButton(cut, "Apply");
@@ -417,13 +417,13 @@ public class OdsChartSettingsDialogTests
         Assert.Equal(["base", "interval", "scale", "range"], calls);
     }
 
-    private static (BunitContext Ctx, IRenderedComponent<DialogHost> Cut, List<ExchangeRateHistoryInterval> Intervals) RenderWithInterval(
-        ExchangeRateHistoryInterval? interval)
+    private static (BunitContext Ctx, IRenderedComponent<DialogHost> Cut, List<OdsChartInterval> Intervals) RenderWithInterval(
+        OdsChartInterval? interval)
     {
         var ctx = new BunitContext();
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();
-        var intervals = new List<ExchangeRateHistoryInterval>();
+        var intervals = new List<OdsChartInterval>();
         var cut = ctx.Render<DialogHost>(p => p
             .Add(h => h.Interval, interval)
             .Add(h => h.AppliedIntervals, intervals));
@@ -448,42 +448,42 @@ public class OdsChartSettingsDialogTests
     [Fact]
     public async Task A_resolution_group_follows_the_range_opens_on_the_one_in_force_and_apply_hands_back_the_new_one()
     {
-        var (ctx, cut, intervals) = RenderWithInterval(ExchangeRateHistoryInterval.Daily);
+        var (ctx, cut, intervals) = RenderWithInterval(OdsChartInterval.Daily);
         await using var _ = ctx;
 
         Assert.Equal(["Date range", "Resolution"], cut.FindAll("fieldset.odc-radiofield legend").Select(l => l.TextContent.Trim()));
         Assert.Contains("Choose the currency, the period, the resolution and how the chart reads.", cut.Markup);
         var resolution = Group(cut, "Resolution");
         Assert.Equal(
-            [nameof(ExchangeRateHistoryInterval.Daily), nameof(ExchangeRateHistoryInterval.Weekly), nameof(ExchangeRateHistoryInterval.Monthly),
-             nameof(ExchangeRateHistoryInterval.Yearly)],
+            [nameof(OdsChartInterval.Daily), nameof(OdsChartInterval.Weekly), nameof(OdsChartInterval.Monthly),
+             nameof(OdsChartInterval.Yearly)],
             resolution.QuerySelectorAll("input[type=radio]").Select(r => r.GetAttribute("value")));
-        Assert.Equal(nameof(ExchangeRateHistoryInterval.Daily),
+        Assert.Equal(nameof(OdsChartInterval.Daily),
             resolution.QuerySelectorAll("input[type=radio]").Single(r => r.HasAttribute("checked")).GetAttribute("value"));
         Assert.Contains("A point per business day", resolution.TextContent);
         Assert.Contains("A point per year", resolution.TextContent);
 
-        resolution.QuerySelectorAll("input[type=radio]").Single(r => r.GetAttribute("value") == nameof(ExchangeRateHistoryInterval.Monthly))
-            .Change(nameof(ExchangeRateHistoryInterval.Monthly));
+        resolution.QuerySelectorAll("input[type=radio]").Single(r => r.GetAttribute("value") == nameof(OdsChartInterval.Monthly))
+            .Change(nameof(OdsChartInterval.Monthly));
         ClickButton(cut, "Apply");
 
-        Assert.Equal([ExchangeRateHistoryInterval.Monthly], intervals);
+        Assert.Equal([OdsChartInterval.Monthly], intervals);
     }
 
     [Fact]
     public async Task Cancel_discards_a_new_resolution_and_reopening_shows_the_one_in_force()
     {
-        var (ctx, cut, intervals) = RenderWithInterval(ExchangeRateHistoryInterval.Weekly);
+        var (ctx, cut, intervals) = RenderWithInterval(OdsChartInterval.Weekly);
         await using var _ = ctx;
 
-        Group(cut, "Resolution").QuerySelectorAll("input[type=radio]").Single(r => r.GetAttribute("value") == nameof(ExchangeRateHistoryInterval.Daily))
-            .Change(nameof(ExchangeRateHistoryInterval.Daily));
+        Group(cut, "Resolution").QuerySelectorAll("input[type=radio]").Single(r => r.GetAttribute("value") == nameof(OdsChartInterval.Daily))
+            .Change(nameof(OdsChartInterval.Daily));
         ClickButton(cut, "Cancel");
         cut.Render(p => p.Add(h => h.Open, false));
         cut.Render(p => p.Add(h => h.Open, true));
 
         Assert.Empty(intervals);
-        Assert.Equal(nameof(ExchangeRateHistoryInterval.Weekly),
+        Assert.Equal(nameof(OdsChartInterval.Weekly),
             Group(cut, "Resolution").QuerySelectorAll("input[type=radio]").Single(r => r.HasAttribute("checked")).GetAttribute("value"));
     }
 

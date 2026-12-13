@@ -358,7 +358,7 @@ public partial class InstrumentPriceHistoryCard
         _baseCode = string.Equals(settings.BaseCurrency, MainCurrencyCode, StringComparison.OrdinalIgnoreCase)
             ? null
             : settings.BaseCurrency;
-        _interval = settings.Interval;
+        _interval = settings.Interval.ToExchangeRateInterval();
         _scale = settings.Scale;
         _view = settings.View;
         // A view with a table may ask for more instruments than the chart drew, so a changed request fetches too.
