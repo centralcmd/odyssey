@@ -1,5 +1,6 @@
 using Odyssey.ApiClient.Resources;
 using Odyssey.Dtos;
+using Odyssey.Dtos.Application;
 
 namespace Odyssey.Client.Services;
 
@@ -66,28 +67,18 @@ public sealed class PropertyLimitsCache(IPropertyLimitsApiClient api) : IPropert
     public static readonly int FallbackMaxSmartTagsPerProperty =
         SystemSettingsDefaults.PropertyMaxSmartTagsPerProperty;
 
-    private Task<PropertyLimits?>? pending;
+    private static readonly PropertyLimitsDto FallbackDto = new()
+    {
+        MaxSmartTagsPerProperty = FallbackMaxSmartTagsPerProperty,
+    };
+
+    private readonly SingleFlightCache<PropertyLimitsDto> limits = SingleFlightCache<PropertyLimitsDto>.Over(api.GetAsync);
 
     public async Task<PropertyLimits> GetAsync(CancellationToken ct = default)
     {
-        var task = pending ??= LoadAsync(ct);
-        var result = await task;
-
-        if (result is null && ReferenceEquals(pending, task))
-        {
-            pending = null;
-        }
-
-        return result ?? new PropertyLimits(FallbackMaxSmartTagsPerProperty, IsDegraded: true);
+        var read = await limits.GetAsync(FallbackDto, ct);
+        return new PropertyLimits(read.Value.MaxSmartTagsPerProperty, read.IsDegraded);
     }
 
-    public void Invalidate() => pending = null;
-
-    private async Task<PropertyLimits?> LoadAsync(CancellationToken ct)
-    {
-        var result = await api.GetAsync(ct);
-        return result.IsSuccess && result.Value is { } limits
-            ? new PropertyLimits(limits.MaxSmartTagsPerProperty, IsDegraded: false)
-            : null;
-    }
+    public void Invalidate() => limits.Invalidate();
 }

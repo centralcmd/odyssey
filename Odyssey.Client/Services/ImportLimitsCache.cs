@@ -81,30 +81,13 @@ public sealed class ImportLimitsCache(IImportLimitsApiClient api) : IImportLimit
         CalendarEventMaxLinksPerKind = null,
     };
 
-    private Task<ImportLimitsDto?>? pending;
+    private readonly SingleFlightCache<ImportLimitsDto> limits = SingleFlightCache<ImportLimitsDto>.Over(api.GetAsync);
 
     public async Task<ImportLimitsDto> GetAsync(CancellationToken ct = default)
     {
-        // Readers that arrive while a fetch is in flight await that same task rather than issuing
-        // their own — two import dialogs opening back to back cost one request, not two.
-        var task = pending ??= LoadAsync(ct);
-        var result = await task;
-
-        // Only clear the slot if it still holds the failed task: an Invalidate (or a retry that
-        // already succeeded) may have replaced it while this one was in flight.
-        if (result is null && ReferenceEquals(pending, task))
-        {
-            pending = null;
-        }
-
+        var result = await limits.GetAsync(ct);
         return result ?? Fallback;
     }
 
-    public void Invalidate() => pending = null;
-
-    private async Task<ImportLimitsDto?> LoadAsync(CancellationToken ct)
-    {
-        var result = await api.GetAsync(ct);
-        return result.IsSuccess ? result.Value : null;
-    }
+    public void Invalidate() => limits.Invalidate();
 }

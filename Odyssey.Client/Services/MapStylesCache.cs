@@ -29,26 +29,13 @@ public interface IMapStylesCache
 /// <inheritdoc cref="IMapStylesCache" />
 public sealed class MapStylesCache(IMapStylesApiClient api) : IMapStylesCache
 {
-    private Task<MapStyles?>? pending;
-
-    public async Task<MapStyles?> GetAsync(CancellationToken ct = default)
+    private readonly SingleFlightCache<MapStyles> styles = new(async ct =>
     {
-        var task = pending ??= LoadAsync();
-        var result = await task.WaitAsync(ct);
+        var result = await api.GetAsync(ct);
+        return result.IsSuccess && result.Value is { } loaded && IsUsable(loaded) ? loaded : null;
+    });
 
-        if (result is null && ReferenceEquals(pending, task))
-        {
-            pending = null;
-        }
-
-        return result;
-    }
-
-    private async Task<MapStyles?> LoadAsync()
-    {
-        var result = await api.GetAsync(CancellationToken.None);
-        return result.IsSuccess && result.Value is { } styles && IsUsable(styles) ? styles : null;
-    }
+    public Task<MapStyles?> GetAsync(CancellationToken ct = default) => styles.GetAsync(ct);
 
     /// <summary>
     /// Defence in depth behind the API's start-up validation (#370 §8, R2-S3): each style URL is an

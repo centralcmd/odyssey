@@ -57,26 +57,13 @@ public sealed class AccountLimitsCache(IAccountLimitsApiClient api) : IAccountLi
         MaxSmartTagsPerAccount = SystemSettingsDefaults.AccountMaxSmartTagsPerAccount,
     };
 
-    private Task<AccountLimitsDto?>? pending;
+    private readonly SingleFlightCache<AccountLimitsDto> limits = SingleFlightCache<AccountLimitsDto>.Over(api.GetAsync);
 
     public async Task<AccountLimitsDto> GetAsync(CancellationToken ct = default)
     {
-        var task = pending ??= LoadAsync(ct);
-        var result = await task;
-
-        if (result is null && ReferenceEquals(pending, task))
-        {
-            pending = null;
-        }
-
+        var result = await limits.GetAsync(ct);
         return result ?? Fallback;
     }
 
-    public void Invalidate() => pending = null;
-
-    private async Task<AccountLimitsDto?> LoadAsync(CancellationToken ct)
-    {
-        var result = await api.GetAsync(ct);
-        return result.IsSuccess ? result.Value : null;
-    }
+    public void Invalidate() => limits.Invalidate();
 }
