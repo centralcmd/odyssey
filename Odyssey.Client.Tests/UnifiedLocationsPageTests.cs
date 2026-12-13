@@ -369,7 +369,7 @@ public class UnifiedLocationsPageTests
 
     [Theory]
     [InlineData("Calendar/ImportCalendarDialog.razor", "PlacesImportLine(_result.PlacesLinked, _result.PlacesCreated)")]
-    [InlineData("Journal/ImportJournalEntriesDialog.razor", "PlacesImportLine(_result.PlacesLinked, _result.PlacesCreated)")]
+    [InlineData("Journal/ImportJournalEntriesDialog.razor", "PlacesImportLine(Result.PlacesLinked, Result.PlacesCreated)")]
     [InlineData("Finance/ContactImportDialog.razor", "AddressesImportLine(_result.AddressesLinked, _result.PlacesCreated)")]
     [InlineData("Finance/ContactImportDialog.razor", "SkippedAddressesLine(_result.SkippedAddressCount)")]
     public void Each_import_dialog_shows_its_result_lines(string file, string call)

@@ -23,6 +23,7 @@ public class ImportExportSettingsSourceTests
         "Pages/Journal/ImportTasksDialog.razor.cs",
         "Pages/Journal/ImportJournalEntriesDialog.razor",
         "Pages/Journal/ImportJournalEntriesDialog.razor.cs",
+        "Pages/Journal/IcsImportDialogBase.cs",
     ];
 
     // ─────────────────────────────────────────────────────────────────────────
