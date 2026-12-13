@@ -168,6 +168,12 @@ public class ImportNewsFeedsDialogTests
 
     private static IElement GroupButton(Harness h, string id) => Group(h, id).QuerySelector("button.cal-imp-skip-head")!;
 
+    /// <summary>
+    /// Finds and clicks a group toggle in one renderer turn: a render between the two would leave the click on a
+    /// stale handler id (issue #707).
+    /// </summary>
+    private static Task ToggleGroupAsync(Harness h, string id) => h.Cut.InvokeAsync(() => GroupButton(h, id).Click());
+
     private static string Name(IElement button) =>
         System.Text.RegularExpressions.Regex.Replace(button.TextContent.Replace("chevron_right", string.Empty), @"\s+", " ").Trim();
 
@@ -653,7 +659,7 @@ public class ImportNewsFeedsDialogTests
         await using var _ = h;
         Assert.Equal("Address can’t be used, 5,000 feeds", Name(GroupButton(h, "news-opml-g-invalid")));
 
-        GroupButton(h, "news-opml-g-invalid").Click();
+        await ToggleGroupAsync(h, "news-opml-g-invalid");
 
         var list = h.Cut.Find("#news-opml-g-invalid-list");
         Assert.Null(list.GetAttribute("hidden"));
@@ -672,7 +678,7 @@ public class ImportNewsFeedsDialogTests
         var h = await ImportedAsync(Mixed());
         await using var _ = h;
 
-        GroupButton(h, "news-opml-g-limit").Click();
+        await ToggleGroupAsync(h, "news-opml-g-limit");
 
         Assert.Empty(h.Cut.FindAll("#news-opml-g-limit-list .cal-imp-skip-more"));
         Assert.Equal(["Later One", "Later Two"], h.Cut.FindAll("#news-opml-g-limit-list .nw-opml-title").Select(e => e.TextContent));
@@ -694,9 +700,9 @@ public class ImportNewsFeedsDialogTests
         await using var _ = h;
 
         Assert.Equal("Not imported, 2 feeds", Name(GroupButton(h, "news-opml-g-unknown")));
-        GroupButton(h, "news-opml-g-unknown").Click();
+        await ToggleGroupAsync(h, "news-opml-g-unknown");
         Assert.Equal(["Future", "Old"], h.Cut.FindAll("#news-opml-g-unknown-list .nw-opml-title").Select(e => e.TextContent));
-        GroupButton(h, "news-opml-g-tags").Click();
+        await ToggleGroupAsync(h, "news-opml-g-tags");
         Assert.Equal(["Not added", $"Name too long (over {NewsLimits.MaxTagNameLength} characters)"],
             h.Cut.FindAll("#news-opml-g-tags-list .nw-opml-msg").Select(e => e.TextContent));
     }
@@ -762,8 +768,8 @@ public class ImportNewsFeedsDialogTests
         };
         var h = await ImportedAsync(result, "<i>file</i>‮.opml");
         await using var _ = h;
-        GroupButton(h, "news-opml-g-created").Click();
-        GroupButton(h, "news-opml-g-invalid").Click();
+        await ToggleGroupAsync(h, "news-opml-g-created");
+        await ToggleGroupAsync(h, "news-opml-g-invalid");
 
         var titles = h.Cut.FindAll(".nw-opml-row bdi.nw-opml-title").Select(e => e.TextContent).ToList();
         Assert.Contains("<b>x</b> Markup", titles);
@@ -824,7 +830,7 @@ public class ImportNewsFeedsDialogTests
         var h = await ImportedAsync(result);
         await using var _ = h;
 
-        GroupButton(h, "news-opml-g-invalid").Click();
+        await ToggleGroupAsync(h, "news-opml-g-invalid");
 
         Assert.Equal("(address hidden)", h.Cut.Find("#news-opml-g-invalid-list bdi.nw-opml-url").TextContent.Trim());
         Assert.Equal("Untitled feed", h.Cut.Find("#news-opml-g-invalid-list bdi.nw-opml-title").TextContent);
@@ -1012,7 +1018,7 @@ public class ImportNewsFeedsDialogTests
         var h = await ImportedAsync(result);
         await using var _ = h;
 
-        GroupButton(h, ImportNewsFeedsDialog.CreatedGroupId).Click();
+        await ToggleGroupAsync(h, ImportNewsFeedsDialog.CreatedGroupId);
 
         var rows = h.Cut.FindAll($"#{ImportNewsFeedsDialog.CreatedGroupId}-list li .nw-opml-row-main");
         Assert.Equal(3, rows.Count);
