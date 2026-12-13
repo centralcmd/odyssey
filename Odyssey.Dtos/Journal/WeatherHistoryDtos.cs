@@ -33,6 +33,7 @@ public enum WeatherHistoryBasis
 }
 
 /// <summary>How a history measure folds values (issue #710 §8.4): hours into a day, or days into a period.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<WeatherHistoryAggregate>))]
 public enum WeatherHistoryAggregate
 {
     Mean = 1,

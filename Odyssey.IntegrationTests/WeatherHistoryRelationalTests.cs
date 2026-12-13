@@ -91,20 +91,32 @@ public class WeatherHistoryRelationalTests(MariaDbFixture fixture, ITestOutputHe
         }
     }
 
-    [SkippableFact]
-    public async Task A_cancelled_token_cancels_the_read()
+    [SkippableTheory]
+    [InlineData(Store.Observed)]
+    [InlineData(Store.Astronomy)]
+    [InlineData(Store.AirQuality)]
+    public async Task Cancelling_while_a_value_query_starts_cancels_that_query_and_runs_nothing_after_it(Store store)
     {
         Skip.IfNot(fixture.Available, fixture.SkipReason);
         await MigratedAsync();
         var pointId = await PointAsync("Cancel", "Europe/Oslo");
         await SeedAsync(pointId, new DateOnly(2026, 1, 1), days: 300, airQualityDays: 30, moveAt: null);
 
-        using var cancelled = new CancellationTokenSource();
-        await cancelled.CancelAsync();
-        await using var context = NewContext();
+        // The token is cancelled the moment the chosen store's command is about to run, so only a token that reaches
+        // that query (and every await after it) can stop the read there.
+        using var cancellation = new CancellationTokenSource();
+        var counter = new CommandCounter { CancelOn = (store, cancellation) };
+        await using var context = NewContext(counter);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Service(context).HistoryAsync(
-            Query(pointId, DateOnly.MinValue, DateOnly.MaxValue, WeatherHistoryResolution.Month), UserId, cancelled.Token));
+            Query(pointId, DateOnly.MinValue, DateOnly.MaxValue, WeatherHistoryResolution.Month), UserId, cancellation.Token));
+
+        Assert.True(cancellation.IsCancellationRequested);
+        Assert.False(counter.CancelledCommandCompleted);
+        Assert.Equal(counter.TotalAtCancel, counter.Total);
+        Assert.Equal(1, counter.Observed);
+        Assert.Equal(store >= Store.Astronomy ? 1 : 0, counter.Astronomy);
+        Assert.Equal(store == Store.AirQuality ? 1 : 0, counter.AirQuality);
     }
 
     [SkippableFact]
@@ -348,9 +360,25 @@ public class WeatherHistoryRelationalTests(MariaDbFixture fixture, ITestOutputHe
     /// Counts the commands a read sends, and among them the three value queries, told apart by a column only that
     /// store's value query selects (the bounds and picker queries select dates only).
     /// </summary>
+    public enum Store
+    {
+        Observed,
+        Astronomy,
+        AirQuality,
+    }
+
     private sealed class CommandCounter : DbCommandInterceptor
     {
+        /// <summary>When set, cancels the source as that store's value command is about to run.</summary>
+        public (Store Store, CancellationTokenSource Source)? CancelOn { get; init; }
+
+        /// <summary>The command count when <see cref="CancelOn"/> fired.</summary>
+        public int? TotalAtCancel { get; private set; }
+
         public int Total { get; private set; }
+
+        /// <summary>Whether the cancelled store's command ran to a reader anyway — i.e. it never saw the token.</summary>
+        public bool CancelledCommandCompleted { get; private set; }
 
         public int Observed { get; private set; }
 
@@ -372,22 +400,49 @@ public class WeatherHistoryRelationalTests(MariaDbFixture fixture, ITestOutputHe
             return result;
         }
 
+        public override ValueTask<DbDataReader> ReaderExecutedAsync(
+            DbCommand command, CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
+        {
+            if (CancelOn is { } cancelOn && TotalAtCancel is not null && StoreOf(command.CommandText) == cancelOn.Store)
+            {
+                CancelledCommandCompleted = true;
+            }
+
+            return ValueTask.FromResult(result);
+        }
+
+        private static Store? StoreOf(string sql) =>
+            sql.Contains("`ObservedMeanWindSpeedMps`", StringComparison.Ordinal) ? Store.Observed
+            : sql.Contains("`MoonPhaseDeg`", StringComparison.Ordinal) ? Store.Astronomy
+            : sql.Contains("`AqiNo2`", StringComparison.Ordinal) ? Store.AirQuality
+            : null;
+
         private void Record(string sql)
         {
             Total++;
+            Store? store = null;
             if (sql.Contains("`ObservedMeanWindSpeedMps`", StringComparison.Ordinal))
             {
                 Observed++;
+                store = Store.Observed;
             }
 
             if (sql.Contains("`MoonPhaseDeg`", StringComparison.Ordinal))
             {
                 Astronomy++;
+                store = Store.Astronomy;
             }
 
             if (sql.Contains("`AqiNo2`", StringComparison.Ordinal))
             {
                 AirQuality++;
+                store = Store.AirQuality;
+            }
+
+            if (CancelOn is { } cancelOn && store == cancelOn.Store && TotalAtCancel is null)
+            {
+                TotalAtCancel = Total;
+                cancelOn.Source.Cancel();
             }
         }
     }

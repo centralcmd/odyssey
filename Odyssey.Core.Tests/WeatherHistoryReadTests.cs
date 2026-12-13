@@ -171,6 +171,67 @@ public class WeatherHistoryReadTests
         Assert.Equal(1460, Assert.Single(week.Periods).SunsetMinutes); // (1470 + 1450) / 2, never wrapped
     }
 
+    [Theory]
+    [InlineData(WeatherHistoryResolution.Day)]
+    [InlineData(WeatherHistoryResolution.Week)]
+    [InlineData(WeatherHistoryResolution.Month)]
+    [InlineData(WeatherHistoryResolution.Year)]
+    public async Task Astronomy_on_the_first_days_of_the_calendar_reads_through_the_clamped_day_bounds(WeatherHistoryResolution resolution)
+    {
+        using var h = new WeatherTestHarness(Now);
+        // +14:00: local midnight of 0001-01-01 lies before DateTime.MinValue in UTC, so the day's start is clamped.
+        var point = await h.EnableAsync("Kiritimati", zone: "Pacific/Kiritimati");
+        Seed(h,
+            Astronomy(point.Id, new DateOnly(1, 1, 1), rise: new DateTime(1, 1, 1, 6, 0, 0, DateTimeKind.Utc), set: new DateTime(1, 1, 1, 18, 0, 0, DateTimeKind.Utc),
+                noon: new DateTime(1, 1, 1, 12, 0, 0, DateTimeKind.Utc), moonrise: new DateTime(1, 1, 1, 9, 0, 0, DateTimeKind.Utc), phase: 180m),
+            // Polar day: the day length comes from the day's bounds, not from a sunrise and sunset.
+            Astronomy(point.Id, new DateOnly(1, 1, 2), rise: null, set: null, noon: new DateTime(1, 1, 2, 12, 0, 0, DateTimeKind.Utc), noonElevation: 40m, midnightElevation: 3m));
+
+        var read = await History(h, point.Id, DateOnly.MinValue, DateOnly.MaxValue, resolution);
+
+        Assert.Equal(WeatherStatus.Ok, read.Status);
+        Assert.Equal(DateOnly.MinValue, read.Periods[0].Start);
+        Assert.Equal(2, read.Periods.Sum(p => p.SunDays));
+        if (resolution == WeatherHistoryResolution.Day)
+        {
+            Assert.Equal(2, read.Periods.Count);
+            Assert.Equal(1440, read.Periods[1].DaylightMinutes);
+            Assert.Equal(100m, read.Periods[0].MoonIlluminationPct);
+            Assert.NotNull(read.Periods[0].SunriseMinutes);
+        }
+    }
+
+    [Theory]
+    [InlineData("Pacific/Kiritimati")] // +14:00
+    [InlineData("Pacific/Pago_Pago")] // −11:00
+    [InlineData("Europe/Oslo")]
+    public void The_clock_clamps_at_both_ends_of_the_calendar(string zone)
+    {
+        var clock = new WeatherHistoryReadService.Clock([new WeatherPointSite
+        {
+            WeatherPointId = Guid.NewGuid(),
+            SiteVersion = 1,
+            Latitude = 0m,
+            Longitude = 0m,
+            TimeZoneId = zone,
+            AppliedAt = Now.UtcDateTime,
+        }]);
+        var min = DateTime.SpecifyKind(DateTime.MinValue, DateTimeKind.Utc);
+        var max = DateTime.SpecifyKind(DateTime.MaxValue, DateTimeKind.Utc);
+
+        var (firstStart, firstEnd) = clock.DayBoundsUtc(DateOnly.MinValue);
+        var (lastStart, lastEnd) = clock.DayBoundsUtc(DateOnly.MaxValue);
+
+        Assert.True(firstStart >= min && firstStart < firstEnd);
+        Assert.True(lastStart < lastEnd);
+        Assert.Equal(max, lastEnd);
+        Assert.InRange(clock.LocalDate(min, 1), DateOnly.MinValue, new DateOnly(1, 1, 2));
+        Assert.InRange(clock.LocalDate(max, 1), new DateOnly(9999, 12, 30), DateOnly.MaxValue);
+        Assert.NotNull(clock.LocalMinutes(min, DateOnly.MinValue));
+        Assert.NotNull(clock.LocalMinutes(max, DateOnly.MaxValue));
+        Assert.Null(clock.LocalMinutes(null, DateOnly.MaxValue));
+    }
+
     [Fact]
     public async Task Moon_times_are_day_only_while_illumination_and_sun_times_average_at_coarser_resolutions()
     {
