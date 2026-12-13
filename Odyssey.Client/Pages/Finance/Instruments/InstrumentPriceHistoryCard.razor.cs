@@ -172,7 +172,7 @@ public partial class InstrumentPriceHistoryCard
             .Select(k => Guid.TryParse(k, out var id) ? id : Guid.Empty)
             .Where(id => id != Guid.Empty)
             .Distinct()
-            .Take(InstrumentPriceHistoryQuery.MaxInstruments)
+            .Take(Math.Min(InstrumentPriceHistoryQuery.MaxInstruments, OdsTermHistoryChart.DefaultPalette.Count))
             .ToList();
         var result = await Instruments.GetHistoryAsync(Base, ids, from, to, _interval);
         if (request != _request)

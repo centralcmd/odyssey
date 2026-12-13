@@ -497,7 +497,6 @@ public class InstrumentsApiTests(InstrumentsApiTests.Host host) : SharedApiHostT
     }
 
     [Theory]
-    [InlineData("ids={0}&ids={1}&ids={2}&ids={3}&ids={4}", "ids")]
     [InlineData("from=1899-12-31", "from")]
     [InlineData("mainCurrency=NO1", "mainCurrency")]
     [InlineData("mainCurrency=NOKK", "mainCurrency")]
@@ -506,7 +505,7 @@ public class InstrumentsApiTests(InstrumentsApiTests.Host host) : SharedApiHostT
         var factory = Factory.ForCaller(Owner);
         using var client = factory.CreateClient();
         var url = "/api/instruments/history?" + string.Format(CultureInfo.InvariantCulture, query,
-            [.. Enumerable.Range(0, InstrumentPriceHistoryQuery.MaxInstruments + 1).Select(_ => (object)Guid.NewGuid())]);
+            Array.Empty<object>());
 
         var response = await client.GetAsync(url);
 
@@ -514,6 +513,23 @@ public class InstrumentsApiTests(InstrumentsApiTests.Host host) : SharedApiHostT
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var keys = body.RootElement.GetProperty("errors").EnumerateObject().Select(p => p.Name).ToList();
         Assert.Contains(keys, key => string.Equals(key, field, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task History_TakesATableOfInstruments_AndRefusesOneMore()
+    {
+        var factory = Factory.ForCaller(Owner);
+        using var client = factory.CreateClient();
+        static string Ids(int count) => string.Join("&", Enumerable.Range(0, count).Select(_ => $"ids={Guid.NewGuid()}"));
+
+        var atCap = await client.GetAsync($"/api/instruments/history?{Ids(InstrumentPriceHistoryQuery.MaxInstruments)}");
+        var pastCap = await client.GetAsync($"/api/instruments/history?{Ids(InstrumentPriceHistoryQuery.MaxInstruments + 1)}");
+
+        Assert.Equal(HttpStatusCode.OK, atCap.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, pastCap.StatusCode);
+        using var body = JsonDocument.Parse(await pastCap.Content.ReadAsStringAsync());
+        var keys = body.RootElement.GetProperty("errors").EnumerateObject().Select(p => p.Name).ToList();
+        Assert.Contains(keys, key => string.Equals(key, "ids", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
