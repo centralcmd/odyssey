@@ -24,6 +24,8 @@ public static class WeatherServiceCollectionExtensions
         services.AddSingleton<IWeatherPointRules, WeatherPointRules>();
         services.AddSingleton<IWeatherStationCatalogue, WeatherStationCatalogue>();
         services.AddScoped<WeatherFetchService>();
+        services.AddSingleton<IWeatherFrostPause, WeatherFrostPause>();
+        services.AddScoped<WeatherHourlyFetchService>();
         services.AddJobRunRecording();
 
         foreach (var (client, baseAddress) in new[]

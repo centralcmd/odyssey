@@ -6,7 +6,7 @@ namespace Odyssey.Core.Weather;
 
 /// <summary>What one purge removed. The feed counts (issue #696) are zero for a history-only purge, which leaves the feed tables alone.</summary>
 public sealed record WeatherPurgeCounts(
-    int Steps, int Runs, int Observations, int Days, int Sites, int Alerts = 0, int AstronomyDays = 0, int AirQualitySteps = 0);
+    int Steps, int Runs, int Observations, int Days, int Sites, int Alerts = 0, int AstronomyDays = 0, int AirQualitySteps = 0, int ObservationHours = 0);
 
 /// <summary>
 /// The deletion half of the weather purge (issue #348 §5.10, N2, amendment 1), behind an interface so the
@@ -97,6 +97,7 @@ public sealed class RelationalWeatherHistoryPurger(OdysseyContext context) : IWe
         }
 
         var observations = await DeleteObservationsAsync(pointId, cancellationToken);
+        var hours = await DeleteObservationHoursAsync(pointId, cancellationToken);
 
         var days = await context.WeatherDays.Where(d => d.WeatherPointId == pointId).ExecuteDeleteAsync(cancellationToken);
 
@@ -120,7 +121,7 @@ public sealed class RelationalWeatherHistoryPurger(OdysseyContext context) : IWe
             return remaining;
         });
 
-        return new WeatherPurgeCounts(steps, runs, observations, days, sites, alerts, astronomyDays, airQualitySteps);
+        return new WeatherPurgeCounts(steps, runs, observations, days, sites, alerts, astronomyDays, airQualitySteps, hours);
     }
 
     private async Task<(int Alerts, int AstronomyDays, int AirQualitySteps)> DeleteFeedsAsync(Guid pointId, CancellationToken cancellationToken)
@@ -190,6 +191,7 @@ public sealed class RelationalWeatherHistoryPurger(OdysseyContext context) : IWe
     private async Task<WeatherPurgeCounts> PurgeHistoryAsync(Guid pointId, CancellationToken cancellationToken)
     {
         var observations = await DeleteObservationsAsync(pointId, cancellationToken);
+        var hours = await DeleteObservationHoursAsync(pointId, cancellationToken);
 
         // A day with no forecast half was measured only; the rest lose their measured half.
         var days = await context.WeatherDays
@@ -224,9 +226,20 @@ public sealed class RelationalWeatherHistoryPurger(OdysseyContext context) : IWe
                     .SetProperty(s => s.ObservationFailureKind, (WeatherFetchFailureKind?)null)
                     .SetProperty(s => s.ObservationConsecutiveFailures, 0)
                     .SetProperty(s => s.NextObservationFetchAfterUtc, (DateTime?)null)
+                    .SetProperty(s => s.HourlyCheckedAtUtc, (DateTime?)null)
+                    .SetProperty(s => s.HourlyChunkDays, WeatherHourlyRules.DefaultChunkDays)
+                    .SetProperty(s => s.HourlyChunkCeilingDays, (int?)null)
+                    .SetProperty(s => s.HourlyFailureKind, (WeatherFetchFailureKind?)null)
+                    .SetProperty(s => s.HourlyConsecutiveFailures, 0)
+                    .SetProperty(s => s.NextHourlyFetchAfterUtc, (DateTime?)null)
                     .SetProperty(s => s.LeaseUntilUtc, (DateTime?)null)
                     .SetProperty(s => s.Version, Guid.NewGuid()), cancellationToken);
             await context.WeatherStations.Where(st => st.WeatherPointId == pointId).ExecuteDeleteAsync(cancellationToken);
+            // The point stays, so nothing cascades: the hourly match and coverage go by hand (issue #724 §9). The
+            // request budget is kept, so a purge cannot reset the day's spend.
+            await context.WeatherHourlyStations.Where(st => st.WeatherPointId == pointId).ExecuteDeleteAsync(cancellationToken);
+            await context.WeatherHourlyStationCandidates.Where(c => c.WeatherPointId == pointId).ExecuteDeleteAsync(cancellationToken);
+            await context.WeatherObservationHourCoverages.Where(c => c.WeatherPointId == pointId).ExecuteDeleteAsync(cancellationToken);
             // What was checked goes with what was measured (issue #436 §3.4); the windows are settings and stay.
             await context.WeatherObservationCoverages.Where(c => c.WeatherPointId == pointId).ExecuteDeleteAsync(cancellationToken);
             await context.WeatherPoints.Where(w => w.WeatherPointId == pointId)
@@ -237,7 +250,33 @@ public sealed class RelationalWeatherHistoryPurger(OdysseyContext context) : IWe
             await transaction.CommitAsync(cancellationToken);
         });
 
-        return new WeatherPurgeCounts(0, 0, observations, days, 0);
+        return new WeatherPurgeCounts(0, 0, observations, days, 0, ObservationHours: hours);
+    }
+
+    /// <summary>Keyed on the hour, so each batch is "up to the BatchSize-th key": one bounded range delete.</summary>
+    private async Task<int> DeleteObservationHoursAsync(Guid pointId, CancellationToken cancellationToken)
+    {
+        var hours = 0;
+        while (true)
+        {
+            var through = await context.WeatherObservationHours.AsNoTracking()
+                .Where(h => h.WeatherPointId == pointId)
+                .OrderBy(h => h.HourUtc)
+                .Select(h => h.HourUtc)
+                .Skip(BatchSize - 1)
+                .Select(t => (DateTime?)t)
+                .FirstOrDefaultAsync(cancellationToken);
+            var deleted = await context.WeatherObservationHours
+                .Where(h => h.WeatherPointId == pointId && (through == null || h.HourUtc <= through))
+                .ExecuteDeleteAsync(cancellationToken);
+            hours += deleted;
+            if (through is null || deleted == 0)
+            {
+                break;
+            }
+        }
+
+        return hours;
     }
 
     private async Task<int> DeleteObservationsAsync(Guid pointId, CancellationToken cancellationToken)
@@ -284,6 +323,7 @@ public sealed class TrackedWeatherHistoryPurger(OdysseyContext context) : IWeath
         var steps = await RemoveInBatchesAsync(context.WeatherForecastSteps.Where(s => s.WeatherPointId == pointId), cancellationToken);
         var runs = await RemoveInBatchesAsync(context.WeatherForecastRuns.Where(r => r.WeatherPointId == pointId), cancellationToken);
         var observations = await RemoveInBatchesAsync(context.WeatherObservations.Where(o => o.WeatherPointId == pointId), cancellationToken);
+        var hours = await RemoveInBatchesAsync(context.WeatherObservationHours.Where(h => h.WeatherPointId == pointId), cancellationToken);
         var days = await RemoveInBatchesAsync(context.WeatherDays.Where(d => d.WeatherPointId == pointId), cancellationToken);
 
         var current = await context.WeatherPoints.AsNoTracking()
@@ -307,6 +347,7 @@ public sealed class TrackedWeatherHistoryPurger(OdysseyContext context) : IWeath
             await context.WeatherPointHistoryWindows.Where(w => w.WeatherPointId == pointId).ToListAsync(cancellationToken));
         context.WeatherObservationCoverages.RemoveRange(
             await context.WeatherObservationCoverages.Where(c => c.WeatherPointId == pointId).ToListAsync(cancellationToken));
+        RemoveHourlyMatch(await HourlyMatchAsync(pointId, cancellationToken));
         var remaining = await context.WeatherPointSites.Where(s => s.WeatherPointId == pointId).ToListAsync(cancellationToken);
         context.WeatherPointSites.RemoveRange(remaining);
         context.WeatherPoints.RemoveRange(
@@ -314,12 +355,13 @@ public sealed class TrackedWeatherHistoryPurger(OdysseyContext context) : IWeath
         await context.SaveChangesAsync(cancellationToken);
         context.ChangeTracker.Clear();
 
-        return new WeatherPurgeCounts(steps, runs, observations, days, sites + remaining.Count, alerts, astronomyDays, airQualitySteps);
+        return new WeatherPurgeCounts(steps, runs, observations, days, sites + remaining.Count, alerts, astronomyDays, airQualitySteps, hours);
     }
 
     private async Task<WeatherPurgeCounts> PurgeHistoryAsync(Guid pointId, CancellationToken cancellationToken)
     {
         var observations = await RemoveInBatchesAsync(context.WeatherObservations.Where(o => o.WeatherPointId == pointId), cancellationToken);
+        var hours = await RemoveInBatchesAsync(context.WeatherObservationHours.Where(h => h.WeatherPointId == pointId), cancellationToken);
         var days = await RemoveInBatchesAsync(
             context.WeatherDays.Where(d => d.WeatherPointId == pointId && d.ForecastCoverageHours == null), cancellationToken);
 
@@ -349,6 +391,12 @@ public sealed class TrackedWeatherHistoryPurger(OdysseyContext context) : IWeath
             schedule.ObservationFailureKind = null;
             schedule.ObservationConsecutiveFailures = 0;
             schedule.NextObservationFetchAfterUtc = null;
+            schedule.HourlyCheckedAtUtc = null;
+            schedule.HourlyChunkDays = WeatherHourlyRules.DefaultChunkDays;
+            schedule.HourlyChunkCeilingDays = null;
+            schedule.HourlyFailureKind = null;
+            schedule.HourlyConsecutiveFailures = 0;
+            schedule.NextHourlyFetchAfterUtc = null;
             schedule.LeaseUntilUtc = null;
             schedule.Version = Guid.NewGuid();
         }
@@ -366,10 +414,25 @@ public sealed class TrackedWeatherHistoryPurger(OdysseyContext context) : IWeath
         // What was checked goes with what was measured (issue #436 §3.4); the windows are settings and stay.
         context.WeatherObservationCoverages.RemoveRange(
             await context.WeatherObservationCoverages.Where(c => c.WeatherPointId == pointId).ToListAsync(cancellationToken));
+        RemoveHourlyMatch(await HourlyMatchAsync(pointId, cancellationToken));
 
         await context.SaveChangesAsync(cancellationToken);
         context.ChangeTracker.Clear();
-        return new WeatherPurgeCounts(0, 0, observations, days, 0);
+        return new WeatherPurgeCounts(0, 0, observations, days, 0, ObservationHours: hours);
+    }
+
+    private async Task<(List<WeatherHourlyStation>, List<WeatherHourlyStationCandidate>, List<WeatherObservationHourCoverage>)> HourlyMatchAsync(
+        Guid pointId, CancellationToken cancellationToken) =>
+        (await context.WeatherHourlyStations.Where(s => s.WeatherPointId == pointId).ToListAsync(cancellationToken),
+            await context.WeatherHourlyStationCandidates.Where(c => c.WeatherPointId == pointId).ToListAsync(cancellationToken),
+            await context.WeatherObservationHourCoverages.Where(c => c.WeatherPointId == pointId).ToListAsync(cancellationToken));
+
+    private void RemoveHourlyMatch(
+        (List<WeatherHourlyStation> Stations, List<WeatherHourlyStationCandidate> Candidates, List<WeatherObservationHourCoverage> Coverage) match)
+    {
+        context.WeatherHourlyStations.RemoveRange(match.Stations);
+        context.WeatherHourlyStationCandidates.RemoveRange(match.Candidates);
+        context.WeatherObservationHourCoverages.RemoveRange(match.Coverage);
     }
 
     private async Task<int> RemoveInBatchesAsync<T>(IQueryable<T> rows, CancellationToken cancellationToken)

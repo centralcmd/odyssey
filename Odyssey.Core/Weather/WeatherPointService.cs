@@ -279,6 +279,12 @@ public sealed class WeatherPointService
             await EnsureFeedCapacityAsync(kind, null, configured, cancellationToken);
         }
 
+        var hourly = request.HourlyHistoryEnabled ?? false;
+        if (hourly && !history)
+        {
+            throw HourlyNeedsHistory();
+        }
+
         var now = Now;
         var point = new WeatherPoint
         {
@@ -291,6 +297,8 @@ public sealed class WeatherPointService
             SunEnabled = feeds.Sun,
             MoonEnabled = feeds.Moon,
             AirQualityEnabled = feeds.AirQuality,
+            HourlyHistoryEnabled = hourly,
+            HourlyHistoryEnabledAt = hourly ? now : null,
             EnabledAt = now,
             CurrentSiteVersion = 1,
             SettingsVersion = Guid.NewGuid(),
@@ -300,20 +308,38 @@ public sealed class WeatherPointService
             UpdatedAt = now,
         };
 
-        // The point and its current site go in one save: the invariant the missing key cannot hold.
-        context.WeatherPoints.Add(point);
-        context.WeatherPointSites.Add(NewSite(point.WeatherPointId, 1, latitude, longitude, altitude, zone, now, userId));
-        context.WeatherPointSchedules.Add(new WeatherPointSchedule { WeatherPointId = point.WeatherPointId, Version = Guid.NewGuid() });
-        // A feed's schedule is created the first time its switch turns on, in the same save (issue #696 AC 1).
-        foreach (var kind in feeds.On)
-        {
-            context.WeatherFeedSchedules.Add(NewFeedSchedule(point.WeatherPointId, kind));
-        }
-
         // The windows are stored whatever HistoryEnabled says, so turning history on later behaves as today (#436 §5.3).
         var windows = request.HistoryWindows is { } sent ? Desired(sent) : [DefaultWindow(now)];
-        context.WeatherPointHistoryWindows.AddRange(windows.Select(w => NewWindow(point.WeatherPointId, w)));
-        await SaveNamedAsync(cancellationToken);
+        async Task<bool> AddAsync()
+        {
+            // The point and its current site go in one save: the invariant the missing key cannot hold.
+            context.WeatherPoints.Add(point);
+            context.WeatherPointSites.Add(NewSite(point.WeatherPointId, 1, latitude, longitude, altitude, zone, now, userId));
+            context.WeatherPointSchedules.Add(new WeatherPointSchedule { WeatherPointId = point.WeatherPointId, Version = Guid.NewGuid() });
+            // A feed's schedule is created the first time its switch turns on, in the same save (issue #696 AC 1).
+            foreach (var kind in feeds.On)
+            {
+                context.WeatherFeedSchedules.Add(NewFeedSchedule(point.WeatherPointId, kind));
+            }
+
+            context.WeatherPointHistoryWindows.AddRange(windows.Select(w => NewWindow(point.WeatherPointId, w)));
+            await SaveNamedAsync(cancellationToken);
+            return true;
+        }
+
+        if (hourly)
+        {
+            // The cap is counted under the gate, in the transaction that writes the switch (issue #724 §5).
+            await InTransactionAsync(async () =>
+            {
+                await EnsureHourlyCapacityAsync(null, configured, cancellationToken);
+                return await AddAsync();
+            }, cancellationToken);
+        }
+        else
+        {
+            await AddAsync();
+        }
 
         // Counts only: a window's dates are travel dates (#436 §7.6).
         logger.LogInformation(
@@ -401,6 +427,25 @@ public sealed class WeatherPointService
 
             changes.AddRange(feedsSwitched.Select(k => k + "Enabled"));
 
+            // The hourly switch (issue #724 §5): null keeps the stored value, like the feed switches. Only an off-to-on
+            // transition is checked, so a point over a lowered cap keeps its switch until it is turned off.
+            var hourly = request.HourlyHistoryEnabled ?? point.HourlyHistoryEnabled;
+            var hourlyTurnedOn = hourly && !point.HourlyHistoryEnabled;
+            if (hourlyTurnedOn)
+            {
+                if (!history)
+                {
+                    throw HourlyNeedsHistory();
+                }
+
+                await EnsureHourlyCapacityAsync(pointId, configured, cancellationToken);
+            }
+
+            if (hourly != point.HourlyHistoryEnabled)
+            {
+                changes.Add(nameof(WeatherPoint.HourlyHistoryEnabled));
+            }
+
             if (point.ForecastEnabled != forecast)
             {
                 changes.Add(nameof(WeatherPoint.ForecastEnabled));
@@ -443,6 +488,11 @@ public sealed class WeatherPointService
             point.HistoryEnabled = history;
             point.IsTracked = tracked;
             feeds.ApplyTo(point);
+            point.HourlyHistoryEnabled = hourly;
+            if (hourlyTurnedOn)
+            {
+                point.HourlyHistoryEnabledAt = now;
+            }
 
             var site = await context.WeatherPointSites.AsNoTracking()
                 .FirstAsync(s => s.WeatherPointId == pointId && s.SiteVersion == point.CurrentSiteVersion, cancellationToken);
@@ -451,7 +501,8 @@ public sealed class WeatherPointService
 
             // Turning either half off fences off a fetch in flight (§3 Write fencing); turning one on makes that half
             // due now; a move rotates it too, so a fetch for the old site cannot store.
-            var switched = changes.Contains(nameof(WeatherPoint.ForecastEnabled)) || changes.Contains(nameof(WeatherPoint.HistoryEnabled));
+            var switched = changes.Contains(nameof(WeatherPoint.ForecastEnabled)) || changes.Contains(nameof(WeatherPoint.HistoryEnabled))
+                || changes.Contains(nameof(WeatherPoint.HourlyHistoryEnabled));
             // A window edit rotates the fetch fence too, so an observation fetch that read the old windows cannot save
             // its plan over the new one (#436 §3.5, architect A1).
             if (switched || moved || windowsChanged)
@@ -474,6 +525,13 @@ public sealed class WeatherPointService
                     schedule.NextObservationFetchAfterUtc = now;
                 }
 
+                // Switching hourly on starts the hourly step from a clean state; the day's request budget is kept, so
+                // switching off and on again cannot reset it (issue #724 §5).
+                if (hourlyTurnedOn)
+                {
+                    ResetHourly(schedule);
+                }
+
                 if (moved)
                 {
                     fromVersion = site.SiteVersion;
@@ -487,6 +545,12 @@ public sealed class WeatherPointService
                     context.WeatherStations.RemoveRange(
                         await context.WeatherStations.Where(st => st.WeatherPointId == pointId).ToListAsync(cancellationToken));
                     point.StationResolvedAtUtc = null;
+                    // The hourly match was chosen for the old position too; its rows stay with the old site.
+                    context.WeatherHourlyStations.RemoveRange(
+                        await context.WeatherHourlyStations.Where(st => st.WeatherPointId == pointId).ToListAsync(cancellationToken));
+                    context.WeatherHourlyStationCandidates.RemoveRange(
+                        await context.WeatherHourlyStationCandidates.Where(c => c.WeatherPointId == pointId).ToListAsync(cancellationToken));
+                    ResetHourly(schedule);
 
                     schedule.ForecastLastModified = null;
                     schedule.ForecastExpiresAtUtc = null;
@@ -834,6 +898,7 @@ public sealed class WeatherPointService
                 SettingsVersion = point.SettingsVersion,
                 ForecastEnabled = point.ForecastEnabled,
                 HistoryEnabled = point.HistoryEnabled,
+                HourlyHistoryEnabled = point.HourlyHistoryEnabled,
                 IsTracked = point.IsTracked,
                 TrackingSuspended = isSuspended,
                 TrackingSuspendedReason = isSuspended ? WeatherTrackingSuspendedReason.CapReached : null,
@@ -1036,6 +1101,39 @@ public sealed class WeatherPointService
                 $"{configured.MaxTrackedPoints} of {configured.MaxTrackedPoints} weather points already have this feed on. Turn it off for another point, or raise the limit in System settings.",
                 field);
         }
+    }
+
+    /// <summary>
+    /// At most <c>WeatherMaxTrackedPoints</c> points with hourly history on (issue #724 §5), counted under the cap gate
+    /// in the caller's transaction: a <c>422</c> keyed <c>hourlyHistoryEnabled</c>.
+    /// </summary>
+    private async Task EnsureHourlyCapacityAsync(Guid? pointId, WeatherSettings configured, CancellationToken cancellationToken)
+    {
+        await WeatherCapGates.EnterAsync(context, WeatherCapGates.HourlyHistory, cancellationToken);
+        var count = await WeatherHourlyQueue.Effective(context.WeatherPoints.AsNoTracking())
+            .CountAsync(p => p.WeatherPointId != pointId, cancellationToken);
+        if (count >= configured.MaxTrackedPoints)
+        {
+            throw new DomainUnprocessableException(
+                $"{configured.MaxTrackedPoints} of {configured.MaxTrackedPoints} weather points already keep hourly history. Turn it off for another point, or raise the limit in System settings.",
+                HourlyField);
+        }
+    }
+
+    private const string HourlyField = "hourlyHistoryEnabled";
+
+    private static DomainUnprocessableException HourlyNeedsHistory() =>
+        new("Hourly history needs measured history on. Turn measured history on first.", HourlyField);
+
+    /// <summary>Every hourly progress column back to its start; the day's request budget stays.</summary>
+    private static void ResetHourly(WeatherPointSchedule schedule)
+    {
+        schedule.HourlyCheckedAtUtc = null;
+        schedule.HourlyChunkDays = WeatherHourlyRules.DefaultChunkDays;
+        schedule.HourlyChunkCeilingDays = null;
+        schedule.HourlyFailureKind = null;
+        schedule.HourlyConsecutiveFailures = 0;
+        schedule.NextHourlyFetchAfterUtc = null;
     }
 
     private async Task EnsureTrackedCapacityAsync(Guid? pointId, WeatherSettings configured, CancellationToken cancellationToken)
