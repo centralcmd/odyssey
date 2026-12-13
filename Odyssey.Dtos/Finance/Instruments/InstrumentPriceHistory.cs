@@ -10,14 +10,17 @@ namespace Odyssey.Dtos.Finance;
 /// <remarks>
 /// It shares <see cref="ExchangeRateHistoryInterval"/> and <see cref="ExchangeRateHistoryQuery.IntervalFor"/> with
 /// the exchange-rate chart, so both dashboard cards sample alike, and it lives in <c>Odyssey.Dtos</c> so the client
-/// caps its picker at the same <see cref="MaxInstruments"/>. The window and the cap are checked by
+/// names the same <see cref="MaxInstruments"/>. The window and the cap are checked by
 /// <see cref="Validate"/>, as on <see cref="ExchangeRateHistoryQuery"/>; "today" is the Oslo date, the one every
 /// instrument price is dated by.
 /// </remarks>
 public sealed class InstrumentPriceHistoryQuery
 {
-    /// <summary>The most instruments one request may chart — the chart's four distinct line colours.</summary>
-    public const int MaxInstruments = 4;
+    /// <summary>
+    /// The most instruments one request may ask for. It bounds the response, not the chart: the chart draws four lines
+    /// (its palette, a client rule) and the card's table takes the rest.
+    /// </summary>
+    public const int MaxInstruments = 32;
 
     /// <summary>The currency every close is converted into. Defaults to NOK; must be an active currency.</summary>
     [StringLength(3)]
@@ -64,7 +67,7 @@ public sealed class InstrumentPriceHistoryQuery
 
         if (NormalizedIds().Count > MaxInstruments)
         {
-            errors.Add((nameof(Ids), $"At most {MaxInstruments} instruments can be charted at once."));
+            errors.Add((nameof(Ids), $"At most {MaxInstruments} instruments can be requested at once."));
         }
 
         return errors;

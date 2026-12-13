@@ -412,7 +412,8 @@ public class ExchangeRateHistoryServiceTests
     {
         var errors = new ExchangeRateHistoryQuery
         {
-            Codes = ["USD", "EUR", "SEK", "GBP", "JPY", "u$d"],
+            // One past the cap, one of them malformed: both code rules fire.
+            Codes = [.. Enumerable.Range(0, ExchangeRateHistoryQuery.MaxCurrencies).Select(i => $"A{(char)('A' + i / 26)}{(char)('A' + i % 26)}"), "u$d"],
             From = Today.AddDays(2),
             To = Today.AddDays(1),
         }.Validate(Today);
@@ -421,6 +422,11 @@ public class ExchangeRateHistoryServiceTests
         Assert.Contains(errors, error => error.Field == "From");
         Assert.Equal(2, errors.Count(error => error.Field == "Codes"));
         Assert.Empty(new ExchangeRateHistoryQuery { Codes = ["usd", "USD", "eur", "sek", "gbp"] }.Validate(Today));
+        // Duplicates fold before the cap is counted: the cap itself passes.
+        Assert.Empty(new ExchangeRateHistoryQuery
+        {
+            Codes = [.. Enumerable.Range(0, ExchangeRateHistoryQuery.MaxCurrencies).Select(i => $"A{(char)('A' + i / 26)}{(char)('A' + i % 26)}"), "aaa"],
+        }.Validate(Today));
     }
 
     [Fact]

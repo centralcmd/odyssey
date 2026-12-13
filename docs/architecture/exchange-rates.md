@@ -42,11 +42,12 @@ had its `X → NOK` partner (manual and partnerless rows were kept), and readers
   day, ISO week, month or year: the request's `interval`, honoured at any window length, else chosen from the
   window's length by `ExchangeRateHistoryQuery.IntervalFor`), and its picker list is the latest-rate
   resolution over every active currency. Don't add a second resolution path there; change the timeline. The
-  code cap (`ExchangeRateHistoryQuery.MaxCurrencies`) lives in `Odyssey.Dtos` so the client names it instead
-  of copying it. The dashboard card always sends its kept `interval` (default `Weekly`).
+  code cap (`ExchangeRateHistoryQuery.MaxCurrencies`, 32) lives in `Odyssey.Dtos` so the client names it instead
+  of copying it. It bounds a request, not the chart: the chart draws four lines at most (its palette), and the
+  card asks for no more than that until it offers a table of the values, which takes up to the cap. The dashboard card always sends its kept `interval` (default `Weekly`).
 - **The instrument-price history (`GET /api/instruments/history`, the dashboard's instrument-price card) converts
   through the same timeline.** `InstrumentPriceHistoryService` samples each instrument's winning close per
   trading date (`InstrumentPriceOrdering`) at the same period closes, and converts a close dated D at the rate
   in force before D+1 00:00 Oslo, from one `GetRateTimelineToAsync` call covering every native currency. One with no
   rate into the base is flagged `unconvertible` and its points are left out, never shown at 1:1. The cap is
-  `InstrumentPriceHistoryQuery.MaxInstruments`. Both dashboard cards are the client's `OdsHistoryChartCard`.
+  `InstrumentPriceHistoryQuery.MaxInstruments` (32); it bounds a request, not the chart, which draws four lines. Both dashboard cards are the client's `OdsHistoryChartCard`.

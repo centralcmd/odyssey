@@ -112,7 +112,6 @@ public class ExchangeRateHistoryApiTests(ExchangeRateHistoryApiTests.Host host) 
     }
 
     [Theory]
-    [InlineData("codes=USD&codes=EUR&codes=SEK&codes=GBP&codes=JPY", "Codes")]
     [InlineData("codes=US1", "Codes")]
     [InlineData("from=2026-02-01&to=2026-01-01", "From")]
     [InlineData("to=2999-01-01", "To")]
@@ -130,6 +129,25 @@ public class ExchangeRateHistoryApiTests(ExchangeRateHistoryApiTests.Host host) 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.True(json.RootElement.GetProperty("errors").TryGetProperty(field, out _));
+    }
+
+    [Fact]
+    public async Task The_code_cap_takes_a_table_of_currencies_and_refuses_one_more()
+    {
+        using var client = Factory.ForCaller([PermissionClaims.ExchangeRatesRead]).CreateClient();
+        // Distinct well-formed codes (AAA, AAB, …); an unknown code is answered with an empty series, not refused.
+        static string Codes(int count) => string.Join('&', Enumerable.Range(0, count)
+            .Select(i => $"codes=A{(char)('A' + i / 26)}{(char)('A' + i % 26)}"));
+
+        var atCap = await client.GetAsync($"/api/exchange-rates/history?mainCurrency=NOK&{Codes(ExchangeRateHistoryQuery.MaxCurrencies)}");
+        var pastCap = await client.GetAsync($"/api/exchange-rates/history?mainCurrency=NOK&{Codes(ExchangeRateHistoryQuery.MaxCurrencies + 1)}");
+
+        Assert.Equal(HttpStatusCode.OK, atCap.StatusCode);
+        var body = (await atCap.Content.ReadFromJsonAsync<ExchangeRateHistory>())!;
+        Assert.Equal(ExchangeRateHistoryQuery.MaxCurrencies, body.Series.Count);
+        Assert.Equal(HttpStatusCode.BadRequest, pastCap.StatusCode);
+        using var json = JsonDocument.Parse(await pastCap.Content.ReadAsStringAsync());
+        Assert.True(json.RootElement.GetProperty("errors").TryGetProperty("Codes", out _));
     }
 
     [Fact]
