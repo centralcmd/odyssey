@@ -83,6 +83,52 @@ internal static class SettingsPageHarness
         return ctx;
     }
 
+    /// <summary>A DTO every row accepts as loaded (the EmailTransportSurfaceTests helper's shape).</summary>
+    public static SystemSettingsDto ValidDto()
+    {
+        var dto = new SystemSettingsDto();
+        var properties = typeof(SystemSettingsDto).GetProperties().ToDictionary(p => p.Name, StringComparer.Ordinal);
+        foreach (var property in properties.Values.Where(p => p.PropertyType == typeof(int)))
+        {
+            if (property.Name.EndsWith("Ceiling", StringComparison.Ordinal))
+            {
+                property.SetValue(dto, 1_000_000);
+            }
+            else if (property.Name.EndsWith("Floor", StringComparison.Ordinal))
+            {
+                property.SetValue(dto, 1);
+            }
+        }
+
+        foreach (var item in Settings.AllItems)
+        {
+            if (item.Field is not { } field || !properties.TryGetValue(field, out var property))
+            {
+                continue;
+            }
+
+            if (property.PropertyType == typeof(int))
+            {
+                property.SetValue(dto, Math.Max(item.Min, 1));
+            }
+            else if (property.PropertyType == typeof(decimal))
+            {
+                property.SetValue(dto, item.DecimalMin);
+            }
+            else if (property.PropertyType == typeof(string) && !item.AllowEmpty)
+            {
+                property.SetValue(dto, "x");
+            }
+        }
+
+        dto.EmailSmtpHost = "smtp.old.test";
+        dto.EmailSmtpPort = 587;
+        dto.EmailUseStartTls = true;
+        // A rule-checked text row (issue #696): "x" is not a language MET answers in.
+        dto.WeatherAlertsLanguage = "en";
+        return dto;
+    }
+
     /// <summary>An authenticated principal carrying exactly <paramref name="permissions"/>.</summary>
     public sealed class PermissionsAuthenticationStateProvider(IReadOnlyList<string> permissions)
         : AuthenticationStateProvider

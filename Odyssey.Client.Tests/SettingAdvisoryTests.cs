@@ -1,7 +1,14 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Bunit;
+using Microsoft.Extensions.DependencyInjection;
+using MudBlazor.Services;
+using Odyssey.Client.Components;
+using Odyssey.Client.Pages;
+using Odyssey.Dtos.Application;
 using Odyssey.Testing;
 using Xunit;
+using static Odyssey.Client.Tests.SettingsPageHarness;
 
 namespace Odyssey.Client.Tests;
 
@@ -21,20 +28,48 @@ namespace Odyssey.Client.Tests;
 /// </summary>
 public class SettingAdvisoryTests
 {
-    private static string ComponentMarkup() =>
-        File.ReadAllText(Path.Combine(ClientSource.Root, "Components", "OdsSettingRow.razor"));
+    private const string AdvisedKey = "calendarIcsMaxImportMegabytes";
 
-    /// <summary>
-    /// The rendered markup only, with the <c>@code</c> block and the Razor comments stripped. The
-    /// parameter documentation below <c>@code</c> legitimately DISCUSSES <c>aria-invalid</c> and
-    /// <c>role="alert"</c> — a test a doc comment can fail is a test that gets its docs deleted.
-    /// </summary>
-    private static string RenderedMarkup()
+    private const string Warning = "Above 1 GB the whole upload is buffered to the API's temporary disk.";
+
+    private static BunitContext NewContext()
     {
-        var markup = ComponentMarkup();
-        var code = markup.IndexOf("@code {", StringComparison.Ordinal);
-        var body = code < 0 ? markup : markup[..code];
-        return SourceLint.StripComments(body);
+        var ctx = new BunitContext();
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+        ctx.Services.AddMudServices();
+        return ctx;
+    }
+
+    private static IRenderedComponent<OdsSettingRow> Row(BunitContext ctx, bool footer, bool control) =>
+        ctx.Render<OdsSettingRow>(p =>
+        {
+            p.Add(c => c.Icon, "mail")
+                .Add(c => c.Title, "Correspondence address")
+                .Add(c => c.Desc, "Where replies go.")
+                .Add(c => c.AdvisoryId, "adv")
+                .Add(c => c.Advisory, "This address has never received mail.");
+            if (footer)
+            {
+                p.Add(c => c.Footer, "<input id=\"footer-ctl\" />");
+            }
+
+            if (control)
+            {
+                p.AddChildContent("<input id=\"row-ctl\" />");
+            }
+        });
+
+    /// <summary>The System settings page with the server's advisory on <see cref="AdvisedKey"/>.</summary>
+    private static (BunitContext Context, IRenderedComponent<Settings> Page) AdvisedPage()
+    {
+        var dto = ValidDto();
+        dto.CalendarIcsMaxImportMegabytes = 4096;
+        dto.Warnings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            [nameof(SystemSettingsUpdate.CalendarIcsMaxImportMegabytes)] = Warning,
+        };
+        var ctx = NewPageContext(SettingsClient(dto).Object);
+        return (ctx, ctx.Render<Settings>());
     }
 
     private static string ComponentCss() =>
@@ -55,19 +90,26 @@ public class SettingAdvisoryTests
     /// one row the correspondence heuristic targets is a <c>Text</c> row that already occupies
     /// <c>Footer</c>.
     /// </summary>
-    [Fact]
-    public void The_advisory_is_a_third_independent_slot()
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task The_advisory_is_a_third_independent_slot(bool footer, bool control)
     {
-        var markup = ComponentMarkup();
+        await using var ctx = NewContext();
+        var row = Row(ctx, footer, control);
 
-        Assert.Contains("[Parameter] public RenderFragment? Advisory", markup, StringComparison.Ordinal);
-        Assert.Contains("odc-setting-advisory", markup, StringComparison.Ordinal);
+        var advisory = row.Find(".odc-setting-advisory");
+        Assert.Contains("This address has never received mail.", advisory.TextContent, StringComparison.Ordinal);
+        Assert.Equal(footer, row.FindAll("#footer-ctl").Count == 1);
+        Assert.Equal(control, row.FindAll("#row-ctl").Count == 1);
 
-        // Rendered AFTER the footer block, so an advisory and a footer control coexist on one row.
-        var footerAt = markup.IndexOf("odc-setting-footer", StringComparison.Ordinal);
-        var advisoryAt = markup.IndexOf("odc-setting-advisory", StringComparison.Ordinal);
-        Assert.True(footerAt >= 0 && advisoryAt > footerAt,
-            "The advisory block must render after the footer block, not instead of it.");
+        // Rendered AFTER the footer, so an advisory and a footer control coexist on one row.
+        if (footer)
+        {
+            var nodes = row.FindAll(".odc-setting-footer, .odc-setting-advisory").Select(e => e.ClassName).ToList();
+            Assert.Equal(["odc-setting-footer", "odc-setting-advisory"], nodes);
+        }
     }
 
     /// <summary>
@@ -76,16 +118,18 @@ public class SettingAdvisoryTests
     /// distinguishable from a field error by more than hue — a different icon and a different prefix.
     /// </summary>
     [Fact]
-    public void The_advisory_states_its_meaning_in_text_with_a_hidden_icon()
+    public async Task The_advisory_states_its_meaning_in_text_with_a_hidden_icon()
     {
-        var markup = RenderedMarkup();
-        var block = markup[markup.IndexOf("odc-setting-advisory", StringComparison.Ordinal)..];
+        await using var ctx = NewContext();
+        var advisory = Row(ctx, footer: true, control: false).Find("#adv");
 
-        Assert.Contains("<strong>Advisory</strong>", block, StringComparison.Ordinal);
-        Assert.Contains("aria-hidden=\"true\"", block, StringComparison.Ordinal);
+        Assert.Equal("Advisory", advisory.QuerySelector("strong")!.TextContent);
+        Assert.StartsWith("Advisory", advisory.QuerySelector(".odc-setting-advisory-body")!.TextContent.Trim(), StringComparison.Ordinal);
+        var icon = advisory.QuerySelector(".material-icons")!;
+        Assert.Equal("true", icon.GetAttribute("aria-hidden"));
 
         // A different glyph from the error path's error_outline.
-        Assert.Contains("info_outline", block, StringComparison.Ordinal);
+        Assert.Equal("info_outline", icon.TextContent);
     }
 
     /// <summary>
@@ -95,15 +139,17 @@ public class SettingAdvisoryTests
     /// because an advisory must not interrupt.
     /// </summary>
     [Fact]
-    public void The_advisory_is_neither_invalid_nor_a_live_region()
+    public async Task The_advisory_is_neither_invalid_nor_a_live_region()
     {
-        var markup = RenderedMarkup();
-        var block = markup[markup.IndexOf("odc-setting-advisory", StringComparison.Ordinal)..];
+        await using var ctx = NewContext();
+        var advisory = Row(ctx, footer: true, control: false).Find(".odc-setting-advisory");
 
-        Assert.DoesNotContain("aria-invalid", block, StringComparison.Ordinal);
-        Assert.DoesNotContain("role=\"status\"", block, StringComparison.Ordinal);
-        Assert.DoesNotContain("role=\"alert\"", block, StringComparison.Ordinal);
-        Assert.DoesNotContain("aria-live", block, StringComparison.Ordinal);
+        foreach (var element in new[] { advisory }.Concat(advisory.QuerySelectorAll("*")))
+        {
+            Assert.Null(element.GetAttribute("aria-invalid"));
+            Assert.Null(element.GetAttribute("role"));
+            Assert.Null(element.GetAttribute("aria-live"));
+        }
     }
 
     /// <summary>
@@ -113,43 +159,47 @@ public class SettingAdvisoryTests
     /// the announcer it already hosts.
     /// </summary>
     [Fact]
-    public void The_advisory_is_referenced_from_the_controls_describedby()
+    public async Task The_advisory_is_referenced_from_the_controls_describedby()
     {
-        var page = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Settings.razor"));
-        var codeBehind = ClientSource.CodeBehind("Pages/Settings.razor.cs");
+        var (ctx, page) = AdvisedPage();
+        await using (ctx)
+        {
+            var describedBy = page.Find($"#ss-in-{AdvisedKey}").GetAttribute("aria-describedby")!.Split(' ');
 
-        Assert.Contains("AdvisoryId=\"@AdvisoryId(item.Key)\"", page, StringComparison.Ordinal);
-        Assert.Contains("AriaDescribedBy=\"@DescribedBy(item)\"", page, StringComparison.Ordinal);
-        Assert.DoesNotContain("AriaDescribedBy=\"@($\"ss-desc-{item.Key}\")\"", page, StringComparison.Ordinal);
+            Assert.Contains($"ss-desc-{AdvisedKey}", describedBy);
+            Assert.Contains($"ss-advisory-{AdvisedKey}", describedBy);
+            Assert.Contains(Warning, page.Find($"#ss-advisory-{AdvisedKey}").TextContent, StringComparison.Ordinal);
 
-        // DescribedBy appends the advisory id when one is present — asserted on the branch rather
-        // than on a single interpolated literal, since the line now also carries the field's error
-        // id (inside an OdsSettingField frame the control's own error node is hidden by the sheet,
-        // so that reference is the only route from the control to the message).
-        var describedBy = Section(codeBehind, "private string DescribedBy(SettingItem item)");
-        Assert.Contains("AdvisoryText(item) is not null", describedBy, StringComparison.Ordinal);
-        Assert.Contains("parts.Add(AdvisoryId(item.Key));", describedBy, StringComparison.Ordinal);
-        Assert.Contains("DescId(item.Key)", describedBy, StringComparison.Ordinal);
+            // A row with no advisory names none.
+            Assert.DoesNotContain(
+                "ss-advisory-calendarIcsMaxExportMegabytes",
+                page.Find("#ss-in-calendarIcsMaxExportMegabytes").GetAttribute("aria-describedby")!.Split(' '));
 
-        // Announced through the existing OdsLiveAnnouncer, not a freshly-inserted live region.
-        Assert.Contains("<OdsLiveAnnouncer", page, StringComparison.Ordinal);
-        Assert.Contains("AdvisorySuffixed(", codeBehind, StringComparison.Ordinal);
+            // Announced through the existing OdsLiveAnnouncer, not a freshly-inserted live region.
+            Assert.NotEmpty(page.FindComponents<OdsLiveAnnouncer>());
+            Assert.Null(page.Find($"#ss-advisory-{AdvisedKey}").GetAttribute("aria-live"));
+        }
     }
 
     /// <summary>
-    /// An advisory must not participate in validation state: it cannot appear in <c>ErrorFor</c>, count
-    /// toward the blocking summary, or reach <c>HasErrors</c> — which gates the Save button.
+    /// An advisory must not participate in validation state: it cannot appear as a field error, count
+    /// toward the blocking summary, or disable the Save button.
     /// </summary>
     [Fact]
-    public void The_advisory_does_not_block_saving()
+    public async Task The_advisory_does_not_block_saving()
     {
-        var codeBehind = ClientSource.CodeBehind("Pages/Settings.razor.cs");
+        var (ctx, page) = AdvisedPage();
+        await using (ctx)
+        {
+            page.Find("#ss-in-newsMaxFeeds").Input("150");
 
-        var errorFor = Section(codeBehind, "private string? ErrorFor(SettingItem item)");
-        Assert.DoesNotContain("Advisory", errorFor, StringComparison.Ordinal);
-
-        var hasErrors = Section(codeBehind, "private bool HasErrors =>");
-        Assert.DoesNotContain("Advisory", hasErrors, StringComparison.Ordinal);
+            var field = page.Find($"#ss-in-{AdvisedKey}").Closest(".odc-sfield")!;
+            Assert.Null(field.QuerySelector(".odc-sfield-err"));
+            Assert.Null(page.Find($"#ss-in-{AdvisedKey}").GetAttribute("aria-invalid"));
+            Assert.DoesNotContain(page.FindComponents<OdsErrorSummary>(), summary => summary.Instance.Problems is { Count: > 0 });
+            var save = page.FindAll("button").Single(b => b.TextContent.Contains("Save changes", StringComparison.Ordinal));
+            Assert.False(save.HasAttribute("disabled"));
+        }
     }
 
     // ── Contrast ─────────────────────────────────────────────────────────────────────────────────
@@ -241,14 +291,6 @@ public class SettingAdvisoryTests
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────────────────────────
-
-    private static string Section(string source, string signature)
-    {
-        var start = source.IndexOf(signature, StringComparison.Ordinal);
-        Assert.True(start >= 0, $"Could not find '{signature}' — the test is stale, not the code.");
-        var end = source.IndexOf("\n    private", start + signature.Length, StringComparison.Ordinal);
-        return end < 0 ? source[start..] : source[start..end];
-    }
 
     private static (int R, int G, int B) Hex(string value)
     {

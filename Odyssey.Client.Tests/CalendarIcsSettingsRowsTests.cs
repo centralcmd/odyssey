@@ -44,7 +44,7 @@ public class CalendarIcsSettingsRowsTests
     [Fact] // AC 17: the input stops at 10240, and the server's advisory above 1024 shows in the Advisory slot
     public async Task Above_1024_the_rows_show_the_server_advisory()
     {
-        var dto = Valid();
+        var dto = ValidDto();
         dto.CalendarIcsMaxImportMegabytes = 4096;
         dto.CalendarIcsMaxExportMegabytes = 2048;
         dto.Warnings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -65,58 +65,12 @@ public class CalendarIcsSettingsRowsTests
     [Fact] // AC 17: at or below 1024 the server sends no advisory, and the row shows none
     public async Task At_or_below_1024_the_rows_show_no_advisory()
     {
-        var dto = Valid();
+        var dto = ValidDto();
         dto.CalendarIcsMaxImportMegabytes = 1024;
         await using var ctx = NewPageContext(SettingsClient(dto).Object);
 
         var page = ctx.Render<Settings>();
 
         Assert.Empty(page.FindAll($"#ss-advisory-{ImportKey}"));
-    }
-
-    /// <summary>A DTO every row accepts as loaded (the EmailTransportSurfaceTests helper's shape).</summary>
-    private static SystemSettingsDto Valid()
-    {
-        var dto = new SystemSettingsDto();
-        var properties = typeof(SystemSettingsDto).GetProperties().ToDictionary(p => p.Name, StringComparer.Ordinal);
-        foreach (var property in properties.Values.Where(p => p.PropertyType == typeof(int)))
-        {
-            if (property.Name.EndsWith("Ceiling", StringComparison.Ordinal))
-            {
-                property.SetValue(dto, 1_000_000);
-            }
-            else if (property.Name.EndsWith("Floor", StringComparison.Ordinal))
-            {
-                property.SetValue(dto, 1);
-            }
-        }
-
-        foreach (var item in Settings.AllItems)
-        {
-            if (item.Field is not { } field || !properties.TryGetValue(field, out var property))
-            {
-                continue;
-            }
-
-            if (property.PropertyType == typeof(int))
-            {
-                property.SetValue(dto, Math.Max(item.Min, 1));
-            }
-            else if (property.PropertyType == typeof(decimal))
-            {
-                property.SetValue(dto, item.DecimalMin);
-            }
-            else if (property.PropertyType == typeof(string) && !item.AllowEmpty)
-            {
-                property.SetValue(dto, "x");
-            }
-        }
-
-        dto.EmailSmtpHost = "smtp.old.test";
-        dto.EmailSmtpPort = 587;
-        dto.EmailUseStartTls = true;
-        // A rule-checked text row (issue #696): "x" is not a language MET answers in.
-        dto.WeatherAlertsLanguage = "en";
-        return dto;
     }
 }

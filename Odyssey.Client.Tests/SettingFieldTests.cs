@@ -1,6 +1,15 @@
 using System.Text.RegularExpressions;
-using Odyssey.Testing;
+using AngleSharp.Dom;
+using Bunit;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+using MudBlazor;
+using MudBlazor.Services;
+using Odyssey.Client.Components;
+using Odyssey.Client.Pages;
+using Odyssey.Dtos.Application;
 using Xunit;
+using static Odyssey.Client.Tests.SettingsPageHarness;
 
 namespace Odyssey.Client.Tests;
 
@@ -10,43 +19,53 @@ namespace Odyssey.Client.Tests;
 /// disabled Save) — plus the page-level rules that only hold if the two are wired together correctly.
 ///
 /// <para>
-/// Source lints rather than render tests, matching the rest of this project's design-system guards: each
-/// one is a claim the design system makes in prose that would otherwise be re-decided by whoever next
-/// edits the markup.
+/// The atoms and the page are rendered and their output checked (issue #727 turned these from source pins into
+/// bUnit tests). What stays a source or stylesheet check is what bUnit cannot see: the sweeps over every call site
+/// in the client, and the CSS that hides or dims a node.
 /// </para>
 /// </summary>
 public class SettingFieldTests
 {
+    private const string PercentKey = "fileAnalysisMatchAutoLinkThreshold";
+
+    private const string FeedsKey = "newsMaxFeeds";
+
     private static string Component(string name) =>
         File.ReadAllText(Path.Combine(ClientSource.Root, "Components", name));
 
-    /// <summary>
-    /// The rendered markup only, with the <c>@code</c> block and Razor comments stripped. The parameter
-    /// documentation legitimately DISCUSSES <c>aria-invalid</c> and <c>role="alert"</c> — a test a doc
-    /// comment can fail is a test that gets its docs deleted.
-    /// </summary>
-    private static string RenderedMarkup(string name)
+    private static BunitContext NewContext()
     {
-        var markup = Component(name);
-        var code = markup.IndexOf("@code {", StringComparison.Ordinal);
-        var body = code < 0 ? markup : markup[..code];
-        return SourceLint.StripComments(body);
+        var ctx = new BunitContext();
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+        ctx.Services.AddMudServices();
+        ctx.Render<MudPopoverProvider>();
+        return ctx;
     }
 
-    /// <summary>Each rendered <c>.odc-sfield-advisory</c> element, opening tag through closing div.</summary>
-    private static List<string> AdvisoryBlocks() =>
-        Regex.Matches(
-                RenderedMarkup("OdsSettingField.razor"),
-                "<div class=\"odc-sfield-advisory\".*?</div>\\s*</div>",
-                RegexOptions.Singleline)
-            .Select(match => match.Value)
-            .ToList();
+    private static IRenderedComponent<OdsSettingField> Field(
+        BunitContext ctx, bool tile = false, string? error = null, string? help = "What the setting does",
+        string? advisory = null, bool wide = false) =>
+        ctx.Render<OdsSettingField>(p =>
+        {
+            p.Add(c => c.Label, "Maximum feeds")
+                .Add(c => c.HtmlFor, "ctl")
+                .Add(c => c.LabelId, "ttl")
+                .Add(c => c.Help, help)
+                .Add(c => c.HelpId, "desc")
+                .Add(c => c.Error, error)
+                .Add(c => c.ErrorId, "err")
+                .Add(c => c.AdvisoryId, "adv")
+                .Add(c => c.Tile, tile)
+                .Add(c => c.Wide, wide)
+                .AddChildContent("<input id=\"ctl\" />");
+            if (advisory is not null)
+            {
+                p.Add(c => c.Advisory, advisory);
+            }
+        });
 
-    private static string Page() =>
-        File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Settings.razor"));
-
-    private static string PageCodeBehind() =>
-        ClientSource.CodeBehind("Pages/Settings.razor.cs");
+    /// <summary>Every element in <paramref name="root"/>'s subtree, the root included.</summary>
+    private static IEnumerable<IElement> SelfAndDescendants(IElement root) => [root, .. root.QuerySelectorAll("*")];
 
     // ── OdsSettingField ──────────────────────────────────────────────────────────────────────────
 
@@ -61,15 +80,21 @@ public class SettingFieldTests
     /// </para>
     /// </summary>
     [Fact]
-    public void The_outline_is_a_real_fieldset_and_legend()
+    public async Task The_outline_is_a_real_fieldset_and_legend()
     {
-        var markup = RenderedMarkup("OdsSettingField.razor");
+        await using var ctx = NewContext();
+        var field = Field(ctx);
 
-        Assert.Contains("<fieldset class=\"@FrameClass\">", markup, StringComparison.Ordinal);
-        Assert.Contains("<legend class=\"odc-sfield-legend\">", markup, StringComparison.Ordinal);
+        var fieldset = field.Find("fieldset.odc-sfield-frame");
+        var legend = Assert.IsAssignableFrom<IElement>(fieldset.FirstElementChild);
+        Assert.Equal("LEGEND", legend.TagName);
+        Assert.Contains("odc-sfield-legend", legend.ClassList);
 
         // The label inside the legend is a real <label for> whenever the control has a focusable id.
-        Assert.Contains("for=\"@HtmlFor\"", markup, StringComparison.Ordinal);
+        var label = legend.QuerySelector("label.odc-sfield-label")!;
+        Assert.Equal("ctl", label.GetAttribute("for"));
+        Assert.Equal("Maximum feeds", label.TextContent);
+        Assert.NotNull(fieldset.QuerySelector("#ctl"));
     }
 
     /// <summary>
@@ -78,25 +103,23 @@ public class SettingFieldTests
     /// suppress the other.
     /// </summary>
     [Fact]
-    public void The_error_does_not_displace_the_description()
+    public async Task The_error_does_not_displace_the_description()
     {
-        var markup = RenderedMarkup("OdsSettingField.razor");
+        await using var ctx = NewContext();
 
-        // The frame branch only — the tile branch has no error slot, so searching the whole file would
-        // measure the tile's helper line against the frame's error.
-        var frame = markup[markup.IndexOf("<fieldset", StringComparison.Ordinal)..];
-        var errorAt = frame.IndexOf("odc-sfield-err", StringComparison.Ordinal);
-        var helpAt = frame.IndexOf("odc-sfield-help", StringComparison.Ordinal);
-
+        var invalid = Field(ctx, error: "Must be between 1 and 500");
+        var nodes = invalid.Find(".odc-sfield").Children.Select(child => child.ClassName).ToList();
+        var errorAt = nodes.IndexOf("odc-sfield-err");
+        var helpAt = nodes.IndexOf("odc-sfield-help");
         Assert.True(errorAt >= 0 && helpAt > errorAt,
-            "The error block must render before (above) the helper line, not instead of it.");
+            $"The error block must render before (above) the helper line, not instead of it: {string.Join(", ", nodes)}.");
+        Assert.Equal("What the setting does", invalid.Find("#desc").TextContent.Trim());
 
-        // Independent conditions — the helper line's gate must not mention Error.
-        Assert.Contains("private bool HasHelpLine =>", Component("OdsSettingField.razor"), StringComparison.Ordinal);
-        var gate = Component("OdsSettingField.razor");
-        var gateStart = gate.IndexOf("private bool HasHelpLine =>", StringComparison.Ordinal);
-        var gateLine = gate[gateStart..gate.IndexOf(';', gateStart)];
-        Assert.DoesNotContain("Error", gateLine, StringComparison.Ordinal);
+        // An error alone still shows; the helper line is gated on its own content, never on the error.
+        var bare = Field(ctx, error: "Must be between 1 and 500", help: null);
+        Assert.Single(bare.FindAll(".odc-sfield-err"));
+        Assert.Empty(bare.FindAll(".odc-sfield-help"));
+        Assert.Single(Field(ctx).FindAll(".odc-sfield-help"));
     }
 
     /// <summary>
@@ -106,21 +129,20 @@ public class SettingFieldTests
     /// is frequently not announced at all, so announcement is routed through the page's existing
     /// <c>OdsLiveAnnouncer</c> instead.
     /// </summary>
-    [Fact]
-    public void The_advisory_is_neither_invalid_nor_a_live_region()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_advisory_is_neither_invalid_nor_a_live_region(bool tile)
     {
-        // Both branches render one — the tile and the frame — so both are checked. Slicing from the
-        // first occurrence to end of file would sweep in the frame's error node, which legitimately
-        // carries role="alert".
-        var blocks = AdvisoryBlocks();
-        Assert.Equal(2, blocks.Count);
+        await using var ctx = NewContext();
+        var field = Field(ctx, tile: tile, advisory: "Above 1 GB the upload is buffered to disk.");
 
-        foreach (var block in blocks)
+        var advisory = field.Find(".odc-sfield-advisory");
+        foreach (var element in SelfAndDescendants(advisory))
         {
-            Assert.DoesNotContain("aria-invalid", block, StringComparison.Ordinal);
-            Assert.DoesNotContain("role=\"status\"", block, StringComparison.Ordinal);
-            Assert.DoesNotContain("role=\"alert\"", block, StringComparison.Ordinal);
-            Assert.DoesNotContain("aria-live", block, StringComparison.Ordinal);
+            Assert.Null(element.GetAttribute("aria-invalid"));
+            Assert.Null(element.GetAttribute("role"));
+            Assert.Null(element.GetAttribute("aria-live"));
         }
     }
 
@@ -129,14 +151,18 @@ public class SettingFieldTests
     /// message and the glyph is <c>aria-hidden</c>. This is also what makes an advisory distinguishable
     /// from a field error by more than hue.
     /// </summary>
-    [Fact]
-    public void The_advisory_states_its_meaning_in_text_with_a_hidden_icon()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_advisory_states_its_meaning_in_text_with_a_hidden_icon(bool tile)
     {
-        foreach (var block in AdvisoryBlocks())
-        {
-            Assert.Contains("odc-sfield-advisory-t\">Advisory</b>", block, StringComparison.Ordinal);
-            Assert.Contains("aria-hidden=\"true\"", block, StringComparison.Ordinal);
-        }
+        await using var ctx = NewContext();
+        var field = Field(ctx, tile: tile, advisory: "Above 1 GB the upload is buffered to disk.");
+
+        var advisory = field.Find("#adv");
+        Assert.Equal("Advisory", advisory.QuerySelector("b.odc-sfield-advisory-t")!.TextContent);
+        Assert.Equal("Advisory Above 1 GB the upload is buffered to disk.", advisory.TextContent.Replace("info", "").Trim());
+        Assert.Equal("true", advisory.QuerySelector(".material-icons")!.GetAttribute("aria-hidden"));
     }
 
     /// <summary>
@@ -144,14 +170,17 @@ public class SettingFieldTests
     /// colours cannot both win, so a row that is both advised and invalid must read as invalid.
     /// </summary>
     [Fact]
-    public void An_error_outranks_an_advisory_on_the_outline()
+    public async Task An_error_outranks_an_advisory_on_the_outline()
     {
-        var component = Component("OdsSettingField.razor");
-        var frameClass = component[component.IndexOf("private string FrameClass =>", StringComparison.Ordinal)..];
-        var body = frameClass[..frameClass.IndexOf("private string? BoundMarker", StringComparison.Ordinal)];
+        await using var ctx = NewContext();
 
-        Assert.Contains("\"advised\"", body, StringComparison.Ordinal);
-        Assert.Contains("string.IsNullOrEmpty(Error)", body, StringComparison.Ordinal);
+        var advised = Field(ctx, advisory: "Advice").Find("fieldset").ClassList;
+        Assert.Contains("advised", advised);
+        Assert.DoesNotContain("error", advised);
+
+        var both = Field(ctx, advisory: "Advice", error: "Must be between 1 and 500").Find("fieldset").ClassList;
+        Assert.Contains("error", both);
+        Assert.DoesNotContain("advised", both);
     }
 
     /// <summary>
@@ -159,13 +188,19 @@ public class SettingFieldTests
     /// renders as one full-width tile — a half-width tile would leave the control floating beside a gap.
     /// </summary>
     [Fact]
-    public void A_tile_always_spans_the_grid()
+    public async Task A_tile_always_spans_the_grid()
     {
-        var component = Component("OdsSettingField.razor");
-        Assert.Contains("(Wide || Tile) ? \"wide\" : null", component, StringComparison.Ordinal);
+        await using var ctx = NewContext();
+
+        Assert.Contains("wide", Field(ctx, tile: true).Find(".odc-sfield").ClassList);
+        Assert.DoesNotContain("wide", Field(ctx).Find(".odc-sfield").ClassList);
+        Assert.Contains("wide", Field(ctx, wide: true).Find(".odc-sfield").ClassList);
     }
 
     // ── OdsErrorSummary ──────────────────────────────────────────────────────────────────────────
+
+    private static IReadOnlyList<OdsErrorSummaryProblem> TwoProblems =>
+        [new("Maximum feeds — Must be between 1 and 500", "News"), new("Auto-link threshold — Must be between 1 and 100%", "Files")];
 
     /// <summary>
     /// It is a BUTTON, not a banner. Pressing it moves focus to the offending field, and that is what
@@ -173,12 +208,22 @@ public class SettingFieldTests
     /// operable and leaves the user hunting.
     /// </summary>
     [Fact]
-    public void The_error_summary_is_a_button()
+    public async Task The_error_summary_is_a_button()
     {
-        var markup = RenderedMarkup("OdsErrorSummary.razor");
+        await using var ctx = NewContext();
+        var summary = ctx.Render<OdsErrorSummary>(p => p.Add(c => c.Problems, TwoProblems));
 
-        Assert.Contains("<button type=\"button\" class=\"odc-errsum\"", markup, StringComparison.Ordinal);
-        Assert.Contains("class=\"odc-errsum-item\"", markup, StringComparison.Ordinal);
+        var button = summary.Find(".odc-errsum");
+        Assert.Equal("BUTTON", button.TagName);
+        Assert.Equal("button", button.GetAttribute("type"));
+
+        button.Click();
+        Assert.All(summary.FindAll(".odc-errsum-item"), item =>
+        {
+            Assert.Equal("BUTTON", item.TagName);
+            Assert.Equal("button", item.GetAttribute("type"));
+        });
+        Assert.Equal(2, summary.FindAll(".odc-errsum-item").Count);
     }
 
     /// <summary>
@@ -187,15 +232,19 @@ public class SettingFieldTests
     /// which would otherwise announce as three disconnected fragments.
     /// </summary>
     [Fact]
-    public void The_count_is_folded_into_the_accessible_name()
+    public async Task The_count_is_folded_into_the_accessible_name()
     {
-        var markup = RenderedMarkup("OdsErrorSummary.razor");
+        await using var ctx = NewContext();
+        var summary = ctx.Render<OdsErrorSummary>(p => p.Add(c => c.Count, 2));
 
-        Assert.Contains("aria-label=\"@($\"{CountLabel}, {Action.ToLowerInvariant()}\")\"", markup, StringComparison.Ordinal);
+        Assert.Equal("2 problems, review", summary.Find(".odc-errsum").GetAttribute("aria-label"));
+        foreach (var part in new[] { ".odc-errsum-count", ".odc-errsum-sep", ".odc-errsum-act" })
+        {
+            Assert.Equal("true", summary.Find(part).GetAttribute("aria-hidden"));
+        }
 
-        var visible = markup[markup.IndexOf("odc-errsum-count", StringComparison.Ordinal)..];
-        var head = visible[..visible.IndexOf("odc-errsum-chev", StringComparison.Ordinal)];
-        Assert.Equal(3, Regex.Matches(head, "aria-hidden=\"true\"").Count);
+        Assert.Equal("1 problem, review",
+            ctx.Render<OdsErrorSummary>(p => p.Add(c => c.Count, 1)).Find(".odc-errsum").GetAttribute("aria-label"));
     }
 
     /// <summary>
@@ -204,16 +253,23 @@ public class SettingFieldTests
     /// politely on a save ATTEMPT instead.
     /// </summary>
     [Fact]
-    public void The_error_summary_is_not_a_live_region()
+    public async Task The_error_summary_is_not_a_live_region()
     {
-        var markup = RenderedMarkup("OdsErrorSummary.razor");
+        await using var ctx = NewContext();
+        var summary = ctx.Render<OdsErrorSummary>(p => p.Add(c => c.Problems, TwoProblems));
+        summary.Find(".odc-errsum").Click();
 
-        Assert.DoesNotContain("aria-live", markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("role=\"status\"", markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("role=\"alert\"", markup, StringComparison.Ordinal);
+        foreach (var element in summary.FindAll("*"))
+        {
+            Assert.Null(element.GetAttribute("aria-live"));
+            Assert.NotEqual("status", element.GetAttribute("role"));
+            Assert.NotEqual("alert", element.GetAttribute("role"));
+        }
 
-        // …and the page does announce on a save attempt.
-        Assert.Contains("<OdsLiveAnnouncer", Page(), StringComparison.Ordinal);
+        // …and the page does announce, through its own live region.
+        await using var pageContext = NewPageContext(SettingsClient(ValidDto()).Object);
+        var page = pageContext.Render<Settings>();
+        Assert.NotEmpty(page.FindComponents<OdsLiveAnnouncer>());
     }
 
     /// <summary>
@@ -221,13 +277,23 @@ public class SettingFieldTests
     /// a control that just moves focus is a promise of a disclosure that never opens.
     /// </summary>
     [Fact]
-    public void Aria_expanded_is_only_present_when_the_control_expands()
+    public async Task Aria_expanded_is_only_present_when_the_control_expands()
     {
-        var markup = RenderedMarkup("OdsErrorSummary.razor");
-        Assert.Contains("aria-expanded=\"@(Expandable ? (_open ? \"true\" : \"false\") : null)\"", markup, StringComparison.Ordinal);
+        await using var ctx = NewContext();
+
+        var counted = ctx.Render<OdsErrorSummary>(p => p.Add(c => c.Count, 2));
+        Assert.Null(counted.Find(".odc-errsum").GetAttribute("aria-expanded"));
+
+        var listed = ctx.Render<OdsErrorSummary>(p => p.Add(c => c.Problems, TwoProblems));
+        Assert.Equal("false", listed.Find(".odc-errsum").GetAttribute("aria-expanded"));
+        listed.Find(".odc-errsum").Click();
+        Assert.Equal("true", listed.Find(".odc-errsum").GetAttribute("aria-expanded"));
     }
 
     // ── The page-level wiring ────────────────────────────────────────────────────────────────────
+
+    /// <summary>The System settings page over a valid DTO, rendered for an administrator.</summary>
+    private static IRenderedComponent<Settings> RenderPage(BunitContext ctx) => ctx.Render<Settings>();
 
     /// <summary>
     /// Every listed problem points at a RENDERED row. A search-filtered row is removed from the DOM
@@ -235,90 +301,49 @@ public class SettingFieldTests
     /// missing id, so an entry built from the whole catalogue would be a dead end presented as a fix.
     /// </summary>
     [Fact]
-    public void The_problem_list_is_built_from_rendered_sections_only()
+    public async Task The_problem_list_is_built_from_rendered_sections_only()
     {
-        var code = PageCodeBehind();
-        var start = code.IndexOf("private IReadOnlyList<OdsErrorSummaryProblem> BlockingProblems =>", StringComparison.Ordinal);
-        Assert.True(start >= 0, "No BlockingProblems rollup found in Settings.razor.cs.");
+        await using var ctx = NewPageContext(SettingsClient(ValidDto()).Object);
+        var page = RenderPage(ctx);
 
-        var body = code[start..code.IndexOf("];", start, StringComparison.Ordinal)];
+        page.Find($"#ss-in-{FeedsKey}").Input("0");
+        page.Find($"#ss-in-{PercentKey}").Input("0");
+        Assert.Equal(2, page.FindComponent<OdsErrorSummary>().Instance.Problems!.Count);
 
-        Assert.Contains("VisibleSections", body, StringComparison.Ordinal);
-        Assert.DoesNotContain("AllItems", body, StringComparison.Ordinal);
+        var search = page.FindComponent<OdsSearchField>();
+        await page.InvokeAsync(() => search.Instance.ValueChanged.InvokeAsync("Maximum feeds"));
 
-        // Both halves of "blocking": the per-row errors AND the group-level round-trip conflicts, whose
-        // offending row may itself be disabled and therefore unfocusable.
-        Assert.Contains("ErrorFor(item)", body, StringComparison.Ordinal);
-        Assert.Contains("RoundTripAlertId(section.Group)", body, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// Each <c>RenderFragment</c> in the page's <c>@code</c> block, keyed by method name. The fragments
-    /// are what actually place a control in the DOM, so enumerating them is the only way to make a claim
-    /// about "every call site" that stays true when one is added.
-    /// </summary>
-    private static Dictionary<string, string> RenderFragments()
-    {
-        var page = Page();
-        var code = page.IndexOf("@code {", StringComparison.Ordinal);
-        Assert.True(code >= 0, "Settings.razor has no @code block.");
-
-        var fragments = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (Match declaration in Regex.Matches(
-                     page[code..], @"private RenderFragment (?<name>\w+)\(", RegexOptions.None))
-        {
-            // The body runs to the next member declaration, or the end of the block.
-            var from = declaration.Index;
-            var next = Regex.Match(page[code..][(from + declaration.Length)..], @"\n    private \w");
-            var length = next.Success ? declaration.Length + next.Index : page[code..].Length - from;
-            fragments[declaration.Groups["name"].Value] = page[code..].Substring(from, length);
-        }
-
-        return fragments;
+        var problems = page.FindComponent<OdsErrorSummary>().Instance.Problems!;
+        var problem = Assert.Single(problems);
+        Assert.StartsWith("Maximum feeds — ", problem.Label, StringComparison.Ordinal);
+        Assert.NotNull(page.Find($"#{problem.TargetId}"));
+        Assert.Empty(page.FindAll($"#ss-in-{PercentKey}"));
     }
 
     /// <summary>
     /// Inside the notched frame the sheet hides the control's own help/error node, so the field owns the
     /// message and the control is handed only a state flag. Passing the real text to both would render
     /// it twice on a tile and not at all inside a frame.
-    ///
-    /// <para>
-    /// Enumerated rather than spot-checked (PR #449, test review). The previous form asserted the
-    /// absence of one hand-written string that embedded a newline and eight spaces of indentation — so
-    /// reformatting the file, or adding a control that got it wrong in a different shape, would have
-    /// gone green while claiming to have checked "every control call site".
-    /// </para>
     /// </summary>
     [Fact]
-    public void The_field_owns_the_message_and_the_control_owns_only_the_state()
+    public async Task The_field_owns_the_message_and_the_control_owns_only_the_state()
     {
-        var fragments = RenderFragments();
-        var controls = fragments.Where(f => f.Key.EndsWith("Control", StringComparison.Ordinal)).ToList();
+        await using var ctx = NewPageContext(SettingsClient(ValidDto()).Object);
+        var page = RenderPage(ctx);
 
-        Assert.True(controls.Count >= 5,
-            $"Only {controls.Count} control fragments found — the enumeration is not seeing the @code block.");
-
-        foreach (var (name, body) in controls)
+        foreach (var key in new[] { FeedsKey, PercentKey })
         {
-            if (!body.Contains("Error=", StringComparison.Ordinal))
-            {
-                continue;
-            }
+            page.Find($"#ss-in-{key}").Input("0");
+            var field = page.Find($"#ss-in-{key}").Closest(".odc-sfield")!;
 
-            Assert.True(body.Contains("Error=\"@FieldStateFor(item)\"", StringComparison.Ordinal),
-                $"{name} must hand the control the state placeholder, not the message.");
-            Assert.False(body.Contains("Error=\"@ErrorFor(", StringComparison.Ordinal),
-                $"{name} passes the message text to the control; the field renders it, so it would double up.");
+            var message = field.QuerySelector(".odc-sfield-err")!.TextContent.Trim();
+            Assert.StartsWith("Must be between", message, StringComparison.Ordinal);
+            // The control is marked invalid, but its own help/error line never carries the message.
+            Assert.All(field.QuerySelectorAll(".odc-sfield-ctrl *"),
+                element => Assert.DoesNotContain(message, element.TextContent, StringComparison.Ordinal));
         }
 
-        // …and the field wrapper itself carries the text.
-        Assert.True(fragments.TryGetValue("FrameField", out var frame), "No FrameField fragment found.");
-        Assert.Contains("Error=\"@ErrorFor(item)\"", frame, StringComparison.Ordinal);
-
-        Assert.Contains("private string? FieldStateFor(SettingItem item) => ErrorFor(item) is null ? null : \" \";",
-            PageCodeBehind(), StringComparison.Ordinal);
-
-        // The suppression this depends on is real.
+        // The suppression the state-only error depends on is real.
         var sheet = File.ReadAllText(Path.Combine(ClientSource.Root, "wwwroot", "css", "odyssey-components.css"));
         Assert.Contains(".odc-sfield-ctrl .odc-field-help { display: none; }", sheet, StringComparison.Ordinal);
     }
@@ -330,22 +355,133 @@ public class SettingFieldTests
     /// can never report a range it would refuse.
     /// </summary>
     [Fact]
-    public void A_percent_row_scales_at_the_control_boundary()
+    public async Task A_percent_row_scales_at_the_control_boundary()
     {
-        var page = Page();
-        var code = PageCodeBehind();
+        var dto = ValidDto();
+        dto.FileAnalysisMatchAutoLinkThreshold = 0.62m;
+        var settings = SettingsClient(dto);
+        SystemSettingsUpdate? sent = null;
+        settings.Setup(client => client.UpdateAsync(Moq.It.IsAny<SystemSettingsUpdate>(), Moq.It.IsAny<CancellationToken>()))
+            .Callback<SystemSettingsUpdate, CancellationToken>((update, _) => sent = update)
+            .Returns(Task.FromResult(Odyssey.ApiClient.ApiResult<SystemSettingsDto>.Success(dto, System.Net.HttpStatusCode.OK)));
+        await using var ctx = NewPageContext(settings.Object);
+        var page = RenderPage(ctx);
 
-        Assert.Contains("Min=\"@PercentOf(item.DecimalMin)\" Max=\"@PercentOf(item.DecimalMax)\"", page, StringComparison.Ordinal);
-        Assert.Contains("Unit=\"%\"", page, StringComparison.Ordinal);
-        Assert.Contains("Value=\"@GetPercent(item.Key)\"", page, StringComparison.Ordinal);
-
-        // The stored contract is untouched: the draft store still holds the fraction.
-        Assert.Contains("SetDecimal(key, percent is null ? null : percent.Value / 100m)", code, StringComparison.Ordinal);
+        var input = page.Find($"#ss-in-{PercentKey}");
+        Assert.Equal("62", input.GetAttribute("value"));
+        Assert.Equal("1", input.GetAttribute("min"));
+        Assert.Equal("100", input.GetAttribute("max"));
+        Assert.Contains("%", input.Closest(".odc-sfield")!.TextContent, StringComparison.Ordinal);
 
         // The message is phrased in the unit the field shows.
-        Assert.Contains("Must be between {PercentOf(item.DecimalMin)} and {PercentOf(item.DecimalMax)}%",
-            code, StringComparison.Ordinal);
+        input.Input("150");
+        Assert.Equal("Must be between 1 and 100%", page.Find($"#ss-in-{PercentKey}").Closest(".odc-sfield")!
+            .QuerySelector(".odc-sfield-err")!.TextContent.Trim());
+
+        // The stored contract is untouched: the request still carries the fraction.
+        page.Find($"#ss-in-{PercentKey}").Input("70");
+        page.FindAll("button").Single(b => b.TextContent.Contains("Save changes", StringComparison.Ordinal)).Click();
+        page.WaitForAssertion(() => Assert.Equal(0.70m, sent?.FileAnalysisMatchAutoLinkThreshold));
     }
+
+    /// <summary>
+    /// A unit-bearing row states its unit in the input rather than in prose (PR #449). Three day-valued
+    /// rows shipped without one, rendering a bare number beside siblings reading "30 days".
+    /// </summary>
+    [Theory]
+    [InlineData("calendarMaxWindowDays")]
+    [InlineData("calendarMaxEventDurationDays")]
+    [InlineData("contractEndingWindowDays")]
+    public async Task Day_valued_rows_carry_their_unit(string key)
+    {
+        var row = Settings.AllItems.SingleOrDefault(item => item.Key == key);
+        Assert.True(row is not null, $"Setting row '{key}' is no longer in the catalogue.");
+        Assert.Equal("days", row!.Unit);
+
+        await using var ctx = NewPageContext(SettingsClient(ValidDto()).Object);
+        var field = RenderPage(ctx).Find($"#ss-in-{key}").Closest(".odc-sfield")!;
+        Assert.Contains("days", field.QuerySelector(".odc-sfield-ctrl")!.TextContent, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A Toggle row's helper line reaches assistive tech (WCAG 1.3.1 Level A; PR #449, accessibility
+    /// review).
+    ///
+    /// <para>
+    /// Every other control type on the page passes <c>AriaDescribedBy</c>; Toggle rows did not, so the
+    /// description and any server advisory were visible but unannounced. <c>MudSwitch</c> has no
+    /// <c>AriaDescribedBy</c> of its own, which is why <c>OdsSwitch</c> has to expose one — and why the
+    /// attribute must win over the <c>UserAttributes</c> splat, or a call site's stray value wins.
+    /// </para>
+    /// </summary>
+    [Fact]
+    public async Task Toggle_rows_describe_their_control()
+    {
+        await using var ctx = NewPageContext(SettingsClient(ValidDto()).Object);
+        var page = RenderPage(ctx);
+
+        var field = page.Find("#ss-desc-require2fa").Closest(".odc-sfield")!;
+        var toggle = field.QuerySelector("input")!;
+        Assert.True(toggle.GetAttribute("aria-describedby") is not null, field.OuterHtml);
+        Assert.Contains("ss-desc-require2fa", toggle.GetAttribute("aria-describedby")!.Split(' '));
+
+        // The component's own parameter wins over a stray attribute from a call site.
+        var alone = ctx.Render<OdsSwitch>(p => p
+            .Add(c => c.AriaLabel, "Dark mode")
+            .Add(c => c.AriaDescribedBy, "desc-1")
+            .AddUnmatched("aria-describedby", "stray"));
+        Assert.Equal("desc-1", alone.Find("input").GetAttribute("aria-describedby"));
+    }
+
+    /// <summary>
+    /// The claim-locked dimming never composites the helper line (WCAG 1.4.3 Level AA; PR #449,
+    /// accessibility review).
+    ///
+    /// <para>
+    /// The two field shapes need different targets to mean the same thing. On the Frame shape the
+    /// helper line is a SIBLING of <c>.odc-sfield-frame</c>; on the Tile shape it is a DESCENDANT of
+    /// <c>.odc-sfield-tile</c>, sitting in <c>.odc-sfield-tile-main</c> beside the label. So dimming
+    /// the tile greys the one sentence that says why the row is locked — the same compounding failure
+    /// PR #448 fixed once already on <c>OdsSettingRow</c>. The control lives in a separate
+    /// <c>.odc-sfield-tile-ctrl</c>, which is what the rule must name. bUnit applies no CSS, so this
+    /// one reads the stylesheet.
+    /// </para>
+    /// </summary>
+    [Fact]
+    public void The_locked_dimming_spares_the_tile_helper_line()
+    {
+        var css = Regex.Replace(
+            File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Settings.razor.css")),
+            @"/\*.*?\*/", string.Empty, RegexOptions.Singleline);
+
+        foreach (Match rule in Regex.Matches(css, @"(?<selectors>[^{}]+)\{(?<body>[^{}]*)\}"))
+        {
+            if (!Regex.IsMatch(rule.Groups["body"].Value, @"\b(opacity|filter|animation)\s*:"))
+            {
+                continue;
+            }
+
+            foreach (var selector in rule.Groups["selectors"].Value.Split(','))
+            {
+                var trimmed = selector.Trim();
+                if (!trimmed.Contains(".locked", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                // The tile itself encloses the helper line; only its control column may be dimmed.
+                Assert.False(
+                    trimmed.EndsWith(".odc-sfield-tile", StringComparison.Ordinal)
+                        || trimmed.EndsWith(".locked", StringComparison.Ordinal),
+                    $"'{trimmed}' composites the tile's helper line, which must stay legible.");
+            }
+        }
+
+        // And the shape the rule is supposed to have, so deleting it outright fails too.
+        Assert.Contains(".odc-sfield-tile-ctrl", css, StringComparison.Ordinal);
+    }
+
+    // ── Upload hints and badges: sweeps over every call site in the client ──────────────────────
 
     /// <summary>
     /// No page holds a size cap as a literal. The cap is an admin-editable runtime setting, so a typed
@@ -362,7 +498,7 @@ public class SettingFieldTests
         {
             foreach (Match hint in Regex.Matches(File.ReadAllText(file), @"Hint=""(?<value>[^""]*)"""))
             {
-                if (Regex.IsMatch(hint.Groups["value"].Value, @"\d+(\s| )*MB", RegexOptions.IgnoreCase))
+                if (Regex.IsMatch(hint.Groups["value"].Value, @"\d+(\s| )*MB", RegexOptions.IgnoreCase))
                 {
                     offenders.Add($"{ClientSource.Relative(file)} — {hint.Groups["value"].Value}");
                 }
@@ -379,8 +515,6 @@ public class SettingFieldTests
             "Upload hints must interpolate the effective cap, never state it as a literal:\n"
             + string.Join('\n', offenders));
     }
-
-    // ── PR #449 review findings ──────────────────────────────────────────────────────────────────
 
     /// <summary>
     /// Every dropzone states this deployment's cap (PR #449, frontend review).
@@ -421,108 +555,6 @@ public class SettingFieldTests
     }
 
     /// <summary>
-    /// A Toggle row's helper line reaches assistive tech (WCAG 1.3.1 Level A; PR #449, accessibility
-    /// review).
-    ///
-    /// <para>
-    /// Every other control type on the page passes <c>AriaDescribedBy</c>; Toggle rows did not, so the
-    /// description and any server advisory were visible but unannounced. <c>MudSwitch</c> has no
-    /// <c>AriaDescribedBy</c> of its own, which is why <c>OdsSwitch</c> has to expose one — and why the
-    /// attribute must sit AFTER the <c>UserAttributes</c> splat, or a call site's stray value wins.
-    /// </para>
-    /// </summary>
-    [Fact]
-    public void Toggle_rows_describe_their_control()
-    {
-        var toggle = Page();
-        var fragment = toggle[toggle.IndexOf("private RenderFragment ToggleControl", StringComparison.Ordinal)..];
-        fragment = fragment[..fragment.IndexOf(";", StringComparison.Ordinal)];
-
-        Assert.Contains("AriaDescribedBy=", fragment, StringComparison.Ordinal);
-
-        var component = RenderedMarkup("OdsSwitch.razor");
-        Assert.Contains("aria-describedby=\"@AriaDescribedBy\"", component, StringComparison.Ordinal);
-        Assert.True(
-            component.IndexOf("@attributes=\"UserAttributes\"", StringComparison.Ordinal)
-                < component.IndexOf("aria-describedby=", StringComparison.Ordinal),
-            "aria-describedby must follow the UserAttributes splat, or a call site's value overrides it.");
-    }
-
-    /// <summary>
-    /// The claim-locked dimming never composites the helper line (WCAG 1.4.3 Level AA; PR #449,
-    /// accessibility review).
-    ///
-    /// <para>
-    /// The two field shapes need different targets to mean the same thing. On the Frame shape the
-    /// helper line is a SIBLING of <c>.odc-sfield-frame</c>; on the Tile shape it is a DESCENDANT of
-    /// <c>.odc-sfield-tile</c>, sitting in <c>.odc-sfield-tile-main</c> beside the label. So dimming
-    /// the tile greys the one sentence that says why the row is locked — the same compounding failure
-    /// PR #448 fixed once already on <c>OdsSettingRow</c>. The control lives in a separate
-    /// <c>.odc-sfield-tile-ctrl</c>, which is what the rule must name.
-    /// </para>
-    /// </summary>
-    [Fact]
-    public void The_locked_dimming_spares_the_tile_helper_line()
-    {
-        var css = Regex.Replace(
-            File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Settings.razor.css")),
-            @"/\*.*?\*/", string.Empty, RegexOptions.Singleline);
-
-        foreach (Match rule in Regex.Matches(css, @"(?<selectors>[^{}]+)\{(?<body>[^{}]*)\}"))
-        {
-            if (!Regex.IsMatch(rule.Groups["body"].Value, @"\b(opacity|filter|animation)\s*:"))
-            {
-                continue;
-            }
-
-            foreach (var selector in rule.Groups["selectors"].Value.Split(','))
-            {
-                var trimmed = selector.Trim();
-                if (!trimmed.Contains(".locked", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                // The tile itself encloses the helper line; only its control column may be dimmed.
-                Assert.False(
-                    trimmed.EndsWith(".odc-sfield-tile", StringComparison.Ordinal)
-                        || trimmed.EndsWith(".locked", StringComparison.Ordinal),
-                    $"'{trimmed}' composites the tile's helper line, which must stay legible.");
-            }
-        }
-
-        // And the shape the rule is supposed to have, so deleting it outright fails too.
-        Assert.Contains(".odc-sfield-tile-ctrl", css, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// A unit-bearing row states its unit in the input rather than in prose (PR #449). Three day-valued
-    /// rows shipped without one, rendering a bare number beside siblings reading "30 days".
-    /// </summary>
-    [Fact]
-    public void Day_valued_rows_carry_their_unit()
-    {
-        var catalogue = PageCodeBehind();
-
-        foreach (var key in new[]
-                 {
-                     "calendarMaxWindowDays", "calendarMaxEventDurationDays",
-                     "contractEndingWindowDays",
-                 })
-        {
-            var start = catalogue.IndexOf($"new(\"{key}\"", StringComparison.Ordinal);
-            Assert.True(start > 0, $"Setting row '{key}' is no longer in the catalogue.");
-
-            // The row ends at the next catalogue entry, or the end of the section.
-            var next = catalogue.IndexOf("new(\"", start + 5, StringComparison.Ordinal);
-            var row = next > 0 ? catalogue[start..next] : catalogue[start..];
-
-            Assert.True(row.Contains("Unit:", StringComparison.Ordinal),
-                $"Setting row '{key}' is day-valued but names no Unit, so it renders a bare number.");
-        }
-    }
-
-    /// <summary>
     /// The count pill carries its meaning as text, not as a shape (PR #449, test review).
     ///
     /// <para>
@@ -534,22 +566,27 @@ public class SettingFieldTests
     /// </para>
     /// </summary>
     [Fact]
-    public void The_button_badge_announces_what_it_counts()
+    public async Task The_button_badge_announces_what_it_counts()
     {
-        var markup = RenderedMarkup("OdsButton.razor");
-        var badge = markup[markup.IndexOf("<span class=\"odc-btn-badge\"", StringComparison.Ordinal)..];
-        badge = badge[..badge.IndexOf("</span>", badge.IndexOf("sr-only", StringComparison.Ordinal), StringComparison.Ordinal)];
+        await using var ctx = NewContext();
+        var named = ctx.Render<OdsButton>(p => p
+            .Add(c => c.Badge, "3")
+            .Add(c => c.BadgeLabel, "unsaved changes")
+            .AddChildContent("Save changes"));
 
         // The visible pill is decorative…
-        Assert.Matches(@"class=""odc-btn-badge""\s+aria-hidden=""true""", badge);
+        var pill = named.Find("button .odc-btn-badge");
+        Assert.Equal("true", pill.GetAttribute("aria-hidden"));
+        Assert.Equal("3", pill.TextContent);
 
-        // …and the same count is restated for assistive tech, named by BadgeLabel.
-        Assert.Contains("sr-only", badge, StringComparison.Ordinal);
-        Assert.Contains("@Badge", badge, StringComparison.Ordinal);
-        Assert.Contains("BadgeLabel", badge, StringComparison.Ordinal);
+        // …and the same count is restated for assistive tech, named by BadgeLabel, inside the button.
+        Assert.Equal(", 3 unsaved changes", named.Find("button .sr-only").TextContent);
 
         // A bare number is never announced: the fallback names something.
-        Assert.Matches(@"BadgeLabel \?\? ""[^""]+""", badge);
+        var unnamed = ctx.Render<OdsButton>(p => p.Add(c => c.Badge, "3").AddChildContent("Save changes"));
+        var suffix = unnamed.Find("button .sr-only").TextContent.Trim();
+        Assert.StartsWith(", 3 ", suffix, StringComparison.Ordinal);
+        Assert.True(suffix.Length > ", 3 ".Length, "A badge with no BadgeLabel must still name what it counts.");
     }
 
     /// <summary>
