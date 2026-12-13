@@ -52,7 +52,7 @@ public interface IPropertyLimitsCache
 }
 
 /// <inheritdoc cref="IPropertyLimitsCache" />
-public sealed class PropertyLimitsCache(IPropertyLimitsApiClient api) : IPropertyLimitsCache
+public sealed class PropertyLimitsCache(IAreaLimitsApiClient<PropertyLimitsDto> api) : IPropertyLimitsCache
 {
     /// <summary>
     /// The shipped default, named by reference rather than restated: the same

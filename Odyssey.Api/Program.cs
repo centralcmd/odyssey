@@ -430,6 +430,7 @@ builder.Services.AddScoped<Odyssey.Core.Journal.IJournalLimitsLookup, Odyssey.Ap
 builder.Services.AddScoped<Odyssey.Core.Finance.IUploadLimitsLookup, Odyssey.Api.SystemSettings.UploadLimitsLookup>();
 // The per-account limits (issue #434 key 15). Its own cache key and its own eviction, for the same
 // reason every other lookup here has one: sharing an entry would make an unrelated save evict it.
+// The three per-area lookups share one implementation (IntLimitsLookup) with the key as a parameter.
 builder.Services.AddScoped<Odyssey.Core.Finance.IAccountLimitsLookup, Odyssey.Api.SystemSettings.AccountLimitsLookup>();
 builder.Services.AddScoped<Odyssey.Core.Finance.IContractLimitsLookup, Odyssey.Api.SystemSettings.ContractLimitsLookup>();
 builder.Services.AddScoped<Odyssey.Core.Finance.IPropertyLimitsLookup, Odyssey.Api.SystemSettings.PropertyLimitsLookup>();

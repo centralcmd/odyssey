@@ -39,7 +39,7 @@ public interface IAccountLimitsCache
 }
 
 /// <inheritdoc cref="IAccountLimitsCache" />
-public sealed class AccountLimitsCache(IAccountLimitsApiClient api) : IAccountLimitsCache
+public sealed class AccountLimitsCache(IAreaLimitsApiClient<AccountLimitsDto> api) : IAccountLimitsCache
 {
     /// <summary>
     /// The shipped default, named by reference rather than restated as a literal: the same

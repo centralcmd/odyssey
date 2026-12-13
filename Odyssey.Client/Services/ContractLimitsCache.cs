@@ -52,7 +52,7 @@ public interface IContractLimitsCache
 }
 
 /// <inheritdoc cref="IContractLimitsCache" />
-public sealed class ContractLimitsCache(IContractLimitsApiClient api) : IContractLimitsCache
+public sealed class ContractLimitsCache(IAreaLimitsApiClient<ContractLimitsDto> api) : IContractLimitsCache
 {
     /// <summary>
     /// The shipped default, named by reference rather than restated: the same
