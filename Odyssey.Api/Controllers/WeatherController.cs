@@ -16,7 +16,8 @@ namespace Odyssey.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/weather")]
-public sealed class WeatherController(WeatherReadService service, WeatherBatchReadService batch, WeatherFeedReadService feeds) : ControllerBase
+public sealed class WeatherController(
+    WeatherReadService service, WeatherBatchReadService batch, WeatherFeedReadService feeds, WeatherHistoryReadService history) : ControllerBase
 {
     [HttpGet("current", Name = "GetWeatherCurrent")]
     [Authorize(Policy = PermissionClaims.WeatherRead)]
@@ -66,6 +67,23 @@ public sealed class WeatherController(WeatherReadService service, WeatherBatchRe
         }
 
         return Ok(await service.DailyAsync(query, userId, cancellationToken));
+    }
+
+    [HttpGet("history", Name = "GetWeatherHistory")]
+    [Authorize(Policy = PermissionClaims.WeatherRead)]
+    [EnableRateLimiting(WeatherRateLimiting.ReadPolicy)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(WeatherHistoryResponse))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    [EndpointSummary("A point's stored history — measured weather, sun, moon and air quality — folded into day, week, month or year periods over any range.")]
+    public async Task<IActionResult> History([FromQuery] WeatherHistoryQuery query, CancellationToken cancellationToken = default)
+    {
+        if (User.ActingUserId() is not { } userId)
+        {
+            return this.MissingUserProblem();
+        }
+
+        return Ok(await history.HistoryAsync(query, userId, cancellationToken));
     }
 
     // ── Feeds (issue #696 §5) ────────────────────────────────────────────────────────────────────

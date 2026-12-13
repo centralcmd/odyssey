@@ -24,6 +24,14 @@ public interface IWeatherApiClient
     Task<ApiResult<WeatherHourlyResponse>> HourlyAsync(DateTime fromUtc, DateTime toUtc, Guid? weatherPointId = null, CancellationToken ct = default);
 
     /// <summary>
+    /// A point's stored history folded into periods (issue #710): any range, no cap. Send
+    /// <paramref name="weatherPointId"/> whenever the reader picked a point; without it the caller's own weather point
+    /// answers, which is never a history-only point.
+    /// </summary>
+    Task<ApiResult<WeatherHistoryResponse>> HistoryAsync(
+        DateOnly from, DateOnly to, WeatherHistoryResolution resolution, Guid? weatherPointId = null, CancellationToken ct = default);
+
+    /// <summary>
     /// The hourly read's day mode (issue #414): the rows of one POINT-LOCAL <paramref name="date"/>, with each row's
     /// start and end in the point's clock. The server owns the day's bounds, so the caller never needs the point's zone.
     /// </summary>
@@ -114,6 +122,15 @@ public sealed class WeatherApiClient(IOdysseyApi api) : IWeatherApiClient
             .Add("from", from.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))
             .Add("to", to.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))
             .Add("weatherPointId", weatherPointId?.ToString())
+            .Build(), ct);
+
+    public Task<ApiResult<WeatherHistoryResponse>> HistoryAsync(
+        DateOnly from, DateOnly to, WeatherHistoryResolution resolution, Guid? weatherPointId = null, CancellationToken ct = default) =>
+        api.GetAsync<WeatherHistoryResponse>(PagedQuery.For($"{Base}/history")
+            .Add("weatherPointId", weatherPointId?.ToString())
+            .Add("from", Date(from))
+            .Add("to", Date(to))
+            .Add("resolution", resolution.ToString())
             .Build(), ct);
 
     public Task<ApiResult<WeatherAlertsResponse>> AlertsAsync(

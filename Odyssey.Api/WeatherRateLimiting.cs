@@ -1,7 +1,7 @@
 namespace Odyssey.Api;
 
 /// <summary>
-/// The two per-user limits on weather (issue #348 §5; issue #387). Reads can trigger an on-demand MET request
+/// The two per-user limits on weather (issue #348 §5; issue #387). Some reads can trigger an on-demand MET request
 /// for an untracked point, and the Admin's refresh, history purge and point delete each start outbound or bulk
 /// work, so both are bounded. Deploy-time configuration for the reason <see cref="ProfileImageRateLimiting"/> gives.
 /// </summary>

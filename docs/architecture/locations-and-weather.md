@@ -104,3 +104,26 @@ backwards:
   `timeZoneId`. A feed's `422` maps to its switch only through the closed allow-list in `WeatherPointFeedSwitch`; any
   other key is shown as the dialog's problem alert and never echoed. The card's warnings banner is not a live region:
   a warning present on load is content, not an event.
+
+**`GET /api/weather/history` folds every measured day into Day, Week, Month or Year periods** (issue #710). It is
+`WeatherHistoryReadService` plus the pure `WeatherHistoryFold`; the 22 measures and their rules are declared once in
+`WeatherHistoryMeasures` (`Odyssey.Dtos`). Rules that are easy to get backwards:
+
+- **Exactly one value query per store** (observed days, astronomy days, air-quality hours), streamed. Nothing is
+  allocated in proportion to the requested span, and the range is **deliberately uncapped**: `0001-01-01…9999-12-31`
+  equals the stored range. The response therefore grows with stored retention (worst case a few MB at `Day`); air
+  quality is the largest store and is not pruned. Revisit both before multi-tenant use.
+- **Which day a value belongs to:** observed and astronomy rows by their `LocalDate`; an air-quality hour by its
+  owning site's local date. Ownership is the per-site rule of the daily reads (`SiteForDate` for astronomy halves,
+  `SiteForInstant` for hours), so a superseded site's rows never count.
+- **History stops at the point's own today:** astronomy rows only up to point-local today, air-quality hours only up to
+  now — later rows are a forecast. The picker's `historyFrom`/`historyThrough` follow the same rule per point.
+- **Weeks are ISO (Monday–Sunday)**, periods are clamped at the calendar's ends, and `partial` is true only when the
+  range cuts a period — never for the still-running current one.
+- **Day then period:** observed values keep their stored day rule (mean, max, min, sum); a period takes the mean of
+  means, max of maxes, min of mins and sum of sums. Air quality's day is its highest hourly AQI and its mean hourly
+  concentration; a period is the mean of its days. Rounding happens once, at the period, away from zero.
+- **Clock times are unwrapped minutes from local midnight** (a sunset after midnight is > 1 440), so a mean never folds
+  across midnight. Moonrise and moonset are `Day`-only (`null` otherwise); a long mean of moon illumination trends to
+  ~50 %, which is correct, not a bug.
+- **`airQualityBasis` is always `Forecast`:** MET serves air quality as a model forecast, never a measurement.
