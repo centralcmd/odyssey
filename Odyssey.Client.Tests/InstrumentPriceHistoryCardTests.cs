@@ -189,7 +189,7 @@ public class InstrumentPriceHistoryCardTests
 
         cut.WaitForAssertion(() => Assert.Contains("AAPL · Apple", cut.Find(".odc-sc-leg").TextContent));
         h.Api.Verify(a => a.GetHistoryAsync("NOK",
-            It.Is<IReadOnlyCollection<Guid>>(c => c.Count == InstrumentPriceHistoryQuery.MaxInstruments && c.First() == Apple),
+            It.Is<IReadOnlyCollection<Guid>>(c => c.Count == OdsTermHistoryChart.DefaultPalette.Count && c.First() == Apple),
             Today.AddMonths(-6), null, ExchangeRateHistoryInterval.Weekly, It.IsAny<CancellationToken>()), Times.Once);
     }
 
