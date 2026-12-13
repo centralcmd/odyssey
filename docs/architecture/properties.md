@@ -56,6 +56,9 @@ into two tables. What contains it, and must not be loosened:
 - **Exactly one owner, the one the discriminator names** — `CK_Events_ExactlyOneOwner`.
 - **Every query is owner-scoped twice**: the `DbSet` by discriminator, and the service by the route's
   owner id, so a contract event id on a property route (or the reverse) is a `404`.
+  The two services share only the base-column read path — filters, sort, window and the owner-scoped
+  lookup — in `OwnedEventQueries` (issue #718 DU-3), with each owner's key passed in. Every rule below
+  stays in its own service, stated explicitly.
 - **The shared `Type` column keeps `DEFAULT 8`** (contract `Other`). `PropertyEvent.Type` restates that
   default only because EF demands shared columns agree; its sentinel `0` and the fact that no property
   member is `8` make an omitted property type fail the range CHECK instead of passing.

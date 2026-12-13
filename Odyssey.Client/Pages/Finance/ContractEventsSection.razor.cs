@@ -1,5 +1,4 @@
 using Odyssey.Client.Components;
-using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using MudBlazor;
@@ -39,13 +38,6 @@ public partial class ContractEventsSection : IAsyncDisposable
     /// is not relied on, because the pager has to ask for a window it can then describe.
     /// </summary>
     public const int PageSize = 25;
-
-    /// <summary>
-    /// What an unresolvable author reads as. The API resolves this itself and the field is
-    /// non-null in practice; the fallback is for a response shaped by an older or partial server
-    /// rather than for a deleted user, which the resolver already answers.
-    /// </summary>
-    private const string UnknownAuthor = "Unknown user";
 
     /// <summary>
     /// The DOM id of the section heading, and the focus destination for a delete. It is an id rather
@@ -284,7 +276,7 @@ public partial class ContractEventsSection : IAsyncDisposable
     /// the "0 entries" case a naive guard drops — is assertable without a dialog provider.
     /// </summary>
     public static string DeletionAnnouncement(int remaining) =>
-        $"Event deleted. {remaining} {(remaining == 1 ? "entry" : "entries")} in the log.";
+        OwnedEventTrack.DeletionAnnouncement(remaining);
 
     private Task AnnounceCountAsync() =>
         OnAnnounce.HasDelegate
@@ -293,100 +285,15 @@ public partial class ContractEventsSection : IAsyncDisposable
 
     private Task OnEventChangedAsync() => LoadAsync();
 
-    private bool IsKnownAuthor(ExistingContractEvent ev) =>
-        !string.IsNullOrWhiteSpace(ev.CreatedBy)
-        && !string.Equals(ev.CreatedBy, UnknownAuthor, StringComparison.Ordinal);
+    private static bool IsKnownAuthor(ExistingContractEvent ev) => OwnedEventTrack.IsKnownAuthor(ev.CreatedBy);
 
-    private string AuthorLabel(ExistingContractEvent ev) =>
-        string.IsNullOrWhiteSpace(ev.CreatedBy) ? UnknownAuthor : ev.CreatedBy;
+    private static string AuthorLabel(ExistingContractEvent ev) => OwnedEventTrack.AuthorLabel(ev.CreatedBy);
 
-    /// <summary>What a track entry is: an event, a year boundary, or one of the two endpoint caps.</summary>
-    private enum TrackKind
-    {
-        Event,
-        Year,
-        Now,
-        Origin,
-    }
+    /// <summary>The rail's entries — <see cref="OwnedEventTrack.Build"/>, anchored to when the record was added.</summary>
+    private IReadOnlyList<EventTrackEntry<ExistingContractEvent>> Track =>
+        OwnedEventTrack.Build(_events, ev => ev.OccurredAt, Today, Contract.CreatedAtUtc, IsFirstPage, IsLastPage);
 
-    private sealed record TrackEntry(TrackKind Kind, ExistingContractEvent? Event = null, int Year = 0);
+    private static string FormatDate(DateTime value) => OwnedEventTrack.FormatDate(value);
 
-    /// <summary>
-    /// A FLAT track, not a stack of per-year lists: the line runs unbroken from the newest entry to
-    /// the oldest, and a year is a marker sitting ON it.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// The top is anchored to TODAY on page 1 — newest-first means the top of the rail is the present,
-    /// the log is live, and the next entry lands there. That cap already carries the current year, so
-    /// a year marker repeating it one row later would say nothing and is suppressed.
-    /// </para>
-    /// <para>
-    /// The foot is anchored to when the RECORD was added, placed CHRONOLOGICALLY rather than pinned to
-    /// the bottom: an event may legitimately be backdated before the record was created — a history
-    /// entered after the fact. Usually it is older than everything and lands at the foot anyway, which
-    /// is the anchor this is for. It is appended only on the page that actually holds the end of the
-    /// log, since a mid-log page has no end to anchor.
-    /// </para>
-    /// <para>
-    /// It never lands UNDER an older year's marker: when the first event older than the record is the
-    /// first of its year, the origin goes above that year's marker, since the record was added in a
-    /// later year. This is the design system's own placement rule (ContractEvents.jsx).
-    /// </para>
-    /// </remarks>
-    private IReadOnlyList<TrackEntry> Track
-    {
-        get
-        {
-            var track = new List<TrackEntry>(_events.Count + 3);
-            if (IsFirstPage)
-            {
-                track.Add(new TrackEntry(TrackKind.Now));
-            }
-
-            int? lastYear = IsFirstPage ? Today.Year : null;
-            foreach (var ev in _events)
-            {
-                var year = ev.OccurredAt.Year;
-                if (year != lastYear)
-                {
-                    track.Add(new TrackEntry(TrackKind.Year, Year: year));
-                    lastYear = year;
-                }
-
-                track.Add(new TrackEntry(TrackKind.Event, ev));
-            }
-
-            var addedAt = Contract.CreatedAtUtc;
-            var origin = new TrackEntry(TrackKind.Origin);
-            var at = track.FindIndex(x => x.Event is { } e && e.OccurredAt < addedAt);
-            if (at > 0 && track[at - 1].Kind == TrackKind.Year && track[at - 1].Year != addedAt.Year)
-            {
-                at -= 1;
-            }
-
-            if (at != -1)
-            {
-                track.Insert(at, origin);
-            }
-            else if (IsLastPage)
-            {
-                track.Add(origin);
-            }
-
-            return track;
-        }
-    }
-
-    /// <summary>
-    /// The design system's log format — "14 Jun 2026", and "14 Jun 2026 · 09:31" where the time
-    /// matters. Rendered as stored, which is UTC: an event's time is a fact about when it happened,
-    /// and shifting it into the reader's zone would make two people describing the same entry disagree
-    /// about its date.
-    /// </summary>
-    private static string FormatDate(DateTime value) =>
-        value.ToString("d MMM yyyy", CultureInfo.CurrentCulture);
-
-    private static string FormatDateTime(DateTime value) =>
-        $"{FormatDate(value)} · {value.ToString("HH:mm", CultureInfo.CurrentCulture)}";
+    private static string FormatDateTime(DateTime value) => OwnedEventTrack.FormatDateTime(value);
 }

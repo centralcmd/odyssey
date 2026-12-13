@@ -103,13 +103,13 @@
                             @RowAttribution(ev)
                         </OdsEventRailItem>
                     }
-                    else if (item.Kind == TrackKind.Now)
+                    else if (item.Kind == EventTrackKind.Now)
                     {
                         <OdsEventRailMarker @key="@("cap-now")" Tone="OdsEventRailTone.Open">
                             Today · @FormatDate(Today)
                         </OdsEventRailMarker>
                     }
-                    else if (item.Kind == TrackKind.Origin)
+                    else if (item.Kind == EventTrackKind.Origin)
                     {
                         @* The other anchor is WHEN THE RECORD WAS ADDED — not the contract's start
                            date. The two are different facts and the start date is the wrong one: a
