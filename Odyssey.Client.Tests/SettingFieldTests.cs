@@ -24,6 +24,7 @@ namespace Odyssey.Client.Tests;
 /// in the client, and the CSS that hides or dims a node.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class SettingFieldTests
 {
     private const string PercentKey = "fileAnalysisMatchAutoLinkThreshold";

@@ -26,7 +26,7 @@ stack), all sharing one set of data generators.
 | Unit / service tests (`Odyssey.Core.Tests`) | xUnit + Moq + AwesomeAssertions on EF **InMemory**; fresh DB per test via `TestContextFactory` (seeds 3 currencies). Healthy. |
 | API integration tests (`Odyssey.Api.Tests`) | `WebApplicationFactory<Program>` + InMemory + a `TestAuthHandler` injecting permission claims. Good coverage, but `ApiFactory` / `TestAuthHandler` / `TestClaimsProvider` are **copy-pasted across ~10 files**. |
 | E2E | **None.** The existing Playwright usage is an ad-hoc design-system screenshot harness, not a test suite. |
-| Synthetic data | **None.** No Bogus/Faker. `MigrationService.SeedDataAsync()` exists but is **empty** — a ready-made seam. Reference data (roles/claims) is seeded via migrations. `.env` defines `USER_EMAIL` / `TEST_USER_EMAIL` but they are not consumed by app code. |
+| Synthetic data | *(Then — now `Odyssey.TestData`, see `CLAUDE.md`.)* **None.** No Bogus/Faker. `MigrationService.SeedDataAsync()` exists but is **empty** — a ready-made seam. Reference data (roles/claims) is seeded via migrations. `.env` defines `USER_EMAIL` / `TEST_USER_EMAIL` but they are not consumed by app code. |
 
 Key gaps: no realistic/volume data, no E2E layer, integration-test boilerplate
 duplication, and everything currently runs on EF InMemory (which hides

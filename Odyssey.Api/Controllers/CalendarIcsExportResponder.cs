@@ -14,7 +14,8 @@ namespace Odyssey.Api.Controllers;
 /// </summary>
 internal static class CalendarIcsExportResponder
 {
-    public const string ExportRowsHeader = "X-Odyssey-Export-Rows";
+    /// <summary>The content type of every <c>.ics</c> export.</summary>
+    public const string IcsContentType = "text/calendar; charset=utf-8";
 
     // The caller's attachment access for one export (issue #521 §5.4): the mode, and the two read claims.
     private static CalendarIcsAttachmentAccess Access(ControllerBase controller, IcsAttachmentsMode mode) =>
@@ -25,31 +26,14 @@ internal static class CalendarIcsExportResponder
         CancellationToken cancellationToken, IcsAttachmentsMode attachments = IcsAttachmentsMode.Include)
     {
         var response = controller.Response;
-        try
-        {
-            var found = await service.ExportStreamingAsync(scope, response.Body, (fileName, rowCount) =>
-            {
-                response.Headers.XContentTypeOptions = "nosniff";
-                response.Headers.CacheControl = "no-store";
-                response.ContentType = "text/calendar; charset=utf-8";
-                var contentDisposition = new ContentDispositionHeaderValue("attachment");
-                contentDisposition.SetHttpFileName(fileName);
-                response.Headers[HeaderNames.ContentDisposition] = contentDisposition.ToString();
-                response.Headers[ExportRowsHeader] = rowCount.ToString(CultureInfo.InvariantCulture);
-            }, cancellationToken, includePlaceNames: controller.User.HasPermission(PermissionClaims.LocationsRead),
-                userId: controller.User.ActingUserId(), access: Access(controller, attachments));
-            if (!found)
-            {
-                return controller.NotFoundProblem(notFound);
-            }
-        }
-        catch (IcsExportSizeExceededException)
-        {
-            // The body has started, so no status can be sent: abort, so the download fails rather than ending early.
-            controller.HttpContext.Abort();
-        }
+        var found = true;
+        await StreamingDownload.StreamIcsAsync(controller.HttpContext, async () =>
+            found = await service.ExportStreamingAsync(scope, response.Body,
+                (fileName, rowCount) => StreamingDownload.ApplyAttachmentHeaders(response, fileName, IcsContentType, rowCount),
+                cancellationToken, includePlaceNames: controller.User.HasPermission(PermissionClaims.LocationsRead),
+                userId: controller.User.ActingUserId(), access: Access(controller, attachments)));
 
-        return new EmptyResult();
+        return found ? new EmptyResult() : controller.NotFoundProblem(notFound);
     }
 
     public static async Task<ActionResult<CalendarIcsExportSummary>> SummarizeAsync(

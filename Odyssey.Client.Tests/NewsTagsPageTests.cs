@@ -21,6 +21,7 @@ namespace Odyssey.Client.Tests;
 /// journal and photo tag pages. What is the page's own: its route, claims and state key, and that every write drops the
 /// news tag cache behind the feed and article pickers.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class NewsTagsPageTests
 {
     private static readonly string[] AllTagClaims =

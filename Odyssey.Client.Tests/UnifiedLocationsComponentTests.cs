@@ -18,6 +18,7 @@ namespace Odyssey.Client.Tests;
 /// The design-system additions of issue #383 §4: <c>OdsCombobox</c>'s async mode, <c>OdsLocationSelect</c>,
 /// the <c>OdsRadioGroup</c> rebuild and the <c>OdsModal</c> role (AC 3, 5, 9, 10, 12, 13, 19).
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class UnifiedLocationsComponentTests
 {
     // ── OdsAsyncSearch: minimum length, debounce, latest-wins (AC 13) ──────────

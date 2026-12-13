@@ -35,21 +35,14 @@ if (useInMemoryDatabase)
 }
 else
 {
-    // Pinned MariaDB version (matches docker-compose and the Aspire AppHost). Pinning avoids
-    // ServerVersion.AutoDetect, which opens a blocking probe connection at startup.
-    var databaseVersion = new MariaDbServerVersion(new Version(11, 4));
-
-    // Retry transient MariaDB failures. The migration/seed paths already wrap their work in an
+    // Retries transient MariaDB failures. The migration/seed paths already wrap their work in an
     // execution strategy (CreateExecutionStrategy), so retries compose correctly here.
-    void EnableRetries(MySqlDbContextOptionsBuilder mySql) => OdysseyDatabaseRetry.Configure(mySql);
-
     // One context, one connection: identity, finance and journal are a single model with real foreign
     // keys between them, so they cannot be pointed at different databases. Resolved eagerly, outside
     // the options lambda, so a missing or blank connection string fails at startup rather than on the
     // first DbContext resolution.
     var odysseyConnectionString = builder.Configuration.GetRequiredConnectionString("OdysseyConnection");
-    builder.Services.AddDbContext<OdysseyContext>(options =>
-        options.UseMySql(odysseyConnectionString, databaseVersion, EnableRetries));
+    builder.Services.AddOdysseyDbContext(odysseyConnectionString);
 }
 
 // NO Data Protection key ring here, deliberately (issue #444 §14, revisited). This job briefly had

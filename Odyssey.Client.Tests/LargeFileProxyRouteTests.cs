@@ -9,6 +9,7 @@ namespace Odyssey.Client.Tests;
 /// and the import take the 10 GB body size and the hour-long timeouts, and nothing else on those resources does.
 /// Caddy's <c>@ordinary</c> must exclude exactly what <c>@largefiles</c> includes, or a route lands in both blocks.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class LargeFileProxyRouteTests
 {
     private static readonly string Nginx =

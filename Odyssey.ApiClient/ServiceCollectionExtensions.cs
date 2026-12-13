@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Odyssey.ApiClient.Auth;
 using Odyssey.ApiClient.Resources;
+using Odyssey.Dtos.Application;
 using Odyssey.Dtos.Books;
 using Odyssey.Dtos.Finance;
 using Odyssey.Dtos.Internet;
@@ -84,9 +85,13 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ILegalApiClient, LegalApiClient>();
         services.AddScoped<IImportLimitsApiClient, ImportLimitsApiClient>();
         services.AddScoped<IUploadLimitsApiClient, UploadLimitsApiClient>();
-        services.AddScoped<IAccountLimitsApiClient, AccountLimitsApiClient>();
-        services.AddScoped<IContractLimitsApiClient, ContractLimitsApiClient>();
-        services.AddScoped<IPropertyLimitsApiClient, PropertyLimitsApiClient>();
+        // The per-area limits share one contract; each closed client is bound to its own route.
+        services.AddScoped<IAreaLimitsApiClient<AccountLimitsDto>>(sp =>
+            new AreaLimitsApiClient<AccountLimitsDto>(sp.GetRequiredService<IOdysseyApi>(), "api/account-limits"));
+        services.AddScoped<IAreaLimitsApiClient<ContractLimitsDto>>(sp =>
+            new AreaLimitsApiClient<ContractLimitsDto>(sp.GetRequiredService<IOdysseyApi>(), "api/contract-limits"));
+        services.AddScoped<IAreaLimitsApiClient<PropertyLimitsDto>>(sp =>
+            new AreaLimitsApiClient<PropertyLimitsDto>(sp.GetRequiredService<IOdysseyApi>(), "api/property-limits"));
         services.AddScoped<IFileAnalysisDisclosureApiClient, FileAnalysisDisclosureApiClient>();
         services.AddScoped<INewsApiClient, NewsApiClient>();
         services.AddScoped<IPodcastsApiClient, PodcastsApiClient>();

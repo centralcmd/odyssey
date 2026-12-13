@@ -19,6 +19,7 @@ namespace Odyssey.Client.Tests;
 /// <c>OdsModal</c> hand-rolled instead of composed, a call site in a browser-only page.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class ContactAvatarSurfaceTests
 {
     private static string Component(string name) =>

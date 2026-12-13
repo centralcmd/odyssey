@@ -37,8 +37,9 @@ public class OdsHistoryChartCardTests
         [Parameter] public IReadOnlyList<string> AboutLines { get; set; } = [];
         [Parameter] public List<OdsHistoryChartSettings> Applied { get; set; } = [];
         [Parameter] public int Opens { get; set; }
-        [Parameter] public ExchangeRateHistoryInterval Interval { get; set; } = ExchangeRateHistoryInterval.Weekly;
+        [Parameter] public OdsChartInterval Interval { get; set; } = OdsChartInterval.Weekly;
         [Parameter] public IReadOnlyList<string>? Selected { get; set; }
+        [Parameter] public bool ViewToggle { get; set; }
 
         protected override void BuildRenderTree(RenderTreeBuilder builder)
         {
@@ -69,6 +70,7 @@ public class OdsHistoryChartCardTests
             builder.AddComponentParameter(20, nameof(OdsHistoryChartCard.OnSettingsOpen),
                 EventCallback.Factory.Create(this, () => Opens++));
             builder.AddComponentParameter(21, nameof(OdsHistoryChartCard.DefaultSelected), Selected);
+            builder.AddComponentParameter(22, nameof(OdsHistoryChartCard.ViewToggle), ViewToggle);
             builder.CloseComponent();
         }
     }
@@ -79,6 +81,18 @@ public class OdsHistoryChartCardTests
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();
         return ctx;
+    }
+
+    [Theory]
+    [InlineData(false, "Focus the chart and use the arrow keys to read them one by one.")]
+    [InlineData(true, "Choose Table in the chart settings to read them page by page.")]
+    public async Task A_dense_chart_always_says_where_its_entries_can_be_read(bool viewToggle, string note)
+    {
+        // A card without a table still points a screen-reader user somewhere: the chart's own keyboard readout.
+        await using var ctx = NewContext();
+        var cut = ctx.Render<Host>(p => p.Add(h => h.ViewToggle, viewToggle));
+
+        Assert.Equal(note, cut.FindComponent<OdsHistoryChartCard>().Instance.DenseNote);
     }
 
     [Fact]
@@ -165,13 +179,31 @@ public class OdsHistoryChartCardTests
     }
 
     [Theory]
-    [InlineData(ExchangeRateHistoryInterval.Daily, "Date")]
-    [InlineData(ExchangeRateHistoryInterval.Weekly, "Week ending")]
-    [InlineData(ExchangeRateHistoryInterval.Monthly, "Month ending")]
-    [InlineData(ExchangeRateHistoryInterval.Yearly, "Year ending")]
+    [InlineData(OdsChartInterval.Daily, "Date")]
+    [InlineData(OdsChartInterval.Weekly, "Week ending")]
+    [InlineData(OdsChartInterval.Monthly, "Month ending")]
+    [InlineData(OdsChartInterval.Yearly, "Year ending")]
     [InlineData(null, "Date")]
-    public void The_text_equivalent_names_what_each_point_closes(ExchangeRateHistoryInterval? interval, string expected) =>
+    public void The_text_equivalent_names_what_each_point_closes(OdsChartInterval? interval, string expected) =>
         Assert.Equal(expected, OdsHistoryChartCard.TextEquivalentLabelFor(interval));
+
+    [Theory]
+    [InlineData(ExchangeRateHistoryInterval.Daily, OdsChartInterval.Daily)]
+    [InlineData(ExchangeRateHistoryInterval.Weekly, OdsChartInterval.Weekly)]
+    [InlineData(ExchangeRateHistoryInterval.Monthly, OdsChartInterval.Monthly)]
+    [InlineData(ExchangeRateHistoryInterval.Yearly, OdsChartInterval.Yearly)]
+    public void A_finance_interval_round_trips_through_the_chart_interval_by_the_same_number(
+        ExchangeRateHistoryInterval finance, OdsChartInterval chart)
+    {
+        Assert.Equal(chart, finance.ToChartInterval());
+        Assert.Equal(finance, chart.ToExchangeRateInterval());
+        // A kept page state is stored by number: the two must agree on every shared value.
+        Assert.Equal((int)finance, (int)chart);
+    }
+
+    [Fact]
+    public void Hourly_is_never_asked_of_a_finance_read() =>
+        Assert.Equal(ExchangeRateHistoryInterval.Daily, OdsChartInterval.Hourly.ToExchangeRateInterval());
 
     [Fact]
     public async Task Apply_raises_one_settings_change_with_every_group_and_opening_tells_the_host_first()
@@ -184,14 +216,14 @@ public class OdsHistoryChartCardTests
         Assert.Equal(1, cut.Instance.Opens);
         Assert.Contains("Things chart", cut.Markup);
         var monthly = cut.FindAll("fieldset.odc-radiofield").Single(f => f.QuerySelector("legend")!.TextContent.Trim() == "Resolution")
-            .QuerySelectorAll("input[type=radio]").Single(r => r.GetAttribute("value") == nameof(ExchangeRateHistoryInterval.Monthly));
-        monthly.Change(nameof(ExchangeRateHistoryInterval.Monthly));
+            .QuerySelectorAll("input[type=radio]").Single(r => r.GetAttribute("value") == nameof(OdsChartInterval.Monthly));
+        monthly.Change(nameof(OdsChartInterval.Monthly));
         await cut.InvokeAsync(() => cut.FindComponent<OdsCurrencySelect>().Instance.ValueChanged.InvokeAsync("USD"));
         cut.FindAll("button").First(b => b.TextContent.Trim().EndsWith("Apply", StringComparison.Ordinal)).Click();
 
         var settings = Assert.Single(applied);
         Assert.Equal("USD", settings.BaseCurrency);
-        Assert.Equal(ExchangeRateHistoryInterval.Monthly, settings.Interval);
+        Assert.Equal(OdsChartInterval.Monthly, settings.Interval);
         Assert.Equal(OdsStepScale.Auto, settings.Scale);
         Assert.Equal(NetWorthRange.Default, settings.Range);
     }
@@ -203,11 +235,11 @@ public class OdsHistoryChartCardTests
         var applied = new List<OdsHistoryChartSettings>();
         var cut = ctx.Render<Host>(p => p
             .Add(h => h.Applied, applied)
-            .Add(h => h.Interval, ExchangeRateHistoryInterval.Yearly));
+            .Add(h => h.Interval, OdsChartInterval.Yearly));
 
         cut.Find("[aria-label='Things chart settings']").Click();
         cut.FindAll("button").First(b => b.TextContent.Trim().EndsWith("Apply", StringComparison.Ordinal)).Click();
 
-        Assert.Equal([new OdsHistoryChartSettings(NetWorthRange.Default, OdsStepScale.Auto, "NOK", ExchangeRateHistoryInterval.Yearly)], applied);
+        Assert.Equal([new OdsHistoryChartSettings(NetWorthRange.Default, OdsStepScale.Auto, "NOK", OdsChartInterval.Yearly)], applied);
     }
 }

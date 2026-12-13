@@ -7,6 +7,7 @@ namespace Odyssey.Client.Tests;
 /// The in-browser player's trust boundaries (issue #594 §4, security review): the episode title and content type come
 /// from third-party feeds, the stream needs the session cookie, and the final save must carry the antiforgery header.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class PodcastPlayerSourceLintTests
 {
     private static readonly string Script = File.ReadAllText(Path.Combine(ClientSource.Root, "wwwroot", "js", "podcast-player.js"));

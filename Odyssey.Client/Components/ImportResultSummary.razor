@@ -1,0 +1,112 @@
+@*
+    ImportResultSummary — the result half every file-import dialog shares (issue #718 DU-11): the count tiles
+    (imported or created / updated / skipped, plus removed when the calendar removed any), then the dialog's own lines
+    (ChildContent), then the skipped list grouped by reason — each group an ImportSkipGroup — or the clean line when
+    nothing was skipped. It renders no wrapper of its own: the dialog keeps its result container and heading, and puts
+    anything that follows the skipped list after it. The class prefix picks the dialog's styling (cal-imp / cp-imp).
+*@
+
+<div class="@($"{Prefix}-stats{(RemovedCount > 0 ? $" {Prefix}-stats--four" : null)}")">
+    <div class="@($"{Prefix}-stat ok")">
+        <span class="material-icons" aria-hidden="true">@AddedIcon</span>
+        <div class="@($"{Prefix}-stat-body")">
+            <span class="@($"{Prefix}-stat-n")">@AddedCount</span>
+            <span class="@($"{Prefix}-stat-l")">@AddedLabel</span>
+        </div>
+    </div>
+    <div class="@($"{Prefix}-stat upd")">
+        <span class="material-icons" aria-hidden="true">sync</span>
+        <div class="@($"{Prefix}-stat-body")">
+            <span class="@($"{Prefix}-stat-n")">@UpdatedCount</span>
+            <span class="@($"{Prefix}-stat-l")">updated</span>
+        </div>
+    </div>
+    <div class="@($"{Prefix}-stat{(SkippedCount > 0 ? " skip" : "")}")">
+        <span class="material-icons" aria-hidden="true">@(SkippedCount > 0 ? SkippedIcon : "check_circle")</span>
+        <div class="@($"{Prefix}-stat-body")">
+            <span class="@($"{Prefix}-stat-n")">@SkippedCount</span>
+            <span class="@($"{Prefix}-stat-l")">skipped</span>
+        </div>
+    </div>
+    @if (RemovedCount > 0)
+    {
+        <div class="@($"{Prefix}-stat rm")">
+            <span class="material-icons" aria-hidden="true">delete_sweep</span>
+            <div class="@($"{Prefix}-stat-body")">
+                <span class="@($"{Prefix}-stat-n")">@RemovedCount</span>
+                <span class="@($"{Prefix}-stat-l")">removed</span>
+            </div>
+        </div>
+    }
+</div>
+
+@ChildContent
+
+@if (SkippedCount > 0)
+{
+    <div class="@($"{Prefix}-skips")">
+        <div class="@($"{Prefix}-skips-head")">@SkipsHeading</div>
+        @foreach (var group in SkipGroups)
+        {
+            <ImportSkipGroup Prefix="@Prefix" Label="@group.Reason" Count="group.Count" SampleTitles="group.SampleTitles"
+                             Icon="@SampleIcon" SampleText="SampleText" Open="@OpenReasons.Contains(group.Reason)"
+                             OnToggle="@(() => OnToggle.InvokeAsync(group.Reason))" />
+        }
+    </div>
+}
+else
+{
+    <div class="@($"{Prefix}-clean")">
+        <span class="material-icons" aria-hidden="true">task_alt</span>@CleanText
+    </div>
+}
+
+@code {
+    /// <summary>One skip reason as the list shows it: the reason, its count and the server's capped sample titles.</summary>
+    public sealed record Group(string Reason, int Count, IReadOnlyList<string> SampleTitles);
+
+    /// <summary>The dialog's class prefix: <c>cal-imp</c> for the iCalendar dialogs, <c>cp-imp</c> for contacts.</summary>
+    [Parameter, EditorRequired] public string Prefix { get; set; } = "";
+
+    /// <summary>The first tile's glyph (the kind of row the import adds).</summary>
+    [Parameter, EditorRequired] public string AddedIcon { get; set; } = "";
+
+    /// <summary>The first tile's label: <c>imported</c>, or <c>created</c> for contacts.</summary>
+    [Parameter] public string AddedLabel { get; set; } = "imported";
+
+    [Parameter] public int AddedCount { get; set; }
+
+    [Parameter] public int UpdatedCount { get; set; }
+
+    /// <summary>The skipped tile's count; the skipped list shows only when it is above zero.</summary>
+    [Parameter] public int SkippedCount { get; set; }
+
+    /// <summary>The skipped tile's glyph while anything was skipped.</summary>
+    [Parameter] public string SkippedIcon { get; set; } = "rule";
+
+    /// <summary>The calendar's removed events: a fourth tile, and the four-column grid, only when above zero.</summary>
+    [Parameter] public int RemovedCount { get; set; }
+
+    /// <summary>The dialog's own lines between the tiles and the skipped list.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>The skipped list's heading, e.g. "Skipped entries, by reason".</summary>
+    [Parameter, EditorRequired] public string SkipsHeading { get; set; } = "";
+
+    [Parameter, EditorRequired] public IReadOnlyList<Group> SkipGroups { get; set; } = [];
+
+    /// <summary>The decorative glyph before each sample title.</summary>
+    [Parameter, EditorRequired] public string SampleIcon { get; set; } = "";
+
+    /// <summary>How a sample title shows — each dialog names its own untitled fallback.</summary>
+    [Parameter, EditorRequired] public Func<string?, string> SampleText { get; set; } = t => t ?? "";
+
+    /// <summary>The line shown instead of the list when nothing was skipped.</summary>
+    [Parameter, EditorRequired] public string CleanText { get; set; } = "";
+
+    /// <summary>The reasons the dialog holds open.</summary>
+    [Parameter, EditorRequired] public IReadOnlySet<string> OpenReasons { get; set; } = new HashSet<string>();
+
+    /// <summary>Fires with a group's reason when its head is clicked.</summary>
+    [Parameter] public EventCallback<string> OnToggle { get; set; }
+}

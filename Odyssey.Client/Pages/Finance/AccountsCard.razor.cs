@@ -337,7 +337,7 @@ public partial class AccountsCard
         }
         else
         {
-            Snackbar.Add($"Unable to load accounts: {result.Error}", Severity.Error);
+            _ = result.OrToast(Snackbar, "Unable to load accounts");
             _loadError = true;
             _announce = "Couldn't load accounts.";
         }

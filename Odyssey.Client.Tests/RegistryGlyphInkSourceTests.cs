@@ -20,6 +20,7 @@ namespace Odyssey.Client.Tests;
 /// so the lints and the helper cannot drift apart. Every allow-list entry must still match something,
 /// so an exemption cannot outlive the site it excuses.
 /// </remarks>
+[Trait("Category", "SourceLint")]
 public sealed class RegistryGlyphInkSourceTests
 {
     /// <summary>An inline <c>color:</c> declaration whose value is a Razor / interpolated expression.</summary>

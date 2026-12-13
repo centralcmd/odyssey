@@ -23,6 +23,7 @@ namespace Odyssey.Client.Tests;
 /// (AC 9, 10), the location dialog's address group, optional coordinates and Find coordinates (AC 16), and the
 /// weather dialogs' <i>Add coordinates first</i> (AC 15).
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class UnifiedLocationsDialogTests
 {
     private static readonly Guid Stored = HyttaId;

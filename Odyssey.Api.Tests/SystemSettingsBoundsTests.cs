@@ -20,6 +20,7 @@ namespace Odyssey.Api.Tests;
 /// <c>Odyssey.Client.Tests</c>, which is the only project that can see the catalogue.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class SystemSettingsBoundsTests
 {
     private static IReadOnlyList<PropertyInfo> IntProperties =>

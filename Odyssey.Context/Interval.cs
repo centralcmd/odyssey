@@ -23,19 +23,12 @@ public enum Interval
 }
 
 /// <summary>
-/// The one definition of which cadence units are PERIODIC — the units an <c>IntervalCount</c>
-/// multiplies. The non-periodic set (<see cref="Interval.OneTime"/>,
-/// <see cref="Interval.PerOccurrence"/>, <see cref="Interval.PerUnit"/>) names an occasion rather
-/// than a rhythm, so "how many of them between charges" has no meaning there.
+/// The entity-side view of <see cref="Odyssey.Dtos.Finance.IntervalCadence"/>, which holds the one definition of which
+/// cadence units are periodic (issue #718, DU-8). The two enums share their ordinals (<c>EnumMirrorParityTests</c>), so
+/// this delegates by value rather than restating the set.
 /// </summary>
 public static class IntervalCadence
 {
-    public static bool IsPeriodic(this Interval interval) => interval switch
-    {
-        Interval.Daily => true,
-        Interval.Weekly => true,
-        Interval.Monthly => true,
-        Interval.Annually => true,
-        _ => false,
-    };
+    public static bool IsPeriodic(this Interval interval) =>
+        Odyssey.Dtos.Finance.IntervalCadence.IsPeriodic((Odyssey.Dtos.Finance.Interval)(int)interval);
 }

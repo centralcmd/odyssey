@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using Microsoft.EntityFrameworkCore;
+using Odyssey.Dtos;
 using Odyssey.Dtos.Finance;
 
 namespace Odyssey.Context;
@@ -34,7 +35,7 @@ public class Transaction
     public required string Description { get; set; }
 
     [Required]
-    [Precision(18, 6)]
+    [Precision(MoneyBounds.AmountPrecision, MoneyBounds.AmountScale)]
     public required decimal Amount { get; set; }
 
     [Required]

@@ -16,6 +16,7 @@ namespace Odyssey.Api.Tests;
 /// <c>CHANGELOG.md</c> must name the values, so they are exempt: they live outside the scanned folders.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class RetiredClaimTests
 {
     /// <summary>

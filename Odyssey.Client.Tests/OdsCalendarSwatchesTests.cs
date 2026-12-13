@@ -10,6 +10,7 @@ namespace Odyssey.Client.Tests;
 /// ramp stop it must equal. These pin both halves: the literal agrees with the token in <c>app.css</c>, and
 /// the whole row agrees with the design system's registry.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public sealed class OdsCalendarSwatchesTests
 {
     [Fact]

@@ -20,6 +20,7 @@ namespace Odyssey.Client.Tests;
 /// tag names. The photo detail view resolves a tag id through those names and shows "—" for one it
 /// cannot name, so a save that refreshed only the photos left the new tag unnamed until a page reload.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public sealed class PhotoEditTagRefreshTests
 {
     static PhotoEditTagRefreshTests() => BunitContext.DefaultWaitTimeout = TimeSpan.FromSeconds(10);

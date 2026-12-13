@@ -34,6 +34,7 @@ namespace Odyssey.Client.Tests;
 /// reintroducing the wrapper this suite cannot know to render.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class NestedInteractiveControlTests
 {
     /// <summary>What counts as interactive: natively focusable controls, anything given a button

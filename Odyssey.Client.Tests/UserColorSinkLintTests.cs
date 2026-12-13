@@ -22,6 +22,7 @@ namespace Odyssey.Client.Tests;
 /// of scope.
 /// </para>
 /// </remarks>
+[Trait("Category", "SourceLint")]
 public class UserColorSinkLintTests
 {
     private static readonly string[] ScopeNames =

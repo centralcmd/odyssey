@@ -10,6 +10,7 @@ namespace Odyssey.Client.Tests;
 /// (<c>OperatingSystem.IsBrowser()</c>), so bUnit cannot reach the fetch; the semantics themselves
 /// are exercised over HTTP by <c>BudgetPeriodApiTests</c>.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class BudgetTransactionsSectionSourceTests
 {
     private static string Markup() =>

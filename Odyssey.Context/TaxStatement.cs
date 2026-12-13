@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using Microsoft.EntityFrameworkCore;
+using Odyssey.Dtos;
 using Odyssey.Dtos.Finance;
 
 namespace Odyssey.Context;
@@ -30,24 +31,24 @@ public class TaxStatement
     [Required]
     public string BaseCurrencyCode { get; set; } = "USD";
 
-    [Precision(18, 6)]
+    [Precision(MoneyBounds.AmountPrecision, MoneyBounds.AmountScale)]
     public decimal? DeclaredTotalAssets { get; set; }
 
-    [Precision(18, 6)]
+    [Precision(MoneyBounds.AmountPrecision, MoneyBounds.AmountScale)]
     public decimal? DeclaredTotalLiabilities { get; set; }
 
-    [Precision(18, 6)]
+    [Precision(MoneyBounds.AmountPrecision, MoneyBounds.AmountScale)]
     public decimal? DeclaredNetWorth { get; set; }
 
-    [Precision(18, 6)]
+    [Precision(MoneyBounds.AmountPrecision, MoneyBounds.AmountScale)]
     public decimal? DeclaredTotalIncome { get; set; }
 
-    [Precision(18, 6)]
+    [Precision(MoneyBounds.AmountPrecision, MoneyBounds.AmountScale)]
     public decimal? AssessedTax { get; set; }
 
     // Declared post-assessment balance. Positive = additional tax owed (paid by user);
     // negative = refund returned to user.
-    [Precision(18, 6)]
+    [Precision(MoneyBounds.AmountPrecision, MoneyBounds.AmountScale)]
     public decimal? SettlementAmount { get; set; }
 
     // When the settlement was paid/received (often the year after the income year).

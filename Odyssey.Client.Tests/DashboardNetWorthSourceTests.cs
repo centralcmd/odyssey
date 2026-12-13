@@ -28,6 +28,7 @@ namespace Odyssey.Client.Tests;
 /// whole page rendered against a faked API.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class DashboardNetWorthSourceTests
 {
     private static string CodeBehind() =>

@@ -10,6 +10,7 @@ namespace Odyssey.Core.Tests;
 /// <summary>
 /// The shared catalogue and the display-icon rule (issue #279 §3, §4, AC 7 and AC 11; issue #345 §3, §4, AC 7, AC 8 and AC 13).
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class TagIconsTests
 {
     [Fact]

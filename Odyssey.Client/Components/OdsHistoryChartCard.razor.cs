@@ -22,7 +22,7 @@ public sealed record OdsHistoryChartSettings(
     NetWorthRange Range,
     OdsStepScale Scale,
     string? BaseCurrency,
-    ExchangeRateHistoryInterval Interval,
+    OdsChartInterval Interval,
     string? Subject = null,
     OdsChartView View = OdsChartView.Chart);
 
@@ -123,7 +123,7 @@ public partial class OdsHistoryChartCard
     /// <summary>With a table, the most picks: the server read's own cap. Null: every series.</summary>
     [Parameter] public int? TableCap { get; set; }
 
-    [Parameter] public ExchangeRateHistoryInterval Interval { get; set; } = ExchangeRateHistoryInterval.Weekly;
+    [Parameter] public OdsChartInterval Interval { get; set; } = OdsChartInterval.Weekly;
 
     /// <summary>The text-equivalent table's first column; null names it from <see cref="Interval"/>.</summary>
     [Parameter] public string? TextEquivalentLabelOverride { get; set; }
@@ -150,17 +150,25 @@ public partial class OdsHistoryChartCard
 
     [Parameter] public string? Class { get; set; }
 
+    /// <summary>The present, forwarded to the chart: a host of timed points passes its own clock (weather at Hourly). Tests pin it.</summary>
+    [Parameter] public DateTime? Now { get; set; }
+
     private ElementReference _region;
     private bool _settingsOpen;
     private string? _draftBase;
     private OdsStepScale? _draftScale;
-    private ExchangeRateHistoryInterval? _draftInterval;
+    private OdsChartInterval? _draftInterval;
     private string? _draftSubject;
     private OdsChartView? _draftView;
 
     private OdsChartView EffectiveView => ViewToggle ? View : OdsChartView.Chart;
 
     private OdsStepScale ChartScale => FixedScale ?? Scale;
+
+    /// <summary>Where the dense chart's points are read: the table, when this card offers one (DS <c>denseNote</c>).</summary>
+    internal string DenseNote => !ViewToggle ? "Focus the chart and use the arrow keys to read them one by one."
+        : EffectiveView == OdsChartView.Both ? "The table under the chart lists them."
+        : "Choose Table in the chart settings to read them page by page.";
 
     private Func<DateOnly, string> EffectivePeriodFormat => PeriodFormat ?? (d => PeriodTextFor(d, Interval));
 
@@ -185,22 +193,24 @@ public partial class OdsHistoryChartCard
     private string TextEquivalentLabel => TextEquivalentLabelOverride ?? TextEquivalentLabelFor(Interval);
 
     /// <summary>The first column of the chart's text equivalent: what each sampled point closes.</summary>
-    public static string TextEquivalentLabelFor(ExchangeRateHistoryInterval? interval) => interval switch
+    public static string TextEquivalentLabelFor(OdsChartInterval? interval) => interval switch
     {
-        ExchangeRateHistoryInterval.Weekly => "Week ending",
-        ExchangeRateHistoryInterval.Monthly => "Month ending",
-        ExchangeRateHistoryInterval.Yearly => "Year ending",
+        OdsChartInterval.Weekly => "Week ending",
+        OdsChartInterval.Monthly => "Month ending",
+        OdsChartInterval.Yearly => "Year ending",
+        OdsChartInterval.Hourly => "Time",
         _ => "Date",
     };
 
     /// <summary>
-    /// A period's date in the table, by resolution: "Mon, 3 Nov 2026" · "3 Nov 2026" · "November 2026" · "2026".
+    /// A period's date in the table, by resolution: "Mon, 3 Nov 2026" · "3 Nov 2026" · "November 2026" · "2026". An
+    /// hourly period's time is added by <see cref="OdsTermHistoryChart"/> ("Sat, 3 Oct 2026, 14:00").
     /// </summary>
-    public static string PeriodTextFor(DateOnly date, ExchangeRateHistoryInterval interval) => interval switch
+    public static string PeriodTextFor(DateOnly date, OdsChartInterval interval) => interval switch
     {
-        ExchangeRateHistoryInterval.Daily => date.ToString("ddd, d MMM yyyy", CultureInfo.InvariantCulture),
-        ExchangeRateHistoryInterval.Monthly => date.ToString("MMMM yyyy", CultureInfo.InvariantCulture),
-        ExchangeRateHistoryInterval.Yearly => date.ToString("yyyy", CultureInfo.InvariantCulture),
+        OdsChartInterval.Hourly or OdsChartInterval.Daily => date.ToString("ddd, d MMM yyyy", CultureInfo.InvariantCulture),
+        OdsChartInterval.Monthly => date.ToString("MMMM yyyy", CultureInfo.InvariantCulture),
+        OdsChartInterval.Yearly => date.ToString("yyyy", CultureInfo.InvariantCulture),
         _ => date.ToString("d MMM yyyy", CultureInfo.InvariantCulture),
     };
 

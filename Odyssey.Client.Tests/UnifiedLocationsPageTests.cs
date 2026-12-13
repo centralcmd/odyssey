@@ -15,6 +15,7 @@ namespace Odyssey.Client.Tests;
 /// The Locations page and the copy defined once in <see cref="LocationVisuals"/> (issue #383 §3.6–§3.10,
 /// AC 7, 8, 11, 15, 17, 19).
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class UnifiedLocationsPageTests
 {
     // ── Controls by claim (AC 8, 10; SEC F7) ───────────────────────────────────
@@ -368,7 +369,7 @@ public class UnifiedLocationsPageTests
 
     [Theory]
     [InlineData("Calendar/ImportCalendarDialog.razor", "PlacesImportLine(_result.PlacesLinked, _result.PlacesCreated)")]
-    [InlineData("Journal/ImportJournalEntriesDialog.razor", "PlacesImportLine(_result.PlacesLinked, _result.PlacesCreated)")]
+    [InlineData("Journal/ImportJournalEntriesDialog.razor", "PlacesImportLine(Result.PlacesLinked, Result.PlacesCreated)")]
     [InlineData("Finance/ContactImportDialog.razor", "AddressesImportLine(_result.AddressesLinked, _result.PlacesCreated)")]
     [InlineData("Finance/ContactImportDialog.razor", "SkippedAddressesLine(_result.SkippedAddressCount)")]
     public void Each_import_dialog_shows_its_result_lines(string file, string call)

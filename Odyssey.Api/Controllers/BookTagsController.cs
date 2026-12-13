@@ -11,26 +11,24 @@ namespace Odyssey.Api.Controllers;
 /// <summary>The book tags (issue #527), the <c>/api/photo-tags</c> contract under <c>books.tags.*</c>.</summary>
 [ApiController]
 [Route("api/book-tags")]
-public sealed class BookTagsController(BookTagService service) : ControllerBase
+public sealed class BookTagsController(BookTagService service)
+    : TagsControllerBase<ExistingBookTag, BookTagsQueryParams, NewBookTag, UpdateBookTag>(service)
 {
     [HttpGet(Name = "GetBookTags")]
     [Authorize(Policy = PermissionClaims.BookTagsRead)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(PagedResult<ExistingBookTag>))]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
     [EndpointSummary("List book tags with search, archival-status filter, sort and paging.")]
-    public async Task<IActionResult> Get([FromQuery] BookTagsQueryParams query, CancellationToken cancellationToken = default) =>
-        Ok(await service.ListAsync(query, cancellationToken));
+    public Task<IActionResult> Get([FromQuery] BookTagsQueryParams query, CancellationToken cancellationToken = default) =>
+        ListTags(query, cancellationToken);
 
     [HttpGet("{id}", Name = "GetBookTag")]
     [Authorize(Policy = PermissionClaims.BookTagsRead)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(ExistingBookTag))]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
     [EndpointSummary("Get a book tag.")]
-    public async Task<IActionResult> Get([FromRoute(Name = "id")] Guid id, CancellationToken cancellationToken = default)
-    {
-        var tag = await service.GetAsync(id, cancellationToken);
-        return tag is null ? NotFound(id) : Ok(tag);
-    }
+    public Task<IActionResult> Get([FromRoute(Name = "id")] Guid id, CancellationToken cancellationToken = default) =>
+        GetTag(id, cancellationToken);
 
     [HttpPost(Name = "PostBookTag")]
     [Authorize(Policy = PermissionClaims.BookTagsCreate)]
@@ -38,11 +36,8 @@ public sealed class BookTagsController(BookTagService service) : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
     [EndpointSummary("Create a book tag; a name colliding with an existing (incl. archived) tag returns 409.")]
-    public async Task<IActionResult> Post([FromBody] NewBookTag request, CancellationToken cancellationToken = default)
-    {
-        var created = await service.CreateAsync(request, cancellationToken);
-        return CreatedAtRoute("GetBookTag", new { id = created.BookTagId }, created);
-    }
+    public Task<IActionResult> Post([FromBody] NewBookTag request, CancellationToken cancellationToken = default) =>
+        CreateTag(request, cancellationToken);
 
     [HttpPut("{id}", Name = "PutBookTag")]
     [Authorize(Policy = PermissionClaims.BookTagsUpdate)]
@@ -51,12 +46,9 @@ public sealed class BookTagsController(BookTagService service) : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
     [EndpointSummary("Update a book tag and toggle its archival state.")]
-    public async Task<IActionResult> Put(
-        [FromRoute(Name = "id")] Guid id, [FromBody] UpdateBookTag request, CancellationToken cancellationToken = default)
-    {
-        var updated = await service.UpdateAsync(id, request, cancellationToken);
-        return updated is null ? NotFound(id) : Ok(updated);
-    }
+    public Task<IActionResult> Put(
+        [FromRoute(Name = "id")] Guid id, [FromBody] UpdateBookTag request, CancellationToken cancellationToken = default) =>
+        UpdateTag(id, request, cancellationToken);
 
     [HttpDelete("{id}", Name = "DeleteBookTag")]
     [Authorize(Policy = PermissionClaims.BookTagsDelete)]
@@ -64,8 +56,12 @@ public sealed class BookTagsController(BookTagService service) : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
     [EndpointSummary("Delete an unused book tag; a tag in use returns 409 (archive it instead).")]
-    public async Task<IActionResult> Delete([FromRoute(Name = "id")] Guid id, CancellationToken cancellationToken = default) =>
-        await service.DeleteAsync(id, cancellationToken) ? NoContent() : NotFound(id);
+    public Task<IActionResult> Delete([FromRoute(Name = "id")] Guid id, CancellationToken cancellationToken = default) =>
+        DeleteTag(id, cancellationToken);
 
-    private ObjectResult NotFound(Guid id) => this.NotFoundProblem($"Book tag ID {id} not found.");
+    protected override string GetTagRouteName => "GetBookTag";
+
+    protected override string NotFoundDetail(Guid id) => $"Book tag ID {id} not found.";
+
+    protected override Guid IdOf(ExistingBookTag tag) => tag.BookTagId;
 }

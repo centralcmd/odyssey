@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Odyssey.Dtos;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
@@ -37,7 +38,7 @@ public class PropertyEstimate : IEffectiveDated
     public Property Property { get; set; } = null!;
 
     [Required]
-    [Precision(18, 6)]
+    [Precision(MoneyBounds.AmountPrecision, MoneyBounds.AmountScale)]
     public decimal Value { get; set; }
 
     // Retained for storage simplicity, but always equal to the property currency (enforced by the API).

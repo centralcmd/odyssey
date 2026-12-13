@@ -8,6 +8,7 @@ namespace Odyssey.Worker.Tests.Thumbnails;
 /// Source lints for issue #362 §6: native ImageMagick loads in the worker alone, and the thumbnail code never logs an
 /// exception message (one can carry a file name or a path).
 /// </summary>
+[Trait("Category", "SourceLint")]
 public sealed partial class ThumbnailSourceLintTests
 {
     [Fact]

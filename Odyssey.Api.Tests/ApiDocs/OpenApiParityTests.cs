@@ -22,6 +22,7 @@ namespace Odyssey.Api.Tests.ApiDocs;
 /// <see cref="OpenApiParityAllowList"/>, with the reason — never absorbed by loosening a comparison.
 /// </para>
 /// </remarks>
+[Trait("Category", "SourceLint")]
 public class OpenApiParityTests(OpenApiParityTests.Host host) : SharedApiHostTests<OpenApiParityTests.Host>(host)
 {
     internal const string RegenerateVariable = "ODYSSEY_REGENERATE_OPENAPI_INVENTORY";

@@ -26,6 +26,7 @@ namespace Odyssey.Client.Tests;
 /// ship.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class SettingAdvisoryTests
 {
     private const string AdvisedKey = "calendarIcsMaxImportMegabytes";

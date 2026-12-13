@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Odyssey.Dtos;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
@@ -72,7 +73,7 @@ public class Term : IEffectiveDated
     /// or <see cref="TermValueUnit.Amount"/>; null on the two non-numeric kinds (issue #192), which is
     /// backed up by <c>CK_Terms_ValueMatchesUnit</c>.
     /// </summary>
-    [Precision(18, 6)]
+    [Precision(MoneyBounds.AmountPrecision, MoneyBounds.AmountScale)]
     public decimal? Value { get; set; }
 
     /// <summary>

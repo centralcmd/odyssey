@@ -129,7 +129,7 @@ public class CalendarService
 
     // Case-insensitive uniqueness, without a stored normalized column: candidate names are compared in
     // memory with OrdinalIgnoreCase, which behaves identically on the relational store (utf8mb4 *_ci
-    // collation) and the InMemory provider used by tests. Mirrors JournalTagService.EnsureNameAvailable.
+    // collation) and the InMemory provider used by tests. Mirrors ModuleTagService.EnsureNameAvailable.
     private async Task EnsureNameAvailable(string name, Guid? excludeId, CancellationToken cancellationToken)
     {
         var existingNames = await context.Calendars

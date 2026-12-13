@@ -15,6 +15,7 @@ namespace Odyssey.Client.Tests;
 /// needs no font parser. The fixture records the font's SHA-256, which is what keeps it honest: swapping
 /// the font fails the first test until <c>Fixtures/materialicons-ligatures.py</c> is re-run.
 /// </remarks>
+[Trait("Category", "SourceLint")]
 public class TagIconFontLigatureTests
 {
     private static readonly string FixturePath = SourceTree.File("Odyssey.Client.Tests/Fixtures/materialicons-ligatures.txt");

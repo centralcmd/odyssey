@@ -14,7 +14,7 @@ namespace Odyssey.Context;
 /// </summary>
 [Index(nameof(Name), IsUnique = true)]
 [Index(nameof(Archived))]
-public class RecipeTag
+public class RecipeTag : IModuleTag
 {
     [Key]
     [DatabaseGenerated(DatabaseGeneratedOption.Identity)]

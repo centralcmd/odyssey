@@ -14,6 +14,7 @@ namespace Odyssey.Client.Tests;
 /// (§6.4), <see cref="OdsRelativeTime"/> (AC 27) and the <see cref="OdsSortSelect{TRow}"/> field menu
 /// (AC 61).
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class NewsSharedComponentTests
 {
     private static string ComponentsCss() =>

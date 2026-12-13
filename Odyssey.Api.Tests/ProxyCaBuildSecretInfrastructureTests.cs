@@ -34,6 +34,7 @@ namespace Odyssey.Api.Tests;
 /// assertion here green.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class ProxyCaBuildSecretInfrastructureTests
 {
     private const string SecretId = "proxy_ca";

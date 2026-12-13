@@ -15,6 +15,7 @@ namespace Odyssey.Client.Tests;
 /// a descriptive alt reads twice to a screen reader and looks identical to everyone else.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class UserProfilePictureSurfaceTests
 {
     private static string Read(params string[] parts) =>

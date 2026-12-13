@@ -9,6 +9,7 @@ namespace Odyssey.Client.Tests;
 /// template the way the image does, but only these lines make the image actually do that: drop the filter and
 /// envsubst blanks <c>$host</c>, <c>$scheme</c> and <c>$forwarded_proto</c> while every fast tier stays green.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class ClientImageWiringTests
 {
     private static readonly Lazy<string> Dockerfile = new(() =>

@@ -8,6 +8,7 @@ namespace Odyssey.Client.Tests;
 /// The OPML import dialog's source-lint (issue #509 AC 21, §8.5, S2): no restated import limit, no markup or link built
 /// from a report value, and a fallback that names the shipped defaults rather than repeating them.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class ImportNewsFeedsSourceLintTests
 {
     private static readonly string[] DialogFiles =

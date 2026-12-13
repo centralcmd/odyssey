@@ -49,28 +49,15 @@ public sealed class UploadLimitsCache(IUploadLimitsApiClient api) : IUploadLimit
         MaxUploadMegabytes = (int)(FilesApiClient.DefaultMaxFileSizeBytes / (1024 * 1024)),
     };
 
-    private Task<UploadLimitsDto?>? pending;
+    private readonly SingleFlightCache<UploadLimitsDto> limits = SingleFlightCache<UploadLimitsDto>.Over(api.GetAsync);
 
     public async Task<UploadLimitsDto> GetAsync(CancellationToken ct = default)
     {
-        var task = pending ??= LoadAsync(ct);
-        var result = await task;
-
-        if (result is null && ReferenceEquals(pending, task))
-        {
-            pending = null;
-        }
-
+        var result = await limits.GetAsync(ct);
         return result ?? Fallback;
     }
 
-    public void Invalidate() => pending = null;
-
-    private async Task<UploadLimitsDto?> LoadAsync(CancellationToken ct)
-    {
-        var result = await api.GetAsync(ct);
-        return result.IsSuccess ? result.Value : null;
-    }
+    public void Invalidate() => limits.Invalidate();
 }
 
 /// <summary>

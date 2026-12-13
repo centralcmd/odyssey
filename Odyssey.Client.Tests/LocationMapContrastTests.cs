@@ -23,6 +23,7 @@ namespace Odyssey.Client.Tests;
 /// 3:1 against each, which is what lets them hold on any tile in either theme.
 /// </para>
 /// </remarks>
+[Trait("Category", "SourceLint")]
 public class LocationMapContrastTests
 {
     private const double Text = 4.5;

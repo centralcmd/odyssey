@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Odyssey.Dtos;
 
 namespace Odyssey.Context.ModelConfiguration;
 
@@ -10,7 +11,7 @@ internal sealed class ExchangeRateConfiguration : IEntityTypeConfiguration<Excha
         // 1 unit of From = Rate units of To; decimal(18,8) keeps the precision the
         // ISO minor-unit range never needs to round prematurely during conversion.
         entity.Property(rate => rate.Rate)
-            .HasPrecision(18, 8);
+            .HasPrecision(MoneyBounds.ExchangeRatePrecision, MoneyBounds.ExchangeRateScale);
 
         // NULL is a manual row. Widened by the migration that adds a provider (issue #349 §4).
         // Readers invert fetched rows as 1 / Rate (issue #472), so a zero rate would be a divide-by-zero on

@@ -10,6 +10,7 @@ namespace Odyssey.Worker.Tests;
 /// files and in the Aspire AppHost. The worker erases what the API stores, so a volume configured on one and not
 /// the other is a defect, and one the running stack would hide until the first erasure went missing.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public sealed class FileStorageDeploymentParityTests
 {
     [Theory]

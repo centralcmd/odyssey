@@ -149,105 +149,63 @@
                         <span class="cal-imp-result-cal">@TargetChipContent</span>
                     </h3>
 
-                    <div class="@($"cal-imp-stats{(result.RemovedCount > 0 ? " cal-imp-stats--four" : null)}")">
-                        <div class="cal-imp-stat ok">
-                            <span class="material-icons" aria-hidden="true">event_available</span>
-                            <div class="cal-imp-stat-body">
-                                <span class="cal-imp-stat-n">@result.ImportedCount</span>
-                                <span class="cal-imp-stat-l">imported</span>
-                            </div>
-                        </div>
-                        <div class="cal-imp-stat upd">
-                            <span class="material-icons" aria-hidden="true">sync</span>
-                            <div class="cal-imp-stat-body">
-                                <span class="cal-imp-stat-n">@result.UpdatedCount</span>
-                                <span class="cal-imp-stat-l">updated</span>
-                            </div>
-                        </div>
-                        <div class="@($"cal-imp-stat{(SkippedTotal > 0 ? " skip" : "")}")">
-                            <span class="material-icons" aria-hidden="true">@(SkippedTotal > 0 ? "event_busy" : "check_circle")</span>
-                            <div class="cal-imp-stat-body">
-                                <span class="cal-imp-stat-n">@SkippedTotal</span>
-                                <span class="cal-imp-stat-l">skipped</span>
-                            </div>
-                        </div>
+                    <ImportResultSummary Prefix="cal-imp" AddedIcon="event_available" AddedCount="result.ImportedCount"
+                                         UpdatedCount="result.UpdatedCount" SkippedCount="SkippedTotal" SkippedIcon="event_busy"
+                                         RemovedCount="result.RemovedCount" SkipsHeading="Skipped events, by reason"
+                                         SkipGroups="_skipGroups"
+                                         SampleIcon="event_busy" SampleText="CalendarImportCopy.SampleTitle"
+                                         CleanText="Every event in the file imported cleanly."
+                                         OpenReasons="_openReasons" OnToggle="ToggleReason">
+                        <Odyssey.Client.Pages.Journal.LocationImportLines
+                            Lines="@([Odyssey.Client.Pages.Journal.LocationVisuals.PlacesImportLine(_result.PlacesLinked, _result.PlacesCreated)])" />
+
+                        @if (result.AnySeriesRegenerated)
+                        {
+                            <OdsAlert Severity="Severity.Warning" Live="OdsAlertLive.None">@CalendarImportCopy.SeriesRegenerated</OdsAlert>
+                        }
+
+                        @* The new outcomes as a real list under the result heading (AX6): fixed text, non-zero counts only. *@
+                        @* The attachment items follow Spec B's in the same list (issue #522 §3.5); a skip's reasons nest under it. *@
+                        @{
+                            var items = CalendarImportCopy.ResultItems(result, CanDelete);
+                            var attachmentItems = CalendarImportCopy.AttachmentItems(result);
+                        }
+                        @if (items.Count + attachmentItems.Count > 0)
+                        {
+                            <ul class="cal-imp-items">
+                                @foreach (var item in items)
+                                {
+                                    <li class="cal-imp-item">@item</li>
+                                }
+                                @foreach (var item in attachmentItems)
+                                {
+                                    <li class="cal-imp-item">
+                                        @item.Text
+                                        @if (item.Reasons.Count > 0)
+                                        {
+                                            <ul class="cal-imp-item-reasons">
+                                                @foreach (var (reason, count) in item.Reasons)
+                                                {
+                                                    <li><span class="cal-imp-item-reason">@reason</span><span class="cal-imp-item-count"><span aria-hidden="true">@count</span><span class="sr-only">@CalendarImportCopy.ReasonCount(count)</span></span></li>
+                                                }
+                                            </ul>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        }
+
                         @if (result.RemovedCount > 0)
                         {
-                            <div class="cal-imp-stat rm">
-                                <span class="material-icons" aria-hidden="true">delete_sweep</span>
-                                <div class="cal-imp-stat-body">
-                                    <span class="cal-imp-stat-n">@result.RemovedCount</span>
-                                    <span class="cal-imp-stat-l">removed</span>
-                                </div>
+                            <div class="cal-imp-skips">
+                                <div class="cal-imp-skips-head">Removed events</div>
+                                <ImportSkipGroup Prefix="cal-imp" Tone="rm" Icon="delete_sweep" SampleText="CalendarImportCopy.SampleTitle"
+                                                 Label="@($"{(result.RemovedCount == 1 ? "Event" : "Events")} removed from {_target?.Name ?? "this calendar"}")"
+                                                 Count="result.RemovedCount" SampleTitles="result.RemovedSampleTitles"
+                                                 Open="@_openReasons.Contains(RemovedGroupKey)" OnToggle="@(() => ToggleReason(RemovedGroupKey))" />
                             </div>
                         }
-                    </div>
-
-                    <Odyssey.Client.Pages.Journal.LocationImportLines
-                        Lines="@([Odyssey.Client.Pages.Journal.LocationVisuals.PlacesImportLine(_result.PlacesLinked, _result.PlacesCreated)])" />
-
-                    @if (result.AnySeriesRegenerated)
-                    {
-                        <OdsAlert Severity="Severity.Warning" Live="OdsAlertLive.None">@CalendarImportCopy.SeriesRegenerated</OdsAlert>
-                    }
-
-                    @* The new outcomes as a real list under the result heading (AX6): fixed text, non-zero counts only. *@
-                    @* The attachment items follow Spec B's in the same list (issue #522 §3.5); a skip's reasons nest under it. *@
-                    @{
-                        var items = CalendarImportCopy.ResultItems(result, CanDelete);
-                        var attachmentItems = CalendarImportCopy.AttachmentItems(result);
-                    }
-                    @if (items.Count + attachmentItems.Count > 0)
-                    {
-                        <ul class="cal-imp-items">
-                            @foreach (var item in items)
-                            {
-                                <li class="cal-imp-item">@item</li>
-                            }
-                            @foreach (var item in attachmentItems)
-                            {
-                                <li class="cal-imp-item">
-                                    @item.Text
-                                    @if (item.Reasons.Count > 0)
-                                    {
-                                        <ul class="cal-imp-item-reasons">
-                                            @foreach (var (reason, count) in item.Reasons)
-                                            {
-                                                <li><span class="cal-imp-item-reason">@reason</span><span class="cal-imp-item-count"><span aria-hidden="true">@count</span><span class="sr-only">@CalendarImportCopy.ReasonCount(count)</span></span></li>
-                                            }
-                                        </ul>
-                                    }
-                                </li>
-                            }
-                        </ul>
-                    }
-
-                    @if (result.RemovedCount > 0)
-                    {
-                        <div class="cal-imp-skips">
-                            <div class="cal-imp-skips-head">Removed events</div>
-                            @SkipGroup(RemovedGroupKey,
-                                $"{(result.RemovedCount == 1 ? "Event" : "Events")} removed from {_target?.Name ?? "this calendar"}",
-                                result.RemovedCount, result.RemovedSampleTitles, "delete_sweep", "rm")
-                        </div>
-                    }
-
-                    @if (SkippedTotal > 0)
-                    {
-                        <div class="cal-imp-skips">
-                            <div class="cal-imp-skips-head">Skipped events, by reason</div>
-                            @foreach (var group in CalendarImportCopy.EventSkipGroups(result))
-                            {
-                                @SkipGroup(group.Reason, group.Reason, group.Count, group.SampleTitles, "event_busy", null)
-                            }
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="cal-imp-clean">
-                            <span class="material-icons" aria-hidden="true">task_alt</span>Every event in the file imported cleanly.
-                        </div>
-                    }
+                    </ImportResultSummary>
                 </div>
             }
         </div>
@@ -316,34 +274,5 @@
         {
             <span>calendar</span>
         }
-    };
-
-    // One group in a grouped list — the skip-group markup, expandable to its sample titles (plain text).
-    private RenderFragment SkipGroup(string key, string label, int count, IReadOnlyList<string> titles, string icon, string? tone) => __builder =>
-    {
-        var open = _openReasons.Contains(key);
-        <div class="@($"cal-imp-skip{(open ? " open" : "")}{(tone is null ? "" : " " + tone)}")">
-            <button type="button" class="cal-imp-skip-head" aria-expanded="@(open ? "true" : "false")" @onclick="@(() => ToggleReason(key))">
-                <span class="material-icons cal-imp-skip-chev" aria-hidden="true">chevron_right</span>
-                <span class="cal-imp-skip-reason">@label</span>
-                <span class="cal-imp-skip-count">@count</span>
-            </button>
-            @if (open)
-            {
-                <ul class="cal-imp-skip-list">
-                    @foreach (var title in titles)
-                    {
-                        <li class="cal-imp-skip-item">
-                            <span class="material-icons" aria-hidden="true">@icon</span>
-                            <span>@CalendarImportCopy.SampleTitle(title)</span>
-                        </li>
-                    }
-                    @if (count > titles.Count)
-                    {
-                        <li class="cal-imp-skip-more">+@(count - titles.Count) more</li>
-                    }
-                </ul>
-            }
-        </div>
     };
 }

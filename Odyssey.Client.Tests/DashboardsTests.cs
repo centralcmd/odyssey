@@ -20,6 +20,7 @@ namespace Odyssey.Client.Tests;
 /// docs/components-dashboards.md): the page-state keys, the one-time carry-over from the single dashboard's
 /// <c>home-*</c> keys, the "/" redirect and the Journal and Library dashboards.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class DashboardsTests
 {
     static DashboardsTests() => BunitContext.DefaultWaitTimeout = TimeSpan.FromSeconds(10);

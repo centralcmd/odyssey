@@ -11,6 +11,7 @@ using Xunit;
 
 namespace Odyssey.Api.Tests;
 
+[Trait("Category", "SourceLint")]
 public class AuthorizationPolicyTests
 {
     /// <summary>

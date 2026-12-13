@@ -1,52 +1,33 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Logging;
-using Odyssey.Dtos.Authorization;
 using Odyssey.Core.Journal;
-using Odyssey.Dtos.Journal;
 using Odyssey.Dtos;
+using Odyssey.Dtos.Authorization;
+using Odyssey.Dtos.Journal;
 
 namespace Odyssey.Api.Controllers;
 
 [ApiController]
 [Route("api/journal-tags")]
-public sealed class JournalTagsController : ControllerBase
+public sealed class JournalTagsController(JournalTagService service)
+    : TagsControllerBase<ExistingJournalTag, JournalTagsQueryParams, NewJournalTag, UpdateJournalTag>(service)
 {
-    private readonly ILogger<JournalTagsController> logger;
-    private readonly JournalTagService service;
-
-    public JournalTagsController(
-        ILogger<JournalTagsController> logger,
-        JournalTagService service)
-    {
-        this.logger = logger;
-        this.service = service;
-    }
-
     [HttpGet(Name = "GetJournalTags")]
     [Authorize(Policy = PermissionClaims.JournalTagsRead)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(PagedResult<ExistingJournalTag>))]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
     [EndpointSummary("List journal tags with search, archival-status filter, sort and paging.")]
-    public async Task<IActionResult> Get(
-        [FromQuery] JournalTagsQueryParams query,
-        CancellationToken cancellationToken = default)
-    {
-        return Ok(await service.ListAsync(query, cancellationToken));
-    }
+    public Task<IActionResult> Get([FromQuery] JournalTagsQueryParams query, CancellationToken cancellationToken = default) =>
+        ListTags(query, cancellationToken);
 
     [HttpGet("{id}", Name = "GetJournalTag")]
     [Authorize(Policy = PermissionClaims.JournalTagsRead)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(ExistingJournalTag))]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
     [EndpointSummary("Get a journal tag.")]
-    public async Task<IActionResult> Get(
-        [FromRoute(Name = "id")] Guid id, CancellationToken cancellationToken = default)
-    {
-        var tag = await service.Get(id, cancellationToken);
-        return tag is null ? this.NotFoundProblem($"Journal tag ID {id} not found.") : Ok(tag);
-    }
+    public Task<IActionResult> Get([FromRoute(Name = "id")] Guid id, CancellationToken cancellationToken = default) =>
+        GetTag(id, cancellationToken);
 
     [HttpPost(Name = "PostJournalTag")]
     [Authorize(Policy = PermissionClaims.JournalTagsCreate)]
@@ -54,12 +35,8 @@ public sealed class JournalTagsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
     [EndpointSummary("Create a journal tag.")]
-    public async Task<IActionResult> Post(
-        [FromBody] NewJournalTag request, CancellationToken cancellationToken = default)
-    {
-        var created = await service.Create(request, cancellationToken);
-        return CreatedAtRoute("GetJournalTag", new { id = created.JournalTagId }, created);
-    }
+    public Task<IActionResult> Post([FromBody] NewJournalTag request, CancellationToken cancellationToken = default) =>
+        CreateTag(request, cancellationToken);
 
     [HttpPut("{id}", Name = "PutJournalTag")]
     [Authorize(Policy = PermissionClaims.JournalTagsUpdate)]
@@ -68,13 +45,9 @@ public sealed class JournalTagsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
     [EndpointSummary("Update a journal tag and toggle its archival state.")]
-    public async Task<IActionResult> Put(
-        [FromRoute(Name = "id")] Guid id,
-        [FromBody] UpdateJournalTag request, CancellationToken cancellationToken = default)
-    {
-        var updated = await service.Update(id, request, cancellationToken);
-        return updated is null ? this.NotFoundProblem($"Journal tag ID {id} not found.") : Ok(updated);
-    }
+    public Task<IActionResult> Put(
+        [FromRoute(Name = "id")] Guid id, [FromBody] UpdateJournalTag request, CancellationToken cancellationToken = default) =>
+        UpdateTag(id, request, cancellationToken);
 
     [HttpDelete("{id}", Name = "DeleteJournalTag")]
     [Authorize(Policy = PermissionClaims.JournalTagsDelete)]
@@ -82,9 +55,12 @@ public sealed class JournalTagsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
     [EndpointSummary("Delete an unused journal tag; a tag in use returns 409 (archive it instead).")]
-    public async Task<IActionResult> Delete(
-        [FromRoute(Name = "id")] Guid id, CancellationToken cancellationToken = default)
-    {
-        return await service.Delete(id, cancellationToken) ? NoContent() : this.NotFoundProblem($"Journal tag ID {id} not found.");
-    }
+    public Task<IActionResult> Delete([FromRoute(Name = "id")] Guid id, CancellationToken cancellationToken = default) =>
+        DeleteTag(id, cancellationToken);
+
+    protected override string GetTagRouteName => "GetJournalTag";
+
+    protected override string NotFoundDetail(Guid id) => $"Journal tag ID {id} not found.";
+
+    protected override Guid IdOf(ExistingJournalTag tag) => tag.JournalTagId;
 }

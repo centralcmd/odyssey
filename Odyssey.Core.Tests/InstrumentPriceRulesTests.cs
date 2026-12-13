@@ -18,6 +18,7 @@ namespace Odyssey.Core.Tests;
 /// The instrument-price rules declared once (issue #446 §8): the newest-price ordering and its source-lint, the
 /// identifier rules, the structural batch check, the source catalogue's validation and the transport's guards.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class InstrumentPriceRulesTests
 {
     private static readonly Guid InstrumentId = Guid.NewGuid();

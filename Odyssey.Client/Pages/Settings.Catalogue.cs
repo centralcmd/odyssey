@@ -49,6 +49,9 @@ public partial class Settings
         Action<Settings, SystemSettingsDto>? Load = null,
         Action<Settings, SystemSettingsUpdate>? Write = null,
         decimal DecimalMin = 0m, decimal DecimalMax = 0m,
+        // The server-published CEILING. On a row that names it, the static Max is only the bound shown before the
+        // settings load (a bare literal there is that placeholder, not a missed SystemSettingsBounds conversion);
+        // once loaded the control, the check and the error text all read the published value.
         Func<SystemSettingsDto, int>? MaxFrom = null,
         // The server-published FLOOR, mirroring MaxFrom. Needed by issue #434's one raise-only key:
         // without it a published floor has no route to the control at all — the controls bind
@@ -210,7 +213,7 @@ public partial class Settings
                 InputMode: "url", Placeholder: "https://…"),
             new("fileAnalysisMaxFutureTransactionDays", "update", "Future-dated transaction window",
                 "How far ahead of today an extracted transaction date may fall before it is rejected as a misread.",
-                SettingClaim.Count, SettingControl.Number, Min: 1, Max: 3650,
+                SettingClaim.Count, SettingControl.Number, Min: SystemSettingsBounds.FileAnalysisMaxFutureTransactionDaysMin, Max: SystemSettingsBounds.FileAnalysisMaxFutureTransactionDaysMax,
                 Field: nameof(SystemSettingsUpdate.FileAnalysisMaxFutureTransactionDays),
                 Load: (p, dto) => p.SetIntLoaded("fileAnalysisMaxFutureTransactionDays", dto.FileAnalysisMaxFutureTransactionDays),
                 Write: (p, req) => req.FileAnalysisMaxFutureTransactionDays = p.IntRequest("fileAnalysisMaxFutureTransactionDays"),
@@ -235,14 +238,14 @@ public partial class Settings
                 "The output ceiling on each extraction call. A lower value truncates long statements; a "
                 + "higher one costs more per document. Each job records the value it ran under, so a "
                 + "truncated extraction stays distinguishable from a model failure.",
-                SettingClaim.Security, SettingControl.Number, Min: 1024, Max: 64000,
+                SettingClaim.Security, SettingControl.Number, Min: SystemSettingsBounds.FileAnalysisMaxTokensMin, Max: SystemSettingsBounds.FileAnalysisMaxTokensMax,
                 Field: nameof(SystemSettingsUpdate.FileAnalysisMaxTokens),
                 Load: (p, dto) => p.SetIntLoaded("fileAnalysisMaxTokens", dto.FileAnalysisMaxTokens),
                 Write: (p, req) => req.FileAnalysisMaxTokens = p.IntRequest("fileAnalysisMaxTokens")),
             new("fileAnalysisMatchTimeoutSeconds", "history_toggle_off", "Match timeout",
                 "How long the match call may run before the job is marked failed and falls back to manual "
                 + "review.",
-                SettingClaim.Count, SettingControl.Number, Min: 5, Max: 600,
+                SettingClaim.Count, SettingControl.Number, Min: SystemSettingsBounds.FileAnalysisMatchTimeoutSecondsMin, Max: SystemSettingsBounds.FileAnalysisMatchTimeoutSecondsMax,
                 Field: nameof(SystemSettingsUpdate.FileAnalysisMatchTimeoutSeconds),
                 Load: (p, dto) => p.SetIntLoaded("fileAnalysisMatchTimeoutSeconds", dto.FileAnalysisMatchTimeoutSeconds),
                 Write: (p, req) => req.FileAnalysisMatchTimeoutSeconds = p.IntRequest("fileAnalysisMatchTimeoutSeconds"),
@@ -352,13 +355,13 @@ public partial class Settings
                 Write: (p, req) => req.EmailFromName = p.TextRequest("emailFromName")),
             new("emailPerRecipientLimit", "filter_list", "Messages per recipient",
                 "How many mails one address may receive per window. Bounds password-reset flooding.",
-                SettingClaim.Security, SettingControl.Number, Min: 1, Max: 1000,
+                SettingClaim.Security, SettingControl.Number, Min: SystemSettingsBounds.EmailPerRecipientLimitMin, Max: SystemSettingsBounds.EmailPerRecipientLimitMax,
                 Field: nameof(SystemSettingsUpdate.EmailPerRecipientLimit),
                 Load: (p, dto) => p.SetIntLoaded("emailPerRecipientLimit", dto.EmailPerRecipientLimit),
                 Write: (p, req) => req.EmailPerRecipientLimit = p.IntRequest("emailPerRecipientLimit")),
             new("emailPerRecipientWindowMinutes", "timelapse", "Recipient window",
                 "The window the per-recipient limit is counted over. A longer window is a tighter throttle.",
-                SettingClaim.Security, SettingControl.Number, Min: 1, Max: 1440,
+                SettingClaim.Security, SettingControl.Number, Min: SystemSettingsBounds.EmailPerRecipientWindowMinutesMin, Max: SystemSettingsBounds.EmailPerRecipientWindowMinutesMax,
                 Field: nameof(SystemSettingsUpdate.EmailPerRecipientWindowMinutes),
                 Load: (p, dto) => p.SetIntLoaded("emailPerRecipientWindowMinutes", dto.EmailPerRecipientWindowMinutes),
                 Write: (p, req) => req.EmailPerRecipientWindowMinutes = p.IntRequest("emailPerRecipientWindowMinutes"),
@@ -373,7 +376,7 @@ public partial class Settings
                 + "sweep that brings the table back under capacity. Existing entries age out "
                 + "over up to a full window, so a change is not instant in either direction.",
                 SettingClaim.Security, SettingControl.Number,
-                Min: SystemSettingsDefaults.EmailMaxTrackedRecipients, Max: 200000,
+                Min: SystemSettingsDefaults.EmailMaxTrackedRecipients, Max: SystemSettingsBounds.EmailMaxTrackedRecipientsMax,
                 Field: nameof(SystemSettingsUpdate.EmailMaxTrackedRecipients),
                 Load: (p, dto) => p.SetIntLoaded("emailMaxTrackedRecipients", dto.EmailMaxTrackedRecipients),
                 Write: (p, req) => req.EmailMaxTrackedRecipients = p.IntRequest("emailMaxTrackedRecipients"),
@@ -593,7 +596,7 @@ public partial class Settings
                 $"Upper limit on the tags, people or albums one photo may link to. Cannot be raised above "
                 + $"{PhotoLimits.MaxLinksPerKind:N0} — the request format rejects a longer list before this "
                 + "setting is consulted.",
-                SettingClaim.Count, SettingControl.Number, Min: 1, Max: 50,
+                SettingClaim.Count, SettingControl.Number, Min: SystemSettingsBounds.PhotoMaxLinksPerKindMin, Max: 50,
                 Field: nameof(SystemSettingsUpdate.PhotoMaxLinksPerKind),
                 Load: (p, dto) => p.SetIntLoaded("photoMaxLinksPerKind", dto.PhotoMaxLinksPerKind),
                 Write: (p, req) => req.PhotoMaxLinksPerKind = p.IntRequest("photoMaxLinksPerKind"),
@@ -605,14 +608,14 @@ public partial class Settings
             new("photoMetadataReadMegabytes", "sd_storage", "Metadata read size",
                 "How much of an accepted image is read to pull EXIF. Beyond this, extraction is skipped and "
                 + "the photo is still stored.",
-                SettingClaim.Security, SettingControl.Size, Min: 1, Max: 16,
+                SettingClaim.Security, SettingControl.Size, Min: SystemSettingsBounds.PhotoMetadataReadMegabytesMin, Max: 16,
                 Field: nameof(SystemSettingsUpdate.PhotoMetadataReadMegabytes),
                 Load: (p, dto) => p.SetIntLoaded("photoMetadataReadMegabytes", dto.PhotoMetadataReadMegabytes),
                 Write: (p, req) => req.PhotoMetadataReadMegabytes = p.IntRequest("photoMetadataReadMegabytes"),
                 MaxFrom: dto => dto.PhotoMetadataReadMegabytesCeiling),
             new("photoMetadataExtractionTimeoutSeconds", "schedule", "Metadata extraction timeout",
                 "How long EXIF extraction may run per photo. On timeout the photo is stored without metadata.",
-                SettingClaim.Count, SettingControl.Number, Min: 1, Max: 120,
+                SettingClaim.Count, SettingControl.Number, Min: SystemSettingsBounds.PhotoMetadataExtractionTimeoutSecondsMin, Max: SystemSettingsBounds.PhotoMetadataExtractionTimeoutSecondsMax,
                 Field: nameof(SystemSettingsUpdate.PhotoMetadataExtractionTimeoutSeconds),
                 Load: (p, dto) => p.SetIntLoaded(
                     "photoMetadataExtractionTimeoutSeconds", dto.PhotoMetadataExtractionTimeoutSeconds),
@@ -623,7 +626,7 @@ public partial class Settings
                 $"Upper limit on the photos one album may hold. Cannot be raised above "
                 + $"{PhotoLimits.MaxAlbumMembers:N0} — the request format rejects a longer list before this "
                 + "setting is consulted.",
-                SettingClaim.Count, SettingControl.Number, Min: 1, Max: 1000,
+                SettingClaim.Count, SettingControl.Number, Min: SystemSettingsBounds.PhotoMaxAlbumMembersMin, Max: 1000,
                 Field: nameof(SystemSettingsUpdate.PhotoMaxAlbumMembers),
                 Load: (p, dto) => p.SetIntLoaded("photoMaxAlbumMembers", dto.PhotoMaxAlbumMembers),
                 Write: (p, req) => req.PhotoMaxAlbumMembers = p.IntRequest("photoMaxAlbumMembers"),
@@ -660,13 +663,13 @@ public partial class Settings
         [
             new("journalEntryMaxLinksPerKind", "link", "Max links per journal entry",
                 "Upper limit on the records one journal entry may link to, per kind.",
-                SettingClaim.Count, SettingControl.Number, Min: 1, Max: 100000,
+                SettingClaim.Count, SettingControl.Number, Min: SystemSettingsBounds.JournalEntryMaxLinksPerKindMin, Max: SystemSettingsBounds.JournalEntryMaxLinksPerKindMax,
                 Field: nameof(SystemSettingsUpdate.JournalEntryMaxLinksPerKind),
                 Load: (p, dto) => p.SetIntLoaded("journalEntryMaxLinksPerKind", dto.JournalEntryMaxLinksPerKind),
                 Write: (p, req) => req.JournalEntryMaxLinksPerKind = p.IntRequest("journalEntryMaxLinksPerKind")),
             new("journalTaskMaxLinksPerKind", "link", "Max links per task",
                 "Upper limit on the records one task may link to, per kind.",
-                SettingClaim.Count, SettingControl.Number, Min: 1, Max: 100000,
+                SettingClaim.Count, SettingControl.Number, Min: SystemSettingsBounds.JournalTaskMaxLinksPerKindMin, Max: SystemSettingsBounds.JournalTaskMaxLinksPerKindMax,
                 Field: nameof(SystemSettingsUpdate.JournalTaskMaxLinksPerKind),
                 Load: (p, dto) => p.SetIntLoaded("journalTaskMaxLinksPerKind", dto.JournalTaskMaxLinksPerKind),
                 Write: (p, req) => req.JournalTaskMaxLinksPerKind = p.IntRequest("journalTaskMaxLinksPerKind")),
@@ -699,7 +702,7 @@ public partial class Settings
                 "How many emails, phones or addresses one imported contact may carry. Each one is saved "
                 + "individually, and that cost multiplies by the import cap above — which ships unbounded.",
                 SettingClaim.Count, SettingControl.Number,
-                Min: 1, Max: SystemSettingsDefaults.ContactVCardMaxRepeatablePropertiesPerEntry,
+                Min: SystemSettingsBounds.ContactVCardMaxRepeatablePropertiesPerEntryMin, Max: SystemSettingsDefaults.ContactVCardMaxRepeatablePropertiesPerEntry,
                 Field: nameof(SystemSettingsUpdate.ContactVCardMaxRepeatablePropertiesPerEntry),
                 Load: (p, dto) => p.SetIntLoaded(
                     "contactVCardMaxRepeatablePropertiesPerEntry",
@@ -710,12 +713,12 @@ public partial class Settings
             new("contactVCardMaxExportMegabytes", "sd_storage", "Maximum export file size",
                 "Largest vCard (.vcf) file an export may produce. A too-large export is truncated rather "
                 + "than exceeding this, so the download fails cleanly instead of silently.",
-                SettingClaim.Security, SettingControl.Size, Min: 1, Max: 1024,
+                SettingClaim.Security, SettingControl.Size, Min: SystemSettingsBounds.ContactVCardMaxExportMegabytesMin, Max: SystemSettingsBounds.ContactVCardMaxExportMegabytesMax,
                 Field: nameof(SystemSettingsUpdate.ContactVCardMaxExportMegabytes),
                 Load: (p, dto) => p.SetIntLoaded("contactVCardMaxExportMegabytes", dto.ContactVCardMaxExportMegabytes), Write: (p, req) => req.ContactVCardMaxExportMegabytes = p.IntRequest("contactVCardMaxExportMegabytes")),
             new("contactVCardMaxImportMegabytes", "sd_storage", "Maximum import file size",
                 "Largest vCard (.vcf) upload accepted. Above ~64 MB, also raise the reverse proxy's body-size limit.",
-                SettingClaim.Security, SettingControl.Size, Min: 1, Max: 1024,
+                SettingClaim.Security, SettingControl.Size, Min: SystemSettingsBounds.ContactVCardMaxImportMegabytesMin, Max: SystemSettingsBounds.ContactVCardMaxImportMegabytesMax,
                 Field: nameof(SystemSettingsUpdate.ContactVCardMaxImportMegabytes),
                 Load: (p, dto) => p.SetIntLoaded("contactVCardMaxImportMegabytes", dto.ContactVCardMaxImportMegabytes), Write: (p, req) => req.ContactVCardMaxImportMegabytes = p.IntRequest("contactVCardMaxImportMegabytes")),
         ],
@@ -756,7 +759,7 @@ public partial class Settings
             new("calendarIcsMaxAggregateExportRows", "file_download", "Maximum rows per whole-calendar export",
                 "Upper limit on the rows one export of every calendar at once may fetch before it refuses. "
                 + "Bounds the intermediate work, not the output size — the export cap above is that.",
-                SettingClaim.Count, SettingControl.Number, Min: 1, Max: 40000,
+                SettingClaim.Count, SettingControl.Number, Min: SystemSettingsBounds.CalendarIcsMaxAggregateExportRowsMin, Max: 40000,
                 Field: nameof(SystemSettingsUpdate.CalendarIcsMaxAggregateExportRows),
                 Load: (p, dto) => p.SetIntLoaded(
                     "calendarIcsMaxAggregateExportRows", dto.CalendarIcsMaxAggregateExportRows),
@@ -766,7 +769,7 @@ public partial class Settings
             new("calendarIcsMaxAggregateOccurrences", "autorenew", "Max generated occurrences per import",
                 "How many events one calendar (.ics) import may create or regenerate in total, including every occurrence "
                 + "of a recurring series. All of them are held in memory while the import runs.",
-                SettingClaim.Count, SettingControl.Number, Min: 1, Max: 20000,
+                SettingClaim.Count, SettingControl.Number, Min: SystemSettingsBounds.CalendarIcsMaxAggregateOccurrencesMin, Max: 20000,
                 Field: nameof(SystemSettingsUpdate.CalendarIcsMaxAggregateOccurrences),
                 Load: (p, dto) => p.SetIntLoaded(
                     "calendarIcsMaxAggregateOccurrences", dto.CalendarIcsMaxAggregateOccurrences),
@@ -775,7 +778,7 @@ public partial class Settings
                 MaxFrom: dto => dto.CalendarIcsMaxAggregateOccurrencesCeiling),
             new("calendarIcsMaxAggregateExportWindowDays", "event_available", "Whole-calendar export window",
                 "How wide a date range one export of every calendar at once may cover.",
-                SettingClaim.Count, SettingControl.Number, Min: 1, Max: 3650,
+                SettingClaim.Count, SettingControl.Number, Min: SystemSettingsBounds.CalendarIcsMaxAggregateExportWindowDaysMin, Max: SystemSettingsBounds.CalendarIcsMaxAggregateExportWindowDaysMax,
                 Field: nameof(SystemSettingsUpdate.CalendarIcsMaxAggregateExportWindowDays),
                 Load: (p, dto) => p.SetIntLoaded(
                     "calendarIcsMaxAggregateExportWindowDays", dto.CalendarIcsMaxAggregateExportWindowDays),
@@ -848,14 +851,14 @@ public partial class Settings
         [
             new("calendarMaxWindowDays", "event_available", "Calendar view window",
                 "How wide a date range one calendar request may ask for.",
-                SettingClaim.Count, SettingControl.Number, Min: 1, Max: 3650,
+                SettingClaim.Count, SettingControl.Number, Min: SystemSettingsBounds.CalendarMaxWindowDaysMin, Max: SystemSettingsBounds.CalendarMaxWindowDaysMax,
                 Field: nameof(SystemSettingsUpdate.CalendarMaxWindowDays),
                 Load: (p, dto) => p.SetIntLoaded("calendarMaxWindowDays", dto.CalendarMaxWindowDays),
                 Write: (p, req) => req.CalendarMaxWindowDays = p.IntRequest("calendarMaxWindowDays"),
                 Unit: "days"),
             new("calendarMaxEventDurationDays", "schedule", "Maximum event duration",
                 "How long a single event may run before it is rejected as a mistake.",
-                SettingClaim.Count, SettingControl.Number, Min: 1, Max: 3650,
+                SettingClaim.Count, SettingControl.Number, Min: SystemSettingsBounds.CalendarMaxEventDurationDaysMin, Max: SystemSettingsBounds.CalendarMaxEventDurationDaysMax,
                 Field: nameof(SystemSettingsUpdate.CalendarMaxEventDurationDays),
                 Load: (p, dto) => p.SetIntLoaded("calendarMaxEventDurationDays", dto.CalendarMaxEventDurationDays),
                 Write: (p, req) => req.CalendarMaxEventDurationDays = p.IntRequest("calendarMaxEventDurationDays"),
@@ -869,7 +872,7 @@ public partial class Settings
                 + "so raising this multiplies what a single request writes — and lowering it back does not "
                 + "undo rows already written.",
                 SettingClaim.Count, SettingControl.Number,
-                Min: 1, Max: SystemSettingsDefaults.RecurrenceMaxGeneratedOccurrences,
+                Min: SystemSettingsBounds.RecurrenceMaxGeneratedOccurrencesMin, Max: SystemSettingsDefaults.RecurrenceMaxGeneratedOccurrences,
                 Field: nameof(SystemSettingsUpdate.RecurrenceMaxGeneratedOccurrences),
                 Load: (p, dto) => p.SetIntLoaded(
                     "recurrenceMaxGeneratedOccurrences", dto.RecurrenceMaxGeneratedOccurrences),
@@ -886,7 +889,7 @@ public partial class Settings
             new("importMaxSamplesPerSkipReason", "file_upload", "Skipped-row samples per reason",
                 "How many example rows an import summary keeps for each reason something was skipped. "
                 + "Applies to every importer — contacts, calendars, tasks and journal.",
-                SettingClaim.Count, SettingControl.Number, Min: 1, Max: 10000,
+                SettingClaim.Count, SettingControl.Number, Min: SystemSettingsBounds.ImportMaxSamplesPerSkipReasonMin, Max: SystemSettingsBounds.ImportMaxSamplesPerSkipReasonMax,
                 Field: nameof(SystemSettingsUpdate.ImportMaxSamplesPerSkipReason),
                 Load: (p, dto) => p.SetIntLoaded("importMaxSamplesPerSkipReason", dto.ImportMaxSamplesPerSkipReason),
                 Write: (p, req) => req.ImportMaxSamplesPerSkipReason =

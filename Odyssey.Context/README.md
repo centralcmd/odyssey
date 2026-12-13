@@ -36,6 +36,19 @@ itself because each spans many entities and is reviewed as a set: `ConfigureCurr
 `ConfigureCrossModuleForeignKeys`, `ConfigureLocationReferences` and `ConfigureUserAttribution`. A key belonging to one of those sets
 goes there, not into the entity's own file.
 
+## Enums: a new entity uses the `Odyssey.Dtos` enum
+
+`Odyssey.Context` references `Odyssey.Dtos`, so an entity can hold a Dtos enum directly, as the newer modules
+(news, podcasts, instruments) do. **That is the rule for new code** (issue #718, DU-8). The 21 older pairs declared
+in both projects (`AccountType`, `ContractType`, `Interval`, …) are mapped by `EnumMirror` and five Mapster configs,
+and kept equal by `EnumMirrorParityTests`, whose list of them **may only shrink**: a new pair fails it.
+
+Retire a pair when its module is next touched: point the entity at the Dtos enum, delete the Context copy and its
+Mapster registration, and drop it from the list. A string-stored column depends on the member names and an int
+column on the ordinals; both already match, so no migration is needed, but check each step against the schema
+fingerprint. A rule over such an enum (like `IntervalCadence.IsPeriodic`) is declared once, on the Dtos enum, so the
+client can use it too.
+
 ## Why one context
 
 This project is the former `Odyssey.Finance.Context`, `Odyssey.Journal.Context` and

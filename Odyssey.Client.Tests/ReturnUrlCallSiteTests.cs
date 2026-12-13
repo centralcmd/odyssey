@@ -18,6 +18,7 @@ namespace Odyssey.Client.Tests;
 /// last test here is what stops a third copy appearing.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class ReturnUrlCallSiteTests
 {
     /// <summary>

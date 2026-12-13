@@ -31,6 +31,7 @@ namespace Odyssey.Client.Tests;
 /// <c>Odyssey.E2ETests.ChartAxisLabelSizeTests</c>.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class ChartPlotWidthTests
 {
     private const string Module = "./js/plot-width.js";

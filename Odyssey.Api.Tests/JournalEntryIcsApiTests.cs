@@ -69,6 +69,8 @@ public class JournalEntryIcsApiTests(JournalEntryIcsApiTests.Host host) : Shared
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("text/calendar", response.Content.Headers.ContentType?.MediaType);
         Assert.Equal("nosniff", response.Headers.TryGetValues("X-Content-Type-Options", out var v) ? string.Join("", v) : null);
+        // One header block for every export (issue #718, DU-5): an export is personal data, never cached.
+        Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
         var body = await response.Content.ReadAsStringAsync();
         Assert.Contains("BEGIN:VCALENDAR", body);
         Assert.DoesNotContain("BEGIN:VJOURNAL", body);

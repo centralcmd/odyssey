@@ -1,5 +1,6 @@
 using Odyssey.ApiClient.Resources;
 using Odyssey.Dtos;
+using Odyssey.Dtos.Application;
 
 namespace Odyssey.Client.Services;
 
@@ -51,7 +52,7 @@ public interface IContractLimitsCache
 }
 
 /// <inheritdoc cref="IContractLimitsCache" />
-public sealed class ContractLimitsCache(IContractLimitsApiClient api) : IContractLimitsCache
+public sealed class ContractLimitsCache(IAreaLimitsApiClient<ContractLimitsDto> api) : IContractLimitsCache
 {
     /// <summary>
     /// The shipped default, named by reference rather than restated: the same
@@ -66,28 +67,18 @@ public sealed class ContractLimitsCache(IContractLimitsApiClient api) : IContrac
     public static readonly int FallbackMaxSmartTagsPerContract =
         SystemSettingsDefaults.ContractMaxSmartTagsPerContract;
 
-    private Task<ContractLimits?>? pending;
+    private static readonly ContractLimitsDto FallbackDto = new()
+    {
+        MaxSmartTagsPerContract = FallbackMaxSmartTagsPerContract,
+    };
+
+    private readonly SingleFlightCache<ContractLimitsDto> limits = SingleFlightCache<ContractLimitsDto>.Over(api.GetAsync);
 
     public async Task<ContractLimits> GetAsync(CancellationToken ct = default)
     {
-        var task = pending ??= LoadAsync(ct);
-        var result = await task;
-
-        if (result is null && ReferenceEquals(pending, task))
-        {
-            pending = null;
-        }
-
-        return result ?? new ContractLimits(FallbackMaxSmartTagsPerContract, IsDegraded: true);
+        var read = await limits.GetAsync(FallbackDto, ct);
+        return new ContractLimits(read.Value.MaxSmartTagsPerContract, read.IsDegraded);
     }
 
-    public void Invalidate() => pending = null;
-
-    private async Task<ContractLimits?> LoadAsync(CancellationToken ct)
-    {
-        var result = await api.GetAsync(ct);
-        return result.IsSuccess && result.Value is { } limits
-            ? new ContractLimits(limits.MaxSmartTagsPerContract, IsDegraded: false)
-            : null;
-    }
+    public void Invalidate() => limits.Invalidate();
 }

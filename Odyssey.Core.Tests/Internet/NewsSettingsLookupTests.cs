@@ -121,6 +121,7 @@ public sealed class NewsSettingsLookupTests : IDisposable
 }
 
 /// <summary>AC 62: <c>NewsTextQuota.IsReached</c> is the only comparison of the text total against its quota.</summary>
+[Trait("Category", "SourceLint")]
 public sealed class NewsTextQuotaSourceLintTests
 {
     [Fact]

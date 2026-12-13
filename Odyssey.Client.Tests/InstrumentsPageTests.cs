@@ -21,6 +21,7 @@ namespace Odyssey.Client.Tests;
 /// The <c>/instruments</c> page (issue #452 §3): claim gating (absent, never greyed), the list states, the row menu,
 /// the saving row, deep links with their pin and focus, and the source rules for the new files.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public sealed class InstrumentsPageTests
 {
     private static readonly string[] Guest = [PermissionClaims.InstrumentsRead];

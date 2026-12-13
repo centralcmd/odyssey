@@ -1,0 +1,58 @@
+@*
+    ImportSkipGroup — one group in an import result's grouped list (issue #718 DU-11): a toggle button carrying the
+    group's label and count, expandable to its capped sample titles and a "+N more" line. Shared by the calendar,
+    journal, task and contact import dialogs through ImportResultSummary; the calendar's Removed events group uses it
+    directly. The open state stays with the dialog (it clears it on Import another file), so this only reports a
+    toggle. Sample titles are plain text.
+*@
+
+<div class="@($"{Prefix}-skip{(Open ? " open" : "")}{(Tone is null ? "" : " " + Tone)}")">
+    <button type="button" class="@($"{Prefix}-skip-head")" aria-expanded="@(Open ? "true" : "false")" @onclick="OnToggle">
+        <span class="@($"material-icons {Prefix}-skip-chev")" aria-hidden="true">chevron_right</span>
+        <span class="@($"{Prefix}-skip-reason")">@Label</span>
+        <span class="@($"{Prefix}-skip-count")">@Count</span>
+    </button>
+    @if (Open)
+    {
+        <ul class="@($"{Prefix}-skip-list")">
+            @foreach (var title in SampleTitles)
+            {
+                <li class="@($"{Prefix}-skip-item")">
+                    <span class="material-icons" aria-hidden="true">@Icon</span>
+                    <span>@SampleText(title)</span>
+                </li>
+            }
+            @if (Count > SampleTitles.Count)
+            {
+                <li class="@($"{Prefix}-skip-more")">+@(Count - SampleTitles.Count) more</li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    /// <summary>The dialog's class prefix: <c>cal-imp</c> for the iCalendar dialogs, <c>cp-imp</c> for contacts.</summary>
+    [Parameter, EditorRequired] public string Prefix { get; set; } = "";
+
+    /// <summary>The group's heading — the skip reason, or the calendar's removed-events line.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    [Parameter] public int Count { get; set; }
+
+    /// <summary>The server's capped sample titles; the rest are summed in the "+N more" line.</summary>
+    [Parameter] public IReadOnlyList<string> SampleTitles { get; set; } = [];
+
+    /// <summary>The decorative glyph before each sample title.</summary>
+    [Parameter, EditorRequired] public string Icon { get; set; } = "";
+
+    /// <summary>An extra class on the group (the calendar's <c>rm</c> tone), or none.</summary>
+    [Parameter] public string? Tone { get; set; }
+
+    /// <summary>How a sample title shows — each dialog names its own untitled fallback.</summary>
+    [Parameter, EditorRequired] public Func<string?, string> SampleText { get; set; } = t => t ?? "";
+
+    [Parameter] public bool Open { get; set; }
+
+    /// <summary>Fires when the head is clicked; the dialog flips the group's open state.</summary>
+    [Parameter] public EventCallback OnToggle { get; set; }
+}

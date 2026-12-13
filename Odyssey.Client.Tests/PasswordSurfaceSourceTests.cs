@@ -12,6 +12,7 @@ namespace Odyssey.Client.Tests;
 /// the defects here need, because every one of them compiles, renders, and looks right to anyone not
 /// reading the accessibility tree or comparing two files side by side.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class PasswordSurfaceSourceTests
 {
     private const string ForgotPassword = "Pages/Auth/ForgotPassword.razor";

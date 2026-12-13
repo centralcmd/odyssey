@@ -18,6 +18,7 @@ namespace Odyssey.Api.Tests;
 /// right payload. This catches it at the source.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class BudgetItemWritePathSourceTests
 {
     // Matches `Adapt<BudgetItem>()` and `Adapt<Context.BudgetItem>()` / `Adapt<Odyssey.Context.BudgetItem>()`,

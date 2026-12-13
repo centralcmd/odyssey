@@ -12,6 +12,7 @@ namespace Odyssey.Client.Tests;
 /// in several places at once — the kind of defect that compiles, survives code review, and only
 /// shows up to a screen-reader user or in a bundle-size audit.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class SourceConventionTests
 {
     // ─────────────────────────────────────────────────────────────────────────
@@ -176,13 +177,7 @@ public class SourceConventionTests
         new(@"@\*(?:(?!\*@).)*DS parity(?:(?!\*@).)*\*@", RegexOptions.Compiled | RegexOptions.Singleline);
 
     /// <summary>
-    /// Empty, and it must stay that way. This list existed only to let the lint land ahead of the
-    /// issue #370 cleanup while still failing on anything <b>new</b>; that cleanup has since resolved
-    /// all eighteen entries — seven deleted as superseded (the OdsToast stack, which lost to
-    /// <c>MudSnackbarProvider</c>, and the OdsDrawer/OdsNavItem chrome, which lost to the
-    /// <c>.odn-*</c> rail), four given real consumers (OdsCardHeader/OdsCardBody in the dashboard's
-    /// recent-transactions card, OdsSkeletonRow as OdsRecordTable's loading shape, OdsTooltip on the
-    /// file-preview and calendar-export controls), and the rest marked as deliberate parity builds.
+    /// Empty, and it must stay that way: it let the lint land ahead of the issue #370 cleanup, which has finished.
     /// A new unreferenced component must be deleted or marked, never appended here.
     /// </summary>
     private static readonly string[] PendingRemoval = [];

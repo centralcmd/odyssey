@@ -26,6 +26,7 @@ namespace Odyssey.Client.Tests;
 /// a place's Weather source and weather sections, the options cache, the bounded claims refresh and the quiet toast.
 /// </summary>
 [Collection(nameof(WeatherWidgetSeam))]
+[Trait("Category", "SourceLint")]
 public partial class WeatherPointsUiTests
 {
     private static readonly Guid OsloId = Guid.Parse("0510a000-0000-0000-0000-000000000001");

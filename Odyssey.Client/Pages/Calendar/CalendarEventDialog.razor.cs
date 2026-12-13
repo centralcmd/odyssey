@@ -1141,7 +1141,7 @@ public partial class CalendarEventDialog
                 return;
             }
 
-            Snackbar.Add($"Unable to delete event: {result.Error}", Severity.Error);
+            _ = result.OrToast(Snackbar, "Unable to delete event", requireInteraction: true);
             return;
         }
 

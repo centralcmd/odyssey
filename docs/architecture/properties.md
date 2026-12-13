@@ -18,9 +18,11 @@ and #191 undid it for terms. Rules that are easy to get backwards:
   duplicate-`EffectiveFrom` conflict and the current-as-of resolution (greatest `EffectiveFrom`, ties to
   the newest `CreatedAtUtc`). Both `AccountEstimateService` and `PropertyEstimateService` call it, and
   the list's `sortBy=value` uses its `CurrentValue` selector as a correlated subquery. A divergence there
-  fails *silently*, which is why they are shared while the scalar checks (non-negative value, owner
-  currency) stay duplicated like the smart-tag services' are. A source-lint in
-  `EstimateEffectiveDatingTests` fails on a second copy in any estimate file under `Odyssey.Core/Finance/`.
+  fails *silently*. The two services themselves are thin subclasses of the owner-generic
+  `OwnedEstimateService` (issue #718 DU-3), which also holds the scalar checks (non-negative value, owner
+  currency) once; the smart-tag services share `OwnedSmartTagService` the same way. Each subclass passes
+  its tables, keys and message nouns in explicitly. A source-lint in `EstimateEffectiveDatingTests` fails
+  on a second copy in any estimate file under `Odyssey.Core/Finance/`, the generic base included.
 - **The registration number and VIN are personal data** behind `properties.read` alone, and so is the
   address *as part of the property*. The address itself is a linked `Location` since issue #380, which
   `locations.read` reads directly (product decision 3). None of them goes in a cross-claim projection, an
@@ -54,6 +56,9 @@ into two tables. What contains it, and must not be loosened:
 - **Exactly one owner, the one the discriminator names** — `CK_Events_ExactlyOneOwner`.
 - **Every query is owner-scoped twice**: the `DbSet` by discriminator, and the service by the route's
   owner id, so a contract event id on a property route (or the reverse) is a `404`.
+  The two services share only the base-column read path — filters, sort, window and the owner-scoped
+  lookup — in `OwnedEventQueries` (issue #718 DU-3), with each owner's key passed in. Every rule below
+  stays in its own service, stated explicitly.
 - **The shared `Type` column keeps `DEFAULT 8`** (contract `Other`). `PropertyEvent.Type` restates that
   default only because EF demands shared columns agree; its sentinel `0` and the fact that no property
   member is `8` make an omitted property type fail the range CHECK instead of passing.

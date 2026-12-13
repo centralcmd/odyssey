@@ -625,7 +625,7 @@ public partial class ContactsCard
 
         if (!result.IsSuccess)
         {
-            Snackbar.Add($"Unable to detach and delete: {result.Error}", Severity.Error);
+            _ = result.OrToast(Snackbar, "Unable to detach and delete", requireInteraction: true);
             return null;
         }
 

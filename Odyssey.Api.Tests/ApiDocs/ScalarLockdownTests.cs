@@ -9,6 +9,7 @@ namespace Odyssey.Api.Tests.ApiDocs;
 /// (issue #569 §7.2). The option values are asserted here; <see cref="ScalarBundleIntegrityTests"/> is what catches a
 /// NEW outbound feature arriving with a version bump.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class ScalarLockdownTests
 {
     [Fact]

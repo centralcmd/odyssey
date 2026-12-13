@@ -9,6 +9,7 @@ namespace Odyssey.Client.Tests;
 /// The queued analysis's pure rules (issue #445): the poll timing, the terminal copy keyed on the code, the sent
 /// line, the Files row matrix — and the source-lint that keeps server text out of the dialog.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class FileAnalysisQueuedModelTests
 {
     // ── Poll timing ──────────────────────────────────────────────────────────

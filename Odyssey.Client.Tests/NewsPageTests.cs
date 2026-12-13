@@ -17,6 +17,7 @@ namespace Odyssey.Client.Tests;
 /// <c>/news</c> (issue #473 §3.2): the remote article list and its paging rules, the filter bar, the cards and their
 /// read state, the header's overview and Attention, Hide read, and the shared fixtures the other /news tests use.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class NewsPageTests
 {
     internal static readonly Guid FeedId = Guid.NewGuid();

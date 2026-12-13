@@ -21,3 +21,21 @@ public enum Interval
     PerUnit = 6,
     Weekly = 7,
 }
+
+/// <summary>
+/// The one definition of which cadence units are PERIODIC — the units an <c>IntervalCount</c> multiplies — shared by
+/// the server and the client (issue #718, DU-8). The non-periodic set (<see cref="Interval.OneTime"/>,
+/// <see cref="Interval.PerOccurrence"/>, <see cref="Interval.PerUnit"/>) names an occasion rather than a rhythm, so "how
+/// many of them between charges" has no meaning there. An undefined value (the retired ordinal 4) is not periodic.
+/// </summary>
+public static class IntervalCadence
+{
+    public static bool IsPeriodic(this Interval interval) => interval switch
+    {
+        Interval.Daily => true,
+        Interval.Weekly => true,
+        Interval.Monthly => true,
+        Interval.Annually => true,
+        _ => false,
+    };
+}

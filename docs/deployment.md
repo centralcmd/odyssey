@@ -52,6 +52,7 @@ version you run and the one you deploy before you set `IMAGE_TAG`.
 - [Tunable policy lives in System Settings, not in configuration](#tunable-policy-lives-in-system-settings-not-in-configuration)
   — [credentials](#credentials-live-in-the-encrypted-secret-store),
   [mail](#mail-is-configured-after-first-sign-in), [file analysis](#file-analysis)
+- [Rate limits](#rate-limits)
 - [Backups](#backups) — [the Data Protection keys volume](#the-data-protection-keys-volume),
   [two containers hold the key ring](#two-containers-hold-the-key-ring)
 - [`ASPNETCORE_ENVIRONMENT`: use `Production`, never `Testing`](#aspnetcore_environment-use-production-never-testing)
@@ -648,6 +649,45 @@ as a queued job; the match step runs in the **api**.
 - **Per-user limits** are deploy-time configuration: `RateLimiting:FileAnalysisAnalyze` (default 10 per
   hour) and `RateLimiting:FileAnalysisMatch` (default 30 per hour).
 
+## Rate limits
+
+The request rate limits are **deploy-time configuration**, not System Settings: they are security controls that
+must hold before the database is reachable. Each is a `RateLimiting:<Name>` section with a `PermitLimit` (requests
+per window) and a `WindowSeconds`, set through the environment, e.g. `RateLimiting__PhotoUpload__PermitLimit=60`.
+
+**The defaults live in code only** — each options class's constructor, which is typed and validated at startup —
+and `appsettings.json` carries no `RateLimiting` section, so there is one place to read them (issue #718, DU-12).
+An out-of-range value stops the API at startup. This table is the complete list;
+`RateLimitingConfigurationTests` fails when a section is added, removed or its default changes without it.
+
+| Section | `PermitLimit` | `WindowSeconds` | Scope |
+|---|---|---|---|
+| `RateLimiting:Identity` | 30 | 60 | Per client IP, the sign-in, registration and reset routes. The dev stacks raise it (see below). |
+| `RateLimiting:IdentityEmail` | 5 | 900 | Per client IP, the two Identity routes that send mail. |
+| `RateLimiting:AdminPasswordReset` | 10 | 3600 | Per administrator. |
+| `RateLimiting:PasswordChange` | 10 | 3600 | Per user. |
+| `RateLimiting:SecretWrite` | 30 | 3600 | Per administrator, writes to the encrypted secret store. |
+| `RateLimiting:ProfileImageWrite` | 12 | 300 | Per user. A separate budget from delete, so an exhausted upload budget never blocks removal. |
+| `RateLimiting:ProfileImageDelete` | 12 | 300 | Per user. |
+| `RateLimiting:ProfileImageRead` | 300 | 60 | Per user. Keep it generous: a refused read silently falls back to the monogram. |
+| `RateLimiting:LocationSearch` | 30 | 60 | Per user, address search. |
+| `RateLimiting:LocationSearchGlobal` | 120 | 60 | Whole instance, address search. |
+| `RateLimiting:FileAnalysisAnalyze` | 10 | 3600 | Per user. |
+| `RateLimiting:FileAnalysisMatch` | 30 | 3600 | Per user. |
+| `RateLimiting:WeatherRead` | 120 | 60 | Per user. |
+| `RateLimiting:WeatherReadBatch` | 20 | 60 | Per user. |
+| `RateLimiting:WeatherRefresh` | 6 | 300 | Per user: refresh, history purge. |
+| `RateLimiting:BackgroundJobsRun` | 5 | 60 | Per user, manual job runs. |
+| `RateLimiting:PhotoUpload` | 120 | 600 | Per user. |
+| `RateLimiting:FileUpload` | 120 | 600 | Per user. |
+| `RateLimiting:NewsExtractionStandard` | 60 | 3600 | Per user, standard full-article extraction. |
+| `RateLimiting:NewsExtractionAi` | 5 | 3600 | Per user, AI full-article extraction. |
+| `RateLimiting:NewsSearch` | 30 | 60 | Per user; also `GlobalConcurrency` (4) and `PerUserConcurrency` (2). |
+| `RateLimiting:RecipeImportCreate` | 10 | 3600 | Per user, AI recipe import (`RecipeImportLimits.CreatePermitsPerHour`). |
+
+The dev stacks (Compose and Aspire) raise `RateLimiting:Identity` so the E2E suites fit;
+`docker-compose.prod.yml` `!reset`s it back to the code default.
+
 ## Backups
 
 Every named volume, and whether it needs a backup:
@@ -911,7 +951,7 @@ concern.
   and **evidence must be captured before disabling**, since afterwards only direct database access reaches
   the row. Only an *administrative* disable does this: a user locked out by mistyped passwords keeps their
   picture, deliberately, so the endpoint cannot confirm a failed-login lockout.
-- **Three `RateLimiting:*` sections** stay in deploy-time configuration: `ProfileImageWrite`,
+- **Three [`RateLimiting:*` sections](#rate-limits)** stay in deploy-time configuration: `ProfileImageWrite`,
   `ProfileImageDelete` and `ProfileImageRead`. Write and delete are separate budgets so an exhausted upload
   budget never blocks removal, a GDPR Art. 17 control. Keep the read budget generous: a rejected read is
   invisible (the avatar falls back to the monogram), so a tight limit is a silent defect.

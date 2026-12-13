@@ -34,6 +34,7 @@ namespace Odyssey.Client.Tests;
 /// the whole solution, so it reads through <see cref="SourceTree"/>.
 /// </para>
 /// </remarks>
+[Trait("Category", "SourceLint")]
 public class RelationshipTypeResidueTests
 {
     /// <summary>

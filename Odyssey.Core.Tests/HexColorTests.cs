@@ -14,6 +14,7 @@ namespace Odyssey.Core.Tests;
 /// hex check in the solution; these pin its behaviour independently of any <c>[StringLength]</c> in front
 /// of it, because the service guard and the read paths have none.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class HexColorTests
 {
     [Theory]

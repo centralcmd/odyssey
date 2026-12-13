@@ -1,5 +1,4 @@
 using Odyssey.Client.Components;
-using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using MudBlazor;
@@ -28,8 +27,6 @@ public partial class PropertyEventsSection : IAsyncDisposable
 
     /// <summary>Rows per page — the design system's <c>pageSize</c> default.</summary>
     public const int PageSize = 25;
-
-    private const string UnknownAuthor = "Unknown user";
 
     [Inject] private IJSRuntime JS { get; set; } = default!;
 
@@ -251,7 +248,7 @@ public partial class PropertyEventsSection : IAsyncDisposable
 
     /// <summary>The sentence a delete raises to the page's announcer.</summary>
     public static string DeletionAnnouncement(int remaining) =>
-        $"Event deleted. {remaining} {(remaining == 1 ? "entry" : "entries")} in the log.";
+        OwnedEventTrack.DeletionAnnouncement(remaining);
 
     private Task AnnounceCountAsync() =>
         OnAnnounce.HasDelegate ? OnAnnounce.InvokeAsync(DeletionAnnouncement(_total)) : Task.CompletedTask;
@@ -265,80 +262,15 @@ public partial class PropertyEventsSection : IAsyncDisposable
         await NotifyChangedAsync();
     }
 
-    private static bool IsKnownAuthor(ExistingPropertyEvent ev) =>
-        !string.IsNullOrWhiteSpace(ev.CreatedBy)
-        && !string.Equals(ev.CreatedBy, UnknownAuthor, StringComparison.Ordinal);
+    private static bool IsKnownAuthor(ExistingPropertyEvent ev) => OwnedEventTrack.IsKnownAuthor(ev.CreatedBy);
 
-    private static string AuthorLabel(ExistingPropertyEvent ev) =>
-        string.IsNullOrWhiteSpace(ev.CreatedBy) ? UnknownAuthor : ev.CreatedBy;
+    private static string AuthorLabel(ExistingPropertyEvent ev) => OwnedEventTrack.AuthorLabel(ev.CreatedBy);
 
-    private enum TrackKind
-    {
-        Event,
-        Year,
-        Now,
-        Origin,
-    }
+    /// <summary>The rail's entries — <see cref="OwnedEventTrack.Build"/>, anchored to when the record was added.</summary>
+    private IReadOnlyList<EventTrackEntry<ExistingPropertyEvent>> Track =>
+        OwnedEventTrack.Build(_events, ev => ev.OccurredAt, Today, Property.CreatedAt, IsFirstPage, IsLastPage);
 
-    private sealed record TrackEntry(TrackKind Kind, ExistingPropertyEvent? Event = null, int Year = 0);
+    private static string FormatDate(DateTime value) => OwnedEventTrack.FormatDate(value);
 
-    /// <summary>
-    /// A flat track: Today on page 1, year markers ON the line, and the record's creation placed
-    /// chronologically on the page that holds it.
-    /// </summary>
-    /// <remarks>
-    /// The origin never lands UNDER an older year's marker: when the first event older than the record
-    /// is the first of its year, the origin goes above that year's marker, since the record was added in
-    /// a later year. This is the design system's own placement rule (PropertyEvents.jsx).
-    /// </remarks>
-    private IReadOnlyList<TrackEntry> Track
-    {
-        get
-        {
-            var track = new List<TrackEntry>(_events.Count + 3);
-            if (IsFirstPage)
-            {
-                track.Add(new TrackEntry(TrackKind.Now));
-            }
-
-            int? lastYear = IsFirstPage ? Today.Year : null;
-            foreach (var ev in _events)
-            {
-                var year = ev.OccurredAt.Year;
-                if (year != lastYear)
-                {
-                    track.Add(new TrackEntry(TrackKind.Year, Year: year));
-                    lastYear = year;
-                }
-
-                track.Add(new TrackEntry(TrackKind.Event, ev));
-            }
-
-            var addedAt = Property.CreatedAt;
-            var origin = new TrackEntry(TrackKind.Origin);
-            var at = track.FindIndex(x => x.Event is { } e && e.OccurredAt < addedAt);
-            if (at > 0 && track[at - 1].Kind == TrackKind.Year && track[at - 1].Year != addedAt.Year)
-            {
-                at -= 1;
-            }
-
-            if (at != -1)
-            {
-                track.Insert(at, origin);
-            }
-            else if (IsLastPage)
-            {
-                track.Add(origin);
-            }
-
-            return track;
-        }
-    }
-
-    /// <summary>"14 Jun 2026", rendered as stored (UTC) so two readers agree on an entry's date.</summary>
-    private static string FormatDate(DateTime value) =>
-        value.ToString("d MMM yyyy", CultureInfo.CurrentCulture);
-
-    private static string FormatDateTime(DateTime value) =>
-        $"{FormatDate(value)} · {value.ToString("HH:mm", CultureInfo.CurrentCulture)}";
+    private static string FormatDateTime(DateTime value) => OwnedEventTrack.FormatDateTime(value);
 }

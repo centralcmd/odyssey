@@ -32,7 +32,7 @@ public class WeatherLinkPreflightTests
         // Port 1 on loopback refuses at once. The provider surfaces that as an InvalidOperationException around the
         // MySqlException (its transient-failure wrapper); both are in the pre-flight's catch.
         await using var context = new OdysseyContext(new DbContextOptionsBuilder<OdysseyContext>()
-            .UseMySql("server=127.0.0.1;port=1;database=odyssey;connection timeout=2", new MariaDbServerVersion(new Version(11, 4, 0)))
+            .UseMySql("server=127.0.0.1;port=1;database=odyssey;connection timeout=2", OdysseyDatabase.ServerVersion)
             .Options);
         var logger = new RecordingLogger();
 

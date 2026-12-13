@@ -35,6 +35,7 @@ namespace Odyssey.Client.Tests;
 /// <c>ContractPauseSurfaceTests.The_carry_forward_lint_rejects_a_block_missing_any_one_stamp</c>
 /// rather than assumed.
 /// </remarks>
+[Trait("Category", "SourceLint")]
 public class ContractSignatureSurfaceTests
 {
     static ContractSignatureSurfaceTests() => BunitContext.DefaultWaitTimeout = TimeSpan.FromSeconds(10);

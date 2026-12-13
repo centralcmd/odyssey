@@ -25,6 +25,7 @@ namespace Odyssey.Api.Tests;
 /// happening again.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class ContactAvatarPipelineSourceTests
 {
     /// <summary>

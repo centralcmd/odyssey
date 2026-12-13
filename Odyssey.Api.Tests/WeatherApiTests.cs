@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -1889,7 +1890,30 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
         Assert.Equal(4.5m, periods[0].GetProperty("meanTempC").GetDecimal());
         Assert.Equal(JsonValueKind.Null, periods[0].GetProperty("aqi").ValueKind);
         Assert.Equal(JsonValueKind.Null, periods[0].GetProperty("moonriseMinutes").ValueKind);
+        Assert.False(periods[0].TryGetProperty("at", out _)); // only an hour carries its start
         Assert.Equal("2025-05-09", root.GetProperty("history").GetProperty("measuredThrough").GetString());
+    }
+
+    [Fact]
+    public async Task History_at_hour_answers_each_stored_air_quality_hour_with_its_local_start_and_offset()
+    {
+        var factory = Factory;
+        using var admin = factory.ClientFor(Admin);
+        var point = await CreatePointAsync(admin, $"Hourly {Guid.NewGuid():N}"[..20]);
+        var hours = new[] { new DateTime(2025, 3, 2, 10, 0, 0, DateTimeKind.Utc), new DateTime(2025, 3, 2, 11, 0, 0, DateTimeKind.Utc) };
+        await SeedMeasuredAsync(factory, point.WeatherPointId, new DateOnly(2025, 3, 2));
+        await SeedAirQualityAsync(factory, point.WeatherPointId, hours);
+
+        using var body = JsonDocument.Parse(await factory.ClientFor(Reader).GetStringAsync(
+            $"/api/weather/history?weatherPointId={point.WeatherPointId}&from=2025-03-02&to=2025-03-02&resolution=Hour"));
+
+        var root = body.RootElement;
+        Assert.Equal("Hour", root.GetProperty("resolution").GetString());
+        var periods = root.GetProperty("periods").EnumerateArray().ToList();
+        Assert.Equal(hours, periods.Select(p => DateTimeOffset.Parse(p.GetProperty("at").GetString()!, CultureInfo.InvariantCulture).UtcDateTime));
+        Assert.All(periods, p => Assert.Matches(@"^2025-03-02T\d{2}:00:00[+-]\d{2}:\d{2}$", p.GetProperty("at").GetString()));
+        Assert.Equal([1.5m, 2.5m], periods.Select(p => p.GetProperty("aqi").GetDecimal()));
+        Assert.All(periods, p => Assert.Equal(JsonValueKind.Null, p.GetProperty("meanTempC").ValueKind));
     }
 
     [Fact]
@@ -1945,6 +1969,21 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
             ObservedFetchedAtUtc = fetched,
             ObservedSiteVersion = 1,
             UpdatedAtUtc = fetched,
+        }));
+        await context.SaveChangesAsync();
+    }
+
+    private static async Task SeedAirQualityAsync(Host factory, Guid pointId, params DateTime[] hoursUtc)
+    {
+        using var scope = factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<OdysseyContext>();
+        context.WeatherAirQualitySteps.AddRange(hoursUtc.Select((time, i) => new WeatherAirQualityStep
+        {
+            WeatherPointId = pointId,
+            SiteVersion = 1,
+            TimeUtc = time,
+            ReferenceTimeUtc = time.AddHours(-12),
+            Aqi = 1.5m + i,
         }));
         await context.SaveChangesAsync();
     }

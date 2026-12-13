@@ -34,23 +34,23 @@ namespace Odyssey.Api.Tests;
 /// with their own configuration. This file only pins where the number is allowed to differ.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class IdentityRateLimitInfrastructureTests
 {
     private const string PermitLimitVariable = "RateLimiting__Identity__PermitLimit";
 
     /// <summary>
     /// The shipped default — the value every deployment that overrides nothing actually runs — is
-    /// still 30. Read from the JSON rather than matched as text, so reformatting cannot fake a pass.
+    /// still 30. It lives in the options class alone; <c>appsettings.json</c> carries no
+    /// <c>RateLimiting</c> section (issue #718, DU-12, guarded by <see cref="RateLimitingConfigurationTests"/>).
     /// </summary>
     [Fact]
     public void TheShippedDefault_IsStillThirtyPerMinute()
     {
-        using var appsettings = JsonDocument.Parse(SourceTree.ReadAllText("Odyssey.Api/appsettings.json"));
+        var identity = new IdentityRateLimitOptions();
 
-        var identity = appsettings.RootElement.GetProperty("RateLimiting").GetProperty("Identity");
-
-        Assert.Equal(30, identity.GetProperty("PermitLimit").GetInt32());
-        Assert.Equal(60, identity.GetProperty("WindowSeconds").GetInt32());
+        Assert.Equal(30, identity.PermitLimit);
+        Assert.Equal(60, identity.WindowSeconds);
     }
 
     /// <summary>

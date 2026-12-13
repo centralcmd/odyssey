@@ -28,6 +28,7 @@ namespace Odyssey.Client.Tests;
 /// <c>DarkModeChanged</c>, the de-duplication, disposal and the JS-failure tolerance.
 /// </para>
 /// </remarks>
+[Trait("Category", "SourceLint")]
 public class OdysseyThemeProviderTests
 {
     private const string SetTheme = OdysseyThemeProvider.SetThemeAttributeIdentifier;

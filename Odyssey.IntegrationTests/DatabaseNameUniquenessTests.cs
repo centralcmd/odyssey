@@ -16,6 +16,7 @@ namespace Odyssey.IntegrationTests;
 /// (<c>$"odyssey_newsapi_{Guid.NewGuid():N}"</c>). Repeating a name within one file is fine: one class owns it. Like
 /// <see cref="ModelSnapshotDriftTests"/>, it needs no Docker, so it is a plain <c>[Fact]</c> outside every collection.
 /// </remarks>
+[Trait("Category", "SourceLint")]
 public sealed class DatabaseNameUniquenessTests
 {
     // A string literal (plain or interpolated) that starts with "odyssey_": the whole name, or the literal prefix of an

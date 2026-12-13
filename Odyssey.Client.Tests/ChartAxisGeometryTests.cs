@@ -32,6 +32,7 @@ namespace Odyssey.Client.Tests;
 /// drift guard <see cref="ChartAxisContrastTests"/> puts on the token values.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class ChartAxisGeometryTests
 {
     /// <summary>
