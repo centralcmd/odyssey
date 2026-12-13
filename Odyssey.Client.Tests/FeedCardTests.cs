@@ -20,6 +20,7 @@ namespace Odyssey.Client.Tests;
 /// in the picker, unread articles from the chosen feeds within the age limit, ✓ marks one read (and puts it back on a
 /// failure), ⋮ Mark all read, and no ✓ or ⋮ without news.update.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class FeedCardTests
 {
     private static readonly Guid Chosen = Guid.NewGuid();

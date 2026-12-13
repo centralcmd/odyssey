@@ -11,6 +11,7 @@ namespace Odyssey.Api.Tests;
 /// operator reading the file saw an incomplete list. The complete list now lives in <c>docs/deployment.md</c>, checked
 /// here against the code.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class RateLimitingConfigurationTests
 {
     private const string Prefix = "RateLimiting:";
