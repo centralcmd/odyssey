@@ -11,26 +11,24 @@ namespace Odyssey.Api.Controllers;
 /// <summary>Recipe tags (issue #525 §5 items 6–10): the <c>/api/photo-tags</c> contract plus a recipe count.</summary>
 [ApiController]
 [Route("api/recipe-tags")]
-public sealed class RecipeTagsController(RecipeTagService service) : ControllerBase
+public sealed class RecipeTagsController(RecipeTagService service)
+    : TagsControllerBase<ExistingRecipeTag, RecipeTagsQueryParams, NewRecipeTag, UpdateRecipeTag>(service)
 {
     [HttpGet(Name = "GetRecipeTags")]
     [Authorize(Policy = PermissionClaims.RecipeTagsRead)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(PagedResult<ExistingRecipeTag>))]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
     [EndpointSummary("List recipe tags; an omitted status returns active and archived tags.")]
-    public async Task<IActionResult> Get([FromQuery] RecipeTagsQueryParams query, CancellationToken cancellationToken = default) =>
-        Ok(await service.ListAsync(query, cancellationToken));
+    public Task<IActionResult> Get([FromQuery] RecipeTagsQueryParams query, CancellationToken cancellationToken = default) =>
+        ListTags(query, cancellationToken);
 
     [HttpGet("{id}", Name = "GetRecipeTag")]
     [Authorize(Policy = PermissionClaims.RecipeTagsRead)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(ExistingRecipeTag))]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
     [EndpointSummary("Get a recipe tag.")]
-    public async Task<IActionResult> Get([FromRoute(Name = "id")] Guid id, CancellationToken cancellationToken = default)
-    {
-        var tag = await service.GetAsync(id, cancellationToken);
-        return tag is null ? NotFound(id) : Ok(tag);
-    }
+    public Task<IActionResult> Get([FromRoute(Name = "id")] Guid id, CancellationToken cancellationToken = default) =>
+        GetTag(id, cancellationToken);
 
     [HttpPost(Name = "PostRecipeTag")]
     [Authorize(Policy = PermissionClaims.RecipeTagsCreate)]
@@ -38,11 +36,8 @@ public sealed class RecipeTagsController(RecipeTagService service) : ControllerB
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
     [EndpointSummary("Create a recipe tag; a name colliding with any existing tag (incl. archived) returns 409.")]
-    public async Task<IActionResult> Post([FromBody] NewRecipeTag request, CancellationToken cancellationToken = default)
-    {
-        var created = await service.CreateAsync(request, cancellationToken);
-        return CreatedAtRoute("GetRecipeTag", new { id = created.RecipeTagId }, created);
-    }
+    public Task<IActionResult> Post([FromBody] NewRecipeTag request, CancellationToken cancellationToken = default) =>
+        CreateTag(request, cancellationToken);
 
     [HttpPut("{id}", Name = "PutRecipeTag")]
     [Authorize(Policy = PermissionClaims.RecipeTagsUpdate)]
@@ -51,14 +46,9 @@ public sealed class RecipeTagsController(RecipeTagService service) : ControllerB
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
     [EndpointSummary("Update a recipe tag and toggle its archived state.")]
-    public async Task<IActionResult> Put(
-        [FromRoute(Name = "id")] Guid id,
-        [FromBody] UpdateRecipeTag request,
-        CancellationToken cancellationToken = default)
-    {
-        var updated = await service.UpdateAsync(id, request, cancellationToken);
-        return updated is null ? NotFound(id) : Ok(updated);
-    }
+    public Task<IActionResult> Put(
+        [FromRoute(Name = "id")] Guid id, [FromBody] UpdateRecipeTag request, CancellationToken cancellationToken = default) =>
+        UpdateTag(id, request, cancellationToken);
 
     [HttpDelete("{id}", Name = "DeleteRecipeTag")]
     [Authorize(Policy = PermissionClaims.RecipeTagsDelete)]
@@ -66,8 +56,12 @@ public sealed class RecipeTagsController(RecipeTagService service) : ControllerB
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
     [EndpointSummary("Delete an unused recipe tag; a tag any recipe carries returns 409 (archive it instead).")]
-    public async Task<IActionResult> Delete([FromRoute(Name = "id")] Guid id, CancellationToken cancellationToken = default) =>
-        await service.DeleteAsync(id, cancellationToken) ? NoContent() : NotFound(id);
+    public Task<IActionResult> Delete([FromRoute(Name = "id")] Guid id, CancellationToken cancellationToken = default) =>
+        DeleteTag(id, cancellationToken);
 
-    private IActionResult NotFound(Guid id) => this.NotFoundProblem($"Recipe tag ID {id} not found.");
+    protected override string GetTagRouteName => "GetRecipeTag";
+
+    protected override string NotFoundDetail(Guid id) => $"Recipe tag ID {id} not found.";
+
+    protected override Guid IdOf(ExistingRecipeTag tag) => tag.RecipeTagId;
 }
