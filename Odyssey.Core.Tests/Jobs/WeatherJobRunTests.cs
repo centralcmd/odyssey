@@ -117,6 +117,8 @@ public sealed class WeatherJobRunTests
             .AddWeatherFeedsFor(h)
             .AddJobRunRecordingWith(h.Time)
             .BuildServiceProvider();
-        return new WeatherScheduleJob(services.GetRequiredService<IServiceScopeFactory>(), h.Time, NullLogger<WeatherScheduleJob>.Instance);
+        // The job reads the harness clock, but its RequestSpacing delays do not wait in real time (issue #725).
+        return new WeatherScheduleJob(
+            services.GetRequiredService<IServiceScopeFactory>(), new NoWaitTimeProvider(h.Time), NullLogger<WeatherScheduleJob>.Instance);
     }
 }
