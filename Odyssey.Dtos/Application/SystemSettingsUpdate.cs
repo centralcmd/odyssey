@@ -505,6 +505,11 @@ public sealed record SystemSettingsUpdate
         "The daily backfill limit must be between {1} and {2} requests.")]
     public int? WeatherFeedBackfillDailyLimit { get; set; }
 
+    [Range(SystemSettingsBounds.WeatherHourlyDailyRequestLimitMin,
+        SystemSettingsBounds.WeatherHourlyDailyRequestLimitMax, ErrorMessage =
+        "The daily hourly-history limit must be between {1} and {2} requests.")]
+    public int? WeatherHourlyDailyRequestLimit { get; set; }
+
     /// <summary><c>en</c> or <c>no</c>; checked by <c>WeatherRules.ValidateAlertsLanguage</c>.</summary>
     [StringLength(WeatherAlertRules.LanguageMaxLength, ErrorMessage =
         "The alert language must be en or no.")]
