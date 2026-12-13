@@ -24,26 +24,13 @@ namespace Odyssey.E2ETests;
 /// </para>
 /// </remarks>
 [Collection(StackCollection.Name)]
-public sealed class ApiDocsEgressTests(StackFixture fixture) : IAsyncLifetime
+public sealed class ApiDocsEgressTests(StackFixture fixture)
 {
     private const string AlternateHost = "docs.odyssey-e2e.net";
     private const string AspireApiBase = "http://localhost:5188";
 
-    private IPlaywright? playwright;
-
-    public async Task InitializeAsync()
-    {
-        if (fixture.Available)
-        {
-            playwright = await Playwright.CreateAsync();
-        }
-    }
-
-    public Task DisposeAsync()
-    {
-        playwright?.Dispose();
-        return Task.CompletedTask;
-    }
+    // The collection's browser and Chromium are the fixture's (issue #725); this class disposes only the contexts
+    // it opens and the one browser it launches with a host-resolver rule of its own.
 
     [SkippableFact]
     public async Task On_localhost_the_reference_contacts_only_the_deployment()
@@ -51,8 +38,7 @@ public sealed class ApiDocsEgressTests(StackFixture fixture) : IAsyncLifetime
         Skip.IfNot(fixture.Available, fixture.SkipReason);
         var apiBase = await ResolveApiBaseAsync(fixture.BaseUrl);
 
-        await using var browser = await playwright!.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
-        await using var context = await browser.NewContextAsync(new BrowserNewContextOptions { BaseURL = fixture.BaseUrl });
+        await using var context = await fixture.Browser.NewContextAsync(new BrowserNewContextOptions { BaseURL = fixture.BaseUrl });
         var traffic = await RecordForeignRequestsAsync(context, fixture.BaseUrl, apiBase);
 
         var admin = DemoUsers.All.First(user => user.Role == "Admin");
@@ -71,7 +57,7 @@ public sealed class ApiDocsEgressTests(StackFixture fixture) : IAsyncLifetime
         var apiBase = OnAlternateHost(localApiBase);
         var clientBase = OnAlternateHost(fixture.BaseUrl);
 
-        await using var browser = await playwright!.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
+        await using var browser = await fixture.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
         {
             Headless = true,
             Args = [$"--host-resolver-rules=MAP {AlternateHost} 127.0.0.1"],

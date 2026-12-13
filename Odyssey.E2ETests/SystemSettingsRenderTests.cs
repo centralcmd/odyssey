@@ -47,29 +47,20 @@ public sealed class SystemSettingsRenderTests(StackFixture fixture) : IAsyncLife
     /// <summary>Comfortably outside the row's published maximum, so it reports out-of-range.</summary>
     private const string OutOfRangeValue = "999999";
 
-    private IPlaywright? playwright;
+    // The collection's one browser, owned and closed by the fixture (issue #725).
     private IBrowser? browser;
 
-    public async Task InitializeAsync()
+    public Task InitializeAsync()
     {
-        if (!fixture.Available)
+        if (fixture.Available)
         {
-            return;
+            browser = fixture.Browser;
         }
 
-        playwright = await Playwright.CreateAsync();
-        browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
+        return Task.CompletedTask;
     }
 
-    public async Task DisposeAsync()
-    {
-        if (browser is not null)
-        {
-            await browser.DisposeAsync();
-        }
-
-        playwright?.Dispose();
-    }
+    public Task DisposeAsync() => Task.CompletedTask;
 
     [SkippableFact]
     public async Task The_settings_page_renders_and_its_problems_rollup_recovers_a_blocked_save()

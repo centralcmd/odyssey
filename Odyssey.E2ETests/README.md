@@ -71,6 +71,11 @@ timeouts; the fixture checks reachability and the API route, not every asset.
 - **Wait for seeded files with `DemoFileWait`** (`TestShared/`). The worker's `DemoFileSeeder` writes the
   demo files, photos, contact images and albums shortly *after* the stack reports healthy, so a test
   that needs one polls for it, bounded at 3 minutes.
+- **Drive the collection's browser, `StackFixture.Browser`**, never one of your own (issue #725). The
+  fixture launches one Chromium for the whole collection and closes it at the end; a class opens its own
+  `IBrowserContext` on it (`await using`, or a static one that the browser's close takes down) and never
+  disposes the browser. A test that needs launch options of its own launches from `StackFixture.Chromium`
+  and disposes that browser itself (`ApiDocsEgressTests`).
 
 ## Notes
 

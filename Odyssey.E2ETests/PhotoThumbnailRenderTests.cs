@@ -20,8 +20,7 @@ public sealed class PhotoThumbnailRenderTests(StackFixture fixture) : IAsyncLife
 {
     // One signed-in session for the class: the sign-in surface is rate-limited by network (see E2ESignIn).
     private static readonly SemaphoreSlim SessionGate = new(1, 1);
-    private static IPlaywright? playwright;
-    private static IBrowser? browser;
+    // On the collection's one browser (issue #725), which the fixture closes, and this context with it.
     private static IBrowserContext? browserContext;
     private static IPage? signedInPage;
 
@@ -45,9 +44,7 @@ public sealed class PhotoThumbnailRenderTests(StackFixture fixture) : IAsyncLife
                 return;
             }
 
-            playwright = await Playwright.CreateAsync();
-            browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
-            browserContext = await browser.NewContextAsync(new BrowserNewContextOptions { BaseURL = fixture.BaseUrl, IgnoreHTTPSErrors = true });
+            browserContext = await fixture.Browser.NewContextAsync(new BrowserNewContextOptions { BaseURL = fixture.BaseUrl, IgnoreHTTPSErrors = true });
             var page = await browserContext.NewPageAsync();
             await page.GotoAsync("/login", new PageGotoOptions { Timeout = 120_000 });
             var admin = DemoUsers.All.First(user => user.Role == "Admin");

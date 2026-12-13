@@ -34,8 +34,7 @@ public sealed class ContactAvatarRenderTests(StackFixture fixture) : IAsyncLifet
     // and the symptom is a timeout on an unrelated test, which reads as a flake rather than as the
     // budget it actually is.
     private static readonly SemaphoreSlim SessionGate = new(1, 1);
-    private static IPlaywright? playwright;
-    private static IBrowser? browser;
+    // On the collection's one browser (issue #725), which the fixture closes, and this context with it.
     private static IBrowserContext? browserContext;
     private static IPage? signedInPage;
 
@@ -54,9 +53,7 @@ public sealed class ContactAvatarRenderTests(StackFixture fixture) : IAsyncLifet
                 return;
             }
 
-            playwright = await Playwright.CreateAsync();
-            browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
-            browserContext = await browser.NewContextAsync(new BrowserNewContextOptions
+            browserContext = await fixture.Browser.NewContextAsync(new BrowserNewContextOptions
             {
                 BaseURL = fixture.BaseUrl,
                 IgnoreHTTPSErrors = true,
