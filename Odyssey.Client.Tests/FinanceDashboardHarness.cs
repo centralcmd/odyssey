@@ -50,10 +50,16 @@ internal static class FinanceDashboardHarness
             Accounts.Setup(a => a.GetNetWorthHistoryAsync(It.IsAny<string>(), It.IsAny<NetWorthInterval?>(), It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(ApiResult<NetWorthHistory>.Failure(HttpStatusCode.InternalServerError, new ApiProblem()));
             ctx.Services.AddSingleton(Accounts.Object);
-            ctx.Services.AddSingleton(new Mock<IUserPreferenceService>().Object);
-            var referenceData = new Mock<IReferenceDataCache>();
-            referenceData.Setup(r => r.CurrencyOptionsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(CurrencyOptions);
-            ctx.Services.AddSingleton(referenceData.Object);
+            AnswerAccounts();
+            Preferences.Setup(p => p.MainCurrency).Returns("NOK");
+            ctx.Services.AddSingleton(Preferences.Object);
+            ReferenceData.Setup(r => r.CurrencyOptionsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(CurrencyOptions);
+            ReferenceData.Setup(r => r.CurrenciesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(
+            [
+                new ExistingCurrency { CurrencyCode = "NOK", Name = "Norwegian krone", Symbol = "kr", MinorUnits = 2 },
+                new ExistingCurrency { CurrencyCode = "EUR", Name = "Euro", Symbol = "€", MinorUnits = 2 },
+            ]);
+            ctx.Services.AddSingleton(ReferenceData.Object);
             var pageState = new Mock<IPageStateService>();
             pageState.Setup(p => p.QueueSave(It.IsAny<string>(), It.IsAny<HomePageState>()))
                 .Callback<string, HomePageState>((key, state) =>
@@ -71,9 +77,29 @@ internal static class FinanceDashboardHarness
 
         public Mock<IAccountsApiClient> Accounts { get; } = new();
 
+        public Mock<IUserPreferenceService> Preferences { get; } = new();
+
+        public Mock<IReferenceDataCache> ReferenceData { get; } = new();
+
         public List<HomePageState> Saved { get; } = [];
 
         public ISnackbar Snackbar => ctx.Services.GetRequiredService<ISnackbar>();
+
+        public void AnswerAccounts(params ExistingAccount[] accounts) =>
+            Accounts.Setup(a => a.ListAllAsync(
+                    It.IsAny<string?>(), It.IsAny<IReadOnlyCollection<string>?>(), It.IsAny<IReadOnlyCollection<string>?>(),
+                    It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(ApiResult<List<ExistingAccount>>.Success([.. accounts], HttpStatusCode.OK));
+
+        public void AnswerTotals(AccountTotals? totals) =>
+            Accounts.Setup(a => a.GetTotalsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(totals is null
+                    ? ApiResult<AccountTotals>.Failure(HttpStatusCode.InternalServerError, new ApiProblem())
+                    : Ok(totals));
+
+        public void AnswerHistory(NetWorthHistory history) =>
+            Accounts.Setup(a => a.GetNetWorthHistoryAsync(It.IsAny<string>(), It.IsAny<NetWorthInterval?>(), It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(ApiResult<NetWorthHistory>.Success(history, HttpStatusCode.OK));
 
         public void Answer(string code, bool success) =>
             Accounts.Setup(a => a.GetTotalsAsync(code, It.IsAny<CancellationToken>()))
@@ -87,6 +113,26 @@ internal static class FinanceDashboardHarness
             Set(page.Instance, "_isLoadingHistory", false);
             Set(page.Instance, "_currencyOptions", CurrencyOptions);
             Set(page.Instance, "_totals", Totals("NOK"));
+            page.Render();
+            return page;
+        }
+
+        /// <summary>
+        /// The page as its browser-only initialiser leaves it for a reader with the accounts permission: the main
+        /// currency resolved first, then the accounts load's fan-out (list, totals and history) against
+        /// <see cref="Accounts"/>.
+        /// </summary>
+        public async Task<IRenderedComponent<FinanceDashboard>> LoadAsync()
+        {
+            var page = ctx.Render<FinanceDashboard>();
+            await page.InvokeAsync(async () =>
+            {
+                Set(page.Instance, "_canReadAccounts", true);
+                var minorUnits = await (Task<int?>)ComponentState.Invoke(page.Instance, "ResolveMainCurrencyMinorUnitsAsync")!;
+                Set(page.Instance, "_mainCurrencyMinorUnits", minorUnits);
+                await Call(page.Instance, "ResolveKeptCurrenciesAsync", null, null, null);
+                await Call(page.Instance, "LoadAccountsAsync");
+            });
             page.Render();
             return page;
         }
