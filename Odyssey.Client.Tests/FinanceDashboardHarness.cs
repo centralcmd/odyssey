@@ -1,5 +1,4 @@
 using System.Net;
-using System.Reflection;
 using System.Security.Claims;
 using Bunit;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -32,16 +31,9 @@ internal static class FinanceDashboardHarness
 
     public static ApiResult<AccountTotals> Ok(AccountTotals totals) => ApiResult<AccountTotals>.Success(totals, HttpStatusCode.OK);
 
-    private static FieldInfo Field(object component, string name) =>
-        component.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)
-        ?? throw new InvalidOperationException($"{component.GetType().Name}.{name} was renamed; update this test.");
+    public static void Set(object component, string name, object? value) => ComponentState.Set(component, name, value);
 
-    public static void Set(object component, string name, object? value) => Field(component, name).SetValue(component, value);
-
-    public static Task Call(object component, string name, params object?[] args) =>
-        (Task)(component.GetType().GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)
-            ?? throw new InvalidOperationException($"{component.GetType().Name}.{name} was renamed; update this test."))
-        .Invoke(component, args)!;
+    public static Task Call(object component, string name, params object?[] args) => ComponentState.Call(component, name, args);
 
     /// <summary>
     /// The dashboard with the accounts permission, NOK as the main currency, three active currencies and the

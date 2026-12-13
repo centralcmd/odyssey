@@ -1,4 +1,10 @@
+using Bunit;
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+using Moq;
+using MudBlazor;
+using Odyssey.Client.Services;
+using Odyssey.Dtos.Authorization;
 using Odyssey.Client.Components;
 using Odyssey.Client.Pages.Finance;
 using Odyssey.Dtos.Finance;
@@ -11,7 +17,6 @@ namespace Odyssey.Client.Tests;
 /// value total. The rows come from <see cref="PropertyValueSummary.UnconvertedProperties"/>, so these
 /// pin what the page does with them — which rows it keeps and what the copy says.
 /// </summary>
-[Trait("Category", "SourceLint")]
 public class PropertyRateGapTests
 {
     private static readonly Guid Cabin = Guid.Parse("11111111-1111-1111-1111-111111111111");
@@ -80,30 +85,53 @@ public class PropertyRateGapTests
     /// graph to render.
     /// </summary>
     [Fact]
-    public void The_properties_page_wires_the_missing_rate_signal_chip_and_alert()
+    public async Task The_properties_page_wires_the_missing_rate_signal_chip_and_alert()
     {
-        var finance = Path.Combine(ClientSource.Root, "Pages", "Finance");
-        var markup = File.ReadAllText(Path.Combine(finance, "PropertiesCard.razor"));
-        var code = File.ReadAllText(Path.Combine(finance, "PropertiesCard.razor.cs"));
+        await using var ctx = PageTestContext.Create(PermissionClaims.PropertiesEstimatesRead);
+        var scroll = new Mock<IScrollManager>();
+        ctx.Services.AddSingleton(scroll.Object);
+        var pageState = new Mock<IPageStateService>();
+        ctx.Services.AddSingleton(pageState.Object);
 
-        Assert.Contains("Problems=\"HeaderProblems\"", markup, StringComparison.Ordinal);
-        Assert.Contains("ProblemsLabel=\"Attention\"", markup, StringComparison.Ordinal);
-        Assert.Contains("ProblemsOpenChanged=\"OnProblemsToggled\"", markup, StringComparison.Ordinal);
-        Assert.Contains("ProblemsOpen = _problemsOpen", code, StringComparison.Ordinal);
-        Assert.Contains("_problemsOpen = state.ProblemsOpen", code, StringComparison.Ordinal);
+        // What the browser-only initialiser would have loaded: two properties, the cabin's in a currency with no rate.
+        var page = ctx.Render<PropertiesCard>();
+        ComponentState.Set(page.Instance, "_isLoading", false);
+        ComponentState.Set(page.Instance, "_canReadEstimates", true);
+        ComponentState.Set(page.Instance, "_properties", new List<ExistingProperty> { Property(Cabin, "Cabin", "NOK"), Property(Boat, "Boat", "USD") });
+        ComponentState.Set(page.Instance, "_summary", Summary(Gap(Cabin, "Cabin", "NOK")));
+        page.Render();
 
-        var jump = code[code.IndexOf("private async Task JumpTo(Guid id)", StringComparison.Ordinal)..];
-        jump = jump[..jump.IndexOf("private async Task Flash", StringComparison.Ordinal)];
-        Assert.Contains("_expandedId = id", jump, StringComparison.Ordinal);
-        Assert.Contains("$\"#prop-{id}\"", jump, StringComparison.Ordinal);
-        Assert.Contains("Id=\"@($\"prop-{p.PropertyId}\")\"", markup, StringComparison.Ordinal);
+        // The header's Attention rollup names the cabin alone.
+        var signal = page.Find(".ph-signal-btn");
+        Assert.Contains("Attention", signal.TextContent, StringComparison.Ordinal);
+        var row = Assert.Single(page.FindAll(".signal-row"));
+        Assert.Contains("Cabin.", row.TextContent, StringComparison.Ordinal);
 
-        var chips = markup[markup.IndexOf("<Chips>", StringComparison.Ordinal)..markup.IndexOf("</Chips>", StringComparison.Ordinal)];
-        Assert.Contains("<OdsProblemFlag>No rate</OdsProblemFlag>", chips, StringComparison.Ordinal);
-        var alert = markup[markup.IndexOf("<Alert>", StringComparison.Ordinal)..markup.IndexOf("</Alert>", StringComparison.Ordinal)];
-        Assert.Contains("ActionLabel=\"Set exchange rate\" OnAction=\"GoToExchangeRates\"", alert, StringComparison.Ordinal);
-        Assert.Contains("NavigationManager.NavigateTo(\"exchange-rates\")", code, StringComparison.Ordinal);
+        // Only the cabin's card wears the No rate flag; the open card states the problem and its fix.
+        var cabin = page.Find($"#prop-{Cabin}");
+        Assert.Contains("No rate", cabin.QuerySelector(".acct-flag")!.TextContent, StringComparison.Ordinal);
+        Assert.Null(page.Find($"#prop-{Boat}").QuerySelector(".acct-flag"));
+
+        // View opens the cabin's record and scrolls to it.
+        row.QuerySelector("button.alert-fix")!.Click();
+        scroll.Verify(s => s.ScrollIntoViewAsync($"#prop-{Cabin}", ScrollBehavior.Smooth), Times.Once);
+        page.WaitForAssertion(() => Assert.NotNull(page.Find($"#prop-{Cabin}").QuerySelector(".odc-problem-cta")));
+
+        // The alert's fix goes to the Exchange rates page.
+        var cta = page.Find($"#prop-{Cabin} .odc-problem-cta");
+        Assert.Contains("Set exchange rate", cta.TextContent, StringComparison.Ordinal);
+        cta.Click();
+        Assert.EndsWith("/exchange-rates", ctx.Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
+
+        // Closing the rollup is kept in the page state.
+        await page.InvokeAsync(() => page.Find(".ph-signal-btn").Click());
+        var save = Assert.Single(pageState.Invocations, i => i.Method.Name == nameof(IPageStateService.QueueSave));
+        Assert.Equal("properties-page", save.Arguments[0]);
+        Assert.False(ComponentState.Property<bool>(save.Arguments[1]!, "ProblemsOpen"));
     }
+
+    private static ExistingProperty Property(Guid id, string name, string currency) =>
+        new() { PropertyId = id, Name = name, Description = "", CurrencyCode = currency };
 
     [Fact]
     public void Rate_gap_copy_names_the_pair_and_what_was_left_out()
