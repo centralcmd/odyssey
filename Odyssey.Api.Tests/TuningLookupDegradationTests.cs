@@ -388,8 +388,9 @@ public class TuningLookupDegradationTests
     }
 
     /// <summary>
-    /// <c>IntLimitsLookup</c> never caches a degraded reading (issue #718 DU-2): the next read on the same cache,
-    /// once the store answers again, returns the stored value rather than the fallback for a further 30s.
+    /// A degraded reading is never cached (issue #718 DU-2): the next read on the same cache, once the store answers
+    /// again, returns the stored value rather than the fallback for a further 30s. <see cref="AccountLimitsLookup"/>
+    /// stands in for every lookup on the shared <c>IntLimitsLookup</c> base, which holds that rule.
     /// </summary>
     [Fact]
     public async Task A_degraded_reading_is_not_cached()

@@ -40,8 +40,9 @@ public class RateLimitingConfigurationTests
         var guide = SourceTree.ReadAllText("docs", "deployment.md");
         var sections = RateLimitOptions();
 
-        // 22 sections when this guard was added; a new one must also gain its row in the guide.
-        Assert.Equal(22, sections.Count);
+        // A floor, not an exact count: a new section needs no edit here, only its row in the guide, which the last
+        // assertion checks. The floor fails if the discovery above stops finding the sections it found when added.
+        Assert.True(sections.Count >= 22, $"Found {sections.Count} RateLimiting options sections; expected at least 22.");
         foreach (var (section, type) in sections)
         {
             var options = Activator.CreateInstance(type)!;
