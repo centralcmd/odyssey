@@ -179,7 +179,7 @@ public partial class ExchangeRateHistoryCard
         var result = await ExchangeRates.GetHistoryAsync(
             main,
             _selection.Where(c => !string.Equals(c, main, StringComparison.OrdinalIgnoreCase))
-                .Take(ExchangeRateHistoryQuery.MaxCurrencies).ToList(),
+                .Take(Math.Min(ExchangeRateHistoryQuery.MaxCurrencies, OdsTermHistoryChart.DefaultPalette.Count)).ToList(),
             from,
             to,
             _interval);

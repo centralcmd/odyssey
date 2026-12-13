@@ -542,7 +542,7 @@ public class ExchangeRateHistoryCardTests
 
         cut.WaitForAssertion(() => Assert.Contains("USD", cut.Find(".odc-sc-legend").TextContent));
         h.Api.Verify(a => a.GetHistoryAsync("NOK",
-            It.Is<IReadOnlyCollection<string>>(c => c.Count == ExchangeRateHistoryQuery.MaxCurrencies && c.SequenceEqual(new[] { "GONE", "USD", "EUR", "SEK" })),
+            It.Is<IReadOnlyCollection<string>>(c => c.Count == OdsTermHistoryChart.DefaultPalette.Count && c.SequenceEqual(new[] { "GONE", "USD", "EUR", "SEK" })),
             It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<ExchangeRateHistoryInterval?>(), It.IsAny<CancellationToken>()), Times.Once);
         // USD and EUR are still offered and plotted; GONE is no longer offered, so it is dropped from the plot.
         Assert.DoesNotContain("GONE", cut.Markup);
