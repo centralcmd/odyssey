@@ -10,6 +10,7 @@ namespace Odyssey.IntegrationTests;
 /// the Compose and Aspire stacks and the tests run cannot name that constant, so this ties them to it: an upgrade changes all three or fails.
 /// Needs no Docker.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class MariaDbVersionParityTests
 {
     private static string ExpectedImage => $"mariadb:{OdysseyDatabase.MariaDbVersion.ToString(2)}";

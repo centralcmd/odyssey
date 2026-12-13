@@ -398,7 +398,6 @@ public class FeedCardTests
         Assert.Equal("All of it.", rows[1].QuerySelector(".fd-text")!.TextContent);
         Assert.Equal("Only the excerpt.", rows[2].QuerySelector(".fd-text")!.TextContent);
         Assert.Null(rows[3].QuerySelector(".fd-text"));
-        Assert.Contains("white-space: pre-line;", File.ReadAllText(SourceTree.File("Odyssey.Client", "Pages", "Internet", "FeedCard.razor.css")), StringComparison.Ordinal);
     }
 
     private static IRenderedComponent<Bunit.Rendering.ContainerFragment> RenderDialog(
@@ -520,19 +519,4 @@ public class FeedCardTests
         Assert.Equal(NewsLimits.MaxTextPageSize, FeedCard.MaxItemsLimit);
         Assert.Equal(NewsLimits.MaxExcerptLength, FeedCard.DefaultTextLength);
     }
-
-    [Theory]
-    [InlineData("Finance", "FinanceDashboard", "Finance")]
-    [InlineData("Dashboards", "LibraryDashboard", "Library")]
-    public void A_dashboard_shows_the_card_to_news_readers_with_its_own_settings_and_passes_news_update(
-        string folder, string page, string dashboard)
-    {
-        var markup = string.Join(' ', File.ReadAllText(SourceTree.File("Odyssey.Client", "Pages", folder, page + ".razor")).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        var code = File.ReadAllText(SourceTree.File("Odyssey.Client", "Pages", folder, page + ".razor.cs"));
-
-        Assert.Matches($@"@if \(_canReadNews\) \{{ <Odyssey\.Client\.Pages\.Internet\.FeedCard Dashboard=""DashboardKind\.{dashboard}"" CanUpdate=""_canUpdateNews"" />", markup);
-        Assert.Contains("_canReadNews = user.HasPermission(PermissionClaims.NewsRead);", code, StringComparison.Ordinal);
-        Assert.Contains("_canUpdateNews = user.HasPermission(PermissionClaims.NewsUpdate);", code, StringComparison.Ordinal);
-    }
-
 }

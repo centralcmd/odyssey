@@ -1,4 +1,5 @@
 using Odyssey.ApiClient;
+using Odyssey.Client.Components;
 using Odyssey.Dtos.Application;
 using Odyssey.Dtos.Journal;
 
@@ -16,9 +17,6 @@ public partial class ImportTasksDialog
 
     protected override string ImportUrl => Tasks.ImportIcsUrl;
 
-    // The task import has always kept the "Importing…" text after a failure.
-    protected override bool ClearAnnouncementAfterFailure => false;
-
     protected override int MaxImportMegabytes(ImportLimitsDto importLimits) => importLimits.TaskIcsMaxImportMegabytes;
 
     protected override Task<ApiResult<TaskIcsImportResult>> ImportAsync(ApiUpload upload) => Tasks.ImportIcsAsync(upload);
@@ -26,6 +24,9 @@ public partial class ImportTasksDialog
     protected override int ImportedCount(TaskIcsImportResult result) => result.ImportedCount;
 
     protected override int UpdatedCount(TaskIcsImportResult result) => result.UpdatedCount;
+
+    protected override IEnumerable<ImportResultSummary.Group> SkipGroupsOf(TaskIcsImportResult result) =>
+        result.Skipped.Select(g => new ImportResultSummary.Group(g.Reason, g.Count, g.SampleTitles));
 
     protected override int SkippedTotal => Result?.Skipped.Sum(g => g.Count) ?? 0;
 

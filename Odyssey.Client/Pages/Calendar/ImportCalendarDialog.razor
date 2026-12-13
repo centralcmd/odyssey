@@ -152,7 +152,7 @@
                     <ImportResultSummary Prefix="cal-imp" AddedIcon="event_available" AddedCount="result.ImportedCount"
                                          UpdatedCount="result.UpdatedCount" SkippedCount="SkippedTotal" SkippedIcon="event_busy"
                                          RemovedCount="result.RemovedCount" SkipsHeading="Skipped events, by reason"
-                                         SkipGroups="@(CalendarImportCopy.EventSkipGroups(result).Select(g => new ImportResultSummary.Group(g.Reason, g.Count, g.SampleTitles)))"
+                                         SkipGroups="_skipGroups"
                                          SampleIcon="event_busy" SampleText="CalendarImportCopy.SampleTitle"
                                          CleanText="Every event in the file imported cleanly."
                                          OpenReasons="_openReasons" OnToggle="ToggleReason">
