@@ -99,7 +99,7 @@ public partial class WeatherClientTests
     // ── The banner ───────────────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void The_banner_is_not_a_live_region_and_says_from_for_an_upcoming_warning()
+    public void Each_warning_is_its_own_alert_toned_by_its_own_level_and_none_is_a_live_region()
     {
         using var ctx = new BunitContext();
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
@@ -113,11 +113,17 @@ public partial class WeatherClientTests
         var banner = ctx.Render<WeatherAlertBanner>(p => p.Add(b => b.Alerts, alerts));
 
         Assert.Empty(banner.FindAll("[role=alert], [role=status], [aria-live]"));
-        Assert.Equal(MudBlazor.Severity.Error, banner.FindComponent<MudBlazor.MudAlert>().Instance.Severity);
-        Assert.Contains("Yellow warning:", banner.Find(".wx-alert-head").TextContent);
-        Assert.Equal("Kuling", banner.Find(".wx-alert-head [lang=nb]").TextContent);
-        banner.FindAll("button").Single(b => b.TextContent.Contains("1 more warning")).Click();
-        Assert.Contains("Red warning from", banner.FindAll(".wx-alert-more .wx-alert-head")[0].TextContent);
+        Assert.Equal("Weather warnings", banner.Find("ul.wx-alert-list").GetAttribute("aria-label"));
+        var items = banner.FindAll("ul.wx-alert-list > li");
+        Assert.Equal(2, items.Count);
+        Assert.Equal(
+            [MudBlazor.Severity.Warning, MudBlazor.Severity.Error],
+            banner.FindComponents<MudBlazor.MudAlert>().Select(a => a.Instance.Severity));
+        Assert.Contains("Yellow warning:", items[0].QuerySelector(".wx-alert-head")!.TextContent);
+        Assert.Equal("Kuling", items[0].QuerySelector(".wx-alert-head [lang=nb]")!.TextContent);
+        Assert.Contains("Red warning from", items[1].QuerySelector(".wx-alert-head")!.TextContent);
+        Assert.DoesNotContain("more warning", banner.Markup);
+        Assert.Equal(2, banner.FindAll("button.wx-alert-btn[aria-expanded=false]").Count);
     }
 
     [Fact]
@@ -148,6 +154,47 @@ public partial class WeatherClientTests
         Assert.Contains("What to expect", body.TextContent);
         Assert.Contains("Secure loose objects.", body.TextContent);
         Assert.NotNull(banner.Find(".wx-alert-tog[data-open]"));
+    }
+
+    [Fact]
+    public void Each_warning_opens_on_its_own()
+    {
+        using var ctx = new BunitContext();
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+        ctx.Services.AddMudServices();
+        var alerts = new[]
+        {
+            Alert("a", WeatherAwarenessColour.Orange, active: true, "Rain", WeatherAlertRules.LanguageEnglish) with { Description = "Heavy rain." },
+            Alert("b", WeatherAwarenessColour.Yellow, active: true, "Gale", WeatherAlertRules.LanguageEnglish) with { Description = "Strong wind." },
+        };
+
+        var banner = ctx.Render<WeatherAlertBanner>(p => p.Add(b => b.Alerts, alerts));
+
+        banner.FindAll("button.wx-alert-btn")[1].Click();
+
+        var lines = banner.FindAll("button.wx-alert-btn");
+        Assert.Equal("false", lines[0].GetAttribute("aria-expanded"));
+        Assert.Equal("true", lines[1].GetAttribute("aria-expanded"));
+        var details = Assert.Single(banner.FindAll(".wx-alert-details"));
+        Assert.Contains("Strong wind.", details.TextContent);
+    }
+
+    [Fact]
+    public void A_stale_read_with_warnings_says_when_they_were_last_checked_under_the_list_outside_every_alert()
+    {
+        WeatherFeedText.UtcNow = static () => new DateTime(2026, 10, 23, 12, 0, 0, DateTimeKind.Utc);
+        using var ctx = new BunitContext();
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+        ctx.Services.AddMudServices();
+
+        var banner = ctx.Render<WeatherAlertBanner>(p => p
+            .Add(b => b.Alerts, new[] { Alert("a", WeatherAwarenessColour.Yellow, active: true, "Gale", WeatherAlertRules.LanguageEnglish) })
+            .Add(b => b.Stale, true)
+            .Add(b => b.LastSuccessUtc, new DateTime(2026, 10, 23, 9, 0, 0, DateTimeKind.Utc)));
+
+        var stale = banner.Find(".wx-alerts > .wx-feed-stale");
+        Assert.EndsWith("Warnings last checked 3 h ago", stale.TextContent.Trim());
+        Assert.Empty(banner.FindAll(".wx-alert-list .wx-feed-stale"));
     }
 
     [Fact]
