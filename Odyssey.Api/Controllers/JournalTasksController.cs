@@ -158,16 +158,7 @@ public sealed class JournalTasksController : ControllerBase
     public async Task<IActionResult> ExportIcs(
         [FromQuery] JournalTasksQueryParams query, CancellationToken cancellationToken = default)
     {
-        try
-        {
-            await StreamIcsAsync(query, cancellationToken);
-        }
-        catch (Odyssey.Core.Journal.Interop.IcsExportSizeExceededException)
-        {
-            // The body has started, so no status can be sent: abort, so the download fails rather than ending early.
-            HttpContext.Abort();
-        }
-
+        await StreamingDownload.StreamIcsAsync(HttpContext, () => StreamIcsAsync(query, cancellationToken));
         return new EmptyResult();
     }
 
@@ -186,16 +177,8 @@ public sealed class JournalTasksController : ControllerBase
     private async Task StreamIcsAsync(JournalTasksQueryParams query, CancellationToken cancellationToken)
     {
         await icsService.ExportStreamingAsync(query, CanLinkFiles(), Response.Body, (fileName, rowCount) =>
-        {
-            // nosniff mirrors the file-download surface: the browser must not re-interpret the body as
-            // anything other than the declared text/calendar (matches CalendarIcsController's export headers).
-            Response.Headers.XContentTypeOptions = "nosniff";
-            Response.ContentType = "text/calendar; charset=utf-8";
-            var contentDisposition = new ContentDispositionHeaderValue("attachment");
-            contentDisposition.SetHttpFileName(fileName);
-            Response.Headers[HeaderNames.ContentDisposition] = contentDisposition.ToString();
-            Response.Headers["X-Odyssey-Export-Rows"] = rowCount.ToString(CultureInfo.InvariantCulture);
-        }, cancellationToken);
+            StreamingDownload.ApplyAttachmentHeaders(Response, fileName, CalendarIcsExportResponder.IcsContentType, rowCount),
+            cancellationToken);
     }
 
     // VTODO/.ics import (issue #337). Creates or updates by UID match, so it requires BOTH claims;

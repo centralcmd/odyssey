@@ -145,13 +145,7 @@ public sealed class NewsFeedsController(NewsFeedService feeds) : ControllerBase
         }
 
         var document = await export.LoadAsync(feedIds, userId, cancellationToken);
-        Response.ContentType = OpmlDocumentWriter.ContentType;
-        var disposition = new ContentDispositionHeaderValue("attachment");
-        disposition.SetHttpFileName(export.FileName());
-        Response.Headers[HeaderNames.ContentDisposition] = disposition.ToString();
-        Response.Headers.XContentTypeOptions = "nosniff";
-        Response.Headers.CacheControl = "no-store";
-        Response.Headers["X-Odyssey-Export-Rows"] = document.Feeds.Count.ToString(CultureInfo.InvariantCulture);
+        StreamingDownload.ApplyAttachmentHeaders(Response, export.FileName(), OpmlDocumentWriter.ContentType, document.Feeds.Count);
         await OpmlDocumentWriter.WriteAsync(document, Response.Body, cancellationToken);
         return new EmptyResult();
     }
