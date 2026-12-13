@@ -12,7 +12,7 @@
                   CanSetUp="CanSetUp" CanOpenSettings="CanOpenSettings" IsEmpty="@(Steps.Count == 0)" EmptyText="No data in this range."
                   From="From" To="To" Min="MinPick" Max="MaxPick" RangeError="@RangeError" Said="@Said"
                   OnFrom="PickFrom" OnTo="PickTo" OnRetry="Retry">
-    @{ var now = WeatherTodayStrip.Today(Response, WeatherFeedText.UtcNow()); }
+    @{ var now = WeatherAirQualityToday.Of(Response, WeatherFeedText.UtcNow()); }
     <OdsLineChart Series="Series" Area="false" Legend="false" XTickEveryAuto="true" Color="var(--chart-4)"
                   Format="@(x => x.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))"
                   Figure="@(now is not null ? $"{WeatherFeedText.Band(now.Now.Band!.Value)} now" : null)" ShowFigure="@(now is not null)"

@@ -190,7 +190,7 @@ public partial class WeatherWidget
         try
         {
             var state = await kept;
-            _measures = WeatherTileMeasures.FromHidden(state?.HiddenMeasures);
+            _measures = WeatherTileMeasures.FromKept(state?.HiddenMeasures, state?.HiddenFeeds);
             _feeds = WeatherCardFeeds.FromHidden(state?.HiddenFeeds);
         }
         catch (Exception)

@@ -10,8 +10,10 @@
     The head carries now, left of the place: the current glyph on its 72 px tile, then the temperature over the
     wind (arrow + speed, no gust); the body has no Now block (ShowNow false) and no divider under the head. The
     glyph, temperature and wind are aria-hidden and read as one sentence after the place. A ⚙ right of the ⓘ opens
-    WeatherCardSettingsDialog: which measures the DAY TILES show, kept in the reader's page state
-    (`<dashboard>-dashboard-weather-page`, one per dashboard). Now always shows in full.
+    WeatherCardSettingsDialog: which measures the DAY TILES show (sun, moon and air quality among them) and whether
+    warnings show, kept in the reader's page state (`<dashboard>-dashboard-weather-page`, one per dashboard). Now
+    always shows in full. The MET feeds (WeatherWidget.Feeds.cs): the warnings banner under the head, then sun, moon
+    and air quality on the day tiles and in their hours.
 
     No visible title: the header IS the place — a quiet picker (OdsInlineSelect Quiet, like the exchange-rate
     card's currency picker) when the caller can choose between points, plain text otherwise — and an ⓘ on the
@@ -20,25 +22,6 @@
 *@
 
 <OdsCard Class="ods-outline wx-card" aria-busy="@(_phase == Phase.Loading || _saving ? "true" : null)">
-    @if (FeedsOn)
-    {
-        @* The warnings banner, above the head (issue #699 §3.1): nothing while it loads, so it never flashes. *@
-        @if (_alertsLoad == WeatherFeedLoad.Error)
-        {
-            <div class="wx-alerts">
-                <OdsAlert Severity="Severity.Warning" Live="OdsAlertLive.Status">
-                    <div class="wx-alert-err">
-                        <span>Couldn’t check for weather warnings.</span>
-                        <WeatherFeedRetry Busy="_alertsBusy" OnRetry="RetryAlerts" />
-                    </div>
-                </OdsAlert>
-            </div>
-        }
-        else if (_alertsLoad == WeatherFeedLoad.Ok)
-        {
-            <WeatherAlertBanner Alerts="CurrentAlerts" Stale="@(_alerts?.Stale == true)" LastSuccessUtc="_alerts?.LastSuccessUtc" FocusId="@AlertsFocusId" />
-        }
-    }
     @if (ShowHeader)
     {
         <OdsCardHeader>
@@ -95,19 +78,35 @@
         @* With no place to name, the empty box's own title says what is wrong: no bare header row above it. *@
         <h2 class="odc-sr-only">Weather</h2>
     }
+    @if (FeedsOn)
+    {
+        @* The warnings banner, under the head (issue #699 §3.1): nothing while it loads, so it never flashes. *@
+        @if (_alertsLoad == WeatherFeedLoad.Error)
+        {
+            <div class="wx-alerts">
+                <OdsAlert Severity="Severity.Warning" Live="OdsAlertLive.Status">
+                    <div class="wx-alert-err">
+                        <span>Couldn’t check for weather warnings.</span>
+                        <WeatherFeedRetry Busy="_alertsBusy" OnRetry="RetryAlerts" />
+                    </div>
+                </OdsAlert>
+            </div>
+        }
+        else if (_alertsLoad == WeatherFeedLoad.Ok)
+        {
+            <WeatherAlertBanner Alerts="CurrentAlerts" Stale="@(_alerts?.Stale == true)" LastSuccessUtc="_alerts?.LastSuccessUtc" FocusId="@AlertsFocusId" />
+        }
+    }
     <OdsCardBody>
         @if (_prefError is not null)
         {
             <div class="wx-pref-error" role="alert"><OdsMIcon Name="error_outline" Size="16" />@_prefError</div>
         }
-        @if (FeedsOn)
-        {
-            <WeatherTodayStrip FocusId="@TodayFocusId"
-                               Astro="_astroLoad" AstronomyResponse="_astro" ShowSun="@_feeds.Shows(WeatherCardFeeds.Sun)" ShowMoon="@_feeds.Shows(WeatherCardFeeds.Moon)"
-                               AirQuality="_airLoad" AirQualityResponse="_air" AstroBusy="_astroBusy" AirQualityBusy="_airBusy"
-                               OnRetryAstro="RetryAstro" OnRetryAirQuality="RetryAir" />
-        }
         @Body
+        @if (HasFeedNotes)
+        {
+            @FeedNotes
+        }
     </OdsCardBody>
     <OdsLiveAnnouncer Message="@_announce" />
 </OdsCard>
@@ -138,7 +137,23 @@
     </div>;
 
     private RenderFragment Forecast => @<WeatherForecastBody Current="_current!" Days="_days" Reads="_hoursReads" HeadingLevel="3" ShowFoot="false" ShowMeasured="false"
-                                                             ShowNow="false" Measures="_measures" />;
+                                                             ShowNow="false" Measures="_measures" Feeds="DayFeeds" />;
+
+    // A failed or stale day feed, under the tiles; the tiles keep their forecast.
+    private RenderFragment FeedNotes => @<div class="wx-feed-notes">
+        @if (_astroLoad == WeatherFeedLoad.Error)
+        {
+            <div class="wx-feed-note"><OdsMIcon Name="error_outline" Size="16" /><span>Couldn’t load sun and moon.</span><WeatherFeedRetry Busy="_astroBusy" OnRetry="RetryAstro" /></div>
+        }
+        @if (_airLoad == WeatherFeedLoad.Error)
+        {
+            <div class="wx-feed-note"><OdsMIcon Name="error_outline" Size="16" /><span>Couldn’t load air quality.</span><WeatherFeedRetry Busy="_airBusy" OnRetry="RetryAir" /></div>
+        }
+        else if (_airLoad == WeatherFeedLoad.Ok && _air?.Stale == true)
+        {
+            <div class="wx-feed-stale"><OdsMIcon Name="schedule" Size="14" />Air quality last checked @WeatherFeedText.Ago(_air.LastSuccessUtc).</div>
+        }
+    </div>;
 
     // Now, in the head: the glyph, then the temperature over the wind. aria-hidden; NowSentence reads it.
     private RenderFragment NowLead => NowStep is not { } step ? (_ => { }) : @<span class="wx-head-now" aria-hidden="true">

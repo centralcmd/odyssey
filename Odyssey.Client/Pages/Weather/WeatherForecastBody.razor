@@ -47,7 +47,8 @@
         {
             @* Each card is a disclosure button for the ONE hours panel below the strip (issue #415 §6.1). The buttons
                are the tab stops, so the strip itself is no longer focusable; the browser scrolls a focused card into view. *@
-            <ol class="wx-days" role="list" aria-label="@($"Forecast for {point.Name}, next {coming.Count} days")">
+            <ol class="wx-days" role="list" aria-label="@($"Forecast for {point.Name}, next {coming.Count} days")"
+                id="@Feeds?.DaysId" tabindex="@(Feeds?.DaysId is null ? null : "-1")">
                 @foreach (var day in coming)
                 {
                     var date = day.Date;
@@ -55,7 +56,7 @@
                     <li class="wx-day">
                         <button type="button" class="@($"wx-day-btn{(date == Today ? " today" : null)}")" aria-expanded="@(selected ? "true" : "false")"
                                 aria-controls="@PanelId" @ref="_cards[date]" @onclick="() => ToggleAsync(date)">
-                            <WeatherDayTile Day="day" Today="Today" Interactive="true" Measures="Measures" />
+                            <WeatherDayTile Day="day" Today="Today" Interactive="true" Measures="Measures" Feeds="Feeds" />
                         </button>
                     </li>
                 }
@@ -66,7 +67,8 @@
                 @if (_selected is { } open)
                 {
                     <WeatherDayHours Date="open" Response="_response" Phase="_phase" PointName="@point.Name" HeadingId="@HeadingId"
-                                     HeadingLevel="HeadingLevel" RetryEnabled="RetryEnabled" BodyStale="Current.Stale" OnRetry="RetryAsync" />
+                                     HeadingLevel="HeadingLevel" RetryEnabled="RetryEnabled" BodyStale="Current.Stale" OnRetry="RetryAsync"
+                                     Astro="@Feeds?.AstroFor(open)" AirQuality="@(Feeds?.AirQualityFor(open) ?? [])" />
                 }
             </div>
             <OdsLiveAnnouncer @ref="_announcer" />

@@ -4,8 +4,8 @@
     WeatherAlertBanner — the current MET warnings of a point (issue #699 §3.1; design system · Weather.jsx
     WeatherAlertBanner). Alerts are the CURRENT warnings in server order (active, then upcoming). One OdsAlert with
     Live = None: a warning present on load is content, not an event, and must not speak on every dashboard load. Its
-    severity follows the highest level. The first is the headline; "{N} more warnings" lists the rest, each with its
-    own Details. Every collapsible sets HeadingLevel 0. A stale read adds "Warnings last checked …", so no banner is
+    severity follows the highest level. The first is the headline, and its line is the disclosure (WeatherAlertToggle);
+    "{N} more warnings" lists the rest, each the same kind of disclosure. The collapsible sets HeadingLevel 0. A stale read adds "Warnings last checked …", so no banner is
     never read as no warnings.
 *@
 @if (Alerts.Count == 0)
@@ -21,8 +21,7 @@ else
     var rest = Alerts.Skip(1).ToList();
     <div class="@($"wx-alerts{(Inline ? " inline" : null)}")" id="@FocusId" tabindex="@(FocusId is null ? null : "-1")">
         <OdsAlert Severity="@WeatherFeedText.AlertSeverity(Alerts.Max(a => a.AwarenessLevel))" Live="OdsAlertLive.None">
-            <div class="wx-alert-head"><WeatherAlertLine Alert="first" /></div>
-            @Disclosure(first)
+            <WeatherAlertToggle Alert="first" />
             @if (rest.Count > 0)
             {
                 <OdsCollapsible Flush="true" HeadingLevel="0" Title="@MoreTitle(rest.Count)">
@@ -30,8 +29,7 @@ else
                         @foreach (var alert in rest)
                         {
                             <li @key="alert.ProviderAlertId">
-                                <div class="wx-alert-head"><WeatherAlertLine Alert="alert" /></div>
-                                @Disclosure(alert)
+                                <WeatherAlertToggle Alert="alert" />
                             </li>
                         }
                     </ul>
@@ -63,13 +61,4 @@ else
     private RenderFragment StaleLine => @<text><OdsMIcon Name="schedule" Size="14" />Warnings last checked @WeatherFeedText.Ago(LastSuccessUtc)</text>;
 
     private static RenderFragment MoreTitle(int count) => @<text>@count more @(count == 1 ? "warning" : "warnings")</text>;
-
-    // The trigger's name is its visible content, so the lang on MET's words reaches the accessible name.
-    private static RenderFragment Disclosure(WeatherAlertDto alert) =>
-        @<OdsCollapsible Flush="true" HeadingLevel="0" Title="@DetailsTitle(alert)">
-            <WeatherAlertDetails Alert="alert" />
-        </OdsCollapsible>;
-
-    private static RenderFragment DetailsTitle(WeatherAlertDto alert) =>
-        @<text>Details: @WeatherFeedText.Colour(alert.AwarenessColour) warning, <WeatherMetText Text="@alert.EventName" Language="@alert.Language" /></text>;
 }

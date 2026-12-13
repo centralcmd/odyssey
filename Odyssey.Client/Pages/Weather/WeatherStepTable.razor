@@ -20,14 +20,30 @@
             <caption class="sr-only">@Caption</caption>
         }
         <thead>
-            <tr><th scope="col">@TimeHeader</th><th scope="col">Conditions</th><th scope="col">Temp</th><th scope="col">Precipitation</th><th scope="col">Wind</th></tr>
+            <tr>
+                <th scope="col">@TimeHeader</th><th scope="col">Conditions</th><th scope="col">Temp</th><th scope="col">Precipitation</th><th scope="col">Wind</th>
+                @if (HasAirQuality)
+                {
+                    <th scope="col">Air quality</th>
+                    @foreach (var pollutant in Pollutants)
+                    {
+                        <th scope="col"><WeatherPollutant Value="pollutant" /></th>
+                    }
+                }
+            </tr>
         </thead>
         <tbody>
-            @foreach (var row in WeatherDayHours.Rows(Steps, Day))
+            @foreach (var line in Lines)
             {
+                @if (line.Event is { } loose)
+                {
+                    <tr class="wx-hours-event"><td colspan="@Columns">@Mark(loose)</td></tr>
+                    continue;
+                }
+                var row = line.Row!;
                 @if (row.Step is not { } step)
                 {
-                    <tr class="wx-hours-gap"><td colspan="5">@row.Gap</td></tr>
+                    <tr class="wx-hours-gap"><td colspan="@Columns">@row.Gap</td></tr>
                     continue;
                 }
                 var now = Day is { IsToday: true } && row.First;
@@ -39,6 +55,15 @@
                                 <b class="wx-hours-now">Now · </b>
                             }@WeatherDayHours.VisibleTime(step, Day)</span>
                         <span class="sr-only">@WeatherDayHours.SpokenTime(step, Day, now)</span>
+                        @if (line.Held is { Count: > 0 } held)
+                        {
+                            <span class="wx-hours-evs">
+                                @foreach (var e in held)
+                                {
+                                    @Mark(e)
+                                }
+                            </span>
+                        }
                     </th>
                     <td><span class="wx-hours-cond"><span aria-hidden="true"><WeatherSymbolIcon Symbol="symbol" Size="20" /></span>@(symbol?.Label ?? "Unknown conditions")</span></td>
                     <td class="wx-hours-num">@Measure(step.AirTemperatureC, WeatherVisuals.Temp)</td>
@@ -60,6 +85,24 @@
                             <WeatherWind Speed="step.WindSpeedMps" Gust="step.WindGustMps" Degrees="step.WindFromDirectionDeg" />
                         }
                     </td>
+                    @if (HasAirQuality)
+                    {
+                        var q = AirQualityOf(step);
+                        <td>
+                            @if (q is { Band: { } band, Aqi: { } aqi })
+                            {
+                                <span class="wx-hours-aq"><span class="@WeatherFeedText.BandClass(band)">@WeatherFeedText.Band(band)</span><span class="wx-muted"> · @Aqi(aqi)</span></span>
+                            }
+                            else
+                            {
+                                @None
+                            }
+                        </td>
+                        @foreach (var pollutant in Pollutants)
+                        {
+                            <td class="wx-hours-num">@PollutantCell(q, pollutant)</td>
+                        }
+                    }
                 </tr>
             }
         </tbody>
@@ -68,6 +111,30 @@
 
 @code {
     private static readonly RenderFragment Missing = @<text><span aria-hidden="true">–</span><span class="sr-only">not available</span></text>;
+
+    /// <summary>"—" for a missing value, read as "none".</summary>
+    private static readonly RenderFragment None = @<text><span aria-hidden="true">—</span><span class="sr-only">none</span></text>;
+
+    // A rise or a set in the Time cell: the sun or moon icon with an up or down arrow, aria-hidden, then the time —
+    // read "Sunrise 09:18".
+    private static RenderFragment Mark(HourEvent e) => @<span class="wx-hours-ev">
+        <span class="wx-hours-ev-ic" aria-hidden="true"><OdsMIcon Name="@e.Icon" Size="15" /><OdsMIcon Name="@e.Arrow" Size="11" /></span>
+        <span class="sr-only">@($"{e.Label} ")</span><WeatherFeedTime Value="e.At" Show="WeatherFeedTime.Form.Clock" />
+    </span>;
+
+    // One pollutant's own AQI, bold for the one that sets the overall; the concentration is the value's tooltip (the
+    // value is the focusable trigger) and, for browse mode, visually hidden text in the cell.
+    private static RenderFragment PollutantCell(WeatherAirQualityStepDto? step, AirQualityPollutant pollutant)
+    {
+        if (step is null || PollutantAqi(step, pollutant) is not { } value)
+        {
+            return None;
+        }
+
+        var concentration = Concentration(step, pollutant);
+        var top = step.DominantPollutant == pollutant;
+        return @<text><OdsTooltip Label="@($"{WeatherFeedText.Pollutant(pollutant).Short} {concentration}")"><span class="@(top ? "wx-aq-v top" : "wx-aq-v")" tabindex="0">@Aqi(value)</span></OdsTooltip><span class="sr-only">@($", {concentration}{(top ? ", sets the level" : "")}")</span></text>;
+    }
 
     private static RenderFragment Measure(decimal? value, Func<decimal?, string> format) =>
         value is null ? Missing : @<text>@format(value)</text>;
