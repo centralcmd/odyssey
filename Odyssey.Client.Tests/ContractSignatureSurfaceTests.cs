@@ -303,7 +303,12 @@ public class ContractSignatureSurfaceTests
     {
         var client = File.ReadAllText(
             Path.Combine(ClientSource.Root, "Pages", "Finance", "CreateContractDialog.razor.cs"));
-        var server = SourceTree.ReadAllText("Odyssey.Core", "Finance", "ContractService.cs");
+        // The service is split across partial files (ContractService.*.cs); a guard message may sit in any of them.
+        var server = string.Concat(Directory
+            .EnumerateFiles(SourceTree.File("Odyssey.Core", "Finance"), "ContractService*.cs")
+            .Where(path => Path.GetFileName(path).StartsWith("ContractService.", StringComparison.Ordinal))
+            .Order(StringComparer.Ordinal)
+            .Select(File.ReadAllText));
 
         foreach (var message in new[]
                  {

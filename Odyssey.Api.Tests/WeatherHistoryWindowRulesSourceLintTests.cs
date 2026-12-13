@@ -73,7 +73,7 @@ public class WeatherHistoryWindowRulesSourceLintTests
         var names = ScannedFiles().Select(file => Path.GetFileName(file.Path)).ToList();
         foreach (var expected in new[]
                  {
-                     "WeatherPointService.cs", "WeatherFetchService.cs", "WeatherHistoryPlan.cs", "WeatherDtos.cs",
+                     "WeatherPointService.cs", "WeatherFetchService.cs", "WeatherHistoryPlan.cs", "WeatherPointDtos.cs",
                      "WeatherHistoryWindows.cs", "WeatherHistoryWindowsEditor.razor", "WeatherPointDialog.razor.cs",
                  })
         {
