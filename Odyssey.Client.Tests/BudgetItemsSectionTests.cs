@@ -26,6 +26,7 @@ public class BudgetItemsSectionTests
     private static readonly Guid BudgetId = Guid.Parse("b0000000-0000-4000-8000-000000000001");
 
     private readonly Mock<IBudgetItemsApiClient> client = new();
+    private readonly Mock<ISnackbar> snackbar = new();
     private int changed;
     private bool? editingChangedTo;
 
@@ -160,15 +161,78 @@ public class BudgetItemsSectionTests
     }
 
     [Fact]
-    public void The_edit_grid_without_the_update_claim_saves_nothing()
+    public async Task The_edit_grid_without_the_update_claim_saves_nothing()
     {
         var item = Item("Groceries", BudgetCategoryType.Expense, 400m);
+        // Were the claim guard gone, this save would succeed — after a yield, so only a settled wait sees it.
+        client.Setup(c => c.UpdateAsync(item.BudgetItemId, It.IsAny<NewBudgetItem>(), It.IsAny<CancellationToken>()))
+            .Returns(async () =>
+            {
+                await Task.Yield();
+                return ApiResult.Success(HttpStatusCode.NoContent);
+            });
         var cut = Render([item], editing: true);
 
-        cut.Find(".bi-planned-input input").Change("425.5");
+        // ChangeAsync completes only when the change handler's whole task has — the save and the host's reload included.
+        await cut.Find(".bi-planned-input input").ChangeAsync(new ChangeEventArgs { Value = "425.5" });
 
         client.Verify(c => c.UpdateAsync(It.IsAny<Guid>(), It.IsAny<NewBudgetItem>(), It.IsAny<CancellationToken>()), Times.Never);
         Assert.Equal(0, changed);
+    }
+
+    /// <summary>The control for the test above: the same yielding save, with the claim, IS seen by the same settled wait.</summary>
+    [Fact]
+    public async Task The_settled_wait_sees_a_save_that_lands_after_a_yield()
+    {
+        var item = Item("Groceries", BudgetCategoryType.Expense, 400m);
+        client.Setup(c => c.UpdateAsync(item.BudgetItemId, It.IsAny<NewBudgetItem>(), It.IsAny<CancellationToken>()))
+            .Returns(async () =>
+            {
+                await Task.Yield();
+                return ApiResult.Success(HttpStatusCode.NoContent);
+            });
+        var cut = Render([item], canUpdate: true, editing: true);
+
+        await cut.Find(".bi-planned-input input").ChangeAsync(new ChangeEventArgs { Value = "425.5" });
+
+        client.Verify(c => c.UpdateAsync(item.BudgetItemId, It.IsAny<NewBudgetItem>(), It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Equal(1, changed);
+    }
+
+    [Fact]
+    public async Task A_rejected_grid_save_toasts_and_does_not_reload_the_host()
+    {
+        var item = Item("Groceries", BudgetCategoryType.Expense, 400m);
+        client.Setup(c => c.UpdateAsync(item.BudgetItemId, It.IsAny<NewBudgetItem>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResult.Failure(HttpStatusCode.Conflict, new ApiProblem { Detail = "budget is closed" }));
+        var cut = Render([item], canUpdate: true, editing: true);
+
+        await cut.Find(".bi-planned-input input").ChangeAsync(new ChangeEventArgs { Value = "425.5" });
+
+        snackbar.Verify(s => s.Add(
+            It.Is<string>(m => m.StartsWith("Unable to save item", StringComparison.Ordinal)),
+            Severity.Error, It.IsAny<Action<SnackbarOptions>>(), It.IsAny<string>()), Times.Once);
+        Assert.Equal(0, changed);
+    }
+
+    [Fact]
+    public void A_failed_delete_toasts_and_does_not_reload_the_host()
+    {
+        var item = Item("Groceries", BudgetCategoryType.Expense, 400m);
+        client.Setup(c => c.DeleteAsync(item.BudgetItemId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResult.Failure(new HttpRequestException("offline")));
+        var cut = Render([item], canDelete: true);
+
+        OpenMenuItem(cut, "Delete");
+        cut.WaitForAssertion(() => Assert.Contains("Delete 'Groceries'?", cut.Markup, StringComparison.Ordinal));
+        cut.FindAll(".ods-modal button").Single(b => b.TextContent.Trim().EndsWith("Delete", StringComparison.Ordinal)).Click();
+
+        cut.WaitForAssertion(() => snackbar.Verify(s => s.Add(
+            It.Is<string>(m => m.StartsWith("Unable to delete item", StringComparison.Ordinal)),
+            Severity.Error, It.IsAny<Action<SnackbarOptions>>(), It.IsAny<string>()), Times.Once));
+        client.Verify(c => c.DeleteAsync(item.BudgetItemId, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Equal(0, changed);
+        snackbar.Verify(s => s.Add("Budget item deleted.", It.IsAny<Severity>(), It.IsAny<Action<SnackbarOptions>>(), It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
@@ -194,6 +258,7 @@ public class BudgetItemsSectionTests
         ctx.Services.AddMudServices();
         ctx.Services.AddSingleton(Mock.Of<IClipboardService>());
         ctx.Services.AddSingleton(client.Object);
+        ctx.Services.AddSingleton(snackbar.Object);
         ctx.UseInteractivity();
 
         return ctx.Render<Host>(host => host.AddChildContent<BudgetItemsSection>(section => section

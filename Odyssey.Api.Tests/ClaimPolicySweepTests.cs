@@ -123,10 +123,33 @@ public class ClaimPolicySweepTests(ClaimPolicySweepTests.Host host) : SharedApiH
     private static IEnumerable<RouteEndpoint> RouteEndpoints(OdysseyApiFactory factory) =>
         factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>();
 
+    /// <summary>
+    /// The detection rule itself, proved on synthetic metadata so a regression in <see cref="IsClaimFree"/> cannot
+    /// hide behind an allow-list that happens to match. <c>AuthorizationMiddleware</c> skips every policy when any
+    /// <see cref="IAllowAnonymous"/> is present, so a method-level <c>[AllowAnonymous]</c> under a class-level claim
+    /// policy is claim-free.
+    /// </summary>
+    [Fact]
+    public void The_detection_treats_allow_anonymous_as_claim_free_even_under_a_claim_policy()
+    {
+        var claim = RolePermissions.AllClaims.First();
+
+        Assert.False(IsClaimFree(new EndpointMetadataCollection(new AuthorizeAttribute(claim))));
+        Assert.True(IsClaimFree(new EndpointMetadataCollection()));
+        Assert.True(IsClaimFree(new EndpointMetadataCollection(new AuthorizeAttribute())));
+        Assert.True(IsClaimFree(new EndpointMetadataCollection(new AuthorizeAttribute("NotAClaimPolicy"))));
+        Assert.True(IsClaimFree(new EndpointMetadataCollection(new AuthorizeAttribute(claim), new AllowAnonymousAttribute())));
+        Assert.True(IsClaimFree(new EndpointMetadataCollection(new AllowAnonymousAttribute(), new AuthorizeAttribute(claim))));
+    }
+
+    private static bool IsClaimFree(EndpointMetadataCollection metadata) =>
+        metadata.GetMetadata<IAllowAnonymous>() is not null
+        || !metadata.GetOrderedMetadata<IAuthorizeData>()
+            .Any(authorize => authorize.Policy is { } policy && ClaimPolicies.Contains(policy));
+
     private static List<string> ClaimFreeEndpointKeys(OdysseyApiFactory factory) =>
         RouteEndpoints(factory)
-            .Where(endpoint => !endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>()
-                .Any(authorize => authorize.Policy is { } policy && ClaimPolicies.Contains(policy)))
+            .Where(endpoint => IsClaimFree(endpoint.Metadata))
             .Select(Key)
             .Distinct(StringComparer.Ordinal)
             .ToList();

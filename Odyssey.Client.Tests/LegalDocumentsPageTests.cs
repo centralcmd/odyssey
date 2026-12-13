@@ -28,6 +28,7 @@ public class LegalDocumentsPageTests
     private static readonly DateTime Published = new(2026, 10, 1, 9, 0, 0, DateTimeKind.Utc);
 
     private readonly Mock<ILegalApiClient> legal = new(MockBehavior.Strict);
+    private readonly Mock<ISnackbar> snackbar = new();
 
     private void Status(params LegalComplianceStatus[] answers)
     {
@@ -106,6 +107,32 @@ public class LegalDocumentsPageTests
     }
 
     [Fact]
+    public void A_failed_publish_toasts_keeps_the_draft_and_does_not_reload()
+    {
+        Status(Compliant);
+        Current(null);
+        legal.Setup(l => l.PublishVersionAsync(It.IsAny<NewTermsOfServiceVersion>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResult<TermsOfServiceVersionDetail>.Failure(
+                HttpStatusCode.BadRequest, new ApiProblem { Detail = "content is too long" }));
+        var cut = Render();
+
+        cut.WaitForAssertion(() => Assert.Contains("No version published yet.", cut.Markup, StringComparison.Ordinal));
+        cut.Find("textarea").Input("Be kind.");
+        PublishButton(cut).Click();
+        cut.WaitForAssertion(() => Assert.Contains("This becomes version 1", cut.Markup, StringComparison.Ordinal));
+        cut.FindAll(".ods-modal button").Single(b => b.TextContent.Contains("Publish version", StringComparison.Ordinal)).Click();
+
+        cut.WaitForAssertion(() => snackbar.Verify(s => s.Add(
+            It.Is<string>(m => m.StartsWith("Couldn't publish the Terms of Service", StringComparison.Ordinal)),
+            Severity.Error, It.IsAny<Action<SnackbarOptions>>(), It.IsAny<string>()), Times.Once));
+        // Still the editor with the draft, one status read (no reload), and nothing claims a publish happened.
+        Assert.Equal("Be kind.", cut.Find("textarea").GetAttribute("value") ?? cut.Find("textarea").TextContent);
+        Assert.False(PublishButton(cut).HasAttribute("disabled"));
+        Assert.DoesNotContain("Every user will be asked to re-accept", cut.Markup, StringComparison.Ordinal);
+        legal.Verify(l => l.GetStatusAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
     public void The_history_marks_the_newest_as_current_and_a_row_opens_its_full_text()
     {
         Status(Compliant);
@@ -141,6 +168,7 @@ public class LegalDocumentsPageTests
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();
         ctx.Services.AddSingleton(legal.Object);
+        ctx.Services.AddSingleton(snackbar.Object);
         ctx.Services.AddSingleton(Mock.Of<IClipboardService>());
         ctx.UseInteractivity();
         return ctx.Render<Host>();
