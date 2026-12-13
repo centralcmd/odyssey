@@ -51,6 +51,8 @@ public partial class LegalDocuments
     private string? _viewSubtitle;
     private bool _copied;
 
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
+
     private string? EditorError => TermsOfServiceDraft.Error(_draft);
 
     private bool CanPublish =>
@@ -60,7 +62,7 @@ public partial class LegalDocuments
 
     protected override async Task OnInitializedAsync()
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }
