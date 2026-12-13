@@ -70,7 +70,7 @@ internal static partial class ParityFingerprint
 
         var connectionString = new MySqlConnectionStringBuilder(fixture.ConnectionStringFor(database)) { Pooling = false }.ConnectionString;
         await using var context = new OdysseyContext(new DbContextOptionsBuilder<OdysseyContext>()
-            .UseMySql(connectionString, new MariaDbServerVersion(new Version(11, 4, 0))).Options);
+            .UseMySql(connectionString, OdysseyDatabase.ServerVersion).Options);
         await context.GetService<IMigrator>().MigrateAsync(migrationId);
         return connectionString;
     }
@@ -172,7 +172,7 @@ internal static partial class ParityFingerprint
         if (tables.Contains(SchemaFingerprint.HistoryTable))
         {
             using var context = new OdysseyContext(new DbContextOptionsBuilder<OdysseyContext>()
-                .UseMySql("server=localhost;database=odyssey", new MariaDbServerVersion(new Version(11, 4, 0))).Options);
+                .UseMySql("server=localhost;database=odyssey", OdysseyDatabase.ServerVersion).Options);
             var known = context.GetService<IMigrationsAssembly>().Migrations.Keys.ToHashSet(StringComparer.Ordinal);
 
             await using var command = connection.CreateCommand();

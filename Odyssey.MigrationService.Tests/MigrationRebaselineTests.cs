@@ -22,7 +22,7 @@ public partial class MigrationRebaselineTests
     /// <summary>A relational context that is never dialled: enough for the migrations assembly and the model.</summary>
     internal static OdysseyContext UndialledContext() =>
         new(new DbContextOptionsBuilder<OdysseyContext>()
-            .UseMySql("server=localhost;database=odyssey", new MariaDbServerVersion(new Version(11, 4, 0)))
+            .UseMySql("server=localhost;database=odyssey", OdysseyDatabase.ServerVersion)
             .Options);
 
     private static IReadOnlyList<string> MigrationIds()
