@@ -163,8 +163,11 @@ public partial class OdsStepChart : IAsyncDisposable
         GC.SuppressFinalize(this);
     }
 
-    /// <summary>One plotted entry: its day, its time on that day (null: the day itself), its value.</summary>
-    internal readonly record struct StepEntry(DateOnly Date, TimeOnly? Time, double Value, string? PointId, string? Note);
+    /// <summary>
+    /// One plotted entry: its day, its time on that day (null: the day itself), the UTC offset of that time (null:
+    /// unknown), its value.
+    /// </summary>
+    internal readonly record struct StepEntry(DateOnly Date, TimeOnly? Time, TimeSpan? Offset, double Value, string? PointId, string? Note);
 
     /// <summary>
     /// Past this many entries in one line (a year of hours) a disc per entry is neither readable nor cheap: the line
@@ -205,12 +208,33 @@ public partial class OdsStepChart : IAsyncDisposable
         _hoverByKey = false;
     }
 
-    /// <summary>Every entry in keyboard order: by date, then by series, so Left / Right walk the time axis.</summary>
-    private List<(string PlotId, int Index)> KeyOrder =>
-        [.. _plots
-            .SelectMany((p, pi) => p.Pts.Select((pt, i) => (p.Id, i, T: Days(pt), pi)))
-            .OrderBy(e => e.T).ThenBy(e => e.pi)
-            .Select(e => (e.Id, e.i))];
+    // Every entry in keyboard order (by time, then by series, so Left / Right walk the time axis), its axis time, and
+    // each entry's place in it. Built once per layout: a dense chart has thousands of entries and every key needs them.
+    private List<(string PlotId, int Index)>? _keyOrder;
+    private List<double> _keyT = [];
+    private Dictionary<(string PlotId, int Index), int> _keyAt = [];
+
+    private List<(string PlotId, int Index)> KeyOrder
+    {
+        get
+        {
+            if (_keyOrder is null)
+            {
+                var entries = _plots
+                    .SelectMany((p, pi) => p.Pts.Select((pt, i) => (p.Id, i, T: Days(pt), pi)))
+                    .OrderBy(e => e.T).ThenBy(e => e.pi)
+                    .ToList();
+                _keyOrder = [.. entries.Select(e => (e.Id, e.i))];
+                _keyT = [.. entries.Select(e => e.T)];
+                _keyAt = _keyOrder.Select((k, n) => (k, n)).ToDictionary(e => e.k, e => e.n);
+            }
+
+            return _keyOrder;
+        }
+    }
+
+    /// <summary>How far Page Up / Page Down jump along the time axis: a day of hours, else a month of days.</summary>
+    private double PageDays => _timed ? 1 : 30;
 
     private void OnPlotFocus()
     {
@@ -230,7 +254,7 @@ public partial class OdsStepChart : IAsyncDisposable
             ClearHover();
             return;
         }
-        if (e.Key is not ("ArrowLeft" or "ArrowRight"))
+        if (e.Key is not ("ArrowLeft" or "ArrowRight" or "Home" or "End" or "PageUp" or "PageDown"))
         {
             return;
         }
@@ -241,16 +265,45 @@ public partial class OdsStepChart : IAsyncDisposable
             return;
         }
 
-        var at = _hover is { } h ? order.IndexOf(h) : -1;
-        if (at < 0)
+        var last = order.Count - 1;
+        var at = _hover is { } h && _keyAt.TryGetValue(h, out var found) ? found : last;
+        var next = e.Key switch
         {
-            at = order.Count - 1;
-        }
+            "Home" => 0,
+            "End" => last,
+            "ArrowLeft" => at - 1,
+            "ArrowRight" => at + 1,
+            // At least one entry further, and then as far as the first entry a page away (time, not entries: hours
+            // stay hours whether one line or three share the axis).
+            "PageDown" => Math.Max(at + 1, FirstAtOrAfter(_keyT[at] + PageDays)),
+            _ => Math.Min(at - 1, FirstAtOrAfter(_keyT[at] - PageDays + 1e-9) - 1),
+        };
 
-        ShowHover(order[Math.Clamp(at + (e.Key == "ArrowRight" ? 1 : -1), 0, order.Count - 1)], byKey: true);
+        ShowHover(order[Math.Clamp(next, 0, last)], byKey: true);
     }
 
-    private string PlotKeyLabel => $"{EffectiveAriaLabel}. Use Left and Right arrow keys to read each entry.";
+    /// <summary>The first keyboard entry at or after axis time <paramref name="t"/>; the count past the end.</summary>
+    private int FirstAtOrAfter(double t)
+    {
+        int lo = 0, hi = _keyT.Count;
+        while (lo < hi)
+        {
+            var mid = (lo + hi) / 2;
+            if (_keyT[mid] < t)
+            {
+                lo = mid + 1;
+            }
+            else
+            {
+                hi = mid;
+            }
+        }
+
+        return lo;
+    }
+
+    private string PlotKeyLabel =>
+        $"{EffectiveAriaLabel}. Use Left and Right arrow keys to read each entry, Page Up and Page Down to jump {(_timed ? "a day" : "a month")}, Home and End for the first and last.";
 
     /// <summary>The change from the entry before, as the readout and the table state it; "—" for the first.</summary>
     private string ChangeText(Plot p, int i)
@@ -285,14 +338,24 @@ public partial class OdsStepChart : IAsyncDisposable
     private string TipKey(Plot p, StepEntry e) =>
         $"{(_multi && !string.IsNullOrEmpty(p.Label) ? $"{p.Label} · " : "")}"
         + OdsDates.LongUnpadded(e.Date)
-        + (e.Time is { } t ? $", {Clock(t)}" : "")
+        + (e.Time is { } t ? $", {ClockOf(e, t)}" : "")
         + (IsScheduled(e) ? " · Scheduled" : "");
+
+    /// <summary>
+    /// An entry's time, with its UTC offset when the same wall-clock time also occurs at another offset (the hour
+    /// repeated when clocks go back), so the two read apart.
+    /// </summary>
+    private string ClockOf(StepEntry e, TimeOnly t) =>
+        Clock(t) + (e.Offset is { } o && _repeated.Contains((e.Date, t)) ? $" ({OffsetText(o)})" : "");
+
+    internal static string OffsetText(TimeSpan o) =>
+        $"UTC{(o < TimeSpan.Zero ? "−" : "+")}{o.Duration().ToString(@"hh\:mm", CultureInfo.InvariantCulture)}";
 
     private static string Clock(TimeOnly t) => t.ToString("HH:mm", CultureInfo.InvariantCulture);
 
     /// <summary>The text equivalent's row header: the ISO date, and the time when the entry has one.</summary>
-    private static string RowDate(StepEntry e) =>
-        e.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + (e.Time is { } t ? $" {Clock(t)}" : "");
+    private string RowDate(StepEntry e) =>
+        e.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + (e.Time is { } t ? $" {ClockOf(e, t)}" : "");
     private bool _multi;
     private bool _indexed;
     private bool _dense;
@@ -322,11 +385,25 @@ public partial class OdsStepChart : IAsyncDisposable
 
     private static double Days(DateOnly d) => d.DayNumber;
 
-    private static double Days(StepEntry e) => e.Date.DayNumber + (e.Time is { } t ? t.ToTimeSpan().TotalDays : 0);
+    /// <summary>
+    /// An entry's place on the time axis, in days. A timed entry with an offset is placed by its instant, shown in
+    /// the chart's axis offset (the newest entry's), so the hour repeated when clocks go back takes its own place
+    /// instead of landing on the first one, and the skipped hour leaves no gap.
+    /// </summary>
+    private double Days(StepEntry e) =>
+        e.Date.DayNumber
+        + (e.Time is { } t ? t.ToTimeSpan().TotalDays : 0)
+        - (e.Time is not null && e.Offset is { } o && _axisOffset is { } a ? (o - a).TotalDays : 0);
+
+    // The offset the axis reads in (the newest offset-bearing entry's), and the wall-clock times that occur at more
+    // than one offset.
+    private TimeSpan? _axisOffset;
+    private HashSet<(DateOnly Date, TimeOnly Time)> _repeated = [];
 
     protected override void OnParametersSet()
     {
         ClearHover();
+        _keyOrder = null;
         Layout();
     }
 
@@ -350,6 +427,14 @@ public partial class OdsStepChart : IAsyncDisposable
         _multi = sets.Count > 1;
         _dense = sets.Any(s => s.Pts.Count > DenseThreshold);
         _timed = sets.Any(s => s.Pts.Any(p => p.Time is not null));
+        var withOffset = sets.SelectMany(s => s.Pts).Where(p => p.Time is not null && p.Offset is not null).ToList();
+        _axisOffset = withOffset.Count == 0
+            ? null
+            : withOffset.MaxBy(p => p.Date.ToDateTime(p.Time!.Value) - p.Offset!.Value).Offset;
+        _repeated = [.. withOffset
+            .GroupBy(p => (p.Date, Time: p.Time!.Value))
+            .Where(g => g.Select(p => p.Offset).Distinct().Count() > 1)
+            .Select(g => g.Key)];
         if (sets.Count == 0)
         {
             return;
@@ -496,8 +581,9 @@ public partial class OdsStepChart : IAsyncDisposable
     private static List<StepEntry> Sort(IReadOnlyList<OdsStepPoint>? points) =>
         (points ?? [])
             .Where(p => p?.Value is not null)
-            .OrderBy(p => p.Date).ThenBy(p => p.Time ?? TimeOnly.MinValue)
-            .Select(p => new StepEntry(p.Date, p.Time, (double)p.Value!.Value, p.Id, p.Note))
+            // The same wall-clock time at a larger offset is the earlier instant (the first of a repeated hour).
+            .OrderBy(p => p.Date).ThenBy(p => p.Time ?? TimeOnly.MinValue).ThenByDescending(p => p.Offset ?? TimeSpan.Zero)
+            .Select(p => new StepEntry(p.Date, p.Time, p.Offset, (double)p.Value!.Value, p.Id, p.Note))
             .ToList();
 
     /// <summary>
@@ -709,7 +795,7 @@ public partial class OdsStepChart : IAsyncDisposable
             string? lastLabel = null;
             var nowX = NowX;
             var span = _tMax - _t0;
-            foreach (var e in _plots.SelectMany(p => p.Pts).DistinctBy(p => (p.Date, p.Time)).OrderBy(Days))
+            foreach (var e in _plots.SelectMany(p => p.Pts).DistinctBy(p => (p.Date, p.Time, p.Offset)).OrderBy(Days))
             {
                 var px = Sx(Days(e));
                 var label = XLabel(e, span);

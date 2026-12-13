@@ -166,7 +166,7 @@ public partial class OdsHistoryChartCard
     private OdsStepScale ChartScale => FixedScale ?? Scale;
 
     /// <summary>Where the dense chart's points are read: the table, when this card offers one (DS <c>denseNote</c>).</summary>
-    private string? DenseNote => !ViewToggle ? null
+    internal string DenseNote => !ViewToggle ? "Focus the chart and use the arrow keys to read them one by one."
         : EffectiveView == OdsChartView.Both ? "The table under the chart lists them."
         : "Choose Table in the chart settings to read them page by page.";
 
@@ -208,8 +208,7 @@ public partial class OdsHistoryChartCard
     /// </summary>
     public static string PeriodTextFor(DateOnly date, OdsChartInterval interval) => interval switch
     {
-        OdsChartInterval.Hourly => date.ToString("ddd, d MMM yyyy", CultureInfo.InvariantCulture),
-        OdsChartInterval.Daily => date.ToString("ddd, d MMM yyyy", CultureInfo.InvariantCulture),
+        OdsChartInterval.Hourly or OdsChartInterval.Daily => date.ToString("ddd, d MMM yyyy", CultureInfo.InvariantCulture),
         OdsChartInterval.Monthly => date.ToString("MMMM yyyy", CultureInfo.InvariantCulture),
         OdsChartInterval.Yearly => date.ToString("yyyy", CultureInfo.InvariantCulture),
         _ => date.ToString("d MMM yyyy", CultureInfo.InvariantCulture),

@@ -374,6 +374,35 @@ public class WeatherHistoryReadTests
     }
 
     [Fact]
+    public async Task Hour_maps_every_air_quality_measure_to_its_own_field_and_includes_the_hour_that_is_now()
+    {
+        // 12:00Z on 2 July is now: that hour is stored history; 13:00Z is not. 22:00Z on 2 July is 00:00 on 3 July, past the range.
+        using var h = new WeatherTestHarness(new DateTimeOffset(2026, 7, 2, 12, 0, 0, TimeSpan.Zero));
+        var point = await h.EnableAsync();
+        var distinct = Step(point.Id, 1, new DateTime(2026, 7, 2, 12, 0, 0), aqi: 1.1m, no2: 6.6m);
+        distinct.AqiNo2 = 2.2m;
+        distinct.AqiPm10 = 3.3m;
+        distinct.AqiPm25 = 4.4m;
+        distinct.AqiO3 = 5.5m;
+        distinct.Pm10 = 7.7m;
+        distinct.Pm25 = 8.8m;
+        distinct.O3 = 9.9m;
+        Seed(h,
+            distinct,
+            Step(point.Id, 1, new DateTime(2026, 7, 2, 13, 0, 0), aqi: 2m, no2: 2m),
+            Step(point.Id, 1, new DateTime(2026, 7, 2, 22, 0, 0), aqi: 3m, no2: 3m));
+
+        var read = await History(h, point.Id, new DateOnly(2026, 7, 2), new DateOnly(2026, 7, 2), WeatherHistoryResolution.Hour);
+
+        var only = Assert.Single(read.Periods);
+        Assert.Equal(new DateTimeOffset(2026, 7, 2, 14, 0, 0, TimeSpan.FromHours(2)), only.At);
+        Assert.Equal(
+            [1.1m, 2.2m, 3.3m, 4.4m, 5.5m, 6.6m, 7.7m, 8.8m, 9.9m],
+            [only.Aqi!.Value, only.AqiNo2!.Value, only.AqiPm10!.Value, only.AqiPm25!.Value, only.AqiO3!.Value,
+                only.No2UgM3!.Value, only.Pm10UgM3!.Value, only.Pm25UgM3!.Value, only.O3UgM3!.Value]);
+    }
+
+    [Fact]
     public async Task Hour_keeps_the_two_hours_of_a_daylight_saving_fall_back_apart_by_their_offset()
     {
         using var h = new WeatherTestHarness(Now);

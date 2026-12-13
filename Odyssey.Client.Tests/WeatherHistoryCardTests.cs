@@ -287,6 +287,74 @@ public class WeatherHistoryCardTests
             It.Is<WeatherHistoryPageState>(k => k.Measures!.SequenceEqual(new[] { aqi, mean }) && k.Interval == OdsChartInterval.Hourly)), Times.Once);
     }
 
+    private static WeatherHistoryResponse HourResponse(params WeatherHistoryPeriod[] periods)
+    {
+        var response = Response(periods);
+        response.Resolution = WeatherHistoryResolution.Hour;
+        return response;
+    }
+
+    private static ApiResult<WeatherHistoryResponse> Ok(WeatherHistoryResponse response) =>
+        ApiResult<WeatherHistoryResponse>.Success(response, HttpStatusCode.OK);
+
+    [Fact]
+    public async Task A_pick_Hourly_does_not_offer_waits_there_and_draws_again_once_a_daily_resolution_is_back()
+    {
+        var h = NewContext(Options(), Response(Period(Today, 1m)), preferred: Oslo);
+        await using var _ = h.Ctx;
+        var cut = h.Ctx.Render<WeatherHistoryCard>();
+        cut.WaitForAssertion(() => Assert.Contains("Mean temperature", cut.Find(".odc-sc-leg").TextContent));
+
+        // Hourly offers air quality only: mean temperature, the default pick, is not drawn and nothing replaces it.
+        HistoryAnswers(h, Ok(HourResponse(Hour(new DateTimeOffset(2026, 11, 9, 9, 0, 0, TimeSpan.FromHours(1)), 1.4m))));
+        await ApplyAsync(cut, Settings(Oslo, interval: OdsChartInterval.Hourly));
+        cut.WaitForAssertion(() => Assert.Contains("Choose one or more measures", cut.Markup));
+        Assert.Empty(cut.FindAll(".odc-sc-leg"));
+
+        // Weekly again: the kept pick is drawn without being picked again.
+        HistoryAnswers(h, Ok(Response(Period(Today, 1m))));
+        await ApplyAsync(cut, Settings(Oslo, interval: OdsChartInterval.Weekly));
+        cut.WaitForAssertion(() => Assert.Contains("Mean temperature", cut.Find(".odc-sc-leg").TextContent));
+    }
+
+    [Fact]
+    public async Task Hourly_with_nothing_stored_says_so()
+    {
+        var h = NewContext(Options(), Response(Period(Today, 1m)), preferred: Oslo);
+        await using var _ = h.Ctx;
+        var cut = h.Ctx.Render<WeatherHistoryCard>();
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".odc-sc-leg")));
+        HistoryAnswers(h, Ok(HourResponse()));
+
+        await ApplyAsync(cut, Settings(Oslo, interval: OdsChartInterval.Hourly));
+
+        cut.WaitForAssertion(() => Assert.Contains("Nothing is stored for Oslo in this period.", cut.Markup));
+        Assert.Empty(cut.FindAll("[role=alert]"));
+    }
+
+    [Fact]
+    public async Task The_hour_repeated_when_clocks_go_back_is_two_rows_told_apart_by_offset()
+    {
+        // 25 October 2026 in Oslo: 02:00 +02:00, then 02:00 +01:00. Each is its own instant and its own row.
+        var h = NewContext(Options(), HourResponse(
+            Hour(new DateTimeOffset(2026, 10, 25, 2, 0, 0, TimeSpan.FromHours(2)), 1.4m),
+            Hour(new DateTimeOffset(2026, 10, 25, 2, 0, 0, TimeSpan.FromHours(1)), 2.6m),
+            Hour(new DateTimeOffset(2026, 10, 25, 3, 0, 0, TimeSpan.FromHours(1)), 3.1m)), preferred: Oslo);
+        await using var _ = h.Ctx;
+        var cut = h.Ctx.Render<WeatherHistoryCard>();
+        cut.WaitForAssertion(() => VerifyHistory(h, Oslo, Times.Once()));
+
+        await ApplyAsync(cut, Settings(Oslo, OdsChartView.Both, OdsChartInterval.Hourly));
+        var aqi = WeatherHistoryMeasures.All[WeatherHistoryMeasures.Aqi].Field;
+        await cut.InvokeAsync(() => cut.FindComponent<OdsTermHistoryChart>().Instance.SelectedChanged.InvokeAsync([aqi]));
+
+        cut.WaitForAssertion(() => Assert.Equal(3, cut.FindAll(".odc-thc-scroll tbody tr").Count));
+        var rows = cut.FindAll(".odc-thc-scroll tbody th").Select(th => th.TextContent.Trim()).ToList();
+        Assert.Equal(
+            ["Sun, 25 Oct 2026, 03:00", "Sun, 25 Oct 2026, 02:00 (UTC+01:00)", "Sun, 25 Oct 2026, 02:00 (UTC+02:00)"],
+            rows);
+    }
+
     [Fact]
     public void An_hours_point_carries_its_local_time_and_the_resolution_maps_to_the_hour_read()
     {
@@ -296,6 +364,7 @@ public class WeatherHistoryCardTests
         var point = Assert.Single(Assert.Single(series).Points);
         Assert.Equal(new DateOnly(2026, 10, 25), point.Date);
         Assert.Equal(new TimeOnly(2, 0), point.Time);
+        Assert.Equal(TimeSpan.FromHours(2), point.Offset);
         Assert.Equal(WeatherHistoryResolution.Hour, WeatherHistoryCard.ResolutionFor(OdsChartInterval.Hourly));
         Assert.Equal("Time", WeatherHistoryCard.PeriodLabelFor(OdsChartInterval.Hourly));
         Assert.Equal(nameof(OdsChartInterval.Hourly), WeatherHistoryCard.IntervalOptions[0].Value);

@@ -138,7 +138,7 @@ public static class WeatherHistoryMeasureVisuals
             {
                 var points = periods
                     .Where(p => m.Value(p) is not null)
-                    .Select(p => new OdsStepPoint(p.Start, m.Value(p)) { Time = p.At is { } at ? TimeOnly.FromDateTime(at.DateTime) : null })
+                    .Select(p => new OdsStepPoint(p.Start, m.Value(p)) { Time = p.At is { } at ? TimeOnly.FromDateTime(at.DateTime) : null, Offset = p.At?.Offset })
                     .ToList();
                 return new OdsTermHistorySeries
                 {

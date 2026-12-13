@@ -39,6 +39,7 @@ public class OdsHistoryChartCardTests
         [Parameter] public int Opens { get; set; }
         [Parameter] public OdsChartInterval Interval { get; set; } = OdsChartInterval.Weekly;
         [Parameter] public IReadOnlyList<string>? Selected { get; set; }
+        [Parameter] public bool ViewToggle { get; set; }
 
         protected override void BuildRenderTree(RenderTreeBuilder builder)
         {
@@ -69,6 +70,7 @@ public class OdsHistoryChartCardTests
             builder.AddComponentParameter(20, nameof(OdsHistoryChartCard.OnSettingsOpen),
                 EventCallback.Factory.Create(this, () => Opens++));
             builder.AddComponentParameter(21, nameof(OdsHistoryChartCard.DefaultSelected), Selected);
+            builder.AddComponentParameter(22, nameof(OdsHistoryChartCard.ViewToggle), ViewToggle);
             builder.CloseComponent();
         }
     }
@@ -79,6 +81,18 @@ public class OdsHistoryChartCardTests
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();
         return ctx;
+    }
+
+    [Theory]
+    [InlineData(false, "Focus the chart and use the arrow keys to read them one by one.")]
+    [InlineData(true, "Choose Table in the chart settings to read them page by page.")]
+    public async Task A_dense_chart_always_says_where_its_entries_can_be_read(bool viewToggle, string note)
+    {
+        // A card without a table still points a screen-reader user somewhere: the chart's own keyboard readout.
+        await using var ctx = NewContext();
+        var cut = ctx.Render<Host>(p => p.Add(h => h.ViewToggle, viewToggle));
+
+        Assert.Equal(note, cut.FindComponent<OdsHistoryChartCard>().Instance.DenseNote);
     }
 
     [Fact]

@@ -107,6 +107,8 @@ public partial class WeatherHistoryCard
     /// <summary>
     /// The present on the point's clock, at Hourly: the hours are its local wall-clock times, so the chart's today
     /// marker (and what reads as scheduled) must be too. Null at a daily or coarser resolution, whose days need no zone.
+    /// It takes the newest period's offset, the offset the chart's time axis reads in (<c>OdsStepChart</c> places each
+    /// hour by its instant in that offset), so the marker stays right across a daylight-saving change in the range.
     /// </summary>
     internal DateTime? ChartNow => _interval == OdsChartInterval.Hourly
         && _history?.Periods.LastOrDefault(p => p.At is not null)?.At is { } at

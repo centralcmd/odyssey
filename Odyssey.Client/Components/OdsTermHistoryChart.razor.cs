@@ -342,7 +342,16 @@ public partial class OdsTermHistoryChart
         /// <summary>The period's time on <see cref="Date"/>, for a timed point (an hour); null for a day or longer.</summary>
         public TimeOnly? Time { get; init; }
 
-        internal DateTime At => Date.ToDateTime(Time ?? TimeOnly.MinValue);
+        /// <summary>The UTC offset of <see cref="Time"/>; null when unknown.</summary>
+        public TimeSpan? Offset { get; init; }
+
+        /// <summary>The same date and time also has a row at another offset (the hour repeated when clocks go back).</summary>
+        public bool Repeated { get; init; }
+
+        /// <summary>The sort key: the instant when the offset is known, so a repeated hour sorts in its real order.</summary>
+        internal DateTime At => Offset is { } o && Time is not null
+            ? new DateTimeOffset(Date.ToDateTime(Time.Value), o).UtcDateTime
+            : Date.ToDateTime(Time ?? TimeOnly.MinValue);
     }
 
     /// <summary>
@@ -351,7 +360,7 @@ public partial class OdsTermHistoryChart
     /// </summary>
     internal static List<TableRow> TableRows(IReadOnlyList<OdsTermHistorySeries> tabled, OdsTableSort sort)
     {
-        var byDate = new Dictionary<(DateOnly Date, TimeOnly? Time), Dictionary<string, decimal>>();
+        var byDate = new Dictionary<(DateOnly Date, TimeOnly? Time, TimeSpan? Offset), Dictionary<string, decimal>>();
         foreach (var x in tabled)
         {
             foreach (var p in x.Points)
@@ -361,9 +370,10 @@ public partial class OdsTermHistoryChart
                     continue;
                 }
 
-                if (!byDate.TryGetValue((p.Date, p.Time), out var values))
+                var at = (p.Date, p.Time, p.Time is null ? null : p.Offset);
+                if (!byDate.TryGetValue(at, out var values))
                 {
-                    byDate[(p.Date, p.Time)] = values = new Dictionary<string, decimal>(StringComparer.Ordinal);
+                    byDate[at] = values = new Dictionary<string, decimal>(StringComparer.Ordinal);
                 }
                 values[x.Key] = value;
             }
@@ -371,7 +381,20 @@ public partial class OdsTermHistoryChart
 
         var key = sort.Key == DateKey || tabled.Any(x => x.Key == sort.Key) ? sort.Key : DateKey;
         var sign = sort.Dir == OdsSortDirection.Asc ? 1 : -1;
-        var rows = byDate.Select(kv => new TableRow(kv.Key.Date, kv.Value) { Time = kv.Key.Time }).ToList();
+        var repeated = byDate.Keys
+            .Where(k => k.Time is not null && k.Offset is not null)
+            .GroupBy(k => (k.Date, k.Time))
+            .Where(g => g.Count() > 1)
+            .Select(g => g.Key)
+            .ToHashSet();
+        var rows = byDate
+            .Select(kv => new TableRow(kv.Key.Date, kv.Value)
+            {
+                Time = kv.Key.Time,
+                Offset = kv.Key.Offset,
+                Repeated = repeated.Contains((kv.Key.Date, kv.Key.Time)),
+            })
+            .ToList();
         rows.Sort((a, b) =>
         {
             if (key == DateKey)
@@ -397,7 +420,8 @@ public partial class OdsTermHistoryChart
     /// <summary>The period column: the date through <see cref="PeriodFormat"/>, then the time for a timed period ("…, 14:00").</summary>
     private string PeriodText(TableRow row) =>
         (PeriodFormat?.Invoke(row.Date) ?? row.Date.ToString("d MMM yyyy", CultureInfo.InvariantCulture))
-        + (row.Time is { } t ? $", {t.ToString("HH:mm", CultureInfo.InvariantCulture)}" : "");
+        + (row.Time is { } t ? $", {t.ToString("HH:mm", CultureInfo.InvariantCulture)}" : "")
+        + (row.Repeated && row.Offset is { } o ? $" ({OdsStepChart.OffsetText(o)})" : "");
 
     private static string CellText(OdsTermHistorySeries x, decimal value) =>
         (x.TableFormat ?? x.Format ?? DefaultFormat)(value);

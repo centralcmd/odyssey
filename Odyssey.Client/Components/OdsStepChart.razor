@@ -86,7 +86,7 @@
             @* One tab stop per chart, as OdsLineChart: focus opens the readout on the value in force,
                Left / Right step through every entry by date, Escape or leaving closes it; the live region
                speaks keyboard steps only. *@
-            <div class="odc-lc-plot" tabindex="0" role="group" aria-label="@PlotKeyLabel" @ref="_plotRef"
+            <div class="odc-lc-plot" tabindex="0" role="group" aria-label="@PlotKeyLabel" @ref="_plotRef" data-page-keys
                  @onmouseleave="ClearHover" @onfocus="OnPlotFocus" @onblur="ClearHover" @onkeydown="OnPlotKey">
             <svg class="odc-line-svg" viewBox="@ViewBox" preserveAspectRatio="xMidYMid meet"
                  role="img" aria-label="@EffectiveAriaLabel">
