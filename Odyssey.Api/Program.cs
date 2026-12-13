@@ -32,10 +32,14 @@ using Odyssey.Core.Email;
 using Odyssey.Core.FileExport;
 using Odyssey.Core.FileStorage;
 using Odyssey.Core.Finance.ExchangeRateSync;
+using Odyssey.Core.Finance.Instruments;
 using Odyssey.Core.Legal;
 using Odyssey.Core.SystemSettings;
 using Odyssey.Core.UserAdministration;
 using Odyssey.Core.Weather;
+using Odyssey.Core.Recipes;
+using Odyssey.Core.Books;
+using Odyssey.Core.Journal;
 using Odyssey.Api.Map;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -343,39 +347,22 @@ builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
 builder.AddOpenApiDocument();
 
-builder.Services.AddScoped<AccountService>();
-builder.Services.AddScoped<TermService>();
-builder.Services.AddScoped<AccountEstimateService>();
-builder.Services.AddScoped<AccountSmartTagService>();
-builder.Services.AddScoped<ContractSmartTagService>();
-builder.Services.AddScoped<ContractSmartTagTransactionService>();
-builder.Services.AddScoped<PropertyService>();
-builder.Services.AddScoped<PropertySummaryService>();
-builder.Services.AddScoped<PropertyEstimateService>();
-builder.Services.AddScoped<PropertyEventService>();
-builder.Services.AddScoped<PropertySmartTagService>();
-builder.Services.AddScoped<PropertyFileService>();
-builder.Services.AddScoped<BudgetItemService>();
-builder.Services.AddScoped<BudgetService>();
-builder.Services.AddScoped<BudgetTotalsService>();
-builder.Services.AddScoped<TransactionService>();
-builder.Services.AddScoped<TransactionTagService>();
-builder.Services.AddScoped<Odyssey.Core.Journal.ContactService>();
+// The domain modules. Each Add<Module>() lives in Odyssey.Core beside the services it registers; what follows a
+// module here is the host-only half: the API's settings lookups, dispatchers and limiters.
+builder.Services.AddFinance();
+builder.Services.AddContracts();
+builder.Services.AddJournal();
+builder.Services.AddPhotos();
+builder.Services.AddCalendar();
+builder.Services.AddLocations();
+builder.Services.AddBooks();
+builder.Services.AddRecipes();
+builder.Services.AddAccountAdministration();
 builder.Services.AddSingleton<Odyssey.Api.ContactAuditLog>();
-builder.Services.AddScoped<Odyssey.Core.Journal.ContactVCardService>();
-builder.Services.AddScoped<Odyssey.Core.Journal.Avatar.ContactAvatarService>();
-builder.Services.AddScoped<Odyssey.Core.Profiles.UserProfileImageService>();
-builder.Services.AddScoped<CurrencyService>();
-builder.Services.AddScoped<ExchangeRateService>();
-builder.Services.AddScoped<CurrencyConversionService>();
 // Instrument prices (issue #446): the watchlist, manual prices and the price-source catalogue.
 // The production sources (Tiingo, issue #447) are registered in both hosts: the API reads their metadata for the
 // status, bindings and run-now and never calls one; the worker runs the sync itself.
-Odyssey.Core.Finance.Instruments.InstrumentPriceSyncServiceCollectionExtensions.AddProductionInstrumentPriceSources(builder.Services);
-builder.Services.AddScoped<AccountTotalsService>();
-builder.Services.AddScoped<NetWorthHistoryService>();
-builder.Services.AddScoped<ExchangeRateHistoryService>();
-builder.Services.AddScoped<FileService>();
+builder.Services.AddProductionInstrumentPriceSources();
 
 // File upload size cap lives in one place (the "FileStorage" config section) and is applied at
 // every layer that can reject an oversized request: the Kestrel request-body limit and the
@@ -390,20 +377,8 @@ builder.WebHost.ConfigureKestrel(options =>
     options.Limits.MaxRequestBodySize = fileStorageOptions.MaxRequestBodyBytes);
 builder.Services.Configure<FormOptions>(options =>
     options.MultipartBodyLengthLimit = fileStorageOptions.MaxRequestBodyBytes);
-// The cap on file CONTENT is now the admin-editable setting, not the configured transport ceiling
-// (issue #421 Wave 4). FileStorage:MaxFileSizeBytes keeps its startup role above — it sizes Kestrel and
-// the multipart limit, and bounds how far the setting can be raised — but the number a user is actually
-// validated against is read live, so lowering the cap takes effect without a redeploy.
-builder.Services.AddScoped<FileValidationService>(sp =>
-    new FileValidationService(sp.GetRequiredService<IUploadLimitsLookup>()));
 
-builder.Services.AddScoped<UserAdministrationService>();
 builder.Services.AddScoped<Odyssey.Core.Identity.IUserDisplayNameResolver, Odyssey.Api.Identity.UserDisplayNameResolver>();
-builder.Services.AddScoped<Odyssey.Core.Profiles.ProfileService>();
-builder.Services.AddScoped<Odyssey.Core.Preferences.UserPreferencesService>();
-
-builder.Services.AddScoped<TaxStatementService>();
-
 
 // Admin-configurable runtime settings store (issue #349). IMemoryCache isn't registered anywhere
 // else in the solution — it backs SystemSettingsLookup's 30s TTL over the Contracts fields,
@@ -447,119 +422,16 @@ builder.Services.AddSingleton<Odyssey.Api.SystemSettings.IKeyRingDurability,
     Odyssey.Api.SystemSettings.KeyRingDurability>();
 builder.Services.AddScoped<Odyssey.Api.SystemSettings.SecretSettingsService>();
 
-builder.Services.AddScoped<ContractService>();
-builder.Services.AddScoped<ContractPartyService>();
-builder.Services.AddScoped<ContractFileService>();
-builder.Services.AddScoped<ContractSummaryService>();
-builder.Services.AddScoped<ContractEventService>();
-
-// Journal module (issue #311). The lookups keep the module boundary one-directional in code even though
-// finance and journal now share one DbContext. No feature toggle — capability is gated by claims only.
-builder.Services.AddScoped<Odyssey.Core.Finance.IContactLookup, Odyssey.Core.Journal.ContactLookup>();
-builder.Services.AddScoped<Odyssey.Core.Finance.IContactReferenceGuard, Odyssey.Core.Finance.ContactReferenceGuard>();
-builder.Services.AddScoped<Odyssey.Core.Finance.IFileLookup, Odyssey.Core.Finance.FileLookup>();
-builder.Services.AddScoped<Odyssey.Core.Journal.JournalEntryService>();
-builder.Services.AddScoped<Odyssey.Core.Journal.JournalEntryIcsService>();
-builder.Services.AddScoped<Odyssey.Core.Journal.JournalTagService>();
-builder.Services.AddScoped<Odyssey.Core.Journal.JournalTaskService>();
-builder.Services.AddScoped<Odyssey.Core.Journal.JournalTaskTagService>();
-builder.Services.AddScoped<Odyssey.Core.Journal.TaskIcsService>();
-
-// Photos module (issue #321), now part of the merged OdysseyContext; consumes the Finance lookups above and
-// reads originals through PhotoOriginalSource for in-process EXIF/IPTC/XMP extraction. IPhotoLookup is the narrow
-// read surface the Journal module uses to link library photos. Gated by claims only.
-builder.Services.AddSingleton<Odyssey.Core.Journal.IPhotoMetadataExtractor, Odyssey.Core.Journal.PhotoMetadataExtractor>();
-builder.Services.AddScoped<Odyssey.Core.Journal.PhotoMetadataService>();
-builder.Services.AddScoped<Odyssey.Core.Journal.PhotoService>();
-builder.Services.AddScoped<Odyssey.Core.Journal.PhotoTagService>();
-builder.Services.AddScoped<Odyssey.Core.Journal.PhotoAlbumService>();
-builder.Services.AddScoped<Odyssey.Core.Journal.IPhotoLookup, Odyssey.Core.Journal.PhotoLookup>();
-
-// Books (issue #527), a Library-module feature. Gated by the books.* claims only; IContactBookCredits lets the
-// Journal-side contact delete ask about book credits without referencing the Books namespace.
-builder.Services.AddScoped<Odyssey.Core.Books.BookService>();
-builder.Services.AddScoped<Odyssey.Core.Books.BookTagService>();
-builder.Services.AddScoped<Odyssey.Core.Journal.IContactBookCredits, Odyssey.Core.Books.ContactBookCredits>();
-// Recipes (issue #525). No feature toggle — gated by the recipes.* claims only; links library photos through
-// IPhotoLookup above.
-builder.Services.AddScoped<Odyssey.Core.Recipes.RecipeService>();
-// AI recipe import (issue #602): the API enqueues, reads and accepts; the worker sends. AddFileAnalysis (below) supplies
-// the shared processor settings and transport timeout this graph reads.
-Odyssey.Core.Recipes.Import.RecipeImportServiceCollectionExtensions.AddRecipeImport(builder.Services);
-builder.Services.AddScoped<Odyssey.Core.Recipes.Import.RecipeImportService>();
-builder.Services.AddScoped<Odyssey.Core.Recipes.RecipeTagService>();
-
-// Calendar module (issue #323). No feature toggle — capability is gated by claims only.
-builder.Services.AddScoped<Odyssey.Core.Journal.CalendarService>();
-builder.Services.AddScoped<Odyssey.Core.Journal.CalendarEventService>();
-builder.Services.AddScoped<Odyssey.Core.Journal.RecurrencePatternService>();
-builder.Services.AddScoped<Odyssey.Core.Journal.CalendarIcsService>();
-
-// Household locations (issue #350). No feature toggle — gated by the locations.* claims only.
-builder.Services.AddScoped<Odyssey.Core.Journal.LocationService>();
-builder.Services.AddScoped<Odyssey.Core.Journal.Geocoding.LocationSearchService>();
-// A singleton: the dedicated, size-limited search cache and the single-flight table must outlive a request.
-builder.Services.AddSingleton<Odyssey.Core.Journal.Geocoding.LocationSearchCache>();
-// The two geocoding clients (§3, §7.6, §7.7). Each has a COMPILE-TIME base address that no setting or input
-// can change, does not follow redirects, decompresses only gzip/deflate/brotli (the 256 KB response cap in
-// GeocodingHttp counts inflated bytes), and has every HttpClient logger removed — the outbound URL carries
-// the query, and the default handler logs would write it at Information. No retries and no resilience
-// handler: a 3 s budget per provider is enforced in the client, and a miss is a 503.
-foreach (var (client, baseAddress) in new[]
-{
-    (typeof(Odyssey.Core.Journal.Geocoding.KartverketLocationSearch), Odyssey.Core.Journal.Geocoding.KartverketLocationSearch.BaseAddress),
-    (typeof(Odyssey.Core.Journal.Geocoding.OpenMeteoLocationSearch), Odyssey.Core.Journal.Geocoding.OpenMeteoLocationSearch.BaseAddress),
-})
-{
-    builder.Services.AddHttpClient(client.Name, http =>
-        {
-            http.BaseAddress = new Uri(baseAddress);
-            // The client's own linked token enforces the 3 s; this is only a backstop.
-            http.Timeout = TimeSpan.FromSeconds(10);
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("Odyssey/1.0 (+https://github.com/centralcmd/odyssey)");
-        })
-        .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
-        {
-            AllowAutoRedirect = false,
-            AutomaticDecompression = System.Net.DecompressionMethods.GZip
-                | System.Net.DecompressionMethods.Deflate
-                | System.Net.DecompressionMethods.Brotli,
-        })
-        .RemoveAllLoggers();
-}
-
-builder.Services.AddTransient<Odyssey.Core.Journal.Geocoding.ILocationSearchSource>(sp =>
-    new Odyssey.Core.Journal.Geocoding.KartverketLocationSearch(sp.GetRequiredService<IHttpClientFactory>()
-        .CreateClient(nameof(Odyssey.Core.Journal.Geocoding.KartverketLocationSearch))));
-builder.Services.AddTransient<Odyssey.Core.Journal.Geocoding.ILocationSearchSource>(sp =>
-    new Odyssey.Core.Journal.Geocoding.OpenMeteoLocationSearch(sp.GetRequiredService<IHttpClientFactory>()
-        .CreateClient(nameof(Odyssey.Core.Journal.Geocoding.OpenMeteoLocationSearch))));
-
 // Weather (issue #348). No feature toggle — gated by the weather.* claims, and nothing is fetched until an
 // Admin sets the MET contact. The fetch path is shared with Odyssey.Worker, which runs the schedule; the API
 // fetches only on demand and for the Admin refresh.
 builder.Services.AddWeatherFetching();
-builder.Services.AddScoped<Odyssey.Core.Weather.WeatherReadService>();
-builder.Services.AddScoped<Odyssey.Core.Weather.WeatherHistoryReadService>();
-builder.Services.AddScoped<Odyssey.Core.Weather.WeatherBatchReadService>();
-builder.Services.AddScoped<Odyssey.Core.Weather.WeatherFeedReadService>();
-builder.Services.AddScoped<Odyssey.Core.Weather.WeatherPointService>();
-
-// The purge (N2): bulk ExecuteDelete on a real engine, tracked RemoveRange on the EF InMemory provider,
-// where ExecuteDelete throws.
-if (builder.Configuration.GetValue<bool>("UseInMemoryDatabase") || builder.Environment.IsEnvironment("Testing"))
-{
-    builder.Services.AddScoped<Odyssey.Core.Weather.IWeatherHistoryPurger, Odyssey.Core.Weather.TrackedWeatherHistoryPurger>();
-}
-else
-{
-    builder.Services.AddScoped<Odyssey.Core.Weather.IWeatherHistoryPurger, Odyssey.Core.Weather.RelationalWeatherHistoryPurger>();
-}
+builder.Services.AddWeatherReading(
+    relationalDatabase: !builder.Configuration.GetValue<bool>("UseInMemoryDatabase") && !builder.Environment.IsEnvironment("Testing"));
 
 // Exchange-rate sync (issue #349). The fetch path is shared with Odyssey.Worker, which executes every run; the
 // API reads the provider's list, writes the switches and purges, and only STARTS a manual run.
 builder.Services.AddExchangeRateSync();
-builder.Services.AddScoped<Odyssey.Core.Finance.ExchangeRateSync.ExchangeRateSyncCurrencyService>();
 // Under Testing no worker runs, so run-now executes inline and no test leaves a Running row holding the guard.
 if (builder.Environment.IsEnvironment("Testing"))
 {
@@ -587,25 +459,7 @@ builder.Services.AddStoredFiles();
 // News reader (issue #470): the NewsArticles storage feature, which every host with volumes binds. The fetching job runs
 // in the worker; the API makes no outbound request for news.
 builder.Services.AddNewsReader();
-builder.Services.AddScoped<Odyssey.Core.Internet.News.Reading.INewsArticleSearch, Odyssey.Core.Internet.News.Reading.NewsArticleSearch>();
-builder.Services.AddSingleton<Odyssey.Core.Internet.News.Reading.NewsListCursor>();
-builder.Services.AddScoped<Odyssey.Core.Internet.News.Reading.NewsFeedService>();
-// A feed's uploaded image (issue #647): upload, remove and the inline read.
-builder.Services.AddScoped<Odyssey.Core.Internet.News.CustomImages.NewsFeedCustomImageService>();
-builder.Services.AddScoped<Odyssey.Core.Internet.News.Reading.NewsArticleService>();
-// Full-article extraction requests (issue #605 §5.4); the worker owns the queue and the runner (AddNewsFeedFetching).
-builder.Services.AddScoped<Odyssey.Core.Internet.News.Extraction.NewsArticleExtractionService>();
-// AI full-article extraction (issue #605 Phase 2): the API checks and queues; the worker sends. AddFileAnalysis (below)
-// supplies the shared processor settings and transport timeout this graph reads.
-Odyssey.Core.Internet.News.Extraction.NewsAiExtractionServiceCollectionExtensions.AddNewsAiExtraction(builder.Services);
-builder.Services.AddScoped<Odyssey.Core.Internet.News.Extraction.NewsAiExtractionService>();
-builder.Services.AddSingleton<Odyssey.Core.Internet.News.Reading.PodcastEpisodeCursor>();
-builder.Services.AddScoped<Odyssey.Core.Internet.News.Podcasts.PodcastEpisodeService>();
-builder.Services.AddScoped<Odyssey.Core.Internet.News.Reading.NewsTagService>();
-builder.Services.AddScoped<Odyssey.Core.Internet.News.Reading.NewsStatusService>();
-// OPML import and export (issue #508): the services, and the one-import-at-a-time permit, shared by every request.
-builder.Services.AddScoped<Odyssey.Core.Internet.News.Opml.NewsOpmlImportService>();
-builder.Services.AddScoped<Odyssey.Core.Internet.News.Opml.NewsOpmlExportService>();
+builder.Services.AddNewsReading();
 builder.Services.AddSingleton<Odyssey.Api.NewsOpmlImportLimiter>();
 builder.Services.AddNewsSearchLimiter(builder.Configuration);
 // The manual news run (§5.5 item 27): under Testing no worker runs, so it executes inline, as run-now does for the
@@ -619,17 +473,10 @@ else
     builder.Services.AddSingleton<Odyssey.Api.News.INewsRunDispatcher, Odyssey.Api.News.WorkerNewsRunDispatcher>();
 }
 
-builder.Services.AddScoped<AdminFileExportService>();
-
-// The background-jobs page (issue #409): the run log's read model and the manual run of every job. The recording
-// services are registered by each job's own registration above; the API runs no job and no sweep on a timer.
-builder.Services.AddScoped<Odyssey.Core.Jobs.BackgroundJobsService>();
-
 // File analysis (issue #444): options, the settings lookup, the prompt template, the API-key handler, the provider's
 // typed client with its resilience pipeline, the enqueue service and the queue. ONE registration shared with the
 // worker, which performs the transfer — so the redirect, credential and retry posture cannot differ between hosts.
 builder.Services.AddFileAnalysis(builder.Configuration);
-builder.Services.AddScoped<FileAnalysisService>();
 
 // Data Protection, registered UNCONDITIONALLY (issue #444 §10). Before this it was registered only
 // when a keys path was configured, leaving the framework's implicit registration — an ephemeral or
