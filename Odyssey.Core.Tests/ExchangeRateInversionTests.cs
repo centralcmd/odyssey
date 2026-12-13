@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Extensions.Time.Testing;
 using Odyssey.Context;
 using Odyssey.Core.Finance;
 using Odyssey.Core.Finance.ExchangeRateSync;
@@ -21,7 +22,7 @@ public class ExchangeRateInversionTests
     private static readonly Guid Low = Guid.Parse("00000000-0000-0000-0000-000000000001");
     private static readonly Guid High = Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff");
 
-    private readonly ExchangeRateSyncTests.MutableClock clock = new(Now);
+    private readonly FakeTimeProvider clock = new(new DateTimeOffset(Now, TimeSpan.Zero));
 
     private static OdysseyContext Create()
     {

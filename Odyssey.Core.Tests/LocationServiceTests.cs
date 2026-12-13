@@ -1,5 +1,6 @@
 using Odyssey.Core.Locations;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
 using Odyssey.Core.Journal;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Journal;
@@ -154,7 +155,7 @@ public class LocationServiceTests
     public async Task A_save_that_changes_nothing_leaves_the_edit_stamp_alone()
     {
         using var context = TestContextFactory.CreateJournal();
-        var service = new LocationService(context, new StepClock(new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero)));
+        var service = new LocationService(context, StepClock(new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero)));
         var cabin = await service.Create(Cabin(), UserId);
 
         var saved = await service.Update(cabin.LocationId, AsUpdate(cabin), "someone-else", claims: LocationClaims.Trusted);
@@ -168,7 +169,7 @@ public class LocationServiceTests
     public async Task An_edit_by_another_member_stamps_the_editor_and_keeps_the_creator()
     {
         using var context = TestContextFactory.CreateJournal();
-        var service = new LocationService(context, new StepClock(new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero)));
+        var service = new LocationService(context, StepClock(new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero)));
         var cabin = await service.Create(Cabin(), UserId);
 
         var saved = await service.Update(cabin.LocationId, AsUpdate(cabin) with { Description = "New key spot" }, "someone-else", claims: LocationClaims.Trusted);
@@ -240,7 +241,7 @@ public class LocationServiceTests
     public async Task Sorts_by_each_key_in_both_directions(LocationSortBy sortBy, SortDirection dir, string[] expected)
     {
         using var context = TestContextFactory.CreateJournal();
-        var clock = new StepClock(new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero));
+        var clock = StepClock(new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero));
         var service = new LocationService(context, clock);
         var created = new List<ExistingLocation>();
         foreach (var name in new[] { "Bravo", "Charlie", "Alpha" })
@@ -348,14 +349,7 @@ public class LocationServiceTests
         Assert.Contains(logger.Messages, line => line.Contains("restored by", StringComparison.Ordinal));
     }
 
-    private sealed class StepClock(DateTimeOffset start) : TimeProvider
-    {
-        private DateTimeOffset now = start;
-
-        public override DateTimeOffset GetUtcNow()
-        {
-            now = now.AddMinutes(1);
-            return now;
-        }
-    }
+    /// <summary>A clock one minute later at every read, the first read included, so each stamp differs.</summary>
+    private static FakeTimeProvider StepClock(DateTimeOffset start) =>
+        new(start.AddMinutes(1)) { AutoAdvanceAmount = TimeSpan.FromMinutes(1) };
 }

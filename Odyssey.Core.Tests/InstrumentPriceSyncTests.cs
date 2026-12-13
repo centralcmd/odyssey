@@ -297,7 +297,7 @@ public class InstrumentPriceSyncTests
         Assert.Equal(JobFailureCategory.ProviderRateLimited, state.BackOffReason);
 
         // Still inside the back-off: a later run makes no request.
-        harness.Clock.Now = Now.AddHours(1);
+        harness.Clock.SetUtcNow(new DateTimeOffset(Now.AddHours(1), TimeSpan.Zero));
         harness.Handler.Requests.Clear();
         await harness.ExecuteManualAsync();
         Assert.Empty(harness.Handler.Requests);
@@ -374,7 +374,7 @@ public class InstrumentPriceSyncTests
         await harness.BindAsync(await harness.AddInstrumentAsync("DNB"), FakePrimarySource.DeclaredKey, 1);
 
         await harness.Sync.RunScheduledIfDueAsync();
-        harness.Clock.Now = Now.AddMinutes(30);
+        harness.Clock.SetUtcNow(new DateTimeOffset(Now.AddMinutes(30), TimeSpan.Zero));
         await harness.ExecuteManualAsync();
 
         Assert.Single(harness.Handler.Requests);
@@ -383,7 +383,7 @@ public class InstrumentPriceSyncTests
         Assert.Equal(1, state.RequestCount);
 
         // A new Oslo day rolls the counter over.
-        harness.Clock.Now = Now.AddDays(1);
+        harness.Clock.SetUtcNow(new DateTimeOffset(Now.AddDays(1), TimeSpan.Zero));
         await harness.ExecuteManualAsync();
         Assert.Equal(2, harness.Handler.Requests.Count);
     }
@@ -463,7 +463,7 @@ public class InstrumentPriceSyncTests
         binding.BackfilledFrom = null;
         await harness.Store.SaveChangesAsync();
         harness.Store.ChangeTracker.Clear();
-        harness.Clock.Now = Now.AddMinutes(30);
+        harness.Clock.SetUtcNow(new DateTimeOffset(Now.AddMinutes(30), TimeSpan.Zero));
         var run = await harness.RunAsync((await harness.ExecuteManualAsync())!.Value);
 
         Assert.Equal(0, run.PricesInserted);
@@ -561,77 +561,6 @@ public class InstrumentPriceSyncTests
         return days;
     }
 
-    /// <summary>
-    /// A wall clock the test sets. Its timers fire at once and record what they were asked to wait: the transport's
-    /// retry back-off is asserted by its requested length rather than slept through. When <see cref="Jumping"/> is set
-    /// (issue #447 A7), each timer also moves the clock forward by its due time, so a paced run takes no wall time and
-    /// the spacing it kept can be read off the clock.
-    /// </summary>
-    internal sealed class SettableClock(DateTime now) : TimeProvider
-    {
-        private readonly object sync = new();
-        private readonly System.Collections.Concurrent.ConcurrentQueue<TimeSpan> requestedDelays = new();
-        private DateTime current = now;
-
-        public DateTime Now
-        {
-            get
-            {
-                lock (sync)
-                {
-                    return current;
-                }
-            }
-
-            set
-            {
-                lock (sync)
-                {
-                    current = value;
-                }
-            }
-        }
-
-        public bool Jumping { get; set; }
-
-        public IReadOnlyList<TimeSpan> RequestedDelays => [.. requestedDelays];
-
-        public override DateTimeOffset GetUtcNow() => new(Now, TimeSpan.Zero);
-
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
-        {
-            requestedDelays.Enqueue(dueTime);
-            if (dueTime == Timeout.InfiniteTimeSpan)
-            {
-                return base.CreateTimer(callback, state, dueTime, period);
-            }
-
-            if (!Jumping)
-            {
-                return base.CreateTimer(callback, state, TimeSpan.Zero, period);
-            }
-
-            lock (sync)
-            {
-                current += dueTime;
-            }
-
-            ThreadPool.QueueUserWorkItem(_ => callback(state));
-            return new FiredTimer();
-        }
-
-        private sealed class FiredTimer : ITimer
-        {
-            public bool Change(TimeSpan dueTime, TimeSpan period) => false;
-
-            public void Dispose()
-            {
-            }
-
-            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
-        }
-    }
-
     internal sealed class SettableSecrets : ISecretSettingsReader
     {
         public SecretResult Result { get; set; } = SecretResult.Found(SyncHarness.Secret);
@@ -683,7 +612,7 @@ public class InstrumentPriceSyncTests
             scope = provider.CreateAsyncScope();
         }
 
-        public SettableClock Clock { get; } = new(Now);
+        public ImmediateTimerClock Clock { get; } = new(Now);
 
         public SettableSecrets Secrets { get; } = new();
 
@@ -754,7 +683,7 @@ public class InstrumentPriceSyncTests
         public async Task<Guid?> ExecuteManualAsync()
         {
             Store.ChangeTracker.Clear();
-            var at = Clock.Now;
+            var at = Clock.UtcNow;
             var run = new InstrumentPriceSyncJobRun
             {
                 JobRunId = Guid.NewGuid(),

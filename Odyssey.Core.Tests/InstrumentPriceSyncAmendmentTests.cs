@@ -43,7 +43,7 @@ public class InstrumentPriceSyncAmendmentTests
             Quota = new SourceRequestQuota(provider.GetRequiredService<IServiceScopeFactory>(), Clock);
         }
 
-        public InstrumentPriceSyncTests.SettableClock Clock { get; } = new(Now);
+        public ImmediateTimerClock Clock { get; } = new(Now);
 
         public SourceRequestQuota Quota { get; }
 
@@ -81,7 +81,7 @@ public class InstrumentPriceSyncAmendmentTests
         await using var harness = new QuotaHarness();
         for (var hour = 0; hour < 2; hour++)
         {
-            harness.Clock.Now = Now.AddHours(hour);
+            harness.Clock.SetUtcNow(new DateTimeOffset(Now.AddHours(hour), TimeSpan.Zero));
             while (await harness.Quota.TryReserveAsync("s", HourlyLimits, CancellationToken.None) == QuotaReservation.Reserved)
             {
             }
@@ -95,12 +95,13 @@ public class InstrumentPriceSyncAmendmentTests
     public async Task The_hour_bucket_only_moves_forward()
     {
         await using var harness = new QuotaHarness();
-        harness.Clock.Now = Now.AddMinutes(30);
+        harness.Clock.SetUtcNow(new DateTimeOffset(Now.AddMinutes(30), TimeSpan.Zero));
         await harness.Quota.TryReserveAsync("s", HourlyLimits, CancellationToken.None);
         await harness.Quota.TryReserveAsync("s", HourlyLimits, CancellationToken.None);
 
-        // A replica whose clock lags by an hour counts against the newer bucket instead of resetting it.
-        harness.Clock.Now = Now.AddMinutes(-30);
+        // A replica whose clock lags by an hour counts against the newer bucket instead of resetting it. Only
+        // AdjustTime moves the clock back.
+        harness.Clock.AdjustTime(new DateTimeOffset(Now.AddMinutes(-30), TimeSpan.Zero));
         Assert.Equal(QuotaReservation.Reserved, await harness.Quota.TryReserveAsync("s", HourlyLimits, CancellationToken.None));
         Assert.Equal(QuotaReservation.HourCapReached, await harness.Quota.TryReserveAsync("s", HourlyLimits, CancellationToken.None));
         var state = await harness.StateAsync();
@@ -108,7 +109,7 @@ public class InstrumentPriceSyncAmendmentTests
         Assert.Equal(3, state.RequestHourCount);
 
         // The next hour rolls the bucket over.
-        harness.Clock.Now = Now.AddHours(1);
+        harness.Clock.SetUtcNow(new DateTimeOffset(Now.AddHours(1), TimeSpan.Zero));
         Assert.Equal(QuotaReservation.Reserved, await harness.Quota.TryReserveAsync("s", HourlyLimits, CancellationToken.None));
         state = await harness.StateAsync();
         Assert.Equal(Now.AddHours(1), state.RequestHourUtc);
@@ -128,14 +129,14 @@ public class InstrumentPriceSyncAmendmentTests
         await harness.Sync.RunScheduledIfDueAsync();
         for (var minutes = 5; minutes < 60; minutes += 5)
         {
-            harness.Clock.Now = Now.AddMinutes(minutes);
+            harness.Clock.SetUtcNow(new DateTimeOffset(Now.AddMinutes(minutes), TimeSpan.Zero));
             await harness.ExecuteManualAsync();
         }
 
         Assert.Equal(4, harness.Handler.Requests.Count);
 
         // The next hour's bucket is fresh. One run spends at most the forward half of its budget on new bindings.
-        harness.Clock.Now = Now.AddHours(1);
+        harness.Clock.SetUtcNow(new DateTimeOffset(Now.AddHours(1), TimeSpan.Zero));
         await harness.ExecuteManualAsync();
         Assert.Equal(6, harness.Handler.Requests.Count);
     }
@@ -156,14 +157,14 @@ public class InstrumentPriceSyncAmendmentTests
         Assert.Null(before.HourlyLimitResetsAtUtc);
 
         await harness.Sync.RunScheduledIfDueAsync();
-        harness.Clock.Now = Now.AddMinutes(5);
+        harness.Clock.SetUtcNow(new DateTimeOffset(Now.AddMinutes(5), TimeSpan.Zero));
         await harness.ExecuteManualAsync();
 
         var capped = (await harness.Admin.GetStatusAsync()).Sources.Single(s => s.Key == FakePrimarySource.DeclaredKey);
         Assert.Equal(2, capped.RequestsThisHour);
         Assert.Equal(Now.AddHours(1), capped.HourlyLimitResetsAtUtc);
 
-        harness.Clock.Now = Now.AddHours(1);
+        harness.Clock.SetUtcNow(new DateTimeOffset(Now.AddHours(1), TimeSpan.Zero));
         var next = (await harness.Admin.GetStatusAsync()).Sources.Single(s => s.Key == FakePrimarySource.DeclaredKey);
         Assert.Equal(0, next.RequestsThisHour);
         Assert.Null(next.HourlyLimitResetsAtUtc);
@@ -265,7 +266,7 @@ public class InstrumentPriceSyncAmendmentTests
         Assert.Equal(Today.AddDays(-1), (await harness.BindingAsync(instrument, FakePrimarySource.DeclaredKey)).NewestFetched);
 
         omitToday = false;
-        harness.Clock.Now = Now.AddHours(10);
+        harness.Clock.SetUtcNow(new DateTimeOffset(Now.AddHours(10), TimeSpan.Zero));
         await harness.ExecuteManualAsync();
 
         Assert.Equal(Today, (await harness.BindingAsync(instrument, FakePrimarySource.DeclaredKey)).NewestFetched);
@@ -329,7 +330,7 @@ public class InstrumentPriceSyncAmendmentTests
     {
         // A Saturday: Friday's close is the newest there is, so the watermark stays short of today after the run.
         await using var harness = new SyncHarness(historyDays: 5, intervalHours: 24);
-        harness.Clock.Now = new DateTime(2026, 10, 24, 10, 0, 0, DateTimeKind.Utc);
+        harness.Clock.SetUtcNow(new DateTimeOffset(new DateTime(2026, 10, 24, 10, 0, 0, DateTimeKind.Utc), TimeSpan.Zero));
         var instrument = await harness.AddInstrumentAsync("EQNR");
         await harness.BindAsync(instrument, FakePrimarySource.DeclaredKey, 1);
 
@@ -337,9 +338,9 @@ public class InstrumentPriceSyncAmendmentTests
 
         Assert.True(run.PricesInserted > 0);
         var binding = await harness.BindingAsync(instrument, FakePrimarySource.DeclaredKey);
-        Assert.True(binding.NewestFetched < OsloDate.FromUtc(harness.Clock.Now));
+        Assert.True(binding.NewestFetched < OsloDate.FromUtc(harness.Clock.UtcNow));
         // The run asked for the window and the history is complete: nothing is left for a catch-up to do.
-        Assert.Equal(harness.Clock.Now.AddHours(24), await harness.Sync.NextRunAtUtcAsync());
+        Assert.Equal(harness.Clock.UtcNow.AddHours(24), await harness.Sync.NextRunAtUtcAsync());
     }
 
     [Fact]
@@ -377,7 +378,7 @@ public class InstrumentPriceSyncAmendmentTests
         var calls = 0;
         harness.Handler.Respond = request =>
         {
-            sentAt.Add(harness.Clock.Now);
+            sentAt.Add(harness.Clock.UtcNow);
             // The first request fails once and is retried after a back-off far shorter than the spacing.
             return ++calls == 1 ? ScriptedPriceHandler.Status(HttpStatusCode.ServiceUnavailable) : ScriptedPriceHandler.WeekdayCloses("NOK")(request);
         };
@@ -446,7 +447,7 @@ public class InstrumentPriceSyncAmendmentTests
         while (await harness.Store.InstrumentPriceSourceBindings.AnyAsync(b => b.SourceKey == FakePrimarySource.DeclaredKey && b.NewestFetched == null))
         {
             Assert.True(++runs <= 6, "The watchlist never filled.");
-            harness.Clock.Now = (await harness.Sync.NextRunAtUtcAsync())!.Value;
+            harness.Clock.SetUtcNow(new DateTimeOffset((await harness.Sync.NextRunAtUtcAsync())!.Value, TimeSpan.Zero));
             var before = harness.Handler.Requests.Count;
             var runId = await harness.Sync.RunScheduledIfDueAsync();
             Assert.NotNull(runId);
@@ -504,7 +505,7 @@ public class InstrumentPriceSyncAmendmentTests
         await harness.Sync.RunScheduledIfDueAsync();
         Assert.Single(harness.Handler.Requests);
 
-        harness.Clock.Now = Now.AddHours(6);
+        harness.Clock.SetUtcNow(new DateTimeOffset(Now.AddHours(6), TimeSpan.Zero));
         await harness.ExecuteManualAsync();
         Assert.Single(harness.Handler.Requests);
         // The Admin surface says when it is asked again.
@@ -516,14 +517,14 @@ public class InstrumentPriceSyncAmendmentTests
             Bindings = [new InstrumentPriceBindingInput { SourceKey = FakePrimarySource.DeclaredKey, SourceSymbol = "BAD", Enabled = true }],
         };
         await harness.Admin.ReplaceBindingsAsync(instrument, list, "admin");
-        harness.Clock.Now = Now.AddHours(7);
+        harness.Clock.SetUtcNow(new DateTimeOffset(Now.AddHours(7), TimeSpan.Zero));
         await harness.ExecuteManualAsync();
         Assert.Single(harness.Handler.Requests);
 
         // Disabling and re-enabling is an edit: the next run asks again.
         list.Bindings[0].Enabled = false;
         await harness.Admin.ReplaceBindingsAsync(instrument, list, "admin");
-        harness.Clock.Now = Now.AddHours(8);
+        harness.Clock.SetUtcNow(new DateTimeOffset(Now.AddHours(8), TimeSpan.Zero));
         list.Bindings[0].Enabled = true;
         await harness.Admin.ReplaceBindingsAsync(instrument, list, "admin");
         harness.Store.ChangeTracker.Clear();
@@ -532,7 +533,7 @@ public class InstrumentPriceSyncAmendmentTests
         Assert.Equal(2, harness.Handler.Requests.Count);
 
         // And a new Oslo day does too (Oslo is UTC+2 here, so 22:00 UTC is midnight).
-        harness.Clock.Now = new DateTime(2026, 10, 23, 22, 0, 1, DateTimeKind.Utc);
+        harness.Clock.SetUtcNow(new DateTimeOffset(new DateTime(2026, 10, 23, 22, 0, 1, DateTimeKind.Utc), TimeSpan.Zero));
         await harness.ExecuteManualAsync();
         Assert.Equal(3, harness.Handler.Requests.Count);
     }
@@ -550,7 +551,7 @@ public class InstrumentPriceSyncAmendmentTests
         await harness.Sync.RunScheduledIfDueAsync();
         harness.Handler.Requests.Clear();
 
-        harness.Clock.Now = Now.AddHours(1);
+        harness.Clock.SetUtcNow(new DateTimeOffset(Now.AddHours(1), TimeSpan.Zero));
         await SetSecondaryWatermarkBackAsync(harness, instrument);
         await harness.ExecuteManualAsync();
 
@@ -593,7 +594,7 @@ public class InstrumentPriceSyncAmendmentTests
         Assert.Equal(Weekdays(Today.AddDays(-5), Today), run.PricesInserted);
         Assert.All(await harness.Store.InstrumentPrices.ToListAsync(), p => Assert.Equal("tiingo", p.SourceKey));
 
-        harness.Clock.Now = Now.AddDays(1).AddHours(8);
+        harness.Clock.SetUtcNow(new DateTimeOffset(Now.AddDays(1).AddHours(8), TimeSpan.Zero));
         await harness.ExecuteManualAsync();
         Assert.Equal(3, harness.Handler.Requests.Count);
     }
@@ -624,7 +625,7 @@ public class InstrumentPriceSyncAmendmentTests
         var sentAt = new List<DateTime>();
         harness.Handler.Respond = request =>
         {
-            sentAt.Add(harness.Clock.Now);
+            sentAt.Add(harness.Clock.UtcNow);
             return TiingoFixtures.Healthy(request);
         };
 
@@ -674,7 +675,7 @@ public class InstrumentPriceSyncAmendmentTests
         Assert.All(await harness.Store.InstrumentPriceSourceBindings.AsNoTracking().ToListAsync(), b => Assert.Null(b.LastFailure));
 
         harness.Secrets.Result = SecretResult.Unreadable;
-        harness.Clock.Now = Now.AddHours(1);
+        harness.Clock.SetUtcNow(new DateTimeOffset(Now.AddHours(1), TimeSpan.Zero));
         var run = await harness.RunAsync((await harness.ExecuteManualAsync())!.Value);
 
         Assert.Empty(harness.Handler.Requests);

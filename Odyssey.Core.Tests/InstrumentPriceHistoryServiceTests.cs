@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using Odyssey.Context;
 using Odyssey.Core.Finance;
 using Odyssey.Core.Finance.Instruments;
@@ -18,7 +19,7 @@ public class InstrumentPriceHistoryServiceTests
     // A Wednesday, mid-afternoon in Oslo.
     private static readonly DateTime Now = new(2026, 10, 21, 13, 0, 0, DateTimeKind.Utc);
 
-    private readonly ExchangeRateSyncTests.MutableClock clock = new(Now);
+    private readonly FakeTimeProvider clock = new(new DateTimeOffset(Now, TimeSpan.Zero));
 
     private static Instrument Stock(string symbol, string currency, bool onDashboard = true, DateTime? archived = null) => new()
     {

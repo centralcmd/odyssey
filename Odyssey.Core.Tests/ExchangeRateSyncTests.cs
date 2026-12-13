@@ -8,6 +8,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Odyssey.Context;
 using Odyssey.Core.Finance;
 using Odyssey.Core.Finance.ExchangeRateSync;
@@ -559,7 +560,7 @@ public class ExchangeRateSyncTests
         }
 
         await using var context = new OdysseyContext(Options(rival));
-        var clock = new MutableClock(Now);
+        var clock = new FakeTimeProvider(new DateTimeOffset(Now, TimeSpan.Zero));
         var client = new NorgesBankClient(new HttpClient(new StubProvider()) { BaseAddress = new Uri(NorgesBankClient.BaseAddress) }, ExchangeRateSyncPacing.None);
         var sync = new ExchangeRateSyncService(
             context, client,
@@ -600,7 +601,7 @@ public class ExchangeRateSyncTests
         }
 
         await using var context = new OdysseyContext(Options(rival));
-        var clock = new MutableClock(Now + ExchangeRateSyncConstants.UnclaimedRequestTimeout + TimeSpan.FromSeconds(1));
+        var clock = new FakeTimeProvider(new DateTimeOffset(Now + ExchangeRateSyncConstants.UnclaimedRequestTimeout + TimeSpan.FromSeconds(1), TimeSpan.Zero));
         var client = new NorgesBankClient(new HttpClient(new StubProvider()) { BaseAddress = new Uri(NorgesBankClient.BaseAddress) }, ExchangeRateSyncPacing.None);
         var sync = new ExchangeRateSyncService(
             context, client,
@@ -725,7 +726,7 @@ public class ExchangeRateSyncTests
         var status = await harness.Sync.GetStatusAsync();
         Assert.Equal(ExchangeRateSyncState.BackingOff, status.State);
         Assert.Equal(3, status.ConsecutiveFailures);
-        Assert.Equal(harness.Clock.UtcNow.AddMinutes(-1).AddHours(48), status.NextRunAtUtc);
+        Assert.Equal(harness.Clock.GetUtcNow().UtcDateTime.AddMinutes(-1).AddHours(48), status.NextRunAtUtc);
 
         harness.Provider.FailData = false;
         await harness.RunAsync(ExchangeRateSyncTrigger.Scheduled);
@@ -1165,7 +1166,7 @@ public class ExchangeRateSyncTests
     {
         await using var harness = await CaughtUpAsync();
         harness.Clock.Advance(TimeSpan.FromDays(20));
-        var finished = harness.Clock.UtcNow.AddMinutes(-1);
+        var finished = harness.Clock.GetUtcNow().UtcDateTime.AddMinutes(-1);
 
         // The newest fetched date is 20 days behind and the last run found nothing: an outage, not a
         // capped forward fill, so the ordinary interval applies.
@@ -1533,7 +1534,7 @@ public class ExchangeRateSyncTests
         var usd = Assert.Single(await h.Currencies.ProjectAllAsync(), item => item.CurrencyCode == "USD");
 
         Assert.True(status.SupportedListAvailable);
-        Assert.Equal(h.Clock.UtcNow, status.SupportedListFetchedAtUtc);
+        Assert.Equal(h.Clock.GetUtcNow().UtcDateTime, status.SupportedListFetchedAtUtc);
         Assert.True(usd.Supported);
         Assert.Equal(requests, SeriesRequests(h));
     }
@@ -1551,7 +1552,7 @@ public class ExchangeRateSyncTests
         h.Clock.Advance(ExchangeRateSyncConstants.SupportedListRefreshInterval);
         var status = await h.Sync.RefreshStatusAsync();
         Assert.True(SeriesRequests(h) > afterFirst);
-        Assert.Equal(h.Clock.UtcNow, status.SupportedListFetchedAtUtc);
+        Assert.Equal(h.Clock.GetUtcNow().UtcDateTime, status.SupportedListFetchedAtUtc);
     }
 
     [Fact]
@@ -1619,7 +1620,7 @@ public class ExchangeRateSyncTests
 
     private sealed class Harness : IAsyncDisposable
     {
-        private Harness(OdysseyContext context, StubProvider provider, MutableClock clock, FakeSettings settings)
+        private Harness(OdysseyContext context, StubProvider provider, FakeTimeProvider clock, FakeSettings settings)
         {
             Context = context;
             Settings = settings;
@@ -1640,7 +1641,7 @@ public class ExchangeRateSyncTests
 
         public StubProvider Provider { get; }
 
-        public MutableClock Clock { get; }
+        public FakeTimeProvider Clock { get; }
 
         public FakeSettings Settings { get; }
 
@@ -1657,7 +1658,7 @@ public class ExchangeRateSyncTests
                 new Currency { CurrencyCode = "NOK", Name = "Norwegian Krone", MinorUnits = 2, Symbol = "kr" },
                 new Currency { CurrencyCode = "RUB", Name = "Russian Ruble", MinorUnits = 2, Symbol = "₽" });
             await context.SaveChangesAsync();
-            return new Harness(context, new StubProvider(), new MutableClock(Now), new FakeSettings { Start = start });
+            return new Harness(context, new StubProvider(), new FakeTimeProvider(new DateTimeOffset(Now, TimeSpan.Zero)), new FakeSettings { Start = start });
         }
 
         public async Task EnableAsync(string code, DateOnly? start = null, DateOnly? backfilledFrom = null)
@@ -1668,7 +1669,7 @@ public class ExchangeRateSyncTests
                 Enabled = true,
                 HistoryStartDate = start,
                 BackfilledFrom = backfilledFrom,
-                UpdatedAtUtc = Clock.UtcNow,
+                UpdatedAtUtc = Clock.GetUtcNow().UtcDateTime,
             });
             await Context.SaveChangesAsync();
             Context.ChangeTracker.Clear();
@@ -1711,17 +1712,6 @@ public class ExchangeRateSyncTests
                 ? throw new InvalidOperationException("boom")
                 : Task.FromResult(new ExchangeRateSyncSettings(Start, IntervalHours, ReadFailed));
         }
-    }
-
-    internal sealed class MutableClock(DateTime start) : TimeProvider
-    {
-        private DateTimeOffset now = new(start, TimeSpan.Zero);
-
-        public DateTime UtcNow => now.UtcDateTime;
-
-        public void Advance(TimeSpan by) => now += by;
-
-        public override DateTimeOffset GetUtcNow() => now;
     }
 
     /// <summary>
