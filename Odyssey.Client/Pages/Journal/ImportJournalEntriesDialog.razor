@@ -62,7 +62,7 @@
 
                 <ImportResultSummary Prefix="cal-imp" AddedIcon="note_add" AddedCount="Result.ImportedCount" UpdatedCount="Result.UpdatedCount"
                                      SkippedCount="SkippedTotal" SkipsHeading="Skipped entries, by reason"
-                                     SkipGroups="@(Result.Skipped.Select(g => new ImportResultSummary.Group(g.Reason, g.Count, g.SampleTitles)))"
+                                     SkipGroups="SkipGroups"
                                      SampleIcon="menu_book" SampleText="@(t => string.IsNullOrWhiteSpace(t) ? "Untitled entry" : t)"
                                      CleanText="Every entry in the file imported cleanly."
                                      OpenReasons="OpenReasons" OnToggle="ToggleReason">

@@ -386,4 +386,30 @@ public class TuningLookupDegradationTests
 
         Assert.Equal(SystemSettingsDefaults.AccountMaxSmartTagsPerAccount, degraded.MaxSmartTagsPerAccount);
     }
+
+    /// <summary>
+    /// <c>IntLimitsLookup</c> never caches a degraded reading (issue #718 DU-2): the next read on the same cache,
+    /// once the store answers again, returns the stored value rather than the fallback for a further 30s.
+    /// </summary>
+    [Fact]
+    public async Task A_degraded_reading_is_not_cached()
+    {
+        var dbName = Guid.NewGuid().ToString();
+        var seeded = CreateContext(dbName);
+        await SeedAsync(seeded, (SystemSettingsKeys.AccountMaxSmartTagsPerAccount, "40"));
+        var cache = new MemoryCache(new MemoryCacheOptions());
+
+        var broken = CreateContext(dbName);
+        await broken.DisposeAsync();
+        var degraded = await new AccountLimitsLookup(broken, cache, NullLogger<AccountLimitsLookup>.Instance).GetAsync();
+
+        Assert.True(degraded.IsDegraded);
+        Assert.False(cache.TryGetValue(AccountCacheKey, out _));
+
+        var live = await new AccountLimitsLookup(
+            CreateContext(dbName), cache, NullLogger<AccountLimitsLookup>.Instance).GetAsync();
+
+        Assert.False(live.IsDegraded);
+        Assert.Equal(40, live.MaxSmartTagsPerAccount);
+    }
 }

@@ -53,7 +53,7 @@
 
                 <ImportResultSummary Prefix="cal-imp" AddedIcon="add_task" AddedCount="Result.ImportedCount" UpdatedCount="Result.UpdatedCount"
                                      SkippedCount="SkippedTotal" SkipsHeading="Skipped tasks, by reason"
-                                     SkipGroups="@(Result.Skipped.Select(g => new ImportResultSummary.Group(g.Reason, g.Count, g.SampleTitles)))"
+                                     SkipGroups="SkipGroups"
                                      SampleIcon="playlist_remove" SampleText="@(t => string.IsNullOrWhiteSpace(t) ? "Untitled task" : t)"
                                      CleanText="Every task in the file imported cleanly."
                                      OpenReasons="OpenReasons" OnToggle="ToggleReason" />

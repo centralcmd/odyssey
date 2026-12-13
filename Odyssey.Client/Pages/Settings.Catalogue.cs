@@ -49,6 +49,9 @@ public partial class Settings
         Action<Settings, SystemSettingsDto>? Load = null,
         Action<Settings, SystemSettingsUpdate>? Write = null,
         decimal DecimalMin = 0m, decimal DecimalMax = 0m,
+        // The server-published CEILING. On a row that names it, the static Max is only the bound shown before the
+        // settings load (a bare literal there is that placeholder, not a missed SystemSettingsBounds conversion);
+        // once loaded the control, the check and the error text all read the published value.
         Func<SystemSettingsDto, int>? MaxFrom = null,
         // The server-published FLOOR, mirroring MaxFrom. Needed by issue #434's one raise-only key:
         // without it a published floor has no route to the control at all — the controls bind
