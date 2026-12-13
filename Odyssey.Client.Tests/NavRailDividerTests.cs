@@ -10,6 +10,7 @@ namespace Odyssey.Client.Tests;
 /// AppShell.jsx): Finance's Money, Commitments and Reference, and the dashboards' own groups, run on as one
 /// column of buttons.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class NavRailDividerTests
 {
     [Theory]

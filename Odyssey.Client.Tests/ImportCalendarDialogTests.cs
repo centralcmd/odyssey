@@ -18,12 +18,14 @@ namespace Odyssey.Client.Tests;
 /// they prove. The page's half of the hand-off (the toast and the refresh it owns) is
 /// <see cref="CalendarPageIcsTests"/>.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class ImportCalendarDialogTests
 {
     static ImportCalendarDialogTests() => BunitContext.DefaultWaitTimeout = TimeSpan.FromSeconds(10);
 
     private const long Megabyte = 1L << 20;
 
+    [Trait("Category", "SourceLint")]
     internal sealed class Harness : IAsyncDisposable
     {
         public CalendarIcsTestContext Context { get; } = new();

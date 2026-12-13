@@ -10,6 +10,7 @@ using Xunit;
 namespace Odyssey.Core.Tests.FileStorage;
 
 /// <summary>Put, read and release (issue #346 §3.5; AC 1, 3, 7, 9, 10, 17, 18, 26, 27).</summary>
+[Trait("Category", "SourceLint")]
 public class ObjectStoreTests : FileStorageTestBase
 {
     private static readonly Guid Owner = Guid.Parse("3fa29c0e-8b7d-4e51-a6c2-d9f01b4e7a33");
@@ -145,6 +146,7 @@ public class ObjectStoreTests : FileStorageTestBase
         Assert.Equal(1, await check.ServiceProvider.GetRequiredService<OdysseyContext>().StoredObjects.CountAsync());
     }
 
+    [Trait("Category", "SourceLint")]
     private sealed class ForwardOnlyStream(byte[] data) : Stream
     {
         private int position;

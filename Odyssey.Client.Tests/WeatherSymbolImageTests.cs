@@ -10,6 +10,7 @@ namespace Odyssey.Client.Tests;
 /// legend resolves to a file that is there, every file there is reachable from a code, and none of them can
 /// fetch anything or run a script.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public partial class WeatherSymbolImageTests
 {
     private static readonly string Folder = Path.Combine(ClientSource.Root, "wwwroot", "images", "weather");

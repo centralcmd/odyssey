@@ -21,6 +21,7 @@ namespace Odyssey.Client.Tests;
 /// no menu and its read-only Source text, claim-gated manual-row actions, <c>RowBusy</c> while a delete is in
 /// flight, and the <c>?instrument=</c> / <c>&amp;add=1</c> deep link.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class InstrumentPricesPageTests
 {
     static InstrumentPricesPageTests() => BunitContext.DefaultWaitTimeout = TimeSpan.FromSeconds(10);
@@ -47,6 +48,7 @@ public class InstrumentPricesPageTests
     private static readonly ExistingInstrumentPrice Manual = Price(ManualId, InstrumentPriceSource.Manual, new(2026, 11, 6));
     private static readonly ExistingInstrumentPrice Fetched = Price(FetchedId, InstrumentPriceSource.Fetched, new(2026, 11, 5));
 
+    [Trait("Category", "SourceLint")]
     private sealed class Harness
     {
         public required BunitContext Ctx { get; init; }

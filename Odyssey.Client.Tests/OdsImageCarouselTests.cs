@@ -11,6 +11,7 @@ namespace Odyssey.Client.Tests;
 /// the live region filled only by a user action, the no-alt fallback, one frame ratio, eager
 /// neighbours, "Image unavailable" on failure, and a plain figure for one image.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class OdsImageCarouselTests
 {
     private static readonly IReadOnlyList<OdsCarouselImage> Five =

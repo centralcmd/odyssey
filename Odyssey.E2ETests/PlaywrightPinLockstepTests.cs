@@ -12,6 +12,7 @@ namespace Odyssey.E2ETests;
 /// never there and fails to launch. The rule was documented and still drifted (1.62.0 against 1.63.0), so
 /// it is pinned here. Plain file reads: outside <see cref="StackCollection"/>, no stack needed.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public sealed class PlaywrightPinLockstepTests
 {
     [Fact]

@@ -9,6 +9,7 @@ namespace Odyssey.Client.Tests;
 /// no file-derived string is built as markup (SX7), and the photo tiles keep their target size, focus ring and motion
 /// rules (AC 11). The behaviour behind them is rendered in <see cref="CalendarAttachmentDialogTests"/>.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class CalendarAttachmentSourceLintTests
 {
     private static string Code(string relative) =>

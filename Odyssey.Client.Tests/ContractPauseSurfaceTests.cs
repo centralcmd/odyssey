@@ -25,6 +25,7 @@ namespace Odyssey.Client.Tests;
 /// correctly shaped, not that it fires — and what makes it worth having is that the defect it guards
 /// is a literal in source: a <c>PUT</c> that forgets to carry a stamp forward.
 /// </remarks>
+[Trait("Category", "SourceLint")]
 public class ContractPauseSurfaceTests
 {
     static ContractPauseSurfaceTests() => BunitContext.DefaultWaitTimeout = TimeSpan.FromSeconds(10);

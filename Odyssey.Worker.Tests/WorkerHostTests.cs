@@ -20,6 +20,7 @@ namespace Odyssey.Worker.Tests;
 /// resolves, it runs the weather job, and its key ring reads the API's keys without ever writing one.
 /// Nothing here starts the host, so no test sends a request to MET or opens a database connection.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public sealed class WorkerHostTests : IDisposable
 {
     private readonly DirectoryInfo keys = Directory.CreateTempSubdirectory("odyssey-worker-keys-");
@@ -267,6 +268,7 @@ public sealed class WorkerHostTests : IDisposable
         }
     }
 
+    [Trait("Category", "SourceLint")]
     private sealed class CountingJob : Core.Jobs.IPeriodicJob
     {
         public TaskCompletionSource Ran { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);

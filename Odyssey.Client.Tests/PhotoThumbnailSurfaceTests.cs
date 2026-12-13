@@ -8,6 +8,7 @@ namespace Odyssey.Client.Tests;
 /// Issue #365 AC 12: the source-lint that keeps a photo surface from going back to originals by accident. The defect
 /// is a literal in source — a <c>ContentUrl</c> call, a <c>background-image</c> — which a render test would not see.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class PhotoThumbnailSurfaceTests
 {
     /// <summary>The eight surfaces (§3.2), with the file where each builds its photo image.</summary>

@@ -24,6 +24,7 @@ namespace Odyssey.Client.Tests;
 /// throws, nothing logs, and the UI looks fine.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class FileAnalysisRuntimeSwitchSourceTests
 {
     private static string AccountFilesSection =>

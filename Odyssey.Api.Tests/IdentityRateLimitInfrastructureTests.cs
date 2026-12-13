@@ -34,6 +34,7 @@ namespace Odyssey.Api.Tests;
 /// with their own configuration. This file only pins where the number is allowed to differ.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class IdentityRateLimitInfrastructureTests
 {
     private const string PermitLimitVariable = "RateLimiting__Identity__PermitLimit";

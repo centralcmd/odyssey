@@ -18,6 +18,7 @@ namespace Odyssey.Client.Tests;
 /// The Books frontend's pure rules (issue #571; design system · docs/components-books.md): the Library nav module,
 /// the EPUB upload content type, the display registries, the claim-gated counts, and the one-array link PUT.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class BooksClientTests
 {
     // ── Navigation ────────────────────────────────────────────────────────────────────────────

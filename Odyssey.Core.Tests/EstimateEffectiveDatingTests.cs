@@ -13,6 +13,7 @@ namespace Odyssey.Core.Tests;
 /// that no estimate service grows a second copy, which is what keeps the anti-divergence argument true
 /// after merge rather than only at it.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class EstimateEffectiveDatingTests
 {
     private static readonly DateTime Jan1 = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);

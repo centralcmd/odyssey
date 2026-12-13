@@ -11,6 +11,7 @@ namespace Odyssey.Client.Tests;
 /// Google Fonts and CDNs. An <c>@import</c> or <c>url()</c> carried across in such a port would make every
 /// page view a request to that host; this lint is what stops it.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class StylesheetOriginTests
 {
     private static readonly Regex ExternalReference = new(

@@ -34,6 +34,7 @@ namespace Odyssey.Api.Tests;
 /// is a statement and no reflection over the compiled assembly can see it.</item>
 /// </list>
 /// </remarks>
+[Trait("Category", "SourceLint")]
 public sealed class FinanceFileAttributionGuardTests
 {
     /// <summary>

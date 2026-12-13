@@ -15,6 +15,7 @@ namespace Odyssey.MigrationService.Tests;
 /// table classification, the refusal messages, and the fingerprint's pure helpers. The real-engine half is in
 /// <c>Odyssey.IntegrationTests</c>.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public partial class MigrationRebaselineTests
 {
     /// <summary>A relational context that is never dialled: enough for the migrations assembly and the model.</summary>

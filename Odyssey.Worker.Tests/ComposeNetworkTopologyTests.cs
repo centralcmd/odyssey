@@ -9,6 +9,7 @@ namespace Odyssey.Worker.Tests;
 /// networks are internal; the worker gets a 30 s stop grace so a deploy is a graceful stop, never a crash. Read from the
 /// compose files' text, like <see cref="FileStorageDeploymentParityTests"/>, so the test needs no Docker.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public sealed class ComposeNetworkTopologyTests
 {
     [Fact]

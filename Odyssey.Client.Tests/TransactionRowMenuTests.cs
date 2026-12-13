@@ -22,6 +22,7 @@ namespace Odyssey.Client.Tests;
 /// the source lint is what stops a fifth surface from quietly growing a fourth variant.
 /// </para>
 /// </remarks>
+[Trait("Category", "SourceLint")]
 public class TransactionRowMenuTests
 {
     private static IReadOnlyList<OdsMenuItem> Build(

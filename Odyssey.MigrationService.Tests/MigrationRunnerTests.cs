@@ -11,6 +11,7 @@ namespace Odyssey.MigrationService.Tests;
 /// relational round trip: the non-relational short-circuit and the cancellation token deliberately withheld
 /// from <c>MigrateAsync</c> (issue #468).
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class MigrationRunnerTests
 {
     /// <summary>

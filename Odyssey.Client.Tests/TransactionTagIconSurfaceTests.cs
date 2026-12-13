@@ -18,6 +18,7 @@ namespace Odyssey.Client.Tests;
 /// icon picker, the avatar glyph, the transaction row's icon, the tag-admin write body and the shared
 /// transaction-tag option.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class TransactionTagIconSurfaceTests : IAsyncLifetime
 {
     private readonly BunitContext ctx = new();

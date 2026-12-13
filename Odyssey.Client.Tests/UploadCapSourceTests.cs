@@ -23,6 +23,7 @@ namespace Odyssey.Client.Tests;
 /// honouring the administrator's value.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class UploadCapSourceTests
 {
     /// <summary>

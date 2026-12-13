@@ -16,6 +16,7 @@ namespace Odyssey.Client.Tests;
 /// that falls through to the <c>_ =&gt; Asset</c> default is counted on the wrong side of the
 /// balance in the accounts summary.
 /// </remarks>
+[Trait("Category", "SourceLint")]
 public class AccountTypeVisualsTests
 {
     private static readonly AccountType[] AllTypes = Enum.GetValues<AccountType>();

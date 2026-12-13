@@ -25,6 +25,7 @@ namespace Odyssey.Client.Tests;
 /// viewer opened over the calendar event dialog. The picker and the event dialog's Photos field are pinned in
 /// <see cref="AttachPhotosDialogTests"/> and <see cref="CalendarAttachmentDialogTests"/>.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public sealed class PhotoTileRolloutTests
 {
     static PhotoTileRolloutTests() => BunitContext.DefaultWaitTimeout = TimeSpan.FromSeconds(10);

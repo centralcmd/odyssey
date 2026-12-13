@@ -22,6 +22,7 @@ namespace Odyssey.Client.Tests;
 /// failure states, the announcements and the markup-free source.
 /// </summary>
 [Collection(nameof(WeatherWidgetSeam))]
+[Trait("Category", "SourceLint")]
 public partial class WeatherDayHoursTests : IDisposable
 {
     private static readonly Guid PointId = Guid.Parse("6f9619ff-8b86-d011-b42d-00cf4fc964ff");
@@ -602,6 +603,7 @@ public partial class WeatherDayHoursTests : IDisposable
 
     // ── Hosts ─────────────────────────────────────────────────────────────────────────────────────
 
+    [Trait("Category", "SourceLint")]
     private sealed class Claims(IReadOnlyList<string> permissions) : AuthenticationStateProvider
     {
         public override Task<AuthenticationState> GetAuthenticationStateAsync() =>

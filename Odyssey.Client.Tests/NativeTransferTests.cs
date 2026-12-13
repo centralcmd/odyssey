@@ -14,6 +14,7 @@ namespace Odyssey.Client.Tests;
 /// read exactly like the typed client's, so the dialog handles both paths alike — and the service worker must let its
 /// download navigation reach the API.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class NativeTransferTests
 {
     [Fact]
@@ -80,6 +81,7 @@ public class NativeTransferTests
 
     // ── The calendar import's upload (issue #517 §3 step 4, AC 7) ──────────────
 
+    [Trait("Category", "SourceLint")]
     private sealed class TokenHandler : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>

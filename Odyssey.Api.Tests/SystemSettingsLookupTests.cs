@@ -34,6 +34,7 @@ namespace Odyssey.Api.Tests;
 /// the wrong reason.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class SystemSettingsLookupTests
 {
     private const string FinanceCapsCacheKey = "system-settings:finance-request-caps";

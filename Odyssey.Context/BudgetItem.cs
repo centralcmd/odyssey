@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using Microsoft.EntityFrameworkCore;
+using Odyssey.Dtos;
 
 namespace Odyssey.Context;
 
@@ -33,7 +34,7 @@ public class BudgetItem
     public BudgetCategoryType CategoryType { get; set; }
 
     [Required]
-    [Precision(18, 6)]
+    [Precision(MoneyBounds.AmountPrecision, MoneyBounds.AmountScale)]
     public required decimal PlannedAmount { get; set; }
 
     [Required]

@@ -30,6 +30,7 @@ namespace Odyssey.Client.Tests;
 /// shape, then that the header row reads as one style and the empty Created column is gone (issue #274).
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class UsersRowDisclosureTests
 {
     static UsersRowDisclosureTests() => BunitContext.DefaultWaitTimeout = TimeSpan.FromSeconds(10);

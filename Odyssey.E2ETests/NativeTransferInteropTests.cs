@@ -19,6 +19,7 @@ namespace Odyssey.E2ETests;
 /// <c>e2e</c>. The task and journal imports call the same function with no fields and no callback; the last test is
 /// theirs.
 /// </remarks>
+[Trait("Category", "SourceLint")]
 public sealed class NativeTransferInteropTests : IAsyncLifetime
 {
     private const int LargeFileBytes = 48 * 1024 * 1024;

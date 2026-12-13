@@ -23,6 +23,7 @@ namespace Odyssey.Client.Tests;
 /// The exchange-rate sync frontend (issue #351): the eight vocabularies, the status panel's polling,
 /// the currency rows' save behaviour, and the source rules the spec's acceptance criteria name.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public partial class ExchangeRateSyncSurfaceTests
 {
     private static readonly DateTimeOffset Now = new(2026, 10, 23, 8, 40, 0, TimeSpan.Zero);

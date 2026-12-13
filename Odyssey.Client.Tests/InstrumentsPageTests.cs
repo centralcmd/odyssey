@@ -21,6 +21,7 @@ namespace Odyssey.Client.Tests;
 /// The <c>/instruments</c> page (issue #452 §3): claim gating (absent, never greyed), the list states, the row menu,
 /// the saving row, deep links with their pin and focus, and the source rules for the new files.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public sealed class InstrumentsPageTests
 {
     private static readonly string[] Guest = [PermissionClaims.InstrumentsRead];
@@ -56,6 +57,7 @@ public sealed class InstrumentsPageTests
 
     private static ApiResult<T> Ok<T>(T value) => ApiResult<T>.Success(value, HttpStatusCode.OK);
 
+    [Trait("Category", "SourceLint")]
     private sealed class Harness
     {
         public required BunitContext Ctx { get; init; }

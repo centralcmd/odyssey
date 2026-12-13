@@ -14,6 +14,7 @@ namespace Odyssey.Api.Tests;
 /// environment cannot serve real traffic (issue #248). An address in a log sits outside the erasure
 /// path; a reset or confirmation link in a log is a live account-takeover credential.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class SmtpEmailSenderLogRedactionTests
 {
     private const string Address = "Jane.Doe@Example.test";

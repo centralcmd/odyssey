@@ -12,6 +12,7 @@ namespace Odyssey.Client.Tests;
 /// The page returns early off the browser, so its wiring is checked in source and its rule in
 /// <see cref="DashboardFigures.KeptCurrency"/>.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class DashboardNetWorthCurrencyTests
 {
     private static readonly IReadOnlyList<OdsOption> Options =

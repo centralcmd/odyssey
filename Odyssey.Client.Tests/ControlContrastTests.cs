@@ -27,6 +27,7 @@ namespace Odyssey.Client.Tests;
 /// without re-checking what sits on it fails here.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class ControlContrastTests
 {
     /// <summary>WCAG 2.2 SC 1.4.3 (Contrast Minimum) for normal-size text.</summary>

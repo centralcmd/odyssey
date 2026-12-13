@@ -8,6 +8,7 @@ namespace Odyssey.Client.Tests;
 /// the server's cutoff or the Nearby places cap. Both reach the client on each response (<c>maxDistanceKm</c>,
 /// <c>limit</c>), so a literal would drift the moment an Admin changes the setting.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public sealed partial class WeatherNearestSourceLintTests
 {
     private static readonly string[] RetiredNames =

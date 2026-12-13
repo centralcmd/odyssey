@@ -10,6 +10,7 @@ namespace Odyssey.Client.Tests;
 /// Values reach the script through a real environment variable, never an argument, so a trailing newline
 /// survives exactly as it would from compose.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class MapEntrypointScriptTests
 {
     private static readonly string ScriptDirectory = Path.Combine(ClientSource.Root, "nginx", "docker-entrypoint.d");

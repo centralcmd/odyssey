@@ -43,7 +43,7 @@ public static class ApiInteropExtensions
     /// <c>null</c>. The default path for a page that just needs "do it, or tell me why not".
     /// </summary>
     public static T? OrToast<T>(this ApiResult<T> result, ISnackbar snackbar, string failureLead)
-        where T : class
+        where T : class?
     {
         if (result.IsSuccess)
         {
@@ -61,7 +61,7 @@ public static class ApiInteropExtensions
     /// (issue #517).
     /// </summary>
     public static T? OrToast<T>(this ApiResult<T> result, ISnackbar snackbar, string failureLead, bool requireInteraction)
-        where T : class
+        where T : class?
     {
         if (result.IsSuccess)
         {

@@ -20,6 +20,7 @@ namespace Odyssey.Api.Tests;
 /// detaching an unattached file was a <c>204</c> on accounts and transactions; and attach answered
 /// <c>204</c> on two surfaces and an empty <c>201</c> on three.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class OwnedFileSurfaceRulesApiTests(OwnedFileSurfaceRulesApiTests.Host host) : SharedApiHostTests<OwnedFileSurfaceRulesApiTests.Host>(host)
 {
     public enum Surface

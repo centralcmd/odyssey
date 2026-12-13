@@ -9,6 +9,7 @@ namespace Odyssey.Client.Tests;
 /// Pins the client half of term series labels: what a term is CALLED, and how a label folds into the
 /// series key. Every term is a labelled series; there is no kind taxonomy left to fall back on.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class TermSeriesLabelTests
 {
     private static ExistingTerm Term(string? label, string value = "12") => new()

@@ -11,6 +11,7 @@ namespace Odyssey.Client.Tests;
 /// API's origin check only agree while these do, so a provider change that misses one fails here rather
 /// than as a blank map in production.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class MapDefaultsAgreementTests
 {
     private const string Origin = "https://tiles.openfreemap.org";

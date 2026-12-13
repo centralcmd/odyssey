@@ -8,6 +8,7 @@ namespace Odyssey.Client.Tests;
 /// 256 px. The E2E tier checks the laid-out box but skips without a running stack; this pins the declarations
 /// on every build.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class LocationMapFrameCssTests
 {
     private static readonly Lazy<string> Frame = new(() =>

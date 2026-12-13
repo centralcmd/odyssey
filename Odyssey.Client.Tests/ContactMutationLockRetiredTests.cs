@@ -22,6 +22,7 @@ namespace Odyssey.Client.Tests;
 /// <see cref="SourceTree"/>.
 /// </para>
 /// </remarks>
+[Trait("Category", "SourceLint")]
 public class ContactMutationLockRetiredTests
 {
     private static readonly string[] ProjectsThatCouldHostIt =

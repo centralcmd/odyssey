@@ -21,6 +21,7 @@ namespace Odyssey.Client.Tests;
 /// test could not tell any of those from their broken twins.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class ContractSignalPanelTests
 {
     static ContractSignalPanelTests() => BunitContext.DefaultWaitTimeout = TimeSpan.FromSeconds(10);

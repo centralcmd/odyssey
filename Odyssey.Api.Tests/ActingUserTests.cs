@@ -14,6 +14,7 @@ namespace Odyssey.Api.Tests;
 /// which the <c>null</c> pass-through and the thrown <see cref="InvalidOperationException"/> lived),
 /// an <c>"unknown"</c> actor, a bare <c>Unauthorized()</c>, and a raw permission <c>HasClaim</c>.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class ActingUserTests
 {
     [Fact]

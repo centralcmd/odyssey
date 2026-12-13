@@ -22,6 +22,7 @@ namespace Odyssey.Client.Tests;
 /// The four Email transport rows on <c>/settings</c>, the destructive save gate in front of them, and
 /// the two signals beside them (issue #8 — ACs 18, 19, 20, 21, 22, 23, 24, 25).
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class EmailTransportSurfaceTests
 {
     private const string SecurityClaim = PermissionClaims.SystemSettingsSecurityUpdate;

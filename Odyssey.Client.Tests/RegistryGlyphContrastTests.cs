@@ -29,6 +29,7 @@ namespace Odyssey.Client.Tests;
 /// the one the cap was measured against.
 /// </para>
 /// </remarks>
+[Trait("Category", "SourceLint")]
 public sealed class RegistryGlyphContrastTests
 {
     /// <summary>WCAG 2.2 SC 1.4.11 (Non-text Contrast, Level AA) for a meaningful graphic.</summary>

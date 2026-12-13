@@ -23,6 +23,7 @@ namespace Odyssey.Client.Tests;
 /// <c>&lt;title&gt;</c> on every route, autocomplete tokens on the credential fields, and an accessible
 /// name on a header-less modal.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class PageStructureAccessibilityTests
 {
     static PageStructureAccessibilityTests() => BunitContext.DefaultWaitTimeout = TimeSpan.FromSeconds(10);

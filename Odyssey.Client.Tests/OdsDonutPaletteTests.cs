@@ -14,6 +14,7 @@ namespace Odyssey.Client.Tests;
 /// to get wrong: the index passed to <c>ColorFor</c> must be the index <b>after</b> filtering, and
 /// the palette wraps by modulo, so a seventh slice reuses the first colour rather than throwing.
 /// </remarks>
+[Trait("Category", "SourceLint")]
 public class OdsDonutPaletteTests
 {
     private static OdsDonutSlice Slice(string label, decimal value, string? color = null) =>

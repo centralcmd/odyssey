@@ -23,6 +23,7 @@ namespace Odyssey.Client.Tests;
 /// simply stops honouring the administrator's value.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class SmartTagCapSourceTests
 {
     /// <summary>

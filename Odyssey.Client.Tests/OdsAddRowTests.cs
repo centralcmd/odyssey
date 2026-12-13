@@ -7,6 +7,7 @@ namespace Odyssey.Client.Tests;
 /// <summary>
 /// <c>OdsAddRow</c> — the dashed, list-closing create affordance (Odyssey Design System · AddRow).
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class OdsAddRowTests
 {
     /// <summary>

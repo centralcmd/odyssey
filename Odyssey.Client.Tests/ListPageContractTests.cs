@@ -11,6 +11,7 @@ namespace Odyssey.Client.Tests;
 /// these are pure source-text checks: the client test project has no bUnit, and none of these
 /// defects need a rendered component to detect.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class ListPageContractTests
 {
     /// <summary>

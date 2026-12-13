@@ -17,6 +17,7 @@ namespace Odyssey.Client.Tests;
 /// <c>/recipes</c> rendered whole (issue #526): the list's card head, the open card's lines and check-offs, and the
 /// claim-gated sections. The menu, format and payload rules have their own unit tests.
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class RecipesPageTests
 {
     private static readonly Guid SoupId = Guid.NewGuid();

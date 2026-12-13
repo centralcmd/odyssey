@@ -12,6 +12,7 @@ namespace Odyssey.Client.Tests;
 /// suffix, the card's deceased/dissolved chip, the announcer's nonce, the widened copy, and the
 /// components that must stay UNCHANGED (AC 37, 38, 39, 41, 44).
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class ContactAliasSurfaceTests
 {
     private static ExistingContact Person(DateTime? dateOfDeath = null, string? middleName = null) => new()
