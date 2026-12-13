@@ -339,6 +339,79 @@ public class WeatherHistoryReadTests
         Assert.Empty(read.Periods);
     }
 
+    // ── Hour ─────────────────────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Hour_returns_each_stored_air_quality_hour_stamped_with_its_local_start_and_nothing_else()
+    {
+        using var h = new WeatherTestHarness(new DateTimeOffset(2026, 7, 2, 12, 0, 0, TimeSpan.Zero));
+        var point = await h.EnableAsync();
+        Seed(h,
+            Measured(point.Id, new DateOnly(2026, 7, 1), mean: 18m),
+            Astronomy(point.Id, new DateOnly(2026, 7, 1), rise: At(7, 1, 2, 0), set: At(7, 1, 20, 0), noon: At(7, 1, 11, 0)),
+            // 21:30Z on 30 June is 23:30 on 30 June in Oslo's summer: outside the range.
+            Step(point.Id, 1, new DateTime(2026, 6, 30, 21, 30, 0), aqi: 9m, no2: 99m),
+            Step(point.Id, 1, new DateTime(2026, 7, 1, 8, 0, 0), aqi: 1.235m, no2: 10.25m),
+            Step(point.Id, 1, new DateTime(2026, 7, 1, 9, 0, 0), aqi: null, no2: 21m),
+            // After now: a forecast of the future, never history.
+            Step(point.Id, 1, new DateTime(2026, 7, 2, 13, 0, 0), aqi: 4.5m, no2: 90m));
+
+        var read = await History(h, point.Id, new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 2), WeatherHistoryResolution.Hour);
+
+        Assert.Equal(WeatherStatus.Ok, read.Status);
+        Assert.Equal(WeatherHistoryResolution.Hour, read.Resolution);
+        Assert.Equal(
+            [new DateTimeOffset(2026, 7, 1, 10, 0, 0, TimeSpan.FromHours(2)), new DateTimeOffset(2026, 7, 1, 11, 0, 0, TimeSpan.FromHours(2))],
+            read.Periods.Select(p => p.At!.Value));
+        var first = read.Periods[0];
+        Assert.Equal((new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 1), false), (first.Start, first.End, first.Partial));
+        Assert.Equal((1.24m, 10.3m), (first.Aqi, first.No2UgM3)); // rounded once, away from zero
+        Assert.Equal((1, 1, 0, 0, 0), (first.AirQualityHours, first.AirQualityDays, first.ObservedDays, first.SunDays, first.MoonDays));
+        Assert.Null(first.MeanTempC);
+        Assert.Null(first.SunriseMinutes);
+        Assert.Null(read.Periods[1].Aqi); // a missing value stays null, never 0
+        Assert.NotNull(read.History);
+    }
+
+    [Fact]
+    public async Task Hour_keeps_the_two_hours_of_a_daylight_saving_fall_back_apart_by_their_offset()
+    {
+        using var h = new WeatherTestHarness(Now);
+        var point = await h.EnableAsync();
+        Seed(h,
+            // Oslo falls back at 01:00Z on 25 October 2026: 00:00Z and 01:00Z both read 02:00 local.
+            Step(point.Id, 1, new DateTime(2026, 10, 25, 0, 0, 0), aqi: 1m, no2: 10m),
+            Step(point.Id, 1, new DateTime(2026, 10, 25, 1, 0, 0), aqi: 2m, no2: 20m));
+
+        var read = await History(h, point.Id, new DateOnly(2026, 10, 25), new DateOnly(2026, 10, 25), WeatherHistoryResolution.Hour);
+
+        Assert.Equal(
+            [new DateTimeOffset(2026, 10, 25, 2, 0, 0, TimeSpan.FromHours(2)), new DateTimeOffset(2026, 10, 25, 2, 0, 0, TimeSpan.FromHours(1))],
+            read.Periods.Select(p => p.At!.Value));
+        Assert.Equal([1m, 2m], read.Periods.Select(p => p.Aqi!.Value));
+    }
+
+    [Fact]
+    public async Task Hour_takes_each_hour_from_the_site_that_owns_it_and_measured_days_alone_are_no_data()
+    {
+        using var h = new WeatherTestHarness(Now);
+        var point = await h.EnableAsync();
+        await MoveAsync(h, point.Id, new DateTime(2026, 6, 10, 12, 0, 0, DateTimeKind.Utc));
+        Seed(h,
+            Step(point.Id, 1, new DateTime(2026, 6, 10, 11, 0, 0), aqi: 1m, no2: 10m),
+            Step(point.Id, 2, new DateTime(2026, 6, 10, 11, 0, 0), aqi: 5m, no2: 50m),
+            Step(point.Id, 1, new DateTime(2026, 6, 10, 13, 0, 0), aqi: 1m, no2: 10m),
+            Step(point.Id, 2, new DateTime(2026, 6, 10, 13, 0, 0), aqi: 3m, no2: 30m),
+            Measured(point.Id, new DateOnly(2026, 6, 20), mean: 15m));
+
+        var read = await History(h, point.Id, new DateOnly(2026, 6, 10), new DateOnly(2026, 6, 10), WeatherHistoryResolution.Hour);
+        var measuredOnly = await History(h, point.Id, new DateOnly(2026, 6, 20), new DateOnly(2026, 6, 20), WeatherHistoryResolution.Hour);
+
+        Assert.Equal([1m, 3m], read.Periods.Select(p => p.Aqi!.Value));
+        Assert.Equal(WeatherStatus.NoData, measuredOnly.Status);
+        Assert.Empty(measuredOnly.Periods);
+    }
+
     // ── All stores, any range ────────────────────────────────────────────────────────────────────
 
     [Fact]
@@ -357,7 +430,8 @@ public class WeatherHistoryReadTests
             var all = await History(h, point.Id, DateOnly.MinValue, DateOnly.MaxValue, resolution);
             var stored = await History(h, point.Id, new DateOnly(2006, 2, 3), new DateOnly(2026, 12, 12), resolution);
 
-            Assert.Equal(resolution == WeatherHistoryResolution.Year ? 3 : 4, all.Periods.Count);
+            // Year folds 2026's measured day and hour into one period; Hour holds only the stored air-quality hour.
+            Assert.Equal(resolution switch { WeatherHistoryResolution.Year => 3, WeatherHistoryResolution.Hour => 1, _ => 4 }, all.Periods.Count);
             Assert.Equal(
                 JsonSerializer.Serialize(stored.Periods.Select(p => p with { Partial = false })),
                 JsonSerializer.Serialize(all.Periods));
