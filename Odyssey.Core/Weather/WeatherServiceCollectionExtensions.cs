@@ -57,6 +57,9 @@ public static class WeatherServiceCollectionExtensions
         services.AddScoped<WeatherFeedFetchService>();
         services.AddTransient<IWeatherObservationSource>(sp =>
             new FrostObservationSource(sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(FrostObservationSource))));
+        // The hourly calls (issue #724) take the daily Frost client: same host, same handler, no new registration.
+        services.AddTransient<IWeatherHourlySource>(sp =>
+            new FrostHourlySource(sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(FrostObservationSource))));
         return services;
     }
 

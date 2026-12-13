@@ -272,7 +272,8 @@ public sealed class FrostObservationSource(HttpClient http) : IWeatherObservatio
     private static decimal? Get(Dictionary<string, decimal?> values, string key, double min, double max) =>
         values.TryGetValue(key, out var value) ? WeatherHttp.InRange((double?)value, min, max) : null;
 
-    private static HttpRequestMessage Request(string uri, string contact, string clientId)
+    /// <summary>A Frost request: the instance contact as User-Agent and the client id as the Basic-auth username.</summary>
+    internal static HttpRequestMessage Request(string uri, string contact, string clientId)
     {
         var request = new HttpRequestMessage(HttpMethod.Get, uri);
         WeatherHttp.SetUserAgent(request, contact);
