@@ -110,14 +110,18 @@ public static class TermVisuals
     /// </summary>
     private static readonly IReadOnlyList<KeyValuePair<Interval, IntervalInfo>> Intervals =
     [
-        new(Interval.OneTime,       new("One-time",       Periodic: false, "one-time",       "", "")),
-        new(Interval.PerOccurrence, new("Per occurrence", Periodic: false, "per occurrence", "", "")),
-        new(Interval.PerUnit,       new("Per unit",       Periodic: false, "per unit",       "", "")),
-        new(Interval.Daily,         new("Daily",          Periodic: true,  "daily",          "day",   "days")),
-        new(Interval.Weekly,        new("Weekly",         Periodic: true,  "weekly",         "week",  "weeks")),
-        new(Interval.Monthly,       new("Monthly",        Periodic: true,  "monthly",        "month", "months")),
-        new(Interval.Annually,      new("Annually",       Periodic: true,  "annually",       "year",  "years")),
+        Cadence(Interval.OneTime, "One-time", "one-time", "", ""),
+        Cadence(Interval.PerOccurrence, "Per occurrence", "per occurrence", "", ""),
+        Cadence(Interval.PerUnit, "Per unit", "per unit", "", ""),
+        Cadence(Interval.Daily, "Daily", "daily", "day", "days"),
+        Cadence(Interval.Weekly, "Weekly", "weekly", "week", "weeks"),
+        Cadence(Interval.Monthly, "Monthly", "monthly", "month", "months"),
+        Cadence(Interval.Annually, "Annually", "annually", "year", "years"),
     ];
+
+    // Periodic comes from the shared rule in Odyssey.Dtos (IntervalCadence), never restated here (issue #718, DU-8).
+    private static KeyValuePair<Interval, IntervalInfo> Cadence(Interval interval, string label, string adverb, string one, string many) =>
+        new(interval, new(label, interval.IsPeriodic(), adverb, one, many));
 
     private static readonly IReadOnlyDictionary<Interval, IntervalInfo> IntervalRegistry =
         Intervals.ToDictionary(entry => entry.Key, entry => entry.Value);
