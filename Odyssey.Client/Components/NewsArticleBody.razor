@@ -60,9 +60,6 @@
 
     private int Remaining => _paragraphs.Length - Shown;
 
-    /// <summary>The number of paragraphs the body splits into.</summary>
-    public int ParagraphCount => _paragraphs.Length;
-
     public string ParagraphId(int index) => $"{IdPrefix}-p{index}";
 
     protected override void OnParametersSet()

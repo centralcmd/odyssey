@@ -354,13 +354,6 @@ public static class RecipeImportFailureCodes
 
     /// <summary>Odyssey itself failed before anything was sent (a database or file-store error), not the AI service.</summary>
     public const string PreparationFailed = "preparation_failed";
-
-    /// <summary>The codes a failure was decided before anything was sent.</summary>
-    public static readonly IReadOnlySet<string> BeforeSend = new HashSet<string>(StringComparer.Ordinal)
-    {
-        NotStarted, Disabled, DestinationChanged, DisclosureChanged, RequesterRevoked, SourceMissing, SourceInvalid, CredentialUnavailable,
-        PreparationFailed,
-    };
 }
 
 /// <summary>The closed list of draft warning codes (§13). <c>truncated:&lt;field&gt;</c> adds a field name.</summary>
@@ -374,10 +367,4 @@ public static class RecipeImportWarningCodes
     public const string MultipleRecipesFound = "multiple-recipes-found";
     public const string ContainsUrl = "contains-url";
     public const string TruncatedPrefix = "truncated:";
-
-    /// <summary>The fields a <c>truncated:</c> warning may name.</summary>
-    public static readonly IReadOnlySet<string> TruncatableFields = new HashSet<string>(StringComparer.Ordinal)
-    {
-        "title", "description", "notes", "source", "servingsLabel", "ingredients", "steps", "ingredient", "step", "section",
-    };
 }

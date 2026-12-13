@@ -390,13 +390,4 @@ public static class NewsExtractionModel
     public static bool IsFresh(NewsArticleExtractionSummary summary, bool arrivedWhileOpen, DateTime now) =>
         summary.CompletedAtUtc is { } completed
         && (arrivedWhileOpen || now - DateTime.SpecifyKind(completed, DateTimeKind.Utc) < NoticeWindow);
-
-    /// <summary>The notice text the announcer says once when a run ends without a usable copy; <c>null</c> otherwise.</summary>
-    public static string? EndedText(NewsArticleExtractionSummary summary) => summary.Status switch
-    {
-        NewsExtractionStatus.ShorterThanFeed => NewsExtractionTexts.ShorterThanFeed,
-        NewsExtractionStatus.NoContent => NewsExtractionTexts.NoContent,
-        NewsExtractionStatus.Failed => NewsExtractionTexts.Failure(summary.FailureCode),
-        _ => null,
-    };
 }

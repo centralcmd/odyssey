@@ -815,21 +815,11 @@ public class CalendarRecurrenceFidelityApiTests(CalendarRecurrenceFidelityApiTes
 
     public class ApiFactory : OdysseyApiFactory
     {
-        // One root, as the base factory keeps: a fresh root per factory would build EF a service provider per factory.
-        private static readonly Microsoft.EntityFrameworkCore.Storage.InMemoryDatabaseRoot StoreRoot = new();
-
         public ApiFactory(IReadOnlyCollection<string> permissions, TimeProvider? clock = null, RecordingLoggerProvider? logs = null)
-            : this(permissions, clock, logs, $"calendar-recurrence-{Guid.NewGuid()}")
-        {
-        }
-
-        private ApiFactory(IReadOnlyCollection<string> permissions, TimeProvider? clock, RecordingLoggerProvider? logs, string name)
             : base(permissions, ActorUserId, configureServices: services =>
             {
                 services.RemoveAll<TimeProvider>();
                 services.AddSingleton(clock ?? new FakeTimeProvider(Now));
-                services.RemoveAll<DbContextOptions<OdysseyContext>>();
-                services.AddDbContext<OdysseyContext>(options => options.UseInMemoryDatabase(name, StoreRoot));
                 if (logs is not null)
                 {
                     services.AddSingleton<Microsoft.Extensions.Logging.ILoggerProvider>(logs);

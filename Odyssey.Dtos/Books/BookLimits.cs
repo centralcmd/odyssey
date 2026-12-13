@@ -9,7 +9,6 @@ public static class BookLimits
     public const int MaxTitleLength = 500;
     public const int MaxPublisherLength = 200;
     public const int MaxIsbnInputLength = 32;
-    public const int MaxIsbnLength = 13;
     public const int MaxDescriptionLength = 4000;
     public const int MaxNotesLength = 8000;
     public const int MaxRoleLength = 64;

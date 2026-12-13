@@ -54,24 +54,6 @@ public static partial class OdsTypeRegistries
         [ExchangeRateSyncRunStatus.Skipped] = new("Skipped", OdsChipTone.Outline),
     };
 
-    /// <summary>EXCHANGE_RATE_SYNC_TRIGGERS — plain text in its cell, no chip.</summary>
-    public static readonly IReadOnlyDictionary<ExchangeRateSyncTrigger, string> ExchangeRateSyncTriggers = new Dictionary<ExchangeRateSyncTrigger, string>
-    {
-        [ExchangeRateSyncTrigger.Scheduled] = "Scheduled",
-        [ExchangeRateSyncTrigger.Manual] = "Run now",
-        [ExchangeRateSyncTrigger.Purge] = "Fetched rates deleted",
-    };
-
-    /// <summary>The backfill state a currency row derives: off, complete, or still fetching history.</summary>
-    public enum ExchangeRateBackfillState { Off, InProgress, Complete }
-
-    public static readonly IReadOnlyDictionary<ExchangeRateBackfillState, OdsChipValue> ExchangeRateBackfillStates = new Dictionary<ExchangeRateBackfillState, OdsChipValue>
-    {
-        [ExchangeRateBackfillState.Complete] = new("Complete", OdsChipTone.Income),
-        [ExchangeRateBackfillState.InProgress] = new("In progress", OdsChipTone.Info),
-        [ExchangeRateBackfillState.Off] = new("Not synced", OdsChipTone.Outline),
-    };
-
     /// <summary>
     /// CURRENCY_STATUSES — a currency's one derived status (the server's <see cref="CurrencyStatus"/>, issue
     /// #351), for its chip, the Status filter and the By status breakdown, in reading order. The breakdown
