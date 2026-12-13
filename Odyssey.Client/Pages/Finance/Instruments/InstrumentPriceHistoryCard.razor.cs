@@ -25,6 +25,9 @@ public sealed class InstrumentPriceHistoryPageState
 
     /// <summary>The sampling (the settings dialog's Resolution); null reads as Weekly. Stored by number.</summary>
     public ExchangeRateHistoryInterval? Interval { get; set; }
+
+    /// <summary>What the card shows (the settings dialog's View); null reads as Chart. Stored by number.</summary>
+    public OdsChartView? View { get; set; }
 }
 
 public partial class InstrumentPriceHistoryCard
@@ -61,6 +64,28 @@ public partial class InstrumentPriceHistoryCard
         new(nameof(ExchangeRateHistoryInterval.Yearly), "Yearly") { Description = "A point per year" },
     ];
 
+    /// <summary>The View group in instrument words.</summary>
+    internal static readonly IReadOnlyList<OdsRadioOption> ViewOptions =
+    [
+        new(nameof(OdsChartView.Chart), "Chart") { Description = "Each instrument over time as a line" },
+        new(nameof(OdsChartView.Table), "Table") { Description = "A row per period, a column per instrument" },
+        new(nameof(OdsChartView.Both), "Chart and table") { Description = "The table under the chart" },
+    ];
+
+    /// <summary>
+    /// The ids a request asks for: the chart draws up to the palette, a table up to the server's own cap
+    /// (<see cref="InstrumentPriceHistoryQuery.MaxInstruments"/>).
+    /// </summary>
+    internal static List<Guid> RequestIds(IEnumerable<string> selection, OdsChartView view) =>
+        selection
+            .Select(k => Guid.TryParse(k, out var id) ? id : Guid.Empty)
+            .Where(id => id != Guid.Empty)
+            .Distinct()
+            .Take(view == OdsChartView.Chart
+                ? Math.Min(InstrumentPriceHistoryQuery.MaxInstruments, OdsTermHistoryChart.DefaultPalette.Count)
+                : InstrumentPriceHistoryQuery.MaxInstruments)
+            .ToList();
+
     /// <summary>The main currency, as Home resolved it. Null until then: the card shows its skeleton and asks nothing.</summary>
     [Parameter] public string? MainCurrencyCode { get; set; }
 
@@ -71,6 +96,8 @@ public partial class InstrumentPriceHistoryCard
     private NetWorthRange _range = DefaultRange;
     private OdsStepScale _scale = OdsStepScale.Auto;
     private ExchangeRateHistoryInterval _interval = DefaultInterval;
+    private OdsChartView _view = OdsChartView.Chart;
+    private List<Guid> _requestedIds = [];
     private string? _baseCode;
     private IReadOnlyList<OdsOption> _baseOptions = [];
     private bool _stateLoaded;
@@ -116,6 +143,11 @@ public partial class InstrumentPriceHistoryCard
                 if (kept.Interval is { } interval && Enum.IsDefined(interval))
                 {
                     _interval = interval;
+                }
+
+                if (kept.View is { } view && Enum.IsDefined(view))
+                {
+                    _view = view;
                 }
             }
 
@@ -168,12 +200,7 @@ public partial class InstrumentPriceHistoryCard
     {
         var request = ++_request;
         var (from, to) = ExchangeRateHistoryCard.RequestWindow(_range, Today);
-        var ids = _selection
-            .Select(k => Guid.TryParse(k, out var id) ? id : Guid.Empty)
-            .Where(id => id != Guid.Empty)
-            .Distinct()
-            .Take(Math.Min(InstrumentPriceHistoryQuery.MaxInstruments, OdsTermHistoryChart.DefaultPalette.Count))
-            .ToList();
+        var ids = RequestIds(_selection, _view);
         var result = await Instruments.GetHistoryAsync(Base, ids, from, to, _interval);
         if (request != _request)
         {
@@ -184,6 +211,7 @@ public partial class InstrumentPriceHistoryCard
         if (result is { IsSuccess: true, Value: { } history })
         {
             _history = history;
+            _requestedIds = ids;
             _series = BuildSeries(history);
             _state = OdsHistoryChartState.Ready;
             _refetchFailed = false;
@@ -230,6 +258,9 @@ public partial class InstrumentPriceHistoryCard
                     Group = $"price:{main}",
                     Format = Format,
                     AxisFormat = AxisFormat,
+                    Unit = main,
+                    TableLabel = a.Symbol,
+                    TableFormat = FormatClose,
                     Points = points,
                 };
             })
@@ -304,6 +335,7 @@ public partial class InstrumentPriceHistoryCard
         Scale = _scale,
         BaseCurrencyCode = _baseCode,
         Interval = _interval,
+        View = _view,
     };
 
     /// <summary>Empties the live region before the settings open, so a repeated "updated" is announced again.</summary>
@@ -318,7 +350,7 @@ public partial class InstrumentPriceHistoryCard
     }
 
     /// <summary>
-    /// The dialog's Apply: base, resolution, Show and range in one save. The main currency itself is kept as
+    /// The dialog's Apply: base, resolution, View, Show and range in one save. The main currency itself is kept as
     /// "none", so the card follows a later change of it. Only a new range, base or resolution fetches.
     /// </summary>
     private async Task ApplySettingsAsync(OdsHistoryChartSettings settings)
@@ -328,9 +360,12 @@ public partial class InstrumentPriceHistoryCard
             : settings.BaseCurrency;
         _interval = settings.Interval;
         _scale = settings.Scale;
+        _view = settings.View;
+        // A view with a table may ask for more instruments than the chart drew, so a changed request fetches too.
         var sameWindow = settings.Range == _range && !_refetchFailed
             && string.Equals(_history?.MainCurrencyCode, Base, StringComparison.OrdinalIgnoreCase)
-            && _history?.Interval == _interval;
+            && _history?.Interval == _interval
+            && RequestIds(_selection, _view).SequenceEqual(_requestedIds);
         _range = settings.Range;
         PageState.QueueSave(PageStateKey, Kept);
         if (sameWindow)

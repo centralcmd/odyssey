@@ -98,6 +98,15 @@ public partial class OdsStepChart : IAsyncDisposable
     /// <summary>Shown when the series has no plottable entries. State the cause.</summary>
     [Parameter] public string EmptyLabel { get; set; } = "No entries yet.";
 
+    /// <summary>
+    /// Draw the plot, the legend and the hidden text equivalent. False keeps only the head and
+    /// <see cref="ChildContent"/> — a host's table view (DS <c>showPlot</c>).
+    /// </summary>
+    [Parameter] public bool ShowPlot { get; set; } = true;
+
+    /// <summary>Rendered inside the card under the plot and its legend — a host's table of the values (DS <c>children</c>).</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
     /// <summary>The present, for the today marker and the in-force split. Defaults to now (UTC); tests pin it.</summary>
     [Parameter] public DateTime? Now { get; set; }
 
@@ -120,7 +129,7 @@ public partial class OdsStepChart : IAsyncDisposable
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         _widthObserver ??= new PlotWidthObserver(JS, OnPlotWidth);
-        await _widthObserver.SyncAsync(_plots.Count > 0 ? _plotRef : null);
+        await _widthObserver.SyncAsync(_plots.Count > 0 && ShowPlot ? _plotRef : null);
     }
 
     // The paths are laid out once per parameter set, so a new width re-runs the layout. The hover is

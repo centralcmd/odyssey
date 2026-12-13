@@ -76,165 +76,169 @@
     }
     else
     {
-        @* One tab stop per chart, as OdsLineChart: focus opens the readout on the value in force,
-           Left / Right step through every entry by date, Escape or leaving closes it; the live region
-           speaks keyboard steps only. *@
-        <div class="odc-lc-plot" tabindex="0" role="group" aria-label="@PlotKeyLabel" @ref="_plotRef"
-             @onmouseleave="ClearHover" @onfocus="OnPlotFocus" @onblur="ClearHover" @onkeydown="OnPlotKey">
-        <svg class="odc-line-svg" viewBox="@ViewBox" preserveAspectRatio="xMidYMid meet"
-             role="img" aria-label="@EffectiveAriaLabel">
-            <g stroke="var(--chart-grid)" stroke-width="1">
-                @foreach (var v in _gridVals)
-                {
-                    <line x1="@F(X0)" y1="@F(Sy(v))" x2="@F(X1)" y2="@F(Sy(v))" />
-                }
-            </g>
-            <g class="odc-lc-axis">@((MarkupString)YAxisMarkup)</g>
-            <g class="odc-lc-axis">@((MarkupString)XAxisMarkup)</g>
-
-            @* Area only for a lone line — stacked washes read as a third value. *@
-            @if (Area && !_multi && !string.IsNullOrEmpty(_plots[0].AreaPath))
-            {
-                <defs>
-                    <linearGradient id="@_fillId" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stop-color="@_plots[0].Color" stop-opacity="0.26" />
-                        <stop offset="100%" stop-color="@_plots[0].Color" stop-opacity="0" />
-                    </linearGradient>
-                </defs>
-                <path d="@_plots[0].AreaPath" fill="url(#@_fillId)" />
-            }
-
-            @foreach (var p in _plots)
-            {
-                <g @key="p.Id" transform="@DodgeTransform(p)">
-                    @if (!string.IsNullOrEmpty(p.Solid))
-                    {
-                        <path class="odc-sc-line" d="@p.Solid" fill="none" stroke="@p.Color" />
-                    }
-                    @if (!string.IsNullOrEmpty(p.Dashed))
-                    {
-                        <path class="odc-sc-line future" d="@p.Dashed" fill="none" stroke="@p.Color" />
-                    }
-                </g>
-            }
-
-            <line class="odc-sc-now" x1="@F(NowX)" y1="@F(YTop - 14)" x2="@F(NowX)" y2="@F(YBot)" />
-            @((MarkupString)NowMarkup)
-
-            @foreach (var p in _plots)
-            {
-                <g transform="@DodgeTransform(p)">@((MarkupString)DotsMarkup(p))</g>
-            }
-
-            @* Hover targets — generous invisible discs over each entry. *@
-            @foreach (var p in _plots)
-            {
-                <g @key="@($"hit-{p.Id}")" transform="@DodgeTransform(p)">
-                    @for (var i = 0; i < p.Pts.Count; i++)
-                    {
-                        var index = i;
-                        var plotId = p.Id;
-                        var cx = F(Sx(Days(p.Pts[i].Date)));
-                        var cy = F(Sy(Plotted(p.Pts, p.Pts[i].Value)));
-                        @if (_hover == (plotId, index))
-                        {
-                            <circle class="odc-lc-hring" cx="@cx" cy="@cy" r="7.5" stroke="@p.Color" />
-                        }
-                        <circle class="odc-lc-hit" cx="@cx" cy="@cy" r="14"
-                                @onmouseenter="@(() => ShowHover((plotId, index), byKey: false))" />
-                    }
-                </g>
-            }
-        </svg>
-        @if (_hover is { } h && _plots.FirstOrDefault(q => q.Id == h.PlotId) is { } hp && h.Index < hp.Pts.Count)
+        @if (ShowPlot)
         {
-            var pt = hp.Pts[h.Index];
-            var left = Sx(Days(pt.Date)) / _vbW * 100;
-            var top = (Sy(Plotted(hp.Pts, pt.Value)) + hp.Dodge) / OdsLineChart.ViewBoxHeight * 100;
-            var d = h.Index > 0 ? pt.Value - hp.Pts[h.Index - 1].Value : 0;
-            <div class="@($"odc-lc-tip{OdsLineChart.TipEdge(left)}")" style="@OdsLineChart.TipStyle(left, top)" aria-hidden="true">
-                <div class="odc-lc-tip-k">@TipKey(hp, pt.Date)</div>
-                <div class="odc-lc-tip-v" style="@($"color:{hp.Color}")">
-                    @Format((decimal)pt.Value)
-                    @if (h.Index > 0 && d != 0)
+            @* One tab stop per chart, as OdsLineChart: focus opens the readout on the value in force,
+               Left / Right step through every entry by date, Escape or leaving closes it; the live region
+               speaks keyboard steps only. *@
+            <div class="odc-lc-plot" tabindex="0" role="group" aria-label="@PlotKeyLabel" @ref="_plotRef"
+                 @onmouseleave="ClearHover" @onfocus="OnPlotFocus" @onblur="ClearHover" @onkeydown="OnPlotKey">
+            <svg class="odc-line-svg" viewBox="@ViewBox" preserveAspectRatio="xMidYMid meet"
+                 role="img" aria-label="@EffectiveAriaLabel">
+                <g stroke="var(--chart-grid)" stroke-width="1">
+                    @foreach (var v in _gridVals)
                     {
-                        <span class="odc-lc-tip-d">@(d > 0 ? "+" : "−")@Format((decimal)Math.Abs(d))</span>
+                        <line x1="@F(X0)" y1="@F(Sy(v))" x2="@F(X1)" y2="@F(Sy(v))" />
                     }
-                    @if (_indexed && _multi && h.Index > 0)
+                </g>
+                <g class="odc-lc-axis">@((MarkupString)YAxisMarkup)</g>
+                <g class="odc-lc-axis">@((MarkupString)XAxisMarkup)</g>
+
+                @* Area only for a lone line — stacked washes read as a third value. *@
+                @if (Area && !_multi && !string.IsNullOrEmpty(_plots[0].AreaPath))
+                {
+                    <defs>
+                        <linearGradient id="@_fillId" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="@_plots[0].Color" stop-opacity="0.26" />
+                            <stop offset="100%" stop-color="@_plots[0].Color" stop-opacity="0" />
+                        </linearGradient>
+                    </defs>
+                    <path d="@_plots[0].AreaPath" fill="url(#@_fillId)" />
+                }
+
+                @foreach (var p in _plots)
+                {
+                    <g @key="p.Id" transform="@DodgeTransform(p)">
+                        @if (!string.IsNullOrEmpty(p.Solid))
+                        {
+                            <path class="odc-sc-line" d="@p.Solid" fill="none" stroke="@p.Color" />
+                        }
+                        @if (!string.IsNullOrEmpty(p.Dashed))
+                        {
+                            <path class="odc-sc-line future" d="@p.Dashed" fill="none" stroke="@p.Color" />
+                        }
+                    </g>
+                }
+
+                <line class="odc-sc-now" x1="@F(NowX)" y1="@F(YTop - 14)" x2="@F(NowX)" y2="@F(YBot)" />
+                @((MarkupString)NowMarkup)
+
+                @foreach (var p in _plots)
+                {
+                    <g transform="@DodgeTransform(p)">@((MarkupString)DotsMarkup(p))</g>
+                }
+
+                @* Hover targets — generous invisible discs over each entry. *@
+                @foreach (var p in _plots)
+                {
+                    <g @key="@($"hit-{p.Id}")" transform="@DodgeTransform(p)">
+                        @for (var i = 0; i < p.Pts.Count; i++)
+                        {
+                            var index = i;
+                            var plotId = p.Id;
+                            var cx = F(Sx(Days(p.Pts[i].Date)));
+                            var cy = F(Sy(Plotted(p.Pts, p.Pts[i].Value)));
+                            @if (_hover == (plotId, index))
+                            {
+                                <circle class="odc-lc-hring" cx="@cx" cy="@cy" r="7.5" stroke="@p.Color" />
+                            }
+                            <circle class="odc-lc-hit" cx="@cx" cy="@cy" r="14"
+                                    @onmouseenter="@(() => ShowHover((plotId, index), byKey: false))" />
+                        }
+                    </g>
+                }
+            </svg>
+            @if (_hover is { } h && _plots.FirstOrDefault(q => q.Id == h.PlotId) is { } hp && h.Index < hp.Pts.Count)
+            {
+                var pt = hp.Pts[h.Index];
+                var left = Sx(Days(pt.Date)) / _vbW * 100;
+                var top = (Sy(Plotted(hp.Pts, pt.Value)) + hp.Dodge) / OdsLineChart.ViewBoxHeight * 100;
+                var d = h.Index > 0 ? pt.Value - hp.Pts[h.Index - 1].Value : 0;
+                <div class="@($"odc-lc-tip{OdsLineChart.TipEdge(left)}")" style="@OdsLineChart.TipStyle(left, top)" aria-hidden="true">
+                    <div class="odc-lc-tip-k">@TipKey(hp, pt.Date)</div>
+                    <div class="odc-lc-tip-v" style="@($"color:{hp.Color}")">
+                        @Format((decimal)pt.Value)
+                        @if (h.Index > 0 && d != 0)
+                        {
+                            <span class="odc-lc-tip-d">@(d > 0 ? "+" : "−")@Format((decimal)Math.Abs(d))</span>
+                        }
+                        @if (_indexed && _multi && h.Index > 0)
+                        {
+                            <span class="odc-lc-tip-d">@FormatIndexed(MoveOf(hp.Pts, pt.Value))</span>
+                        }
+                    </div>
+                    @if (!string.IsNullOrEmpty(pt.Note))
                     {
-                        <span class="odc-lc-tip-d">@FormatIndexed(MoveOf(hp.Pts, pt.Value))</span>
+                        <div class="odc-lc-tip-k">@pt.Note</div>
                     }
                 </div>
-                @if (!string.IsNullOrEmpty(pt.Note))
+            }
+            <div class="odc-sr-only" aria-live="polite">@(_hoverByKey ? TipText : null)</div>
+            </div>
+
+            @* The legend IS the readout when several lines share the axis, and it still earns its place
+               with one: the swatch ties the line to its name, and the move since the first entry is a
+               fact the head figure (today's value) and the delta (the last change) both leave out. *@
+            <div class="odc-sc-legend">
+                @foreach (var p in _plots)
                 {
-                    <div class="odc-lc-tip-k">@pt.Note</div>
+                    <span class="odc-sc-leg" @key="p.Id">
+                        <span class="odc-sc-swatch" style="background:@p.Color;"></span>
+                        <span class="odc-sc-leg-name">@p.Label</span>
+                        <span class="odc-sc-leg-val" style="color:@p.Color;">@Format((decimal)p.Pts[p.InForce].Value)</span>
+                        <span class="odc-sc-leg-idx">@LegendMove(p)</span>
+                    </span>
                 }
             </div>
-        }
-        <div class="odc-sr-only" aria-live="polite">@(_hoverByKey ? TipText : null)</div>
-        </div>
 
-        @* The legend IS the readout when several lines share the axis, and it still earns its place
-           with one: the swatch ties the line to its name, and the move since the first entry is a
-           fact the head figure (today's value) and the delta (the last change) both leave out. *@
-        <div class="odc-sc-legend">
-            @foreach (var p in _plots)
+            @if (TextEquivalent)
             {
-                <span class="odc-sc-leg" @key="p.Id">
-                    <span class="odc-sc-swatch" style="background:@p.Color;"></span>
-                    <span class="odc-sc-leg-name">@p.Label</span>
-                    <span class="odc-sc-leg-val" style="color:@p.Color;">@Format((decimal)p.Pts[p.InForce].Value)</span>
-                    <span class="odc-sc-leg-idx">@LegendMove(p)</span>
-                </span>
-            }
-        </div>
-
-        @if (TextEquivalent)
-        {
-            @* The wrapper, not the table, carries the visually-hidden rule: a <table> ignores width, so
-               a hidden table still lays out at its content width, and with nothing positioned above it
-               that width is added to the page's scrollable area — 857 px on a 420 px phone. The wrapper
-               is a 1 px overflow-hidden box, which is what clips it. *@
-            <div class="odc-sr-only">
-                <table>
-                    @if (!string.IsNullOrEmpty(Title))
-                    {
-                        <caption>@Title</caption>
-                    }
-                    <thead>
-                        <tr>
-                            @if (_multi)
-                            {
-                                <th scope="col">Series</th>
-                            }
-                            <th scope="col">@TextEquivalentLabel</th>
-                            <th scope="col">Value</th>
-                            <th scope="col">Change</th>
-                            <th scope="col">State</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var p in _plots)
+                @* The wrapper, not the table, carries the visually-hidden rule: a <table> ignores width, so
+                   a hidden table still lays out at its content width, and with nothing positioned above it
+                   that width is added to the page's scrollable area — 857 px on a 420 px phone. The wrapper
+                   is a 1 px overflow-hidden box, which is what clips it. *@
+                <div class="odc-sr-only">
+                    <table>
+                        @if (!string.IsNullOrEmpty(Title))
                         {
-                            for (var i = 0; i < p.Pts.Count; i++)
-                            {
-                                var pt = p.Pts[i];
-                                var state = StateOf(p, i);
-                                <tr>
-                                    @if (_multi)
-                                    {
-                                        <td>@p.Label</td>
-                                    }
-                                    <th scope="row">@pt.Date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)</th>
-                                    <td>@Format((decimal)pt.Value)</td>
-                                    <td>@ChangeText(p, i)</td>
-                                    <td>@state</td>
-                                </tr>
-                            }
+                            <caption>@Title</caption>
                         }
-                    </tbody>
-                </table>
-            </div>
+                        <thead>
+                            <tr>
+                                @if (_multi)
+                                {
+                                    <th scope="col">Series</th>
+                                }
+                                <th scope="col">@TextEquivalentLabel</th>
+                                <th scope="col">Value</th>
+                                <th scope="col">Change</th>
+                                <th scope="col">State</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var p in _plots)
+                            {
+                                for (var i = 0; i < p.Pts.Count; i++)
+                                {
+                                    var pt = p.Pts[i];
+                                    var state = StateOf(p, i);
+                                    <tr>
+                                        @if (_multi)
+                                        {
+                                            <td>@p.Label</td>
+                                        }
+                                        <th scope="row">@pt.Date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)</th>
+                                        <td>@Format((decimal)pt.Value)</td>
+                                        <td>@ChangeText(p, i)</td>
+                                        <td>@state</td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
         }
+        @ChildContent
     }
 </div>

@@ -1,0 +1,56 @@
+@using Odyssey.Dtos.Finance
+@using Odyssey.Client.Pages.Finance
+
+@*
+    WeatherHistoryCard — the Journal dashboard's Weather history widget (Odyssey Design System · Dashboard.jsx
+    WeatherHistoryChartCard; docs/components-weather.md "Dashboard — weather history card"). The exchange-rate card
+    with weather in it: the same OdsHistoryChartCard, ranges and resolutions, charting one weather point's stored
+    history from GET /api/weather/history (issue #710), which folds every period on the server.
+
+    The picker offers the measures the point has values for in the period (observed temperature, precipitation and
+    wind; sun and moon times, daylight and moon illumination; the air-quality index and concentrations — a forecast,
+    never a measurement), one unit per axis; first visit: Mean temperature. The settings dialog leads with the
+    Subject select — Weather point, the points with any stored history (options' HistoryFrom), the reader's own by
+    default — then Date range, Resolution and View; no Base currency and no Show (FixedScale Absolute). With a table
+    the picker takes any mix of measures. Measures, point (none = the reader's), range, resolution and view are kept
+    in the page state journal-dashboard-weather-history-page. Logic lives in WeatherHistoryCard.razor.cs.
+*@
+
+<OdsHistoryChartCard @ref="_card"
+                     State="_state"
+                     Title="Weather history"
+                     Status="@_status"
+                     ErrorText="Couldn’t load the weather history."
+                     OnRetry="RetryAsync"
+                     Busy="_busy"
+                     RefetchFailed="_refetchFailed"
+                     Series="_series"
+                     PickerLabel="Measures"
+                     SearchLabel="Search measures"
+                     EmptyText="@(_series.Count > 0 ? "No matching measure" : $"Nothing stored for {PointName} in this period")"
+                     EmptyLabel="@EmptyLabel"
+                     DefaultSelected="_selection"
+                     SelectedChanged="OnSelectedChanged"
+                     AboutLabel="About this weather history"
+                     AboutLines="AboutLines"
+                     SettingsLabel="Weather history chart settings"
+                     SettingsTitle="Weather history chart"
+                     Range="_range"
+                     Scale="OdsStepScale.Absolute"
+                     FixedScale="OdsStepScale.Absolute"
+                     AxisUnit="@AxisUnit"
+                     Interval="_interval"
+                     TextEquivalentLabelOverride="@PeriodLabelFor(_interval)"
+                     Subject="@(_point?.WeatherPointId.ToString() ?? string.Empty)"
+                     SubjectLabel="Weather point"
+                     SubjectNoun="weather point"
+                     SubjectOptions="_pointOptions"
+                     SubjectHelp="@SubjectHelp"
+                     IntervalOptions="IntervalOptions"
+                     ViewToggle="true"
+                     View="_view"
+                     ViewOptions="ViewOptions"
+                     MinDate="@_point?.HistoryFrom?.ToDateTime(TimeOnly.MinValue)"
+                     MaxDate="@Today.ToDateTime(TimeOnly.MinValue)"
+                     OnSettingsOpen="OnSettingsOpen"
+                     OnSettingsChange="ApplySettingsAsync" />

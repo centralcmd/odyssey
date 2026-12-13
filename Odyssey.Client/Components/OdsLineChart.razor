@@ -84,185 +84,189 @@
     }
     else
     {
-        @* One tab stop per chart: focus opens the readout on the latest point, Left / Right step
-           through the points, Escape or leaving closes it. The live region below speaks only for
-           keyboard steps, so pointer movement never produces a stream of announcements. *@
-        <div class="odc-lc-plot" tabindex="0" role="group" aria-label="@PlotKeyLabel" @ref="_plotRef"
-             @onmouseleave="ClearHover" @onfocus="OnPlotFocus" @onblur="ClearHover" @onkeydown="OnPlotKey">
-        <svg class="odc-line-svg" viewBox="@ViewBox" preserveAspectRatio="xMidYMid meet"
-             role="img" aria-label="@EffectiveAriaLabel">
-            <g stroke="var(--chart-grid)" stroke-width="1">
-                @foreach (var v in _gridVals)
-                {
-                    @* Zero gets its own heavier baseline below, so it is not also an ordinary gridline. *@
-                    @if (v != 0)
+        @if (ShowPlot)
+        {
+            @* One tab stop per chart: focus opens the readout on the latest point, Left / Right step
+               through the points, Escape or leaving closes it. The live region below speaks only for
+               keyboard steps, so pointer movement never produces a stream of announcements. *@
+            <div class="odc-lc-plot" tabindex="0" role="group" aria-label="@PlotKeyLabel" @ref="_plotRef"
+                 @onmouseleave="ClearHover" @onfocus="OnPlotFocus" @onblur="ClearHover" @onkeydown="OnPlotKey">
+            <svg class="odc-line-svg" viewBox="@ViewBox" preserveAspectRatio="xMidYMid meet"
+                 role="img" aria-label="@EffectiveAriaLabel">
+                <g stroke="var(--chart-grid)" stroke-width="1">
+                    @foreach (var v in _gridVals)
                     {
-                        <line x1="@Fmt(X0)" y1="@Fmt(Sy(v))" x2="@Fmt(X1)" y2="@Fmt(Sy(v))" />
+                        @* Zero gets its own heavier baseline below, so it is not also an ordinary gridline. *@
+                        @if (v != 0)
+                        {
+                            <line x1="@Fmt(X0)" y1="@Fmt(Sy(v))" x2="@Fmt(X1)" y2="@Fmt(Sy(v))" />
+                        }
+                    }
+                </g>
+                @* Razor reserves <text> as a control keyword, so the axis labels are
+                   emitted as raw SVG markup. *@
+                <g class="odc-lc-axis">@((MarkupString)YAxisMarkup)</g>
+                <g class="odc-lc-axis">@((MarkupString)XAxisMarkup)</g>
+                @if (Area && !_single)
+                {
+                    @if (_straddles)
+                    {
+                        @* A straddling domain fills flat — a vertical gradient across a band that
+                           crosses zero would read as a second signal. *@
+                        <path d="@AreaPath" fill="@Color" fill-opacity="0.14" />
+                    }
+                    else
+                    {
+                        <defs>
+                            <linearGradient id="@_fillId" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="@Color" stop-opacity="0.26" />
+                                <stop offset="100%" stop-color="@Color" stop-opacity="0" />
+                            </linearGradient>
+                        </defs>
+                        <path d="@AreaPath" fill="url(#@_fillId)" />
                     }
                 }
-            </g>
-            @* Razor reserves <text> as a control keyword, so the axis labels are
-               emitted as raw SVG markup. *@
-            <g class="odc-lc-axis">@((MarkupString)YAxisMarkup)</g>
-            <g class="odc-lc-axis">@((MarkupString)XAxisMarkup)</g>
-            @if (Area && !_single)
-            {
                 @if (_straddles)
                 {
-                    @* A straddling domain fills flat — a vertical gradient across a band that
-                       crosses zero would read as a second signal. *@
-                    <path d="@AreaPath" fill="@Color" fill-opacity="0.14" />
+                    <line class="odc-lc-zero" x1="@Fmt(X0)" y1="@Fmt(Sy(0))" x2="@Fmt(X1)" y2="@Fmt(Sy(0))" />
                 }
-                else
+                @if (!_single && !_anyMarked)
                 {
-                    <defs>
-                        <linearGradient id="@_fillId" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stop-color="@Color" stop-opacity="0.26" />
-                            <stop offset="100%" stop-color="@Color" stop-opacity="0" />
-                        </linearGradient>
-                    </defs>
-                    <path d="@AreaPath" fill="url(#@_fillId)" />
+                    <polyline points="@LinePts" fill="none" stroke="@Color" stroke-width="2.4"
+                              stroke-linejoin="round" stroke-linecap="round" />
                 }
-            }
-            @if (_straddles)
-            {
-                <line class="odc-lc-zero" x1="@Fmt(X0)" y1="@Fmt(Sy(0))" x2="@Fmt(X1)" y2="@Fmt(Sy(0))" />
-            }
-            @if (!_single && !_anyMarked)
-            {
-                <polyline points="@LinePts" fill="none" stroke="@Color" stroke-width="2.4"
-                          stroke-linejoin="round" stroke-linecap="round" />
-            }
-            @if (!_single && _anyMarked)
-            {
-                @* An all-Normal series keeps the polyline above, so its markup is byte-identical to
-                   what it was; only a marked series pays for per-segment strokes, which is what lets
-                   a dashed run show where the data is understated. *@
-                for (var i = 1; i < _pts.Count; i++)
+                @if (!_single && _anyMarked)
                 {
-                    var understated = _pts[i - 1].Kind == OdsLinePointKind.Partial
-                                      || _pts[i].Kind == OdsLinePointKind.Partial;
-                    <line x1="@Fmt(Sx(i - 1))" y1="@Fmt(Sy(_pts[i - 1].Value))"
-                          x2="@Fmt(Sx(i))" y2="@Fmt(Sy(_pts[i].Value))"
-                          stroke="@Color" stroke-width="2.4" stroke-linecap="round"
-                          stroke-dasharray="@(understated ? "2 5" : null)" />
-                }
-            }
-            @for (var i = 0; i < _pts.Count; i++)
-            {
-                var cx = Fmt(Sx(i));
-                var y = Sy(_pts[i].Value);
-                var r = i == _pts.Count - 1 ? 4.0 : 2.5;
-                @switch (_pts[i].Kind)
-                {
-                    case OdsLinePointKind.Partial:
-                        <circle cx="@cx" cy="@Fmt(y)" r="@Fmt(r + 1.4)" fill="var(--mud-palette-surface)"
-                                stroke="@Color" stroke-width="1.8" />
-                        break;
-                    case OdsLinePointKind.Revalued:
-                        <g>
-                            <line x1="@cx" y1="@Fmt(y - 8)" x2="@cx" y2="@Fmt(y + 8)"
-                                  stroke="@Color" stroke-width="1.6" />
-                            <circle cx="@cx" cy="@Fmt(y)" r="@Fmt(r)" fill="@Color" />
-                        </g>
-                        break;
-                    default:
-                        <circle cx="@cx" cy="@Fmt(y)" r="@Fmt(r)" fill="@Color" />
-                        break;
-                }
-            }
-            @if (_hover is { } ring && ring < _pts.Count)
-            {
-                <circle class="odc-lc-hring" cx="@Fmt(Sx(ring))" cy="@Fmt(Sy(_pts[ring].Value))" r="7.5" stroke="@Color" />
-            }
-            @* Hover targets — full-height columns, so a point is found by x alone. *@
-            @for (var i = 0; i < _pts.Count; i++)
-            {
-                var index = i;
-                <rect class="odc-lc-hit" x="@Fmt(Sx(i) - HitHalfWidth)" y="@Fmt(YTop - 14)"
-                      width="@Fmt(HitHalfWidth * 2)" height="@Fmt(YBot - YTop + 14)"
-                      @onmouseenter="@(() => ShowHover(index, byKey: false))" />
-            }
-        </svg>
-        @if (_hover is { } h && h < _pts.Count)
-        {
-            var p = _pts[h];
-            var left = TipLeftPercent(h);
-            var d = h > 0 ? p.Value - _pts[h - 1].Value : 0;
-            <div class="@($"odc-lc-tip{TipEdge(left)}")" style="@TipStyle(left, Sy(p.Value) / ViewBoxHeight * 100)" aria-hidden="true">
-                <div class="odc-lc-tip-k">@p.Label@(p.Kind == OdsLinePointKind.Normal ? "" : $" · {KindLabel(p.Kind)}")</div>
-                <div class="odc-lc-tip-v" style="@($"color:{Color}")">
-                    @Format((decimal)p.Value)
-                    @if (h > 0 && d != 0)
+                    @* An all-Normal series keeps the polyline above, so its markup is byte-identical to
+                       what it was; only a marked series pays for per-segment strokes, which is what lets
+                       a dashed run show where the data is understated. *@
+                    for (var i = 1; i < _pts.Count; i++)
                     {
-                        <span class="odc-lc-tip-d">@(d > 0 ? "+" : "−")@Format((decimal)Math.Abs(d))</span>
+                        var understated = _pts[i - 1].Kind == OdsLinePointKind.Partial
+                                          || _pts[i].Kind == OdsLinePointKind.Partial;
+                        <line x1="@Fmt(Sx(i - 1))" y1="@Fmt(Sy(_pts[i - 1].Value))"
+                              x2="@Fmt(Sx(i))" y2="@Fmt(Sy(_pts[i].Value))"
+                              stroke="@Color" stroke-width="2.4" stroke-linecap="round"
+                              stroke-dasharray="@(understated ? "2 5" : null)" />
+                    }
+                }
+                @for (var i = 0; i < _pts.Count; i++)
+                {
+                    var cx = Fmt(Sx(i));
+                    var y = Sy(_pts[i].Value);
+                    var r = i == _pts.Count - 1 ? 4.0 : 2.5;
+                    @switch (_pts[i].Kind)
+                    {
+                        case OdsLinePointKind.Partial:
+                            <circle cx="@cx" cy="@Fmt(y)" r="@Fmt(r + 1.4)" fill="var(--mud-palette-surface)"
+                                    stroke="@Color" stroke-width="1.8" />
+                            break;
+                        case OdsLinePointKind.Revalued:
+                            <g>
+                                <line x1="@cx" y1="@Fmt(y - 8)" x2="@cx" y2="@Fmt(y + 8)"
+                                      stroke="@Color" stroke-width="1.6" />
+                                <circle cx="@cx" cy="@Fmt(y)" r="@Fmt(r)" fill="@Color" />
+                            </g>
+                            break;
+                        default:
+                            <circle cx="@cx" cy="@Fmt(y)" r="@Fmt(r)" fill="@Color" />
+                            break;
+                    }
+                }
+                @if (_hover is { } ring && ring < _pts.Count)
+                {
+                    <circle class="odc-lc-hring" cx="@Fmt(Sx(ring))" cy="@Fmt(Sy(_pts[ring].Value))" r="7.5" stroke="@Color" />
+                }
+                @* Hover targets — full-height columns, so a point is found by x alone. *@
+                @for (var i = 0; i < _pts.Count; i++)
+                {
+                    var index = i;
+                    <rect class="odc-lc-hit" x="@Fmt(Sx(i) - HitHalfWidth)" y="@Fmt(YTop - 14)"
+                          width="@Fmt(HitHalfWidth * 2)" height="@Fmt(YBot - YTop + 14)"
+                          @onmouseenter="@(() => ShowHover(index, byKey: false))" />
+                }
+            </svg>
+            @if (_hover is { } h && h < _pts.Count)
+            {
+                var p = _pts[h];
+                var left = TipLeftPercent(h);
+                var d = h > 0 ? p.Value - _pts[h - 1].Value : 0;
+                <div class="@($"odc-lc-tip{TipEdge(left)}")" style="@TipStyle(left, Sy(p.Value) / ViewBoxHeight * 100)" aria-hidden="true">
+                    <div class="odc-lc-tip-k">@p.Label@(p.Kind == OdsLinePointKind.Normal ? "" : $" · {KindLabel(p.Kind)}")</div>
+                    <div class="odc-lc-tip-v" style="@($"color:{Color}")">
+                        @Format((decimal)p.Value)
+                        @if (h > 0 && d != 0)
+                        {
+                            <span class="odc-lc-tip-d">@(d > 0 ? "+" : "−")@Format((decimal)Math.Abs(d))</span>
+                        }
+                    </div>
+                </div>
+            }
+            <div class="odc-sr-only" aria-live="polite">@(_hoverByKey ? TipText : null)</div>
+            </div>
+
+            @* Legend — the StepChart ledger row: swatch · name · value · change. Carries the figure when
+               ShowFigure is off. The marker key joins this row instead of its own. *@
+            @if (Legend)
+            {
+                <div class="odc-sc-legend">
+                    <span class="odc-sc-leg">
+                        <span class="odc-sc-swatch" style="@($"background:{Color}")"></span>
+                        <span class="odc-sc-leg-name">@(LegendLabel ?? Title)</span>
+                        <span class="odc-sc-leg-val" style="@($"color:{Color}")">@Format((decimal)_pts[^1].Value)</span>
+                        @if (_pts.Count > 1 && LegendShowsChange)
+                        {
+                            <span class="odc-sc-leg-idx">@LegendChange</span>
+                        }
+                    </span>
+                    @if (MarkLegend && _anyMarked)
+                    {
+                        @MarkItems
                     }
                 </div>
-            </div>
-        }
-        <div class="odc-sr-only" aria-live="polite">@(_hoverByKey ? TipText : null)</div>
-        </div>
+            }
+            else if (MarkLegend && _anyMarked)
+            {
+                <div class="odc-lc-marks">@MarkItems</div>
+            }
 
-        @* Legend — the StepChart ledger row: swatch · name · value · change. Carries the figure when
-           ShowFigure is off. The marker key joins this row instead of its own. *@
-        @if (Legend)
-        {
-            <div class="odc-sc-legend">
-                <span class="odc-sc-leg">
-                    <span class="odc-sc-swatch" style="@($"background:{Color}")"></span>
-                    <span class="odc-sc-leg-name">@(LegendLabel ?? Title)</span>
-                    <span class="odc-sc-leg-val" style="@($"color:{Color}")">@Format((decimal)_pts[^1].Value)</span>
-                    @if (_pts.Count > 1 && LegendShowsChange)
-                    {
-                        <span class="odc-sc-leg-idx">@LegendChange</span>
-                    }
-                </span>
-                @if (MarkLegend && _anyMarked)
-                {
-                    @MarkItems
-                }
-            </div>
-        }
-        else if (MarkLegend && _anyMarked)
-        {
-            <div class="odc-lc-marks">@MarkItems</div>
-        }
-
-        @if (TextEquivalent)
-        {
-            @* The wrapper, not the table, carries the visually-hidden rule: a <table> ignores width, so
-               a hidden table still lays out at its content width, and with nothing positioned above it
-               that width is added to the page's scrollable area — 857 px on a 420 px phone. The wrapper
-               is a 1 px overflow-hidden box, which is what clips it. *@
-            <div class="odc-sr-only">
-                <table>
-                    @if (!string.IsNullOrEmpty(Title))
-                    {
-                        <caption>@Title</caption>
-                    }
-                    <thead>
-                        <tr>
-                            <th scope="col">@TextEquivalentLabel</th>
-                            <th scope="col">Value</th>
-                            <th scope="col">Change</th>
-                            <th scope="col">State</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @for (var i = 0; i < _pts.Count; i++)
+            @if (TextEquivalent)
+            {
+                @* The wrapper, not the table, carries the visually-hidden rule: a <table> ignores width, so
+                   a hidden table still lays out at its content width, and with nothing positioned above it
+                   that width is added to the page's scrollable area — 857 px on a 420 px phone. The wrapper
+                   is a 1 px overflow-hidden box, which is what clips it. *@
+                <div class="odc-sr-only">
+                    <table>
+                        @if (!string.IsNullOrEmpty(Title))
                         {
-                            var p = _pts[i];
-                            <tr>
-                                <th scope="row">@p.Label</th>
-                                <td>@Format((decimal)p.Value)</td>
-                                <td>@ChangeText(i)</td>
-                                <td>@KindDescription(p.Kind)</td>
-                            </tr>
+                            <caption>@Title</caption>
                         }
-                    </tbody>
-                </table>
-            </div>
+                        <thead>
+                            <tr>
+                                <th scope="col">@TextEquivalentLabel</th>
+                                <th scope="col">Value</th>
+                                <th scope="col">Change</th>
+                                <th scope="col">State</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (var i = 0; i < _pts.Count; i++)
+                            {
+                                var p = _pts[i];
+                                <tr>
+                                    <th scope="row">@p.Label</th>
+                                    <td>@Format((decimal)p.Value)</td>
+                                    <td>@ChangeText(i)</td>
+                                    <td>@KindDescription(p.Kind)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
         }
+        @ChildContent
     }
 </div>
 

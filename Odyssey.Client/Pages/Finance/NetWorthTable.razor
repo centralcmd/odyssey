@@ -1,0 +1,36 @@
+@using Odyssey.Dtos.Finance
+
+@*
+    NetWorthTable — the net-worth chart's table view (Odyssey Design System · Dashboard.jsx NetWorthTable;
+    docs/components-net-worth-history-chart.md "Table view"). Rendered inside the chart's card, as OdsLineChart's
+    ChildContent: in the plot's place (Table) or under the legend (Chart and table).
+
+    A row per point, newest first: the period (a row header, named in full — "August 2026"; the newest point,
+    part-way through its period, reads "September 2026 (to date)"), Net worth, Assets and Liabilities in the chart's
+    currency (named in each header in its own case, the number alone in the cell), then State (Understated ·
+    Revalued, empty for a measured point). Every column sorts. An OdsPager (25 · 100 · 1000 · All) pages it in the
+    browser; a new series or currency returns to page 1. The period column stays put on a sideways scroll (the
+    TermHistoryChart table's classes). Logic lives in NetWorthTable.razor.cs.
+*@
+
+<div class="odc-thc-table">
+    <div class="odc-thc-scroll">
+        <OdsTable TRow="NetWorthHistoryPoint" Columns="Columns" Rows="PageRows" Sort="_sort" OnSort="OnSort" Dense="true"
+                  RowHeader="@DateKey" Caption="@Caption" CaptionHidden="true" />
+    </div>
+    <OdsPager Page="CurrentPage" PageChanged="@((int p) => _page = p)" PageSize="_pageSize" PageSizeChanged="OnPageSize"
+              TotalCount="Points.Count" Label="Net worth table pages" />
+</div>
+
+@code {
+    private RenderFragment UnitHeader(string label) => @<text>@($"{label} ")<span class="odc-thc-unit">(@Currency)</span></text>;
+
+    private IReadOnlyList<OdsTableColumn<NetWorthHistoryPoint>> Columns =>
+    [
+        new() { Key = DateKey, HeaderText = PeriodHeader(Interval), Sortable = true, Cell = p => @<text>@PeriodText(p.Date, Interval)</text> },
+        new() { Key = NetKey, Header = UnitHeader("Net worth"), Sortable = true, Align = OdsAlign.End, Cell = p => @<text>@Format(p.NetWorth)</text> },
+        new() { Key = AssetsKey, Header = UnitHeader("Assets"), Sortable = true, Align = OdsAlign.End, Cell = p => @<text>@Format(p.TotalAssets)</text> },
+        new() { Key = LiabilitiesKey, Header = UnitHeader("Liabilities"), Sortable = true, Align = OdsAlign.End, Cell = p => @<text>@Format(p.TotalLiabilities)</text> },
+        new() { Key = StateKey, HeaderText = "State", Sortable = true, Cell = p => @<text>@StateText(p)</text> },
+    ];
+}

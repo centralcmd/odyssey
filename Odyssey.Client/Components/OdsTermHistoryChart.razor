@@ -24,6 +24,15 @@
     move the Change / Value choice into the host's own settings (the dashboard's exchange-rate card), and
     AxisUnit names the value axis's unit over its ticks (the card's base currency).
 
+    View adds a table of the values: Table puts an OdsTable in the plot's place, Both under the legend, inside the
+    same card; the head and the picker stay in every view. A row per period (TextEquivalentLabel, a row header, each
+    date through PeriodFormat), a column per picked line in Series order (TableLabel ?? Label, then Unit in its own
+    case), the cell through TableFormat ?? Format, an em dash for a missing value, never zero. Newest first; every
+    column sorts, dashes last. An OdsPager (25 · 100 · 1000 · All) pages it in the browser; a new pick or a new
+    series set returns to page 1. With a table the picker takes any mix of groups up to TableCap (TableAnyMix="false"
+    keeps the chart's rules); in Both the chart draws the first pick's group up to the palette and a note names
+    the picks in the table only.
+
     Renders nothing when no series has a point, unless AllowEmpty.
 *@
 
@@ -45,7 +54,13 @@
                       TextEquivalent="true"
                       TextEquivalentLabel="@TextEquivalentLabel"
                       AxisUnit="@AxisUnit"
-                      Now="Now" />
+                      ShowPlot="@(EffectiveView != OdsChartView.Table)"
+                      Now="Now">
+            @if (WithTable)
+            {
+                @Table
+            }
+        </OdsStepChart>
     </div>
 }
 
@@ -77,6 +92,47 @@
         }
         @Actions
     </span>;
+
+    private RenderFragment Table => __builder =>
+    {
+        var rows = TableRows(_tabled, _sort);
+        var size = _pageSize == OdsPageSizes.All ? Math.Max(rows.Count, 1) : _pageSize;
+        var last = Math.Max(1, (int)Math.Ceiling(rows.Count / (double)size));
+        var at = Math.Min(_page, last);
+        var slice = rows.Skip((at - 1) * size).Take(size).ToList();
+        var columns = new List<OdsTableColumn<TableRow>>
+        {
+            new() { Key = DateKey, HeaderText = TextEquivalentLabel, Sortable = true, Cell = r => @<text>@PeriodText(r.Date)</text> },
+        };
+        foreach (var x in _tabled)
+        {
+            var line = x;
+            columns.Add(new()
+            {
+                Key = line.Key,
+                Header = string.IsNullOrEmpty(line.Unit)
+                    ? @<text>@(line.TableLabel ?? line.Label)</text>
+                    : @<text>@($"{line.TableLabel ?? line.Label} ")<span class="odc-thc-unit">(@line.Unit)</span></text>,
+                Sortable = true,
+                Align = OdsAlign.End,
+                Cell = r => r.Values.TryGetValue(line.Key, out var v)
+                    ? @<text>@CellText(line, v)</text>
+                    : @<span aria-label="No value">—</span>,
+            });
+        }
+        <div class="odc-thc-table">
+            @if (_tableOnly.Count > 0)
+            {
+                <p class="odc-thc-note">@TableOnlyNote</p>
+            }
+            <div class="odc-thc-scroll">
+                <OdsTable TRow="TableRow" Columns="columns" Rows="slice" Sort="_sort" OnSort="OnSort" Dense="true"
+                          RowHeader="@DateKey" Caption="@TableCaption" CaptionHidden="true" />
+            </div>
+            <OdsPager Page="at" PageChanged="@((int p) => _page = p)" PageSize="_pageSize" PageSizeChanged="OnPageSize"
+                      TotalCount="rows.Count" PageSizeOptions="PageSizeOptions" Label="Table pages" />
+        </div>
+    };
 
     private RenderFragment AxisToggle => @<OdsSegmentedControl AriaLabel="Y-axis"
                                                                Value="@ScaleValue"

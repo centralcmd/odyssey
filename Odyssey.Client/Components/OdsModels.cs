@@ -117,6 +117,22 @@ public enum OdsStepScale
 }
 
 /// <summary>
+/// What a chart card shows (mirrors the DS <c>ChartView</c>): the plot, a table of its values, or both. Persisted by
+/// number in the dashboard cards' page state: never renumber a member.
+/// </summary>
+public enum OdsChartView
+{
+    /// <summary>The values over time as lines.</summary>
+    Chart = 0,
+
+    /// <summary>A row per period, a column per line, in the plot's place.</summary>
+    Table = 1,
+
+    /// <summary>The table under the chart, inside the same card.</summary>
+    Both = 2,
+}
+
+/// <summary>
 /// How an <c>OdsStepChart</c> joins its entries (mirrors the DS <c>StepChart</c> <c>curve</c>).
 /// </summary>
 /// <remarks>
@@ -186,6 +202,18 @@ public sealed record OdsTermHistorySeries
 
     /// <summary>Tick formatter for the absolute axis.</summary>
     public Func<decimal, string>? AxisFormat { get; init; }
+
+    /// <summary>
+    /// The unit a table column names in its header after the label ("Precipitation (mm)"), so its cells can hold the
+    /// number alone. Null: no unit in the header.
+    /// </summary>
+    public string? Unit { get; init; }
+
+    /// <summary>The table column's name when it differs from <see cref="Label"/> (a currency's code alone); null uses the label.</summary>
+    public string? TableLabel { get; init; }
+
+    /// <summary>The table cell's formatter — the number alone, the unit being in the header; null uses <see cref="Format"/>.</summary>
+    public Func<decimal, string>? TableFormat { get; init; }
 }
 
 /// <summary>A single slice of a <see cref="OdsDonut"/> / <see cref="OdsDonutLegend"/>.</summary>

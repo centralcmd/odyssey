@@ -14,6 +14,10 @@
     States: Loading — a block skeleton; Error — a card headed Title with ErrorText and Retry; Ready — the chart.
     A failed redraw keeps the chart and adds "Couldn’t update the chart." + Retry under it (RefetchFailed). One
     visually-hidden role="status" region lives for the card's whole life, so a change of Status is announced.
+    A card that is not in a currency (weather history) leaves BaseCurrency null, may lead the dialog with a Subject
+    select (Subject, SubjectLabel, SubjectNoun, SubjectOptions, SubjectHelp), names its own AxisUnit, and may pin
+    FixedScale (no Show group). ViewToggle adds the dialog's View group and draws View: a table of the picked lines,
+    with a pager, under the plot or in its place (OdsTermHistoryChart's View; PeriodFormat, TableAnyMix, TableCap).
     Parameters and logic live in OdsHistoryChartCard.razor.cs.
 *@
 
@@ -47,9 +51,13 @@ else
                              SearchLabel="@SearchLabel"
                              EmptyText="@EmptyText"
                              Glyph=""
-                             Scale="Scale"
+                             Scale="ChartScale"
                              ScaleToggle="false"
-                             AxisUnit="@BaseCurrency"
+                             AxisUnit="@(AxisUnit ?? BaseCurrency)"
+                             View="EffectiveView"
+                             PeriodFormat="EffectivePeriodFormat"
+                             TableAnyMix="TableAnyMix"
+                             TableCap="TableCap"
                              Curve="Curve"
                              TextEquivalentLabel="@TextEquivalentLabel"
                              AllowEmpty="true"
@@ -91,12 +99,17 @@ else
     </div>
 
     <OdsChartSettingsDialog Title="@SettingsTitle" @bind-Open="_settingsOpen" Value="Range" OnApply="ApplyRangeAsync"
-                            Scale="Scale" OnApplyScale="@((OdsStepScale s) => _draftScale = s)"
+                            Scale="@(FixedScale is null ? Scale : null)" OnApplyScale="@((OdsStepScale s) => _draftScale = s)"
                             ScaleOptions="ScaleOptions"
                             Interval="Interval" OnApplyInterval="@((ExchangeRateHistoryInterval i) => _draftInterval = i)"
                             IntervalOptions="IntervalOptions"
                             BaseCurrency="@BaseCurrency" BaseCurrencyOptions="BaseOptions" MainCurrencyCode="@MainCurrencyCode"
                             BaseCurrencyHelp="@BaseHelp"
                             OnApplyBaseCurrency="@((string b) => _draftBase = b)"
+                            Subject="@Subject" SubjectLabel="@SubjectLabel" SubjectNoun="@SubjectNoun"
+                            SubjectOptions="SubjectOptions" SubjectHelp="@SubjectHelp"
+                            OnApplySubject="@((string v) => _draftSubject = v)"
+                            View="@(ViewToggle ? EffectiveView : null)" ViewOptions="ViewOptions"
+                            OnApplyView="@((OdsChartView v) => _draftView = v)"
                             MinDate="MinDate" MaxDate="MaxDate" />
 }

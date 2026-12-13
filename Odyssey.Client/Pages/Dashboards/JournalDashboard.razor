@@ -10,7 +10,8 @@
     /journal/dashboard and the rail highlights it). It keeps the greeting (Odyssey Design System · Screens ·
     Journal dashboard · Dashboard.jsx · docs/components-dashboards.md): a carded PageHeader "Good {part of day},
     {first name}" with the sub-line "Your journal at a glance", then the Weather widget for the caller's weather point
-    — every role holds weather.read; dropped (not refused) without it, and the header still shows.
+    and the Weather history widget under it (WeatherHistoryCard: one weather point's stored history over a period) —
+    every role holds weather.read; both are dropped (not refused) without it, and the header still shows.
 *@
 
 <MudStack Spacing="6">
@@ -21,5 +22,6 @@
     @if (_canReadWeather)
     {
         <Odyssey.Client.Pages.Weather.WeatherWidget Dashboard="DashboardKind.Journal" />
+        <WeatherHistoryCard Dashboard="DashboardKind.Journal" />
     }
 </MudStack>

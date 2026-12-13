@@ -134,6 +134,9 @@ public sealed class HomePageState
     /// <summary>The currency the net-worth chart is drawn in; null follows the user's main currency.</summary>
     public string? NetWorthCurrencyCode { get; set; }
 
+    /// <summary>What the net-worth card shows (its settings' View); null reads as Chart. Stored by number.</summary>
+    public Odyssey.Client.Components.OdsChartView? NetWorthView { get; set; }
+
     /// <summary>The currency the asset allocation well is drawn in; null follows the user's main currency.</summary>
     public string? AssetAllocationCurrencyCode { get; set; }
 
