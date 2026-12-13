@@ -13,7 +13,8 @@ namespace Odyssey.Dtos.Finance;
 /// </para>
 /// <para>
 /// It lives in <c>Odyssey.Dtos</c> so the client <b>shares</b> <see cref="MaxCurrencies"/> instead of restating
-/// it: the chart caps its picker at the same number. The chart always names its <see cref="Interval"/>; the
+/// it: a table of the values asks for up to that many. The chart itself draws at most four lines (its palette),
+/// a client rule that is not this cap. The chart always names its <see cref="Interval"/>; the
 /// span rule (<see cref="IntervalFor"/>) is the server's default for a caller that names none.
 /// </para>
 /// <para>
@@ -23,8 +24,11 @@ namespace Odyssey.Dtos.Finance;
 /// </remarks>
 public sealed class ExchangeRateHistoryQuery
 {
-    /// <summary>The most currencies one request may chart — the chart's four distinct line colours.</summary>
-    public const int MaxCurrencies = 4;
+    /// <summary>
+    /// The most currencies one request may ask for. The dashboard card's table view shows any number of
+    /// currencies (the chart draws four at most); this bounds the response, which grows with every code.
+    /// </summary>
+    public const int MaxCurrencies = 32;
 
     /// <summary>The longest window, in days, sampled per business day.</summary>
     public const int MaxDailyDays = 92;
@@ -103,7 +107,7 @@ public sealed class ExchangeRateHistoryQuery
         var codes = NormalizedCodes();
         if (codes.Count > MaxCurrencies)
         {
-            errors.Add((nameof(Codes), $"At most {MaxCurrencies} currencies can be charted at once."));
+            errors.Add((nameof(Codes), $"At most {MaxCurrencies} currencies can be requested at once."));
         }
 
         if (codes.Any(code => code.Length != 3 || !code.All(char.IsAsciiLetterUpper)))
