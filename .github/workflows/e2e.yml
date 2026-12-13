@@ -1,19 +1,40 @@
 name: E2E
 
-# Manual-only: the Playwright end-to-end smoke flow is heavy (full image build + browser), so
-# it runs on demand via the "Run workflow" button rather than automatically. It stands up the
-# full Docker stack (seeded with demo data), drives it in a real browser, then tears it down.
+# The Playwright end-to-end smoke flow is heavy (full image build + browser), so it does not run on
+# every PR. release-please.yml dispatches it on the Release PR's branch each time it updates that PR
+# (issue #725), next to ci.yml and perf.yml, and this run reports an `e2e` commit status on the branch
+# head, where it shows on the PR. It can also be started by hand on any branch ("Run workflow").
+# It stands up the full Docker stack (seeded with demo data), drives it in a real browser, then tears
+# it down.
+#
+# Why workflow_dispatch and not pull_request: the same as perf.yml — the Release PR is written with
+# the default GITHUB_TOKEN, whose pull_request runs wait for a maintainer's approval.
 on:
   workflow_dispatch:
+
+# A newer push to the Release PR supersedes an older run on the same branch.
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   e2e:
     name: End-to-end smoke
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       contents: read
+      statuses: write
 
     steps:
+      - name: Report e2e as pending
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA"
+          -f state=pending -f context=e2e -f description="E2E tiers running"
+          -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -75,3 +96,18 @@ jobs:
           name: e2e-results
           path: "**/*.trx"
           retention-days: 7
+
+      - name: Report e2e result
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUTCOME: ${{ job.status }}
+        run: |
+          case "$OUTCOME" in
+            success) state=success; text="E2E tiers passed" ;;
+            cancelled) state=error; text="E2E tiers cancelled" ;;
+            *) state=failure; text="E2E tiers failed" ;;
+          esac
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+            -f state="$state" -f context=e2e -f description="$text" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
