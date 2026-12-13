@@ -20,14 +20,6 @@ public partial class StoredFilesSourceLintTests
         "Odyssey.Core/FileStorage/Files/StoredFileRemoval.cs",
     ];
 
-    /// <summary>Finance files that already imported Journal before issue #448; the list may only shrink.</summary>
-    private static readonly HashSet<string> FinanceToJournalAllowList =
-    [
-        "Odyssey.Core/Finance/BudgetItemService.cs",
-        "Odyssey.Core/Finance/TransactionTagService.cs",
-        "Odyssey.Core/Finance/ExchangeRateSync/ExchangeRateSyncService.cs",
-    ];
-
     /// <summary>
     /// The database copy of the bytes (<c>FileBlob</c>, <c>FileMetadata.FileBlobId</c>) was dropped by
     /// <c>RemoveLegacyFileBlobStorage</c>; its allow-list went with it, and no production file may name it again.
@@ -73,8 +65,8 @@ public partial class StoredFilesSourceLintTests
 
         Assert.NotEmpty(files);
         var offenders = files.Where(f => JournalReference().IsMatch(f.Code)).Select(f => f.Path).ToList();
-        Assert.All(offenders, path => Assert.True(FinanceToJournalAllowList.Contains(path), $"{path} references Odyssey.Core.Journal."));
-        Assert.All(FinanceToJournalAllowList, path => Assert.Contains(path, offenders));
+        // The allow-list of older files emptied when DbErrors moved to the root namespace (issue #718, DU-4).
+        Assert.All(offenders, path => Assert.Fail($"{path} references Odyssey.Core.Journal."));
     }
 
     /// <summary>Each pattern matches the shapes it exists to catch and skips its look-alikes, so a lint cannot pass by never matching.</summary>

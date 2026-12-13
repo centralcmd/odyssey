@@ -105,6 +105,9 @@ public class ContactVCardApiTests(ContactVCardApiTests.Host host) : SharedApiHos
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadAsStringAsync();
         Assert.Equal(2, CountOccurrences(body, "BEGIN:VCARD"));
+        // One header block for every streaming export (issue #718, DU-5): an export is personal data, never cached.
+        Assert.Equal("nosniff", string.Join("", response.Headers.GetValues("X-Content-Type-Options")));
+        Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
     }
 
     [Fact]

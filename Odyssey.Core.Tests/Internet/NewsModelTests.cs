@@ -19,7 +19,7 @@ public class NewsModelTests
     {
         // No connection is opened: an explicit server version needs no probe, and only the model is read.
         using var context = new OdysseyContext(new DbContextOptionsBuilder<OdysseyContext>()
-            .UseMySql("server=localhost;database=unused", new MariaDbServerVersion(new Version(11, 4)))
+            .UseMySql("server=localhost;database=unused", OdysseyDatabase.ServerVersion)
             .Options);
         return context.GetService<IDesignTimeModel>().Model;
     });

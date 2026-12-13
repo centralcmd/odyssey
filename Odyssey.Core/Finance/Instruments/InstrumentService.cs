@@ -329,7 +329,7 @@ public sealed class InstrumentService(
         {
             await context.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException exception) when (InstrumentDbErrors.IsDuplicateKey(exception))
+        catch (DbUpdateException exception) when (DbErrors.IsDuplicateKey(exception))
         {
             var existing = await context.Instruments.AsNoTracking()
                 .Where(i => i.ListingKey == listingKey)

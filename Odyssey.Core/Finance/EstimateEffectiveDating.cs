@@ -10,13 +10,13 @@ namespace Odyssey.Core.Finance;
 /// <c>EffectiveFrom</c> on or before the cutoff, ties broken by the most recently created row).
 ///
 /// <para>
-/// <b>Why these two and not the scalar checks.</b> <c>AccountEstimateService</c> and
-/// <c>PropertyEstimateService</c> are sibling services over sibling tables, and — like
-/// <c>AccountSmartTagService</c>/<c>ContractSmartTagService</c> — they duplicate their scalar checks
-/// (non-negative value, owner-currency match): a divergence there fails loudly on the very request that
-/// hits it. A divergence in either rule here fails <em>silently</em> — a duplicate one surface forbids is
-/// permitted on the other, or the same data returns a different "current" number — so both live once.
-/// That is the <c>Odyssey.Core/Imaging</c> reasoning, applied for its actual reason.
+/// <b>Why these two live here.</b> <c>AccountEstimateService</c> and <c>PropertyEstimateService</c> are
+/// sibling services over sibling tables. Since issue #718 (DU-3) they share their whole flow, scalar checks
+/// included (non-negative value, owner-currency match), through <c>OwnedEstimateService</c>; these two rules
+/// predate that and stay here because they are also read outside the estimate services — the list sort's
+/// <see cref="CurrentValue{TOwner, T}"/> and the net-worth history. A divergence in either rule fails
+/// <em>silently</em> — a duplicate one surface forbids is permitted on another, or the same data returns a
+/// different "current" number — so both live once.
 /// </para>
 ///
 /// <para>

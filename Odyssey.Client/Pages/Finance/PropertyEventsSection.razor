@@ -63,13 +63,13 @@
                             @RowAttribution(ev)
                         </OdsEventRailItem>
                     }
-                    else if (item.Kind == TrackKind.Now)
+                    else if (item.Kind == EventTrackKind.Now)
                     {
                         <OdsEventRailMarker @key="@("cap-now")" Tone="OdsEventRailTone.Open">
                             Today · @FormatDate(Today)
                         </OdsEventRailMarker>
                     }
-                    else if (item.Kind == TrackKind.Origin)
+                    else if (item.Kind == EventTrackKind.Origin)
                     {
                         <OdsEventRailMarker @key="@("cap-origin")" Tone="OdsEventRailTone.Filled">
                             Property added @FormatDate(Property.CreatedAt)

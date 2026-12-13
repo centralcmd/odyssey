@@ -11,7 +11,7 @@ namespace Odyssey.Context;
 // or renaming the archived tag. TransactionTagService keeps an OrdinalIgnoreCase guard alongside it,
 // which is the only implementation the FK/index-free EF InMemory tiers run.
 [Index(nameof(Name), IsUnique = true)]
-public class TransactionTag
+public class TransactionTag : IModuleTag
 {
     [Key]
     [DatabaseGenerated(DatabaseGeneratedOption.Identity)]

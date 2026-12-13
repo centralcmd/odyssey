@@ -129,7 +129,7 @@ public class BookAttachment
 /// <summary>A book tag, the same shape and lifecycle as <see cref="PhotoTag"/>.</summary>
 [Index(nameof(Name), IsUnique = true)]
 [Index(nameof(Archived))]
-public class BookTag
+public class BookTag : IModuleTag
 {
     [Key]
     [DatabaseGenerated(DatabaseGeneratedOption.Identity)]

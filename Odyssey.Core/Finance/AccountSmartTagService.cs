@@ -1,123 +1,46 @@
-using Odyssey.Core;
-using Odyssey.Context;
-using Odyssey.Dtos.Finance;
-using Mapster;
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using Odyssey.Context;
 
 namespace Odyssey.Core.Finance;
 
 /// <summary>
 /// Business logic for account "smart tags": a curated set of <see cref="TransactionTag"/> entities
 /// associated with an <see cref="Account"/> to drive a persistent, per-account saved transaction
-/// filter. Associations are managed individually (add/remove) rather than replaced in bulk, keeping
-/// the API idempotent. The returned shape is the tag itself (<see cref="ExistingTransactionTag"/>);
-/// the join row carries no client-visible data beyond the pairing.
+/// filter. The whole flow is <see cref="OwnedSmartTagService{TOwner, TSmartTag}"/>, shared with the
+/// contract and property watchlists (issue #718 DU-3); this class names the account table, keys,
+/// cap and messages.
 /// </summary>
-public class AccountSmartTagService
+public class AccountSmartTagService(
+    OdysseyContext context, IAccountLimitsLookup limits, TimeProvider? timeProvider = null)
+    : OwnedSmartTagService<Account, AccountSmartTag>(context, timeProvider)
 {
-    private readonly OdysseyContext context;
-    private readonly IAccountLimitsLookup limits;
-    private readonly TimeProvider timeProvider;
+    protected override DbSet<Account> Owners => Context.Accounts;
 
-    // The cap was a `public const 20` here until issue #434 (key 15). It is now admin-editable, and
-    // this service is the CONTROL: a client-side pre-check is a convenience, never the gate, so an
-    // over-cap add is rejected here whatever the browser believed. Newly injected lookup — one cached
-    // read per add, on a path that already performs four queries.
-    public AccountSmartTagService(
-        OdysseyContext context, IAccountLimitsLookup limits, TimeProvider? timeProvider = null)
-    {
-        this.context = context;
-        this.limits = limits;
-        this.timeProvider = timeProvider ?? TimeProvider.System;
-    }
+    protected override DbSet<AccountSmartTag> SmartTags => Context.AccountSmartTags;
 
-    /// <summary>
-    /// Returns the tags currently associated with the account as smart tags (oldest association
-    /// first), or <c>null</c> if the account does not exist.
-    /// </summary>
-    public async Task<IList<ExistingTransactionTag>?> GetSmartTags(Guid accountId, CancellationToken cancellationToken = default)
-    {
-        var accountExists = await context.Accounts.AnyAsync(a => a.AccountId == accountId, cancellationToken);
-        if (!accountExists)
-        {
-            return null;
-        }
+    protected override Expression<Func<Account, Guid>> OwnerKey => owner => owner.AccountId;
 
-        var tags = await context.AccountSmartTags
-            .Where(smartTag => smartTag.AccountId == accountId)
-            .OrderBy(smartTag => smartTag.AddedAt)
-            .Select(smartTag => smartTag.TransactionTag)
-            .ToListAsync(cancellationToken);
+    protected override Expression<Func<AccountSmartTag, Guid>> SmartTagOwnerKey => smartTag => smartTag.AccountId;
 
-        return tags.Adapt<List<ExistingTransactionTag>>();
-    }
+    protected override Expression<Func<AccountSmartTag, Guid>> SmartTagTagKey => smartTag => smartTag.TransactionTagId;
 
-    /// <summary>
-    /// Associates an existing, non-archived tag with the account as a smart tag and returns the added
-    /// tag.
-    /// </summary>
-    /// <exception cref="DomainNotFoundException">The account or the tag does not exist.</exception>
-    /// <exception cref="DomainConflictException">The tag is already a smart tag for the account.</exception>
-    /// <exception cref="DomainValidationException">The tag is archived, or the account is at the smart-tag limit.</exception>
-    public async Task<ExistingTransactionTag> AddSmartTag(Guid accountId, Guid tagId, CancellationToken cancellationToken = default)
-    {
-        var accountExists = await context.Accounts.AnyAsync(a => a.AccountId == accountId, cancellationToken);
-        if (!accountExists)
-        {
-            throw new DomainNotFoundException($"Account with ID {accountId} was not found.");
-        }
+    protected override Expression<Func<AccountSmartTag, DateTime>> AddedAt => smartTag => smartTag.AddedAt;
 
-        var tag = await context.TransactionTags.FirstOrDefaultAsync(t => t.TransactionTagId == tagId, cancellationToken)
-            ?? throw new DomainNotFoundException($"Transaction tag with ID {tagId} was not found.");
+    protected override Expression<Func<AccountSmartTag, TransactionTag>> Tag => smartTag => smartTag.TransactionTag;
 
-        if (tag.Archived is not null)
-        {
-            throw new DomainUnprocessableException(
-                $"Tag '{tag.Name}' is archived and cannot be added as a smart tag.");
-        }
+    protected override string OwnerNoun => "account";
 
-        var alreadyAssociated = await context.AccountSmartTags
-            .AnyAsync(smartTag => smartTag.AccountId == accountId && smartTag.TransactionTagId == tagId, cancellationToken);
-        if (alreadyAssociated)
-        {
-            throw new DomainConflictException(
-                $"Tag '{tag.Name}' is already a smart tag for this account.");
-        }
+    protected override string OwnerNotFoundMessage(Guid ownerId) => $"Account with ID {ownerId} was not found.";
 
-        var maxSmartTags = (await limits.GetAsync(cancellationToken)).MaxSmartTagsPerAccount;
-        var smartTagCount = await context.AccountSmartTags.CountAsync(smartTag => smartTag.AccountId == accountId, cancellationToken);
-        if (smartTagCount >= maxSmartTags)
-        {
-            throw new DomainUnprocessableException(
-                $"An account may have at most {maxSmartTags} smart tags.");
-        }
+    protected override string CapReachedMessage(int maxSmartTags) =>
+        $"An account may have at most {maxSmartTags} smart tags.";
 
-        context.AccountSmartTags.Add(new AccountSmartTag
-        {
-            AccountId = accountId,
-            TransactionTagId = tagId,
-            AddedAt = timeProvider.GetUtcNow().UtcDateTime,
-        });
-        await context.SaveChangesAsync(cancellationToken);
+    // The cap is admin-editable, and this service is the CONTROL: a client-side pre-check is a
+    // convenience, never the gate, so an over-cap add is rejected here whatever the browser believed.
+    protected override async Task<int> MaxSmartTagsAsync(CancellationToken cancellationToken) =>
+        (await limits.GetAsync(cancellationToken)).MaxSmartTagsPerAccount;
 
-        return tag.Adapt<ExistingTransactionTag>();
-    }
-
-    /// <summary>
-    /// Removes a smart-tag association from the account. Returns <c>false</c> if the association does
-    /// not exist.
-    /// </summary>
-    public async Task<bool> RemoveSmartTag(Guid accountId, Guid tagId, CancellationToken cancellationToken = default)
-    {
-        var smartTag = await context.AccountSmartTags
-            .FirstOrDefaultAsync(s => s.AccountId == accountId && s.TransactionTagId == tagId, cancellationToken);
-        if (smartTag is null)
-        {
-            return false;
-        }
-
-        context.AccountSmartTags.Remove(smartTag);
-        await context.SaveChangesAsync(cancellationToken);
-        return true;
-    }
+    protected override AccountSmartTag NewSmartTag(Guid ownerId, Guid tagId, DateTime addedAt) =>
+        new() { AccountId = ownerId, TransactionTagId = tagId, AddedAt = addedAt };
 }

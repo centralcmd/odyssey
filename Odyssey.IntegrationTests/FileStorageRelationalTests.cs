@@ -390,12 +390,12 @@ public sealed class FileStorageRelationalTests(MariaDbFixture fixture) : IAsyncL
             [path]);
 
     private void UseDatabase(DbContextOptionsBuilder<OdysseyContext> options) =>
-        options.UseMySql(fixture.ConnectionStringFor(Database), new MariaDbServerVersion(new Version(11, 4)), OdysseyDatabaseRetry.Configure);
+        options.UseMySql(fixture.ConnectionStringFor(Database), OdysseyDatabase.ServerVersion, OdysseyDatabaseRetry.Configure);
 
     /// <summary>The base context: a derived one would see none of <c>OdysseyContext</c>'s migrations.</summary>
     private OdysseyContext NewContext() =>
         new OdysseyContext(new DbContextOptionsBuilder<OdysseyContext>()
-            .UseMySql(fixture.ConnectionStringFor(Database), new MariaDbServerVersion(new Version(11, 4))).Options);
+            .UseMySql(fixture.ConnectionStringFor(Database), OdysseyDatabase.ServerVersion).Options);
 
     private async Task RecreateAsync()
     {

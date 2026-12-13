@@ -28,8 +28,10 @@ public static class WorkerHost
         // Always a real database: a job's coordination (leases, concurrency tokens) lives in the rows it
         // works on, and an in-memory database would be a private, empty copy the API never sees.
         var connectionString = builder.Configuration.GetRequiredConnectionString("OdysseyConnection");
-        services.AddDbContext<OdysseyContext>(options => options.UseMySql(
-            connectionString, new MariaDbServerVersion(new Version(11, 4)), OdysseyDatabaseRetry.Configure));
+        // No NewsQueryCommandInterceptor here, unlike the API: the worker's news jobs run their news-query-tagged reads
+        // without the API's per-statement limit. Kept as it was when the registration was shared (issue #718, DU-7);
+        // whether the worker should take the limit too is an open question, not a decision recorded anywhere.
+        services.AddOdysseyDbContext(connectionString);
 
         services.AddMemoryCache();
         services.AddSingleton(TimeProvider.System);

@@ -40,8 +40,10 @@ public sealed record PropertyEventPage(
 /// by <see cref="PropertyEventRecorder"/> inside <c>PropertyService</c>'s own save, never by this service.
 /// </para>
 /// <para>
-/// The title, blank-field and future-date rules are <see cref="EventFieldRules"/>, shared with the
-/// contract log rather than copied.
+/// The title, blank-field and future-date rules are <see cref="EventFieldRules"/>, and the list's filters,
+/// sort, window and owner-scoped lookup are <see cref="OwnedEventQueries"/> — both shared with the contract
+/// log rather than copied (issue #718 DU-3). The type matrix, the system-only members and the <c>422</c>
+/// for a future <c>occurredAt</c> stay here: they are this log's rules, not the contract log's.
 /// </para>
 /// </remarks>
 public class PropertyEventService
@@ -86,72 +88,18 @@ public class PropertyEventService
             q = q.Where(e => typeFilter.Contains(e.Type));
         }
 
-        if (query.Source is { } source)
-        {
-            var sourceFilter = (ContextEventSource)source;
-            q = q.Where(e => e.Source == sourceFilter);
-        }
-
-        if (query.From is { } from)
-        {
-            var fromUtc = EventFieldRules.NormalizeToUtc(from);
-            q = q.Where(e => e.OccurredAt >= fromUtc);
-        }
-
-        if (query.To is { } to)
-        {
-            var toUtc = EventFieldRules.NormalizeToUtc(to);
-            q = q.Where(e => e.OccurredAt <= toUtc);
-        }
-
-        var term = ListQuery.NormalizeSearch(query.Search);
-        if (term is not null)
-        {
-            var pattern = ListQuery.ContainsPattern(term);
-            q = q.Where(e =>
-                EF.Functions.Like(e.Title, pattern) ||
-                (e.Description != null && EF.Functions.Like(e.Description, pattern)) ||
-                (e.Notes != null && EF.Functions.Like(e.Notes, pattern)));
-        }
-
-        // Dates read newest-first by default (this is a log); the label-ish keys read A-Z. EventId is the
-        // tiebreaker, so a page boundary is stable across requests.
-        var ascending = ListQuery.Ascending(
-            query.SortDir,
-            naturalDefaultAscending: query.SortBy is PropertyEventSortBy.Title or PropertyEventSortBy.Type);
-
-        q = query.SortBy switch
-        {
-            PropertyEventSortBy.Title => ascending
-                ? q.OrderBy(e => e.Title).ThenBy(e => e.EventId)
-                : q.OrderByDescending(e => e.Title).ThenBy(e => e.EventId),
-            PropertyEventSortBy.Type => ascending
-                ? q.OrderBy(e => e.Type).ThenBy(e => e.EventId)
-                : q.OrderByDescending(e => e.Type).ThenBy(e => e.EventId),
-            PropertyEventSortBy.CreatedAtUtc => ascending
-                ? q.OrderBy(e => e.CreatedAtUtc).ThenBy(e => e.EventId)
-                : q.OrderByDescending(e => e.CreatedAtUtc).ThenBy(e => e.EventId),
-            _ => ascending
-                ? q.OrderBy(e => e.OccurredAt).ThenBy(e => e.EventId)
-                : q.OrderByDescending(e => e.OccurredAt).ThenBy(e => e.EventId),
-        };
-
-        // Hand-materialised for the ContractEventService reason: the author id comes out of the same
-        // window read as the DTOs, never a second query.
-        var totalCount = await q.CountAsync(cancellationToken);
-        var (safeOffset, safeLimit) = ListQuery.ResolveWindow(query.Offset, query.Limit);
-
-        var rows = await q
-            .Skip(safeOffset)
-            .Take(safeLimit)
-            .ToListAsync(cancellationToken);
+        var window = await q
+            .WhereCommonFilters(query.Source, query.From, query.To, query.Search)
+            .OrderByEventKey(SortKey(query.SortBy), query.SortDir, e => e.Type)
+            .ReadWindowAsync(query.Offset, query.Limit, cancellationToken);
+        var rows = window.Rows;
 
         var page = new PagedResult<ExistingPropertyEvent>
         {
             Items = rows.Select(ToDto).ToList(),
-            Offset = safeOffset,
-            Limit = safeLimit,
-            TotalCount = totalCount,
+            Offset = window.Offset,
+            Limit = window.Limit,
+            TotalCount = window.TotalCount,
         };
 
         return new PropertyEventPage(page, rows.ToDictionary(row => row.EventId, row => row.CreatedByUserId));
@@ -225,7 +173,7 @@ public class PropertyEventService
         }
 
         var entity = await context.PropertyEvents
-            .FirstOrDefaultAsync(e => e.EventId == eventId && e.PropertyId == propertyId, cancellationToken);
+            .FindOwnedAsync(e => e.PropertyId, propertyId, eventId, cancellationToken);
         if (entity is null)
         {
             return null;
@@ -252,7 +200,7 @@ public class PropertyEventService
     {
         // Tracked Remove rather than ExecuteDeleteAsync, which throws on the EF InMemory provider.
         var entity = await context.PropertyEvents
-            .FirstOrDefaultAsync(e => e.EventId == eventId && e.PropertyId == propertyId, cancellationToken);
+            .FindOwnedAsync(e => e.PropertyId, propertyId, eventId, cancellationToken);
         if (entity is null)
         {
             return false;
@@ -262,6 +210,14 @@ public class PropertyEventService
         await context.SaveChangesAsync(cancellationToken);
         return true;
     }
+
+    private static OwnedEventSortKey SortKey(PropertyEventSortBy? sortBy) => sortBy switch
+    {
+        PropertyEventSortBy.Title => OwnedEventSortKey.Title,
+        PropertyEventSortBy.Type => OwnedEventSortKey.Type,
+        PropertyEventSortBy.CreatedAtUtc => OwnedEventSortKey.CreatedAtUtc,
+        _ => OwnedEventSortKey.OccurredAt,
+    };
 
     private async Task<PropertyType?> PropertyTypeOf(Guid propertyId, CancellationToken cancellationToken) =>
         await context.Properties

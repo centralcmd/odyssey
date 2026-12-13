@@ -227,24 +227,12 @@ public sealed class JournalEntriesController : ControllerBase
     private async Task<IActionResult> StreamVJournalAsync(
         JournalEntriesQueryParams query, Guid? onlyId, CancellationToken cancellationToken)
     {
-        try
-        {
-            await icsService.ExportStreamingAsync(query, CanReadContacts(), Response.Body, (fileName, rowCount) =>
-            {
-                Response.Headers.XContentTypeOptions = "nosniff";
-                Response.ContentType = "text/calendar; charset=utf-8";
-                var contentDisposition = new ContentDispositionHeaderValue("attachment");
-                contentDisposition.SetHttpFileName(fileName);
-                Response.Headers[HeaderNames.ContentDisposition] = contentDisposition.ToString();
-                Response.Headers["X-Odyssey-Export-Rows"] = rowCount.ToString(CultureInfo.InvariantCulture);
-            }, cancellationToken, includePlaceNames: User.HasPermission(PermissionClaims.LocationsRead),
-                canReadFiles: CanLinkFiles(), canReadPhotos: CanReadPhotos(), onlyId: onlyId);
-        }
-        catch (IcsExportSizeExceededException)
-        {
-            // The body has started, so no status can be sent: abort, so the download fails rather than ending early.
-            HttpContext.Abort();
-        }
+        await StreamingDownload.StreamIcsAsync(HttpContext, () => icsService.ExportStreamingAsync(
+            query, CanReadContacts(), Response.Body,
+            (fileName, rowCount) =>
+                StreamingDownload.ApplyAttachmentHeaders(Response, fileName, CalendarIcsExportResponder.IcsContentType, rowCount),
+            cancellationToken, includePlaceNames: User.HasPermission(PermissionClaims.LocationsRead),
+            canReadFiles: CanLinkFiles(), canReadPhotos: CanReadPhotos(), onlyId: onlyId));
 
         return new EmptyResult();
     }

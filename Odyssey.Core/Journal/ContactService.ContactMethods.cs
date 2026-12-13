@@ -141,7 +141,7 @@ public partial class ContactService
     /// never disagree about the message or the field (issue #48 §5 step 7, AC 11).
     /// <b>It names neither the submitted value nor the label</b> — the value is frequently a maiden
     /// name, and a response body has a wider audience than the contacts table (§10.6). This is a
-    /// deliberate deviation from <c>JournalTagService.EnsureNameAvailable</c>, which does echo: right
+    /// deliberate deviation from <c>ModuleTagService.EnsureNameAvailable</c>, which does echo: right
     /// for a tag, wrong here. Do not "fix" it toward that precedent.
     /// </summary>
     private static DomainConflictException DuplicateAlias() =>

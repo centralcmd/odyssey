@@ -255,33 +255,13 @@ public partial class AddPropertyEventDialog
         }
     }
 
-    /// <summary>The picked date and time as a UTC instant.</summary>
-    private DateTime? OccurredAtUtc() => _date is { } date
-        ? DateTime.SpecifyKind(date.Date + (_time ?? TimeSpan.Zero), DateTimeKind.Utc)
-        : null;
+    private DateTime? OccurredAtUtc() => OwnedEventDialogFields.OccurredAtUtc(_date, _time);
 
-    private static string? Blank(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    private static string? Blank(string? value) => OwnedEventDialogFields.Blank(value);
 
-    /// <summary>
-    /// The server's message for a failure that belongs on one of this dialog's controls, matched on the
-    /// problem-details <c>errors</c> key; null falls through to the toast.
-    /// </summary>
-    private static (string Field, string Message)? InlineErrorFor(ApiProblem? problem)
-    {
-        if (problem?.Errors is not { } errors)
-        {
-            return null;
-        }
+    /// <summary>The problem-details keys this dialog places on a control, in that order.</summary>
+    private static readonly string[] InlineErrorFields = ["type", "title", "occurredAt"];
 
-        foreach (var field in (string[])["type", "title", "occurredAt"])
-        {
-            if (errors.TryGetValue(field, out var messages) && messages.Length > 0)
-            {
-                return (field, messages[0]);
-            }
-        }
-
-        return null;
-    }
+    private static (string Field, string Message)? InlineErrorFor(ApiProblem? problem) =>
+        OwnedEventDialogFields.InlineErrorFor(problem, InlineErrorFields);
 }

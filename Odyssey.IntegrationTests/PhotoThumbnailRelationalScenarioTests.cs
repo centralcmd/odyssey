@@ -50,7 +50,7 @@ internal sealed class RelationalScenarioDatabase(MariaDbFixture fixture)
     public void Use(DbContextOptionsBuilder<OdysseyContext> options)
     {
         Skip.IfNot(fixture.Available, fixture.SkipReason);
-        var version = new MariaDbServerVersion(new Version(11, 4));
+        var version = OdysseyDatabase.ServerVersion;
         if (!created)
         {
             // The scenarios configure their context synchronously; Task.Run keeps the copy off any test synchronization context.

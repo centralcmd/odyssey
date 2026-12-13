@@ -6,7 +6,7 @@ namespace Odyssey.Context;
 
 [Index(nameof(Name), IsUnique = true)]
 [Index(nameof(Archived))]
-public class JournalTaskTag
+public class JournalTaskTag : IModuleTag
 {
     [Key]
     [DatabaseGenerated(DatabaseGeneratedOption.Identity)]

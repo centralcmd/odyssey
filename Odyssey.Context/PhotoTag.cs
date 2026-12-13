@@ -13,7 +13,7 @@ namespace Odyssey.Context;
 /// </summary>
 [Index(nameof(Name), IsUnique = true)]
 [Index(nameof(Archived))]
-public class PhotoTag
+public class PhotoTag : IModuleTag
 {
     [Key]
     [DatabaseGenerated(DatabaseGeneratedOption.Identity)]

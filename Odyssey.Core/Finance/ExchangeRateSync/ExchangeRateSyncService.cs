@@ -4,7 +4,6 @@ using Microsoft.Extensions.Logging;
 using Odyssey.Context;
 using Odyssey.Core.Finance.ExchangeRateSync.Providers;
 using Odyssey.Core.Jobs;
-using Odyssey.Core.Journal;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Application;
 using Odyssey.Dtos.Finance;

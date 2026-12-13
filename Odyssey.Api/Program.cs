@@ -10,6 +10,7 @@ using Odyssey.Api.Legal;
 using Odyssey.Context;
 using Odyssey.Context.Authorization;
 using Odyssey.Dtos.Authorization;
+using Odyssey.Dtos;
 using Odyssey.Core.Finance;
 using Odyssey.Core.Configuration;
 using Microsoft.AspNetCore.Antiforgery;
@@ -21,6 +22,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
+using HeaderNames = Microsoft.Net.Http.Headers.HeaderNames;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
@@ -257,6 +259,12 @@ builder.Services.AddAuthorization(options =>
 
 var allowedCorsOrigins = CorsConfiguration.GetAllowedOrigins(builder.Configuration);
 
+// Let the WASM client read the download filename on cross-origin file downloads (dev serves the client on a
+// different port than the API); without it the browser hides Content-Disposition and downloads fall back to a
+// generic name. The export row count (issue #343 §5/§11) needs the same: WASM's browser-hosted HttpClient strips
+// any response header not on this list. Declared once for both policy branches (issue #718, DU-5).
+string[] corsExposedHeaders = [HeaderNames.ContentDisposition, ExportHeaders.Rows, HeaderNames.RetryAfter, HeaderNames.Location];
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("ClientDevelopment", policy =>
@@ -270,14 +278,7 @@ builder.Services.AddCors(options =>
                 .AllowAnyHeader()
                 .AllowAnyMethod()
                 .AllowCredentials()
-                // Let the WASM client read the download filename on cross-origin file downloads
-                // (dev serves the client on a different port than the API). Without this the browser
-                // hides Content-Disposition and downloads fall back to a generic name.
-                // X-Odyssey-Export-Rows (issue #343 §5/§11) rides alongside Content-Disposition for the
-                // same reason: WASM's browser-hosted HttpClient strips any response header not on this
-                // list, so a header the client must read needs the same treatment here regardless of
-                // what the server actually sends.
-                .WithExposedHeaders("Content-Disposition", "X-Odyssey-Export-Rows", "Retry-After", "Location");
+                .WithExposedHeaders(corsExposedHeaders);
         }
         else
         {
@@ -286,11 +287,7 @@ builder.Services.AddCors(options =>
                 .AllowAnyHeader()
                 .AllowAnyMethod()
                 .AllowCredentials()
-                // X-Odyssey-Export-Rows (issue #343 §5/§11) rides alongside Content-Disposition for the
-                // same reason: WASM's browser-hosted HttpClient strips any response header not on this
-                // list, so a header the client must read needs the same treatment here regardless of
-                // what the server actually sends.
-                .WithExposedHeaders("Content-Disposition", "X-Odyssey-Export-Rows", "Retry-After", "Location");
+                .WithExposedHeaders(corsExposedHeaders);
         }
     });
 });
@@ -433,6 +430,7 @@ builder.Services.AddScoped<Odyssey.Core.Journal.IJournalLimitsLookup, Odyssey.Ap
 builder.Services.AddScoped<Odyssey.Core.Finance.IUploadLimitsLookup, Odyssey.Api.SystemSettings.UploadLimitsLookup>();
 // The per-account limits (issue #434 key 15). Its own cache key and its own eviction, for the same
 // reason every other lookup here has one: sharing an entry would make an unrelated save evict it.
+// The three per-area lookups share one implementation (IntLimitsLookup) with the key as a parameter.
 builder.Services.AddScoped<Odyssey.Core.Finance.IAccountLimitsLookup, Odyssey.Api.SystemSettings.AccountLimitsLookup>();
 builder.Services.AddScoped<Odyssey.Core.Finance.IContractLimitsLookup, Odyssey.Api.SystemSettings.ContractLimitsLookup>();
 builder.Services.AddScoped<Odyssey.Core.Finance.IPropertyLimitsLookup, Odyssey.Api.SystemSettings.PropertyLimitsLookup>();

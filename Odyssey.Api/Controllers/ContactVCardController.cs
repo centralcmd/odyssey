@@ -100,21 +100,16 @@ truncated response reports itself rather than returning a silently short documen
         // been flushed with the PROMISED count by the time truncation is known.
         if (Response.SupportsTrailers())
         {
-            Response.DeclareTrailer(ExportTruncatedHeader);
-            Response.DeclareTrailer(ExportDeliveredRowsHeader);
+            Response.DeclareTrailer(ExportHeaders.Truncated);
+            Response.DeclareTrailer(ExportHeaders.DeliveredRows);
         }
 
         await vCardService.ExportManyStreamingAsync(query, Response.Body, (fileName, rowCount) =>
         {
-            Response.Headers.XContentTypeOptions = "nosniff";
-            Response.ContentType = "text/vcard; charset=utf-8";
-            var contentDisposition = new ContentDispositionHeaderValue("attachment");
-            contentDisposition.SetHttpFileName(fileName);
-            Response.Headers[HeaderNames.ContentDisposition] = contentDisposition.ToString();
-            // Written before any body byte, per the completeness-signal contract (issue #343 §11):
-            // Odyssey.ApiClient compares the parsed entry count in the downloaded body against this
-            // header and treats a short count as a failed download rather than a smaller-but-valid one.
-            Response.Headers["X-Odyssey-Export-Rows"] = rowCount.ToString(CultureInfo.InvariantCulture);
+            // The row count is written before any body byte, per the completeness-signal contract (issue #343 §11):
+            // Odyssey.ApiClient compares the parsed entry count in the downloaded body against it and treats a
+            // short count as a failed download rather than a smaller-but-valid one.
+            StreamingDownload.ApplyAttachmentHeaders(Response, fileName, "text/vcard; charset=utf-8", rowCount);
             audit.VCardExported(User, rowCount, filtered: HasAnyFilter(query));
         },
         includeImages,
@@ -125,8 +120,8 @@ truncated response reports itself rather than returning a silently short documen
             // VCARD block breaks strict parsers, and a fabricated card would be a fabricated contact.
             if (Response.SupportsTrailers())
             {
-                Response.AppendTrailer(ExportTruncatedHeader, "true");
-                Response.AppendTrailer(ExportDeliveredRowsHeader, deliveredRows.ToString(CultureInfo.InvariantCulture));
+                Response.AppendTrailer(ExportHeaders.Truncated, "true");
+                Response.AppendTrailer(ExportHeaders.DeliveredRows, deliveredRows.ToString(CultureInfo.InvariantCulture));
             }
 
             // The floor under the trailer, and the reason a truncation is never SILENT even where the
@@ -142,12 +137,6 @@ truncated response reports itself rather than returning a silently short documen
 
         return new EmptyResult();
     }
-
-    /// <summary>Set when the export stopped at the output byte cap before every matched row was written.</summary>
-    private const string ExportTruncatedHeader = "X-Odyssey-Export-Truncated";
-
-    /// <summary>How many contacts the truncated document actually carries.</summary>
-    private const string ExportDeliveredRowsHeader = "X-Odyssey-Export-Delivered-Rows";
 
     [HttpPost("vcard", Name = "ImportContactsVCard")]
     // Import can create or update depending on each vCard entry's UID match, so it requires BOTH

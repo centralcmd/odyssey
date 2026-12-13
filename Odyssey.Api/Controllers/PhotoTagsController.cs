@@ -1,52 +1,33 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Logging;
-using Odyssey.Dtos.Authorization;
 using Odyssey.Core.Journal;
-using Odyssey.Dtos.Journal;
 using Odyssey.Dtos;
+using Odyssey.Dtos.Authorization;
+using Odyssey.Dtos.Journal;
 
 namespace Odyssey.Api.Controllers;
 
 [ApiController]
 [Route("api/photo-tags")]
-public sealed class PhotoTagsController : ControllerBase
+public sealed class PhotoTagsController(PhotoTagService service)
+    : TagsControllerBase<ExistingPhotoTag, PhotoTagsQueryParams, NewPhotoTag, UpdatePhotoTag>(service)
 {
-    private readonly ILogger<PhotoTagsController> logger;
-    private readonly PhotoTagService service;
-
-    public PhotoTagsController(
-        ILogger<PhotoTagsController> logger,
-        PhotoTagService service)
-    {
-        this.logger = logger;
-        this.service = service;
-    }
-
     [HttpGet(Name = "GetPhotoTags")]
     [Authorize(Policy = PermissionClaims.PhotoTagsRead)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(PagedResult<ExistingPhotoTag>))]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
     [EndpointSummary("List photo tags with search, archival-status filter, sort and paging.")]
-    public async Task<IActionResult> Get(
-        [FromQuery] PhotoTagsQueryParams query,
-        CancellationToken cancellationToken = default)
-    {
-        return Ok(await service.ListAsync(query, cancellationToken));
-    }
+    public Task<IActionResult> Get([FromQuery] PhotoTagsQueryParams query, CancellationToken cancellationToken = default) =>
+        ListTags(query, cancellationToken);
 
     [HttpGet("{id}", Name = "GetPhotoTag")]
     [Authorize(Policy = PermissionClaims.PhotoTagsRead)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(ExistingPhotoTag))]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
     [EndpointSummary("Get a photo tag.")]
-    public async Task<IActionResult> Get(
-        [FromRoute(Name = "id")] Guid id, CancellationToken cancellationToken = default)
-    {
-        var tag = await service.Get(id, cancellationToken);
-        return tag is null ? this.NotFoundProblem($"Photo tag ID {id} not found.") : Ok(tag);
-    }
+    public Task<IActionResult> Get([FromRoute(Name = "id")] Guid id, CancellationToken cancellationToken = default) =>
+        GetTag(id, cancellationToken);
 
     [HttpPost(Name = "PostPhotoTag")]
     [Authorize(Policy = PermissionClaims.PhotoTagsCreate)]
@@ -54,12 +35,8 @@ public sealed class PhotoTagsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
     [EndpointSummary("Create a photo tag; a name colliding with an existing (incl. archived) tag returns 409.")]
-    public async Task<IActionResult> Post(
-        [FromBody] NewPhotoTag request, CancellationToken cancellationToken = default)
-    {
-        var created = await service.Create(request, cancellationToken);
-        return CreatedAtRoute("GetPhotoTag", new { id = created.PhotoTagId }, created);
-    }
+    public Task<IActionResult> Post([FromBody] NewPhotoTag request, CancellationToken cancellationToken = default) =>
+        CreateTag(request, cancellationToken);
 
     [HttpPut("{id}", Name = "PutPhotoTag")]
     [Authorize(Policy = PermissionClaims.PhotoTagsUpdate)]
@@ -68,13 +45,9 @@ public sealed class PhotoTagsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
     [EndpointSummary("Update a photo tag and toggle its archival state.")]
-    public async Task<IActionResult> Put(
-        [FromRoute(Name = "id")] Guid id,
-        [FromBody] UpdatePhotoTag request, CancellationToken cancellationToken = default)
-    {
-        var updated = await service.Update(id, request, cancellationToken);
-        return updated is null ? this.NotFoundProblem($"Photo tag ID {id} not found.") : Ok(updated);
-    }
+    public Task<IActionResult> Put(
+        [FromRoute(Name = "id")] Guid id, [FromBody] UpdatePhotoTag request, CancellationToken cancellationToken = default) =>
+        UpdateTag(id, request, cancellationToken);
 
     [HttpDelete("{id}", Name = "DeletePhotoTag")]
     [Authorize(Policy = PermissionClaims.PhotoTagsDelete)]
@@ -82,9 +55,12 @@ public sealed class PhotoTagsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
     [EndpointSummary("Delete an unused photo tag; a tag in use returns 409 (archive it instead).")]
-    public async Task<IActionResult> Delete(
-        [FromRoute(Name = "id")] Guid id, CancellationToken cancellationToken = default)
-    {
-        return await service.Delete(id, cancellationToken) ? NoContent() : this.NotFoundProblem($"Photo tag ID {id} not found.");
-    }
+    public Task<IActionResult> Delete([FromRoute(Name = "id")] Guid id, CancellationToken cancellationToken = default) =>
+        DeleteTag(id, cancellationToken);
+
+    protected override string GetTagRouteName => "GetPhotoTag";
+
+    protected override string NotFoundDetail(Guid id) => $"Photo tag ID {id} not found.";
+
+    protected override Guid IdOf(ExistingPhotoTag tag) => tag.PhotoTagId;
 }
