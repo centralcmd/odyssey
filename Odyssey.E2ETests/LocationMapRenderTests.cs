@@ -352,6 +352,8 @@ public sealed class LocationMapRenderTests(StackFixture fixture) : IAsyncLifetim
         async Task AssertMovesAsync(Func<Task> act, string what, int dx, int dy)
         {
             await Control(page, "Re-centre on pin").ClickAsync();
+            // A re-centre may ease; the baseline is taken once it has stopped, so its motion cannot pass for the input's.
+            await WaitForMapToSettleAsync(page);
             var before = await PinAsync();
             await act();
             // Wait for the pin itself to have moved the expected way, however long the browser takes to draw it.
@@ -399,6 +401,14 @@ public sealed class LocationMapRenderTests(StackFixture fixture) : IAsyncLifetim
         await Control(page, "Zoom out").ClickAsync();
         await Expect(host).ToHaveAttributeAsync("data-zoom", "13.00");
 
+        // Every zoom frame writes data-zoom, so an observer sees each value the wheel passes through, not only the last.
+        await page.EvaluateAsync(@"() => {
+            const host = document.querySelector('.loc-map-host');
+            window.__locMapMaxZoom = parseFloat(host.dataset.zoom);
+            new MutationObserver(() => {
+                window.__locMapMaxZoom = Math.max(window.__locMapMaxZoom, parseFloat(host.dataset.zoom));
+            }).observe(host, { attributes: true, attributeFilter: ['data-zoom'] });
+        }");
         await page.Mouse.MoveAsync(frame.X + frame.Width * 0.7f, frame.Y + frame.Height * 0.7f);
         await page.Keyboard.DownAsync("Control");
         for (var i = 0; i < 12; i++)
@@ -407,15 +417,16 @@ public sealed class LocationMapRenderTests(StackFixture fixture) : IAsyncLifetim
         }
 
         await page.Keyboard.UpAsync("Control");
-        // data-zoom follows every zoom frame, and MapLibre clamps each one to the cap, so any value past 13 is both
-        // the proof the wheel zoomed and a value the cap applies to.
+        // The zoom has started once it leaves 13; it has finished once nothing moves for a run of frames.
         await page.WaitForFunctionAsync(
             "() => parseFloat(document.querySelector('.loc-map-host').dataset.zoom) > 13",
             null,
             new() { Timeout = 10_000 });
+        await WaitForMapToSettleAsync(page);
         var zoomed = double.Parse((await host.GetAttributeAsync("data-zoom"))!, System.Globalization.CultureInfo.InvariantCulture);
+        var highest = await page.EvaluateAsync<double>("() => window.__locMapMaxZoom");
         Assert.True(zoomed > 13.0, $"Ctrl + wheel should zoom in, zoom is {zoomed}.");
-        Assert.True(zoomed <= 24.0, $"Zoom passed the cap: {zoomed}.");
+        Assert.True(highest <= 24.0, $"Zoom passed the cap: it reached {highest}.");
         await page.CloseAsync();
     }
 
@@ -532,6 +543,25 @@ public sealed class LocationMapRenderTests(StackFixture fixture) : IAsyncLifetim
         await Expect(state).ToContainTextAsync($"The map for {LocationName} couldn't load.", new() { Timeout = 30_000 });
         await page.WaitForFunctionAsync("() => document.activeElement?.classList.contains('loc-map-state')", null, new() { Timeout = 10_000 });
         await page.CloseAsync();
+    }
+
+    /// <summary>
+    /// Waits until the pin's position and <c>data-zoom</c> have stayed the same for ten animation frames in a row —
+    /// an easing re-centre or zoom changes one of them every frame, so a run of unchanged frames means it has ended.
+    /// </summary>
+    private static async Task WaitForMapToSettleAsync(IPage page)
+    {
+        await page.EvaluateAsync("() => { window.__locMapSettle = { key: null, frames: 0 }; }");
+        await page.WaitForFunctionAsync(
+            @"() => {
+                const pin = document.querySelector('.loc-map-pin').getBoundingClientRect();
+                const key = `${pin.x},${pin.y},${document.querySelector('.loc-map-host').dataset.zoom}`;
+                const s = window.__locMapSettle;
+                if (s.key === key) { s.frames++; } else { s.key = key; s.frames = 0; }
+                return s.frames >= 10;
+            }",
+            null,
+            new() { Timeout = 10_000 }); // with no PollingInterval, Playwright polls once per animation frame
     }
 
     /// <summary>

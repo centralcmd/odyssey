@@ -97,6 +97,7 @@ public class PageStateServiceTests
     private async Task SettleAsync(PageStateService service)
     {
         ElapseWindow();
+        // Only the drain runs on real time: the PUT and the timer's retirement are continuations, bounded at 5 s.
         var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
         while (service.PendingSaveCount > 0 && DateTime.UtcNow < deadline)
         {

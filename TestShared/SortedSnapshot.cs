@@ -13,7 +13,8 @@ namespace Odyssey.Testing;
 /// <remarks>
 /// Lines starting with <c>#</c> are comments and blank lines are ignored. To accept a deliberate change, rerun the
 /// test with <see cref="UpdateVariable"/> set to <c>1</c>: the file is rewritten in place (its comment lines kept),
-/// and the rewrite is what goes in the commit.
+/// and the rewrite is what goes in the commit. An update run always FAILS, even when nothing changed, so a job that
+/// sets the variable can never turn a snapshot test green; review the diff, then re-run without it.
 /// </remarks>
 internal static class SortedSnapshot
 {
@@ -33,7 +34,7 @@ internal static class SortedSnapshot
         {
             var header = lines.Where(line => line.StartsWith('#'));
             File.WriteAllLines(path, header.Concat(sorted));
-            return;
+            Assert.Fail($"{string.Join('/', snapshotPath)}: snapshot rewritten ({UpdateVariable}=1); review the diff and re-run without it.");
         }
 
         var expected = lines.Where(line => line.Length > 0 && !line.StartsWith('#')).ToArray();

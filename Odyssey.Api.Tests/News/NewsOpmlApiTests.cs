@@ -719,8 +719,8 @@ public class NewsOpmlApiTests(NewsOpmlApiTests.Host host) : SharedApiHostTests<N
     /// <summary>
     /// Completes once the expected number of requests have passed every resource filter — so each holds the shared
     /// <c>ImportConcurrencyPolicy</c> permit (taken by the middleware before MVC) and, on the OPML arm, the
-    /// <see cref="NewsOpmlImportConcurrencyFilter"/> permit (an action filter, which runs before this global one with
-    /// the last order) — but has not started binding its body. A request those permits refuse never reaches it.
+    /// <see cref="NewsOpmlImportConcurrencyFilter"/> permit (an action-scoped resource filter of order 0, which runs
+    /// before this global one with the last order) — but has not started binding its body. A request those permits refuse never reaches it.
     /// </summary>
     public sealed class PermitHolderProbe : IAsyncResourceFilter, IOrderedFilter
     {

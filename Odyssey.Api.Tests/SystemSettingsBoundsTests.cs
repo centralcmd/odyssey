@@ -86,9 +86,9 @@ public class SystemSettingsBoundsTests
 
     /// <summary>
     /// The census, so a wrong denominator cannot scope a future fix to a subset of its own defect class:
-    /// every registry key with its kind, against a committed snapshot. The whole registry equals the
-    /// persisted key catalogue, which is the check that the per-kind split is right rather than merely
-    /// consistent with itself; a failure names the key that was added, removed or changed kind.
+    /// every registry key with its kind, against a committed snapshot. Pinning each key's kind, not only
+    /// the per-kind totals, is what shows the split is right rather than merely consistent with itself;
+    /// a failure names the key that was added, removed or changed kind.
     /// </summary>
     [Fact]
     public void The_registry_key_census_matches_the_snapshot() =>
