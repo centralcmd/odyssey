@@ -5,7 +5,6 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Odyssey.Api.Tests.FileStorage;
 using Odyssey.Api.Tests.Infrastructure;
 using Odyssey.Context;
@@ -269,16 +268,9 @@ public sealed class PhotoThumbnailApiTests(PhotoThumbnailApiTests.Host host) : S
     }
 
     private sealed class JournalFactory(IReadOnlyCollection<string> permissions, Action<IServiceCollection>? extra = null)
-        : OdysseyApiFactory(permissions, Actor, configureServices: services => { Isolate(services); extra?.Invoke(services); })
+        : OdysseyApiFactory(permissions, Actor, configureServices: extra)
     {
         public const string Actor = "thumbnail-journal-actor";
-
-        private static void Isolate(IServiceCollection services)
-        {
-            var databaseName = $"thumbnails-{Guid.NewGuid()}";
-            services.RemoveAll<DbContextOptions<OdysseyContext>>();
-            services.AddDbContext<OdysseyContext>(options => options.UseInMemoryDatabase(databaseName));
-        }
     }
 
     // ── Wiring ────────────────────────────────────────────────────────────────

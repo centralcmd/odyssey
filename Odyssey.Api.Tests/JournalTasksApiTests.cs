@@ -8,7 +8,6 @@ using Odyssey.Dtos;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
 using Odyssey.Api.Tests.Infrastructure;
 using ContextJournalTaskTag = Odyssey.Context.JournalTaskTag;
@@ -701,15 +700,8 @@ public class JournalTasksApiTests(JournalTasksApiTests.Host host) : SharedApiHos
     public class ApiFactory : OdysseyApiFactory
     {
         public ApiFactory(IReadOnlyCollection<string>? permissions)
-            : base(permissions, ActorUserId, configureServices: IsolateDomainContext)
+            : base(permissions, ActorUserId)
         {
-        }
-
-        private static void IsolateDomainContext(IServiceCollection services)
-        {
-            var databaseName = $"domain-{Guid.NewGuid()}";
-            services.RemoveAll<DbContextOptions<OdysseyContext>>();
-            services.AddDbContext<OdysseyContext>(options => options.UseInMemoryDatabase(databaseName));
         }
     }
 

@@ -2,11 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Odyssey.Dtos.Authorization;
-using Odyssey.Context;
 using Odyssey.Dtos.Journal;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
 using Odyssey.Api.Tests.Infrastructure;
 
@@ -198,15 +194,8 @@ public class JournalTaskTagsApiTests(JournalTaskTagsApiTests.Host host) : Shared
     public class ApiFactory : OdysseyApiFactory
     {
         public ApiFactory(IReadOnlyCollection<string>? permissions)
-            : base(permissions, ActorUserId, configureServices: IsolateDomainContext)
+            : base(permissions, ActorUserId)
         {
-        }
-
-        private static void IsolateDomainContext(IServiceCollection services)
-        {
-            var databaseName = $"domain-{Guid.NewGuid()}";
-            services.RemoveAll<DbContextOptions<OdysseyContext>>();
-            services.AddDbContext<OdysseyContext>(options => options.UseInMemoryDatabase(databaseName));
         }
     }
 }

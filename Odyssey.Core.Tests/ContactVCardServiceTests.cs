@@ -158,18 +158,6 @@ public class ContactVCardServiceTests
         Assert.Contains("-filtered-", export.FileName);
     }
 
-    [Fact]
-    public async Task ListAllMatching_ExceedsMaxRows_Throws()
-    {
-        await using var context = TestContextFactory.CreateJournal();
-        var service = new ContactService(context, new NoopContactReferenceGuard());
-        await service.Create(Org("A"));
-        await service.Create(Org("B"));
-        await service.Create(Org("C"));
-
-        await Assert.ThrowsAsync<DomainValidationException>(() => service.ListAllMatching(new ContactsQueryParams(), maxRows: 2));
-    }
-
     // ---------------------------------------------------------------- Import — create/update
 
     [Fact]

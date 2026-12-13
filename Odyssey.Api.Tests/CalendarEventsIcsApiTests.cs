@@ -2,13 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using Odyssey.Dtos.Application;
 using Odyssey.Dtos.Authorization;
-using CalendarContext = Odyssey.Context.OdysseyContext;
 using ContextCalendarEvent = Odyssey.Context.CalendarEvent;
 using Odyssey.Dtos.Journal;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
 using Odyssey.Api.Tests.Infrastructure;
 
@@ -213,7 +210,7 @@ public class CalendarEventsIcsApiTests(CalendarEventsIcsApiTests.Host host) : Sh
     private static async Task SeedBulkyStandaloneRowsAsync(ApiFactory factory, Guid calendarId, int count, string titlePrefix)
     {
         using var scope = factory.Services.CreateScope();
-        var ctx = scope.ServiceProvider.GetRequiredService<CalendarContext>();
+        var ctx = scope.ServiceProvider.GetRequiredService<Odyssey.Context.OdysseyContext>();
         var now = DateTime.UtcNow;
         var start = new DateTime(2030, 1, 1, 9, 0, 0, DateTimeKind.Utc);
         var padding = new string('x', 700);
@@ -342,7 +339,7 @@ public class CalendarEventsIcsApiTests(CalendarEventsIcsApiTests.Host host) : Sh
     private static async Task SeedStandaloneRowsAsync(ApiFactory factory, Guid calendarId, int count, string titlePrefix)
     {
         using var scope = factory.Services.CreateScope();
-        var ctx = scope.ServiceProvider.GetRequiredService<CalendarContext>();
+        var ctx = scope.ServiceProvider.GetRequiredService<Odyssey.Context.OdysseyContext>();
         var now = DateTime.UtcNow;
         var start = new DateTime(2030, 1, 1, 9, 0, 0, DateTimeKind.Utc);
         var rows = new List<ContextCalendarEvent>(count);
@@ -367,15 +364,8 @@ public class CalendarEventsIcsApiTests(CalendarEventsIcsApiTests.Host host) : Sh
     public class ApiFactory : OdysseyApiFactory
     {
         public ApiFactory(IReadOnlyCollection<string>? permissions)
-            : base(permissions, ActorUserId, configureServices: IsolateCalendarContext)
+            : base(permissions, ActorUserId)
         {
-        }
-
-        private static void IsolateCalendarContext(IServiceCollection services)
-        {
-            var calendarDatabaseName = $"calendar-events-ics-{Guid.NewGuid()}";
-            services.RemoveAll<DbContextOptions<CalendarContext>>();
-            services.AddDbContext<CalendarContext>(options => options.UseInMemoryDatabase(calendarDatabaseName));
         }
     }
 

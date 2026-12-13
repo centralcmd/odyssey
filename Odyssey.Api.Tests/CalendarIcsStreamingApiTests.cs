@@ -593,9 +593,6 @@ public class CalendarIcsStreamingApiTests(CalendarIcsStreamingApiTests.Host host
                     services.AddSingleton(clock);
                 }
 
-                var name = $"calendar-ics-streaming-{Guid.NewGuid()}";
-                services.RemoveAll<DbContextOptions<OdysseyContext>>();
-                services.AddDbContext<OdysseyContext>(options => options.UseInMemoryDatabase(name));
                 if (logs is not null)
                 {
                     services.AddSingleton<Microsoft.Extensions.Logging.ILoggerProvider>(logs);

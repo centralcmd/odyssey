@@ -370,9 +370,6 @@ public static class WeatherVisuals
     /// <summary>A whole-kilometre distance as text — <i>2 km</i>, <i>less than 1 km</i>; never a bar (issue #388 §6.2).</summary>
     public static string Km(int distanceKm) => distanceKm < 1 ? "less than 1 km" : $"{distanceKm} km";
 
-    /// <summary>A picker option's distance line: <i>2 km away</i>, <i>less than 1 km away</i>, <i>distance unknown</i>.</summary>
-    public static string KmAway(int? distanceKm) => distanceKm is { } km ? $"{Km(km)} away" : "distance unknown";
-
     /// <summary>Where a place's weather comes from: <i>from Oslo · 2 km</i>.</summary>
     public static string SourceLine(string pointName, int? distanceKm) =>
         $"from {pointName} · {(distanceKm is { } km ? Km(km) : "distance unknown")}";

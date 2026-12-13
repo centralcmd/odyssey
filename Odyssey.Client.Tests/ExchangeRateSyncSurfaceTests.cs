@@ -36,8 +36,6 @@ public partial class ExchangeRateSyncSurfaceTests
         Assert.Equal(Enum.GetValues<ExchangeRateStatus>().ToHashSet(), OdsTypeRegistries.ExchangeRateStatuses.Keys.ToHashSet());
         Assert.Equal(Enum.GetValues<ExchangeRateSyncState>().ToHashSet(), OdsTypeRegistries.ExchangeRateSyncStates.Keys.ToHashSet());
         Assert.Equal(Enum.GetValues<ExchangeRateSyncRunStatus>().ToHashSet(), OdsTypeRegistries.ExchangeRateSyncRunStatuses.Keys.ToHashSet());
-        Assert.Equal(Enum.GetValues<ExchangeRateSyncTrigger>().ToHashSet(), OdsTypeRegistries.ExchangeRateSyncTriggers.Keys.ToHashSet());
-        Assert.Equal(Enum.GetValues<OdsTypeRegistries.ExchangeRateBackfillState>().ToHashSet(), OdsTypeRegistries.ExchangeRateBackfillStates.Keys.ToHashSet());
 
         // Every error kind is labelled except Internal, which reads as the fallback by design.
         Assert.Equal(

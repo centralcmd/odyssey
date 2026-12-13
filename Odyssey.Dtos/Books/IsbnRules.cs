@@ -84,9 +84,6 @@ public static class IsbnRules
         _ => null,
     };
 
-    /// <summary>Whether <paramref name="input"/> is empty or a valid ISBN — the client's field rule.</summary>
-    public static bool IsValidOrEmpty(string? input) => TryNormalize(input, out _);
-
     /// <summary>The other form of a normalised ISBN for search: ISBN-10 ↔ <c>978</c> ISBN-13; <c>null</c> when none.</summary>
     public static string? Counterpart(string normalized)
     {
