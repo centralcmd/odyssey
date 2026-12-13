@@ -202,7 +202,7 @@ public class ChartTableViewTests
         [Parameter] public string? Subject { get; set; }
         [Parameter] public OdsChartView? View { get; set; }
         [Parameter] public string? BaseCurrency { get; set; }
-        [Parameter] public ExchangeRateHistoryInterval? Interval { get; set; }
+        [Parameter] public OdsChartInterval? Interval { get; set; }
         [Parameter] public OdsStepScale? Scale { get; set; }
 
         protected override void BuildRenderTree(RenderTreeBuilder builder)
@@ -230,7 +230,7 @@ public class ChartTableViewTests
             builder.AddComponentParameter(16, nameof(OdsChartSettingsDialog.OnApplyView),
                 EventCallback.Factory.Create<OdsChartView>(this, v => Calls.Add($"view:{v}")));
             builder.AddComponentParameter(17, nameof(OdsChartSettingsDialog.OnApplyInterval),
-                EventCallback.Factory.Create<ExchangeRateHistoryInterval>(this, i => Calls.Add($"interval:{i}")));
+                EventCallback.Factory.Create<OdsChartInterval>(this, i => Calls.Add($"interval:{i}")));
             builder.AddComponentParameter(18, nameof(OdsChartSettingsDialog.OnApplyScale),
                 EventCallback.Factory.Create<OdsStepScale>(this, s => Calls.Add($"scale:{s}")));
             builder.AddComponentParameter(19, nameof(OdsChartSettingsDialog.OnApply),
@@ -248,7 +248,7 @@ public class ChartTableViewTests
             .Add(h => h.Calls, calls)
             .Add(h => h.Subject, "a")
             .Add(h => h.View, OdsChartView.Chart)
-            .Add(h => h.Interval, ExchangeRateHistoryInterval.Weekly));
+            .Add(h => h.Interval, OdsChartInterval.Weekly));
 
         Assert.Contains("Choose the weather point, the period, the resolution and what the card shows.", cut.Markup);
         var legends = cut.FindAll("fieldset.odc-radiofield legend").Select(l => l.TextContent.Trim()).ToList();
@@ -268,7 +268,7 @@ public class ChartTableViewTests
         var cut = ctx.Render<DialogHost>(p => p
             .Add(h => h.View, OdsChartView.Table)
             .Add(h => h.BaseCurrency, "NOK")
-            .Add(h => h.Interval, ExchangeRateHistoryInterval.Weekly)
+            .Add(h => h.Interval, OdsChartInterval.Weekly)
             .Add(h => h.Scale, OdsStepScale.Auto));
 
         Assert.Contains("Choose the currency, the period, the resolution, what the card shows and how the chart reads.", cut.Markup);
@@ -304,7 +304,7 @@ public class ChartTableViewTests
     public void A_finance_period_is_named_by_its_resolution(ExchangeRateHistoryInterval interval, string label, string text)
     {
         Assert.Equal(label, OdsHistoryChartCard.FinancePeriodLabelFor(interval));
-        Assert.Equal(text, OdsHistoryChartCard.PeriodTextFor(new DateOnly(2026, 11, 3), interval));
+        Assert.Equal(text, OdsHistoryChartCard.PeriodTextFor(new DateOnly(2026, 11, 3), interval.ToChartInterval()));
     }
 
     // ── NetWorthTable ──

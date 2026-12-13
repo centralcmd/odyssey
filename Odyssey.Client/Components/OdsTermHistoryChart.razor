@@ -53,6 +53,7 @@
                       AriaLabel="@(head is null ? null : $"{string.Join(", ", _picked.Select(x => x.Label))} — value over time")"
                       TextEquivalent="true"
                       TextEquivalentLabel="@TextEquivalentLabel"
+                      TextEquivalentDense="@DenseNote"
                       AxisUnit="@AxisUnit"
                       ShowPlot="@(EffectiveView != OdsChartView.Table)"
                       Now="Now">
@@ -102,7 +103,7 @@
         var slice = rows.Skip((at - 1) * size).Take(size).ToList();
         var columns = new List<OdsTableColumn<TableRow>>
         {
-            new() { Key = DateKey, HeaderText = TextEquivalentLabel, Sortable = true, Cell = r => @<text>@PeriodText(r.Date)</text> },
+            new() { Key = DateKey, HeaderText = TextEquivalentLabel, Sortable = true, Cell = r => @<text>@PeriodText(r)</text> },
         };
         foreach (var x in _tabled)
         {

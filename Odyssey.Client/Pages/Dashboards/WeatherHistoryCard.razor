@@ -5,7 +5,8 @@
     WeatherHistoryCard — the Journal dashboard's Weather history widget (Odyssey Design System · Dashboard.jsx
     WeatherHistoryChartCard; docs/components-weather.md "Dashboard — weather history card"). The exchange-rate card
     with weather in it: the same OdsHistoryChartCard, ranges and resolutions, charting one weather point's stored
-    history from GET /api/weather/history (issue #710), which folds every period on the server.
+    history from GET /api/weather/history (issue #710), which folds every period on the server. Hourly asks for
+    resolution Hour and charts air quality hour by hour, each point at its local time (the only store kept hourly).
 
     The picker offers the measures the point has values for in the period (observed temperature, precipitation and
     wind; sun and moon times, daylight and moon illumination; the air-quality index and concentrations — a forecast,
@@ -40,6 +41,7 @@
                      FixedScale="OdsStepScale.Absolute"
                      AxisUnit="@AxisUnit"
                      Interval="_interval"
+                     Now="ChartNow"
                      TextEquivalentLabelOverride="@PeriodLabelFor(_interval)"
                      Subject="@(_point?.WeatherPointId.ToString() ?? string.Empty)"
                      SubjectLabel="Weather point"

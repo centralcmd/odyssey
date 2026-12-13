@@ -29,6 +29,249 @@ public class OdsStepChartTests
 
     private static OdsStepPoint P(int year, int month, decimal value) => new(new DateOnly(year, month, 1), value);
 
+    // ── Timed and dense lines ────────────────────────────────────────────────────────────────
+
+    private static OdsStepPoint H(int day, int hour, decimal value) =>
+        new(new DateOnly(2026, 6, day), value) { Time = new TimeOnly(hour, 0) };
+
+    [Fact]
+    public void A_timed_entry_plots_at_its_hour_and_the_readout_and_text_equivalent_say_the_time()
+    {
+        using var ctx = NewContext();
+        var cut = ctx.Render<OdsStepChart>(p => p
+            .Add(c => c.Series, [H(15, 9, 10), H(15, 10, 12), H(15, 11, 11)])
+            .Add(c => c.TextEquivalent, true)
+            .Add(c => c.Now, Now));
+
+        var rows = cut.FindAll(".odc-sr-only tbody th").Select(th => th.TextContent.Trim()).ToList();
+        Assert.Equal(["2026-06-15 09:00", "2026-06-15 10:00", "2026-06-15 11:00"], rows);
+        // Within two days the axis names hours, never three identical month labels.
+        var axis = cut.FindAll("g.odc-lc-axis")[1].TextContent;
+        Assert.Contains("09:00", axis);
+        Assert.DoesNotContain("Jun", axis);
+        // Three discs on three distinct x positions: the hour is on the time axis, not collapsed onto the day.
+        var xs = cut.FindAll("circle.odc-lc-hit").Select(c => c.GetAttribute("cx")).Distinct().ToList();
+        Assert.Equal(3, xs.Count);
+
+        cut.FindAll("circle.odc-lc-hit")[1].TriggerEvent("onmouseenter", new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        Assert.Contains(", 10:00", cut.Find(".odc-lc-tip-k").TextContent);
+    }
+
+    [Fact]
+    public void A_dense_line_draws_its_in_force_dot_alone_hovers_from_strips_and_counts_its_entries()
+    {
+        using var ctx = NewContext();
+        var start = new DateTime(2026, 5, 1);
+        var series = Enumerable.Range(0, OdsStepChart.DenseThreshold + 1)
+            .Select(i => start.AddHours(i))
+            .Select((t, i) => new OdsStepPoint(DateOnly.FromDateTime(t), i % 7) { Time = TimeOnly.FromDateTime(t) })
+            .ToList();
+        var cut = ctx.Render<OdsStepChart>(p => p
+            .Add(c => c.Series, series)
+            .Add(c => c.Title, "AQI")
+            .Add(c => c.TextEquivalent, true)
+            .Add(c => c.TextEquivalentDense, "The table under the chart lists them.")
+            .Add(c => c.Now, Now));
+
+        Assert.Empty(cut.FindAll("circle.odc-lc-hit"));
+        Assert.Single(cut.FindAll("svg circle:not(.odc-lc-hring)"));
+        var strips = cut.FindAll("rect.odc-lc-hit");
+        Assert.InRange(strips.Count, 50, 600);
+        Assert.Empty(cut.FindAll(".odc-sr-only table"));
+        Assert.Equal("AQI: 401 entries, too many to list beside the chart. The table under the chart lists them.",
+            cut.Find("p.odc-sr-only").TextContent.Trim());
+
+        // The first strip stands for the first entry, the last for the last.
+        strips[0].TriggerEvent("onmouseenter", new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        Assert.StartsWith("May 1, 2026, 0", cut.Find(".odc-lc-tip-k").TextContent);
+        cut.FindAll("rect.odc-lc-hit")[^1].TriggerEvent("onmouseenter", new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        Assert.StartsWith("May 17, 2026, 1", cut.Find(".odc-lc-tip-k").TextContent);
+        Assert.Single(cut.FindAll("circle.odc-lc-hring"));
+    }
+
+    [Fact]
+    public void Four_hundred_entries_are_not_yet_dense()
+    {
+        using var ctx = NewContext();
+        var series = Enumerable.Range(0, OdsStepChart.DenseThreshold)
+            .Select(i => new OdsStepPoint(new DateOnly(2025, 1, 1).AddDays(i), i % 5))
+            .ToList();
+        var cut = ctx.Render<OdsStepChart>(p => p.Add(c => c.Series, series).Add(c => c.TextEquivalent, true).Add(c => c.Now, Now));
+
+        Assert.Equal(OdsStepChart.DenseThreshold, cut.FindAll("circle.odc-lc-hit").Count);
+        Assert.Empty(cut.FindAll("rect.odc-lc-hit"));
+    }
+
+    [Fact]
+    public void The_table_keeps_two_hours_of_one_day_apart_and_writes_their_time()
+    {
+        var a = new OdsTermHistorySeries
+        {
+            Key = "a",
+            Label = "A",
+            Group = "g",
+            Points = [H(15, 9, 1), H(15, 10, 2)],
+        };
+
+        var rows = OdsTermHistoryChart.TableRows([a], new OdsTableSort(OdsTermHistoryChart.DateKey, OdsSortDirection.Desc));
+
+        Assert.Equal([new TimeOnly(10, 0), new TimeOnly(9, 0)], rows.Select(r => r.Time));
+    }
+
+    // ── The hour repeated when clocks go back ─────────────────────────────────────────────────
+
+    // 25 October 2026, Europe/Oslo: 02:00 +02:00 is followed by 02:00 +01:00.
+    private static OdsStepPoint Z(int hour, int offsetHours, decimal value) =>
+        new(new DateOnly(2026, 10, 25), value) { Time = new TimeOnly(hour, 0), Offset = TimeSpan.FromHours(offsetHours) };
+
+    private static readonly IReadOnlyList<OdsStepPoint> FallBack = [Z(1, 2, 1), Z(2, 2, 2), Z(2, 1, 3), Z(3, 1, 4)];
+
+    [Fact]
+    public void The_repeated_hour_plots_twice_and_reads_apart_by_its_offset()
+    {
+        using var ctx = NewContext();
+        var cut = ctx.Render<OdsStepChart>(p => p
+            .Add(c => c.Series, FallBack)
+            .Add(c => c.TextEquivalent, true)
+            .Add(c => c.Now, new DateTime(2026, 11, 1, 12, 0, 0)));
+
+        var rows = cut.FindAll(".odc-sr-only tbody th").Select(th => th.TextContent.Trim()).ToList();
+        Assert.Equal(
+            ["2026-10-25 01:00", "2026-10-25 02:00 (UTC+02:00)", "2026-10-25 02:00 (UTC+01:00)", "2026-10-25 03:00"],
+            rows);
+        // Four instants, four places on the axis, in time order.
+        var xs = cut.FindAll("circle.odc-lc-hit")
+            .Select(c => double.Parse(c.GetAttribute("cx")!, CultureInfo.InvariantCulture))
+            .ToList();
+        Assert.Equal(4, xs.Distinct().Count());
+        Assert.Equal(xs.OrderBy(x => x), xs);
+        // The steps are an hour apart, so the skipped wall-clock reading leaves no gap.
+        Assert.Equal(xs[1] - xs[0], xs[2] - xs[1], 3);
+    }
+
+    [Fact]
+    public void The_table_keeps_the_repeated_hour_as_two_rows_in_time_order()
+    {
+        var a = new OdsTermHistorySeries { Key = "a", Label = "A", Group = "g", Points = FallBack };
+
+        var rows = OdsTermHistoryChart.TableRows([a], new OdsTableSort(OdsTermHistoryChart.DateKey, OdsSortDirection.Asc));
+
+        Assert.Equal([1m, 2m, 3m, 4m], rows.Select(r => r.Values["a"]));
+        Assert.Equal([false, true, true, false], rows.Select(r => r.Repeated));
+    }
+
+    // ── Keyboard ─────────────────────────────────────────────────────────────────────────────
+
+    private static string Key(IRenderedComponent<OdsStepChart> cut, string key)
+    {
+        cut.Find(".odc-lc-plot").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = key });
+        return cut.Find(".odc-lc-tip-k").TextContent;
+    }
+
+    private static List<OdsStepPoint> Hours(DateTime start, int count) =>
+        [.. Enumerable.Range(0, count)
+            .Select(i => start.AddHours(i))
+            .Select((t, i) => new OdsStepPoint(DateOnly.FromDateTime(t), i % 7) { Time = TimeOnly.FromDateTime(t) })];
+
+    [Fact]
+    public void Home_End_and_the_page_keys_jump_a_day_of_hours()
+    {
+        using var ctx = NewContext();
+        var cut = ctx.Render<OdsStepChart>(p => p
+            .Add(c => c.Series, Hours(new DateTime(2026, 6, 10), 72))
+            .Add(c => c.Now, Now));
+
+        Assert.Contains("Page Up and Page Down to jump a day", cut.Find(".odc-lc-plot").GetAttribute("aria-label"));
+        Assert.True(cut.Find(".odc-lc-plot").HasAttribute("data-page-keys"));
+
+        Assert.StartsWith("Jun 10, 2026, 00:00", Key(cut, "Home"));
+        Assert.StartsWith("Jun 11, 2026, 00:00", Key(cut, "PageDown"));
+        Assert.StartsWith("Jun 11, 2026, 01:00", Key(cut, "ArrowRight"));
+        Assert.StartsWith("Jun 12, 2026, 23:00", Key(cut, "End"));
+        Assert.StartsWith("Jun 12, 2026, 23:00", Key(cut, "PageDown"));
+        Assert.StartsWith("Jun 11, 2026, 23:00", Key(cut, "PageUp"));
+        Assert.StartsWith("Jun 10, 2026, 23:00", Key(cut, "PageUp"));
+        Assert.StartsWith("Jun 10, 2026, 00:00", Key(cut, "PageUp"));
+    }
+
+    [Fact]
+    public void A_dense_line_reads_by_keyboard_without_discs()
+    {
+        using var ctx = NewContext();
+        var cut = ctx.Render<OdsStepChart>(p => p
+            .Add(c => c.Series, Hours(new DateTime(2026, 5, 1), OdsStepChart.DenseThreshold + 1))
+            .Add(c => c.Now, Now));
+
+        Assert.Empty(cut.FindAll("circle.odc-lc-hit"));
+        Assert.StartsWith("May 1, 2026, 00:00", Key(cut, "Home"));
+        Assert.StartsWith("May 2, 2026, 00:00", Key(cut, "PageDown"));
+        Assert.StartsWith("May 17, 2026, 16:00", Key(cut, "End"));
+        Assert.Single(cut.FindAll("circle.odc-lc-hring"));
+    }
+
+    [Fact]
+    public void Undated_by_the_hour_the_page_keys_jump_a_month()
+    {
+        using var ctx = NewContext();
+        var cut = ctx.Render<OdsStepChart>(p => p
+            .Add(c => c.Series, [P(2026, 1, 1), P(2026, 2, 2), P(2026, 3, 3), P(2026, 4, 4)])
+            .Add(c => c.Now, Now));
+
+        Assert.Contains("jump a month", cut.Find(".odc-lc-plot").GetAttribute("aria-label"));
+        Assert.StartsWith("Jan 1, 2026", Key(cut, "Home"));
+        Assert.StartsWith("Feb 1, 2026", Key(cut, "PageDown"));
+        Assert.StartsWith("Apr 1, 2026", Key(cut, "End"));
+        Assert.StartsWith("Mar 1, 2026", Key(cut, "PageUp"));
+    }
+
+    [Fact]
+    public void Several_dense_lines_count_every_entry_and_keep_one_in_force_dot_each()
+    {
+        using var ctx = NewContext();
+        var hours = Hours(new DateTime(2026, 5, 1), OdsStepChart.DenseThreshold + 1);
+        var cut = ctx.Render<OdsStepChart>(p => p
+            .Add(c => c.Lines, (IReadOnlyList<OdsStepLine>)
+            [
+                new OdsStepLine { Id = "a", Label = "A", Points = hours },
+                new OdsStepLine { Id = "b", Label = "B", Points = [.. hours.Select(h => h with { Value = h.Value + 1 })] },
+            ])
+            .Add(c => c.Title, "Air")
+            .Add(c => c.TextEquivalent, true)
+            .Add(c => c.Now, Now));
+
+        Assert.Equal(2, cut.FindAll("svg circle:not(.odc-lc-hring)").Count);
+        Assert.StartsWith("Air: 802 entries", cut.Find("p.odc-sr-only").TextContent.Trim());
+        // Each strip names the line nearest the pointer: one strip, one readout.
+        cut.FindAll("rect.odc-lc-hit")[0].TriggerEvent("onmouseenter", new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        Assert.Contains("May 1, 2026, 0", cut.Find(".odc-lc-tip-k").TextContent);
+    }
+
+    // ── Time axis labels ─────────────────────────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(2, true, false)]   // within two days: hours
+    [InlineData(3, false, false)]  // past two days: days ("10 Jun")
+    [InlineData(92, false, false)] // within 92 days: still days
+    [InlineData(93, false, true)]  // past 92 days: months ("Jun ’26")
+    public void The_time_axis_names_hours_then_days_then_months(int spanDays, bool hours, bool months)
+    {
+        using var ctx = NewContext();
+        var start = new DateTime(2026, 1, 10);
+        var points = spanDays <= 3
+            ? Hours(start, spanDays * 24 + 1)
+            : [.. Enumerable.Range(0, spanDays + 1)
+                .Select(i => new OdsStepPoint(DateOnly.FromDateTime(start).AddDays(i), i % 3) { Time = TimeOnly.MinValue })];
+        // "Now" at the last entry: the axis runs to the present, so a far-off present would widen the span.
+        var cut = ctx.Render<OdsStepChart>(p => p.Add(c => c.Series, points).Add(c => c.Now, start.AddDays(spanDays)));
+
+        var labels = cut.FindAll("g.odc-lc-axis")[1].QuerySelectorAll("text").Select(t => t.TextContent).ToList();
+        Assert.NotEmpty(labels);
+        Assert.Equal(hours, labels.All(l => l.Contains(':')));
+        Assert.Equal(months, labels.All(l => l.Contains('’')));
+        // No label repeats the one before it.
+        Assert.DoesNotContain(labels.Zip(labels.Skip(1)), pair => pair.First == pair.Second);
+    }
+
     // ── The value in force ───────────────────────────────────────────────────────────────────
 
     [Fact]

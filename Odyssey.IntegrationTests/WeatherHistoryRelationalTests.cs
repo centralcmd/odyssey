@@ -91,6 +91,27 @@ public class WeatherHistoryRelationalTests(MariaDbFixture fixture, ITestOutputHe
         }
     }
 
+    [SkippableFact]
+    public async Task Hour_reads_the_air_quality_store_alone_in_one_query_and_matches_the_stored_range()
+    {
+        Skip.IfNot(fixture.Available, fixture.SkipReason);
+        await MigratedAsync();
+        var pointId = await PointAsync("Hourly", "Europe/Oslo");
+        await SeedAsync(pointId, new DateOnly(2026, 11, 20), days: 20, airQualityDays: 20, moveAt: new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc));
+
+        var counter = new CommandCounter();
+        await using var context = NewContext(counter);
+        var all = await Service(context).HistoryAsync(Query(pointId, DateOnly.MinValue, DateOnly.MaxValue, WeatherHistoryResolution.Hour), UserId, CancellationToken.None);
+        var stored = await HistoryAsync(pointId, new DateOnly(2026, 11, 20), new DateOnly(2026, 12, 12), WeatherHistoryResolution.Hour);
+
+        Assert.Equal(WeatherStatus.Ok, all.Status);
+        Assert.Equal((0, 0, 1), (counter.Observed, counter.Astronomy, counter.AirQuality));
+        Assert.Equal(Comparable(stored.Periods), Comparable(all.Periods));
+        Assert.All(all.Periods, p => Assert.Equal((1, 0, 0), (p.AirQualityHours, p.ObservedDays, p.SunDays)));
+        Assert.Equal(all.Periods.Count, all.Periods.Select(p => p.At!.Value.UtcDateTime).Distinct().Count());
+        Assert.True(all.Periods.Zip(all.Periods.Skip(1)).All(x => x.First.At < x.Second.At));
+    }
+
     [SkippableTheory]
     [InlineData(Store.Observed)]
     [InlineData(Store.Astronomy)]

@@ -75,7 +75,7 @@ public sealed class WeatherController(
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(WeatherHistoryResponse))]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
-    [EndpointSummary("A point's stored history — measured weather, sun, moon and air quality — folded into day, week, month or year periods over any range.")]
+    [EndpointSummary("A point's stored history — measured weather, sun, moon and air quality — folded into day, week, month or year periods, or air quality hour by hour, over any range.")]
     public async Task<IActionResult> History([FromQuery] WeatherHistoryQuery query, CancellationToken cancellationToken = default)
     {
         if (User.ActingUserId() is not { } userId)
