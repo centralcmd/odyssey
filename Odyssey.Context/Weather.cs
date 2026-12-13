@@ -56,6 +56,18 @@ public class WeatherPoint
     public DateTime? StationResolvedAtUtc { get; set; }
 
     /// <summary>
+    /// The feed switches (issue #696). Each is the feed's own scheduling switch, independent of
+    /// <see cref="ForecastEnabled"/> and <see cref="IsTracked"/>; turning one off keeps its schedule and data.
+    /// </summary>
+    public bool AlertsEnabled { get; set; }
+
+    public bool SunEnabled { get; set; }
+
+    public bool MoonEnabled { get; set; }
+
+    public bool AirQualityEnabled { get; set; }
+
+    /// <summary>
     /// The Admin's concurrency token, rotated only by Admin writes (create, <c>PUT</c>, purge start). The fetch fence
     /// is <see cref="WeatherPointSchedule.Version"/>; the two guard different writers, so a background fetch never
     /// makes an Admin's <c>PUT</c> a spurious <c>409</c>.
@@ -418,4 +430,242 @@ public class WeatherObservationCoverage
     public DateOnly FromDate { get; set; }
 
     public DateOnly ToDate { get; set; }
+}
+
+/// <summary>
+/// One feed's schedule on a point (issue #696 §4): the claim fence, the forward and backfill backoff, the day's backfill
+/// budget and the air-quality area. Created the first time the switch turns on; kept when it turns off. Cascades with
+/// the point.
+/// </summary>
+[PrimaryKey(nameof(WeatherPointId), nameof(Kind))]
+public class WeatherFeedSchedule
+{
+    public Guid WeatherPointId { get; set; }
+
+    public WeatherFeedKind Kind { get; set; }
+
+    /// <summary>The fence: rotated by every claim, fenced save and Admin change that must discard an in-flight fetch.</summary>
+    [ConcurrencyCheck]
+    public Guid Version { get; set; }
+
+    public DateTime? LeaseUntilUtc { get; set; }
+
+    public DateTime? NextFetchAfterUtc { get; set; }
+
+    public DateTime? ExpiresAtUtc { get; set; }
+
+    public DateTime? LastSuccessUtc { get; set; }
+
+    public WeatherFetchFailureKind? FailureKind { get; set; }
+
+    public int ConsecutiveFailures { get; set; }
+
+    public DateTime? NextBackfillAfterUtc { get; set; }
+
+    public WeatherFetchFailureKind? BackfillFailureKind { get; set; }
+
+    public int BackfillConsecutiveFailures { get; set; }
+
+    /// <summary>The UTC day <see cref="BackfillRequestsUsed"/> counts; a claim on another day resets it.</summary>
+    public DateOnly? BackfillBudgetDateUtc { get; set; }
+
+    public int BackfillRequestsUsed { get; set; }
+
+    /// <summary>Air quality only: the site version whose retained runs have been backfilled.</summary>
+    public int? BackfillDoneSiteVersion { get; set; }
+
+    /// <summary>
+    /// Air quality only: the newest retained run already backfilled for the current site, so the run backfill resumes
+    /// oldest first after it. Null before the first run and once <see cref="BackfillDoneSiteVersion"/> is set.
+    /// </summary>
+    public DateTime? BackfillCursorUtc { get; set; }
+
+    /// <summary>Air quality only: the newest run's statistical area name, public geography.</summary>
+    [StringLength(WeatherFeedRules.AreaNameMaxLength)]
+    public string? AreaName { get; set; }
+}
+
+/// <summary>
+/// A month of MET's alert archive fetched for one site of a point (issue #696 §4), or failing: after 5 consecutive
+/// failures it is skipped for 30 days. Cascades with the point.
+/// </summary>
+[PrimaryKey(nameof(WeatherPointId), nameof(SiteVersion), nameof(Period))]
+public class WeatherAlertArchiveMonth
+{
+    public Guid WeatherPointId { get; set; }
+
+    public int SiteVersion { get; set; }
+
+    /// <summary>The first of the month.</summary>
+    public DateOnly Period { get; set; }
+
+    /// <summary>When the month was stored; null while it has only failed.</summary>
+    public DateTime? FetchedAtUtc { get; set; }
+
+    public int ConsecutiveFailures { get; set; }
+
+    public DateTime? SkipUntilUtc { get; set; }
+}
+
+/// <summary>
+/// One MET warning as fetched for one site of a point (issue #696 §4). Text is sanitised plain text. Active, upcoming
+/// and superseded are derived at read time, never stored. References the point with RESTRICT: a point delete goes
+/// through the batched purger.
+/// </summary>
+[Index(nameof(WeatherPointId), nameof(SiteVersion), nameof(ProviderAlertId), IsUnique = true)]
+[Index(nameof(WeatherPointId), nameof(SiteVersion), nameof(EndsAtUtc))]
+public class WeatherAlert
+{
+    [Key]
+    public Guid WeatherAlertId { get; set; }
+
+    public Guid WeatherPointId { get; set; }
+
+    public int SiteVersion { get; set; }
+
+    [StringLength(WeatherAlertRules.ProviderAlertIdMaxLength)]
+    public required string ProviderAlertId { get; set; }
+
+    public WeatherAlertMessageType MessageType { get; set; }
+
+    [StringLength(WeatherAlertRules.EventMaxLength)]
+    public required string Event { get; set; }
+
+    [StringLength(WeatherAlertRules.EventNameMaxLength)]
+    public required string EventName { get; set; }
+
+    public byte AwarenessLevel { get; set; }
+
+    public byte AwarenessType { get; set; }
+
+    [StringLength(WeatherAlertRules.AwarenessTypeNameMaxLength)]
+    public string? AwarenessTypeName { get; set; }
+
+    [StringLength(WeatherAlertRules.SeverityMaxLength)]
+    public string? Severity { get; set; }
+
+    [StringLength(WeatherAlertRules.SeverityMaxLength)]
+    public string? Certainty { get; set; }
+
+    public WeatherAlertDomain? GeographicDomain { get; set; }
+
+    [StringLength(WeatherAlertRules.TitleMaxLength)]
+    public required string Title { get; set; }
+
+    [StringLength(WeatherAlertRules.AreaMaxLength)]
+    public required string Area { get; set; }
+
+    [StringLength(WeatherAlertRules.TextMaxLength)]
+    public string? Description { get; set; }
+
+    [StringLength(WeatherAlertRules.TextMaxLength)]
+    public string? Instruction { get; set; }
+
+    [StringLength(WeatherAlertRules.TextMaxLength)]
+    public string? Consequences { get; set; }
+
+    [StringLength(WeatherAlertRules.UrlMaxLength)]
+    public string? MoreInfoUrl { get; set; }
+
+    /// <summary>The CAP document of an <c>Update</c> or <c>Cancel</c>, kept until its references are resolved.</summary>
+    [StringLength(WeatherAlertRules.CapUrlMaxLength)]
+    public string? CapUrl { get; set; }
+
+    public bool ReferencesResolved { get; set; }
+
+    public byte CapAttempts { get; set; }
+
+    public DateTime? NextCapAttemptUtc { get; set; }
+
+    public DateTime StartsAtUtc { get; set; }
+
+    public DateTime EndsAtUtc { get; set; }
+
+    [StringLength(WeatherAlertRules.LanguageMaxLength)]
+    public required string Language { get; set; }
+
+    public WeatherAlertSource Source { get; set; }
+
+    public DateTime FirstSeenUtc { get; set; }
+
+    public DateTime LastSeenUtc { get; set; }
+
+    public List<WeatherAlertReference> References { get; set; } = [];
+}
+
+/// <summary>An earlier alert an <c>Update</c> or <c>Cancel</c> replaces, from its CAP <c>&lt;references&gt;</c>. Cascades with the alert.</summary>
+[PrimaryKey(nameof(WeatherAlertId), nameof(ReferencedProviderAlertId))]
+public class WeatherAlertReference
+{
+    public Guid WeatherAlertId { get; set; }
+
+    [StringLength(WeatherAlertRules.ProviderAlertIdMaxLength)]
+    public required string ReferencedProviderAlertId { get; set; }
+}
+
+/// <summary>
+/// Sun and moon for one point-local day (issue #696 §4), in the zone of the site that owns the date. Each half is null
+/// until fetched; a null rise or set in a fetched half is data (polar day or night, a moonless day). A half shows only
+/// when its site version owns the date. RESTRICT to the point.
+/// </summary>
+[PrimaryKey(nameof(WeatherPointId), nameof(LocalDate))]
+public class WeatherAstronomyDay
+{
+    public Guid WeatherPointId { get; set; }
+
+    public DateOnly LocalDate { get; set; }
+
+    public int? SunSiteVersion { get; set; }
+
+    public DateTime? SunriseUtc { get; set; }
+
+    public DateTime? SunsetUtc { get; set; }
+
+    public DateTime? SolarNoonUtc { get; set; }
+
+    [Precision(5, 2)] public decimal? SolarNoonElevationDeg { get; set; }
+
+    [Precision(5, 2)] public decimal? SolarMidnightElevationDeg { get; set; }
+
+    public DateTime? SunFetchedAtUtc { get; set; }
+
+    public int? MoonSiteVersion { get; set; }
+
+    public DateTime? MoonriseUtc { get; set; }
+
+    public DateTime? MoonsetUtc { get; set; }
+
+    public DateTime? HighMoonUtc { get; set; }
+
+    [Precision(5, 2)] public decimal? MoonPhaseDeg { get; set; }
+
+    public DateTime? MoonFetchedAtUtc { get; set; }
+}
+
+/// <summary>
+/// One hour of MET's air-quality forecast for one site of a point (issue #696 §4): the latest run made for it within
+/// the site version. RESTRICT to the point.
+/// </summary>
+[PrimaryKey(nameof(WeatherPointId), nameof(SiteVersion), nameof(TimeUtc))]
+public class WeatherAirQualityStep
+{
+    public Guid WeatherPointId { get; set; }
+
+    public int SiteVersion { get; set; }
+
+    public DateTime TimeUtc { get; set; }
+
+    /// <summary>The run the values come from; a step only ever moves to a newer run of the same site version.</summary>
+    public DateTime ReferenceTimeUtc { get; set; }
+
+    [Precision(4, 2)] public decimal? Aqi { get; set; }
+    [Precision(4, 2)] public decimal? AqiNo2 { get; set; }
+    [Precision(4, 2)] public decimal? AqiPm10 { get; set; }
+    [Precision(4, 2)] public decimal? AqiPm25 { get; set; }
+    [Precision(4, 2)] public decimal? AqiO3 { get; set; }
+
+    [Precision(6, 1)] public decimal? No2 { get; set; }
+    [Precision(6, 1)] public decimal? Pm10 { get; set; }
+    [Precision(6, 1)] public decimal? Pm25 { get; set; }
+    [Precision(6, 1)] public decimal? O3 { get; set; }
 }

@@ -120,8 +120,8 @@ public class SystemSettingsSeedIntegrationTests(MariaDbFixture fixture)
             // the per-kind calendar event link cap (issue #521), then +4 for podcasts (issue #556), then +2 for AI recipe
             // import's switch and retention period (issue #602), then +1 for the full-article extraction page-size cap
             // and +2 for AI extraction's switch and day cap (issue #605), then +1 for the per-fetch item cap, then +1 for
-            // the nearest-weather-point cutoff (issue #665).
-            Assert.Equal(100, rows.Count);
+            // the nearest-weather-point cutoff (issue #665), then +4 for the weather feeds (issue #696).
+            Assert.Equal(104, rows.Count);
             Assert.Equal(SystemSettingsKeys.AllKeys.OrderBy(key => key), rows.Keys.OrderBy(key => key));
 
             foreach (var (key, value) in ExpectedRows)

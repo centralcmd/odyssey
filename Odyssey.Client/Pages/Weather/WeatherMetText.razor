@@ -1,0 +1,15 @@
+@*
+    WeatherMetText — one fragment of MET's own text (an event name, an area, a description) in its own element, with
+    lang="nb" when MET's text is Norwegian (issue #699 §6.5). Plain text, Razor-encoded, never markup; the language
+    goes through WeatherFeedText.Lang's closed switch and is never interpolated.
+*@
+<span lang="@WeatherFeedText.Lang(Language)" class="@Class">@Text</span>
+
+@code {
+    [Parameter, EditorRequired] public string? Text { get; set; }
+
+    /// <summary>The alert's stored language: <c>en</c> or <c>no</c>.</summary>
+    [Parameter] public string? Language { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+}

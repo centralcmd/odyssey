@@ -27,6 +27,7 @@ public sealed class WeatherPointService
     private readonly WeatherFetchService fetch;
     private readonly IWeatherSettingsLookup settings;
     private readonly IWeatherHistoryPurger purger;
+    private readonly WeatherFeedStatusReader feedStatus;
     private readonly TimeProvider time;
     private readonly ILogger<WeatherPointService> logger;
 
@@ -36,7 +37,8 @@ public sealed class WeatherPointService
         IWeatherSettingsLookup settings,
         IWeatherHistoryPurger purger,
         TimeProvider? time = null,
-        ILogger<WeatherPointService>? logger = null)
+        ILogger<WeatherPointService>? logger = null,
+        WeatherFeedProviderState? feedProvider = null)
     {
         this.context = context;
         this.fetch = fetch;
@@ -44,6 +46,7 @@ public sealed class WeatherPointService
         this.purger = purger;
         this.time = time ?? TimeProvider.System;
         this.logger = logger ?? NullLogger<WeatherPointService>.Instance;
+        feedStatus = new WeatherFeedStatusReader(context, feedProvider ?? new WeatherFeedProviderState(this.time), this.time);
     }
 
     private DateTime Now => time.GetUtcNow().UtcDateTime;
@@ -223,6 +226,8 @@ public sealed class WeatherPointService
         var forecast = request.ForecastEnabled!.Value;
         var history = request.HistoryEnabled!.Value;
         var tracked = request.IsTracked!.Value;
+        var feeds = new FeedSwitches(
+            request.AlertsEnabled ?? false, request.SunEnabled ?? false, request.MoonEnabled ?? false, request.AirQualityEnabled ?? false);
         string name;
         decimal latitude;
         decimal longitude;
@@ -269,6 +274,11 @@ public sealed class WeatherPointService
             await EnsureTrackedCapacityAsync(null, configured, cancellationToken);
         }
 
+        foreach (var kind in feeds.On)
+        {
+            await EnsureFeedCapacityAsync(kind, null, configured, cancellationToken);
+        }
+
         var now = Now;
         var point = new WeatherPoint
         {
@@ -277,6 +287,10 @@ public sealed class WeatherPointService
             ForecastEnabled = forecast,
             HistoryEnabled = history,
             IsTracked = tracked,
+            AlertsEnabled = feeds.Alerts,
+            SunEnabled = feeds.Sun,
+            MoonEnabled = feeds.Moon,
+            AirQualityEnabled = feeds.AirQuality,
             EnabledAt = now,
             CurrentSiteVersion = 1,
             SettingsVersion = Guid.NewGuid(),
@@ -290,6 +304,12 @@ public sealed class WeatherPointService
         context.WeatherPoints.Add(point);
         context.WeatherPointSites.Add(NewSite(point.WeatherPointId, 1, latitude, longitude, altitude, zone, now, userId));
         context.WeatherPointSchedules.Add(new WeatherPointSchedule { WeatherPointId = point.WeatherPointId, Version = Guid.NewGuid() });
+        // A feed's schedule is created the first time its switch turns on, in the same save (issue #696 AC 1).
+        foreach (var kind in feeds.On)
+        {
+            context.WeatherFeedSchedules.Add(NewFeedSchedule(point.WeatherPointId, kind));
+        }
+
         // The windows are stored whatever HistoryEnabled says, so turning history on later behaves as today (#436 §5.3).
         var windows = request.HistoryWindows is { } sent ? Desired(sent) : [DefaultWindow(now)];
         context.WeatherPointHistoryWindows.AddRange(windows.Select(w => NewWindow(point.WeatherPointId, w)));
@@ -364,6 +384,23 @@ public sealed class WeatherPointService
                 await EnsureTrackedCapacityAsync(pointId, configured, cancellationToken);
             }
 
+            // The feed switches (issue #696): null keeps the stored value, a deliberate exception to this PUT's
+            // full-replacement contract so an older client keeps working.
+            var feeds = new FeedSwitches(
+                request.AlertsEnabled ?? point.AlertsEnabled,
+                request.SunEnabled ?? point.SunEnabled,
+                request.MoonEnabled ?? point.MoonEnabled,
+                request.AirQualityEnabled ?? point.AirQualityEnabled);
+            var storedFeeds = FeedSwitches.Of(point);
+            var feedsTurnedOn = feeds.On.Except(storedFeeds.On).ToList();
+            var feedsSwitched = WeatherFeedQueue.DisplayOrder.Where(k => feeds.Get(k) != storedFeeds.Get(k)).ToList();
+            foreach (var kind in feedsTurnedOn)
+            {
+                await EnsureFeedCapacityAsync(kind, pointId, configured, cancellationToken);
+            }
+
+            changes.AddRange(feedsSwitched.Select(k => k + "Enabled"));
+
             if (point.ForecastEnabled != forecast)
             {
                 changes.Add(nameof(WeatherPoint.ForecastEnabled));
@@ -395,7 +432,7 @@ public sealed class WeatherPointService
                 changes.Add("HistoryWindows");
             }
 
-            if ((forecast || history) && !(point.ForecastEnabled || point.HistoryEnabled))
+            if ((forecast || history || feeds.Any) && !(point.ForecastEnabled || point.HistoryEnabled || storedFeeds.Any))
             {
                 point.EnabledAt = now;
             }
@@ -405,6 +442,7 @@ public sealed class WeatherPointService
             point.ForecastEnabled = forecast;
             point.HistoryEnabled = history;
             point.IsTracked = tracked;
+            feeds.ApplyTo(point);
 
             var site = await context.WeatherPointSites.AsNoTracking()
                 .FirstAsync(s => s.WeatherPointId == pointId && s.SiteVersion == point.CurrentSiteVersion, cancellationToken);
@@ -461,6 +499,11 @@ public sealed class WeatherPointService
                 }
             }
 
+            // The feed fences (issue #696 §3 Fences): a switched feed, a move, a window edit or a history switch rotates
+            // every affected feed schedule in this same save, so a feed fetch in flight stores nothing.
+            var historySwitched = changes.Contains(nameof(WeatherPoint.HistoryEnabled));
+            await ApplyFeedFencesAsync(pointId, feedsSwitched, feedsTurnedOn, moved || windowsChanged || historySwitched, moved, now, cancellationToken);
+
             // Every Admin PUT rotates the token, so a second editor holding the old one is refused (AC 7).
             point.SettingsVersion = Guid.NewGuid();
             point.UpdatedAt = now;
@@ -494,11 +537,15 @@ public sealed class WeatherPointService
 
     // ── Refresh (endpoint 6) ──────────────────────────────────────────────────────────────────────
 
-    /// <summary>Forces a forecast fetch, still honouring MET's <c>Expires</c> and any pause. Null: no point with forecast on.</summary>
+    /// <summary>
+    /// Forces a forecast fetch, still honouring MET's <c>Expires</c> and any pause, and makes the point's enabled alert
+    /// and air-quality feeds due for the next tick (issue #696 §5.4). Null: no point, or one with neither the forecast
+    /// nor alerts nor air quality on.
+    /// </summary>
     public async Task<WeatherRefreshResult?> RefreshAsync(Guid pointId, string userId, CancellationToken cancellationToken)
     {
         var point = await context.WeatherPoints.AsNoTracking().FirstOrDefaultAsync(p => p.WeatherPointId == pointId, cancellationToken);
-        if (point is null || !point.ForecastEnabled)
+        if (point is null || !(point.ForecastEnabled || point.AlertsEnabled || point.AirQualityEnabled))
         {
             return null;
         }
@@ -511,6 +558,14 @@ public sealed class WeatherPointService
         if (!(await settings.GetAsync(cancellationToken)).IsConfigured)
         {
             throw new WeatherNotConfiguredException();
+        }
+
+        var feedsQueued = await QueueFeedsAsync(point, cancellationToken);
+        if (!point.ForecastEnabled)
+        {
+            logger.LogInformation(
+                "Weather feed refresh for point {WeatherPointId} by {ActorUserId}: {FeedsQueued} feed(s) queued.", pointId, userId, feedsQueued);
+            return new WeatherRefreshResult { Fetched = false, FeedsQueued = feedsQueued };
         }
 
         var attempt = await fetch.FetchForecastAsync(pointId, WeatherFetchMode.Refresh, cancellationToken);
@@ -528,7 +583,68 @@ public sealed class WeatherPointService
             Fetched = attempt.Status == WeatherAttemptStatus.Completed,
             IssuedAtUtc = issued is { } i ? DateTime.SpecifyKind(i, DateTimeKind.Utc) : null,
             ForecastFailureKind = failure,
+            FeedsQueued = feedsQueued,
         };
+    }
+
+    /// <summary>
+    /// Makes the enabled alert and air-quality feeds due: <c>NextFetchAfterUtc = max(now, ExpiresAtUtc)</c>. It never
+    /// bypasses MET's <c>Expires</c>, and a feed in backoff is left alone. Saved without rotating a fence, so it never
+    /// discards a fetch in flight. Returns how many were queued.
+    /// </summary>
+    private async Task<int> QueueFeedsAsync(WeatherPoint point, CancellationToken cancellationToken)
+    {
+        var kinds = new List<WeatherFeedKind>();
+        if (point.AlertsEnabled)
+        {
+            kinds.Add(WeatherFeedKind.Alerts);
+        }
+
+        if (point.AirQualityEnabled)
+        {
+            kinds.Add(WeatherFeedKind.AirQuality);
+        }
+
+        if (kinds.Count == 0)
+        {
+            return 0;
+        }
+
+        var now = Now;
+        var schedules = await context.WeatherFeedSchedules
+            .Where(s => s.WeatherPointId == point.WeatherPointId && kinds.Contains(s.Kind))
+            .ToListAsync(cancellationToken);
+        var queued = 0;
+        foreach (var kind in kinds)
+        {
+            var schedule = schedules.FirstOrDefault(s => s.Kind == kind);
+            if (schedule is null)
+            {
+                context.WeatherFeedSchedules.Add(NewFeedSchedule(point.WeatherPointId, kind));
+                queued++;
+                continue;
+            }
+
+            if (schedule.FailureKind is not null && schedule.NextFetchAfterUtc is { } pause && pause > now)
+            {
+                continue;
+            }
+
+            schedule.NextFetchAfterUtc = schedule.ExpiresAtUtc is { } expires && expires > now ? expires : now;
+            queued++;
+        }
+
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // A fetch claimed the row meanwhile; it is being fetched anyway.
+            context.ChangeTracker.Clear();
+        }
+
+        return queued;
     }
 
     // ── Purge (endpoints 7–8) ─────────────────────────────────────────────────────────────────────
@@ -566,10 +682,23 @@ public sealed class WeatherPointService
             }
 
             var schedule = await context.WeatherPointSchedules.FirstAsync(s => s.WeatherPointId == pointId, cancellationToken);
+            var feedSchedules = await context.WeatherFeedSchedules.Where(s => s.WeatherPointId == pointId).ToListAsync(cancellationToken);
             var now = Now;
             if (schedule.LeaseUntilUtc is { } lease && lease > now)
             {
                 throw FetchConflict("A forecast fetch is running for this point right now. Try again in a minute.");
+            }
+
+            if (feedSchedules.Any(s => s.LeaseUntilUtc is { } feedLease && feedLease > now))
+            {
+                throw FetchConflict("A weather feed fetch is running for this point right now. Try again in a minute.");
+            }
+
+            // Every feed fence rotates with the forecast's (issue #696 §3 Fences).
+            foreach (var feedSchedule in feedSchedules)
+            {
+                feedSchedule.Version = Guid.NewGuid();
+                feedSchedule.LeaseUntilUtc = null;
             }
 
             // Step 1: fence. From here no fetch can claim the point, a fenced ingest discards, and every write but a
@@ -629,8 +758,9 @@ public sealed class WeatherPointService
         context.ChangeTracker.Clear();
         var counts = await purger.PurgeAsync(pointId, mode, cancellationToken);
         logger.LogWarning(
-            "Weather purge ({Mode}) of point {WeatherPointId} completed by {ActorUserId}: {Steps} steps, {Runs} runs, {Observations} observations, {Days} days, {Sites} sites.",
-            mode, pointId, userId, counts.Steps, counts.Runs, counts.Observations, counts.Days, counts.Sites);
+            "Weather purge ({Mode}) of point {WeatherPointId} completed by {ActorUserId}: {Steps} steps, {Runs} runs, {Observations} observations, {Days} days, {Sites} sites, {Alerts} alerts, {AstronomyDays} astronomy days, {AirQualitySteps} air-quality steps.",
+            mode, pointId, userId, counts.Steps, counts.Runs, counts.Observations, counts.Days, counts.Sites,
+            counts.Alerts, counts.AstronomyDays, counts.AirQualitySteps);
         if (mode == WeatherPurgeMode.Full)
         {
             logger.LogInformation(
@@ -687,6 +817,7 @@ public sealed class WeatherPointService
             .Select(w => new { w.WeatherPointId, w.FromDate, w.ToDate })
             .ToListAsync(cancellationToken);
         var windows = windowRows.ToLookup(w => w.WeatherPointId, w => (w.FromDate, w.ToDate));
+        var feeds = await feedStatus.FeedsAsync(points, configured, cancellationToken);
 
         return points.Select(point =>
         {
@@ -727,6 +858,7 @@ public sealed class WeatherPointService
                 ObservationFailureKind = schedule?.ObservationFailureKind,
                 EnabledAt = Utc(point.EnabledAt),
                 UpdatedAt = Utc(point.UpdatedAt),
+                Feeds = feeds[point.WeatherPointId],
             };
         }).ToList();
     }
@@ -813,6 +945,98 @@ public sealed class WeatherPointService
     private Task<WeatherPointSite?> CurrentSiteAsync(Guid pointId, int version, CancellationToken cancellationToken) =>
         context.WeatherPointSites.AsNoTracking()
             .FirstOrDefaultAsync(s => s.WeatherPointId == pointId && s.SiteVersion == version, cancellationToken);
+
+    // ── Feeds (issue #696) ────────────────────────────────────────────────────────────────────────
+
+    /// <summary>The four feed switches of one write.</summary>
+    private readonly record struct FeedSwitches(bool Alerts, bool Sun, bool Moon, bool AirQuality)
+    {
+        public static FeedSwitches Of(WeatherPoint point) => new(point.AlertsEnabled, point.SunEnabled, point.MoonEnabled, point.AirQualityEnabled);
+
+        public bool Any => Alerts || Sun || Moon || AirQuality;
+
+        public IEnumerable<WeatherFeedKind> On => WeatherFeedQueue.DisplayOrder.Where(Get);
+
+        public bool Get(WeatherFeedKind kind) => kind switch
+        {
+            WeatherFeedKind.Alerts => Alerts,
+            WeatherFeedKind.Sun => Sun,
+            WeatherFeedKind.Moon => Moon,
+            _ => AirQuality,
+        };
+
+        public void ApplyTo(WeatherPoint point)
+        {
+            point.AlertsEnabled = Alerts;
+            point.SunEnabled = Sun;
+            point.MoonEnabled = Moon;
+            point.AirQualityEnabled = AirQuality;
+        }
+    }
+
+    private static WeatherFeedSchedule NewFeedSchedule(Guid pointId, WeatherFeedKind kind) =>
+        new() { WeatherPointId = pointId, Kind = kind, Version = Guid.NewGuid() };
+
+    /// <summary>
+    /// The feed half of an update's fences (issue #696 §3): a switched feed's schedule rotates (and is created the first
+    /// time it turns on); a move, a window edit or a history switch rotates every feed schedule of the point. A move also
+    /// resets the forward expiry, both backoffs, the air-quality run backfill and area, so the new site is fetched at once.
+    /// </summary>
+    private async Task ApplyFeedFencesAsync(
+        Guid pointId, IReadOnlyCollection<WeatherFeedKind> switched, IReadOnlyCollection<WeatherFeedKind> turnedOn, bool all, bool moved,
+        DateTime now, CancellationToken cancellationToken)
+    {
+        if (switched.Count == 0 && !all)
+        {
+            return;
+        }
+
+        var schedules = await context.WeatherFeedSchedules.Where(s => s.WeatherPointId == pointId).ToListAsync(cancellationToken);
+        foreach (var kind in turnedOn.Where(k => schedules.All(s => s.Kind != k)))
+        {
+            context.WeatherFeedSchedules.Add(NewFeedSchedule(pointId, kind));
+        }
+
+        foreach (var schedule in schedules.Where(s => all || switched.Contains(s.Kind)))
+        {
+            schedule.Version = Guid.NewGuid();
+            schedule.LeaseUntilUtc = null;
+            if (turnedOn.Contains(schedule.Kind) && schedule.FailureKind is null && schedule.NextFetchAfterUtc > now)
+            {
+                schedule.NextFetchAfterUtc = now;
+            }
+
+            if (moved)
+            {
+                schedule.ExpiresAtUtc = null;
+                schedule.NextFetchAfterUtc = null;
+                schedule.FailureKind = null;
+                schedule.ConsecutiveFailures = 0;
+                schedule.NextBackfillAfterUtc = null;
+                schedule.BackfillFailureKind = null;
+                schedule.BackfillConsecutiveFailures = 0;
+                schedule.BackfillCursorUtc = null;
+                schedule.AreaName = null;
+            }
+        }
+    }
+
+    /// <summary>
+    /// At most <c>WeatherMaxTrackedPoints</c> points per feed (issue #696 §3): turning one on beyond it is a <c>422</c>
+    /// naming the switch, in the shape of <see cref="EnsureTrackedCapacityAsync"/>.
+    /// </summary>
+    private async Task EnsureFeedCapacityAsync(WeatherFeedKind kind, Guid? pointId, WeatherSettings configured, CancellationToken cancellationToken)
+    {
+        var count = await WeatherFeedQueue.Enabled(context.WeatherPoints.AsNoTracking(), kind)
+            .CountAsync(p => p.WeatherPointId != pointId, cancellationToken);
+        if (count >= configured.MaxTrackedPoints)
+        {
+            var field = char.ToLowerInvariant(kind.ToString()[0]) + kind.ToString()[1..] + "Enabled";
+            throw new DomainUnprocessableException(
+                $"{configured.MaxTrackedPoints} of {configured.MaxTrackedPoints} weather points already have this feed on. Turn it off for another point, or raise the limit in System settings.",
+                field);
+        }
+    }
 
     private async Task EnsureTrackedCapacityAsync(Guid? pointId, WeatherSettings configured, CancellationToken cancellationToken)
     {

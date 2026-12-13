@@ -153,6 +153,140 @@ public class WeatherRelationalTests(MariaDbFixture fixture)
     }
 
     [SkippableFact]
+    public async Task Feed_rows_block_a_raw_delete_and_the_purger_removes_them()
+    {
+        // Issue #696: alerts, astronomy days and air-quality steps reference the point with RESTRICT; the batched
+        // purger deletes them (references first), and the feed schedules cascade with the point.
+        Skip.IfNot(fixture.Available, fixture.SkipReason);
+        await MigratedAsync();
+        var pointId = await EnabledPointAsync("Feeds");
+        var alertId = Guid.NewGuid();
+        await using (var context = NewContext())
+        {
+            await context.Database.ExecuteSqlRawAsync(
+                $"UPDATE `WeatherPoints` SET `AlertsEnabled` = 1, `SunEnabled` = 1 WHERE `WeatherPointId` = '{pointId}'");
+            await context.Database.ExecuteSqlRawAsync($"""
+                INSERT INTO `WeatherFeedSchedules` (`WeatherPointId`, `Kind`, `Version`, `ConsecutiveFailures`, `BackfillConsecutiveFailures`, `BackfillRequestsUsed`)
+                VALUES ('{pointId}', 1, '{Guid.NewGuid()}', 0, 0, 0)
+                """);
+            await context.Database.ExecuteSqlRawAsync($"""
+                INSERT INTO `WeatherAlerts` (`WeatherAlertId`, `WeatherPointId`, `SiteVersion`, `ProviderAlertId`, `MessageType`, `Event`,
+                  `EventName`, `AwarenessLevel`, `AwarenessType`, `Title`, `Area`, `ReferencesResolved`, `CapAttempts`, `StartsAtUtc`, `EndsAtUtc`,
+                  `Language`, `Source`, `FirstSeenUtc`, `LastSeenUtc`)
+                VALUES ('{alertId}', '{pointId}', 1, '2.49.0.1.578.0.20261202130415.097', 2, 'rain', 'Rain', 2, 10, 'Rain', 'Troms', 0, 0,
+                  '2026-12-04 07:00:00', '2026-12-05 07:00:00', 'en', 1, '2026-12-02 13:05:00', '2026-12-02 13:05:00')
+                """);
+            await context.Database.ExecuteSqlRawAsync($"""
+                INSERT INTO `WeatherAlertReferences` (`WeatherAlertId`, `ReferencedProviderAlertId`)
+                VALUES ('{alertId}', '2.49.0.1.578.0.20261202112706.038')
+                """);
+            await context.Database.ExecuteSqlRawAsync($"""
+                INSERT INTO `WeatherAstronomyDays` (`WeatherPointId`, `LocalDate`, `SunSiteVersion`, `SunriseUtc`, `SunsetUtc`, `SunFetchedAtUtc`)
+                VALUES ('{pointId}', '2026-12-10', 1, '2026-12-10 08:06:00', '2026-12-10 14:12:00', '2026-12-10 12:00:00')
+                """);
+            await context.Database.ExecuteSqlRawAsync($"""
+                INSERT INTO `WeatherAirQualitySteps` (`WeatherPointId`, `SiteVersion`, `TimeUtc`, `ReferenceTimeUtc`, `Aqi`)
+                VALUES ('{pointId}', 1, '2026-12-10 12:00:00', '2026-12-10 06:00:00', 1.43)
+                """);
+        }
+
+        await using (var context = NewContext())
+        {
+            await Assert.ThrowsAnyAsync<Exception>(() => context.Database.ExecuteSqlRawAsync(
+                $"DELETE FROM `WeatherPoints` WHERE `WeatherPointId` = '{pointId}'"));
+        }
+
+        await using (var context = NewContext())
+        {
+            Assert.True(await Admin(context).DeleteAsync(pointId, AdminId, CancellationToken.None));
+        }
+
+        await using var verify = NewContext();
+        Assert.False(await verify.WeatherPoints.AnyAsync(w => w.WeatherPointId == pointId));
+        Assert.False(await verify.WeatherAlerts.AnyAsync(a => a.WeatherPointId == pointId));
+        Assert.False(await verify.WeatherAlertReferences.AnyAsync(r => r.WeatherAlertId == alertId));
+        Assert.False(await verify.WeatherAstronomyDays.AnyAsync(d => d.WeatherPointId == pointId));
+        Assert.False(await verify.WeatherAirQualitySteps.AnyAsync(s => s.WeatherPointId == pointId));
+        Assert.False(await verify.WeatherFeedSchedules.AnyAsync(s => s.WeatherPointId == pointId));
+    }
+
+    [SkippableFact]
+    public async Task Feed_check_constraints_and_the_alert_key_refuse_bad_rows_on_the_real_engine()
+    {
+        // Issue #696: the InMemory provider enforces no CHECK, so each feed constraint is proven here with one row that
+        // differs from a valid one in a single column.
+        Skip.IfNot(fixture.Available, fixture.SkipReason);
+        await MigratedAsync();
+        var pointId = await EnabledPointAsync("Checks");
+
+        string Schedule(int kind = 1, int failures = 0, int backfillFailures = 0, int used = 0) => $"""
+            INSERT INTO `WeatherFeedSchedules` (`WeatherPointId`, `Kind`, `Version`, `ConsecutiveFailures`, `BackfillConsecutiveFailures`, `BackfillRequestsUsed`)
+            VALUES ('{pointId}', {kind}, '{Guid.NewGuid()}', {failures}, {backfillFailures}, {used})
+            """;
+        string Month(string period) => $"""
+            INSERT INTO `WeatherAlertArchiveMonths` (`WeatherPointId`, `SiteVersion`, `Period`, `ConsecutiveFailures`)
+            VALUES ('{pointId}', 1, '{period}', 0)
+            """;
+        string Alert(string providerId = "2.49.0.1.578.0.1.1", int messageType = 1, int level = 2, int source = 1, string domain = "NULL",
+            string language = "en") => $"""
+            INSERT INTO `WeatherAlerts` (`WeatherAlertId`, `WeatherPointId`, `SiteVersion`, `ProviderAlertId`, `MessageType`, `Event`,
+              `EventName`, `AwarenessLevel`, `AwarenessType`, `Title`, `Area`, `ReferencesResolved`, `CapAttempts`, `StartsAtUtc`, `EndsAtUtc`,
+              `Language`, `Source`, `GeographicDomain`, `FirstSeenUtc`, `LastSeenUtc`)
+            VALUES ('{Guid.NewGuid()}', '{pointId}', 1, '{providerId}', {messageType}, 'rain', 'Rain', {level}, 10, 'Rain', 'Troms', 0, 0,
+              '2026-12-04 07:00:00', '2026-12-05 07:00:00', '{language}', {source}, {domain}, '2026-12-02 13:05:00', '2026-12-02 13:05:00')
+            """;
+        string Day(string date, string sunFetched = "'2026-12-10 12:00:00'", string phase = "NULL") => $"""
+            INSERT INTO `WeatherAstronomyDays` (`WeatherPointId`, `LocalDate`, `SunSiteVersion`, `SunFetchedAtUtc`, `MoonPhaseDeg`)
+            VALUES ('{pointId}', '{date}', 1, {sunFetched}, {phase})
+            """;
+
+        var refused = new (string Constraint, string Sql)[]
+        {
+            ("CK_WeatherFeedSchedules_KindKnown", Schedule(kind: 5)),
+            ("CK_WeatherFeedSchedules_CountersNonNegative", Schedule(kind: 2, failures: -1)),
+            ("CK_WeatherFeedSchedules_CountersNonNegative", Schedule(kind: 2, backfillFailures: -1)),
+            ("CK_WeatherFeedSchedules_CountersNonNegative", Schedule(kind: 2, used: -1)),
+            ("CK_WeatherAlertArchiveMonths_FirstOfMonth", Month("2026-11-02")),
+            ("CK_WeatherAlerts_MessageTypeKnown", Alert(messageType: 4)),
+            ("CK_WeatherAlerts_AwarenessLevel", Alert(level: 0)),
+            ("CK_WeatherAlerts_AwarenessLevel", Alert(level: 5)),
+            ("CK_WeatherAlerts_SourceKnown", Alert(source: 3)),
+            ("CK_WeatherAlerts_DomainKnown", Alert(domain: "3")),
+            ("CK_WeatherAlerts_Language", Alert(language: "de")),
+            ("CK_WeatherAstronomyDays_HasHalf", Day("2026-12-11", sunFetched: "NULL")),
+            ("CK_WeatherAstronomyDays_MoonPhase", Day("2026-12-12", phase: "360")),
+            ("CK_WeatherAstronomyDays_MoonPhase", Day("2026-12-13", phase: "-0.01")),
+        };
+
+        await using var context = NewContext();
+        foreach (var (constraint, sql) in refused)
+        {
+            var error = await Assert.ThrowsAnyAsync<Exception>(() => context.Database.ExecuteSqlRawAsync(sql));
+            Assert.Contains(constraint, error.Message, StringComparison.Ordinal);
+        }
+
+        // The valid neighbours of every refused row are accepted, so each refusal is the constraint's alone.
+        await context.Database.ExecuteSqlRawAsync(Schedule(kind: 4));
+        await context.Database.ExecuteSqlRawAsync(Month("2026-11-01"));
+        await context.Database.ExecuteSqlRawAsync(Alert(domain: "2", language: "no"));
+        await context.Database.ExecuteSqlRawAsync(Day("2026-12-14", phase: "359.99"));
+
+        // One row per (point, site version, provider id).
+        await Assert.ThrowsAnyAsync<Exception>(() => context.Database.ExecuteSqlRawAsync(Alert()));
+
+        // Decimal and time fidelity of the new value columns.
+        await context.Database.ExecuteSqlRawAsync($"""
+            INSERT INTO `WeatherAirQualitySteps` (`WeatherPointId`, `SiteVersion`, `TimeUtc`, `ReferenceTimeUtc`, `Aqi`)
+            VALUES ('{pointId}', 1, '2026-12-10 12:00:00', '2026-12-10 06:00:00', 1.43)
+            """);
+        var step = await context.WeatherAirQualitySteps.AsNoTracking().SingleAsync(s => s.WeatherPointId == pointId);
+        Assert.Equal(1.43m, step.Aqi);
+        Assert.Equal(new DateTime(2026, 12, 10, 12, 0, 0, DateTimeKind.Utc), step.TimeUtc);
+        var day = await context.WeatherAstronomyDays.AsNoTracking().SingleAsync(d => d.WeatherPointId == pointId);
+        Assert.Equal(359.99m, day.MoonPhaseDeg);
+    }
+
+    [SkippableFact]
     public async Task An_interrupted_delete_stays_fenced_and_a_repeat_completes_it()
     {
         Skip.IfNot(fixture.Available, fixture.SkipReason);
@@ -274,6 +408,12 @@ public class WeatherRelationalTests(MariaDbFixture fixture)
             [("WeatherForecastRuns", "WeatherPointId")] = "RESTRICT",
             [("WeatherObservations", "WeatherPointId")] = "RESTRICT",
             [("WeatherDays", "WeatherPointId")] = "RESTRICT",
+            // The MET feeds (issue #696).
+            [("WeatherFeedSchedules", "WeatherPointId")] = "CASCADE",
+            [("WeatherAlertArchiveMonths", "WeatherPointId")] = "CASCADE",
+            [("WeatherAlerts", "WeatherPointId")] = "RESTRICT",
+            [("WeatherAstronomyDays", "WeatherPointId")] = "RESTRICT",
+            [("WeatherAirQualitySteps", "WeatherPointId")] = "RESTRICT",
         };
         foreach (var ((table, column), rule) in expected)
         {

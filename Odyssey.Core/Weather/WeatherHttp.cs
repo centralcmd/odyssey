@@ -14,16 +14,34 @@ internal static class WeatherHttp
 {
     private static readonly JsonDocumentOptions DocumentOptions = new() { MaxDepth = 32 };
 
+    /// <summary>The most of a <c>400</c> body a classifier sees (issue #696 §7.10); the rest is never read.</summary>
+    public const int MaxBadRequestBytes = 16 * 1024;
+
     internal sealed record Response(
         HttpStatusCode Status,
         JsonDocument? Body,
         DateTime? Expires,
         string? LastModified,
         TimeSpan? RetryAfter,
-        WeatherFetchFailureKind? FailureKind)
+        WeatherFetchFailureKind? FailureKind,
+        byte[]? Raw = null,
+        BadRequest? Classified = null)
         : IDisposable
     {
         public void Dispose() => Body?.Dispose();
+    }
+
+    /// <summary>
+    /// What a caller's classifier made of a <c>400</c> body (issue #696 §7.10): a failure kind, and for the alert archive
+    /// the latest month MET holds. The body itself is discarded: never stored or logged.
+    /// </summary>
+    internal sealed record BadRequest(WeatherFetchFailureKind Kind, DateOnly? LatestArchivedMonth = null);
+
+    /// <summary>How the body of a successful response is returned: parsed as JSON, or as the buffered bytes.</summary>
+    internal enum BodyMode
+    {
+        Json,
+        Raw,
     }
 
     /// <summary>
@@ -31,8 +49,14 @@ internal static class WeatherHttp
     /// <paramref name="cancellationToken"/> (host shutdown) propagates; the budget expiring is a
     /// <see cref="WeatherFetchFailureKind.Timeout"/>.
     /// </summary>
+    /// <param name="classifyBadRequest">
+    /// Reads at most <see cref="MaxBadRequestBytes"/> of a <c>400</c> body and classifies it; null leaves every
+    /// <c>400</c> a <see cref="WeatherFetchFailureKind.ProviderError"/>, as before.
+    /// </param>
+    /// <param name="mode"><see cref="BodyMode.Raw"/> returns the buffered bytes (an XML document) instead of parsing JSON.</param>
     public static async Task<Response> SendAsync(
-        HttpClient http, HttpRequestMessage request, int maxBytes, TimeSpan budget, CancellationToken cancellationToken)
+        HttpClient http, HttpRequestMessage request, int maxBytes, TimeSpan budget, CancellationToken cancellationToken,
+        Func<string, BadRequest?>? classifyBadRequest = null, BodyMode mode = BodyMode.Json)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(budget);
@@ -46,6 +70,14 @@ internal static class WeatherHttp
             if (response.StatusCode == HttpStatusCode.NotModified)
             {
                 return new Response(response.StatusCode, null, expires, lastModified, retryAfter, null);
+            }
+
+            if (response.StatusCode == HttpStatusCode.BadRequest && classifyBadRequest is not null)
+            {
+                var text = await ReadBoundedTextAsync(response, MaxBadRequestBytes, timeout.Token);
+                var classified = classifyBadRequest(text);
+                return new Response(response.StatusCode, null, expires, lastModified, retryAfter,
+                    classified?.Kind ?? WeatherFetchFailureKind.ProviderError, Classified: classified);
             }
 
             if (!response.IsSuccessStatusCode)
@@ -74,6 +106,11 @@ internal static class WeatherHttp
                 buffer.Write(chunk, 0, read);
             }
 
+            if (mode == BodyMode.Raw)
+            {
+                return new Response(response.StatusCode, null, expires, lastModified, retryAfter, null, Raw: buffer.ToArray());
+            }
+
             buffer.Position = 0;
             try
             {
@@ -98,6 +135,21 @@ internal static class WeatherHttp
         {
             return new Response(0, null, null, null, null, WeatherFetchFailureKind.ProviderError);
         }
+    }
+
+    /// <summary>The first <paramref name="maxBytes"/> of a body as UTF-8 text; the rest is not read.</summary>
+    private static async Task<string> ReadBoundedTextAsync(HttpResponseMessage response, int maxBytes, CancellationToken cancellationToken)
+    {
+        await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
+        var buffer = new byte[maxBytes];
+        var total = 0;
+        int read;
+        while (total < maxBytes && (read = await body.ReadAsync(buffer.AsMemory(total, maxBytes - total), cancellationToken)) > 0)
+        {
+            total += read;
+        }
+
+        return System.Text.Encoding.UTF8.GetString(buffer, 0, total);
     }
 
     /// <summary>The <c>User-Agent</c> MET's terms require: the application and a way to reach its operator.</summary>

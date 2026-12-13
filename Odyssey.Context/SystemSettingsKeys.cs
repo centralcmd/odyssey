@@ -216,6 +216,13 @@ public static class SystemSettingsKeys
     public const string WeatherNearestMaxDistanceKm = "WeatherNearestMaxDistanceKm";
     public const string WeatherDefaultPointId = "WeatherDefaultPointId";
 
+    // Weather point feeds (issue #696): the alert and air-quality refresh intervals, the per-(point, feed) daily
+    // backfill limit, and the language alert text is fetched in.
+    public const string WeatherAlertsRefreshIntervalMinutes = "WeatherAlertsRefreshIntervalMinutes";
+    public const string WeatherAirQualityRefreshIntervalMinutes = "WeatherAirQualityRefreshIntervalMinutes";
+    public const string WeatherFeedBackfillDailyLimit = "WeatherFeedBackfillDailyLimit";
+    public const string WeatherAlertsLanguage = "WeatherAlertsLanguage";
+
     // ---------------------------------------------------------------------------------------------
     // Exchange-rate sync (issue #349). The global history start date is a string so that EMPTY can
     // mean "1 January of the current UTC year", resolved at run time; the interval is how long the
@@ -367,6 +374,10 @@ public static class SystemSettingsKeys
         WeatherRefreshIntervalMinutes,
         WeatherMaxTrackedPoints,
         WeatherNearestMaxDistanceKm,
+        WeatherAlertsRefreshIntervalMinutes,
+        WeatherAirQualityRefreshIntervalMinutes,
+        WeatherFeedBackfillDailyLimit,
+        WeatherAlertsLanguage,
         WeatherDefaultPointId,
         ExchangeRateHistoryStartDate,
         ExchangeRateSyncIntervalHours,

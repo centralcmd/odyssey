@@ -111,6 +111,10 @@ public class MoneyBoundsTests(MoneyBoundsTests.Host host) : SharedApiHostTests<M
         (typeof(Context.WeatherObservationStation), nameof(Context.WeatherObservationStation.Latitude)),
         (typeof(Context.WeatherObservationStation), nameof(Context.WeatherObservationStation.Longitude)),
         ..WeatherValueColumns(typeof(Context.WeatherDay)),
+        // The MET feeds (issue #696): sun elevations, moon phase and air-quality values, all parsed and range-checked
+        // from MET responses; never from a request body.
+        ..WeatherValueColumns(typeof(Context.WeatherAstronomyDay)),
+        ..WeatherValueColumns(typeof(Context.WeatherAirQualityStep)),
     ];
 
     /// <summary>Every decimal property of a weather value table — all provider measurements, none money.</summary>

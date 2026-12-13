@@ -30,6 +30,21 @@ public interface IWeatherApiClient
     Task<ApiResult<WeatherHourlyResponse>> HourlyForDayAsync(DateOnly date, Guid? weatherPointId = null, CancellationToken ct = default);
 
     /// <summary>
+    /// MET's warnings for a point (issue #696): without dates the active and upcoming ones; with both
+    /// <paramref name="from"/> and <paramref name="to"/> (point-local, at most 366 days) every one overlapping the range.
+    /// </summary>
+    Task<ApiResult<WeatherAlertsResponse>> AlertsAsync(
+        Guid? weatherPointId = null, DateOnly? from = null, DateOnly? to = null, CancellationToken ct = default);
+
+    /// <summary>Sun and moon per point-local day; the server defaults to seven days from the point's today.</summary>
+    Task<ApiResult<WeatherAstronomyResponse>> AstronomyAsync(
+        Guid? weatherPointId = null, DateOnly? from = null, DateOnly? to = null, CancellationToken ct = default);
+
+    /// <summary>The hourly air-quality forecast; the server defaults to the 24 hours from the current hour.</summary>
+    Task<ApiResult<WeatherAirQualityResponse>> AirQualityAsync(
+        Guid? weatherPointId = null, DateTime? fromUtc = null, DateTime? toUtc = null, CancellationToken ct = default);
+
+    /// <summary>
     /// The picker. Without <paramref name="nearLocationId"/> by name; with it nearest first, each entry carrying
     /// <c>distanceKm</c> (needs <c>locations.read</c>). Never cache the near variant: a move changes its distances.
     /// </summary>
@@ -100,6 +115,32 @@ public sealed class WeatherApiClient(IOdysseyApi api) : IWeatherApiClient
             .Add("to", to.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))
             .Add("weatherPointId", weatherPointId?.ToString())
             .Build(), ct);
+
+    public Task<ApiResult<WeatherAlertsResponse>> AlertsAsync(
+        Guid? weatherPointId = null, DateOnly? from = null, DateOnly? to = null, CancellationToken ct = default) =>
+        api.GetAsync<WeatherAlertsResponse>(PagedQuery.For($"{Base}/alerts")
+            .Add("weatherPointId", weatherPointId?.ToString())
+            .Add("from", Date(from))
+            .Add("to", Date(to))
+            .Build(), ct);
+
+    public Task<ApiResult<WeatherAstronomyResponse>> AstronomyAsync(
+        Guid? weatherPointId = null, DateOnly? from = null, DateOnly? to = null, CancellationToken ct = default) =>
+        api.GetAsync<WeatherAstronomyResponse>(PagedQuery.For($"{Base}/astronomy")
+            .Add("weatherPointId", weatherPointId?.ToString())
+            .Add("from", Date(from))
+            .Add("to", Date(to))
+            .Build(), ct);
+
+    public Task<ApiResult<WeatherAirQualityResponse>> AirQualityAsync(
+        Guid? weatherPointId = null, DateTime? fromUtc = null, DateTime? toUtc = null, CancellationToken ct = default) =>
+        api.GetAsync<WeatherAirQualityResponse>(PagedQuery.For($"{Base}/air-quality")
+            .Add("weatherPointId", weatherPointId?.ToString())
+            .Add("fromUtc", fromUtc?.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture))
+            .Add("toUtc", toUtc?.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture))
+            .Build(), ct);
+
+    private static string? Date(DateOnly? date) => date?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
     public Task<ApiResult<WeatherHourlyResponse>> HourlyAsync(DateTime fromUtc, DateTime toUtc, Guid? weatherPointId = null, CancellationToken ct = default) =>
         api.GetAsync<WeatherHourlyResponse>(PagedQuery.For($"{Base}/hourly")

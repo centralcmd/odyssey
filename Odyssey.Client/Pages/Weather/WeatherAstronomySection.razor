@@ -1,0 +1,135 @@
+@using Odyssey.Client.Components
+@using Odyssey.Dtos.Journal
+@inherits WeatherFeedSectionBase<WeatherAstronomyResponse>
+@*
+    WeatherAstronomySection — sun and moon of one point over a range (issue #699 §3.5; design system · Weather.jsx
+    WeatherAstronomySection). A segmented "Day length | Moon" picks the chart (with its text equivalent); the table
+    below lists every day: Date, Sunrise, Sunset, Daylight, Moonrise, Moonset, Phase, Lit, times in the point's zone.
+    Above WeatherFeedUi.TableCollapseDays days the table sits behind "Show all {N} days". A half that is off or has
+    nothing yet says so in a note; the other half still renders.
+*@
+<WeatherFeedShell Label="Sun and moon" Kind="astro" HeadingId="@HeadingId" Response="Response" Phase="Phase" ShowWhileLoading="ShowWhileLoading"
+                  Source="@Source" MetaOk="@(Response?.TimeZoneId is { } tz ? $"times in {tz}" : null)" FeedName="@(SunOk ? "Moon" : "Sun")" PointName="@PointName"
+                  CanSetUp="CanSetUp" CanOpenSettings="CanOpenSettings" IsEmpty="@(DaysShown.Count == 0)" EmptyText="No data in this range."
+                  From="From" To="To" Min="MinPick" Max="MaxPick" RangeError="@RangeError" Said="@Said"
+                  OnFrom="PickFrom" OnTo="PickTo" OnRetry="Retry" HeadExtra="@SegmentedFragment">
+    @foreach (var note in HalfNotices)
+    {
+        <div class="wx-note"><OdsMIcon Name="info" Size="16" /><span>@note</span></div>
+    }
+    <OdsLineChart Series="Series" Area="false" Legend="false" ShowFigure="false" XTickEveryAuto="true"
+                  Color="@(MoonView ? "var(--chart-4)" : "var(--chart-6)")"
+                  Format="@(MoonView ? (Func<decimal, string>)(x => $"{Math.Round(x, MidpointRounding.AwayFromZero)} %") : x => WeatherFeedText.HoursMinutes((int)Math.Round(x, MidpointRounding.AwayFromZero)))"
+                  TextEquivalent="true" TextEquivalentLabel="Date"
+                  AriaLabel="@($"{(MoonView ? "Moon, per cent lit" : "Day length")}, {RangeText}, {PointName}")" />
+    @if (DaysShown.Count > WeatherFeedUi.TableCollapseDays)
+    {
+        <OdsCollapsible Flush="true" HeadingLevel="0" Title="@ShowAllTitle">@Table</OdsCollapsible>
+    }
+    else
+    {
+        @Table
+    }
+    <div class="wx-hist-foot"><WeatherAttributionLine Attribution="Response?.Attribution" /></div>
+</WeatherFeedShell>
+
+@code {
+    private const string DayView = "day";
+    private const string MoonViewKey = "moon";
+
+    private string _view = DayView;
+
+    protected override string Kind => "astronomy";
+
+    protected override int Cap => WeatherRules.FeedRangeMaxDays;
+
+    /// <summary>Three days back to the last day fetched ahead.</summary>
+    protected override (DateOnly From, DateOnly To) DefaultRange(DateOnly today) =>
+        (today.AddDays(-3), today.AddDays(WeatherRules.AstronomyForwardDays));
+
+    protected override DateOnly? MinDate(DateOnly today) => WeatherRules.HistoryFloor;
+
+    protected override DateOnly? MaxDate(DateOnly today) => today.AddDays(WeatherRules.AstronomyForwardDays);
+
+    protected override Task<ApiResult<WeatherAstronomyResponse>> ReadAsync(DateOnly from, DateOnly to, CancellationToken ct) =>
+        Weather.AstronomyAsync(WeatherPointId, from, to, ct);
+
+    protected override string Announcement(WeatherAstronomyResponse response) => $"Sun and moon for {RangeText}.";
+
+    private string HeadingId => $"wx-feed-h-astro-{WeatherPointId:N}";
+
+    private IReadOnlyList<WeatherAstronomyDayDto> DaysShown => Response?.Days ?? [];
+
+    private bool SunOk => Response?.SunStatus == WeatherFeedStatus.Ok;
+
+    private bool MoonOk => Response?.MoonStatus == WeatherFeedStatus.Ok;
+
+    /// <summary>The chart shows the half that has data: the moon when the sun has none, and the other way round.</summary>
+    private bool MoonView => _view == MoonViewKey ? MoonOk || !SunOk : !SunOk && MoonOk;
+
+    private static readonly IReadOnlyList<OdsSegmentedOption> Views =
+    [
+        new() { Value = DayView, Label = "Day length", Icon = "wb_twilight" },
+        new() { Value = MoonViewKey, Label = "Moon", Icon = "nightlight" },
+    ];
+
+    private RenderFragment? SegmentedFragment => SunOk && MoonOk
+        ? @<OdsSegmentedControl AriaLabel="Chart shows" Options="Views" Value="@(MoonView ? MoonViewKey : DayView)" ValueChanged="@(v => _view = v)" />
+        : null;
+
+    private IReadOnlyList<string> HalfNotices =>
+    [
+        .. new[] { SunOk ? null : OffWords(Response?.SunStatus, "sun"), MoonOk ? null : OffWords(Response?.MoonStatus, "moon") }.OfType<string>(),
+    ];
+
+    private static string? OffWords(WeatherFeedStatus? status, string what) => status switch
+    {
+        WeatherFeedStatus.FeedDisabled => $"The {what} is off for this point.",
+        WeatherFeedStatus.NoData => $"Nothing fetched for the {what} yet.",
+        _ => null,
+    };
+
+    private IReadOnlyList<OdsLinePoint> Series =>
+    [
+        .. DaysShown.Select(d => new OdsLinePoint(
+            $"{d.Date.ToString("ddd", System.Globalization.CultureInfo.InvariantCulture)} {d.Date.Day}",
+            MoonView ? d.Moon?.IlluminationPct : d.Sun is { } sun ? sun.DayLengthMinutes : null)),
+    ];
+
+    private RenderFragment ShowAllTitle => @<text>Show all @DaysShown.Count days</text>;
+
+    private RenderFragment Table => @<WeatherScrollTable Name="Sun and moon table" FocusFallbackId="@HeadingId">
+        <OdsTable TRow="WeatherAstronomyDayDto" Dense="true" Caption="@($"Sun and moon, {RangeText}")" CaptionHidden="true" RowHeader="date"
+                  Rows="DaysShown" Columns="Columns" />
+    </WeatherScrollTable>;
+
+    private static readonly IReadOnlyList<OdsTableColumn<WeatherAstronomyDayDto>> Columns =
+    [
+        new() { Key = "date", HeaderText = "Date", Cell = r => DateCell(r.Date) },
+        new() { Key = "sunrise", HeaderText = "Sunrise", Cell = r => SunCell(r.Sun, rise: true) },
+        new() { Key = "sunset", HeaderText = "Sunset", Cell = r => SunCell(r.Sun, rise: false) },
+        new() { Key = "day", HeaderText = "Daylight", Align = OdsAlign.End, Cell = r => r.Sun is { } sun ? Text(WeatherFeedText.DayLength(sun.DayLengthMinutes)) : None },
+        new() { Key = "moonrise", HeaderText = "Moonrise", Cell = r => TimeCell(r.Moon?.Moonrise) },
+        new() { Key = "moonset", HeaderText = "Moonset", Cell = r => TimeCell(r.Moon?.Moonset) },
+        new() { Key = "phase", HeaderText = "Phase", Cell = r => r.Moon?.Phase is { } phase ? Text(WeatherFeedText.MoonPhase(phase)) : None },
+        new() { Key = "lit", HeaderText = "Lit", Align = OdsAlign.End, Cell = r => r.Moon?.IlluminationPct is { } pct ? Text($"{Math.Round(pct, MidpointRounding.AwayFromZero)} %") : None },
+    ];
+
+    private static RenderFragment Text(string text) => b => b.AddContent(0, text);
+
+    private static RenderFragment None => @<WeatherNone />;
+
+    private static RenderFragment DateCell(DateOnly date) =>
+        Text($"{date.ToString("ddd", System.Globalization.CultureInfo.InvariantCulture)} {date.ToString("d MMM", System.Globalization.CultureInfo.InvariantCulture)}");
+
+    private static RenderFragment TimeCell(DateTimeOffset? value) =>
+        value is { } t ? @<WeatherFeedTime Value="t" Show="WeatherFeedTime.Form.Clock" /> : None;
+
+    private static RenderFragment SunCell(WeatherSunDto? sun, bool rise) => sun switch
+    {
+        null => None,
+        { State: SunState.PolarDay } => Text("Polar day"),
+        { State: SunState.PolarNight } => Text("Polar night"),
+        _ => TimeCell(rise ? sun.Sunrise : sun.Sunset),
+    };
+}

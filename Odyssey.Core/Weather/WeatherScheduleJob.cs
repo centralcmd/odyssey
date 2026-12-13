@@ -74,8 +74,9 @@ public sealed class WeatherScheduleJob(
         await FetchForecastsAsync(context, settings.MaxTrackedPoints, WeatherFetchMode.Scheduled, tally, cancellationToken);
         await FetchObservationsAsync(context, tally, cancellationToken);
         await FillStationCatalogueAsync(services, settings, tally, cancellationToken);
+        await FetchFeedsAsync(services, settings, tally, cancellationToken);
 
-        if (tally.Attempted > 0)
+        if (tally.Attempted > 0 || tally.FeedRequestsAttempted > 0)
         {
             await recorder.ExtendBurstAsync<WeatherJobRun>(JobType.Weather, tally.AddTo, cancellationToken);
         }
@@ -234,6 +235,155 @@ public sealed class WeatherScheduleJob(
         }
     }
 
+    /// <summary>Every feed request of one tick: forward, backfill and CAP lookups (issue #696 §3).</summary>
+    public const int FeedRequestsPerTick = 30;
+
+    /// <summary>The CAP lookups one tick may send, within <see cref="FeedRequestsPerTick"/>.</summary>
+    public const int CapLookupsPerTick = 5;
+
+    /// <summary>
+    /// The feed step (issue #696 §3), after forecasts, observations and the catalogue fill: forward work first (feed
+    /// order Alerts, AirQuality, Sun, Moon; within a feed by <c>NextFetchAfterUtc</c>, then id), then at most 5 CAP
+    /// lookups, then backfill round-robin — one request per (point, feed) per round — until the tick's 30 requests are
+    /// spent. A <c>403</c>/<c>429</c> on any feed request pauses every feed request of the process.
+    /// </summary>
+    private async Task FetchFeedsAsync(
+        IServiceProvider services, WeatherSettings settings, WeatherTickTally tally, CancellationToken cancellationToken)
+    {
+        var provider = services.GetRequiredService<WeatherFeedProviderState>();
+        if (provider.IsPaused(time.GetUtcNow().UtcDateTime))
+        {
+            return;
+        }
+
+        var context = services.GetRequiredService<OdysseyContext>();
+        var served = await WeatherFeedQueue.ServedAsync(context, settings.MaxTrackedPoints, cancellationToken);
+        if (served.Values.All(points => points.Count == 0))
+        {
+            return;
+        }
+
+        var run = new FeedTick(scopes, time, logger, provider, tally, FeedRequestsPerTick);
+
+        // 1. Forward work. Sun and moon fetch one date per request, so a point repeats until its range is complete.
+        foreach (var kind in WeatherFeedQueue.Order)
+        {
+            var due = await context.WeatherFeedSchedules.AsNoTracking()
+                .Where(s => s.Kind == kind && served[kind].Contains(s.WeatherPointId))
+                .Select(s => new { s.WeatherPointId, s.NextFetchAfterUtc })
+                .ToListAsync(cancellationToken);
+            var order = served[kind]
+                .Select(id => (Id: id, Next: due.FirstOrDefault(d => d.WeatherPointId == id)?.NextFetchAfterUtc))
+                .OrderBy(p => p.Next ?? DateTime.MinValue)
+                .ThenBy(p => p.Id)
+                .Select(p => p.Id);
+            foreach (var pointId in order)
+            {
+                FeedAttempt attempt;
+                do
+                {
+                    attempt = await run.SendAsync(s => s.ForwardAsync(pointId, kind, cancellationToken), pointId, kind, cancellationToken);
+                    if (run.Stopped)
+                    {
+                        return;
+                    }
+                }
+                while (kind is WeatherFeedKind.Sun or WeatherFeedKind.Moon && attempt.Status == FeedAttemptStatus.Ok);
+            }
+        }
+
+        // 2. CAP lookups for recent alerts only, after every due forward fetch.
+        await using (var scope = scopes.CreateAsyncScope())
+        {
+            var candidates = await scope.ServiceProvider.GetRequiredService<WeatherFeedFetchService>()
+                .CapCandidatesAsync(served[WeatherFeedKind.Alerts], Math.Min(CapLookupsPerTick, run.Remaining), cancellationToken);
+            foreach (var alertId in candidates)
+            {
+                await run.SendAsync(s => s.CapLookupAsync(alertId, cancellationToken), null, WeatherFeedKind.Alerts, cancellationToken);
+                if (run.Stopped)
+                {
+                    return;
+                }
+            }
+        }
+
+        // 3. Backfill, round-robin, so a large sun backfill cannot starve the alert archive or another point.
+        var active = WeatherFeedQueue.Order.SelectMany(kind => served[kind].Select(id => (Id: id, Kind: kind))).ToList();
+        while (active.Count > 0 && !run.Stopped)
+        {
+            foreach (var (pointId, kind) in active.ToList())
+            {
+                var attempt = await run.SendAsync(s => s.BackfillAsync(pointId, kind, cancellationToken), pointId, kind, cancellationToken);
+                if (run.Stopped)
+                {
+                    return;
+                }
+
+                if (attempt.Status is not (FeedAttemptStatus.Ok or FeedAttemptStatus.Discarded))
+                {
+                    active.Remove((pointId, kind));
+                }
+            }
+        }
+    }
+
+    /// <summary>One tick's feed budget, provider pause and spacing.</summary>
+    private sealed class FeedTick(
+        IServiceScopeFactory scopes, TimeProvider time, ILogger logger, WeatherFeedProviderState provider, WeatherTickTally tally, int budget)
+    {
+        public int Remaining { get; private set; } = budget;
+
+        public bool Stopped { get; private set; }
+
+        public async Task<FeedAttempt> SendAsync(
+            Func<WeatherFeedFetchService, Task<FeedAttempt>> request, Guid? pointId, WeatherFeedKind kind, CancellationToken cancellationToken)
+        {
+            if (Remaining <= 0)
+            {
+                Stopped = true;
+                return FeedAttempt.Nothing;
+            }
+
+            FeedAttempt attempt;
+            await using (var inner = scopes.CreateAsyncScope())
+            {
+                try
+                {
+                    attempt = await request(inner.ServiceProvider.GetRequiredService<WeatherFeedFetchService>());
+                }
+                catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+                {
+                    // Counted as a provider error and as a spent request, so a point that keeps throwing cannot loop.
+                    logger.LogError(ex, "Weather feed {Kind} fetch for point {WeatherPointId} failed unexpectedly.", kind, pointId);
+                    attempt = new FeedAttempt(FeedAttemptStatus.Failed, Sent: true, FailureKind: WeatherFetchFailureKind.ProviderError);
+                }
+            }
+
+            if (!attempt.Sent)
+            {
+                return attempt;
+            }
+
+            Remaining--;
+            tally.Feed(attempt);
+            if (attempt.Refused)
+            {
+                var until = provider.Pause(time.GetUtcNow().UtcDateTime, attempt.RetryAfter);
+                logger.LogWarning("MET refused a weather feed request; every feed request is paused until {PausedUntilUtc:O}.", until);
+                Stopped = true;
+                return attempt;
+            }
+
+            if (Remaining <= 0)
+            {
+                Stopped = true;
+            }
+
+            await Task.Delay(RequestSpacing, time, cancellationToken);
+            return attempt;
+        }
+    }
+
     private void LogUnreadable()
     {
         var now = time.GetUtcNow().UtcDateTime;
@@ -262,6 +412,38 @@ internal sealed class WeatherTickTally
     public int ObservationDaysStored { get; private set; }
 
     public WeatherFetchFailureKind? FailureKind { get; private set; }
+
+    public int FeedRequestsAttempted { get; private set; }
+
+    public int FeedRequestsFailed { get; private set; }
+
+    public int FeedBackfillRequests { get; private set; }
+
+    public int AlertsStored { get; private set; }
+
+    public int AstronomyDaysStored { get; private set; }
+
+    public int AirQualityStepsStored { get; private set; }
+
+    /// <summary>One sent feed request (issue #696 §4).</summary>
+    public void Feed(FeedAttempt attempt)
+    {
+        FeedRequestsAttempted++;
+        if (attempt.Backfill)
+        {
+            FeedBackfillRequests++;
+        }
+
+        if (attempt.Status == FeedAttemptStatus.Failed)
+        {
+            FeedRequestsFailed++;
+            FailureKind = attempt.FailureKind ?? WeatherFetchFailureKind.ProviderError;
+        }
+
+        AlertsStored += attempt.AlertsStored;
+        AstronomyDaysStored += attempt.AstronomyDaysStored;
+        AirQualityStepsStored += attempt.AirQualityStepsStored;
+    }
 
     public void Forecast(WeatherAttempt attempt)
     {
@@ -326,6 +508,12 @@ internal sealed class WeatherTickTally
         run.PointsFailed += Failed;
         run.ForecastsStored += ForecastsStored;
         run.ObservationDaysStored += ObservationDaysStored;
+        run.FeedRequestsAttempted += FeedRequestsAttempted;
+        run.FeedRequestsFailed += FeedRequestsFailed;
+        run.FeedBackfillRequests += FeedBackfillRequests;
+        run.AlertsStored += AlertsStored;
+        run.AstronomyDaysStored += AstronomyDaysStored;
+        run.AirQualityStepsStored += AirQualityStepsStored;
         if (FailureKind is { } kind)
         {
             run.FailureKind = kind;

@@ -215,6 +215,45 @@
                 }
             </div>
 
+            @* More from MET Norway (issue #699 §3.3): four switch rows in a labelled group. *@
+            <div class="wx-feeds-group" role="group" aria-labelledby="@FeedGroupHeadId">
+                <OdsSectionDivider Label="More from MET Norway" HeadingId="@FeedGroupHeadId" />
+                @foreach (var feed in WeatherPointFeedSwitch.All)
+                {
+                    var kind = feed.Kind;
+                    var error = _feedErrors.GetValueOrDefault(kind);
+                    var labelId = $"{_uid}-{feed.Id}-l";
+                    var helpId = $"{_uid}-{feed.Id}-h";
+                    var errorId = $"{_uid}-{feed.Id}-e";
+                    <div class="wx-toggle @(error is not null ? "error" : null)" id="@FeedRowId(feed)">
+                        <div class="wx-toggle-text">
+                            <div class="wx-toggle-label" id="@labelId">@feed.Label</div>
+                            <div class="wx-toggle-help" id="@helpId">@FeedHelp(feed)</div>
+                            @if (error is not null)
+                            {
+                                <div class="wx-toggle-error" id="@errorId"><OdsMIcon Name="error_outline" Size="16" /><span>@error @feed.Label was turned off.</span></div>
+                            }
+                        </div>
+                        <OdsSwitch Checked="@_feedOn[kind]" CheckedChanged="@(v => OnFeedChanged(kind, v))"
+                                   AriaLabelledBy="@labelId" AriaDescribedBy="@(error is null ? helpId : $"{helpId} {errorId}")" />
+                    </div>
+                }
+                <div class="wx-note"><OdsMIcon Name="info" Size="16" /><span>Past data is fetched a little at a time, within the daily request limit in @if (CanOpenSettings)
+                    {
+                        <a class="wx-link" href="/settings">Settings</a>
+                    }
+                    else
+                    {
+                        <text>Settings</text>
+                    }.</span></div>
+            </div>
+            @if (_feedProblem is not null)
+            {
+                <div id="@FeedProblemId" tabindex="-1">
+                    <OdsProblemAlert Severity="OdsSeverity.Error" Title="The weather point couldn’t be saved" Detail="@_feedProblem" />
+                </div>
+            }
+
             @if (NothingToTurnOn)
             {
                 <div class="wx-note" role="status"><OdsMIcon Name="info" Size="16" /><span>Turn on the forecast, historical data or both.</span></div>

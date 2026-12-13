@@ -543,6 +543,7 @@ builder.Services.AddTransient<Odyssey.Core.Journal.Geocoding.ILocationSearchSour
 builder.Services.AddWeatherFetching();
 builder.Services.AddScoped<Odyssey.Core.Weather.WeatherReadService>();
 builder.Services.AddScoped<Odyssey.Core.Weather.WeatherBatchReadService>();
+builder.Services.AddScoped<Odyssey.Core.Weather.WeatherFeedReadService>();
 builder.Services.AddScoped<Odyssey.Core.Weather.WeatherPointService>();
 
 // The purge (N2): bulk ExecuteDelete on a real engine, tracked RemoveRange on the EF InMemory provider,

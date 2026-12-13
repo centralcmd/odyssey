@@ -257,6 +257,7 @@ public static class WeatherVisuals
         [WeatherFetchFailureKind.MalformedPayload] = new("Unusable response", "The response held no usable forecast, so nothing was stored."),
         [WeatherFetchFailureKind.NotConfigured] = new("Not set up", "No contact address is set, so nothing is fetched. Add one in System settings → Weather."),
         [WeatherFetchFailureKind.ResponseTooLarge] = new("Response too large", "The response exceeded its size bound, so nothing was stored."),
+        [WeatherFetchFailureKind.OutsideCoverage] = new("Outside coverage", "MET Norway has no data for this position. Odyssey asks again once a day."),
     };
 
     public static WeatherFailureInfo? FailureOf(WeatherFetchFailureKind? kind) =>

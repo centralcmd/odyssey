@@ -293,6 +293,27 @@ public static class SystemSettingsBounds
 
     public const int WeatherNearestMaxDistanceKmMax = 500;
 
+    /// <summary>
+    /// The alert refresh interval (issue #696 §8). A degraded read resolves to the <b>max</b> of last-known-good and
+    /// the default: longer is the conservative direction for polling.
+    /// </summary>
+    public const int WeatherAlertsRefreshIntervalMinutesMin = 15;
+
+    public const int WeatherAlertsRefreshIntervalMinutesMax = 1440;
+
+    /// <summary>The air-quality refresh interval; degraded reads resolve longer, as above.</summary>
+    public const int WeatherAirQualityRefreshIntervalMinutesMin = 30;
+
+    public const int WeatherAirQualityRefreshIntervalMinutesMax = 1440;
+
+    /// <summary>
+    /// Backfill requests per (point, feed) per UTC day; <c>0</c> pauses backfill. A degraded read resolves to the
+    /// <b>min</b> of last-known-good and the default: a fault never raises the request volume.
+    /// </summary>
+    public const int WeatherFeedBackfillDailyLimitMin = 0;
+
+    public const int WeatherFeedBackfillDailyLimitMax = 1000;
+
     /// <summary>One hour to one week (issue #349 §8). Below six hours the advisory says why it buys nothing.</summary>
     public const int ExchangeRateSyncIntervalHoursMin = 1;
 

@@ -644,6 +644,8 @@ public class EmailTransportSurfaceTests
         dto.EmailSmtpHost = "smtp.old.test";
         dto.EmailSmtpPort = 587;
         dto.EmailUseStartTls = true;
+        // A rule-checked text row (issue #696): "x" is not a language MET answers in.
+        dto.WeatherAlertsLanguage = "en";
         return dto;
     }
 

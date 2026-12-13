@@ -20,6 +20,25 @@
 *@
 
 <OdsCard Class="ods-outline wx-card" aria-busy="@(_phase == Phase.Loading || _saving ? "true" : null)">
+    @if (FeedsOn)
+    {
+        @* The warnings banner, above the head (issue #699 §3.1): nothing while it loads, so it never flashes. *@
+        @if (_alertsLoad == WeatherFeedLoad.Error)
+        {
+            <div class="wx-alerts">
+                <OdsAlert Severity="Severity.Warning" Live="OdsAlertLive.Status">
+                    <div class="wx-alert-err">
+                        <span>Couldn’t check for weather warnings.</span>
+                        <WeatherFeedRetry Busy="_alertsBusy" OnRetry="RetryAlerts" />
+                    </div>
+                </OdsAlert>
+            </div>
+        }
+        else if (_alertsLoad == WeatherFeedLoad.Ok)
+        {
+            <WeatherAlertBanner Alerts="CurrentAlerts" Stale="@(_alerts?.Stale == true)" LastSuccessUtc="_alerts?.LastSuccessUtc" FocusId="@AlertsFocusId" />
+        }
+    }
     @if (ShowHeader)
     {
         <OdsCardHeader>
@@ -81,11 +100,18 @@
         {
             <div class="wx-pref-error" role="alert"><OdsMIcon Name="error_outline" Size="16" />@_prefError</div>
         }
+        @if (FeedsOn)
+        {
+            <WeatherTodayStrip FocusId="@TodayFocusId"
+                               Astro="_astroLoad" AstronomyResponse="_astro" ShowSun="@_feeds.Shows(WeatherCardFeeds.Sun)" ShowMoon="@_feeds.Shows(WeatherCardFeeds.Moon)"
+                               AirQuality="_airLoad" AirQualityResponse="_air" AstroBusy="_astroBusy" AirQualityBusy="_airBusy"
+                               OnRetryAstro="RetryAstro" OnRetryAirQuality="RetryAir" />
+        }
         @Body
     </OdsCardBody>
     <OdsLiveAnnouncer Message="@_announce" />
 </OdsCard>
-<WeatherCardSettingsDialog @bind-Open="_settingsOpen" Value="_measures" OnApply="ApplyMeasures" />
+<WeatherCardSettingsDialog @bind-Open="_settingsOpen" Value="_measures" OnApply="ApplyMeasures" Feeds="_feeds" OnApplyFeeds="ApplyFeeds" />
 
 @code {
     private RenderFragment Skeleton => @<div class="wx-skel" role="status" aria-label="Loading weather">
