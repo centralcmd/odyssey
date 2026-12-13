@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Odyssey.Core.Weather;
 using Odyssey.Dtos.Journal;
+using Odyssey.Testing.Http;
 using Xunit;
 
 namespace Odyssey.Core.Tests;
@@ -501,11 +502,5 @@ public class WeatherParsingTests
         Client((request, _) => Task.FromResult(respond(request)), baseAddress);
 
     private static HttpClient Client(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond, string baseAddress) =>
-        new(new DelegateHandler(respond)) { BaseAddress = new Uri(baseAddress) };
-
-    private sealed class DelegateHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond) : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            respond(request, cancellationToken);
-    }
+        new(new RecordingHttpHandler(respond)) { BaseAddress = new Uri(baseAddress) };
 }

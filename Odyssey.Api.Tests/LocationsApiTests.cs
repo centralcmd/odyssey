@@ -11,6 +11,7 @@ using Odyssey.Core.Journal.Geocoding;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Authorization;
 using Odyssey.Dtos.Journal;
+using Odyssey.Testing.Http;
 using Odyssey.Testing.Logging;
 using Xunit;
 
@@ -632,7 +633,7 @@ public class LocationsApiTests(LocationsApiTests.Host host) : SharedApiHostTests
             services.AddSingleton<ILoggerProvider>(logs);
             foreach (var name in new[] { nameof(KartverketLocationSearch), nameof(OpenMeteoLocationSearch), "control" })
             {
-                services.AddHttpClient(name).ConfigurePrimaryHttpMessageHandler(() => new OkHandler());
+                services.AddHttpClient(name).ConfigurePrimaryHttpMessageHandler(() => new RecordingHttpHandler("{}"));
             }
         });
         var clients = factory.Services.GetRequiredService<IHttpClientFactory>();
@@ -647,12 +648,6 @@ public class LocationsApiTests(LocationsApiTests.Host host) : SharedApiHostTests
         using var control = clients.CreateClient("control");
         await control.GetAsync("https://example.test/control");
         Assert.Contains(logs.Entries, entry => entry.Category.StartsWith("System.Net.Http.HttpClient.control", StringComparison.Ordinal));
-    }
-
-    private sealed class OkHandler : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}") });
     }
 
     private static Task<HttpResponseMessage> SearchAsUser(HttpClient client, string user, string query)

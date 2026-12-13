@@ -54,17 +54,6 @@ public class PropertiesApiClientTests
         Assert.Equal(["USD"], summary.Value.UnconvertedCurrencies);
     }
 
-    private sealed class NoContentHandler : HttpMessageHandler
-    {
-        public HttpRequestMessage? LastRequest { get; private set; }
-
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
-        {
-            LastRequest = request;
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent));
-        }
-    }
-
     private static readonly Guid Parent = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid Child = Guid.Parse("22222222-2222-2222-2222-222222222222");
 
@@ -115,7 +104,7 @@ public class PropertiesApiClientTests
     [MemberData(nameof(Routes))]
     public async Task Every_operation_hits_its_route_and_method(string label, string expectedPath, string method)
     {
-        var handler = new NoContentHandler();
+        var handler = new RecordingHttpHandler(HttpStatusCode.NoContent);
         var client = new PropertiesApiClient(new OdysseyApi(new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") }));
 
         Task call = label switch
@@ -149,7 +138,7 @@ public class PropertiesApiClientTests
     [Fact]
     public async Task ListAsync_puts_every_filter_on_the_query_string()
     {
-        var handler = new NoContentHandler();
+        var handler = new RecordingHttpHandler(HttpStatusCode.NoContent);
         var client = new PropertiesApiClient(new OdysseyApi(new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") }));
 
         await client.ListAsync(2, 25, "storgata", ["RealEstate", "Vehicle"], ["Owned"], "value", "desc");
@@ -165,7 +154,7 @@ public class PropertiesApiClientTests
     [Fact]
     public async Task Smart_tag_writes_send_no_body()
     {
-        var handler = new NoContentHandler();
+        var handler = new RecordingHttpHandler(HttpStatusCode.NoContent);
         var client = new PropertiesApiClient(new OdysseyApi(new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") }));
 
         await client.AddSmartTagAsync(Parent, Child);

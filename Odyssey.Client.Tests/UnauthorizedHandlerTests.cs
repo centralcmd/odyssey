@@ -1,5 +1,6 @@
 using System.Net;
 using Odyssey.Client.Auth;
+using Odyssey.Testing.Http;
 using Xunit;
 
 namespace Odyssey.Client.Tests;
@@ -65,18 +66,12 @@ public class UnauthorizedHandlerTests
         var raised = false;
         notifier.SessionExpired += () => raised = true;
         using var client = new HttpClient(
-            new UnauthorizedHandler(notifier, new Uri(baseAddress)) { InnerHandler = new StatusHandler(status) })
+            new UnauthorizedHandler(notifier, new Uri(baseAddress)) { InnerHandler = new RecordingHttpHandler(status) })
         {
             BaseAddress = new Uri(baseAddress),
         };
 
         var response = await client.GetAsync(path);
         return (raised, response);
-    }
-
-    private sealed class StatusHandler(HttpStatusCode status) : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
-            Task.FromResult(new HttpResponseMessage(status));
     }
 }
