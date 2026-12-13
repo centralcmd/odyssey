@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Odyssey.Dtos;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 using Xunit;
 
 namespace Odyssey.Core.Tests;

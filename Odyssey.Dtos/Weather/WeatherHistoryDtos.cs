@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 
-namespace Odyssey.Dtos.Journal;
+namespace Odyssey.Dtos.Weather;
 
 // ODY0003: these positional records predate the rule (issue #719); none is form-bound.
 #pragma warning disable ODY0003

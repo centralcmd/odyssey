@@ -1,6 +1,6 @@
 using Odyssey.Context;
 using Odyssey.Core.Locations;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 
 namespace Odyssey.TestData.Generators;
 

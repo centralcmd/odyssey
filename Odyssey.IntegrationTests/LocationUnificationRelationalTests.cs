@@ -11,6 +11,7 @@ using Odyssey.Core.Locations;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Finance;
 using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 using Xunit;
 using LocationEntity = Odyssey.Context.Location;
 

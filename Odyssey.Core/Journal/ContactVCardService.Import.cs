@@ -5,6 +5,7 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 using Odyssey.Core.Journal.Interop;
 using Odyssey.Core.Locations;
 

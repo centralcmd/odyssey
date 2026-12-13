@@ -196,8 +196,8 @@ internal static class PropertyApiTestSupport
         {
             Name = $"{city} {Guid.NewGuid():N}",
             City = city,
-            AddressKey = Odyssey.Dtos.Journal.LocationAddressKey.Compute(null, null, city, null, null, null),
-            Source = Odyssey.Dtos.Journal.LocationSource.PropertyAddress,
+            AddressKey = Odyssey.Dtos.Locations.LocationAddressKey.Compute(null, null, city, null, null, null),
+            Source = Odyssey.Dtos.Locations.LocationSource.PropertyAddress,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
         };

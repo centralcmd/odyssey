@@ -126,7 +126,7 @@ direction stays visible. Analyzer rule **ODY0001** fails the build on any Financ
 |---|---|
 | *(root)*, `SystemSettings/` | `Odyssey.Dtos` — cross-module types, `SystemSettingsDefaults`, `SystemSettingsBounds` |
 | `Authorization/` | `Odyssey.Dtos.Authorization` — `PermissionClaims` |
-| `Application/`, `Finance/`, `Journal/`, `Internet/`, `Books/`, `Recipes/` | `Odyssey.Dtos.<Folder>` |
+| `Application/`, `Finance/`, `Journal/`, `Weather/`, `Locations/`, `Internet/`, `Books/`, `Recipes/` | `Odyssey.Dtos.<Folder>` |
 
 `Odyssey.Dtos` keeps **zero project references**; that is what lets the API and the WASM client name one
 symbol — the shared rule declarations (`ContractPartyRoleMatrix`, `SystemSettingsBounds`, `LocationAddressKey`)

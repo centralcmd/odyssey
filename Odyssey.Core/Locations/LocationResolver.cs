@@ -6,7 +6,7 @@ using Odyssey.Context;
 using Odyssey.Core.Journal;
 using Odyssey.Core.Locations.Conversion;
 using Odyssey.Core.Pagination;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 using LocationEntity = Odyssey.Context.Location;
 
 namespace Odyssey.Core.Locations;

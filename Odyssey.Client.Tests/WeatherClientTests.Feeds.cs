@@ -8,7 +8,7 @@ using Odyssey.Client.Pages.Dashboards;
 using Odyssey.Client.Pages.Weather;
 using MudBlazor.Services;
 using Odyssey.Client.Services;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
 using Xunit;
 
 namespace Odyssey.Client.Tests;

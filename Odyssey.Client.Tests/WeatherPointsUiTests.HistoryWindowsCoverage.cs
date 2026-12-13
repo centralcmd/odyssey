@@ -4,7 +4,7 @@ using Moq;
 using Odyssey.ApiClient;
 using Odyssey.Client.Components;
 using Odyssey.Client.Pages.Weather;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
 using Xunit;
 
 namespace Odyssey.Client.Tests;

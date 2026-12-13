@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace Odyssey.Dtos.Journal;
+namespace Odyssey.Dtos.Locations;
 
 /// <summary>
 /// The one text normalization for location data (issue #350 §7.9, S7), applied to user input before it

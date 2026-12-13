@@ -2,8 +2,9 @@ using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using Odyssey.Dtos.Locations;
 
-namespace Odyssey.Dtos.Journal;
+namespace Odyssey.Dtos.Weather;
 
 /// <summary>Who supplied a stored weather row. <c>0</c> is a permanent hole; an ordinal is never reused.</summary>
 public enum WeatherProvider

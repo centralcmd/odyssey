@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Components;
 using Odyssey.ApiClient.Resources;
 using Odyssey.Client.Pages.Journal;
 using Odyssey.Dtos;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 
 namespace Odyssey.Client.Components;
 

@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Odyssey.Core.Locations;
 using Odyssey.Core.Locations.Conversion;
 using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 using Odyssey.Testing;
 using Xunit;
 
@@ -50,7 +51,7 @@ public partial class LocationUnificationRulesTests
             .ToList();
 
         Assert.NotEmpty(implementations);
-        Assert.Equal(["Odyssey.Dtos/Journal/LocationTextCleaner.cs"], implementations);
+        Assert.Equal(["Odyssey.Dtos/Locations/LocationTextCleaner.cs"], implementations);
 
         var coreDelegate = SourceLint.StripComments(File.ReadAllText(Path.Combine(root, "Odyssey.Core", "Journal", "LocationText.cs")));
         Assert.Contains("LocationTextCleaner.Clean(", coreDelegate, StringComparison.Ordinal);

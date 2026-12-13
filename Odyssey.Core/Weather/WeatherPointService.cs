@@ -5,7 +5,7 @@ using Odyssey.Context;
 using Odyssey.Core.Journal;
 using Odyssey.Core.Pagination;
 using Odyssey.Dtos;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
 
 namespace Odyssey.Core.Weather;
 

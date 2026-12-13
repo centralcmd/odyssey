@@ -11,7 +11,7 @@ using Odyssey.Client.Pages.Finance;
 using Odyssey.Client.Services;
 using Odyssey.Dtos.Authorization;
 using Odyssey.Dtos.Finance;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
 using Xunit;
 
 namespace Odyssey.Client.Tests;

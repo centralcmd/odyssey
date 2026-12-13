@@ -4,6 +4,7 @@ using Odyssey.Context;
 using Odyssey.Dtos.Journal;
 using Odyssey.Core.Locations;
 using Odyssey.Dtos;
+using Odyssey.Dtos.Locations;
 using Mapster;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
