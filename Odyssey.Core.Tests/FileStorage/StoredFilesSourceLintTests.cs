@@ -6,8 +6,8 @@ namespace Odyssey.Core.Tests.FileStorage;
 
 /// <summary>
 /// Source-lints for the Files store on the object store (issue #448 §8.7). Nothing names the removed database copy of
-/// the bytes, a <c>FileMetadata</c> row is removed only by the helper that also releases its stored object, only the
-/// avatar path writes the <c>ContactAvatars</c> feature, and Finance code takes no new dependency on Journal.
+/// the bytes, a <c>FileMetadata</c> row is removed only by the helper that also releases its stored object, and only the
+/// avatar path writes the <c>ContactAvatars</c> feature. (Finance's independence of Journal is analyzer rule ODY0001.)
 /// Comments are stripped before matching, so a doc comment naming <c>FileBlob</c> is not a read.
 /// </summary>
 [Trait("Category", "SourceLint")]
@@ -55,20 +55,6 @@ public partial class StoredFilesSourceLintTests
         Assert.Equal(["Odyssey.Core/Journal/Avatar/ContactAvatarService.cs"], writers);
     }
 
-    [Fact]
-    public void Finance_takes_no_new_dependency_on_journal()
-    {
-        var root = SourceTree.Root;
-        var files = SourceTree.Files(Path.Combine("Odyssey.Core", "Finance"))
-            .Select(path => (Path: Relative(root, path), Code: SourceLint.StripComments(File.ReadAllText(path))))
-            .ToList();
-
-        Assert.NotEmpty(files);
-        var offenders = files.Where(f => JournalReference().IsMatch(f.Code)).Select(f => f.Path).ToList();
-        // The allow-list of older files emptied when DbErrors moved to the root namespace (issue #718, DU-4).
-        Assert.All(offenders, path => Assert.Fail($"{path} references Odyssey.Core.Journal."));
-    }
-
     /// <summary>Each pattern matches the shapes it exists to catch and skips its look-alikes, so a lint cannot pass by never matching.</summary>
     [Theory]
     [InlineData("LegacyRead", "var b = context.FileBlob.First();", true)]
@@ -81,17 +67,13 @@ public partial class StoredFilesSourceLintTests
     [InlineData("MetadataRemoval", "context.Contacts.Remove(contact);", false)]
     [InlineData("AvatarWrite", "await writer.StageNewFileAsync(\n context, StoredFileArea.ContactAvatars, s);", true)]
     [InlineData("AvatarWrite", "await writer.StageNewFileAsync(context, StoredFileArea.Finance, s);", false)]
-    [InlineData("JournalReference", "using Odyssey.Core.Journal;", true)]
-    [InlineData("JournalReference", "var x = new Journal.ContactService();", true)]
-    [InlineData("JournalReference", "using Odyssey.Dtos.Journal;", false)]
     public void Each_pattern_catches_what_it_guards(string pattern, string code, bool matches)
     {
         var regex = pattern switch
         {
             "LegacyRead" => LegacyRead(),
             "MetadataRemoval" => MetadataRemoval(),
-            "AvatarWrite" => AvatarWrite(),
-            _ => JournalReference(),
+            _ => AvatarWrite(),
         };
 
         Assert.Equal(matches, regex.IsMatch(code));
@@ -105,9 +87,6 @@ public partial class StoredFilesSourceLintTests
 
     [GeneratedRegex(@"StageNewFileAsync\s*\([^;]*StoredFileArea\.ContactAvatars", RegexOptions.Singleline)]
     private static partial Regex AvatarWrite();
-
-    [GeneratedRegex(@"\bOdyssey\.Core\.Journal\b|(?<![\w.])Journal\.[A-Z]")]
-    private static partial Regex JournalReference();
 
     private static IEnumerable<(string Path, string Code)> ProductionFiles()
     {

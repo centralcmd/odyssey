@@ -3,6 +3,9 @@ using System.Text.Json.Serialization;
 
 namespace Odyssey.Dtos.Journal;
 
+// ODY0003: these positional records predate the rule (issue #719); none is form-bound.
+#pragma warning disable ODY0003
+
 /// <summary>
 /// One history window as a request element (issue #436 §5.1): point-local dates, both ends inclusive; a null
 /// <see cref="To"/> is an ongoing window. Deliberately carries <b>no</b> validation attributes — every rule, the

@@ -3,6 +3,9 @@ using System.Text.Json.Serialization;
 
 namespace Odyssey.Dtos.Journal;
 
+// ODY0003: these positional records predate the rule (issue #719); none is form-bound.
+#pragma warning disable ODY0003
+
 /// <summary>
 /// The period a <c>GET /api/weather/history</c> entry covers (issue #710 §8.1). Not <c>[Flags]</c>: the explicit
 /// power-of-two values make every comma combination MVC's enum binding ORs together (<c>Day,Week</c> = 3,
