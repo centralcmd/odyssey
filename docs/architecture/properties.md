@@ -18,9 +18,11 @@ and #191 undid it for terms. Rules that are easy to get backwards:
   duplicate-`EffectiveFrom` conflict and the current-as-of resolution (greatest `EffectiveFrom`, ties to
   the newest `CreatedAtUtc`). Both `AccountEstimateService` and `PropertyEstimateService` call it, and
   the list's `sortBy=value` uses its `CurrentValue` selector as a correlated subquery. A divergence there
-  fails *silently*, which is why they are shared while the scalar checks (non-negative value, owner
-  currency) stay duplicated like the smart-tag services' are. A source-lint in
-  `EstimateEffectiveDatingTests` fails on a second copy in any estimate file under `Odyssey.Core/Finance/`.
+  fails *silently*. The two services themselves are thin subclasses of the owner-generic
+  `OwnedEstimateService` (issue #718 DU-3), which also holds the scalar checks (non-negative value, owner
+  currency) once; the smart-tag services share `OwnedSmartTagService` the same way. Each subclass passes
+  its tables, keys and message nouns in explicitly. A source-lint in `EstimateEffectiveDatingTests` fails
+  on a second copy in any estimate file under `Odyssey.Core/Finance/`, the generic base included.
 - **The registration number and VIN are personal data** behind `properties.read` alone, and so is the
   address *as part of the property*. The address itself is a linked `Location` since issue #380, which
   `locations.read` reads directly (product decision 3). None of them goes in a cross-claim projection, an
