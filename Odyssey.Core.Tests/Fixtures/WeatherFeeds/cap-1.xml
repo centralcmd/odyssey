@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+  <identifier>2.49.0.1.578.0.20261202130415.097</identifier>
+  <sender>meteorologi@met.no</sender>
+  <sent>2026-12-02T13:09:24+00:00</sent>
+  <status>Actual</status>
+  <msgType>Update</msgType>
+  <scope>Public</scope>
+  <code>profile:cap:https://git.smhi.se/metcoop/metcoop-cap-profile/blob/version-1.0/metcoop-cap-profile.md</code>
+  <references>meteorologi@met.no,2.49.0.1.578.0.20261202112706.038,2026-12-02T11:55:11+00:00</references>
+  <incidents>0000052590</incidents>
+  <info>
+    <language>no</language>
+    <category>Met</category>
+    <category>Transport</category>
+    <category>Env</category>
+    <event>Regn</event>
+    <responseType>Monitor</responseType>
+    <urgency>Future</urgency>
+    <severity>Severe</severity>
+    <certainty>Possible</certainty>
+    <eventCode>
+        <valueName>OET:v1.0</valueName>
+        <value>OET-160</value>
+    </eventCode>
+    <eventCode>
+        <valueName>eventType</valueName>
+        <value>rain</value>
+    </eventCode>
+    <onset>2026-12-04T07:00:00+00:00</onset>
+    <expires>2026-12-05T07:00:00+00:00</expires>
+    <senderName>Meteorologisk Institutt</senderName>
+    <headline>Mulighet for svært mye regn, gult nivå, Deler av Troms og Nordland, 2026-12-04T07:00:00+00:00, 2026-12-05T07:00:00+00:00</headline>
+    <description>Gult farevarsel, med mulighet for oppgradering til oransje, for nordlige deler av Nordland og Troms vest for Lyngsalpan for fredagsdøgnet og inn til lørdag morgen. Foreløpig spriker modellene litt i hvor det treffer så vi regner med at polygonet blir mindre i morgen. Foreløpig har vi 40-60mm, men at det kan gå både over og under dette enkelte steder.</description>
+    <instruction>Overvann vil forekomme: Rens stikkrenner og avløp slik at vannet kan renne unna. Vanskelige kjøreforhold: Sjekk veimeldinger på vegvesen.no/trafikk. Tilpass farten og kjør etter forholdene. Vurder om reiser er nødvendig. Våt is i veibanen: Tilpass farten og kjør etter forholdene. Noen steder kan miste veiforbindelsen: Følg råd fra lokale beredskapsmyndigheter. Flom og skred: Sjekk varslene på Varsom.no. </instruction>
+    <web>https://www.met.no/vaer-og-klima/ekstremvaervarsler-og-andre-farevarsler/vaerfenomener-som-kan-gi-farevarsel-fra-met/farevarsel-for-nedbor</web>
+    <contact>https://www.met.no/kontakt-oss</contact>
+    <parameter>
+        <valueName>eventEndingTime</valueName>
+        <value>2026-12-05T07:00:00+00:00</value>
+    </parameter>
+    <parameter>
+        <valueName>consequences</valueName>
+        <value>Overvann vil forekomme: Det er fare for overvann i tettbygde områder. Vann kan trenge inn i hus. Vanskelige kjøreforhold: Det kan bli vanskelige kjøreforhold på grunn av overvann og fare for vannplaning. Veier kan bli stengt, og det kan være mye vann i veibanen, særlig ved bekke-og elveløp. Mange reiser kan få lengre reisetid. Noen steder kan miste veiforbindelsen: Regnet kan føre til at noen steder kan miste veiforbindelsen. Flom og skred: NVE sender ut egne flom og skredvarsler. Våt is i veibanen: Veibanen kan bli dekket av våt is. </value>
+    </parameter>
+    <parameter>
+        <valueName>eventAwarenessName</valueName>
+        <value>Mulighet for svært mye regn</value>
+    </parameter>
+    <parameter>        
+        <valueName>awareness_level</valueName>
+        <value>2; yellow; Moderate</value>
+    </parameter>
+    <parameter>
+    <valueName>riskMatrixColor</valueName>
+    <value>Yellow</value>
+    </parameter>
+    <parameter>
+        <valueName>awarenessSeriousness</valueName>
+        <value>Utfordrende situasjon</value>
+    </parameter>
+    <parameter>
+        <valueName>awareness_type</valueName>
+        <value>10; rain</value>
+    </parameter>
+    <parameter>
+        <valueName>triggerLevel</valueName>
+        <value>40mm/24h</value>
+    </parameter>
+    <parameter>
+        <valueName>awarenessResponse</valueName>
+        <value>Følg med</value>
+    </parameter>
+    <parameter>
+        <valueName>geographicDomain</valueName>
+        <value>land</value>
+    </parameter>
+    <parameter>
+	    <valueName>administrativeId</valueName>
+	    <value>county:18</value>
+    </parameter>
+    <parameter>
+	    <valueName>administrativeId</valueName>
+	    <value>county:55</value>
+    </parameter>
+    <parameter>
+    <valueName>MunicipalityId</valueName>
+    <value>1806;1841;1845;1848;1851;1853;1875;5501;5503;5510;5512;5514;5516;5518;5520;5522;5524;5526;5528;5530;5532;5534;5536;5538</value>
+    </parameter>
+    <resource>
+        <resourceDesc>Kart over Mulighet for svært mye regn, gult nivå, Deler av Troms og Nordland, 2026-12-04T07:00:00+00:00, 2026-12-05T07:00:00+00:00</resourceDesc>
+        <mimeType>image/png</mimeType>
+        <uri>https://slaps.met.no/cap-images/6c6d8ebd-06ed-4cce-9236-4744e79cfb12.png</uri>
+    </resource>
+    <area>
+      <areaDesc>Deler av Troms og Nordland</areaDesc>
+      
+          <polygon>69.3185,20.0116 69.6624,20.4548 69.9861,20.3182 70.0343,18.9477 69.7764,18.0637 69.3874,16.8122 68.7234,16.0305 67.5244,14.9532 67.0024,16.2363 68.5919,18.3207 68.5919,18.3207 69.3185,20.0116 69.3185,20.0116</polygon>
+    <altitude>0</altitude>
+    <ceiling>9000</ceiling>
+    </area>
+  </info>
+  <info>
+    <language>en-GB</language>
+    <category>Met</category>
+    <category>Transport</category>
+    <category>Env</category>
+    <event>Rain</event>
+    <responseType>Monitor</responseType>
+    <urgency>Future</urgency>
+    <severity>Severe</severity>
+    <certainty>Possible</certainty>
+    <eventCode>
+        <valueName>OET:v1.0</valueName>
+        <value>OET-160</value>
+    </eventCode>
+    <eventCode>
+        <valueName>eventType</valueName>
+        <value>rain</value>
+    </eventCode>
+    <onset>2026-12-04T07:00:00+00:00</onset>
+    <expires>2026-12-05T07:00:00+00:00</expires>
+    <senderName>MET Norway</senderName>
+    <headline>Possibility of very heavy rain, yellow level, Parts of Troms and Nordland, 2026-12-04T07:00:00+00:00, 2026-12-05T07:00:00+00:00</headline>
+    <description>Yellow warning, with possibility for upgrade to orange, for northern parts of Nordland and Troms west of Lyngsalpan for Friday and to Saturday morning. So far the models vary alot and the area is expected to be smaller tomorrow. Locally possibilities of 40-60mm of rain, but some areas may experience more. </description>
+    <instruction>Flooding will occur: Clear drains and gutters so water can flow away. Difficult driving conditions: Check road conditions at vegvesen.no/trafikk. Adjust your speed and drive according to the conditions. Consider if travel is necessary. Wet ice on the road: Adjust your speed and drive according to the conditions. Some places may lose road access: Follow advice from local emergency authorities. Flooding and landslides: Check warnings at Varsom.no. </instruction>
+    <web>https://www.met.no/vaer-og-klima/ekstremvaervarsler-og-andre-farevarsler/vaerfenomener-som-kan-gi-farevarsel-fra-met/farevarsel-for-nedbor</web>
+    <contact>https://www.met.no/en/contact-us</contact>
+    <parameter>
+        <valueName>eventEndingTime</valueName>
+        <value>2026-12-05T07:00:00+00:00</value>
+    </parameter>
+    <parameter>
+        <valueName>consequences</valueName>
+        <value>Flooding will occur: There is a risk of flooding in urban areas. Water may enter homes. Difficult driving conditions: There may be difficult driving conditions due to flooding and risk of hydroplaning. Roads may be closed, and there could be a lot of water on the road, especially near streams and rivers. Many trips may experience longer travel time. Some places may lose road access: Some places may lose road access due to the rain. Flooding and landslides: NVE issue flood and landslide warnings. Wet ice on the road: The road may be covered in wet ice in some places. </value>
+    </parameter>
+    <parameter>
+        <valueName>eventAwarenessName</valueName>
+        <value>Possibility of very heavy rain</value>
+    </parameter>
+    <parameter>        
+        <valueName>awareness_level</valueName>
+        <value>2; yellow; Moderate</value>
+    </parameter>
+    <parameter>
+    <valueName>riskMatrixColor</valueName>
+    <value>Yellow</value>
+    </parameter>
+    <parameter>
+        <valueName>awarenessSeriousness</valueName>
+        <value>Challenging situation</value>
+    </parameter>
+    <parameter>
+        <valueName>awareness_type</valueName>
+        <value>10; rain</value>
+    </parameter>
+    <parameter>
+        <valueName>triggerLevel</valueName>
+        <value>40mm/24h</value>
+    </parameter>
+    <parameter>
+        <valueName>awarenessResponse</valueName>
+        <value>Be aware</value>
+    </parameter>
+    <parameter>
+        <valueName>geographicDomain</valueName>
+        <value>land</value>
+    </parameter>
+    <parameter>
+	    <valueName>administrativeId</valueName>
+	    <value>county:18</value>
+    </parameter>
+    <parameter>
+	    <valueName>administrativeId</valueName>
+	    <value>county:55</value>
+    </parameter>
+    <parameter>
+    <valueName>MunicipalityId</valueName>
+    <value>1806;1841;1845;1848;1851;1853;1875;5501;5503;5510;5512;5514;5516;5518;5520;5522;5524;5526;5528;5530;5532;5534;5536;5538</value>
+    </parameter>
+    <resource>
+        <resourceDesc>Map over Possibility of very heavy rain, yellow level, Parts of Troms and Nordland, 2026-12-04T07:00:00+00:00, 2026-12-05T07:00:00+00:00</resourceDesc>
+        <mimeType>image/png</mimeType>
+        <uri>https://slaps.met.no/cap-images/6c6d8ebd-06ed-4cce-9236-4744e79cfb12.png</uri>
+    </resource>
+    <area>
+      <areaDesc>Parts of Troms and Nordland</areaDesc>
+      
+          <polygon>69.3185,20.0116 69.6624,20.4548 69.9861,20.3182 70.0343,18.9477 69.7764,18.0637 69.3874,16.8122 68.7234,16.0305 67.5244,14.9532 67.0024,16.2363 68.5919,18.3207 68.5919,18.3207 69.3185,20.0116 69.3185,20.0116</polygon>
+    <altitude>0</altitude>
+    <ceiling>9000</ceiling>
+    </area>
+  </info>
+</alert>

@@ -5,7 +5,7 @@
     each with a muted icon and help line tied to it (aria-describedby); Cancel and Apply. The draft is re-seeded
     each time the dialog opens, so Cancel and Esc drop the edits. Any combination is allowed, none included: a tile
     still shows its day and glyph. "Show all" stays in place whatever the boxes say, so pressing it never removes
-    the control under focus. The card head's now and the hours panel are not the dialog's to change.
+    the control under focus. "Also show" picks the MET feeds (warnings, sun, moon, air quality). The card head's now and the hours panel are not the dialog's to change.
 *@
 
 <OdsModal Open="Open" OpenChanged="OpenChanged" OnClose="Close" Icon="settings" RequiredLegend="false"
@@ -26,6 +26,29 @@
                 }
             </fieldset>
             <OdsButton Variant="OdsButtonVariant.Text" Icon="select_all" OnClick="ShowAll">Show all</OdsButton>
+            @* "Also show" (issue #699 §3.2): the four MET feeds, kept as a hidden list like the measures. Unchecking
+               warnings adds a described line, read with the checkbox's new state: hiding them is a safety-relevant choice. *@
+            <fieldset class="wx-show wx-show-feeds">
+                <legend class="wx-show-legend">Also show</legend>
+                @foreach (var feed in WeatherCardFeeds.All)
+                {
+                    var key = feed.Key;
+                    var helpId = $"{_id}-feed-{key}-help";
+                    var offId = $"{_id}-feed-{key}-off";
+                    var warnOff = key == WeatherCardFeeds.Alerts && !_feedDraft.Shows(key);
+                    <div class="wx-show-row">
+                        <OdsCheckbox Id="@($"{_id}-feed-{key}")" Label="@feed.Label" Checked="@_feedDraft.Shows(key)"
+                                     CheckedChanged="@((bool on) => OnFeedChanged(key, on))"
+                                     aria-describedby="@(warnOff ? $"{helpId} {offId}" : helpId)" />
+                        <span class="wx-show-help" id="@helpId"><OdsMIcon Name="@feed.Icon" Size="14" />@feed.Help</span>
+                        @if (warnOff)
+                        {
+                            <span class="wx-show-help wx-show-warn" id="@offId"><OdsMIcon Name="visibility_off" Size="14" />@WarningsHiddenText</span>
+                        }
+                    </div>
+                }
+            </fieldset>
+            <OdsLiveAnnouncer Message="@_feedSaid" />
         </div>
     </ChildContent>
     <Footer>
@@ -43,22 +66,44 @@
 
     [Parameter] public EventCallback<WeatherTileMeasures> OnApply { get; set; }
 
+    /// <summary>The MET feeds the card shows (issue #699 §3.2); the dialog edits a copy.</summary>
+    [Parameter] public WeatherCardFeeds Feeds { get; set; } = WeatherCardFeeds.ShowAll;
+
+    /// <summary>The new feed choice, on every Apply, raised after <see cref="OnApply"/>.</summary>
+    [Parameter] public EventCallback<WeatherCardFeeds> OnApplyFeeds { get; set; }
+
     private readonly string _id = $"wx-show-{Guid.NewGuid():N}";
     private WeatherTileMeasures _draft = WeatherTileMeasures.ShowAll;
+    private WeatherCardFeeds _feedDraft = WeatherCardFeeds.ShowAll;
+
+    /// <summary>
+    /// Said when warnings are hidden: the described line alone may not be re-read on a checkbox that already has focus.
+    /// </summary>
+    private string _feedSaid = "";
+
+    private const string WarningsHiddenText = "You won’t see warnings for this point on the dashboard.";
     private bool _wasOpen;
 
     private RenderFragment TitleFragment => @<text>Weather card</text>;
 
-    private RenderFragment SubtitleFragment => @<text>Choose what the day tiles show. Now, above them, and the hourly view always show everything.</text>;
+    private RenderFragment SubtitleFragment => @<text>Choose what the card shows. Now, above the day tiles, and the hourly view always show everything.</text>;
 
     protected override void OnParametersSet()
     {
         if (Open && !_wasOpen)
         {
             _draft = Value;
+            _feedDraft = Feeds;
+            _feedSaid = "";
         }
 
         _wasOpen = Open;
+    }
+
+    private void OnFeedChanged(string key, bool on)
+    {
+        _feedDraft = _feedDraft.With(key, on);
+        _feedSaid = key == WeatherCardFeeds.Alerts && !on ? WarningsHiddenText : "";
     }
 
     private void ShowAll() => _draft = WeatherTileMeasures.ShowAll;
@@ -68,6 +113,7 @@
     private async Task Apply()
     {
         await OnApply.InvokeAsync(_draft);
+        await OnApplyFeeds.InvokeAsync(_feedDraft);
         await OpenChanged.InvokeAsync(false);
     }
 }

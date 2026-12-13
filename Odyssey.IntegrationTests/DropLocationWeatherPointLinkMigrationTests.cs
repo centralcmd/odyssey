@@ -177,18 +177,12 @@ public class DropLocationWeatherPointLinkMigrationTests(MariaDbFixture fixture)
     {
         var id = Guid.NewGuid();
         var now = DateTime.UtcNow;
-        context.WeatherPoints.Add(new WeatherPoint
-        {
-            WeatherPointId = id,
-            Name = name,
-            ForecastEnabled = forecast,
-            HistoryEnabled = false,
-            CurrentSiteVersion = 1,
-            SettingsVersion = Guid.NewGuid(),
-            EnabledAt = now,
-            CreatedAt = now,
-            UpdatedAt = now,
-        });
+        // Raw SQL: this runs against the schema before the drop, which lacks columns the current model
+        // has gained since (the feed switches of issue #696).
+        await context.Database.ExecuteSqlRawAsync(
+            "INSERT INTO WeatherPoints (WeatherPointId, Name, ForecastEnabled, HistoryEnabled, IsTracked, CurrentSiteVersion, "
+            + "SettingsVersion, EnabledAt, CreatedAt, UpdatedAt) VALUES ({0}, {1}, {2}, 0, 0, 1, {3}, {4}, {4}, {4})",
+            id, name, forecast, Guid.NewGuid(), now);
         context.WeatherPointSites.Add(new WeatherPointSite
         {
             WeatherPointId = id,

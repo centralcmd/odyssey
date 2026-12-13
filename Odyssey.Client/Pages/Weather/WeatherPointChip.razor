@@ -1,5 +1,8 @@
 @using Odyssey.Client.Components
-@* The weather point row chip (design system · Weather.jsx WeatherPointChip): the state in words, never colour alone. *@
+@using Odyssey.Dtos.Journal
+@* The weather point row chip (design system · Weather.jsx WeatherPointChip): the state in words, never colour alone.
+   Then one compact chip per enabled MET feed (issue #699 §3.4; WeatherPointFeedChips), words only; a suspended or
+   failing feed adds "· problem" in the warning tone, which only repeats the text. None while purging. *@
 
 @if (PurgeInProgress)
 {
@@ -22,7 +25,19 @@ else
     <OdsChip Tone="OdsChipTone.Info" Icon="wb_sunny" Class="sm">Weather</OdsChip>
 }
 
+@if (!PurgeInProgress)
+{
+    @foreach (var feed in Feeds.Where(f => f.Enabled))
+    {
+        var problem = feed.TrackingSuspended || feed.FailureKind is not null;
+        <OdsChip @key="feed.Kind" Tone="@(problem ? OdsChipTone.Warning : OdsChipTone.Outline)" Class="sm">@WeatherFeedText.ChipName(feed.Kind)@(problem ? " · problem" : null)</OdsChip>
+    }
+}
+
 @code {
+    /// <summary>The point's feeds, in the server's order (Alerts, Sun, Moon, AirQuality).</summary>
+    [Parameter] public IReadOnlyList<WeatherPointFeed> Feeds { get; set; } = [];
+
     [Parameter] public bool ForecastEnabled { get; set; }
     [Parameter] public bool HistoryEnabled { get; set; }
     [Parameter] public bool PurgeInProgress { get; set; }

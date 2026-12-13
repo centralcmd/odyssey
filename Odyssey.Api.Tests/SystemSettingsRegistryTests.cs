@@ -424,9 +424,12 @@ public class SystemSettingsRegistryTests
                 // Distinct, within the descriptor's own MaxLength, and untrimmed-equal so Format's
                 // trim does not change it. Validate() is not called here — this test is about
                 // accessor wiring, and the semantic validators have their own tests.
+                // A key shorter than the sentinel (the two-letter alert language, issue #696) gets it cut
+                // to its MaxLength before it is set, so Format sees a value the field could hold.
                 var sentinel = $"s{ordinal}";
+                sentinel = sentinel.Length <= text.MaxLength ? sentinel : sentinel[..text.MaxLength];
                 property!.SetValue(request, sentinel);
-                return sentinel.Length <= text.MaxLength ? sentinel : sentinel[..text.MaxLength];
+                return sentinel;
 
             case DecimalSetting:
                 // ordinal/100 keeps it inside every decimal range in use AND canonical under the

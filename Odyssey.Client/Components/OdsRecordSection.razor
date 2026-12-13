@@ -19,7 +19,7 @@
 <section class="odc-recordsection@(Class is null ? null : " " + Class)" id="@Id">
     @if (Label is not null)
     {
-        <OdsSectionDivider Label="@Label" Meta="@Meta" HeadingLevel="@HeadingLevel" HeadingId="@HeadingId" />
+        <OdsSectionDivider Label="@Label" Meta="@Meta" MetaContent="@MetaContent" HeadingLevel="@HeadingLevel" HeadingId="@HeadingId" />
     }
     @if (Notice is not null)
     {
@@ -44,6 +44,9 @@
 
     /// <summary>Right-aligned mono note on the divider — a count, a date, "12 entries · limit 500".</summary>
     [Parameter] public string? Meta { get; set; }
+
+    /// <summary>The meta as markup; forwarded to <see cref="OdsSectionDivider.MetaContent"/>.</summary>
+    [Parameter] public RenderFragment? MetaContent { get; set; }
 
     /// <summary>Heading level for the divider label. Forwarded to <see cref="OdsSectionDivider"/>.</summary>
     [Parameter] public int HeadingLevel { get; set; } = 3;

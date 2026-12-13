@@ -1,0 +1,110 @@
+@using Microsoft.JSInterop
+@using Odyssey.Client.Components
+@using Odyssey.Dtos.Journal
+@inherits WeatherFeedSectionBase<WeatherAlertsResponse>
+@*
+    WeatherAlertsSection — the MET warnings of one point over a range (issue #699 §3.5; design system · Weather.jsx
+    WeatherAlertsSection). The current warnings first (the banner, inline), then the range as a LIST, not a table:
+    one OdsCollapsible per warning, level 4 under the section's level 3, its trigger "{Starts} – {Ends} · {Colour}
+    · {event} · {area} · {Status}". Level and status are words; the chip tone only repeats the colour. Fifty at a
+    time; "Show {N} more" moves focus to the first newly shown trigger.
+*@
+<WeatherFeedShell Label="Warnings" Kind="alerts" HeadingId="@HeadingId" Response="Response" Phase="Phase" ShowWhileLoading="ShowWhileLoading"
+                  Source="@Source" MetaOk="@MetaOk" FeedName="Weather warnings" PointName="@PointName"
+                  CanSetUp="CanSetUp" CanOpenSettings="CanOpenSettings" IsEmpty="@(Alerts.Count == 0)" EmptyText="No warnings in this range."
+                  From="From" To="To" Min="MinPick" Max="MaxPick" RangeError="@RangeError" Said="@Said"
+                  OnFrom="PickFrom" OnTo="PickTo" OnRetry="Retry">
+    @if (Current.Count > 0)
+    {
+        <WeatherAlertBanner Alerts="Current" Inline="true" />
+    }
+    @if (Response is { Truncated: true })
+    {
+        <div class="wx-note"><OdsMIcon Name="info" Size="16" /><span>Showing the newest @Alerts.Count warnings. Choose a shorter range to see the rest.</span></div>
+    }
+    @if (Uncovered)
+    {
+        <div class="wx-note"><OdsMIcon Name="info" Size="16" /><span>Odyssey hasn’t fetched warnings for all of this range yet.</span></div>
+    }
+    <h4 class="odc-sr-only" id="@ListHeadId">Warnings, @RangeText</h4>
+    <ul class="wx-alert-list" aria-labelledby="@ListHeadId">
+        @for (var i = 0; i < Math.Min(_shown, Alerts.Count); i++)
+        {
+            var alert = Alerts[i];
+            <li @key="alert.ProviderAlertId" id="@ItemId(i)" class="@($"wx-alert-item{(WeatherFeedText.IsMuted(alert) ? " muted" : null)}")">
+                <OdsCollapsible Flush="true" HeadingLevel="4" Title="@Trigger(alert)">
+                    <WeatherAlertDetails Alert="alert" />
+                </OdsCollapsible>
+            </li>
+        }
+    </ul>
+    @if (More > 0)
+    {
+        <div class="wx-feed-more">
+            <OdsButton Variant="OdsButtonVariant.Text" Icon="expand_more" OnClick="ShowMoreAsync">Show @More more</OdsButton>
+        </div>
+    }
+    <div class="wx-hist-foot"><WeatherAttributionLine Attribution="Response?.Attribution" /></div>
+</WeatherFeedShell>
+
+@code {
+    [Inject] private IJSRuntime Js { get; set; } = default!;
+
+    private int _shown = WeatherFeedUi.AlertListPageSize;
+    private readonly string _uid = Guid.NewGuid().ToString("N")[..8];
+
+    protected override string Kind => "alerts";
+
+    protected override int Cap => WeatherRules.FeedRangeMaxDays;
+
+    /// <summary>The last 90 days, ending today.</summary>
+    protected override (DateOnly From, DateOnly To) DefaultRange(DateOnly today) => (today.AddDays(-89), today);
+
+    protected override Task<ApiResult<WeatherAlertsResponse>> ReadAsync(DateOnly from, DateOnly to, CancellationToken ct) =>
+        Weather.AlertsAsync(WeatherPointId, from, to, ct);
+
+    protected override string Announcement(WeatherAlertsResponse response) => response.Alerts.Count > 0
+        ? $"Showing {response.Alerts.Count} warnings for {RangeText}."
+        : $"No warnings in {RangeText}.";
+
+    protected override void OnRangeChanged() => _shown = WeatherFeedUi.AlertListPageSize;
+
+    private string HeadingId => $"wx-feed-h-alerts-{WeatherPointId:N}";
+
+    private string ListHeadId => $"wx-alert-list-{_uid}";
+
+    private string ItemId(int index) => $"wx-alert-{_uid}-{index}";
+
+    private IReadOnlyList<WeatherAlertDto> Alerts => Response?.Alerts ?? [];
+
+    private IReadOnlyList<WeatherAlertDto> Current => [.. Alerts.Where(a => a.IsActive || a.IsUpcoming)];
+
+    private int More => Math.Min(WeatherFeedUi.AlertListPageSize, Alerts.Count - _shown);
+
+    private string? MetaOk => Response is { CoveredFrom: { } from, CoveredTo: { } to } ? $"Checked {WeatherFeedText.Range(from, to)}" : null;
+
+    /// <summary>A range reaching past what Odyssey has fetched, so an empty list is not read as "no warnings ever".</summary>
+    private bool Uncovered => Response is { CoveredFrom: { } from, CoveredTo: { } to } && (From < from || To > to);
+
+    private async Task ShowMoreAsync()
+    {
+        var first = _shown;
+        _shown += More;
+        StateHasChanged();
+        await Task.Yield();
+        try
+        {
+            await Js.InvokeVoidAsync("odsFocusFirstIn", ItemId(first), false);
+        }
+        catch (JSException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+    }
+
+    private static RenderFragment Trigger(WeatherAlertDto alert) => @<span class="wx-alert-trigger">
+        <span class="wx-alert-when"><WeatherFeedTime Value="alert.StartsAt" Show="WeatherFeedTime.Form.ShortDateClock" /> – <WeatherFeedTime Value="alert.EndsAt" Show="WeatherFeedTime.Form.ShortDateClock" /></span><span aria-hidden="true"> · </span><span class="odc-sr-only">, </span><OdsChip Tone="@WeatherFeedText.ColourTone(alert.AwarenessColour)" Class="sm">@WeatherFeedText.Colour(alert.AwarenessColour)</OdsChip><span aria-hidden="true"> · </span><span class="odc-sr-only">, </span><WeatherMetText Text="@alert.EventName" Language="@alert.Language" /><span aria-hidden="true"> · </span><span class="odc-sr-only">, </span><WeatherMetText Text="@alert.Area" Language="@alert.Language" /><span aria-hidden="true"> · </span><span class="odc-sr-only">, </span><span class="wx-alert-status">@WeatherFeedText.AlertStatus(alert)</span>
+    </span>;
+}

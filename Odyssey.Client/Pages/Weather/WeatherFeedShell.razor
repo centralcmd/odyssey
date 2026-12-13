@@ -1,0 +1,156 @@
+@using Odyssey.Client.Components
+@using Odyssey.Dtos.Journal
+@*
+    WeatherFeedShell — the chrome every MET feed section shares (issue #699 §3.5; design system · Weather.jsx
+    WxFeedSection): the statuses that replace the card, then the card with its head (lead controls on the left, the
+    From – To range on the right) and the states inside it. Head and range stay mounted while a range loads, so the
+    control in use is never unmounted. FeedDisabled and NoPlace hide the section: the caller decides.
+*@
+@if (Response is null && Phase == WeatherFeedSectionPhase.Loading && !ShowWhileLoading)
+{
+    @* Not yet known whether there is anything to show: nothing, rather than a section that may vanish. *@
+}
+else if (Response is { Status: WeatherFeedStatus.FeedDisabled or WeatherFeedStatus.NoPlace })
+{
+}
+else if (Response is { Status: WeatherFeedStatus.NotConfigured })
+{
+    <OdsRecordSection Class="@Cls" Label="@Label" Meta="@Source" Empty="true" EmptyText="@NotConfiguredText" />
+}
+else if (Response is { Status: WeatherFeedStatus.PointUnavailable })
+{
+    <OdsRecordSection Class="@Cls" Label="@Label" Meta="@Source" Empty="true" EmptyText="@Text("This weather point is being deleted.")" />
+}
+else if (Response is { Status: WeatherFeedStatus.OutsideCoverage })
+{
+    <OdsRecordSection Class="@Cls" Label="@Label" Meta="@Source" Empty="true" EmptyText="@Text("Air quality is only forecast for places in Norway.")" />
+}
+else if (Response is { Status: WeatherFeedStatus.NoData })
+{
+    <OdsRecordSection Class="@Cls" Label="@Label" Meta="@Source" Empty="true" EmptyText="@NoDataText" />
+}
+else
+{
+    <OdsRecordSection Class="@Cls" Label="@Label" MetaContent="@MetaFragment" HeadingId="@HeadingId"
+                      Notice="@(Response is { FeedEnabled: false } ? Text($"{FeedName} is turned off for {PointName}. This is what was fetched until then.") : null)"
+                      NoticeIconName="@(Response is { FeedEnabled: false } ? "history" : null)">
+        <div class="odc-lc wx-hist-card wx-feed-card" aria-busy="@(Phase == WeatherFeedSectionPhase.Loading ? "true" : null)">
+            <div class="odc-lc-head wx-hist-head">
+                <div class="odc-lc-controls wx-hist-lead">@HeadExtra</div>
+                <div class="odc-lc-controls end wx-hist-nav">
+                    <div class="wx-feed-range">
+                        <div class="odc-dpr wx-hist-range" role="group" aria-label="Dates shown" aria-describedby="@(RangeError is null ? null : RangeErrorId)">
+                            <OdsDatePicker AriaLabel="From" Value="From.ToDateTime(TimeOnly.MinValue)" ValueChanged="OnFrom"
+                                           Min="Min" Max="To.ToDateTime(TimeOnly.MinValue)" Full="false"
+                                           AriaDescribedBy="@(RangeError is null ? null : RangeErrorId)" />
+                            <span class="odc-dpr-dash" aria-hidden="true">–</span>
+                            <OdsDatePicker AriaLabel="To" Value="To.ToDateTime(TimeOnly.MinValue)" ValueChanged="OnTo"
+                                           Min="From.ToDateTime(TimeOnly.MinValue)" Max="Max" Align="OdsAlign.End" Full="false"
+                                           AriaDescribedBy="@(RangeError is null ? null : RangeErrorId)" />
+                        </div>
+                        @if (RangeError is not null)
+                        {
+                            <div class="wx-feed-range-err" id="@RangeErrorId"><OdsMIcon Name="error_outline" Size="14" />@RangeError</div>
+                        }
+                    </div>
+                </div>
+            </div>
+            @switch (Phase)
+            {
+                case WeatherFeedSectionPhase.Error or WeatherFeedSectionPhase.RateLimited:
+                    <OdsProblemAlert Severity="OdsSeverity.Error" Title="@($"{Label} couldn’t be loaded")"
+                                     Detail="@(Phase == WeatherFeedSectionPhase.RateLimited
+                                         ? "Too many requests — try again in a moment."
+                                         : "Something went wrong reaching Odyssey. The rest of this record is unaffected.")"
+                                     ActionLabel="Try again" ActionIcon="refresh" OnAction="OnRetry" />
+                    break;
+                case WeatherFeedSectionPhase.Loading:
+                    <OdsSkeleton Variant="OdsSkeletonVariant.Block" Class="wx-hist-skel" />
+                    break;
+                default:
+                    @if (IsEmpty)
+                    {
+                        <OdsEmptyLine Pad="OdsSize.Lg">@EmptyText</OdsEmptyLine>
+                    }
+                    else
+                    {
+                        @ChildContent
+                    }
+                    break;
+            }
+            <OdsLiveAnnouncer Message="@Said" />
+        </div>
+    </OdsRecordSection>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    /// <summary>The section's own class: <c>alerts</c>, <c>astro</c> or <c>aq</c>.</summary>
+    [Parameter, EditorRequired] public string Kind { get; set; } = "";
+
+    /// <summary>The section heading's id: a scroll table's focus fallback.</summary>
+    [Parameter] public string? HeadingId { get; set; }
+
+    [Parameter] public WeatherFeedResponse? Response { get; set; }
+    [Parameter] public WeatherFeedSectionPhase Phase { get; set; }
+    [Parameter] public bool ShowWhileLoading { get; set; } = true;
+
+    /// <summary>On a place, the source line; it replaces <see cref="MetaOk"/>.</summary>
+    [Parameter] public string? Source { get; set; }
+
+    /// <summary>The section's own meta once it has content ("Checked 1 Dec – 8 Dec", "times in Europe/Oslo").</summary>
+    [Parameter] public string? MetaOk { get; set; }
+
+    /// <summary>The feed's name in the feed-off notice.</summary>
+    [Parameter] public string FeedName { get; set; } = "";
+    [Parameter] public string PointName { get; set; } = "";
+    [Parameter] public bool CanSetUp { get; set; }
+    [Parameter] public bool CanOpenSettings { get; set; }
+
+    [Parameter] public bool IsEmpty { get; set; }
+    [Parameter] public string EmptyText { get; set; } = "No data in this range.";
+
+    [Parameter] public DateOnly From { get; set; }
+    [Parameter] public DateOnly To { get; set; }
+    [Parameter] public DateTime? Min { get; set; }
+    [Parameter] public DateTime? Max { get; set; }
+    [Parameter] public string? RangeError { get; set; }
+    [Parameter] public EventCallback<DateTime?> OnFrom { get; set; }
+    [Parameter] public EventCallback<DateTime?> OnTo { get; set; }
+    [Parameter] public EventCallback OnRetry { get; set; }
+
+    /// <summary>The polite announcement of a user-chosen range or a range error.</summary>
+    [Parameter] public string Said { get; set; } = "";
+
+    /// <summary>Lead controls in the card head (the astronomy chart's segmented control).</summary>
+    [Parameter] public RenderFragment? HeadExtra { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private readonly string _uid = Guid.NewGuid().ToString("N")[..8];
+
+    private string Cls => $"acct-section wx-section wx-feed wx-feed-{Kind}";
+
+    private string RangeErrorId => $"wx-feed-range-err-{_uid}";
+
+    private static RenderFragment Text(string text) => b => b.AddContent(0, text);
+
+    private string? MetaText => Source ?? MetaOk;
+
+    private RenderFragment? MetaFragment => MetaText is null && Response is not { Stale: true } ? null : @<span class="wx-feed-meta">
+        @MetaText
+        @if (Response is { Stale: true } stale)
+        {
+            <span class="wx-feed-stale-inline">@(MetaText is null ? "" : " · ")Last checked @WeatherFeedText.Ago(stale.LastSuccessUtc)</span>
+        }
+    </span>;
+
+    private RenderFragment NotConfiguredText => CanOpenSettings
+        ? @<span>Weather isn’t set up on this instance. See <a class="wx-link" href="/settings">system settings</a>.</span>
+        : Text("Weather isn’t set up on this instance.");
+
+    private RenderFragment NoDataText => @<span>Nothing fetched yet. Odyssey fetches it from MET Norway on its own — check back later.@if (CanSetUp)
+        {
+            <text> Turn it on in <a class="wx-link" href="/weather-points">Weather points</a>.</text>
+        }</span>;
+}

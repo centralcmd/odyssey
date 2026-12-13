@@ -516,6 +516,18 @@ public partial class WeatherPointsPage
         Announce(message);
     }
 
+    /// <summary>The refresh announcement's tail when it queued the point's warnings or air quality (issue #699 §3.4).</summary>
+    internal static string FeedsQueuedText(int queued) =>
+        queued > 0 ? $" {queued} more {(queued == 1 ? "feed" : "feeds")} will update within a few minutes." : "";
+
+    /// <summary>A feed's switch on the row.</summary>
+    internal static bool FeedOn(ExistingWeatherPoint p, WeatherFeedKind kind) =>
+        p.Feeds.FirstOrDefault(f => f.Kind == kind)?.Enabled == true;
+
+    /// <summary>A feed's section shows while the feed is on or has fetched something (issue #699 §3.4).</summary>
+    internal static bool FeedShown(ExistingWeatherPoint p, WeatherFeedKind kind) =>
+        p.Feeds.FirstOrDefault(f => f.Kind == kind) is { } feed && (feed.Enabled || feed.LastSuccessUtc is not null);
+
     private async Task OnPurgedAsync()
     {
         OptionsCache.Invalidate();
@@ -526,6 +538,9 @@ public partial class WeatherPointsPage
             {
                 _pinned = null;
             }
+
+            // Only a date and a point id are kept per section; a deleted point's go with it.
+            WeatherFeedSections.Forget(PageState, target.WeatherPointId);
 
             await LoadAsync();
             Announce($"Weather point {target.Name} deleted.");
@@ -563,13 +578,14 @@ public partial class WeatherPointsPage
             await OnStatusAsync(result.Status);
             if (result.IsSuccess && result.Value is { } refreshed)
             {
-                Announce(refreshed.Fetched
+                Announce((refreshed.Fetched
                     ? $"Forecast for {p.Name} refreshed — issued {WeatherVisuals.Clock(refreshed.IssuedAtUtc)}."
                     : WeatherVisuals.IsPause(refreshed.ForecastFailureKind)
                         ? $"MET Norway has paused fetching for {p.Name} for up to 6 hours. A refresh can’t shorten the pause."
                         : refreshed.ForecastFailureKind is { } kind
                             ? $"The forecast for {p.Name} couldn’t be refreshed: {WeatherVisuals.FailureOf(kind)!.Label.ToLowerInvariant()}."
-                            : $"MET Norway has nothing newer for {p.Name} yet. It will be checked again on schedule.");
+                            : $"MET Norway has nothing newer for {p.Name} yet. It will be checked again on schedule.")
+                    + FeedsQueuedText(refreshed.FeedsQueued));
                 if (refreshed.Fetched)
                 {
                     _weatherReads.Forget(p.WeatherPointId);

@@ -1,0 +1,8 @@
+@using Odyssey.Dtos.Journal
+@* A pollutant: the formula aria-hidden, its spoken name sr-only (issue #699 §6.9). *@
+@{ var text = WeatherFeedText.Pollutant(Value); }
+<span class="wx-pollutant"><span aria-hidden="true">@text.Short</span><span class="odc-sr-only">@text.Spoken</span></span>
+
+@code {
+    [Parameter, EditorRequired] public AirQualityPollutant Value { get; set; }
+}

@@ -66,7 +66,8 @@ public class SettingsBoundsCatalogueTests
     [Fact]
     public void The_guard_covers_every_int_row()
     {
-        Assert.Equal(68, NumericRows.Count);
+        // 71 since issue #696 added the alert and air-quality intervals and the feed backfill limit.
+        Assert.Equal(71, NumericRows.Count);
         Assert.Equal(
             8,
             Settings.AllItems.Count(item => item.Control == Settings.SettingControl.Capacity));

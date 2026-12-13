@@ -24,7 +24,11 @@ public sealed record WeatherCandidate(
     bool ForecastEnabled,
     bool HistoryEnabled,
     bool IsTracked,
-    bool HasMeasuredHistory)
+    bool HasMeasuredHistory,
+    bool AlertsEnabled = false,
+    bool SunEnabled = false,
+    bool MoonEnabled = false,
+    bool AirQualityEnabled = false)
 {
     /// <summary>Forecast-eligible: the forecast is on (purging points are never loaded).</summary>
     public bool ForecastEligible => ForecastEnabled;
@@ -127,6 +131,10 @@ public static class NearestWeatherPoint
                     point.ForecastEnabled,
                     point.HistoryEnabled,
                     point.IsTracked,
+                    point.AlertsEnabled,
+                    point.SunEnabled,
+                    point.MoonEnabled,
+                    point.AirQualityEnabled,
                 })
             .ToListAsync(cancellationToken);
         if (rows.Count == 0)
@@ -142,7 +150,7 @@ public static class NearestWeatherPoint
         return rows
             .Select(r => new WeatherCandidate(
                 r.WeatherPointId, r.Name, r.Latitude, r.Longitude, r.TimeZoneId, r.ForecastEnabled, r.HistoryEnabled, r.IsTracked,
-                measured.Contains(r.WeatherPointId)))
+                measured.Contains(r.WeatherPointId), r.AlertsEnabled, r.SunEnabled, r.MoonEnabled, r.AirQualityEnabled))
             .ToList();
     }
 

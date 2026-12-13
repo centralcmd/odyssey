@@ -21,9 +21,33 @@
                                HistoryOff="@(!h.HistoryEnabled)" Meta="@WeatherVisuals.SourceLine(h.Name, h.DistanceKm)"
                                CanSetUp="CanSetUp" CanOpenSettings="CanOpenSettings" />
     }
+    @* The MET feeds (issue #699 §3.6), for ONE matched point each: the History match if it has the feed on, else the
+       Forecast match if it has, else none. Keyed {kind}:{pointId}, so a reload that changes the match remounts them. *@
+    @if (FeedPoint(weather, p => p.AlertsEnabled) is { } alerts)
+    {
+        <WeatherAlertsSection @key="@($"alerts:{alerts.WeatherPointId}")" WeatherPointId="alerts.WeatherPointId" PointName="@alerts.Name"
+                              Source="@WeatherVisuals.SourceLine(alerts.Name, alerts.DistanceKm)" StatePrefix="@WeatherFeedSections.LocationsPrefix"
+                              CanSetUp="CanSetUp" CanOpenSettings="CanOpenSettings" />
+    }
+    @if ((FeedPoint(weather, p => p.SunEnabled) ?? FeedPoint(weather, p => p.MoonEnabled)) is { } astro)
+    {
+        <WeatherAstronomySection @key="@($"astronomy:{astro.WeatherPointId}")" WeatherPointId="astro.WeatherPointId" PointName="@astro.Name"
+                                 Source="@WeatherVisuals.SourceLine(astro.Name, astro.DistanceKm)" StatePrefix="@WeatherFeedSections.LocationsPrefix"
+                                 CanSetUp="CanSetUp" CanOpenSettings="CanOpenSettings" />
+    }
+    @if (FeedPoint(weather, p => p.AirQualityEnabled) is { } air)
+    {
+        <WeatherAirQualitySection @key="@($"air-quality:{air.WeatherPointId}")" WeatherPointId="air.WeatherPointId" PointName="@air.Name"
+                                  Source="@WeatherVisuals.SourceLine(air.Name, air.DistanceKm)" StatePrefix="@WeatherFeedSections.LocationsPrefix"
+                                  CanSetUp="CanSetUp" CanOpenSettings="CanOpenSettings" />
+    }
 }
 
 @code {
+    /// <summary>The point a feed section shows on a place: the History match with the feed on, else the Forecast match.</summary>
+    internal static MatchedWeatherPoint? FeedPoint(LocationWeather weather, Func<MatchedWeatherPoint, bool> on) =>
+        weather.History is { } h && on(h) ? h : weather.Forecast is { } f && on(f) ? f : null;
+
     [Parameter, EditorRequired] public ExistingLocation Location { get; set; } = default!;
     [Parameter] public bool CanOpenPoints { get; set; }
     [Parameter, EditorRequired] public WeatherPointReads Reads { get; set; } = default!;

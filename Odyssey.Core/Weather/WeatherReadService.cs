@@ -446,7 +446,7 @@ public sealed class WeatherReadService
                    join site in context.WeatherPointSites.AsNoTracking()
                        on new { point.WeatherPointId, Version = point.CurrentSiteVersion } equals new { site.WeatherPointId, Version = site.SiteVersion }
                    where point.PurgeStartedAt == null
-                   select new { point.WeatherPointId, point.Name, point.ForecastEnabled, point.HistoryEnabled, site.Latitude, site.Longitude };
+                   select new { point.WeatherPointId, point.Name, point.ForecastEnabled, point.HistoryEnabled, point.AlertsEnabled, point.SunEnabled, point.MoonEnabled, point.AirQualityEnabled, site.Latitude, site.Longitude };
 
         List<WeatherPointOption> points;
         if (near is { } origin)
@@ -459,6 +459,10 @@ public sealed class WeatherReadService
                     Name = p.Name,
                     ForecastEnabled = p.ForecastEnabled,
                     HistoryEnabled = p.HistoryEnabled,
+                    AlertsEnabled = p.AlertsEnabled,
+                    SunEnabled = p.SunEnabled,
+                    MoonEnabled = p.MoonEnabled,
+                    AirQualityEnabled = p.AirQualityEnabled,
                     DistanceKm = WeatherDistance.Km(origin.Latitude, origin.Longitude, p.Latitude, p.Longitude),
                 })
                 .OrderBy(p => p.DistanceKm).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.WeatherPointId)
@@ -476,6 +480,10 @@ public sealed class WeatherReadService
                     Name = p.Name,
                     ForecastEnabled = p.ForecastEnabled,
                     HistoryEnabled = p.HistoryEnabled,
+                    AlertsEnabled = p.AlertsEnabled,
+                    SunEnabled = p.SunEnabled,
+                    MoonEnabled = p.MoonEnabled,
+                    AirQualityEnabled = p.AirQualityEnabled,
                 })
                 .ToListAsync(cancellationToken);
         }

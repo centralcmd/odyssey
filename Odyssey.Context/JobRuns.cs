@@ -183,6 +183,20 @@ public class WeatherJobRun : JobRun
 
     public int ObservationDaysStored { get; set; }
 
+    /// <summary>Feed requests sent (issue #696): forward, backfill and CAP lookups.</summary>
+    public int FeedRequestsAttempted { get; set; }
+
+    public int FeedRequestsFailed { get; set; }
+
+    /// <summary>The feed requests that were backfill, counted against the per-day limit.</summary>
+    public int FeedBackfillRequests { get; set; }
+
+    public int AlertsStored { get; set; }
+
+    public int AstronomyDaysStored { get; set; }
+
+    public int AirQualityStepsStored { get; set; }
+
     /// <summary>The most recent failure's kind, when a point failed.</summary>
     public WeatherFetchFailureKind? FailureKind { get; set; }
 

@@ -299,6 +299,56 @@ internal static partial class SystemSettingsRegistry
             Read = r => r.WeatherNearestMaxDistanceKm,
             Write = (dto, v) => dto.WeatherNearestMaxDistanceKm = v,
         },
+        // Weather point feeds (issue #696 §8): the same claim and cache key as the rest of the weather group.
+        new IntSetting
+        {
+            Key = SystemSettingsKeys.WeatherAlertsRefreshIntervalMinutes,
+            Min = SystemSettingsBounds.WeatherAlertsRefreshIntervalMinutesMin,
+            Max = SystemSettingsBounds.WeatherAlertsRefreshIntervalMinutesMax,
+            FieldName = nameof(SystemSettingsUpdate.WeatherAlertsRefreshIntervalMinutes),
+            RequiredClaim = PermissionClaims.SystemSettingsUpdate,
+            DefaultValue = Int(SystemSettingsDefaults.WeatherAlertsRefreshIntervalMinutes),
+            CacheKeyToEvict = WeatherSettingsLookup.CacheKey,
+            Read = r => r.WeatherAlertsRefreshIntervalMinutes,
+            Write = (dto, v) => dto.WeatherAlertsRefreshIntervalMinutes = v,
+        },
+        new IntSetting
+        {
+            Key = SystemSettingsKeys.WeatherAirQualityRefreshIntervalMinutes,
+            Min = SystemSettingsBounds.WeatherAirQualityRefreshIntervalMinutesMin,
+            Max = SystemSettingsBounds.WeatherAirQualityRefreshIntervalMinutesMax,
+            FieldName = nameof(SystemSettingsUpdate.WeatherAirQualityRefreshIntervalMinutes),
+            RequiredClaim = PermissionClaims.SystemSettingsUpdate,
+            DefaultValue = Int(SystemSettingsDefaults.WeatherAirQualityRefreshIntervalMinutes),
+            CacheKeyToEvict = WeatherSettingsLookup.CacheKey,
+            Read = r => r.WeatherAirQualityRefreshIntervalMinutes,
+            Write = (dto, v) => dto.WeatherAirQualityRefreshIntervalMinutes = v,
+        },
+        new IntSetting
+        {
+            Key = SystemSettingsKeys.WeatherFeedBackfillDailyLimit,
+            Min = SystemSettingsBounds.WeatherFeedBackfillDailyLimitMin,
+            Max = SystemSettingsBounds.WeatherFeedBackfillDailyLimitMax,
+            FieldName = nameof(SystemSettingsUpdate.WeatherFeedBackfillDailyLimit),
+            RequiredClaim = PermissionClaims.SystemSettingsUpdate,
+            DefaultValue = Int(SystemSettingsDefaults.WeatherFeedBackfillDailyLimit),
+            CacheKeyToEvict = WeatherSettingsLookup.CacheKey,
+            Read = r => r.WeatherFeedBackfillDailyLimit,
+            Write = (dto, v) => dto.WeatherFeedBackfillDailyLimit = v,
+        },
+        new StringSetting
+        {
+            Key = SystemSettingsKeys.WeatherAlertsLanguage,
+            FieldName = nameof(SystemSettingsUpdate.WeatherAlertsLanguage),
+            RequiredClaim = PermissionClaims.SystemSettingsUpdate,
+            DefaultValue = SystemSettingsDefaults.WeatherAlertsLanguage,
+            CacheKeyToEvict = WeatherSettingsLookup.CacheKey,
+            MaxLength = WeatherAlertRules.LanguageMaxLength,
+            Validator = WeatherRules.ValidateAlertsLanguage,
+            ReadValidator = WeatherRules.ValidateAlertsLanguage,
+            Read = r => r.WeatherAlertsLanguage,
+            Write = (dto, v) => dto.WeatherAlertsLanguage = v,
+        },
         // GUID shape only here. Selectability (a point with forecast on, not purging) is a question about
         // other tables, so SystemSettingsService asks IWeatherPointRules inside the write's
         // transaction — the one key that takes that path, which a guard test pins.

@@ -22,11 +22,12 @@ namespace Odyssey.Client.Tests;
 /// units, the Admin menu by claim and state, and the dashboard card's states.
 /// </summary>
 [Collection(nameof(WeatherWidgetSeam))]
-public class WeatherClientTests : IDisposable
+public partial class WeatherClientTests : IDisposable
 {
     public void Dispose()
     {
         WeatherWidget.LocalNow = static () => DateTime.Now;
+        WeatherFeedText.UtcNow = static () => DateTime.UtcNow;
     }
 
     // ── Symbols and units ────────────────────────────────────────────────────────────────────────
@@ -543,7 +544,7 @@ public class WeatherClientTests : IDisposable
         card.WaitForAssertion(() => Assert.Equal(4, card.Find(".wx-day-facts").QuerySelectorAll(".wx-day-fact").Length));
 
         await card.InvokeAsync(() => card.Find("button[aria-label='Weather card settings']").Click());
-        var boxes = card.FindAll(".wx-show input[type=checkbox]");
+        var boxes = card.FindAll(".wx-show:not(.wx-show-feeds) input[type=checkbox]");
         Assert.Equal(6, boxes.Count);
         Assert.All(boxes, b => Assert.NotNull(card.Find($"#{b.GetAttribute("aria-describedby")}")));
         await card.InvokeAsync(() => card.Find($"#{boxes[3].Id}").Change(false));

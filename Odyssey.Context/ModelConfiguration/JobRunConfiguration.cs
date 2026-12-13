@@ -73,7 +73,10 @@ internal sealed class JobRunConfiguration : IEntityTypeConfiguration<JobRun>
                 + " AND COALESCE(`AudioReleased`, 0) >= 0 AND COALESCE(`AudioBytesReleased`, 0) >= 0"
                 + " AND COALESCE(`ImportsCompleted`, 0) >= 0 AND COALESCE(`ImportsFailed`, 0) >= 0"
                 + " AND COALESCE(`ImportsRefused`, 0) >= 0 AND COALESCE(`ImportsPurged`, 0) >= 0"
-                + " AND COALESCE(`ImportFilesReleased`, 0) >= 0");
+                + " AND COALESCE(`ImportFilesReleased`, 0) >= 0"
+                + " AND COALESCE(`FeedRequestsAttempted`, 0) >= 0 AND COALESCE(`FeedRequestsFailed`, 0) >= 0"
+                + " AND COALESCE(`FeedBackfillRequests`, 0) >= 0 AND COALESCE(`AlertsStored`, 0) >= 0"
+                + " AND COALESCE(`AstronomyDaysStored`, 0) >= 0 AND COALESCE(`AirQualityStepsStored`, 0) >= 0");
             // FinishedAtUtc is NULL only on a Running row or an open held period, and always NULL on a Running one.
             tb.HasCheckConstraint(
                 "CK_JobRuns_FinishedMatchesStatus",

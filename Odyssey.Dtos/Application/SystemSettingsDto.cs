@@ -265,6 +265,18 @@ public sealed record SystemSettingsDto
     /// <summary>A place uses the nearest weather point within this many kilometres (issue #665).</summary>
     public int WeatherNearestMaxDistanceKm { get; set; }
 
+    /// <summary>How often a point's MET warnings are refreshed (issue #696).</summary>
+    public int WeatherAlertsRefreshIntervalMinutes { get; set; }
+
+    /// <summary>How often a point's air-quality forecast is refreshed (issue #696).</summary>
+    public int WeatherAirQualityRefreshIntervalMinutes { get; set; }
+
+    /// <summary>Backfill requests per weather point and feed per day; 0 pauses backfill (issue #696).</summary>
+    public int WeatherFeedBackfillDailyLimit { get; set; }
+
+    /// <summary>The language alert text is fetched in: <c>en</c> or <c>no</c> (issue #696).</summary>
+    public string WeatherAlertsLanguage { get; set; } = string.Empty;
+
     /// <summary>The household default weather location id, or empty for none.</summary>
     public string WeatherDefaultPointId { get; set; } = string.Empty;
 

@@ -1,0 +1,14 @@
+@using Odyssey.Client.Components
+@*
+    WeatherFeedRetry — a feed's Try again that stays mounted while its retry runs (issue #699 §3.1; design system ·
+    Weather.jsx WxRetry): aria-disabled and "Trying again…", never removed from under focus.
+*@
+<OdsButton Variant="OdsButtonVariant.Outlined" Icon="refresh" AriaDisabled="Busy" OnClick="Click">@(Busy ? "Trying again…" : "Try again")</OdsButton>
+
+@code {
+    [Parameter] public bool Busy { get; set; }
+
+    [Parameter] public EventCallback OnRetry { get; set; }
+
+    private Task Click() => Busy ? Task.CompletedTask : OnRetry.InvokeAsync();
+}

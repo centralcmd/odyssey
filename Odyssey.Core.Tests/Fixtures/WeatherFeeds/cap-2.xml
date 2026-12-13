@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+  <identifier>2.49.0.1.578.0.20261206112750.080</identifier>
+  <sender>meteorologi@met.no</sender>
+  <sent>2026-12-07T10:23:43+00:00</sent>
+  <status>Actual</status>
+  <msgType>Alert</msgType>
+  <scope>Public</scope>
+  <code>profile:cap:https://git.smhi.se/metcoop/metcoop-cap-profile/blob/version-1.0/metcoop-cap-profile.md</code>
+  <incidents>0000052595</incidents>
+  <info>
+    <language>no</language>
+    <category>Met</category>
+    <category>Transport</category>
+    <category>Infra</category>
+    <event>Snø</event>
+    <responseType>Monitor</responseType>
+    <urgency>Future</urgency>
+    <severity>Moderate</severity>
+    <certainty>Likely</certainty>
+    <eventCode>
+        <valueName>OET:v1.0</valueName>
+        <value>OET-184</value>
+    </eventCode>
+    <eventCode>
+        <valueName>eventType</valueName>
+        <value>snow</value>
+    </eventCode>
+    <onset>2026-12-07T15:00:00+00:00</onset>
+    <expires>2026-12-08T15:00:00+00:00</expires>
+    <senderName>Meteorologisk Institutt</senderName>
+    <headline>Snø, gult nivå, Deler av Troms, Vest-Finnmark og nordlige deler av Nordland, 2026-12-07T15:00:00+00:00, 2026-12-08T15:00:00+00:00</headline>
+    <description>Lokalt kan det komme 20-30 cm snø på 24 timer. Noen områder vil oppleve mindre snø, og i lavlandet vil nedbøren periodevis komme som sludd. Plasserinen av de største snømengdene er usikker. 
+
+
+</description>
+    <instruction>Lokalt vanskelige kjøreforhold: Beregn ekstra tid til transport og kjøring. Bruk riktige dekk og kjør etter forholdene. Sjekk veimeldinger på vegvesen.no/trafikk. Forsinkelser ved reise: Følg råd og sjekk status fra transportaktører. </instruction>
+    <web>https://www.met.no/vaer-og-klima/ekstremvaervarsler-og-andre-farevarsler/vaerfenomener-som-kan-gi-farevarsel-fra-met/sno</web>
+    <contact>https://www.met.no/kontakt-oss</contact>
+    <parameter>
+        <valueName>eventEndingTime</valueName>
+        <value>2026-12-08T15:00:00+00:00</value>
+    </parameter>
+    <parameter>
+        <valueName>consequences</valueName>
+        <value>Lokalt vanskelige kjøreforhold: Noen reiser vil kunne få lengre reisetid. Forsinkelser ved reise: Forsinkelser i flytrafikken og offentlig transport kan forekomme. Mulighet for stengte veier på fjellet: Snøfokk i fjellet gir redusert sikt og mulighet for kolonnekjøring eller stengte veier. </value>
+    </parameter>
+    <parameter>
+        <valueName>eventAwarenessName</valueName>
+        <value>Snø</value>
+    </parameter>
+    <parameter>        
+        <valueName>awareness_level</valueName>
+        <value>2; yellow; Moderate</value>
+    </parameter>
+    <parameter>
+    <valueName>riskMatrixColor</valueName>
+    <value>Yellow</value>
+    </parameter>
+    <parameter>
+        <valueName>awarenessSeriousness</valueName>
+        <value>Utfordrende situasjon</value>
+    </parameter>
+    <parameter>
+        <valueName>awareness_type</valueName>
+        <value>2; snow-ice</value>
+    </parameter>
+    <parameter>
+        <valueName>triggerLevel</valueName>
+        <value>15cm/24h</value>
+    </parameter>
+    <parameter>
+        <valueName>awarenessResponse</valueName>
+        <value>Følg med</value>
+    </parameter>
+    <parameter>
+        <valueName>geographicDomain</valueName>
+        <value>land</value>
+    </parameter>
+    <parameter>
+	    <valueName>administrativeId</valueName>
+	    <value>county:56</value>
+    </parameter>
+    <parameter>
+	    <valueName>administrativeId</valueName>
+	    <value>county:18</value>
+    </parameter>
+    <parameter>
+	    <valueName>administrativeId</valueName>
+	    <value>county:55</value>
+    </parameter>
+    <parameter>
+    <valueName>MunicipalityId</valueName>
+    <value>1806;1851;1853;1870;5501;5503;5510;5512;5514;5516;5518;5520;5522;5524;5526;5528;5530;5532;5534;5536;5538;5540;5542;5544;5546;5601;5614;5616</value>
+    </parameter>
+    <resource>
+        <resourceDesc>Kart over Snø, gult nivå, Deler av Troms, Vest-Finnmark og nordlige deler av Nordland, 2026-12-07T15:00:00+00:00, 2026-12-08T15:00:00+00:00</resourceDesc>
+        <mimeType>image/png</mimeType>
+        <uri>https://slaps.met.no/cap-images/891b87a4-0604-44d0-8761-1cad5d5b420d.png</uri>
+    </resource>
+    <area>
+      <areaDesc>Deler av Troms, Vest-Finnmark og nordlige deler av Nordland</areaDesc>
+      
+          <polygon>69.2591,16.9068 68.9264,15.6475 68.5724,15.5656 68.4505,16.3073 68.483,17.2154 68.4128,17.6902 68.3514,18.0005 68.5758,18.3824 68.5395,18.8889 68.7137,19.1841 69.0427,20.0747 69.0557,20.517 69.1004,20.6792 69.0326,20.9803 69.0757,21.0887 69.2166,21.0033 69.3107,21.358 69.459,22.277 69.7027,22.617 70.0712,22.8974 70.2099,22.9882 70.4276,22.9155 70.3145,21.7517 69.9808,20.1841 69.9218,18.8404 69.7504,18.3072 69.3168,16.8614 69.2591,16.9068 69.2591,16.9068 69.2591,16.9068</polygon>
+    <altitude>200</altitude>
+    <ceiling>9000</ceiling>
+    </area>
+  </info>
+  <info>
+    <language>en-GB</language>
+    <category>Met</category>
+    <category>Transport</category>
+    <category>Infra</category>
+    <event>Snow</event>
+    <responseType>Monitor</responseType>
+    <urgency>Future</urgency>
+    <severity>Moderate</severity>
+    <certainty>Likely</certainty>
+    <eventCode>
+        <valueName>OET:v1.0</valueName>
+        <value>OET-184</value>
+    </eventCode>
+    <eventCode>
+        <valueName>eventType</valueName>
+        <value>snow</value>
+    </eventCode>
+    <onset>2026-12-07T15:00:00+00:00</onset>
+    <expires>2026-12-08T15:00:00+00:00</expires>
+    <senderName>MET Norway</senderName>
+    <headline>Snow, yellow level, Parts of Troms, West-Finnmark and northern parts of Nordland, 2026-12-07T15:00:00+00:00, 2026-12-08T15:00:00+00:00</headline>
+    <description>Locally 20–30 cm of snow is expected over 24 hours. Some areas will get less or no snow, and in the lowlands the precipitation may at times fall as sleet. The positioning of the showers is uncertain.</description>
+    <instruction>Locally difficult driving conditions: Allow extra time for travel and driving. Use appropriate tires and drive according to the conditions. Check road reports on vegvesen.no/trafikk. Travel delays: Follow advice and check status from transport operators. </instruction>
+    <web>https://www.met.no/vaer-og-klima/ekstremvaervarsler-og-andre-farevarsler/vaerfenomener-som-kan-gi-farevarsel-fra-met/sno</web>
+    <contact>https://www.met.no/en/contact-us</contact>
+    <parameter>
+        <valueName>eventEndingTime</valueName>
+        <value>2026-12-08T15:00:00+00:00</value>
+    </parameter>
+    <parameter>
+        <valueName>consequences</valueName>
+        <value>Locally difficult driving conditions: Some trips may experience longer travel times. Travel delays: Air traffic and public transportation delays may occur. Possibility of closed mountain roads: Snow drift in the mountains will reduce visibility, with the possibility of convoy driving or closed roads. </value>
+    </parameter>
+    <parameter>
+        <valueName>eventAwarenessName</valueName>
+        <value>Snow</value>
+    </parameter>
+    <parameter>        
+        <valueName>awareness_level</valueName>
+        <value>2; yellow; Moderate</value>
+    </parameter>
+    <parameter>
+    <valueName>riskMatrixColor</valueName>
+    <value>Yellow</value>
+    </parameter>
+    <parameter>
+        <valueName>awarenessSeriousness</valueName>
+        <value>Challenging situation</value>
+    </parameter>
+    <parameter>
+        <valueName>awareness_type</valueName>
+        <value>2; snow-ice</value>
+    </parameter>
+    <parameter>
+        <valueName>triggerLevel</valueName>
+        <value>15cm/24h</value>
+    </parameter>
+    <parameter>
+        <valueName>awarenessResponse</valueName>
+        <value>Be aware</value>
+    </parameter>
+    <parameter>
+        <valueName>geographicDomain</valueName>
+        <value>land</value>
+    </parameter>
+    <parameter>
+	    <valueName>administrativeId</valueName>
+	    <value>county:56</value>
+    </parameter>
+    <parameter>
+	    <valueName>administrativeId</valueName>
+	    <value>county:18</value>
+    </parameter>
+    <parameter>
+	    <valueName>administrativeId</valueName>
+	    <value>county:55</value>
+    </parameter>
+    <parameter>
+    <valueName>MunicipalityId</valueName>
+    <value>1806;1851;1853;1870;5501;5503;5510;5512;5514;5516;5518;5520;5522;5524;5526;5528;5530;5532;5534;5536;5538;5540;5542;5544;5546;5601;5614;5616</value>
+    </parameter>
+    <resource>
+        <resourceDesc>Map over Snow, yellow level, Parts of Troms, West-Finnmark and northern parts of Nordland, 2026-12-07T15:00:00+00:00, 2026-12-08T15:00:00+00:00</resourceDesc>
+        <mimeType>image/png</mimeType>
+        <uri>https://slaps.met.no/cap-images/891b87a4-0604-44d0-8761-1cad5d5b420d.png</uri>
+    </resource>
+    <area>
+      <areaDesc>Parts of Troms, West-Finnmark and northern parts of Nordland</areaDesc>
+      
+          <polygon>69.2591,16.9068 68.9264,15.6475 68.5724,15.5656 68.4505,16.3073 68.483,17.2154 68.4128,17.6902 68.3514,18.0005 68.5758,18.3824 68.5395,18.8889 68.7137,19.1841 69.0427,20.0747 69.0557,20.517 69.1004,20.6792 69.0326,20.9803 69.0757,21.0887 69.2166,21.0033 69.3107,21.358 69.459,22.277 69.7027,22.617 70.0712,22.8974 70.2099,22.9882 70.4276,22.9155 70.3145,21.7517 69.9808,20.1841 69.9218,18.8404 69.7504,18.3072 69.3168,16.8614 69.2591,16.9068 69.2591,16.9068 69.2591,16.9068</polygon>
+    <altitude>200</altitude>
+    <ceiling>9000</ceiling>
+    </area>
+  </info>
+</alert>

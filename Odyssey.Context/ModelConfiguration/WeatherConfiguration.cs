@@ -160,3 +160,97 @@ internal sealed class WeatherObservationStationConfiguration : IEntityTypeConfig
         });
     }
 }
+
+// Weather point feeds (issue #696 §4). The small settings-shaped tables (schedules, archive coverage) cascade with the
+// point and the references with their alert; the three bulk tables (alerts, astronomy days, air-quality steps)
+// reference the point with RESTRICT, so a point delete goes through the batched purger.
+
+internal sealed class WeatherFeedScheduleConfiguration : IEntityTypeConfiguration<WeatherFeedSchedule>
+{
+    public void Configure(EntityTypeBuilder<WeatherFeedSchedule> entity)
+    {
+        entity.HasOne<WeatherPoint>()
+            .WithMany()
+            .HasForeignKey(schedule => schedule.WeatherPointId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        entity.Property(schedule => schedule.Kind).HasConversion<int>();
+        entity.Property(schedule => schedule.FailureKind).HasConversion<int?>();
+        entity.Property(schedule => schedule.BackfillFailureKind).HasConversion<int?>();
+        entity.ToTable(tb =>
+        {
+            tb.HasCheckConstraint("CK_WeatherFeedSchedules_KindKnown", "`Kind` IN (1, 2, 3, 4)");
+            tb.HasCheckConstraint("CK_WeatherFeedSchedules_CountersNonNegative",
+                "`ConsecutiveFailures` >= 0 AND `BackfillConsecutiveFailures` >= 0 AND `BackfillRequestsUsed` >= 0");
+        });
+    }
+}
+
+internal sealed class WeatherAlertArchiveMonthConfiguration : IEntityTypeConfiguration<WeatherAlertArchiveMonth>
+{
+    public void Configure(EntityTypeBuilder<WeatherAlertArchiveMonth> entity)
+    {
+        entity.HasOne<WeatherPoint>()
+            .WithMany()
+            .HasForeignKey(month => month.WeatherPointId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        entity.ToTable(tb => tb.HasCheckConstraint("CK_WeatherAlertArchiveMonths_FirstOfMonth", "DAYOFMONTH(`Period`) = 1"));
+    }
+}
+
+internal sealed class WeatherAlertConfiguration : IEntityTypeConfiguration<WeatherAlert>
+{
+    public void Configure(EntityTypeBuilder<WeatherAlert> entity)
+    {
+        entity.HasOne<WeatherPoint>()
+            .WithMany()
+            .HasForeignKey(alert => alert.WeatherPointId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        entity.HasMany(alert => alert.References)
+            .WithOne()
+            .HasForeignKey(reference => reference.WeatherAlertId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        entity.Property(alert => alert.MessageType).HasConversion<int>();
+        entity.Property(alert => alert.GeographicDomain).HasConversion<int?>();
+        entity.Property(alert => alert.Source).HasConversion<int>();
+        entity.ToTable(tb =>
+        {
+            tb.HasCheckConstraint("CK_WeatherAlerts_MessageTypeKnown", "`MessageType` IN (1, 2, 3)");
+            tb.HasCheckConstraint("CK_WeatherAlerts_AwarenessLevel", "`AwarenessLevel` BETWEEN 1 AND 4");
+            tb.HasCheckConstraint("CK_WeatherAlerts_SourceKnown", "`Source` IN (1, 2)");
+            tb.HasCheckConstraint("CK_WeatherAlerts_DomainKnown", "`GeographicDomain` IS NULL OR `GeographicDomain` IN (1, 2)");
+            tb.HasCheckConstraint("CK_WeatherAlerts_Language", "`Language` IN ('en', 'no')");
+        });
+    }
+}
+
+internal sealed class WeatherAstronomyDayConfiguration : IEntityTypeConfiguration<WeatherAstronomyDay>
+{
+    public void Configure(EntityTypeBuilder<WeatherAstronomyDay> entity)
+    {
+        entity.HasOne<WeatherPoint>()
+            .WithMany()
+            .HasForeignKey(day => day.WeatherPointId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        entity.ToTable(tb =>
+        {
+            tb.HasCheckConstraint("CK_WeatherAstronomyDays_HasHalf", "`SunFetchedAtUtc` IS NOT NULL OR `MoonFetchedAtUtc` IS NOT NULL");
+            tb.HasCheckConstraint("CK_WeatherAstronomyDays_MoonPhase", "`MoonPhaseDeg` IS NULL OR (`MoonPhaseDeg` >= 0 AND `MoonPhaseDeg` < 360)");
+        });
+    }
+}
+
+internal sealed class WeatherAirQualityStepConfiguration : IEntityTypeConfiguration<WeatherAirQualityStep>
+{
+    public void Configure(EntityTypeBuilder<WeatherAirQualityStep> entity)
+    {
+        entity.HasOne<WeatherPoint>()
+            .WithMany()
+            .HasForeignKey(step => step.WeatherPointId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}

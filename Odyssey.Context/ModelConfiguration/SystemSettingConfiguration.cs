@@ -118,6 +118,12 @@ internal sealed class SystemSettingConfiguration : IEntityTypeConfiguration<Syst
             // Nearest weather point (issue #665): a place uses the nearest point within 50 km.
             new SystemSetting { Key = SystemSettingsKeys.WeatherNearestMaxDistanceKm, Value = "50", UpdatedAt = seededAt },
             new SystemSetting { Key = SystemSettingsKeys.WeatherDefaultPointId, Value = SystemSettingsDefaults.WeatherDefaultPointId, UpdatedAt = seededAt },
+            // Weather point feeds (issue #696): warnings every 12 h, air quality hourly, 250 backfill requests per
+            // point and feed a day, alert text in English.
+            new SystemSetting { Key = SystemSettingsKeys.WeatherAlertsRefreshIntervalMinutes, Value = "720", UpdatedAt = seededAt },
+            new SystemSetting { Key = SystemSettingsKeys.WeatherAirQualityRefreshIntervalMinutes, Value = "60", UpdatedAt = seededAt },
+            new SystemSetting { Key = SystemSettingsKeys.WeatherFeedBackfillDailyLimit, Value = "250", UpdatedAt = seededAt },
+            new SystemSetting { Key = SystemSettingsKeys.WeatherAlertsLanguage, Value = "en", UpdatedAt = seededAt },
             // The file-analysis kill switch, model and destination (issue #439). Seeded to today's
             // effective values, so a default install is behaviourally identical: analysis OFF,
             // claude-sonnet-5, api.anthropic.com.

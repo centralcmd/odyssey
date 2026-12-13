@@ -120,6 +120,9 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
         { "GET", "/api/weather/points/options" },
         { "GET", "/api/weather/preferences" },
         { "PUT", "/api/weather/preferences" },
+        { "GET", "/api/weather/alerts" },
+        { "GET", "/api/weather/astronomy" },
+        { "GET", "/api/weather/air-quality" },
     };
 
     [Theory]
@@ -528,7 +531,8 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
         Assert.Equal(JsonValueKind.Null, weather.GetProperty("forecast").ValueKind);
         var history = weather.GetProperty("history");
         Assert.Equal(
-            ["weatherPointId", "name", "distanceKm", "forecastEnabled", "historyEnabled", "hasStoredHistory", "timeZoneMismatch"],
+            ["weatherPointId", "name", "distanceKm", "forecastEnabled", "historyEnabled", "hasStoredHistory", "timeZoneMismatch",
+             "alertsEnabled", "sunEnabled", "moonEnabled", "airQualityEnabled"],
             history.EnumerateObject().Select(p => p.Name));
         Assert.Equal((point.WeatherPointId, 1), (history.GetProperty("weatherPointId").GetGuid(), history.GetProperty("distanceKm").GetInt32()));
         Assert.False(raw.RootElement.TryGetProperty("weatherPoint", out _));
@@ -552,7 +556,9 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
         using var plain = JsonDocument.Parse(await client.GetStringAsync("/api/weather/points/options"));
         Assert.Equal(["points", "householdDefaultPointId"], plain.RootElement.EnumerateObject().Select(p => p.Name));
         var entry = Assert.Single(plain.RootElement.GetProperty("points").EnumerateArray());
-        Assert.Equal(["weatherPointId", "name", "forecastEnabled", "historyEnabled", "distanceKm"], entry.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(
+            ["weatherPointId", "name", "forecastEnabled", "historyEnabled", "alertsEnabled", "sunEnabled", "moonEnabled", "airQualityEnabled", "distanceKm"],
+            entry.EnumerateObject().Select(p => p.Name));
         Assert.Equal(JsonValueKind.Null, entry.GetProperty("distanceKm").ValueKind);
 
         using var near = JsonDocument.Parse(await client.GetStringAsync($"/api/weather/points/options?nearLocationId={place.LocationId}"));
@@ -1820,6 +1826,157 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
         {
             Assert.True(before[i] == after[i], $"{paths[i]} changed when only the windows did:\n{before[i]}\n---\n{after[i]}");
         }
+    }
+
+    // ── Feeds (issue #696) ───────────────────────────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData("/api/weather/alerts")]
+    [InlineData("/api/weather/astronomy")]
+    [InlineData("/api/weather/air-quality")]
+    public async Task Feed_reads_are_private_no_store_and_404_an_unknown_explicit_point(string path)
+    {
+        using var client = Factory.ClientFor(Reader);
+
+        var response = await client.GetAsync($"{path}?weatherPointId={Guid.NewGuid()}");
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+
+        using var admin = Factory.ClientFor(Admin);
+        var point = await CreatePointAsync(admin, $"Feeds {Guid.NewGuid():N}"[..20], forecast: false, history: false);
+        var ok = await client.GetAsync($"{path}?weatherPointId={point.WeatherPointId}");
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        var cache = ok.Headers.CacheControl!;
+        Assert.True(cache.Private && cache.NoStore);
+        using var body = JsonDocument.Parse(await ok.Content.ReadAsStringAsync());
+        Assert.Equal("FeedDisabled", body.RootElement.GetProperty("status").GetString());
+        Assert.False(body.RootElement.GetProperty("feedEnabled").GetBoolean());
+        Assert.Equal("Explicit", body.RootElement.GetProperty("resolvedFrom").GetString());
+    }
+
+    [Fact]
+    public async Task A_stored_active_alert_reads_back_in_the_ok_wire_shape()
+    {
+        var factory = Factory;
+        using var admin = factory.ClientFor(Admin);
+        var point = await CreatePointAsync(admin, $"Alerts {Guid.NewGuid():N}"[..20], forecast: false, history: false);
+        var now = DateTime.UtcNow;
+        var starts = new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0, DateTimeKind.Utc).AddHours(-1);
+        using (var scope = factory.Services.CreateScope())
+        {
+            // Stored behind the API's back: the job is not part of this tier.
+            var context = scope.ServiceProvider.GetRequiredService<OdysseyContext>();
+            var row = await context.WeatherPoints.SingleAsync(p => p.WeatherPointId == point.WeatherPointId);
+            row.AlertsEnabled = true;
+            context.WeatherAlerts.Add(new WeatherAlert
+            {
+                WeatherAlertId = Guid.NewGuid(),
+                WeatherPointId = point.WeatherPointId,
+                SiteVersion = 1,
+                ProviderAlertId = "2.49.0.1.578.0.20261202130415.097",
+                MessageType = WeatherAlertMessageType.Update,
+                Event = "rain",
+                EventName = "Rain",
+                AwarenessLevel = 3,
+                AwarenessType = 10,
+                Title = "Orange warning for rain",
+                Area = "Oslo",
+                MoreInfoUrl = "https://www.met.no/",
+                StartsAtUtc = starts,
+                EndsAtUtc = starts.AddHours(6),
+                Language = "en",
+                Source = WeatherAlertSource.Recent,
+                FirstSeenUtc = starts,
+                LastSeenUtc = starts,
+            });
+            await context.SaveChangesAsync();
+        }
+
+        using var client = factory.ClientFor(Reader);
+        var response = await client.GetAsync($"/api/weather/alerts?weatherPointId={point.WeatherPointId}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var root = body.RootElement;
+        Assert.Equal("Ok", root.GetProperty("status").GetString());
+        Assert.True(root.GetProperty("feedEnabled").GetBoolean());
+        var alert = Assert.Single(root.GetProperty("alerts").EnumerateArray().ToList());
+        Assert.Equal("2.49.0.1.578.0.20261202130415.097", alert.GetProperty("providerAlertId").GetString());
+        Assert.Equal("Update", alert.GetProperty("messageType").GetString());
+        Assert.True(alert.GetProperty("isActive").GetBoolean());
+        Assert.False(alert.GetProperty("isUpcoming").GetBoolean());
+        Assert.False(alert.GetProperty("isSuperseded").GetBoolean());
+        Assert.Equal(3, alert.GetProperty("awarenessLevel").GetInt32());
+        Assert.Equal("Orange", alert.GetProperty("awarenessColour").GetString());
+        Assert.Equal("https://www.met.no/", alert.GetProperty("moreInfoUrl").GetString());
+        Assert.Equal(starts, alert.GetProperty("startsAt").GetDateTimeOffset().UtcDateTime);
+        Assert.False(alert.TryGetProperty("capUrl", out _));
+    }
+
+    [Theory]
+    [InlineData("/api/weather/alerts?from=2026-12-01")]
+    [InlineData("/api/weather/alerts?from=2026-12-02&to=2026-12-01")]
+    [InlineData("/api/weather/alerts?from=2025-01-01&to=2026-12-01")]
+    [InlineData("/api/weather/astronomy?from=2026-12-02&to=2026-12-01")]
+    [InlineData("/api/weather/astronomy?from=1949-12-31")]
+    [InlineData("/api/weather/air-quality?fromUtc=2026-12-02T00:00:00Z&toUtc=2026-12-01T00:00:00Z")]
+    [InlineData("/api/weather/air-quality?fromUtc=2026-11-01T00:00:00Z&toUtc=2026-12-10T00:00:00Z")]
+    [InlineData("/api/weather/alerts?weatherPointId=not-a-guid")]
+    public async Task Invalid_feed_ranges_are_400(string path)
+    {
+        using var client = Factory.ClientFor(Reader);
+
+        var response = await client.GetAsync(path);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Astronomy_past_the_forward_range_is_a_400_naming_the_field()
+    {
+        using var admin = Factory.ClientFor(Admin);
+        var point = await CreatePointAsync(admin, $"Astro {Guid.NewGuid():N}"[..20], forecast: false, history: false);
+        using var client = Factory.ClientFor(Reader);
+        var far = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(WeatherRules.AstronomyForwardDays + 2).ToString("yyyy-MM-dd");
+
+        var response = await client.GetAsync($"/api/weather/astronomy?weatherPointId={point.WeatherPointId}&from={far}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+        Assert.Contains("from", problem!.Errors.Keys, StringComparer.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Feed_switches_round_trip_and_the_admin_row_carries_four_feeds()
+    {
+        using var client = Factory.ClientFor(Admin);
+        var request = NewPoint($"Switch {Guid.NewGuid():N}"[..20], forecast: false, history: false);
+        request.AlertsEnabled = true;
+        request.AirQualityEnabled = true;
+        var created = await client.PostAsJsonAsync("/api/weather/points", request);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var point = (await created.Content.ReadFromJsonAsync<ExistingWeatherPoint>(Json))!;
+
+        Assert.Equal(["Alerts", "Sun", "Moon", "AirQuality"], point.Feeds.Select(f => f.Kind.ToString()));
+        Assert.True(point.Feeds[0].Enabled);
+        Assert.False(point.Feeds[1].Enabled);
+
+        // A PUT without the switches keeps them; extra members ("feeds", "alerts") change nothing.
+        var update = Update(point);
+        var body = JsonSerializer.SerializeToNode(update, Json)!.AsObject();
+        body["feeds"] = new System.Text.Json.Nodes.JsonArray();
+        body["alerts"] = new System.Text.Json.Nodes.JsonArray();
+        var put = await client.PutAsync($"/api/weather/points/{point.WeatherPointId}",
+            new StringContent(body.ToJsonString(), System.Text.Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.OK, put.StatusCode);
+
+        var read = (await client.GetFromJsonAsync<ExistingWeatherPoint>($"/api/weather/points/{point.WeatherPointId}", Json))!;
+        Assert.True(read.Feeds[0].Enabled);
+        Assert.True(read.Feeds[3].Enabled);
+
+        var refresh = await client.PostAsync($"/api/weather/points/{point.WeatherPointId}/refresh", null);
+        Assert.Equal(HttpStatusCode.OK, refresh.StatusCode);
+        var queued = (await refresh.Content.ReadFromJsonAsync<WeatherRefreshResult>(Json))!;
+        Assert.Equal(2, queued.FeedsQueued);
     }
 
     /// <summary>The class's shared host: every caller's claims travel per request (<see cref="SharedApiHostClients"/>).</summary>

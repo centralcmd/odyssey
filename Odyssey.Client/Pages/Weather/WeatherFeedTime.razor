@@ -1,0 +1,23 @@
+@*
+    WeatherFeedTime — a MET feed time as <time datetime> with its offset (issue #699 §6.7; design system · Weather.jsx
+    WxTime): the short visible form in the point's own clock, then the full date for a screen reader, so a time far
+    ahead or in a long range is never ambiguous.
+*@
+<time datetime="@WeatherFeedText.Iso(Value)">@Visible<span class="odc-sr-only">@($", {WeatherFeedText.LongDate(Value)}")</span></time>
+
+@code {
+    /// <summary>How the visible part reads.</summary>
+    public enum Form { Clock, DayClock, ShortDateClock }
+
+    /// <summary>The instant, carrying the point's offset.</summary>
+    [Parameter, EditorRequired] public DateTimeOffset Value { get; set; }
+
+    [Parameter] public Form Show { get; set; } = Form.DayClock;
+
+    private string Visible => Show switch
+    {
+        Form.Clock => WeatherFeedText.Clock(Value),
+        Form.ShortDateClock => WeatherFeedText.ShortDateClock(Value),
+        _ => WeatherFeedText.DayClock(Value),
+    };
+}
