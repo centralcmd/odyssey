@@ -202,7 +202,7 @@ public class TuningSystemSettingsApiTests(TuningSystemSettingsApiTests.Host host
     /// rather than declared, which is what makes this automatic — and it is the deciding argument for
     /// putting all three of #434's security-claim keys there. An unaudited third-party spend lever is
     /// worse than an over-classified one, and on the ordinary claim
-    /// <c>PhotoMetadataReadMegabytes</c> would be the only unaudited megabyte cap in a ten-row set.
+    /// <c>PhotoMetadataReadMegabytes</c> would be the only megabyte cap left unaudited.
     /// </para>
     ///
     /// <para>

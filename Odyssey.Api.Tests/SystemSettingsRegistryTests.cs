@@ -250,14 +250,14 @@ public class SystemSettingsRegistryTests
         //   * The four file-analysis disclosure strings — legal disclosure shown at the point of consent.
         //   * The sender identity recipients see, and the mail throttle — a security control on the
         //     anonymous mail path.
-        //   * The upload cap — unlike the nine per-request caps, which take the ORDINARY write claim and
+        //   * The upload cap — unlike the per-request caps, which take the ORDINARY write claim and
         //     are not audited (issue #421 §10.10), it bounds a real abuse surface (unauthenticated-adjacent
         //     bulk storage consumption). If this set moves when caps are added, the claim split has drifted.
         // Each of the next three is on the security claim BECAUSE AuditChanges is derived from it:
         //   * FileAnalysisMaxTokens — a direct third-party spend lever; an unaudited spend lever is
         //     worse than an over-classified one.
         //   * PhotoMetadataReadMegabytes — on the ordinary claim it would be the only unaudited
-        //     megabyte cap in a ten-row set, and all nine existing ones are also resource bounds, so
+        //     megabyte cap in the set, and all the others are also resource bounds, so
         //     "resource bound, not abuse control" does not distinguish it from its neighbours.
         //   * EmailMaxTrackedRecipients — an authentication-adjacent abuse control, matching the
         //     mail-throttle keys.

@@ -557,6 +557,12 @@ public class PasswordResetApiTests(PasswordResetApiTests.SharedHost sharedHost, 
         public RecordingEmailSender Recorder => (RecordingEmailSender)EmailSender!;
     }
 
+    /// <summary>
+    /// The suite's host. The mail transport is seeded as settings rows (issue #8), so it arrives as
+    /// constructor parameters. The defaults are what the suite relies on: <strong>no SMTP host</strong>,
+    /// under which the Testing host logs the composed link rather than delivering it (how every test
+    /// here reads the reset code back), and a client base URL, because most tests assert the link's shape.
+    /// </summary>
     public class ApiFactory(
         IEmailSender<ApplicationUser>? emailSender = null,
         IEmailSendThrottle? throttle = null,
