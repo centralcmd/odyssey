@@ -58,11 +58,25 @@ public sealed class FinanceDependsOnJournalAnalyzer : DiagnosticAnalyzer
     /// </summary>
     private static string? DeclaredNamespace(SemanticModel model, SyntaxNode node, System.Threading.CancellationToken cancellationToken)
     {
-        var declaration = node.FirstAncestorOrSelf<BaseNamespaceDeclarationSyntax>()
-            ?? node.SyntaxTree.GetRoot(cancellationToken).ChildNodes().OfType<FileScopedNamespaceDeclarationSyntax>().FirstOrDefault();
+        var declaration = node.FirstAncestorOrSelf<BaseNamespaceDeclarationSyntax>() ?? FirstNamespaceInFile(node, cancellationToken);
         return declaration is null
             ? null
             : model.GetDeclaredSymbol(declaration, cancellationToken)?.ToDisplayString();
+    }
+
+    /// <summary>
+    /// For a using above every namespace declaration: the file's first namespace, descending into its first nested
+    /// declaration, so a using above <c>namespace Odyssey.Core { namespace Finance { … } }</c> resolves to Finance.
+    /// </summary>
+    private static BaseNamespaceDeclarationSyntax? FirstNamespaceInFile(SyntaxNode node, System.Threading.CancellationToken cancellationToken)
+    {
+        var current = node.SyntaxTree.GetRoot(cancellationToken).ChildNodes().OfType<BaseNamespaceDeclarationSyntax>().FirstOrDefault();
+        while (current?.Members.OfType<BaseNamespaceDeclarationSyntax>().FirstOrDefault() is { } nested)
+        {
+            current = nested;
+        }
+
+        return current;
     }
 
     private static bool IsInNamespace(string? candidate, string root) =>

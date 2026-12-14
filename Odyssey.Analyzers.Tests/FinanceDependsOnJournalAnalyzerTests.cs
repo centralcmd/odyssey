@@ -21,6 +21,9 @@ public class FinanceDependsOnJournalAnalyzerTests
     // A block-scoped namespace is Finance code too.
     [InlineData("namespace Odyssey.Core.Finance\n{\n    public class A { Odyssey.Core.Journal.ContactService? s; }\n}")]
     [InlineData("namespace Odyssey.Core\n{\n    namespace Finance\n    {\n        public class A { Journal.ContactService? s; }\n    }\n}")]
+    // An unused using above a block-scoped Finance namespace is still a dependency taken.
+    [InlineData("using Odyssey.Core.Journal;\nnamespace Odyssey.Core.Finance\n{\n    public class A { }\n}")]
+    [InlineData("using Odyssey.Core.Journal;\nnamespace Odyssey.Core\n{\n    namespace Finance\n    {\n        public class A { }\n    }\n}")]
     public async Task Finance_code_that_names_journal_is_reported(string finance)
     {
         var diagnostics = await AnalyzerHarness.RunAsync(new FinanceDependsOnJournalAnalyzer(), Journal, finance);
