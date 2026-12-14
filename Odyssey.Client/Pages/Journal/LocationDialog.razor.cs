@@ -418,7 +418,7 @@ public partial class LocationDialog
         {
             _errors["description"] = $"Keep the description to {LocationRules.DescriptionMaxLength} characters or fewer.";
         }
-        // Coordinates and time zone are optional since issue #380, but all-or-none — a partial pair is reported
+        // Coordinates and time zone are optional (issue #380), but all-or-none — a partial pair is reported
         // here, on save, with the other validation, never on blur (issue #383 §3.6).
         if ((LatRounded is null) != (LngRounded is null))
         {

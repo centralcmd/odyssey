@@ -14,8 +14,8 @@ public partial class TransactionsPage
 {
     private List<ExistingTransaction> _transactions = new();
     // Server-computed rollup backing the overview breakdown + header count/totals (issue #372). It
-    // covers the whole ledger — unlike the display list, which the server filters — and replaces the
-    // full-table fetch the page used to do just to count and sum rows in the browser.
+    // covers the whole ledger — unlike the display list, which the server filters — so the page never
+    // fetches the full table just to count and sum rows in the browser.
     private TransactionSummary? _summary;
     private List<ExistingAccount> _accounts = new();
     private List<ExistingTransactionTag> _tags = new();

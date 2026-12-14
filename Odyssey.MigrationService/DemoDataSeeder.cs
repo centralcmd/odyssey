@@ -78,7 +78,7 @@ public sealed class DemoDataSeeder(
     /// sits behind: <see cref="IsEnabled"/> confines this to Development and Testing, so no
     /// Production deployment can reach it. Production seeds the migration's empty value and the
     /// administrator sets the real one at <c>/settings</c>. If a general configuration-adoption step
-    /// is ever needed again — see CLAUDE.md on what would retire that decision — it is a separate
+    /// is ever needed again — see docs/architecture/settings.md on what would retire that decision — it is a separate
     /// mechanism with its own ownership rule, not an un-gating of this one.
     /// </para>
     ///

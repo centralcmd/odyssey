@@ -410,7 +410,7 @@ public class CalendarEventsIcsServiceTests : IcsServiceTestBase
     }
 
     // Boundary-pass companion: exactly the shipped fetch cap in raw rows does NOT trip it, and with the event cap
-    // unlimited since issue #516 the export plans every row.
+    // unlimited per issue #516, the export plans every row.
     [Fact]
     public async Task ExportAggregate_NoFilterRawRowsExactlyFetchCap_PassesFetchCheck()
     {

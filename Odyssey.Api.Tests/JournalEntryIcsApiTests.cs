@@ -40,7 +40,7 @@ public class JournalEntryIcsApiTests(JournalEntryIcsApiTests.Host host) : Shared
         PermissionClaims.JournalRead, PermissionClaims.JournalCreate, PermissionClaims.JournalUpdate,
     ];
 
-    // Photo links need photos.read since issue #428 §3.3; attachments still need files.read.
+    // Photo links need photos.read (issue #428 §3.3); attachments still need files.read.
     private static readonly string[] ReadWriteWithFiles =
     [
         PermissionClaims.JournalRead, PermissionClaims.JournalCreate,

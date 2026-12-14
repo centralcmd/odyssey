@@ -7,7 +7,7 @@ public sealed record ExistingTerm
     public required Guid TermId { get; set; }
 
     /// <summary>
-    /// The owning contract — the only owner a term has since issue #190. Taken from the route and on no
+    /// The owning contract — the only owner a term has (issue #190). Taken from the route and on no
     /// request DTO, so it is not forgeable from a body.
     /// </summary>
     public Guid ContractId { get; set; }

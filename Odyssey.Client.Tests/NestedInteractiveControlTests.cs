@@ -332,9 +332,9 @@ public class NestedInteractiveControlTests
     }
 
     /// <summary>
-    /// OdsMenu's trigger moved from OdsIconButton (Size Sm) to MudMenu's built-in icon button. Both
-    /// render MudBlazor's small icon button with the default colour, so the target (3px padding
-    /// around a 20px glyph, 26px — above WCAG 2.5.8's 24px) and the ink are unchanged; this pins
+    /// OdsMenu's trigger is MudMenu's built-in icon button, which renders like an OdsIconButton (Size Sm):
+    /// MudBlazor's small icon button with the default colour, so the target (3px padding around a 20px
+    /// glyph, 26px — above WCAG 2.5.8's 24px) and the ink match; this pins
     /// that the two render the same MudBlazor classes apart from the activator marker.
     /// </summary>
     [Fact]

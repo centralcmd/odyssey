@@ -247,8 +247,7 @@ public class AccountCustodianApiTests(AccountCustodianApiTests.Host host) : Shar
     {
         using var scope = factory.Services.CreateScope();
         // OdysseyContext holds the reference currencies (HasData) the account-create path validates
-        // against; ensure it exists (Contact moved to OdysseyContext, so seeding the contact no longer
-        // creates OdysseyContext as a side effect).
+        // against; ensure it exists, because seeding the contact does not create it.
         await scope.ServiceProvider.GetRequiredService<OdysseyContext>().Database.EnsureCreatedAsync();
         var context = scope.ServiceProvider.GetRequiredService<OdysseyContext>();
         await context.Database.EnsureCreatedAsync();

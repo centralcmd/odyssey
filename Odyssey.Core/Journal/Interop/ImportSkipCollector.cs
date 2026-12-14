@@ -3,9 +3,8 @@ namespace Odyssey.Core.Journal.Interop;
 /// <summary>
 /// Accumulates skipped items by reason during an ICS/vCard import, keeping at most
 /// <paramref name="maxSamplesPerReason"/> sample titles/names per reason while still counting every
-/// skip. Shared by the Calendar/JournalEntry/Task/Contact import pipelines (architect finding F-9) —
-/// previously four byte-identical private nested classes, differing only in the group DTO
-/// <see cref="ToGroups{TGroup}"/> produced.
+/// skip. Shared by the Calendar/JournalEntry/Task/Contact import pipelines (architect finding F-9),
+/// which differ only in the group DTO <see cref="ToGroups{TGroup}"/> produces.
 /// </summary>
 internal sealed class ImportSkipCollector(int maxSamplesPerReason)
 {

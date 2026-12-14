@@ -304,7 +304,7 @@ public class TuningLookupDegradationTests
     /// <para>
     /// <strong>Clamped, not degraded:</strong> the row parsed. Reporting it as degraded would make a
     /// healthy database with a stale row look like a failed read, which is the distinction
-    /// <c>CLAUDE.md</c> draws between the two.
+    /// <c>docs/architecture/settings.md</c> draws between the two.
     /// </para>
     /// </summary>
     [Fact]

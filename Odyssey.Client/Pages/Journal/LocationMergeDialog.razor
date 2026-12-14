@@ -80,7 +80,7 @@
 
     /// <summary>
     /// The <c>422 sourceId</c> message, chosen from the RELOADED source (issue #383 §3.8, SEC F8, N3) — never
-    /// from server text. Weather no longer blocks a merge (issue #387 §8): an archived source is the one refusal left.
+    /// from server text. Weather never blocks a merge (issue #387 §8): an archived source is the one refusal left.
     /// </summary>
     internal static string SourceRefusal(ExistingLocation reloaded) => reloaded.Archived is not null
         ? "This place is archived and can’t be merged."

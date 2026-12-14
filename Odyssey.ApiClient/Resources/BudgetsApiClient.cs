@@ -20,7 +20,7 @@ public interface IBudgetsApiClient
 
     /// <summary>
     /// The summary rollup behind the page header (issue #372): active / archived counts and the
-    /// combined planned balance, so the header no longer costs a whole-table fetch. Null on failure.
+    /// combined planned balance, so the header costs no whole-table fetch. Null on failure.
     /// </summary>
     Task<BudgetSummary?> GetSummaryAsync(CancellationToken ct = default);
 

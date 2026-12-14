@@ -8,12 +8,12 @@ namespace Odyssey.Api.Identity;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The stock endpoint did two things, both unsafely. With <c>newEmail</c> it mailed a change link to the
+/// The stock endpoint does two things, both unsafely. With <c>newEmail</c> it mails a change link to the
 /// <em>new</em> address with no password check and no word to the old one, so a hijacked or unattended
 /// session could move the account's sign-in identity to a mailbox the attacker controls and then use
 /// <c>/forgotPassword</c> for a takeover that survives the victim signing out. With <c>newPassword</c> it
-/// called <c>ChangePasswordAsync</c>, which does no lockout accounting, so <c>oldPassword</c> was an
-/// unlocked guessing oracle. Both operations now live on <c>/api/account</c>, where they verify the
+/// calls <c>ChangePasswordAsync</c>, which does no lockout accounting, so <c>oldPassword</c> is an
+/// unlocked guessing oracle. Both operations live on <c>/api/account</c> instead, where they verify the
 /// current password and count failures.
 /// </para>
 /// <para>

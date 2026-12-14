@@ -120,9 +120,8 @@ internal static partial class SystemSettingsRegistry
         // four transport keys decide where mail goes, whether it is encrypted, and what address every
         // reset link points at.
         //
-        // The transport four were absent by design until issue #8 (issue #421 Non-Goal 2): a writable
-        // host harvests the relay credential and every reset token, because the sender connects and
-        // THEN authenticates. That threat is now closed STRUCTURALLY rather than by detection — see
+        // A writable host could harvest the relay credential and every reset token, because the sender
+        // connects and THEN authenticates (issue #8). That threat is closed STRUCTURALLY rather than by detection — see
         // SystemSettingsService.UpdateAsync, which clears the stored credential in the same
         // transaction as the host change. EmailClientBaseUrl has no such structural control and its
         // residual risk is stated and accepted in issue #8 §10.2.

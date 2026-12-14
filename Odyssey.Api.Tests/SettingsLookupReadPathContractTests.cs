@@ -242,7 +242,7 @@ public class SettingsLookupReadPathContractTests
 
         // Past the TTL, with no eviction: the resolved value and the watermark expire together, so a
         // fault on the next read finds no live watermark and resolves to the cold value. This is the
-        // documented price of the TTL rule (IntSettingResolver, CLAUDE.md), pinned so it changes only
+        // documented price of the TTL rule (IntSettingResolver, docs/architecture/settings.md), pinned so it changes only
         // deliberately.
         clock.UtcNow += IntSettingResolver.CacheTtl + TimeSpan.FromSeconds(1);
         var (expired, degraded) = await probe.Read(await BrokenContextAsync(dbName), cache);

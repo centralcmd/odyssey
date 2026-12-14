@@ -156,7 +156,7 @@ public partial class ContactService
     /// </para>
     /// </summary>
     /// <param name="permittedDetachClasses">
-    /// Which classes of blocking link this caller has proved it may destroy (issue #157 §7.3).
+    /// Which classes of blocking link this caller has proved it may destroy.
     /// <see langword="null"/> means "no claim check", which is what a non-HTTP caller with no
     /// <c>ClaimsPrincipal</c> passes; the HTTP path always supplies a set. The check runs against the
     /// <b>one snapshot</b> read inside the transaction, never a re-query, so a link inserted between
@@ -180,15 +180,15 @@ public partial class ContactService
             return null;
         }
 
-        // The finance references to a contact are real FKs again now that both halves share one context,
-        // so the database would apply the SET NULL / CASCADE behaviours on its own. The
+        // The finance references to a contact are real FKs, so the database would apply the
+        // SET NULL / CASCADE behaviours on its own. The
         // application-level guard below is kept in front of them for two reasons: it turns a constraint
         // violation into a 409 with an explanation rather than a raw FK error surfacing as a 500, and
         // it is the only implementation of those behaviours under the EF InMemory provider the fast test
         // tiers run on.
         //
-        // There is no advisory lock any more (issue #27 §5): it was a mutex with nothing to contend
-        // with, holding a pinned connection and a 10-second timeout per delete.
+        // No advisory lock (issue #27 §5): it would be a mutex with nothing to contend with, holding a
+        // pinned connection and a timeout per delete.
         DetachedContactLinks? detached = null;
 
         try
@@ -246,9 +246,8 @@ public partial class ContactService
 
             // Clear/cascade the Finance-side references (SetNull + contract-party Cascade), then delete
             // the contact (its Person/Org/address/email/phone children and the journal/photo link rows
-            // cascade in-context). All of it inside the transaction: widening the guard from one probe
-            // to three widened the window this used to leave open, and the six ExecuteUpdate/
-            // ExecuteDelete statements in the cleanup were the genuinely non-atomic part all along.
+            // cascade in-context). All of it inside the transaction: the guard makes three probes, and the
+            // ExecuteUpdate/ExecuteDelete statements in the cleanup are not atomic on their own.
             await referenceGuard.ClearAndCascadeReferencesAsync(id, cancellationToken);
 
             // The contact's image dies with it (issue #86 §6). This direction is NOT expressible as a

@@ -17,11 +17,8 @@ public class ContactAvatarSurfaceTests
         File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Contacts", name));
 
     /// <summary>
-    /// The SHARED crop dialog (issue #94 §5). The six tests below used to read
-    /// <c>Pages/Finance/ContactAvatarDialog.razor</c> by hardcoded path and assert on literals the
-    /// extraction changed — the <c>cav-*</c> element ids among them. Left alone they would have failed
-    /// with <c>FileNotFoundException</c>, which is not a readable failure; re-pointed, they keep
-    /// testing the contract they were written for, now at the one place it lives.
+    /// The SHARED crop dialog (issue #94 §5) lives in <c>Components/</c>, so the six tests below read
+    /// it there and assert on the contract it owns, the <c>cav-*</c> element ids among them.
     /// </summary>
     private static string CropDialog(string name) =>
         File.ReadAllText(Path.Combine(ClientSource.Root, "Components", name));

@@ -16,8 +16,7 @@ using Odyssey.Core.Weather;
 namespace Odyssey.Api.SystemSettings;
 
 /// <summary>
-/// CRUD for the admin-configurable runtime settings store (issue #349, extended by issue #343 and a
-/// follow-up with sixteen import/export volume caps): a pure, side-effect-free <see cref="GetAsync"/>
+/// CRUD for the admin-configurable runtime settings store (issue #349): a pure, side-effect-free <see cref="GetAsync"/>
 /// assembled from the migration-seeded <see cref="SystemSetting"/> rows, and a partial-safe
 /// <see cref="UpdateAsync"/> where every field on <see cref="SystemSettingsUpdate"/> is nullable —
 /// <see langword="null"/> means "leave unchanged": no claim check, no validation, no touch to that
@@ -25,8 +24,8 @@ namespace Odyssey.Api.SystemSettings;
 /// belongs to (see §7/§10 of issue #349, §6/§10 of issue #343).
 ///
 /// <para>
-/// Per-field behaviour is declared once in <see cref="SystemSettingsRegistry"/> rather than spread
-/// across five parallel blocks here (issue #421 Wave 0). What remains hand-written in this class is
+/// Per-field behaviour is declared once in <see cref="SystemSettingsRegistry"/> (issue #421 Wave 0).
+/// What is hand-written in this class is
 /// only what is genuinely not per-field: the export ≤ import round-trip rule, whose error code is a
 /// wire contract the client switches on, and the read DTO's server-set
 /// <see cref="SystemSettingsDto.TwoFactorEnforced"/> and last-writer summary.
@@ -149,8 +148,6 @@ public sealed class SystemSettingsService(
         //
         // Nothing is LOGGED inside. Every audit line, the settings ones included, is emitted after the
         // commit, so a rolled-back write cannot leave a line asserting a change that never landed.
-        // (Before issue #8 the settings line was written before commit; there was no transaction then,
-        // so it could not be wrong — under one, it could.)
         var rows = new Dictionary<string, SystemSetting>(StringComparer.Ordinal);
         var auditLines = new List<PendingAudit>();
         var stagedClears = new List<StagedSecretClear>();
@@ -483,8 +480,8 @@ public sealed class SystemSettingsService(
     /// </summary>
     private IReadOnlyDictionary<string, string> BuildWarnings(SystemSettingsDto dto)
     {
-        // Nothing to build it from any more (issue #439 §5): the base URL the processor-correspondence
-        // advisory needs is a SETTING now, so that delegate reads it off the DTO like every other
+        // Nothing to build it from (issue #439 §5): the base URL the processor-correspondence
+        // advisory needs is a SETTING, so that delegate reads it off the DTO like every other
         // value. The type stays as the advisory parameter — it is the designed extension point that
         // keeps advisories pure, synchronous and unable to reach a DbContext, HttpContext or a secret.
         var context = AdvisoryContext.Empty;
@@ -742,8 +739,8 @@ public sealed class SystemSettingsService(
             EmailMaxTrackedRecipientsFloor = SystemSettingsDefaults.EmailMaxTrackedRecipients,
         };
 
-        // The projection outcomes (issue #437 Goals 9 and 12). Project no longer throws on row content,
-        // so a corrupt row of ANY kind now yields a 200 with that key's default projected instead of a
+        // The projection outcomes (issue #437 Goals 9 and 12). Project does not throw on row content,
+        // so a corrupt row of ANY kind yields a 200 with that key's default projected instead of a
         // 500 from GET — and, because UpdateAsync returns through this same method, instead of a 500
         // from a PUT that had already committed.
         var faults = new Dictionary<string, SettingFaultKind>(StringComparer.OrdinalIgnoreCase);
@@ -769,8 +766,8 @@ public sealed class SystemSettingsService(
 
         // The one site where the Project loop's outcomes meet BuildWarnings' output, and therefore the
         // one place that applies §11's precedence rule. It is a real merge, not a phrasing detail:
-        // BuildWarnings writes through an indexer and its result used to REPLACE dto.Warnings
-        // wholesale, so neither an added entry nor a second writer survived without this step.
+        // BuildWarnings writes through an indexer and its result would REPLACE dto.Warnings
+        // wholesale, so neither an added entry nor a second writer would survive without this step.
         //
         // Precedence: a non-Ok projection outcome REPLACES any Advise output for that field. The cost
         // advisory describes a value the administrator chose and can re-derive from the number in front

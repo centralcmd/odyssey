@@ -46,7 +46,7 @@ internal enum EmailTransportReadState
 /// <strong>The port is the one exception, and it is a clamp rather than a substitution.</strong> A
 /// port that parses is a usable number that merely fell outside its pair, so it resolves to the nearer
 /// bound — the same treatment <c>IntSetting.Project</c> gives it on the read path, and the same
-/// treatment CLAUDE.md prescribes for a bound that is load-bearing. A port that does NOT parse is
+/// treatment docs/architecture/settings.md prescribes for a bound that is load-bearing. A port that does NOT parse is
 /// unusable, and the send is skipped.
 /// </para>
 /// </summary>

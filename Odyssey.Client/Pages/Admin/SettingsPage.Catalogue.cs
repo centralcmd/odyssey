@@ -13,8 +13,7 @@ public partial class SettingsPage
     // Count caps → system-settings.update; SIZE caps → system-settings.security.update (issue #343
     // §10 item 4) — the availability knob (size) sits behind the stricter claim. A group carries
     // RoundTrip when it has both an export- and an import-count cap that must satisfy export ≤
-    // import (§9) — all four groups do now that Tasks gained an export row cap as a follow-up
-    // (previously "Non-Goal 2": no export cap at all).
+    // import (§9) — all four groups do.
     internal enum SettingClaim { None, Security, Count }
     // Date and Action arrived with the exchange-rate sync card. Action is a button that
     // acts at once or navigates, and is not part of Save.

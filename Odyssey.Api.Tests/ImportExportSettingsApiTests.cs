@@ -189,11 +189,8 @@ public class ImportExportSettingsApiTests(ImportExportSettingsApiTests.Host host
     [InlineData(1025)] // one above it — rejected for the two contact fields, accepted for task, journal and calendar
     public async Task Put_ContactSizeFields_ShareThe1024MbCeiling_IcsFieldsGoHigher(int megabytes)
     {
-        // Follow-up to #343: contacts' size range was originally narrower ([1,512]) than the three ICS
-        // surfaces' ([1,1024]); a later request unified all four surfaces to the same [1,1024] range,
-        // both import and export. Pins that this now holds for every one of the eight size fields —
-        // PR #403 test-review finding: the previous version of this test only exercised 3 of the 8
-        // despite its name/comment claiming full coverage.
+        // All four surfaces share the same [1,1024] size range, import and export: pins it for every
+        // one of the eight size fields.
         var expected = megabytes <= 1024 ? HttpStatusCode.OK : HttpStatusCode.BadRequest;
 
         var factory = Factory.ForCaller(FullAccess);
@@ -253,10 +250,9 @@ public class ImportExportSettingsApiTests(ImportExportSettingsApiTests.Host host
     [Fact]
     public async Task Put_CalendarExportEventsUnlimited_Succeeds_NotCoupledToTheAggregateExportsHardCeiling()
     {
-        // Follow-up fix (post-#343): CalendarIcsMaxExportEvents previously rejected "unlimited" and any
-        // value above CalendarIcsService.MaxAggregateExportRows (20,000), on the mistaken assumption
-        // that this setting also bounds the no-filter whole-calendar download. It doesn't — that
-        // download uses the hard-coded constant directly, regardless of this setting (see
+        // CalendarIcsMaxExportEvents must not reject "unlimited" or a value above
+        // CalendarIcsService.MaxAggregateExportRows (20,000): this setting does not bound the no-filter
+        // whole-calendar download — that download uses the hard-coded constant directly, regardless of this setting (see
         // SystemSettingsService.UpdateAsync's Phase 1b comment) — so this field must behave exactly
         // like every other export count cap, "No limit" included.
         var factory = Factory.ForCaller(FullAccess);
@@ -426,9 +422,7 @@ public class ImportExportSettingsApiTests(ImportExportSettingsApiTests.Host host
     [Fact]
     public async Task Put_TaskExportExceedsImport_ReturnsBadRequest()
     {
-        // Tasks gained an export row cap as a follow-up to the original issue #343 (previously
-        // "Non-Goal 2" — no export cap at all); it now carries the same round-trip rule as the other
-        // three surfaces.
+        // The Tasks export row cap carries the same round-trip rule as the other three surfaces.
         var factory = Factory.ForCaller(FullAccess);
         using var client = factory.CreateClient();
 

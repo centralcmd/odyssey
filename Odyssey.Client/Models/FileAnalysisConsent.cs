@@ -6,14 +6,13 @@ namespace Odyssey.Client.Models;
 /// The wording behind the analyze-file consent gate (issue #421 Wave 1).
 ///
 /// <para>
-/// The four processor facts used to be compile-time constants here, duplicated from the server and
-/// already drifted — the panel named a model the server did not use. They now come from
-/// <c>GET /api/file-analysis/disclosure</c>, and the last-resort copy lives in
-/// <c>FileAnalysisDisclosureCache.Fallback</c>.
+/// The processor facts come from <c>GET /api/file-analysis/disclosure</c>, never compile-time constants
+/// here, which would drift from the server (a panel naming a model the server does not use). The
+/// last-resort copy lives in <c>FileAnalysisDisclosureCache.Fallback</c>.
 /// </para>
 ///
 /// <para>
-/// <see cref="Compose"/> replaces what was a frozen sentence naming Anthropic. Composing it from the
+/// <see cref="Compose"/> builds the affirmation rather than freezing a sentence. Composing it from the
 /// same disclosure values the panel renders makes panel and affirmation unable to disagree by
 /// construction; consent-record integrity is preserved instead by the dialog sending the
 /// <em>rendered</em> sentence, which the server stores verbatim on the job. Freezing the template

@@ -31,7 +31,7 @@ public class OpenApiSecuritySchemeTests
 
         var schemes = root.GetProperty("components").GetProperty("securitySchemes");
 
-        // Cookie-only since issue #245: a bearer scheme would advertise a token login /login refuses.
+        // Cookie-only (issue #245): a bearer scheme would advertise a token login /login refuses.
         Assert.False(schemes.TryGetProperty("bearer", out _));
         var cookie = schemes.GetProperty("cookie");
         Assert.Equal("apiKey", cookie.GetProperty("type").GetString());
@@ -48,7 +48,7 @@ public class OpenApiSecuritySchemeTests
 
     /// <summary>
     /// The controllers carry <c>[EndpointSummary]</c> summaries and <c>[EndpointDescription]</c> descriptions
-    /// (Swashbuckle's <c>[SwaggerOperation]</c> before issue #569); this is the spot check that they reach the
+    /// (issue #569); this is the spot check that they reach the
     /// document. <c>OpenApiParityTests</c> checks every one.
     /// </summary>
     [Fact]

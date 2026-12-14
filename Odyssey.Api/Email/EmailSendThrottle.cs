@@ -122,10 +122,10 @@ public sealed class EmailSendThrottle(
     /// audience the hashing is meant to protect the addresses from.
     ///
     /// <para>
-    /// <c>static</c>, and the key arrives as an argument (issue #445 Wave 3): the key is database-backed
-    /// now, so this type no longer resolves one of its own. <see cref="IEmailRecipientHashKey"/> owns
+    /// <c>static</c>, and the key arrives as an argument (issue #445): the key is database-backed, so
+    /// this type does not resolve one of its own. <see cref="IEmailRecipientHashKey"/> owns
     /// both the read and the per-process fallback that applies when no key is stored — in which case
-    /// digests correlate within one instance's lifetime but not across restarts, exactly as before.
+    /// digests correlate within one instance's lifetime but not across restarts.
     /// </para>
     /// </remarks>
     public static string HashRecipient(ReadOnlySpan<byte> hashKey, string normalizedAddress) =>

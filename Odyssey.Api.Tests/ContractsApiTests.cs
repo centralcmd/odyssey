@@ -276,10 +276,9 @@ public class ContractsApiTests(ContractsApiTests.Host host) : SharedApiHostTests
     [Fact]
     public async Task AddParty_ExceedingCap_Returns422()
     {
-        // Shrink the per-contract party cap so the boundary is cheap to hit. The cap moved out of
-        // `ContractOptions` and into the settings store (issue #421 Wave 3), so it has to be set as a
-        // row: the old `["Contracts:MaxPartiesPerContract"] = "1"` config entry is read by nothing and
-        // left this test asserting a 422 that the shipped default of 20 would never produce.
+        // Shrink the per-contract party cap so the boundary is cheap to hit. The cap is a settings row
+        // (issue #421), so it is set as one: a `Contracts:MaxPartiesPerContract` config entry is read by
+        // nothing and would leave this test asserting a 422 that the shipped default of 20 never produces.
         var factory = Factory;
         await SystemSettingsSeed.SetAsync(factory.Services, SystemSettingsKeys.ContractMaxPartiesPerContract, "1");
         var (accountId, contactId) = await SeedTargetsAsync(factory);

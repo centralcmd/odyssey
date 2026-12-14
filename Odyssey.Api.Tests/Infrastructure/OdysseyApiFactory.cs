@@ -102,7 +102,7 @@ public class OdysseyApiFactory(
     private readonly string fileVolumePath = sharingStoreWith?.fileVolumePath
         ?? Path.Combine(Path.GetTempPath(), $"odyssey-tests-files-{Guid.NewGuid():N}");
 
-    /// <summary>A factory sharing another's store shares its volume too (files live there since issue #448); the owner deletes it.</summary>
+    /// <summary>A factory sharing another's store shares its volume too (files live there, issue #448); the owner deletes it.</summary>
     private readonly bool sharesFileVolume = sharingStoreWith is not null;
 
     /// <summary>The free space the file volume reports; a test sets it to exercise the upload reserve.</summary>

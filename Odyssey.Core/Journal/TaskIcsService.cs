@@ -588,8 +588,8 @@ public class TaskIcsService
             }
 
             // Without the right to link files every reference is skipped and the existing links are left
-            // untouched, as on the journal-entry import (§9, N1). This path used to replace them with the
-            // empty set, so re-importing a task without files.read deleted its attachments (issue #287 M8).
+            // untouched, as on the journal-entry import (§9, N1). Replacing them with the empty set would make
+            // re-importing a task without files.read delete its attachments (issue #287 M8).
             // An inline file never reaches here without files.read: the import is refused up front.
             if (!canLinkFiles)
             {

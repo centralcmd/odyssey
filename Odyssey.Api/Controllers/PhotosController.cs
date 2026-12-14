@@ -269,7 +269,7 @@ EXIF/IPTC/XMP extraction. 409 photo-duplicate when the same bytes are already a 
             return this.MissingUserProblem();
         }
 
-        // A rename is photo data since issue #428 §5.4: the service writes Photo.FileName under photos.update alone.
+        // A rename is photo data (issue #428 §5.4): the service writes Photo.FileName under photos.update alone.
         var updated = await service.Update(id, request, userId, cancellationToken);
         if (updated is null)
         {

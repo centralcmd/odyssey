@@ -1,8 +1,8 @@
 namespace Odyssey.Core.Journal;
 
 /// <summary>
-/// The per-request caps for the photo, journal and calendar modules, migrated out of POCO defaults and
-/// <c>private const</c>s into the settings store (issue #421 Wave 3, extended by issue #434).
+/// The per-request caps for the photo, journal and calendar modules, read from the settings store
+/// (issue #421 Wave 3).
 /// </summary>
 /// <param name="PhotoMaxLinksPerKind">
 /// Max distinct tag/person/album links on one photo. <strong>Tighten-only</strong>: the compile-time
@@ -11,8 +11,8 @@ namespace Odyssey.Core.Journal;
 /// </param>
 /// <param name="PhotoMaxAlbumMembers">Max photos in one album. Tighten-only, same reason.</param>
 /// <param name="JournalEntryMaxLinksPerKind">
-/// Max links of one kind on a journal entry. Enforced on the create/update path <em>and</em> — since
-/// issue #434 §9-A — on the ICS import path, which used to ignore it in favour of a hardcoded 50.
+/// Max links of one kind on a journal entry. Enforced on the create/update path <em>and</em> on the
+/// ICS import path (issue #434 §9-A).
 /// </param>
 /// <param name="JournalTaskMaxLinksPerKind">Max links of one kind on a task. Same, both paths.</param>
 /// <param name="PhotoMetadataReadBytes">
@@ -30,8 +30,8 @@ namespace Odyssey.Core.Journal;
 /// unbounded value straight into the generator.
 ///
 /// <para>
-/// It lives on this record rather than on <see cref="ImportExportLimits"/> — where issue #434 §5 first
-/// placed it — because its two consumers, <c>RecurrencePatternService</c> and
+/// It lives on this record rather than on <see cref="ImportExportLimits"/> because its two consumers,
+/// <c>RecurrencePatternService</c> and
 /// <c>CalendarIcsService</c>, both also need <see cref="CalendarMaxEventDurationDays"/> through the
 /// shared <c>CalendarEventService.ValidateTimes</c> helper. Putting both on one record is what keeps
 /// each of them to exactly ONE new lookup instead of two.
@@ -43,10 +43,10 @@ namespace Odyssey.Core.Journal;
 /// resolves to the compiled default, the same posture the settings service takes on reads.
 ///
 /// <para>
-/// This flag and the last-known-good watermark behind it were added in issue #434 (V3-S2) so this
-/// record degrades by the <em>same</em> algorithm as <see cref="ImportExportLimits"/>. Without them,
-/// the two link caps would have resolved by one rule when read on the create/update path and another
-/// when read on the ICS import path — the divergence §9-A exists to remove.
+/// This flag and the last-known-good watermark behind it make this record degrade by the <em>same</em>
+/// algorithm as <see cref="ImportExportLimits"/> (issue #434 V3-S2). Without them, the two link caps
+/// would resolve by one rule when read on the create/update path and another when read on the ICS
+/// import path.
 /// </para>
 /// </param>
 public sealed record JournalLimits(

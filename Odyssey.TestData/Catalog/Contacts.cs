@@ -238,8 +238,7 @@ public static class Contacts
             middleName: "Elisabeth", dateOfBirth: new DateOnly(1968, 3, 14)));
         contacts.Add(Person(PolicyHolder, "Alex", "Rivera", "Policyholder on the household policies"));
         contacts.Add(Person(Spouse, "Sam", "Rivera", "Named on the household policies"));
-        // Archived on purpose: the demo's archived person (issue #27). Nothing links to it any more;
-        // it was the beneficiary of a seeded insurance policy before that feature was removed.
+        // Archived on purpose: the demo's archived person (issue #27). Nothing links to it.
         contacts.Add(Person(
             FormerBeneficiary, "Chris", "Rivera", "Former beneficiary — archived",
             archived: SeededAt.AddYears(1)));

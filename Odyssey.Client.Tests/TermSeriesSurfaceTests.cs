@@ -20,7 +20,7 @@ namespace Odyssey.Client.Tests;
 /// The client half of the series key and the cadence sub-form, in <c>AddTermDialog</c>: the
 /// (label, effectiveFrom) duplicate guard on the SAME normalized key the server writes, and the count
 /// field's presence, bound and echo. The rendered term surfaces are covered by
-/// <see cref="ContractTermSurfaceTests"/> — a term has had no other owner since issue #190.
+/// <see cref="ContractTermSurfaceTests"/> — a term has had no other owner (issue #190).
 ///
 /// <para>
 /// These tests RENDER the dialog. <c>SubmitAsync</c>'s validation is private, and the rules under test

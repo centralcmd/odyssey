@@ -245,7 +245,7 @@ public class ContractPartyTileTests
 
     /// <summary>
     /// AC 2 — a party whose role this build cannot name reads as a stated ABSENCE and carries no term
-    /// line. Since issue #157 that is the version-skew case alone: <c>Unspecified</c> is retired, so
+    /// line. Per issue #157, that is the version-skew case alone: <c>Unspecified</c> is retired, so
     /// the only unnameable ordinals are a retired one the migration missed and a member newer than
     /// this client. Either way the state is in TEXT rather than colour alone.
     /// </summary>

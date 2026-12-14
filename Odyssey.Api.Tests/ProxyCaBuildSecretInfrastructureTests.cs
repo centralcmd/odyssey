@@ -84,7 +84,7 @@ public class ProxyCaBuildSecretInfrastructureTests
 
     /// <summary>
     /// The runtime stages that install packages over the network — the API's (ICU, tzdata) and the
-    /// worker's (ICU since issue #470, and tzdata) — need the same guard, and theirs are the <c>RUN</c>s whose layers actually ship.
+    /// worker's (ICU (issue #470), and tzdata) — need the same guard, and theirs are the <c>RUN</c>s whose layers actually ship.
     /// </summary>
     [Theory]
     [InlineData("Odyssey.Api/Dockerfile", "apk add --no-cache icu-libs")]

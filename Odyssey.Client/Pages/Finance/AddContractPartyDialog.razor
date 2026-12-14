@@ -19,7 +19,7 @@
       2. the ROLE the record plays in the agreement — a FIXED PER-TYPE LIST read off the shared
          ContractPartyRoleMatrix, suggested roles first. The picker offers no role the server would
          refuse, so the 422 is a backstop rather than a thing the user is walked into. There is NO
-         DEFAULT: `Unspecified` was retired with the matrix, so the control starts empty and Save
+         DEFAULT: no role means "nobody has said", so the control starts empty and Save
          stays disabled until a role is picked.
       3. the specific record. The Contact kind uses the canonical OdsContactSelect, create rows and
          all; the Account kind keeps the plain OdsCombobox over accounts. Either way the options are

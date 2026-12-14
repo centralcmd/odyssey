@@ -61,7 +61,7 @@ public sealed class WeatherPointResolver
 
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
-    /// <summary>The stored shape, <c>{"defaultPointId": "…"}</c> (issue #387 renamed it from <c>defaultLocationId</c>).</summary>
+    /// <summary>The stored shape, <c>{"defaultPointId": "…"}</c> (issue #387).</summary>
     internal sealed record StoredPreference(Guid? DefaultPointId);
 
     internal static string SerializePreference(Guid? defaultPointId) =>

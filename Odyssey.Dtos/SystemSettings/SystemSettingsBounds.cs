@@ -24,7 +24,7 @@ namespace Odyssey.Dtos;
 ///
 /// <para>
 /// <strong>Three pairs alias <see cref="SystemSettingsDefaults"/> rather than restating its
-/// literal.</strong> Those ends are the pinned end of a single-direction key, and <c>CLAUDE.md</c> is
+/// literal.</strong> Those ends are the pinned end of a single-direction key, and <c>docs/architecture/settings.md</c> is
 /// explicit that such an end is expressed "by naming the <c>SystemSettingsDefaults</c> constant —
 /// never a second literal that could drift from the seed". Both classes live in this project, so the
 /// alias is free.

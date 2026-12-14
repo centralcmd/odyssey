@@ -119,7 +119,7 @@ public class ContactAvatarIntegrationTests(MariaDbFixture fixture)
             Assert.NotEqual(first, second);
 
             // Both, not just the reference: the image is personal data and the erasure has to reach the bytes — on
-            // disk since issue #448, released for erasure after the deletion grace.
+            // disk (issue #448), released for erasure after the deletion grace.
             Assert.False(await context.FileMetadata.AnyAsync(fm => fm.Id == first));
             Assert.Equal(StoredObjectState.PendingDelete,
                 (await context.StoredObjects.AsNoTracking().SingleAsync(o => o.Id == firstObjectId)).State);
@@ -479,7 +479,7 @@ public class ContactAvatarIntegrationTests(MariaDbFixture fixture)
 
     // ── Helpers ───────────────────────────────────────────────────────────────────────────────────
 
-    // Every image goes to disk since issue #448: the services get the Files store's writer, store and content source over a
+    // Every image goes to disk (issue #448): the services get the Files store's writer, store and content source over a
     // temp volume on the same database.
     private static ContactAvatarService AvatarServiceFor(OdysseyContext context) =>
         new(context,

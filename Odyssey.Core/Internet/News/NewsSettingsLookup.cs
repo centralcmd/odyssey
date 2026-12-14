@@ -78,7 +78,7 @@ public interface INewsSettingsLookup
 
 /// <summary>
 /// Backs <see cref="INewsSettingsLookup"/> through <see cref="IntSettingResolver"/>. Each setting's degraded direction
-/// is resolved on its own (CLAUDE.md: never a shared <c>Math.Min</c>): the default polling interval is a floor on how
+/// is resolved on its own (docs/architecture/settings.md: never a shared <c>Math.Min</c>): the default polling interval is a floor on how
 /// often publishers are contacted, so a degraded read moves it LARGER (slower polling); every other key is a cap or a
 /// quota, so it moves SMALLER. <c>NewsImageMaxSizeKb</c> is also clamped to its derived ceiling,
 /// <see cref="NewsImageSizeCeiling.Kb"/>, as a backstop to the write-side check. A degraded resolution is not cached, so

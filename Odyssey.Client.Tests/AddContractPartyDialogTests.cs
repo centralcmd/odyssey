@@ -25,7 +25,7 @@ namespace Odyssey.Client.Tests;
 /// which of the two scalar ids the request carries.
 ///
 /// <para>
-/// Since issue #121 the picker filter is on <b>(kind, role)</b> rather than on the target alone, the
+/// Per issue #121, the picker filter is on <b>(kind, role)</b> rather than on the target alone, the
 /// dialog doubles as the edit path, and both date rules are mirrored client-side. Those are what the
 /// cases below add.
 /// </para>
@@ -43,7 +43,7 @@ public class AddContractPartyDialogTests
     private static readonly DateTime ContractStart = new(2025, 6, 1, 0, 0, 0, DateTimeKind.Utc);
 
     /// <summary>
-    /// A RENTAL contract, stated explicitly since issue #157: the legal roles now depend on the
+    /// A RENTAL contract, stated explicitly (issue #157): the legal roles now depend on the
     /// type, so a fixture that leaned on the enum's default would be asserting against whichever
     /// column happened to be ordinal 0.
     /// </summary>
@@ -115,7 +115,7 @@ public class AddContractPartyDialogTests
     }
 
     /// <summary>
-    /// The (kind, role) filter, once a role is picked. Since issue #157 the dialog opens with NO
+    /// The (kind, role) filter, once a role is picked. Per issue #157, the dialog opens with NO
     /// role — there is no longer a member meaning "nobody has said" to start on — so the filter has
     /// nothing to filter by until the user chooses, which is why this picks one first.
     /// </summary>

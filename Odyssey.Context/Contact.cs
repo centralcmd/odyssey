@@ -47,7 +47,7 @@ public class Contact
     [Required]
     public ContactType Type { get; set; }
 
-    /// <summary>Free-text notes (renamed from <c>Description</c> in issue #325 — no semantic change).</summary>
+    /// <summary>Free-text notes.</summary>
     [StringLength(1024)]
     public string? Notes { get; set; }
 

@@ -6,8 +6,8 @@ namespace Odyssey.Client.Pages.Finance;
 /// The two pure figures behind an exchange-rate row: the rate as it reads, and its reciprocal.
 ///
 /// <para>
-/// The Inverse column arrived with the design system's flat rates table — the reciprocal used to sit
-/// in an expanded detail panel, and now that rows don't expand it is a column of its own. It is also
+/// The Inverse column is the design system's flat rates table's: rows don't expand, so the reciprocal
+/// is a column of its own. It is also
 /// a server sort key (<c>ExchangeRateSortBy.Inverse</c>), which orders by Rate reversed on the
 /// grounds that Rate is constrained greater than zero on every write path. That equivalence is the
 /// reason the guard below matters: a zero rate cannot arrive through the API, but a reciprocal that

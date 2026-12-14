@@ -34,12 +34,12 @@ public sealed record ContractEventPage(
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Not an audit log, and not authoritative over anything.</b> Since issue #154 the server does record
-/// some events itself — but through <c>ContractEventRecorder</c>, staged onto the mutating service's own
+/// <b>Not an audit log, and not authoritative over anything.</b> The server does record some events
+/// itself (issue #154) — but through <c>ContractEventRecorder</c>, staged onto the mutating service's own
 /// change tracker, never through this service, which stays the HTTP write path and the reader. Every row
 /// remains editable and deletable by any <c>contracts.update</c> holder, and an event never affects the contract's derived
 /// <c>ContractStatus</c> — a <see cref="ContextContractEventType.Terminated"/> event leaves an
-/// otherwise-active contract <c>Active</c> (issue #138 §4.2).
+/// otherwise-active contract <c>Active</c>.
 /// </para>
 /// <para>
 /// <b>Every read is contract-scoped and paged in SQL</b>, served by the

@@ -123,7 +123,7 @@ public class ScopedWriteRouteTests
     };
 
     /// <summary>
-    /// <c>POST /api/photos</c> is a multipart upload since issue #428 and answers <c>201</c> with the created photo,
+    /// <c>POST /api/photos</c> is a multipart upload per issue #428, and answers <c>201</c> with the created photo,
     /// which the album-create flow reads back. The form fields travel beside the file part, each id list as the
     /// repeated field name without brackets (§5.1).
     /// </summary>

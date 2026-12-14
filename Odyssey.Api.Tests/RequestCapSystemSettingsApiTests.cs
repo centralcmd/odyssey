@@ -11,7 +11,7 @@ using Odyssey.Dtos;
 namespace Odyssey.Api.Tests;
 
 /// <summary>
-/// HTTP-level coverage for the nine per-request caps (issue #421 Wave 3).
+/// HTTP-level coverage for the per-request caps (issue #421).
 ///
 /// <para>
 /// The interesting pair is the two photo caps, which are <strong>tighten-only</strong>. Their

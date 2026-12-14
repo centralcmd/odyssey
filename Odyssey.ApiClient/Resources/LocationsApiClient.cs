@@ -5,7 +5,7 @@ namespace Odyssey.ApiClient.Resources;
 
 /// <summary>
 /// Typed client for the household locations endpoints (issue #350). A location is archived by
-/// <see cref="UpdateAsync"/> with <see cref="UpdateLocation.Archived"/> set; since issue #380 it can also be
+/// <see cref="UpdateAsync"/> with <see cref="UpdateLocation.Archived"/> set; it can also be
 /// merged into another (<see cref="MergeAsync"/>) and deleted while nothing uses it (<see cref="DeleteAsync"/>).
 /// </summary>
 /// <remarks>

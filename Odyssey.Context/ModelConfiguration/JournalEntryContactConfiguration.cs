@@ -14,7 +14,7 @@ internal sealed class JournalEntryContactConfiguration : IEntityTypeConfiguratio
             .HasForeignKey(link => link.JournalEntryId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        // Contact now lives in this context (moved from Finance): the link is a real FK. Cascade so
+        // The link is a real FK. Cascade so
         // an entry's contact links die with the contact, matching the other link-row conventions.
         entity.HasOne<Contact>()
             .WithMany()

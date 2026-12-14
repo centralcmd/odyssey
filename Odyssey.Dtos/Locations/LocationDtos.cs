@@ -269,7 +269,7 @@ public sealed record NewLocation : IValidatableObject
     public string? CountryCode { get; set; }
 
     /// <summary>
-    /// The coordinates and time zone are optional since issue #380, but all-or-none: a partial set is a
+    /// The coordinates and time zone are optional (issue #380), but all-or-none: a partial set is a
     /// <c>422</c> keyed <c>latitude</c>, decided by the service.
     /// </summary>
     [Range(typeof(decimal), "-90", "90", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true)]
@@ -336,7 +336,7 @@ public sealed record UpdateLocation : IValidatableObject
     public string? CountryCode { get; set; }
 
     /// <summary>
-    /// The coordinates and time zone are optional since issue #380, but all-or-none: a partial set is a
+    /// The coordinates and time zone are optional (issue #380), but all-or-none: a partial set is a
     /// <c>422</c> keyed <c>latitude</c>, decided by the service.
     /// </summary>
     [Range(typeof(decimal), "-90", "90", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true)]
@@ -373,8 +373,8 @@ public sealed record UpdateLocation : IValidatableObject
 
 /// <summary>
 /// <c>GET /api/locations</c>. <see cref="Status"/> is the shared <see cref="ArchivalStatus"/>, as on
-/// contacts: omitted returns every row, and the page sends <c>Active</c> by default (issue #350 amendment,
-/// which replaced the original <c>IncludeArchived</c>). <c>Search</c> is a local filter over stored rows and
+/// contacts: omitted returns every row, and the page sends <c>Active</c> by default (issue #350 amendment).
+/// <c>Search</c> is a local filter over stored rows and
 /// never leaves the deployment.
 /// </summary>
 public sealed class LocationsQueryParams : QueryParams<LocationSortBy>

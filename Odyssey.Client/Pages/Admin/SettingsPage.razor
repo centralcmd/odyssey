@@ -441,7 +441,7 @@
         AriaDescribedBy="@DescribedBy(item)" />;
 
     // The import/export size caps, in megabytes. The unit is pinned inside the input's trailing edge
-    // rather than written as helper text (issue #343 §3 originally used Help="MB"): the helper slot
+    // rather than written as helper text: the helper slot
     // is where the error message goes, so a unit living there disappears exactly when the value is
     // wrong and the reader most needs to know what they are typing.
     private RenderFragment SizeControl(SettingItem item) => @<OdsNumberField

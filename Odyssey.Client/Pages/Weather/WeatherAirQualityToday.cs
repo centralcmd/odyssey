@@ -4,8 +4,8 @@ namespace Odyssey.Client.Pages.Weather;
 
 /// <summary>
 /// Air quality now, and the highest band later in the point's today when it is higher — the Air quality record
-/// section's figure (issue #699 §3.4; design system · Weather.jsx <c>wxAqToday</c>). It was the retired Today strip's
-/// tile; the dashboard card now shows air quality per day on its tiles.
+/// section's figure (issue #699 §3.4; design system · Weather.jsx <c>wxAqToday</c>). The dashboard card shows air
+/// quality per day on its tiles instead.
 /// </summary>
 public static class WeatherAirQualityToday
 {

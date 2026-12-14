@@ -15,8 +15,7 @@ namespace Odyssey.Core.Finance;
 
 /// <summary>
 /// Business logic for time-versioned terms (rates and the prices of named charges) on a
-/// <b>contract</b>, the only owner a term has since issue #190 moved every account-owned term onto a
-/// contract. Enforces label and value/unit/currency validation, and resolves the currently-effective
+/// <b>contract</b>, the only owner a term has (issue #190). Enforces label and value/unit/currency validation, and resolves the currently-effective
 /// value of each SERIES by implicit supersession (latest <c>EffectiveFrom</c> on or before a date).
 ///
 /// <para>
@@ -499,7 +498,7 @@ public class TermService
 
         var unit = source.ValueUnit.Adapt<ContextTermValueUnit>();
 
-        // Rule 2 (the owner rule) has nothing to check since issue #190: a contract is the only owner a
+        // Rule 2 (the owner rule) has nothing to check: a contract is the only owner a
         // term can have, and the two non-numeric kinds are contract-only by construction.
 
         var direction = source.Direction.Adapt<ContextTermDirection>();

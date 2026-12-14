@@ -3,9 +3,9 @@ using Odyssey.Dtos.Locations;
 namespace Odyssey.Core.Journal;
 
 /// <summary>
-/// Core's name for the one location text normalization. Since issue #380 (§4, V7-1) the implementation
-/// is <see cref="LocationTextCleaner"/> in <c>Odyssey.Dtos</c>, which the address key and the WASM client
-/// also use; this type only delegates, so the existing call sites do not change. A source-lint in
+/// Core's name for the one location text normalization. The implementation is
+/// <see cref="LocationTextCleaner"/> in <c>Odyssey.Dtos</c> (issue #380 §4), which the address key and the
+/// WASM client also use; this type only delegates. A source-lint in
 /// <c>Odyssey.Core.Tests</c> fails if a second cleaning implementation appears.
 /// </summary>
 internal static class LocationText

@@ -14,7 +14,7 @@ using Odyssey.Dtos.Journal;
 namespace Odyssey.Client.Pages.Attachments;
 
 /// <summary>
-/// One photo the dialog hands back — the DS <c>onSubmit</c> item. Every upload is a library photo since issue #428,
+/// One photo the dialog hands back — the DS <c>onSubmit</c> item. Every upload is a library photo (issue #428),
 /// so <see cref="PhotoId"/> is always known. <see cref="ThumbnailsReady"/> travels with the pick so the host's own
 /// strip can show the thumbnail (issue #365 B2); a fresh upload's is always false. A library pick also carries the photo's
 /// own favourite and archive state, so the host's viewer shows them without reading the photo again.

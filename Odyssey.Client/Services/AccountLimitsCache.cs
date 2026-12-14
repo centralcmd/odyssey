@@ -10,10 +10,9 @@ namespace Odyssey.Client.Services;
 /// </summary>
 /// <remarks>
 /// <para>
-/// This exists because the smart-tag cap used to be a <c>private const int MaxTags = 20</c> in
-/// <c>AccountSmartTagsSection</c>. That made the setting useless in both directions the moment it
-/// became editable: lowering it would let a user add tags the server then refused, and raising it would
-/// be unusable because the local pre-check still stopped at 20.
+/// The smart-tag cap is admin-editable, so a local constant in <c>AccountSmartTagsSection</c> would make
+/// the setting useless in both directions: lowering it would let a user add tags the server then
+/// refused, and raising it would be unusable because the local pre-check would still stop at the old number.
 /// </para>
 /// <para>
 /// <b>Failures are never cached, and never surfaced as null.</b> A failed load — including the degraded

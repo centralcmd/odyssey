@@ -87,7 +87,7 @@ public class FileAnalysisKillSwitchTests(FileAnalysisKillSwitchTests.Host host) 
         // the line above is still warm.
         await factory.SetSystemSettingAsync(SystemSettingsKeys.FileAnalysisEnabled, "false");
 
-        // A write, not the job read: since issue #444 the job read is ungated (a client must be able to read that
+        // A write, not the job read: per issue #444, the job read is ungated (a client must be able to read that
         // the switch cancelled its job), so the switch is probed where it still binds.
         var response = await client.PostAsync($"/api/file-analysis/{Guid.NewGuid()}/match", content: null);
 

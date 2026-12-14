@@ -2,17 +2,16 @@ namespace Odyssey.Dtos.Authorization;
 
 /// <summary>
 /// The permission-claim vocabulary shared by the API, the Blazor client and the test suites — the
-/// single definition of all 98 <c>permission</c> claim values.
+/// single definition of every <c>permission</c> claim value.
 /// </summary>
 /// <remarks>
 /// This lives in <c>Odyssey.Dtos</c> rather than in the API or the client because both sides
 /// must agree on the exact strings: the server authorizes against them and the client registers one
-/// authorization policy per constant (reflectively, in <c>Odyssey.Client/Program.cs</c>). It used to
-/// be two hand-maintained copies, where adding a claim on the server and forgetting the client copy
-/// would silently leave the new claim with no client policy.
+/// authorization policy per constant (reflectively, in <c>Odyssey.Client/Program.cs</c>). Two
+/// hand-maintained copies would let a claim added on the server silently have no client policy.
 ///
 /// Which claims each <b>role</b> holds is a server concern and is not here — see
-/// <c>Odyssey.Context.Authorization.RoleClaims</c>.
+/// <c>Odyssey.Context.Authorization.RolePermissions</c>.
 /// </remarks>
 public static class PermissionClaims
 {
@@ -186,8 +185,8 @@ public static class PermissionClaims
     public const string CalendarDelete = "calendar.delete";
 
     // Household locations (issue #350). Read is granted to Guest as well — see RolePermissions.GuestClaims.
-    // locations.read sees every address in the app since issue #380 made a location the one address
-    // record (product decision 3): no implication guard ties it to contacts.read or properties.read.
+    // locations.read sees every address in the app, because a location is the one address record
+    // (issue #380, product decision 3): no implication guard ties it to contacts.read or properties.read.
     public const string LocationsCreate = "locations.create";
     public const string LocationsRead = "locations.read";
     public const string LocationsUpdate = "locations.update";
@@ -201,8 +200,7 @@ public static class PermissionClaims
     // point are every role's; managing weather points — creating, moving, refreshing, purging and
     // deleting them — is Admin's alone. weather.points.delete is separate from weather.points.update so
     // the one destructive, erasure-shaped action can be revoked on its own. Linking a place to a point
-    // reuses locations.update plus weather.read. The three point values replaced the per-location
-    // weather claims (issue #387 §7.2); RoleClaimSeeder revokes the old values on its next run.
+    // reuses locations.update plus weather.read.
     public const string WeatherRead = "weather.read";
     public const string WeatherPreferencesUpdate = "weather.preferences.update";
     public const string WeatherPointsRead = "weather.points.read";
@@ -220,27 +218,18 @@ public static class PermissionClaims
     /// The tempting argument for claim-free access — a caller can only fetch a picture for someone they
     /// already see <i>named</i> — is <b>false</b> here, and that is why the claim exists.
     /// <c>ExistingTransactionFile.AttachedByUserId</c>, <c>ExistingAccountFile.AttachedByUserId</c> and
-    /// the nested <c>ExistingFileMetadata.UploadedByUserId</c> returned raw user ids with no name
-    /// attached, and Guest holds <c>transactions.read</c>, <c>accounts.read</c> and <c>files.read</c>,
-    /// so a Guest could harvest ids and build a face↔id mapping for people the application never named
-    /// to them. Issue #106 routed those fields through <c>IUserDisplayNameResolver</c>, so each now
-    /// carries a claim-conditional label beside its id.
+    /// the nested <c>ExistingFileMetadata.UploadedByUserId</c> carry user ids, and Guest holds
+    /// <c>transactions.read</c>, <c>accounts.read</c> and <c>files.read</c>, so with bare ids a Guest
+    /// could build a face↔id mapping for people the application never named to them. Those fields go
+    /// through <c>IUserDisplayNameResolver</c> (issue #106), so each carries a claim-conditional label
+    /// beside its id — on all five file surfaces, pinned by <c>IAttributedFile</c> and its guard tests,
+    /// so a sixth file DTO cannot reintroduce a bare id.
     /// </para>
     ///
     /// <para>
-    /// It covers all five file surfaces, not the two the issue named: the contract, tax-statement and
-    /// policy-renewal ones carried the identical pair, and <c>taxes.read</c> and <c>budgets.read</c>
-    /// matter as much as <c>transactions.read</c> here because Guest holds those too. The family is
-    /// pinned by <c>IAttributedFile</c> and its guard tests rather than by memory, so a sixth file DTO
-    /// cannot reintroduce a bare id.
-    /// </para>
-    ///
-    /// <para>
-    /// That does <b>not</b> retire the claim. It is a revocation lever that had to exist before release
-    /// regardless — claim values are baked into the auth cookie at sign-in, so a claim added later
-    /// de-authorizes live sessions — and revoking it from Guest stays the supported way to narrow who
-    /// sees colleagues' pictures. What changed is that it is no longer the <i>only</i> control: the ids
-    /// it was compensating for are gone from the file surfaces.
+    /// The claim stays all the same: it is a revocation lever that has to exist before it is needed —
+    /// claim values are baked into the auth cookie at sign-in, so a claim added later de-authorizes live
+    /// sessions — and revoking it from Guest is the supported way to narrow who sees colleagues' pictures.
     /// </para>
     ///
     /// <para>

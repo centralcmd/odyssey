@@ -50,7 +50,7 @@ public class ContractTermPermissionTests(ApiStackFixture fixture)
 
             var body = (await created.Content.ReadFromJsonAsync<JsonDocument>())!.RootElement;
             var termId = body.GetProperty("termId").GetGuid();
-            // The owner is the route's contract — the only owner a term has had since issue #190, so
+            // The owner is the route's contract — the only owner a term has had (issue #190), so
             // the old account half is gone from the wire rather than null.
             Assert.Equal(contractId, body.GetProperty("contractId").GetGuid());
             Assert.False(body.TryGetProperty("accountId", out _));
@@ -149,7 +149,7 @@ public class ContractTermPermissionTests(ApiStackFixture fixture)
     /// <summary>
     /// Containment over the wire, across CONTRACTS: another contract's term id is <c>404</c> through
     /// this contract's route — never <c>403</c>, which would confirm the row exists under a different
-    /// parent, and never a silent success. And since issue #190 the account-owned term routes are
+    /// parent, and never a silent success. And per issue #190, the account-owned term routes are
     /// gone: each is a plain <c>404</c> even for Admin, naming a seeded account that exists.
     /// </summary>
     [SkippableFact]

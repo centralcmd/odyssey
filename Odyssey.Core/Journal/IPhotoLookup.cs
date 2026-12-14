@@ -10,7 +10,7 @@ public sealed record PhotoLinkInfo(Guid PhotoId, string? Title, string? FileName
 /// Narrow read surface the Photos module exposes to the Journal module (issue #321 v4), mirroring
 /// <c>IFileLookup</c>/<c>IContactLookup</c>. Keeps the Journal→Photos dependency one-directional and FK-free: a
 /// journal entry links a library <c>Photo</c> by id, validated and resolved through this lookup rather than an EF
-/// navigation. Since issue #428 the journal never creates a photo: it links photos uploaded through the photo API.
+/// navigation. The journal never creates a photo (issue #428): it links photos uploaded through the photo API.
 /// </summary>
 public interface IPhotoLookup
 {

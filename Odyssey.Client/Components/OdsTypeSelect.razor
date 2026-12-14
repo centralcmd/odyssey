@@ -44,10 +44,10 @@
       roves for real (odsFocusById) rather than via aria-activedescendant, matching the design
       system and OdsMoneyField.
 
-    The trigger used to sit in MudMenu's ActivatorContent, which MudMenu wraps in a
-    <div tabindex="0" role="button">: this button nested inside a second "button", two tab
-    stops, and a second toggle on every Enter/Space — the reason this component once ignored
-    keyboard-synthesised clicks (issue #255). With one real trigger that click is simply honoured.
+    The trigger is not in MudMenu's ActivatorContent, which MudMenu wraps in a
+    <div tabindex="0" role="button">: that would nest this button inside a second "button", with two
+    tab stops and a second toggle on every Enter/Space (issue #255). With one real trigger a
+    keyboard-synthesised click is simply honoured.
 
     Arrow keys are not preventDefault'ed, so they still scroll the popover — Blazor evaluates
     @@onkeydown:preventDefault once at render, not per key, and a blanket preventDefault

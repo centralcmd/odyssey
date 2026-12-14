@@ -111,7 +111,7 @@ public class TermDirectionSurfaceTests
 
     /// <summary>
     /// Every term takes its direction's finance hue — coral out, mint in — on the figure and the glyph
-    /// alike. Since issue #190 every term is a contract term, so there is no unit-hued exception left.
+    /// alike. Per issue #190, every term is a contract term, so there is no unit-hued exception left.
     /// </summary>
     [Fact]
     public void A_term_takes_its_directions_hue()

@@ -80,10 +80,9 @@ services:
       # Seed the deterministic demo dataset (Development/Testing only). Default on for the dev stack.
       Seed__DemoData: ${SEED_DEMO_DATA:-true}
       # No Email__*, FileAnalysis__* or FileStorage__* here. Those settings are database-backed and
-      # edited at /settings; the migrations job used to read them for SystemSettingsConfigAdoption,
-      # which carried a pre-existing configured value into the store on upgrade. That step was removed
-      # before any production database existed; a setting moved out of configuration from now on needs
-      # a carry-over step again (CLAUDE.md). The API still reads the one value with a startup role (the
+      # edited at /settings, and the migrations job reads none of them (there is no
+      # SystemSettingsConfigAdoption step); a setting taken out of configuration needs a carry-over step
+      # (docs/architecture/settings.md). The API still reads the one value with a startup role (the
       # upload transport ceiling); see the api service below.
 
       # The initial administrator (issue #290). Applied ONLY when the user table is completely empty;
@@ -118,10 +117,10 @@ services:
       ApiDocs__Enabled: ${API_DOCS_ENABLED:-false}
       ApiDocs__RequireLogin: ${API_DOCS_REQUIRE_LOGIN:-true}
       ConnectionStrings__OdysseyConnection: server=mariadb;port=3306;database=${ODYSSEY_DATABASE:-odyssey};user=${MARIADB_USER:-odyssey};password=${MARIADB_PASSWORD:-odyssey_password};
-      # There is NO Email__* here any more (issue #8). The relay credential moved to the encrypted
-      # secret store in #445; the transport around it — host, port, STARTTLS — and the public link
-      # origin followed it into the database-backed settings store in #8, so all of them are edited at
-      # /settings and none of them is readable from configuration.
+      # There is NO Email__* here (issue #8). The relay credential is in the encrypted secret store; the
+      # transport around it — host, port, STARTTLS — and the public link origin are in the
+      # database-backed settings store, so all of them are edited at /settings and none of them is
+      # readable from configuration.
       #
       # The #421 Non-Goal that kept the transport here (a writable host harvests the relay credential,
       # because the sender connects and THEN authenticates) is closed structurally instead: changing
@@ -130,8 +129,8 @@ services:
       # The dev stack still gets working confirmation and reset links with no variable: DemoDataSeeder
       # seeds EmailClientBaseUrl, falling back to http://localhost:5199 — the port pinned by the client
       # service below.
-      # Legal__PseudonymizationSecret and FileAnalysis__ApiKey are GONE (issue #445 Waves 1 and 4).
-      # Both live in the encrypted secret store now and are entered at /settings → Credentials. There
+      # Legal__PseudonymizationSecret and FileAnalysis__ApiKey are not configuration (issue #445).
+      # Both live in the encrypted secret store and are entered at /settings. There
       # is no configuration path back to them: carrying a secret across from configuration would leave
       # the plaintext in the environment, which is most of what the move exists to escape.
       #

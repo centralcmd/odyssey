@@ -71,9 +71,8 @@ public class ContractParty
 
     /// <summary>
     /// What the linked record does in the agreement (issue #121). Required on the wire as well as in
-    /// the column since issue #157 §8.1: <c>Unspecified</c> — the value every pre-#121 row was
-    /// backfilled to, and what a role-less write used to resolve to — is retired, so there is nothing
-    /// left for an omitted role to mean.
+    /// the column (issue #157 §8.1): the <c>Unspecified</c> ordinal is retired, so there is nothing for
+    /// an omitted role to mean.
     /// </summary>
     /// <remarks>
     /// Orthogonal to which target column is set, but <b>not</b> to the contract's <c>Type</c>: which
@@ -83,7 +82,7 @@ public class ContractParty
     /// rule rather than a database one.
     ///
     /// <para>
-    /// <b>The <c>Beneficiary</c> role blocks deletion of its contact</b> (issue #157 §7.4). The
+    /// <b>The <c>Beneficiary</c> role blocks deletion of its contact</b>. The
     /// <c>Contact</c> FK below stays <c>CASCADE</c> for every role — the other seventeen should keep
     /// cascading — so that one rule lives entirely in <c>IContactReferenceGuard</c> with no constraint
     /// behind it.

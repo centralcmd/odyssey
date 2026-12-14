@@ -131,7 +131,7 @@ public class ImportExportLimitsLookupTests
     {
         // AC 27c: the mirror image of the tightened case — a value raised ABOVE the seeded default must
         // fall back to the (tighter) seeded default on a degraded read, never stay at the looser one. The vCard
-        // key, because the calendar one ships at its ceiling since issue #516 and cannot be raised above it.
+        // key, because the calendar one ships at its ceiling (issue #516) and cannot be raised above it.
         var cache = new MemoryCache(new MemoryCacheOptions());
         var dbName = Guid.NewGuid().ToString();
 
@@ -174,7 +174,7 @@ public class ImportExportLimitsLookupTests
         Assert.True(result.IsDegraded);
         Assert.Equal(5L * 1024 * 1024, result.TaskIcsMaxImportBytes); // floor, since no LKG was ever cached
         // An unrelated, well-formed key on the same read is unaffected: the calendar count still reads its seed,
-        // which is unlimited since issue #516.
+        // which is unlimited (issue #516).
         Assert.Null(result.CalendarIcsMaxExportEvents);
     }
 
@@ -207,8 +207,7 @@ public class ImportExportLimitsLookupTests
     [Fact]
     public async Task TaskExportRowCap_HealthyRead_IsClampedToTheImportCap_LikeTheOtherThreeSurfaces()
     {
-        // Follow-up to #343: Tasks gained an export row cap (previously no export cap existed at all —
-        // "Non-Goal 2"), so it now goes through the same round-trip clamp as the other three surfaces
+        // The Tasks export row cap goes through the same round-trip clamp as the other three surfaces,
         // even on a fully healthy read (not just under degradation).
         var cache = new MemoryCache(new MemoryCacheOptions());
         var dbName = Guid.NewGuid().ToString();

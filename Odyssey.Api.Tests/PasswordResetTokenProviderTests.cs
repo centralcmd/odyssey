@@ -168,7 +168,7 @@ public class PasswordResetTokenProviderTests
                 new Dictionary<string, string?>
                 {
                     ["UseInMemoryDatabase"] = "true",
-                    // No Email:* here any more (issue #8). These tests exercise the token provider, not
+                    // No Email:* here: the transport is a settings row (issue #8). These tests exercise the token provider, not
                     // delivery, and the no-relay path they rely on is what an unseeded database already
                     // gives: an absent SMTP host row means "mail is not configured", so the Testing host
                     // logs the composed link instead of sending it.

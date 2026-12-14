@@ -23,7 +23,7 @@ namespace Odyssey.Core.Finance;
 /// the property estimates, one bucketed transaction aggregate, the account estimates, and the rate
 /// timeline over the account and property currencies together. Everything after that is a fold in
 /// memory. With <c>includeProperties</c> false it is <b>five</b>, and no query touches
-/// <c>Properties</c> or <c>PropertyEstimates</c> at all (issue #214 §7.3).
+/// <c>Properties</c> or <c>PropertyEstimates</c> at all.
 /// </para>
 /// <para>
 /// <b>A property is a member only while held</b> (<see cref="PropertyMembership"/>), valued by the

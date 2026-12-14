@@ -382,8 +382,8 @@ public sealed record SystemSettingsDto
 
     // ── The six bound projections (issue #434 §6) ────────────────────────────────────────────────
     //
-    // These stay even though the server-side ceiling VALIDATORS for these keys were deleted (§9 —
-    // [Range] is the bound, and a validator repeating the same number could never fire). The control
+    // These exist even though the keys have no server-side ceiling VALIDATOR (§9 — [Range] is the
+    // bound, and a validator repeating the same number could never fire). The control
     // still has to bound itself, and for a WebAssembly client the read DTO is the only channel that
     // can carry the number. Five ceilings and one floor; the floor is the first on this DTO, and the
     // reason SettingItem needed a MinFrom to match its MaxFrom.

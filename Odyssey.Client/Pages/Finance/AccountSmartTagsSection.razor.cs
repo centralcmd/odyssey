@@ -96,10 +96,10 @@ public partial class AccountSmartTagsSection
     /// </summary>
     [Parameter] public EventCallback OnEditScope { get; set; }
 
-    // The cap was `private const int MaxTags = 20` here, mirroring a server constant. Once the server
-    // value became admin-editable (issue #434 key 15) that mirror was the defect class CLAUDE.md names
-    // outright: lowering the setting would let a user add tags the server then refused, and raising it
-    // would be unusable because this pre-check still stopped at 20. It is served from the claim-free
+    // No local constant for the cap: the server value is admin-editable (issue #434 key 15), so a copy
+    // here is the defect class CLAUDE.md names outright — lowering the setting would let a user add tags
+    // the server then refused, and raising it would be unusable because this pre-check would still stop
+    // at the old number. It is served from the claim-free
     // /api/account-limits or /api/contract-limits endpoint through a session cache that a settings save
     // invalidates, and the effective number is interpolated into the message rather than written into it.
 
@@ -201,7 +201,7 @@ public partial class AccountSmartTagsSection
 
     /// <summary>
     /// The scope line, straight off the response. <c>toExclusive</c> is the NEXT midnight, so the
-    /// last covered day is the one before it. <c>InvalidTerm</c> (3) is never emitted any more — the
+    /// last covered day is the one before it. <c>InvalidTerm</c> (3) is never emitted — the
     /// match reads the smart-tag scope, whose order a CHECK constraint holds (issue #308).
     /// </summary>
     private IReadOnlyList<ScopeItem>? ScopeItems

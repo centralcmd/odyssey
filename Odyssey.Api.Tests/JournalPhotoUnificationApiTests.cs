@@ -23,7 +23,7 @@ public class JournalPhotoUnificationApiTests(JournalPhotoUnificationApiTests.Hos
 
     private static readonly string[] JournalUserNoPhotos =
     [
-        // A journal user holding NO photos.* claim: since #428 it cannot link a photo it may not read.
+        // A journal user holding NO photos.* claim: per issue #428, it cannot link a photo it may not read.
         PermissionClaims.JournalCreate, PermissionClaims.JournalRead, PermissionClaims.JournalUpdate,
         PermissionClaims.JournalDelete, PermissionClaims.FilesRead,
     ];

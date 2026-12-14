@@ -14,9 +14,9 @@ public class FileValidationService
 
     /// <summary>
     /// Production shape (issue #421 Wave 4): the size cap is read live from the settings store on every
-    /// validation, so an administrator lowering it takes effect without a redeploy. It used to be
-    /// captured once at startup from <c>FileStorage:MaxFileSizeBytes</c>, which now serves only as the
-    /// transport ceiling bounding how far the setting can be raised.
+    /// validation, so an administrator lowering it takes effect without a redeploy.
+    /// <c>FileStorage:MaxFileSizeBytes</c> serves only as the transport ceiling bounding how far the
+    /// setting can be raised.
     /// </summary>
     public FileValidationService(IUploadLimitsLookup uploadLimits,
         IEnumerable<string>? allowedMimeTypes = null)
@@ -143,11 +143,10 @@ public class FileValidationService
     /// </para>
     ///
     /// <para>
-    /// <b>The table itself moved to <see cref="FileHeaderSignatures"/></b> (issue #94 §5) and this
+    /// <b>The table itself lives in <see cref="FileHeaderSignatures"/></b> (issue #94 §5) and this
     /// forwards to it. The shared still-image pipeline is storage-agnostic and cannot reach into
-    /// <c>Odyssey.Core.Finance</c> to learn what a JPEG is; keeping the table here and copying the
-    /// image rows over there would have produced exactly the two-parsers-that-drift outcome the
-    /// extraction exists to prevent. This signature is kept so no caller had to change.
+    /// <c>Odyssey.Core.Finance</c> to learn what a JPEG is; a table here with the image rows copied
+    /// over there would be two parsers that drift.
     /// </para>
     /// </summary>
     public static bool HeaderMatchesContentType(string contentType, ReadOnlySpan<byte> header) =>
@@ -194,7 +193,7 @@ public class FileValidationService
 /// validation path to feed rather than a parallel one that could drift from it.
 /// </summary>
 /// <remarks>
-/// Public rather than internal since issue #86: <c>ContactAvatarService</c> takes the lookup directly
+/// Public rather than internal (issue #86): <c>ContactAvatarService</c> takes the lookup directly
 /// (it resolves <c>min(global cap, avatar cap)</c> rather than delegating to the validation service), so
 /// every direct caller that already knows its limit — tests included — needs the same one-line
 /// constant instead of hand-rolling a parallel stub per test project.

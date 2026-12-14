@@ -30,7 +30,7 @@ public sealed class Worker(
             await odysseyMigrationService.ExecuteAsync(cancellationToken);
 
             // After the migration creates AspNetRoleClaims, and before anything that
-            // reasons about authorization. The claims are no longer seeded by the model: reconciling
+            // reasons about authorization. The claims are not seeded by the model: reconciling
             // them here on (RoleId, ClaimType, ClaimValue) is what lets a claim be added or removed
             // without a hand-written migration renumbering every row after it.
             activity?.AddEvent(new ActivityEvent("Reconcile role claims with the permission mapping."));

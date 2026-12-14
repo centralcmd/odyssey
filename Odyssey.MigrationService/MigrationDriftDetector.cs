@@ -15,8 +15,8 @@ public enum SchemaObjectKind
     ForeignKey,
 
     /// <summary>
-    /// A named <c>CHECK</c> constraint. Recognised since issue #218, whose only DDL is one — a
-    /// constraint-only migration drifts exactly like a table-creating one.
+    /// A named <c>CHECK</c> constraint: a constraint-only migration drifts exactly like a table-creating
+    /// one (issue #218).
     /// </summary>
     CheckConstraint,
 }

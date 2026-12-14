@@ -187,7 +187,7 @@ internal static class PropertyApiTestSupport
         (await client.GetFromJsonAsync<ExistingProperty>(PropertyPath(propertyId)))!;
 
     /// <summary>
-    /// A property's address is a linked location since issue #380: a city-only one, as the linker would
+    /// A property's address is a linked location (issue #380): a city-only one, as the linker would
     /// store it, or none.
     /// </summary>
     internal static Odyssey.Context.Location? AddressLocation(string? city) => city is null
