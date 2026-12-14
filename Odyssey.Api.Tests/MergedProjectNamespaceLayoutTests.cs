@@ -17,8 +17,8 @@ namespace Odyssey.Api.Tests;
 /// That nesting changes name resolution: C# searches the innermost enclosing namespace first, so a
 /// type declared at the root is visible from every module file with no <c>using</c> at all. Where a
 /// module declares its own type of the same name, the module copy silently wins by proximity — which
-/// is correct for the one deliberate case below, but would hide an accidental duplicate that the
-/// separate projects used to surface as a build error.
+/// is correct for the one deliberate case below, but would hide an accidental duplicate that separate
+/// projects would surface as a build error.
 /// </summary>
 public class MergedProjectNamespaceLayoutTests
 {

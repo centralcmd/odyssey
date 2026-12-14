@@ -8,7 +8,7 @@ using Xunit;
 namespace Odyssey.ApiClient.Tests;
 
 /// <summary>
-/// <c>/resendConfirmationEmail</c> is rate limited (issue #393), so a non-success answer is no longer
+/// <c>/resendConfirmationEmail</c> is rate limited (issue #393), so a non-success answer is not
 /// necessarily a server fault — a <c>429</c> carries the actionable "wait a few minutes" wording. The
 /// client has to hand that text back rather than flatten every failure into one generic message.
 /// </summary>

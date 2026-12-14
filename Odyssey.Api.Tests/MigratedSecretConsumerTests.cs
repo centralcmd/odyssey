@@ -22,8 +22,7 @@ namespace Odyssey.Api.Tests;
 /// <para>
 /// The rule every test here circles is AC 12: <strong>an <c>Unreadable</c> row never causes the
 /// consuming code to read the configuration value.</strong> It is asserted the strongest way
-/// available — the configuration properties those consumers would have read no longer exist, so a
-/// regression is a compile error rather than a test failure — and then again behaviourally, with a
+/// available — the consumers have no configuration property to read, so a regression is a compile error rather than a test failure — and then again behaviourally, with a
 /// distinctive sentinel that must not appear anywhere in the outcome or the log.
 /// </para>
 /// </summary>
@@ -96,9 +95,9 @@ public class MigratedSecretConsumerTests
     }
 
     /// <summary>
-    /// Issue #444 AC 21 (security S1). An absent key used to send the request unauthenticated and let the
-    /// provider reject it — after the whole document had reached it. It now refuses before anything is sent,
-    /// on the extraction and the match path alike, because both use this handler.
+    /// Issue #444 AC 21 (security S1). An absent key refuses before anything is sent, on the extraction and
+    /// the match path alike, because both use this handler — never an unauthenticated request the provider
+    /// rejects only after the whole document has reached it.
     /// </summary>
     [Fact]
     public async Task AnUnsetApiKey_RefusesTheRequest_AndSendsNothing()
@@ -353,9 +352,9 @@ public class MigratedSecretConsumerTests
     /// for "nobody will write <c>?? configured</c>"; a missing property is the right one.
     ///
     /// <para>
-    /// The three <c>EmailOptions</c> members this used to name went further still: issue #8 moved the
-    /// last four <c>Email:*</c> values into the settings store and deleted the whole class, so there is
-    /// no type left to reflect over. That is asserted below by name rather than dropped — a
+    /// Mail goes further still: every <c>Email:*</c> value lives in the settings store (issue #8) and
+    /// there is no <c>EmailOptions</c> type to reflect over. That is asserted below by name rather than
+    /// dropped — a
     /// reintroduced <c>EmailOptions</c> would be a resurrected fallback path, and the point of naming
     /// it is that the next person to add one has to delete this line first.
     /// </para>

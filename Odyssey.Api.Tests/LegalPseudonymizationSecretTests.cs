@@ -15,10 +15,9 @@ namespace Odyssey.Api.Tests;
 /// <c>Legal:PseudonymizationSecret</c> and into the encrypted secret store.
 ///
 /// <para>
-/// This replaces <c>LegalOptionsValidationTests</c>, whose subject — a <c>ValidateOnStart</c> gate on
-/// a bound options class — no longer exists. The gate is gone deliberately, and its removal is
-/// asserted here rather than left implicit: a credential an administrator enters through the UI cannot
-/// be a precondition for the UI coming up, and the value now lives in a database this process has not
+/// There is deliberately no <c>ValidateOnStart</c> gate on the secret, and its absence is asserted
+/// here rather than left implicit: a credential an administrator enters through the UI cannot be a
+/// precondition for the UI coming up, and the value lives in a database this process has not
 /// necessarily migrated when options are validated. What replaces it is a throw at the point of use,
 /// inside the deletion's own transaction — so a deletion that cannot pseudonymise rolls back and
 /// leaves the acceptance rows intact and attributable, which is the recoverable outcome.

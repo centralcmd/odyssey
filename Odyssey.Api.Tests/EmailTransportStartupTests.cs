@@ -11,19 +11,17 @@ using Xunit;
 namespace Odyssey.Api.Tests;
 
 /// <summary>
-/// Startup no longer has an opinion about mail (issue #8 §11.3, AC 14).
+/// Startup has no opinion about mail (issue #8 §11.3, AC 14).
 ///
 /// <para>
-/// This suite replaces <c>EmailOptionsProductionValidationTests</c>, which asserted the opposite: that
-/// Production refused to start without <c>Email:SmtpHost</c>. That gate could not survive the setting's
-/// move into the database — a value entered through the settings UI cannot be a precondition for that
-/// UI coming up — so the failure moved from startup to the first send, which logs and skips. It is the
-/// identical trade issue #445 made when <c>Legal:PseudonymizationSecret</c> lost its own gate.
+/// Production starts without any mail transport: the transport is a database setting, and a value
+/// entered through the settings UI cannot be a precondition for that UI coming up. The failure belongs
+/// to the first send, which logs and skips — the same trade <c>Legal:PseudonymizationSecret</c> makes.
 /// </para>
 ///
 /// <para>
-/// <strong>The inverted assertion is the point, so it is worth being explicit about what is no longer
-/// covered.</strong> Nothing at startup now tells an operator that mail is unconfigured. Three things
+/// <strong>The assertion is that startup stays quiet, so it is worth being explicit about what is not
+/// covered.</strong> Nothing at startup tells an operator that mail is unconfigured. Three things
 /// carry that instead, none of them here: the settings page's own header signal while the host is
 /// empty, <c>docs/deployment.md</c>, and <c>.env.prod.example</c>. A startup warning was considered and
 /// declined; this test exists so that decision cannot be reversed by accident.

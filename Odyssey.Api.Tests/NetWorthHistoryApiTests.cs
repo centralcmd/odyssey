@@ -80,8 +80,8 @@ public class NetWorthHistoryApiTests(NetWorthHistoryApiTests.Host host) : Shared
         var factory = Factory.ForCaller(ReadAccounts);
 
         // The dataset deliberately carries future-dated rows of all three kinds plus an account that
-        // has not opened yet. Before issue #90 G7 the totals counted every one of them and the two
-        // endpoints could not have agreed.
+        // has not opened yet. Totals that counted any of them would disagree with the history
+        // (issue #90 G7).
         await SeedAsync(factory, context =>
         {
             var checking = Guid.NewGuid();

@@ -227,7 +227,7 @@ public sealed class ApiStackFixture : IAsyncLifetime
     /// <summary>
     /// POSTs <paramref name="body"/> to <paramref name="path"/>. The antiforgery token (and its paired
     /// secret cookie) is attached by <see cref="AntiforgeryHandler"/> in the client's pipeline, exactly
-    /// as it is for the real browser client — this no longer hand-rolls the handshake.
+    /// as it is for the real browser client — this never hand-rolls the handshake.
     /// </summary>
     public Task<HttpResponseMessage> PostWithAntiforgeryAsync(HttpClient client, string path, object body) =>
         client.PostAsJsonAsync(path, body);

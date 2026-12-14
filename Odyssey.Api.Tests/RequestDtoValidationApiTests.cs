@@ -7,8 +7,8 @@ using Xunit;
 namespace Odyssey.Api.Tests;
 
 /// <summary>
-/// The request DTOs that used to rely on a handler (or on Mapster's fallback to <c>Other</c>) to catch a
-/// bad value now carry the data annotations the DTO convention requires, so model validation refuses
+/// Request DTOs carry the data annotations the DTO convention requires, rather than relying on a handler
+/// (or on Mapster's fallback to <c>Other</c>) to catch a bad value, so model validation refuses
 /// the body with a <c>400</c> before the action runs (issue #287 M5). Every route here names a record id
 /// that does not exist: a <c>400</c> therefore proves validation ran first, where a <c>404</c> would
 /// mean the body got through.

@@ -10,7 +10,7 @@ namespace Odyssey.ApiClient.Tests;
 /// Regression coverage for the antiforgery pipeline and the login-time token invalidation.
 /// </summary>
 /// <remarks>
-/// These exist because the bug they pin was previously caught only incidentally: signing in re-issues
+/// These pin the bug directly rather than leaving it to incidental coverage: signing in re-issues
 /// the antiforgery cookie for the new identity, so a token cached before login no longer pairs with it
 /// and every later write is rejected with <c>400</c>. The Blazor app hid this by force-reloading after
 /// sign-in (a fresh DI scope, hence a fresh store); any non-browser consumer keeps the same store and

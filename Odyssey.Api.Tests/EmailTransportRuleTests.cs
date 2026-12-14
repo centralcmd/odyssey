@@ -253,9 +253,9 @@ public class EmailTransportRuleTests
     }
 
     /// <summary>
-    /// The read-path validator's whole reason for existing: a StringSetting used to report
-    /// <c>Ok</c> unconditionally — "there is nothing to parse, so no stored value can fault here",
-    /// which is true of parsing and false of semantics. An http:// public host planted by a restore
+    /// The read-path validator's whole reason for existing: a StringSetting reporting <c>Ok</c>
+    /// unconditionally — "there is nothing to parse, so no stored value can fault here" — would be
+    /// true of parsing and false of semantics. An http:// public host planted by a restore
     /// would then fail closed on send while the settings page rendered the row as healthy.
     /// </summary>
     [Fact]

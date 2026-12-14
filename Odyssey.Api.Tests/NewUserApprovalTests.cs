@@ -55,8 +55,8 @@ public class NewUserApprovalTests
 
         var context = new OdysseyContext(options);
         // EnsureCreated seeds the migration defaults (RegistrationRequireAdminApproval="true");
-        // override the row directly to exercise the "not required" branch instead of constructing
-        // options that no longer exist.
+        // override the row directly to exercise the "not required" branch (the value is a setting,
+        // not an options class).
         context.Database.EnsureCreated();
         if (!requireApproval)
         {

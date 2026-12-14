@@ -17,13 +17,12 @@ namespace Odyssey.Api.Tests.Infrastructure;
 /// the group's finally conventions, and only then moves to the next endpoint.
 /// </para>
 /// <para>
-/// This fake used to run all the <c>Add</c> conventions across all endpoints before any <c>Finally</c>
-/// convention, which is the intuitive reading of the name and is wrong. Two startup guards were built
-/// on that reading — they accumulated matches in an <c>Add</c> convention and reported the misses from
-/// a <c>Finally</c> one — so both reported "route not found" against the first endpoint in the group
-/// and logged an error on every single boot of every deployment, while their conventions were in fact
-/// applying correctly. The tests passed the whole time. Keep this faithful; a fake that is kinder than
-/// the framework is how that shipped.
+/// Running all the <c>Add</c> conventions across all endpoints before any <c>Finally</c> convention is
+/// the intuitive reading of the name and is wrong. A startup guard built on that reading — matches
+/// accumulated in an <c>Add</c> convention, misses reported from a <c>Finally</c> one — reports "route
+/// not found" against the first endpoint in the group on every boot, while its conventions apply
+/// correctly, and a fake that ran them in the intuitive order would let its tests pass. Keep this
+/// faithful; a fake that is kinder than the framework hides exactly that defect.
 /// </para>
 /// </remarks>
 public sealed class FakeConventionBuilder : IEndpointConventionBuilder

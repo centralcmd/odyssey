@@ -185,7 +185,7 @@ public class OwnedFileSurfaceRulesApiTests(OwnedFileSurfaceRulesApiTests.Host ho
     }
 
     /// <summary>
-    /// Issue #287 H4, behaviourally: the tax-statement download now goes through the shared handler, so
+    /// Issue #287 H4, behaviourally: the tax-statement download goes through the shared handler, so
     /// it carries the same forced-download headers as the contract and property ones.
     /// </summary>
     [Fact]

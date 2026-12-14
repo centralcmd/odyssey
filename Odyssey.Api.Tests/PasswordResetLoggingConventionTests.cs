@@ -14,10 +14,10 @@ namespace Odyssey.Api.Tests;
 /// change meant to harden logging. These pin the narrower attachment and its self-check.
 ///
 /// <para>
-/// The self-check is asserted against <em>built</em> endpoints. It used to run from an
-/// <c>IEndpointConventionBuilder.Finally</c> convention that was believed to fire once per group and
-/// in fact fires once per endpoint, so it reported the route missing on every boot while attaching the
-/// filter correctly. <c>IdentityStartupGuardTests</c> pins the same properties against a real
+/// The self-check is asserted against <em>built</em> endpoints: an
+/// <c>IEndpointConventionBuilder.Finally</c> convention looks as if it fires once per group and in fact
+/// fires once per endpoint, so a self-check run from one reports the route missing on every boot while
+/// the filter is attached correctly. <c>IdentityStartupGuardTests</c> pins the same properties against a real
 /// <c>MapIdentityApi</c>, because a stand-in builder is what hid that.
 /// </para>
 /// </summary>

@@ -501,8 +501,8 @@ public class BackgroundJobsApiTests(BackgroundJobsApiTests.Host host) : SharedAp
     }
 
     /// <summary>
-    /// Security review on PR #418: a date at either end of the calendar used to overflow the local-midnight
-    /// conversion and 500. It is a 400 keyed on the date that was out of range.
+    /// Security review on PR #418: a date at either end of the calendar must not overflow the local-midnight
+    /// conversion into a 500. It is a 400 keyed on the date that was out of range.
     /// </summary>
     [Theory]
     [InlineData("startedTo=9999-12-31", "startedTo")]

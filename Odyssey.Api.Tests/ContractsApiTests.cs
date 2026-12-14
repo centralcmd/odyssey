@@ -178,7 +178,7 @@ public class ContractsApiTests(ContractsApiTests.Host host) : SharedApiHostTests
         Assert.Equal(1, before.CountsByStatus.Active);
 
         // Archive via PUT — the contract is kept and still shown in the default list (the design
-        // system no longer hides archived rows); a status filter still narrows to just Archived.
+        // system does not hide archived rows); a status filter still narrows to just Archived.
         var archive = await client.PutAsJsonAsync($"{Path}/{id}", UpdateContract(isArchived: true, endDate: Lapsed));
         Assert.Equal(HttpStatusCode.OK, archive.StatusCode);
 
@@ -351,9 +351,8 @@ public class ContractsApiTests(ContractsApiTests.Host host) : SharedApiHostTests
     }
 
     /// <summary>
-    /// Issue #157 AC 5 — a role-less write is now REFUSED with a <c>400</c> naming <c>Role</c> as
-    /// required. It used to be valid and resolve to <c>Unspecified</c>; that member is retired, so
-    /// there is nothing left for it to resolve to.
+    /// Issue #157 AC 5 — a role-less write is REFUSED with a <c>400</c> naming <c>Role</c> as
+    /// required: there is no <c>Unspecified</c> member for it to resolve to.
     /// </summary>
     /// <remarks>
     /// The message matters as much as the status: <c>Role</c> is <c>ContractPartyRole?</c> precisely
@@ -412,8 +411,8 @@ public class ContractsApiTests(ContractsApiTests.Host host) : SharedApiHostTests
 
     /// <summary>
     /// AC 4 — the PUT is a full replacement: an omitted date CLEARS it, never "leave as is". The role
-    /// is no longer part of that demonstration, because issue #157 made it required — an omitted role
-    /// is now a <c>400</c> rather than a silent reset, which is its own test above.
+    /// is not part of that demonstration, because it is required (issue #157) — an omitted role is a
+    /// <c>400</c> rather than a silent reset, which is its own test above.
     /// </summary>
     [Fact]
     public async Task UpdateParty_OmittingToDate_ClearsIt()
@@ -578,9 +577,8 @@ public class ContractsApiTests(ContractsApiTests.Host host) : SharedApiHostTests
     }
 
     /// <summary>
-    /// Editing and detaching a party both work on an archived contract, the same as adding one. The
-    /// three used to split — add and edit refused with a 422 while detach was permitted — and that
-    /// asymmetry is gone rather than harmonised in the refusing direction.
+    /// Editing and detaching a party both work on an archived contract, the same as adding one: the
+    /// three writes agree, and they agree in the permitting direction, never by refusing with a 422.
     /// </summary>
     [Fact]
     public async Task UpdateAndDetachParty_OnArchivedContract_BothSucceed()
@@ -1355,8 +1353,8 @@ public class ContractsApiTests(ContractsApiTests.Host host) : SharedApiHostTests
 
     /// <summary>
     /// AC 19: pause is not a lock — a paused contract still accepts a party, a term and a file. Nor,
-    /// since the design system's archive rule, is archiving: the same three writes are exercised on
-    /// an archived contract below, where two of them used to be refused.
+    /// by the design system's archive rule, is archiving: the same three writes are exercised on an
+    /// archived contract below.
     /// </summary>
     [Fact]
     public async Task NeitherPauseNorArchive_BlocksPartyTermOrFileWrites()

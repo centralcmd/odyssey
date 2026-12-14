@@ -22,19 +22,18 @@ namespace Odyssey.Api.Tests;
 /// </summary>
 /// <remarks>
 /// <para>
-/// This file exists because of a defect the convention-level tests could not see. Both guards used to
-/// accumulate route matches in an <c>IEndpointConventionBuilder.Add</c> convention and report the
-/// misses from a <c>Finally</c> one, on the reading that <c>Finally</c> runs after the whole group has
-/// been walked. <c>RouteEndpointDataSource</c> instead applies a group's conventions and then its
-/// finally conventions <em>per endpoint</em>, so both reports ran against <c>/register</c> — the first
-/// endpoint built — found nothing matched yet, and logged
-/// <c>fail: Identity mail endpoints … were not found</c> and <c>fail: Identity route /resetPassword
-/// was not found</c> on every boot of every deployment. The tagging and the filter were being applied
-/// correctly the whole time, so the protections were never actually missing; the guard was.
+/// This file covers a defect the convention-level tests cannot see. A guard that accumulates route
+/// matches in an <c>IEndpointConventionBuilder.Add</c> convention and reports the misses from a
+/// <c>Finally</c> one assumes <c>Finally</c> runs after the whole group has been walked.
+/// <c>RouteEndpointDataSource</c> instead applies a group's conventions and then its finally conventions
+/// <em>per endpoint</em>, so such a report runs against <c>/register</c> — the first endpoint built —
+/// finds nothing matched yet, and logs <c>fail: Identity mail endpoints … were not found</c> and
+/// <c>fail: Identity route /resetPassword was not found</c> on every boot, while the tagging and the
+/// filter are applied correctly: the protections are not missing; the guard is wrong.
 /// </para>
 /// <para>
-/// The cost was not cosmetic. Both messages tell an operator that an auth-surface control has silently
-/// degraded, and both were false. A guard that fires on every boot is one operators learn to skip,
+/// The cost is not cosmetic. Both messages tell an operator that an auth-surface control has silently
+/// degraded, and both would be false. A guard that fires on every boot is one operators learn to skip,
 /// which is precisely the state in which the real framework rename would go unnoticed — so these
 /// assert the quiet case as carefully as the noisy one.
 /// </para>

@@ -98,8 +98,8 @@ public class FileAnalysisDisclosureApiTests(FileAnalysisDisclosureApiTests.Host 
     }
 
     /// <summary>
-    /// An admin edit must reach the gate. This is the whole point of the wave: the values used to be
-    /// compile-time constants on both sides, so no edit could ever reach it.
+    /// An admin edit must reach the gate. This is the whole point of the wave: compile-time constants
+    /// on either side would mean no edit could ever reach it.
     /// </summary>
     [Fact]
     public async Task AnAdminEditIsServedToOrdinaryUsers()

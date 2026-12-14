@@ -37,8 +37,8 @@ public class CalendarApiClientTests
     // Pins the exact wire format ExportCalendarEventsDialog actually sends: its date fields bind
     // DateTime? values from OdsDatePicker, which come back DateTimeKind.Unspecified (a calendar date,
     // not an instant) — "o" formats an Unspecified DateTime WITHOUT a trailing Z or offset. Every
-    // server-side API test uses DateTimeKind.Utc, which DOES emit Z, so this exact string was
-    // previously covered at no tier (test-coverage review, PR #345).
+    // server-side API test uses DateTimeKind.Utc, which DOES emit Z, so no other tier covers this
+    // exact string (test-coverage review, PR #345).
     [Fact]
     public void ExportAggregateUrl_UnspecifiedKindDates_FormatWithoutTrailingZ()
     {

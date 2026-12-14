@@ -329,9 +329,9 @@ public class TuningLookupDegradationTests
 
         // Warning, not Error: the level is what separates "clamped" from "degraded" in the operator's
         // log, so it is pinned alongside the value. The line names the key, so an operator can find the
-        // row to repair, and the resolved bound, so it says what is in force. Since the shared
-        // IntSettingResolver (issue #287 H1) it no longer echoes the stored value — the no-echo rule
-        // SystemSettingsLookup already followed, now applied to every lookup.
+        // row to repair, and the resolved bound, so it says what is in force. It never echoes the
+        // stored value: the shared IntSettingResolver applies the no-echo rule to every lookup
+        // (issue #287 H1).
         var warning = Assert.Single(logger.Entries, entry => entry.Level == LogLevel.Warning);
         Assert.Contains(SystemSettingsKeys.AccountMaxSmartTagsPerAccount, warning.Message, StringComparison.Ordinal);
         Assert.Contains(
