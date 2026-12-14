@@ -1,9 +1,8 @@
 namespace Odyssey.ApiClient;
 
 /// <summary>
-/// A file downloaded from the API — the bytes plus whatever the server declared about them.
-/// Unifies the three near-identical shapes the Blazor client used to carry separately
-/// (<c>FileContent</c>, <c>IcsExportFile</c>, <c>VCardExportFile</c>).
+/// A file downloaded from the API — the bytes plus whatever the server declared about them. The one
+/// shape for every download (files, ICS and vCard exports).
 /// </summary>
 /// <param name="Bytes">The file content.</param>
 /// <param name="FileName">

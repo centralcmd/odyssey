@@ -10,8 +10,7 @@ namespace Odyssey.ApiClient.Resources;
 /// </summary>
 /// <remarks>
 /// <see cref="ListAllAsync"/> is by far the most-used call — every amount-entry dialog loads it to
-/// populate a currency picker. It previously appeared as a hand-written
-/// <c>"api/currencies?offset=0&amp;limit=1000"</c> at more than a dozen call sites.
+/// populate a currency picker.
 /// </remarks>
 public interface ICurrenciesApiClient
 {

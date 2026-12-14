@@ -56,9 +56,8 @@ public readonly record struct ApiResult
 }
 
 /// <summary>
-/// The outcome of an API call that returns a <typeparamref name="T"/> body. Replaces the three
-/// ad-hoc shapes the Blazor client used to carry: <c>(T Value, string? Error)</c>,
-/// <c>(bool Ok, HttpStatusCode, ApiProblem)</c>, and the paged success/failure envelope.
+/// The outcome of an API call that returns a <typeparamref name="T"/> body — the one shape for a value,
+/// a status and a problem, paged or not.
 /// </summary>
 /// <remarks>
 /// A successful call may still carry a <c>null</c> <see cref="Value"/> (a <c>204</c>, or a body that
@@ -121,7 +120,7 @@ public readonly record struct ApiResult<T>
 /// <summary>
 /// Reads the created row's id out of a <c>201 Created</c> <c>Location</c> header. The API returns
 /// <c>201</c> with an empty body throughout, so callers that need the new id have to parse it from
-/// the header — logic that was previously hand-rolled at each call site.
+/// the header; this is the one place that does it.
 /// </summary>
 public static class ApiLocation
 {

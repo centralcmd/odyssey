@@ -44,8 +44,8 @@ public interface IAccountsApiClient
 
     /// <summary>
     /// The summary rollup behind the page header (issue #372): status/type counts, the value
-    /// aggregates and the per-account allocation rows the donuts render — so the header no longer
-    /// costs a whole-table fetch. Returns null on failure.
+    /// aggregates and the per-account allocation rows the donuts render — so the header costs no
+    /// whole-table fetch. Returns null on failure.
     /// </summary>
     Task<AccountSummary?> GetSummaryAsync(CancellationToken ct = default);
 
@@ -55,8 +55,7 @@ public interface IAccountsApiClient
     /// <para>
     /// A missing exchange rate is <b>not</b> an error: the account contributes 0 and is named in
     /// <see cref="AccountTotals.UnconvertedAccounts"/>, so the figure comes back <c>200</c> and
-    /// understated, and the caller is expected to disclose that. (This comment used to claim a
-    /// <c>503</c>; the endpoint has never answered one — corrected with issue #90 G7.)
+    /// understated, and the caller is expected to disclose that.
     /// </para>
     ///
     /// <para>

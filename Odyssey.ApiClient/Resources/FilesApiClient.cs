@@ -5,8 +5,8 @@ namespace Odyssey.ApiClient.Resources;
 
 /// <summary>
 /// Typed client for the file endpoints — upload, attach to an account/transaction, fetch
-/// content, update metadata. Centralizes the multipart construction and content-stream
-/// reading every file-touching page used to hand-roll. Upload returns an <see cref="ApiResult{T}"/>
+/// content, update metadata. Owns the multipart construction and content-stream reading for every
+/// file-touching page. Upload returns an <see cref="ApiResult{T}"/>
 /// so the caller can tell storage full, unavailable and rate-limited apart (issue #449); attach
 /// <b>throws</b> on failure (callers run per-file loops that count or report failures); the metadata/content
 /// reads return <c>null</c> on failure; the list, update and delete methods return an
@@ -66,7 +66,7 @@ public interface IFilesApiClient
 /// <inheritdoc cref="IFilesApiClient" />
 public sealed class FilesApiClient(IOdysseyApi api) : IFilesApiClient
 {
-    /// <summary>The 64 MB cap each upload page used to declare locally.</summary>
+    /// <summary>The 64 MB default upload cap, declared once rather than per page.</summary>
     public const long DefaultMaxFileSizeBytes = 64L * 1024 * 1024;
 
     private const string Base = "api/files";

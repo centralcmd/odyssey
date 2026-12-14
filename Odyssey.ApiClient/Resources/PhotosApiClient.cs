@@ -4,7 +4,7 @@ using Odyssey.Dtos;
 namespace Odyssey.ApiClient.Resources;
 
 /// <summary>
-/// Typed clients for the Photos module endpoints (issue #321; the upload and the original since issue #428).
+/// Typed clients for the Photos module endpoints (issue #321; the upload and the original, issue #428).
 /// Cross-claim links (tags, people, files, albums) come back as ids only — pages hydrate names via the
 /// respective claim-gated endpoints (spec §10.5).
 /// </summary>
