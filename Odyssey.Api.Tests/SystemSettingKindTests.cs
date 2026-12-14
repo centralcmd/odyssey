@@ -19,7 +19,7 @@ namespace Odyssey.Api.Tests;
 /// </summary>
 public class SystemSettingKindTests
 {
-    private static StringSetting Text(int maxLength = 128, Func<string, string?>? validator = null) => new()
+    private StringSetting Text(int maxLength = 128, Func<string, string?>? validator = null) => new()
     {
         Key = "TestString",
         FieldName = nameof(SystemSettingsUpdate.RequireTwoFactor), // any real name; only its text is used
@@ -27,21 +27,20 @@ public class SystemSettingKindTests
         DefaultValue = "seed",
         MaxLength = maxLength,
         Validator = validator,
-        Read = _ => Captured,
+        Read = _ => captured,
         Write = (_, _) => { },
     };
 
-    private static DecimalSetting Number(decimal seed = 0.60m) => new()
+    private DecimalSetting Number(decimal seed = 0.60m) => new()
     {
         Key = "TestDecimal",
         FieldName = nameof(SystemSettingsUpdate.ContractEndingWindowDays),
         RequiredClaim = PermissionClaims.SystemSettingsUpdate,
         DefaultValue = seed.ToString(DecimalSetting.StorageFormat, CultureInfo.InvariantCulture),
-        Read = _ => CapturedDecimal,
+        Read = _ => capturedDecimal,
         Write = (_, _) => { },
     };
 
-    // The kinds read from the request object; these stand in for the property a real entry would name.
     /// <summary>
     /// The runtime ceilings every descriptor's <c>Validate</c> now receives (issue #421 Wave 4). None
     /// of the string/decimal kinds exercised here consults it, but it is a required argument, so the
@@ -50,12 +49,14 @@ public class SystemSettingKindTests
     private static RequestCapCeilings Ceilings =>
         new(Microsoft.Extensions.Options.Options.Create(new Odyssey.Core.Finance.FileStorageOptions()));
 
-    private static string? Captured;
-    private static decimal? CapturedDecimal;
+    // The kinds read from the request object; these stand in for the property a real entry would name.
+    // Instance state: xUnit builds a new instance per test, so no test sees another's value.
+    private string? captured;
+    private decimal? capturedDecimal;
 
-    private static DomainValidationException AssertRejects(StringSetting setting, string value)
+    private DomainValidationException AssertRejects(StringSetting setting, string value)
     {
-        Captured = value;
+        captured = value;
         return Assert.Throws<DomainValidationException>(() => setting.Validate(new SystemSettingsUpdate(), Ceilings));
     }
 
@@ -98,7 +99,7 @@ public class SystemSettingKindTests
     {
         // "        x        " is 17 characters raw but 1 trimmed, so it must pass an 8-char bound —
         // otherwise leading whitespace could reject a legitimate value.
-        Captured = "        x        ";
+        captured = "        x        ";
         var setting = Text(maxLength: 8);
 
         Assert.Null(Record.Exception(() => setting.Validate(new SystemSettingsUpdate(), Ceilings)));
@@ -109,7 +110,7 @@ public class SystemSettingKindTests
     {
         // Without this, " x" and "x" are distinct stored values and a GET-then-PUT of unchanged data
         // stops being a no-op — a property ImportExportSettingsApiTests asserts for every field.
-        Captured = "  https://example.test/policy  ";
+        captured = "  https://example.test/policy  ";
 
         Assert.Equal("https://example.test/policy", Text().Format(new SystemSettingsUpdate()));
     }
@@ -144,7 +145,7 @@ public class SystemSettingKindTests
     [Fact]
     public void A_decimal_setting_round_trips_through_the_read_dto()
     {
-        CapturedDecimal = 0.6m;
+        capturedDecimal = 0.6m;
         var setting = Number();
         var stored = setting.Format(new SystemSettingsUpdate());
 
@@ -165,7 +166,7 @@ public class SystemSettingKindTests
         {
             CultureInfo.CurrentCulture = new CultureInfo("de-DE");
 
-            CapturedDecimal = 0.6m;
+            capturedDecimal = 0.6m;
             var setting = Number();
             var stored = setting.Format(new SystemSettingsUpdate());
 
@@ -190,7 +191,7 @@ public class SystemSettingKindTests
     {
         // 0.60 and 0.6 must not become two distinct stored values, or the GET-then-PUT no-op breaks
         // for a field nobody edited.
-        CapturedDecimal = 0.60m;
+        capturedDecimal = 0.60m;
 
         Assert.Equal("0.6", Number().Format(new SystemSettingsUpdate()));
     }
@@ -200,14 +201,14 @@ public class SystemSettingKindTests
     {
         // The same rule the other kinds follow: null means "leave unchanged", and presence is never
         // inferred from the value itself.
-        Captured = null;
-        CapturedDecimal = null;
+        captured = null;
+        capturedDecimal = null;
 
         Assert.False(Text().IsPresent(new SystemSettingsUpdate()));
         Assert.False(Number().IsPresent(new SystemSettingsUpdate()));
 
-        Captured = "x";
-        CapturedDecimal = 0m; // zero is a VALUE, not an absence
+        captured = "x";
+        capturedDecimal = 0m; // zero is a VALUE, not an absence
 
         Assert.True(Text().IsPresent(new SystemSettingsUpdate()));
         Assert.True(Number().IsPresent(new SystemSettingsUpdate()));

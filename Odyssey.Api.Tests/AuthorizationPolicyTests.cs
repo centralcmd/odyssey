@@ -66,26 +66,12 @@ public class AuthorizationPolicyTests
     /// <summary>
     /// The claim values are the wire contract: they are persisted in <c>AspNetRoleClaims</c> by
     /// migrations and baked into issued auth cookies, so renaming one silently de-authorizes existing
-    /// users and rows. Pins the count so a drive-by rename or deletion has to be deliberate.
-    /// 102 before the standalone subscriptions feature was removed, taking its four
-    /// <c>subscriptions.*</c> claims with it, and 98 before the standalone insurance-policy feature
-    /// went the same way with its four <c>insurance.*</c> claims, and 94 before issue #190 moved
-    /// account terms onto contracts and deleted the account-term read/write claim pair. 98 once issue
-    /// #167 added the six <c>properties.*</c> claims. 101 once issue #350 added <c>locations.read</c>,
-    /// <c>.create</c> and <c>.update</c> (deliberately no delete). 106 once issue #348 added
-    /// <c>weather.read</c>, <c>weather.preferences.update</c>, <c>weather.points.read</c>,
-    /// <c>weather.points.update</c> and <c>weather.points.delete</c>. 107 once issue #346 added
-    /// <c>file-storage.read</c>. 108 once issue #380 added <c>locations.delete</c>, the claim #350
-    /// deliberately left out. 107 once the whole-database JSON export was removed with its
-    /// <c>data.export</c> claim. 115 once issue #446 added the eight instrument claims, and 123 once issue
-    /// #470 added the eight news-reader claims, 125 once issue #556 added <c>podcast-audio.create</c> and
-    /// <c>podcast-audio.delete</c>, 133 once issue #527 added the eight book claims, and 141 once issue #525 added the
-    /// eight recipe claims, 142 once issue #602 added <c>recipes.import</c>, and 144 once issue #605 added
-    /// <c>news.extract</c> and <c>news.extract-ai</c>.
+    /// users and rows. Pins the whole vocabulary to a committed snapshot so a drive-by rename or
+    /// deletion has to be deliberate, and a failure names the claim that moved.
     /// </summary>
     [Fact]
-    public void Permission_claim_vocabulary_has_the_expected_size() =>
-        Assert.Equal(144, DeclaredClaims().Count());
+    public void Permission_claim_vocabulary_matches_the_snapshot() =>
+        SortedSnapshot.AssertMatches(DeclaredClaims(), "Odyssey.Api.Tests", "Snapshots", "permission-claims.txt");
 
     /// <summary>
     /// Pins the premise the system-settings claim split rests on (issue #421 §10.10).

@@ -42,22 +42,26 @@ public sealed class PageStateService : IPageStateService
     private readonly IUserPreferencesApiClient preferences;
     private readonly bool enabled;
     private readonly TimeSpan debounceDelay;
+    private readonly TimeProvider timeProvider;
 
-    public PageStateService(IUserPreferencesApiClient preferences)
-        : this(preferences, OperatingSystem.IsBrowser(), DefaultDebounceDelay)
+    /// <summary>The debounce window runs on <paramref name="timeProvider"/>, the app's one clock registration.</summary>
+    public PageStateService(IUserPreferencesApiClient preferences, TimeProvider timeProvider)
+        : this(preferences, OperatingSystem.IsBrowser(), DefaultDebounceDelay, timeProvider)
     {
     }
 
     /// <summary>
     /// Test seam. <paramref name="enabled"/> stands in for the browser check (page state is a
-    /// browser-session concern; prerendering must not write it), and <paramref name="debounceDelay"/>
-    /// lets a test exercise the coalescing without waiting half a second per save.
+    /// browser-session concern; prerendering must not write it), and <paramref name="debounceDelay"/> and
+    /// <paramref name="timeProvider"/> let a test drive the coalescing window on a fake clock instead of
+    /// waiting for it in real time.
     /// </summary>
-    internal PageStateService(IUserPreferencesApiClient preferences, bool enabled, TimeSpan debounceDelay)
+    internal PageStateService(IUserPreferencesApiClient preferences, bool enabled, TimeSpan debounceDelay, TimeProvider timeProvider)
     {
         this.preferences = preferences;
         this.enabled = enabled;
         this.debounceDelay = debounceDelay;
+        this.timeProvider = timeProvider;
     }
 
     /// <summary>
@@ -142,7 +146,7 @@ public sealed class PageStateService : IPageStateService
     {
         try
         {
-            await Task.Delay(debounceDelay, cts.Token);
+            await Task.Delay(debounceDelay, timeProvider, cts.Token);
 
             // Best-effort: a non-success here just means this page's layout isn't
             // remembered this time; never surface it to the user.
