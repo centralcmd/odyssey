@@ -344,7 +344,9 @@ public class TagColorSurfaceTests : IAsyncLifetime
     [InlineData("Pages/Finance/FileAnalysisDialog.razor.cs")]
     [InlineData("Services/TagQuickCreate.cs")]
     public void A_create_only_tag_write_states_its_colour_explicitly(string file) =>
-        Assert.Contains("Color: null", File.ReadAllText(Path.Combine(ClientSource.Root, file)), StringComparison.Ordinal);
+        Assert.Contains("Color: null", file.EndsWith(".razor.cs", StringComparison.Ordinal)
+            ? ClientSource.CodeBehind(file)
+            : File.ReadAllText(Path.Combine(ClientSource.Root, file)), StringComparison.Ordinal);
 
     [Fact]
     public void The_calendar_swatches_declare_no_colour_of_their_own()

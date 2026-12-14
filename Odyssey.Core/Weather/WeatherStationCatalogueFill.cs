@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Odyssey.Context;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
 
 namespace Odyssey.Core.Weather;
 

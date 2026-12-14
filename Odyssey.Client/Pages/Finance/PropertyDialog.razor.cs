@@ -6,6 +6,7 @@ using Odyssey.Client.Services;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Finance;
 using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 
 namespace Odyssey.Client.Pages.Finance;
 

@@ -10,7 +10,7 @@ using Odyssey.ApiClient.Resources;
 using Odyssey.Client.Components;
 using Odyssey.Client.Pages.Weather;
 using Odyssey.Dtos.Authorization;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
 using Odyssey.Testing;
 using Xunit;
 

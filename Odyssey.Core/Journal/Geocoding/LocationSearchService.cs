@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Odyssey.Dtos;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 
 namespace Odyssey.Core.Journal.Geocoding;
 

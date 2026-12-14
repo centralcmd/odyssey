@@ -93,7 +93,7 @@ public sealed class UserPreferenceService(IUserPreferencesApiClient preferences,
 
             if (!result.IsSuccess)
             {
-                snackbar.Add($"Unable to load preferences: {result.Error}", Severity.Error);
+                result.Toast(snackbar, "Unable to load preferences");
                 return;
             }
 
@@ -128,7 +128,7 @@ public sealed class UserPreferenceService(IUserPreferencesApiClient preferences,
             var saved = await preferences.PutAsync(PreferencesPageKey, request);
             if (!saved.IsSuccess)
             {
-                snackbar.Add($"Unable to save preferences: {saved.Error}", Severity.Error);
+                saved.Toast(snackbar, "Unable to save preferences", requireInteraction: true);
                 return false;
             }
 

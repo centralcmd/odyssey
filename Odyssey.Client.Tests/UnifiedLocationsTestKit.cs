@@ -9,7 +9,7 @@ using MudBlazor.Services;
 using Odyssey.ApiClient;
 using Odyssey.ApiClient.Resources;
 using Odyssey.Dtos;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 using System.Net;
 
 namespace Odyssey.Client.Tests;

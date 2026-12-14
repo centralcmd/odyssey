@@ -1,4 +1,4 @@
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
 using LocationEntity = Odyssey.Context.Location;
 
 namespace Odyssey.Core.Weather;

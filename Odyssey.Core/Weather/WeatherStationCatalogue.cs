@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Odyssey.Context;
 using Odyssey.Core.Journal;
 using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
 
 namespace Odyssey.Core.Weather;
 

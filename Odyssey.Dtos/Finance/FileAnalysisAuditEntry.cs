@@ -1,5 +1,8 @@
 namespace Odyssey.Dtos.Finance;
 
+// ODY0003: these positional records predate the rule (issue #719); none is form-bound.
+#pragma warning disable ODY0003
+
 /// <summary>
 /// One row in the external-AI file-analysis audit trail: a single statement sent to the
 /// configured AI processor (e.g. Anthropic's Claude API). Surfaced on the admin-only

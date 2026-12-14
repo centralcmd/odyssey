@@ -1,6 +1,6 @@
 using Odyssey.Core.Journal;
 using Odyssey.Dtos;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 
 namespace Odyssey.Core.Locations;
 

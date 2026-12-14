@@ -12,6 +12,7 @@ using Odyssey.Context;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Authorization;
 using Odyssey.Dtos.Finance;
+using Odyssey.Dtos.Locations;
 using Xunit;
 using Context = Odyssey.Context;
 
@@ -277,13 +278,13 @@ public class MoneyBoundsTests(MoneyBoundsTests.Host host) : SharedApiHostTests<M
             "An area in square metres, decimal(18,2); bounded by its own [Range(0, 1_000_000)].",
         [$"{nameof(Odyssey.Dtos.Application.SystemSettingsUpdate)}.{nameof(Odyssey.Dtos.Application.SystemSettingsUpdate.FileAnalysisMatchAutoLinkThreshold)}"] =
             "A confidence threshold in [0, 1], stored as a setting string; bounded by its own [Range].",
-        [$"{nameof(Odyssey.Dtos.Journal.NewLocation)}.{nameof(Odyssey.Dtos.Journal.NewLocation.Latitude)}"] =
+        [$"{nameof(Odyssey.Dtos.Locations.NewLocation)}.{nameof(Odyssey.Dtos.Locations.NewLocation.Latitude)}"] =
             "A latitude in degrees, decimal(7,5); bounded by its own [Range(-90, 90)] (issue #350).",
-        [$"{nameof(Odyssey.Dtos.Journal.NewLocation)}.{nameof(Odyssey.Dtos.Journal.NewLocation.Longitude)}"] =
+        [$"{nameof(Odyssey.Dtos.Locations.NewLocation)}.{nameof(Odyssey.Dtos.Locations.NewLocation.Longitude)}"] =
             "A longitude in degrees, decimal(8,5); bounded by its own [Range(-180, 180)] (issue #350).",
-        [$"{nameof(Odyssey.Dtos.Journal.UpdateLocation)}.{nameof(Odyssey.Dtos.Journal.UpdateLocation.Latitude)}"] =
+        [$"{nameof(Odyssey.Dtos.Locations.UpdateLocation)}.{nameof(Odyssey.Dtos.Locations.UpdateLocation.Latitude)}"] =
             "A latitude in degrees, decimal(7,5); bounded by its own [Range(-90, 90)] (issue #350).",
-        [$"{nameof(Odyssey.Dtos.Journal.UpdateLocation)}.{nameof(Odyssey.Dtos.Journal.UpdateLocation.Longitude)}"] =
+        [$"{nameof(Odyssey.Dtos.Locations.UpdateLocation)}.{nameof(Odyssey.Dtos.Locations.UpdateLocation.Longitude)}"] =
             "A longitude in degrees, decimal(8,5); bounded by its own [Range(-180, 180)] (issue #350).",
         [$"{nameof(Odyssey.Dtos.Journal.NewAddress)}.{nameof(Odyssey.Dtos.Journal.NewAddress.Latitude)}"] =
             "A geocode latitude for a place the write creates, decimal(7,5); bounded by its own [Range(-90, 90)] (issue #380 §5.3a).",
@@ -293,13 +294,13 @@ public class MoneyBoundsTests(MoneyBoundsTests.Host host) : SharedApiHostTests<M
             "A geocode latitude for a place the write creates, decimal(7,5); bounded by its own [Range(-90, 90)] (issue #380 §5.3a).",
         [$"{nameof(RealEstateDetailsDto)}.{nameof(RealEstateDetailsDto.Longitude)}"] =
             "A geocode longitude for a place the write creates, decimal(8,5); bounded by its own [Range(-180, 180)] (issue #380 §5.3a).",
-        [$"{nameof(Odyssey.Dtos.Journal.NewWeatherPoint)}.{nameof(Odyssey.Dtos.Journal.NewWeatherPoint.Latitude)}"] =
+        [$"{nameof(Odyssey.Dtos.Weather.NewWeatherPoint)}.{nameof(Odyssey.Dtos.Weather.NewWeatherPoint.Latitude)}"] =
             "A weather point's latitude, rounded to decimal(6,3); bounded by [Range(WeatherRules.LatitudeMin/Max)] (issue #387 §8).",
-        [$"{nameof(Odyssey.Dtos.Journal.NewWeatherPoint)}.{nameof(Odyssey.Dtos.Journal.NewWeatherPoint.Longitude)}"] =
+        [$"{nameof(Odyssey.Dtos.Weather.NewWeatherPoint)}.{nameof(Odyssey.Dtos.Weather.NewWeatherPoint.Longitude)}"] =
             "A weather point's longitude, rounded to decimal(7,3); bounded by [Range(WeatherRules.LongitudeMin/Max)] (issue #387 §8).",
-        [$"{nameof(Odyssey.Dtos.Journal.UpdateWeatherPoint)}.{nameof(Odyssey.Dtos.Journal.UpdateWeatherPoint.Latitude)}"] =
+        [$"{nameof(Odyssey.Dtos.Weather.UpdateWeatherPoint)}.{nameof(Odyssey.Dtos.Weather.UpdateWeatherPoint.Latitude)}"] =
             "A weather point's latitude, rounded to decimal(6,3); bounded by [Range(WeatherRules.LatitudeMin/Max)] (issue #387 §8).",
-        [$"{nameof(Odyssey.Dtos.Journal.UpdateWeatherPoint)}.{nameof(Odyssey.Dtos.Journal.UpdateWeatherPoint.Longitude)}"] =
+        [$"{nameof(Odyssey.Dtos.Weather.UpdateWeatherPoint)}.{nameof(Odyssey.Dtos.Weather.UpdateWeatherPoint.Longitude)}"] =
             "A weather point's longitude, rounded to decimal(7,3); bounded by [Range(WeatherRules.LongitudeMin/Max)] (issue #387 §8).",
     };
 

@@ -3,6 +3,7 @@ using MudBlazor;
 using Odyssey.Dtos.Application;
 using Odyssey.Client.Components;
 using Odyssey.Client.Models;
+using Odyssey.Client.Services;
 using Odyssey.ApiClient;
 
 namespace Odyssey.Client.Pages;
@@ -167,7 +168,7 @@ public partial class AccountProfileSection
             // satisfied either way, so it is not surfaced as a failure.
             if (!result.IsSuccess && result.Status != System.Net.HttpStatusCode.NotFound)
             {
-                Snackbar.Add($"Couldn't remove your picture: {result.Error}", Severity.Error);
+                result.Toast(Snackbar, "Couldn't remove your picture", requireInteraction: true);
                 return false;
             }
 
@@ -198,7 +199,7 @@ public partial class AccountProfileSection
 
         if (!saved.IsSuccess)
         {
-            Snackbar.Add($"Couldn't save your profile: {saved.Error}", Severity.Error);
+            saved.Toast(Snackbar, "Couldn't save your profile", requireInteraction: true);
             return;
         }
 

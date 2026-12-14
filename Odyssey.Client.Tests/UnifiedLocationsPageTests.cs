@@ -6,6 +6,8 @@ using Odyssey.Client.Pages.Journal;
 using Odyssey.Client.Pages.Weather;
 using Odyssey.Dtos.Authorization;
 using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
+using Odyssey.Dtos.Locations;
 using Xunit;
 using static Odyssey.Client.Tests.UnifiedLocationsTestKit;
 

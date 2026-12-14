@@ -11,6 +11,7 @@ using Odyssey.Dtos.Journal;
 using Odyssey.Dtos.Recipes;
 using Odyssey.Context.Legal;
 using Odyssey.Dtos.Application;
+using Odyssey.Dtos.Locations;
 using Odyssey.TestData;
 using Odyssey.Core.Finance;
 using Odyssey.Core.Journal;

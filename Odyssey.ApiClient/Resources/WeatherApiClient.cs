@@ -1,5 +1,5 @@
 using Odyssey.Dtos;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
 
 namespace Odyssey.ApiClient.Resources;
 

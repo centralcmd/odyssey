@@ -9,6 +9,7 @@ using Odyssey.Core.Journal.Avatar;
 using Odyssey.Core.Locations;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 using Xunit;
 
 namespace Odyssey.Core.Tests;

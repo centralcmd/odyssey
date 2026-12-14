@@ -6,6 +6,7 @@ using Microsoft.Extensions.Time.Testing;
 using Odyssey.Core.Journal.Geocoding;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 using Odyssey.Testing.Http;
 using Xunit;
 

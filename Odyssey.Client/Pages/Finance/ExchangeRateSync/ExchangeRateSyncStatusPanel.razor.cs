@@ -179,7 +179,7 @@ public partial class ExchangeRateSyncStatusPanel
                 await OnAnnounceAssertive.InvokeAsync(PermissionMessage);
                 break;
             default:
-                Snackbar.Add($"Couldn’t start a run: {result.Error}", Severity.Error);
+                result.Toast(Snackbar, "Couldn’t start a run", requireInteraction: true);
                 await OnAnnounceAssertive.InvokeAsync("Couldn’t start a run.");
                 break;
         }

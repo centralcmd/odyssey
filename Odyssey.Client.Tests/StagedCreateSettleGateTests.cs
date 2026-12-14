@@ -66,8 +66,7 @@ public class StagedCreateSettleGateTests
     [Fact]
     public void The_file_analysis_import_settles_before_it_builds_its_request()
     {
-        var path = Path.Combine(ClientSource.Root, "Pages", "Finance", "FileAnalysisDialog.razor.cs");
-        var text = File.ReadAllText(path);
+        var text = ClientSource.CodeBehind("Pages/Finance/FileAnalysisDialog.razor.cs");
 
         var settle = text.IndexOf("await WhenCreatesSettledAsync();", StringComparison.Ordinal);
         var build = text.IndexOf("_session.BuildImportRequest()", StringComparison.Ordinal);
@@ -87,8 +86,7 @@ public class StagedCreateSettleGateTests
     [Fact]
     public void The_file_analysis_dialog_records_every_staged_create()
     {
-        var path = Path.Combine(ClientSource.Root, "Pages", "Finance", "FileAnalysisDialog.razor.cs");
-        var text = File.ReadAllText(path);
+        var text = ClientSource.CodeBehind("Pages/Finance/FileAnalysisDialog.razor.cs");
 
         var recorded = Regex.Matches(text, @"_pendingCreates\.Add\(task\);").Count;
 

@@ -2,7 +2,7 @@ using Odyssey.Core.Locations;
 using Microsoft.Extensions.Logging;
 using Odyssey.Core.Journal;
 using Odyssey.Dtos;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 using Odyssey.Testing.Logging;
 using Xunit;
 

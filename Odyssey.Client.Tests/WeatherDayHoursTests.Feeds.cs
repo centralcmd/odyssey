@@ -1,6 +1,6 @@
 using Bunit;
 using Odyssey.Client.Pages.Weather;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
 using Xunit;
 
 namespace Odyssey.Client.Tests;

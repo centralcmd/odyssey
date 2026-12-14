@@ -10,7 +10,7 @@ using Odyssey.Api.Tests.Infrastructure;
 using Odyssey.Core.Journal.Geocoding;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Authorization;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 using Odyssey.Testing.Logging;
 using Xunit;
 

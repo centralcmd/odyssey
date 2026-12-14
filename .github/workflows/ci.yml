@@ -61,18 +61,18 @@ jobs:
           -f state=pending -f context=build-and-test -f description="Build, fast and MariaDB tests running"
           -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 
-  # The fast suites and the MariaDB tier run as two parallel jobs rather than one serial job: the
-  # Testcontainers tier is the longest single project, and putting it on its own runner lets the
-  # rest of the solution finish beside it instead of queueing behind it.
-  fast-tests:
-    name: Build and fast tests
+  # The build holds the solution-wide lines (formatting, a warning-free Release build) and lists the fast test
+  # projects; each project then runs as its own matrix leg (issue #719 OT-4), so the suites run in parallel and a
+  # red check names the failing tier. The MariaDB tier is its own job, the longest single project.
+  build:
+    name: Build and format
     runs-on: ubuntu-latest
     if: ${{ !(github.event_name == 'pull_request' && startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository) }}
-    # Without a ceiling a hung test holds the runner for GitHub's 6-hour default and every later PR
-    # waits behind it (main from fa098ef on).
-    timeout-minutes: 45
+    timeout-minutes: 30
     permissions:
       contents: read
+    outputs:
+      projects: ${{ steps.projects.outputs.projects }}
 
     steps:
       - name: Checkout repository
@@ -101,21 +101,55 @@ jobs:
       - name: Build
         run: dotnet build Odyssey.sln -c Release --no-restore -warnaserror
 
-      # Every project in the solution except the MariaDB tier, which the integration job runs. The
-      # filter is derived from the solution rather than listed by hand, so a new test project is
-      # picked up here without an edit. The E2E tiers have no stack here and self-skip, as before.
-      - name: Write the solution filter
+      # Every test project in the solution except the MariaDB tier, which the integration job runs. The list is
+      # derived from the solution rather than written by hand, so a new test project gets a leg without an edit.
+      # The E2E tiers have no stack here and self-skip, as before.
+      - name: List the fast test projects
+        id: projects
         run: |
-          dotnet sln Odyssey.sln list | tail -n +3 \
+          projects=$(dotnet sln Odyssey.sln list | tail -n +3 \
             | grep -v '^Odyssey.IntegrationTests/' \
-            | jq -R . | jq -s '{solution: {path: "Odyssey.sln", projects: .}}' > fast-tests.slnf
-          cat fast-tests.slnf
+            | while read -r csproj; do grep -q 'Microsoft.NET.Test.Sdk' "$csproj" && dirname "$csproj"; done \
+            | jq -R . | jq -cs .)
+          echo "$projects"
+          test "$(jq length <<<"$projects")" -gt 0
+          echo "projects=$projects" >> "$GITHUB_OUTPUT"
+
+  fast-tests:
+    name: Fast tests (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    needs: build
+    # Without a ceiling a hung test holds the runner for GitHub's 6-hour default and every later PR
+    # waits behind it (main from fa098ef on).
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      # Every tier reports, so one red project does not hide another.
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON(needs.build.outputs.projects) }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore ${{ matrix.project }}
+
+      - name: Build
+        run: dotnet build ${{ matrix.project }} -c Release --no-restore
 
       # --blame-hang-timeout ends a test that runs 15 minutes and records which one in the uploaded
       # Sequence file, instead of a silent stall until timeout-minutes.
       - name: Test
         run: >-
-          dotnet test fast-tests.slnf --no-build -c Release
+          dotnet test ${{ matrix.project }} --no-build -c Release
           --blame-hang-timeout 15m --blame-hang-dump-type none
           --logger "trx;LogFilePrefix=test-results"
           ${{ env.COLLECT_COVERAGE == 'true' && '--collect:"XPlat Code Coverage" --settings coverage.runsettings' || '' }}
@@ -125,7 +159,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: test-results-fast
+          name: test-results-${{ matrix.project }}
           # The blame collector's Sequence file names the test that was running when a hang was cut off.
           path: |
             **/*.trx
@@ -136,7 +170,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && env.COLLECT_COVERAGE == 'true'
         with:
-          name: coverage-fast
+          name: coverage-${{ matrix.project }}
           path: "**/coverage.cobertura.xml"
           retention-days: 7
 
@@ -207,7 +241,7 @@ jobs:
           path: "**/coverage.cobertura.xml"
           retention-days: 7
 
-  # The one check the `main` ruleset requires. It gates on both test jobs, so splitting or adding a job
+  # The one check the `main` ruleset requires. It gates on the build and both test jobs, so splitting or adding a job
   # later never leaves the ruleset waiting on a name nothing reports (the old single `build-and-test` job
   # was split in #558 and the required check stayed pending forever). `always()` is load-bearing: a
   # skipped required check counts as passed, so a failed dependency must turn this job red, not skip it.
@@ -215,36 +249,40 @@ jobs:
     name: >-
       ${{ !(github.event_name == 'pull_request' && startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository) && 'build-and-test' || 'build-and-test (skipped: tested by the dispatched run)' }}
     runs-on: ubuntu-latest
-    needs: [fast-tests, integration-tests]
+    needs: [build, fast-tests, integration-tests]
     if: always() && !(github.event_name == 'pull_request' && startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository)
     timeout-minutes: 5
     permissions:
       statuses: write
 
     steps:
-      - name: Require both test jobs to have passed
+      # A matrix job's result is success only when every leg succeeded.
+      - name: Require the build and both test jobs to have passed
         env:
+          BUILD: ${{ needs.build.result }}
           FAST: ${{ needs.fast-tests.result }}
           INTEGRATION: ${{ needs.integration-tests.result }}
         run: |
-          echo "Build and fast tests: $FAST"
+          echo "Build and format: $BUILD"
+          echo "Fast tests: $FAST"
           echo "Integration tests (MariaDB): $INTEGRATION"
-          test "$FAST" = success && test "$INTEGRATION" = success
+          test "$BUILD" = success && test "$FAST" = success && test "$INTEGRATION" = success
 
       # See report-pending: only a dispatched run needs the commit status for the PR page to see the result.
       - name: Report build-and-test result
         if: always() && github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ needs.build.result }}
           FAST: ${{ needs.fast-tests.result }}
           INTEGRATION: ${{ needs.integration-tests.result }}
         run: |
-          if [ "$FAST" = success ] && [ "$INTEGRATION" = success ]; then
+          if [ "$BUILD" = success ] && [ "$FAST" = success ] && [ "$INTEGRATION" = success ]; then
             state=success; text="Build, fast and MariaDB tests passed"
-          elif [ "$FAST" = cancelled ] || [ "$INTEGRATION" = cancelled ]; then
+          elif [ "$BUILD" = cancelled ] || [ "$FAST" = cancelled ] || [ "$INTEGRATION" = cancelled ]; then
             state=error; text="Build and tests cancelled"
           else
-            state=failure; text="Build and tests failed (fast: $FAST, MariaDB: $INTEGRATION)"
+            state=failure; text="Build and tests failed (build: $BUILD, fast: $FAST, MariaDB: $INTEGRATION)"
           fi
           gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
             -f state="$state" -f context=build-and-test -f description="$text" \

@@ -419,13 +419,13 @@ public static class JobRunOutcomes
     }
 
     /// <summary>A weather fetch failure in the run log's vocabulary.</summary>
-    public static JobFailureCategory WeatherCategory(Dtos.Journal.WeatherFetchFailureKind? kind) => kind switch
+    public static JobFailureCategory WeatherCategory(Dtos.Weather.WeatherFetchFailureKind? kind) => kind switch
     {
-        Dtos.Journal.WeatherFetchFailureKind.RateLimited => JobFailureCategory.ProviderRateLimited,
-        Dtos.Journal.WeatherFetchFailureKind.MalformedPayload or Dtos.Journal.WeatherFetchFailureKind.ResponseTooLarge
+        Dtos.Weather.WeatherFetchFailureKind.RateLimited => JobFailureCategory.ProviderRateLimited,
+        Dtos.Weather.WeatherFetchFailureKind.MalformedPayload or Dtos.Weather.WeatherFetchFailureKind.ResponseTooLarge
             => JobFailureCategory.ProviderMalformed,
-        Dtos.Journal.WeatherFetchFailureKind.ProviderRejected => JobFailureCategory.UnsupportedInput,
-        Dtos.Journal.WeatherFetchFailureKind.NotConfigured => JobFailureCategory.Configuration,
+        Dtos.Weather.WeatherFetchFailureKind.ProviderRejected => JobFailureCategory.UnsupportedInput,
+        Dtos.Weather.WeatherFetchFailureKind.NotConfigured => JobFailureCategory.Configuration,
         _ => JobFailureCategory.ProviderUnavailable,
     };
 }

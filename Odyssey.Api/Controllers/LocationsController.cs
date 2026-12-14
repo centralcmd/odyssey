@@ -10,7 +10,7 @@ using Odyssey.Core.Journal.Geocoding;
 using Odyssey.Core.Weather;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Authorization;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 
 namespace Odyssey.Api.Controllers;
 

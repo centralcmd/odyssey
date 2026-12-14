@@ -12,7 +12,8 @@ using Odyssey.Client.Pages.Journal;
 using Odyssey.Client.Pages.Weather;
 using Odyssey.Client.Services;
 using Odyssey.Dtos.Authorization;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
+using Odyssey.Dtos.Locations;
 using Xunit;
 
 namespace Odyssey.Client.Tests;
