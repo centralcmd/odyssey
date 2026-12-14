@@ -333,26 +333,45 @@ public sealed class LocationMapRenderTests(StackFixture fixture) : IAsyncLifetim
         Skip.IfNot(fixture.Available, fixture.SkipReason);
         var page = await OpenMapAsync();
         var host = page.Locator(".loc-map-host");
-        var pin = page.Locator(".loc-map-pin");
         await page.Locator(".loc-map-frame").ScrollIntoViewIfNeededAsync();
         await Expect(host).ToHaveAttributeAsync("data-zoom", "14.00");
 
-        async Task<(float X, float Y)> PinAsync()
-        {
-            var b = (await pin.BoundingBoxAsync())!;
-            return (b.X, b.Y);
-        }
+        // The pin's offset inside the map frame, read in-page: the baseline and every check use the same coordinates,
+        // and a page scroll (a click scrolls its target into view) cannot pass for, or cancel, a pan.
+        const string PinInFrame = @"() => {
+            const p = document.querySelector('.loc-map-pin').getBoundingClientRect();
+            const f = document.querySelector('.loc-map-frame').getBoundingClientRect();
+            return [p.x - f.x, p.y - f.y];
+        }";
 
         async Task AssertMovesAsync(Func<Task> act, string what, int dx, int dy)
         {
             await Control(page, "Re-centre on pin").ClickAsync();
-            var before = await PinAsync();
+            // A re-centre may ease; the baseline is taken once it has stopped, so its motion cannot pass for the input's.
+            await WaitForMapToSettleAsync(page);
+            var before = await page.EvaluateAsync<double[]>(PinInFrame);
+            await page.EvaluateAsync("() => { window.__locMapPolls = 0; }");
             await act();
-            await page.WaitForTimeoutAsync(400);
-            var after = await PinAsync();
-            Assert.True(
-                Math.Sign(Math.Round(after.X - before.X)) == dx && Math.Sign(Math.Round(after.Y - before.Y)) == dy,
-                $"{what}: the pin moved from {before} to {after}.");
+            // Wait for the pin itself to have moved the expected way, however long the browser takes to draw it.
+            try
+            {
+                await page.WaitForFunctionAsync(
+                    @"([x, y, dx, dy]) => {
+                        window.__locMapPolls++;
+                        const p = document.querySelector('.loc-map-pin').getBoundingClientRect();
+                        const f = document.querySelector('.loc-map-frame').getBoundingClientRect();
+                        return Math.sign(Math.round(p.x - f.x - x)) === dx && Math.sign(Math.round(p.y - f.y - y)) === dy;
+                    }",
+                    new object[] { before[0], before[1], dx, dy },
+                    new() { Timeout = 10_000 });
+            }
+            catch (TimeoutException)
+            {
+                var after = await page.EvaluateAsync<double[]>(PinInFrame);
+                var detail = await page.EvaluateAsync<string>(
+                    "() => `${window.__locMapPolls} polls, scrollY ${window.scrollY}, ${document.visibilityState}`");
+                Assert.Fail($"{what}: the pin moved from ({before[0]}, {before[1]}) to ({after[0]}, {after[1]}) in the frame ({detail}).");
+            }
         }
 
         await AssertMovesAsync(() => Control(page, "Pan north").ClickAsync(), "Pan north", 0, 1);
@@ -383,6 +402,14 @@ public sealed class LocationMapRenderTests(StackFixture fixture) : IAsyncLifetim
         await Control(page, "Zoom out").ClickAsync();
         await Expect(host).ToHaveAttributeAsync("data-zoom", "13.00");
 
+        // Every zoom frame writes data-zoom, so an observer sees each value the wheel passes through, not only the last.
+        await page.EvaluateAsync(@"() => {
+            const host = document.querySelector('.loc-map-host');
+            window.__locMapMaxZoom = parseFloat(host.dataset.zoom);
+            new MutationObserver(() => {
+                window.__locMapMaxZoom = Math.max(window.__locMapMaxZoom, parseFloat(host.dataset.zoom));
+            }).observe(host, { attributes: true, attributeFilter: ['data-zoom'] });
+        }");
         await page.Mouse.MoveAsync(frame.X + frame.Width * 0.7f, frame.Y + frame.Height * 0.7f);
         await page.Keyboard.DownAsync("Control");
         for (var i = 0; i < 12; i++)
@@ -391,10 +418,16 @@ public sealed class LocationMapRenderTests(StackFixture fixture) : IAsyncLifetim
         }
 
         await page.Keyboard.UpAsync("Control");
-        await page.WaitForTimeoutAsync(800);
+        // The zoom has started once it leaves 13; it has finished once nothing moves for a run of frames.
+        await page.WaitForFunctionAsync(
+            "() => parseFloat(document.querySelector('.loc-map-host').dataset.zoom) > 13",
+            null,
+            new() { Timeout = 10_000 });
+        await WaitForMapToSettleAsync(page);
         var zoomed = double.Parse((await host.GetAttributeAsync("data-zoom"))!, System.Globalization.CultureInfo.InvariantCulture);
+        var highest = await page.EvaluateAsync<double>("() => window.__locMapMaxZoom");
         Assert.True(zoomed > 13.0, $"Ctrl + wheel should zoom in, zoom is {zoomed}.");
-        Assert.True(zoomed <= 24.0, $"Zoom passed the cap: {zoomed}.");
+        Assert.True(highest <= 24.0, $"Zoom passed the cap: it reached {highest}.");
         await page.CloseAsync();
     }
 
@@ -429,7 +462,14 @@ public sealed class LocationMapRenderTests(StackFixture fixture) : IAsyncLifetim
         for (var i = 0; i < 6 && await alert.CountAsync() == 0; i++)
         {
             await Control(page, i % 2 == 0 ? "Zoom out" : "Pan east").ClickAsync();
-            await page.WaitForTimeoutAsync(500);
+            // Moves on as soon as the alert is up; otherwise the next input asks for more (failing) tiles.
+            try
+            {
+                await alert.WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 500 });
+            }
+            catch (TimeoutException)
+            {
+            }
         }
 
         await Expect(alert).ToContainTextAsync("Some map tiles didn't load.", new() { Timeout = 10_000 });
@@ -478,7 +518,8 @@ public sealed class LocationMapRenderTests(StackFixture fixture) : IAsyncLifetim
         await page.Locator(".loc-map canvas").FocusAsync();
 
         await LoseContextAsync(page);
-        await page.WaitForTimeoutAsync(500);
+        // Restore only once the map has seen the loss: a restore that lands first finds no pending timer and is ignored.
+        await page.WaitForFunctionAsync("() => window.__locMapContextLost === true", null, new() { Timeout = 2_000 });
         await page.EvaluateAsync("() => window.__locMapLoseContext.restoreContext()");
 
         await WaitReadyAsync(page);
@@ -505,8 +546,33 @@ public sealed class LocationMapRenderTests(StackFixture fixture) : IAsyncLifetim
         await page.CloseAsync();
     }
 
+    /// <summary>
+    /// Waits until the pin's position and <c>data-zoom</c> have stayed the same for ten animation frames in a row —
+    /// an easing re-centre or zoom changes one of them every frame, so a run of unchanged frames means it has ended.
+    /// </summary>
+    private static async Task WaitForMapToSettleAsync(IPage page)
+    {
+        await page.EvaluateAsync("() => { window.__locMapSettle = { key: null, frames: 0 }; }");
+        await page.WaitForFunctionAsync(
+            @"() => {
+                const pin = document.querySelector('.loc-map-pin').getBoundingClientRect();
+                const key = `${pin.x},${pin.y},${document.querySelector('.loc-map-host').dataset.zoom}`;
+                const s = window.__locMapSettle;
+                if (s.key === key) { s.frames++; } else { s.key = key; s.frames = 0; }
+                return s.frames >= 10;
+            }",
+            null,
+            new() { Timeout = 10_000 }); // with no PollingInterval, Playwright polls once per animation frame
+    }
+
+    /// <summary>
+    /// Loses the map's WebGL context. <c>window.__locMapContextLost</c> turns true once the loss event has been
+    /// dispatched; this listener is registered after the map's own, so the map has handled it by then.
+    /// </summary>
     private static Task LoseContextAsync(IPage page) => page.EvaluateAsync(@"() => {
         const canvas = document.querySelector('.loc-map canvas');
+        window.__locMapContextLost = false;
+        canvas.addEventListener('webglcontextlost', () => { window.__locMapContextLost = true; }, { once: true });
         const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
         window.__locMapLoseContext = gl.getExtension('WEBGL_lose_context');
         window.__locMapLoseContext.loseContext();

@@ -155,7 +155,7 @@ public partial class RecipesPage
             return null;
         }
 
-        Snackbar.Add($"{failureLead}: {result.Error}", Severity.Error);
+        result.Toast(Snackbar, failureLead, requireInteraction: true);
         return null;
     }
 

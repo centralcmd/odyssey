@@ -3,7 +3,7 @@ using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
 
 namespace Odyssey.Core.Weather;
 

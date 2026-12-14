@@ -4,7 +4,7 @@ using System.Text;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
-namespace Odyssey.Dtos.Journal;
+namespace Odyssey.Dtos.Weather;
 
 // Weather point feeds (issue #696): MET Norway warnings, sun, moon and air quality per weather point. The shared
 // rules live here so the API and the client name one declaration (issue #699 G2–G4).

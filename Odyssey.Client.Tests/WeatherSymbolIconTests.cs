@@ -61,7 +61,7 @@ public class WeatherSymbolIconTests : IDisposable
     [Fact]
     public void A_measured_dry_day_keeps_its_material_glyph()
     {
-        var dry = WeatherVisuals.MeasuredConditions(new Odyssey.Dtos.Journal.WeatherDayObserved { PrecipitationMm = 0 });
+        var dry = WeatherVisuals.MeasuredConditions(new Odyssey.Dtos.Weather.WeatherDayObserved { PrecipitationMm = 0 });
         var cut = _ctx.Render<WeatherSymbolIcon>(p => p.Add(c => c.Symbol, dry));
 
         Assert.Empty(cut.FindAll("img"));

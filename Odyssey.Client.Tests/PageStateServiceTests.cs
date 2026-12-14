@@ -4,6 +4,7 @@ using Odyssey.ApiClient;
 using Odyssey.ApiClient.Resources;
 using Odyssey.Dtos.Application;
 using Odyssey.Client.Services;
+using Microsoft.Extensions.Time.Testing;
 using Xunit;
 
 namespace Odyssey.Client.Tests;
@@ -22,12 +23,15 @@ namespace Odyssey.Client.Tests;
 /// <c>OnInitializedAsync</c>.
 /// <para>
 /// The service is constructed through its internal test seam, which supplies the browser check and a
-/// short debounce window in place of the real 500 ms.
+/// <see cref="FakeTimeProvider"/>: the real 500 ms window elapses only when a test advances the clock, so
+/// "not yet written" and "coalesced" are decided by the clock, never by how fast the machine is.
 /// </para>
 /// </remarks>
 public class PageStateServiceTests
 {
-    private static readonly TimeSpan Debounce = TimeSpan.FromMilliseconds(60);
+    private static readonly TimeSpan Debounce = PageStateService.DefaultDebounceDelay;
+
+    private readonly FakeTimeProvider clock = new();
 
     private sealed record PageState
     {
@@ -80,11 +84,28 @@ public class PageStateServiceTests
         }
     }
 
-    private static PageStateService Create(FakePreferences prefs, bool enabled = true) =>
-        new(prefs, enabled, Debounce);
+    private PageStateService Create(FakePreferences prefs, bool enabled = true) =>
+        new(prefs, enabled, Debounce, clock);
 
-    /// <summary>Long enough for any straggling debounce timer to have fired.</summary>
-    private static Task SettleAsync() => Task.Delay(Debounce * 6);
+    /// <summary>Lets every debounce window that is due elapse.</summary>
+    private void ElapseWindow() => clock.Advance(Debounce);
+
+    /// <summary>
+    /// Elapses the window and waits until every queued save has finished — its PUT returned and its timer
+    /// retired. No timer is left after that, so nothing more can be written until a test queues again.
+    /// </summary>
+    private async Task SettleAsync(PageStateService service)
+    {
+        ElapseWindow();
+        // Only the drain runs on real time: the PUT and the timer's retirement are continuations, bounded at 5 s.
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+        while (service.PendingSaveCount > 0 && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(10);
+        }
+
+        Assert.Equal(0, service.PendingSaveCount);
+    }
 
     // ── QueueSave: debounce and coalescing ───────────────────────────────────
 
@@ -95,6 +116,7 @@ public class PageStateServiceTests
         var service = Create(prefs);
 
         service.QueueSave("accounts-page", new PageState { Search = "oslo" });
+        ElapseWindow();
 
         Assert.True(await prefs.WaitForWritesAsync(1), "the queued save never reached the store");
         var (key, json) = prefs.Writes[0];
@@ -110,8 +132,12 @@ public class PageStateServiceTests
         var service = Create(prefs);
 
         service.QueueSave("accounts-page", new PageState { Search = "o" });
+        clock.Advance(Debounce - TimeSpan.FromMilliseconds(1));
 
         Assert.Empty(prefs.Writes);
+        Assert.Equal(1, service.PendingSaveCount);
+
+        clock.Advance(TimeSpan.FromMilliseconds(1));
         Assert.True(await prefs.WaitForWritesAsync(1));
     }
 
@@ -130,8 +156,7 @@ public class PageStateServiceTests
             service.QueueSave("accounts-page", new PageState { Search = term });
         }
 
-        Assert.True(await prefs.WaitForWritesAsync(1));
-        await SettleAsync();
+        await SettleAsync(service);
 
         Assert.Single(prefs.Writes);
         Assert.Contains("\"search\":\"oslo\"", prefs.Writes[0].Json);
@@ -150,8 +175,7 @@ public class PageStateServiceTests
         service.QueueSave("accounts-page", new PageState { Search = "accounts" });
         service.QueueSave("transactions-page", new PageState { Search = "transactions" });
 
-        Assert.True(await prefs.WaitForWritesAsync(2));
-        await SettleAsync();
+        await SettleAsync(service);
 
         Assert.Equal(
             ["accounts-page", "transactions-page"],
@@ -167,10 +191,10 @@ public class PageStateServiceTests
         var service = Create(prefs);
 
         service.QueueSave("accounts-page", new PageState { Search = "first" });
-        Assert.True(await prefs.WaitForWritesAsync(1));
+        await SettleAsync(service);
 
         service.QueueSave("accounts-page", new PageState { Search = "second" });
-        Assert.True(await prefs.WaitForWritesAsync(2));
+        await SettleAsync(service);
 
         Assert.Equal(["first", "second"], prefs.Writes.Select(w => w.Json.Contains("first") ? "first" : "second"));
     }
@@ -184,7 +208,7 @@ public class PageStateServiceTests
         var service = Create(prefs);
 
         service.QueueSave(pageKey, new PageState { Search = "x" });
-        await SettleAsync();
+        await SettleAsync(service);
 
         Assert.Empty(prefs.Writes);
     }
@@ -198,7 +222,7 @@ public class PageStateServiceTests
         var service = Create(prefs, enabled: false);
 
         service.QueueSave("accounts-page", new PageState { Search = "x" });
-        await SettleAsync();
+        await SettleAsync(service);
 
         Assert.Empty(prefs.Writes);
         Assert.Null(await service.LoadAsync<PageState>("accounts-page"));
@@ -281,7 +305,7 @@ public class PageStateServiceTests
         var service = Create(prefs);
 
         service.QueueSave("accounts-page", new PageState { Search = "oslo", PageSize = 50 });
-        Assert.True(await prefs.WaitForWritesAsync(1));
+        await SettleAsync(service);
 
         prefs.StoredJson = prefs.Writes[0].Json;
         var reloaded = await service.LoadAsync<PageState>("accounts-page");
@@ -307,16 +331,13 @@ public class PageStateServiceTests
             service.QueueSave(key, new PageState { Search = key });
         }
 
-        Assert.True(await prefs.WaitForWritesAsync(3));
+        Assert.Equal(3, service.PendingSaveCount);
 
         // The PUT is awaited inside the debounce task, so the last one can still be retiring when
-        // its write lands; give the continuations a moment rather than racing them.
-        for (var attempt = 0; attempt < 50 && service.PendingSaveCount > 0; attempt++)
-        {
-            await Task.Delay(20);
-        }
+        // its write lands; SettleAsync waits for the count rather than racing the continuations.
+        await SettleAsync(service);
 
-        Assert.Equal(0, service.PendingSaveCount);
+        Assert.Equal(3, prefs.Writes.Count);
     }
 
     /// <summary>
@@ -335,14 +356,8 @@ public class PageStateServiceTests
             service.QueueSave("accounts-page", new PageState { Search = new string('o', i + 1) });
         }
 
-        Assert.True(await prefs.WaitForWritesAsync(1));
+        await SettleAsync(service);
 
-        for (var attempt = 0; attempt < 50 && service.PendingSaveCount > 0; attempt++)
-        {
-            await Task.Delay(20);
-        }
-
-        Assert.Equal(0, service.PendingSaveCount);
         Assert.Single(prefs.Writes);
     }
 }

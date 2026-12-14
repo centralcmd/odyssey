@@ -3,7 +3,7 @@ using Microsoft.Extensions.Time.Testing;
 using Odyssey.Context;
 using Odyssey.Context.Secrets;
 using Odyssey.Core.Weather;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
 using Xunit;
 
 namespace Odyssey.IntegrationTests;

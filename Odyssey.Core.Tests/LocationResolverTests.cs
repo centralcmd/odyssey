@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Odyssey.Core.Journal.Interop;
 using Odyssey.Core.Locations;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 using Xunit;
 using LocationEntity = Odyssey.Context.Location;
 

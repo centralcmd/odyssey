@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
 
 namespace Odyssey.Dtos.Application;
 

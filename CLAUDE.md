@@ -28,6 +28,7 @@ dotnet test Odyssey.Core.Tests               # unit / service (EF InMemory)
 dotnet test Odyssey.Api.Tests                # API integration (shared OdysseyApiFactory)
 dotnet test Odyssey.Client.Tests             # bUnit components + client source-lints
 dotnet test Odyssey.ApiClient.Tests          # the typed API client
+dotnet test Odyssey.Analyzers.Tests          # the ODY build rules
 dotnet test Odyssey.MigrationService.Tests   # demo seeder
 dotnet test Odyssey.Worker.Tests             # background-job host
 
@@ -87,11 +88,12 @@ OpenSSL and NSS stores; the stack runs fine without it. Procedure in
 | `Odyssey.ApiClient` | The typed HTTP client for `Odyssey.Api`, shared by any .NET consumer. |
 | `Odyssey.Core` | All business logic, split by folder (below). |
 | `Odyssey.Context` | The single EF Core context, `OdysseyContext`, and its migrations. |
-| `Odyssey.Dtos` | All DTOs, permission-claim vocabulary and shared rule declarations. A leaf: zero project references. |
+| `Odyssey.Dtos` | All DTOs, permission-claim vocabulary and shared rule declarations. A leaf: zero runtime project references (only the build-time analyzer). |
 | `Odyssey.Worker` | The background-job host (own container). See [background-jobs.md](docs/architecture/background-jobs.md). |
 | `Odyssey.MigrationService` | Runs migrations, reconciles role claims and seeds demo data before the API starts. |
 | `Odyssey.AppHost` | .NET Aspire orchestrator for local dev. |
 | `Odyssey.TestData` | Deterministic demo-data generators, shared by the seeders and the tests. |
+| `Odyssey.Analyzers` | Roslyn analyzers for the structural rules below (`ODY0001`–`ODY0003`), attached to every non-test project by `Directory.Build.props`. |
 
 **Data flow:** Controllers → domain services (`Odyssey.Core`) → `OdysseyContext` → MariaDB. DTOs map
 between layers with Mapster.
@@ -116,8 +118,8 @@ a web project. Where a service needs something only a host can provide, the **in
 the implementation in the host.
 
 **Nothing may make Finance depend on Journal.** Journal imports `Odyssey.Core.Finance` explicitly so the
-direction stays visible. `StoredFilesSourceLintTests` fails on any `using Odyssey.Core.Journal` in Finance
-(no exceptions). Shared helpers such as `DbErrors` live in the root namespace `Odyssey.Core`.
+direction stays visible. Analyzer rule **ODY0001** fails the build on any Finance code that names a
+`Odyssey.Core.Journal` symbol (no exceptions). Shared helpers such as `DbErrors` live in the root namespace `Odyssey.Core`.
 
 ### `Odyssey.Dtos` and `Odyssey.Context` layout
 
@@ -125,11 +127,11 @@ direction stays visible. `StoredFilesSourceLintTests` fails on any `using Odysse
 |---|---|
 | *(root)*, `SystemSettings/` | `Odyssey.Dtos` — cross-module types, `SystemSettingsDefaults`, `SystemSettingsBounds` |
 | `Authorization/` | `Odyssey.Dtos.Authorization` — `PermissionClaims` |
-| `Application/`, `Finance/`, `Journal/`, `Internet/`, `Books/`, `Recipes/` | `Odyssey.Dtos.<Folder>` |
+| `Application/`, `Finance/`, `Journal/`, `Weather/`, `Locations/`, `Internet/`, `Books/`, `Recipes/` | `Odyssey.Dtos.<Folder>` |
 
-`Odyssey.Dtos` keeps **zero project references**; that is what lets the API and the WASM client name one
-symbol — the shared rule declarations (`ContractPartyRoleMatrix`, `SystemSettingsBounds`, `LocationAddressKey`)
-depend on it.
+`Odyssey.Dtos` keeps **zero runtime project references** (the analyzer `Directory.Build.props` attaches is
+build-time only and never in its output); that is what lets the API and the WASM client name one symbol — the
+shared rule declarations (`ContractPartyRoleMatrix`, `SystemSettingsBounds`, `LocationAddressKey`) depend on it.
 
 `Odyssey.Context` keeps entities in one flat namespace, `Odyssey.Context`; the non-entity folders
 (`Authorization/`, `Legal/`, `Secrets/`, `ModelConfiguration/`) keep sub-namespaces. Disambiguate an entity
@@ -233,7 +235,8 @@ database, no caller supplies a path, and no endpoint takes a stored-object id. S
 [background-jobs.md](docs/architecture/background-jobs.md).
 
 **Central package management:** all NuGet versions are pinned in `Directory.Packages.props`; never add
-`Version=` to a `.csproj`. **All projects target `net10.0`.**
+`Version=` to a `.csproj`. **All projects target `net10.0`** — except `Odyssey.Analyzers`, which must be
+`netstandard2.0` to load into the compiler.
 
 ### Permission claims
 
@@ -281,6 +284,7 @@ Background and the dataset reference: [`docs/test-environment-and-e2e-spec.md`](
 | `Odyssey.Api.Tests` | API integration via `WebApplicationFactory` + `OdysseyApiFactory`/`TestAuthHandler` (`Infrastructure/`) | nothing (EF InMemory) |
 | `Odyssey.Client.Tests` | bUnit components and client source-lints; the design-system parity subset | nothing (the parity subset needs `ODYSSEY_DESIGN_SYSTEM_DIR`) |
 | `Odyssey.ApiClient.Tests` | The shared API client (HttpMessageHandler stubs) | nothing |
+| `Odyssey.Analyzers.Tests` | The `ODY` analyzers, on compiled snippets | nothing |
 | `Odyssey.MigrationService.Tests` | The demo seeder | nothing (EF InMemory) |
 | `Odyssey.Worker.Tests` | The worker host — job loop, production service graph, read-only key ring | nothing |
 | `Odyssey.IntegrationTests` | Real MariaDB: migrations, FK behaviour, CHECKs, concurrency guards, the object store | **Docker** (Testcontainers); self-skips otherwise |
@@ -362,16 +366,17 @@ per-page UI-state key is `<route>-page` (e.g. `contracts-page`).
 - **List-query binding models** (`QueryParams<TSortBy>`-derived, issue #277) are `sealed class` (query-string
   binding, not forms) and follow the same annotation rule; the `ListQuery` clamps stay in services as
   defense in depth.
-- **No new positional records** (`sealed record X(...)`), even for a response; the older ones in
-  `Dtos/Finance` are not a pattern. New DTOs in a folder follow that folder's file layout (one type per file in
+- **No new positional records** (`sealed record X(...)`), even for a response (analyzer rule **ODY0003**); the
+  older ones carry a `#pragma warning disable ODY0003` and are not a pattern. New DTOs in a folder follow that folder's file layout (one type per file in
   `Dtos/Journal`, grouped files elsewhere).
 
 **Decimal columns name `MoneyBounds`** (`AmountPrecision`/`AmountScale`, `ExchangeRatePrecision`/`ExchangeRateScale`),
 never a literal `(18, 6)`.
 
 **An API error toast goes through `ApiInteropExtensions`** (`OrToast`, `Toast`, `ValueOrToast`, …), never a
-hand-rolled `Snackbar.Add($"Unable to …: {result.Error}", Severity.Error)`. A failed write passes
-`requireInteraction: true`, so the error stays until dismissed (WCAG 2.2.1, issue #517).
+hand-rolled `Snackbar.Add($"Unable to …: {result.Error}", Severity.Error)` (analyzer rule **ODY0002**; like the
+style analyzers it does not see `.razor` `@code` blocks). A failed write passes `requireInteraction: true`, so the
+error stays until dismissed (WCAG 2.2.1, issue #517).
 
 **Placement for new client code:** a routed page is named `*Page` (rename an old `*Card` page when a change
 touches it), and a new account or admin page goes in a folder, not loose in `Pages/`. Move existing files only

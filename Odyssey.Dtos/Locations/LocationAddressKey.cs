@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace Odyssey.Dtos.Journal;
+namespace Odyssey.Dtos.Locations;
 
 /// <summary>
 /// The address identity of a location (issue #380 §4): a lowercase hex SHA-256 over a positional string of

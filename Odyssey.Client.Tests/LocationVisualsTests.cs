@@ -1,5 +1,5 @@
 using Odyssey.Client.Pages.Journal;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 using Xunit;
 
 namespace Odyssey.Client.Tests;

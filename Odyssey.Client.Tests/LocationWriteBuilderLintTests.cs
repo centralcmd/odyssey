@@ -108,7 +108,7 @@ public class LocationWriteBuilderLintTests
     [InlineData("Pages/Calendar/CalendarEventDialog.razor.cs", "SaveAsync", @"\b_draft\.ToNewRecurrencePattern\(link\)")]
     public void The_existing_write_paths_use_the_builders(string file, string method, string pattern)
     {
-        var body = MethodBody(File.ReadAllText(Path.Combine(ClientSource.Root, file)), method);
+        var body = MethodBody(ClientSource.CodeBehind(file), method);
 
         Assert.Matches(new Regex(pattern), body);
     }

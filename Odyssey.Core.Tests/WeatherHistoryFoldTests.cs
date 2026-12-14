@@ -1,8 +1,8 @@
 using System.Reflection;
 using Odyssey.Core.Weather;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
 using Xunit;
-using M = Odyssey.Dtos.Journal.WeatherHistoryMeasures;
+using M = Odyssey.Dtos.Weather.WeatherHistoryMeasures;
 
 namespace Odyssey.Core.Tests;
 

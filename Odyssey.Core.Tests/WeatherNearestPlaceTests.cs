@@ -2,7 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Odyssey.Core.Journal;
 using Odyssey.Core.Locations;
 using Odyssey.Core.Weather;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
+using Odyssey.Dtos.Locations;
 using Xunit;
 
 namespace Odyssey.Core.Tests;

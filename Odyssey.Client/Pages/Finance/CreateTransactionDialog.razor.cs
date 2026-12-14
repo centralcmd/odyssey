@@ -433,7 +433,7 @@ public partial class CreateTransactionDialog
             var created = await Transactions.CreateAsync(newTransaction);
             if (!created.IsSuccess)
             {
-                Snackbar.Add($"Unable to add transaction. {created.Error}", Severity.Error);
+                created.Toast(Snackbar, "Unable to add transaction", requireInteraction: true);
                 return;
             }
 

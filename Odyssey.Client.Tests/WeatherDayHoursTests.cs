@@ -10,7 +10,7 @@ using Odyssey.ApiClient.Resources;
 using Odyssey.Client.Components;
 using Odyssey.Client.Pages.Weather;
 using Odyssey.Dtos.Authorization;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
 using Odyssey.Testing;
 using Xunit;
 
@@ -354,14 +354,18 @@ public partial class WeatherDayHoursTests : IDisposable
         Setup(weather, sunday, Ok(FullDay(sunday)));
         var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTime(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
 
-        await body.InvokeAsync(() => Cards(body)[1].Click());
+        // The click's task is the handler's: it completes only once Saturday's load has run to its end.
+        var saturdayLoad = Task.CompletedTask;
+        await body.InvokeAsync(() => { saturdayLoad = Cards(body)[1].ClickAsync(new()); });
         await body.InvokeAsync(() => Cards(body)[2].Click());
         body.WaitForAssertion(() => Assert.Equal(24, body.FindAll(".wx-hours-scroll tbody tr").Count));
 
+        Assert.False(saturdayLoad.IsCompleted);
+
         // Saturday's answer lands last, with three rows: it must not replace Sunday's twenty-four.
         await body.InvokeAsync(() => slow.SetResult(Ok(Hours(saturday, Enumerable.Range(0, 3).Select(h => Step(DayStartUtc(saturday).AddHours(h)))))));
-        // The late answer's continuation runs on the renderer after SetResult returns: let it run before asserting.
-        await Task.Delay(200);
+        // The late answer's continuation runs on the renderer after SetResult returns: wait for it to finish.
+        await saturdayLoad.WaitAsync(TimeSpan.FromSeconds(10));
         // Re-render, so the assertion reads the body's state rather than only the last frame it chose to draw.
         body.Render();
         Assert.Contains("Sunday 25 Oct", body.Find(".wx-hours-h").TextContent);
@@ -371,11 +375,13 @@ public partial class WeatherDayHoursTests : IDisposable
         // Open a day whose answer is still in flight, close it, then let the answer land: nothing renders.
         var never = new TaskCompletionSource<ApiResult<WeatherHourlyResponse>>();
         weather.Setup(w => w.HourlyForDayAsync(Today.AddDays(3), PointId, It.IsAny<CancellationToken>())).Returns(never.Task);
-        await body.InvokeAsync(() => Cards(body)[3].Click());
+        var openLoad = Task.CompletedTask;
+        await body.InvokeAsync(() => { openLoad = Cards(body)[3].ClickAsync(new()); });
         Assert.NotEmpty(body.FindAll(".wx-hours"));
         await body.InvokeAsync(() => Cards(body)[3].Click());
+        Assert.False(openLoad.IsCompleted);
         await body.InvokeAsync(() => never.SetResult(Ok(FullDay(Today.AddDays(3)))));
-        await Task.Delay(200);
+        await openLoad.WaitAsync(TimeSpan.FromSeconds(10));
         body.Render();
         Assert.Empty(body.FindAll(".wx-hours"));
         Assert.True(body.Find(".wx-hours-host").HasAttribute("hidden"));
@@ -501,9 +507,10 @@ public partial class WeatherDayHoursTests : IDisposable
         Setup(weather, date, ApiResult<WeatherHourlyResponse>.Failure(HttpStatusCode.InternalServerError, new ApiProblem()));
         var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTime(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
 
-        await body.InvokeAsync(() => Cards(body)[1].Click());
+        // The click's task completes once the whole load has run, announcement included (LoadAsync awaits it), so
+        // nothing it could still say is pending when the region is read.
+        await body.InvokeAsync(() => Cards(body)[1].ClickAsync(new()));
         body.WaitForAssertion(() => Assert.Equal("alert", body.Find(".wx-hours-msg").GetAttribute("role")));
-        await Task.Delay(300);
 
         Assert.Equal("", body.Find("[role=status]").TextContent);
     }

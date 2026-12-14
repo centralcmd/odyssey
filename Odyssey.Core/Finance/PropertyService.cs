@@ -6,9 +6,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Odyssey.Context;
 using Odyssey.Core.Locations;
 using Odyssey.Core.Pagination;
-using Odyssey.Dtos.Journal;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Finance;
+using Odyssey.Dtos.Locations;
 
 namespace Odyssey.Core.Finance;
 

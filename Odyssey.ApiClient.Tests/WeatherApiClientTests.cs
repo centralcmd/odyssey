@@ -2,7 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using Odyssey.ApiClient.Resources;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
 using Odyssey.Testing.Http;
 using Xunit;
 

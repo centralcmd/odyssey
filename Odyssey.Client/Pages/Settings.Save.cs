@@ -3,6 +3,7 @@ using MudBlazor;
 using Odyssey.ApiClient;
 using Odyssey.Dtos.Application;
 using Odyssey.Client.Components;
+using Odyssey.Client.Services;
 
 namespace Odyssey.Client.Pages;
 
@@ -132,7 +133,7 @@ public partial class Settings
         }
         else
         {
-            Snackbar.Add($"Couldn't save settings: {result.Error}", Severity.Error);
+            result.Toast(Snackbar, "Couldn't save settings", requireInteraction: true);
 
             // Per-field messages render on their own rows. The server keys `errors` by the DTO field
             // name; the catalogue keys rows by its own key, so the Write delegate's target property is

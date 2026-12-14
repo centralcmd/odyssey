@@ -1,5 +1,8 @@
 namespace Odyssey.Dtos;
 
+// ODY0003: these positional records predate the rule (issue #719); none is form-bound.
+#pragma warning disable ODY0003
+
 /// <summary>One curated swatch: a stable key, its word name, the stored hex and the glyph colour drawn on it.</summary>
 public sealed record ColorSwatch(string Key, string Name, string Hex, string Foreground);
 

@@ -102,12 +102,12 @@ public static partial class RecipeDraftSanitizer
     }
 
     /// <summary>
-    /// The solution's one control-and-bidi cleaner (<see cref="Odyssey.Dtos.Journal.LocationTextCleaner"/>, keeping line
+    /// The solution's one control-and-bidi cleaner (<see cref="Odyssey.Dtos.Locations.LocationTextCleaner"/>, keeping line
     /// breaks; it also normalises to NFC and trims), then the zero-width characters it leaves: U+200B–200D, U+2060, U+FEFF.
     /// </summary>
     public static string Clean(string? value)
     {
-        var cleaned = Odyssey.Dtos.Journal.LocationTextCleaner.Clean(value, allowLineBreaks: true);
+        var cleaned = Odyssey.Dtos.Locations.LocationTextCleaner.Clean(value, allowLineBreaks: true);
         if (cleaned is null)
         {
             return string.Empty;

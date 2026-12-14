@@ -124,11 +124,22 @@ public static class ApiInteropExtensions
     /// <summary>
     /// Maps a write result onto the snackbar — success toast if given, otherwise
     /// "{failureLead}: {detail}" — and returns whether it succeeded. The app-wide shape for a write
-    /// whose outcome the user should see.
+    /// whose outcome the user should see. A failed write passes <paramref name="requireInteraction"/>, so the
+    /// error stays until dismissed (WCAG 2.2.1, issue #517).
     /// </summary>
-    public static bool Toast(this ApiResult result, ISnackbar snackbar, string failureLead, string? successMessage = null)
+    public static bool Toast(this ApiResult result, ISnackbar snackbar, string failureLead, string? successMessage = null, bool requireInteraction = false) =>
+        ToastOutcome(snackbar, result.IsSuccess, result.Error, failureLead, successMessage, requireInteraction);
+
+    /// <summary>
+    /// <see cref="Toast(ApiResult, ISnackbar, string, string?, bool)"/> for a typed result whose value the caller
+    /// does not need, or reads itself on success.
+    /// </summary>
+    public static bool Toast<T>(this ApiResult<T> result, ISnackbar snackbar, string failureLead, string? successMessage = null, bool requireInteraction = false) =>
+        ToastOutcome(snackbar, result.IsSuccess, result.Error, failureLead, successMessage, requireInteraction);
+
+    private static bool ToastOutcome(ISnackbar snackbar, bool isSuccess, string? error, string failureLead, string? successMessage, bool requireInteraction)
     {
-        if (result.IsSuccess)
+        if (isSuccess)
         {
             if (!string.IsNullOrEmpty(successMessage))
             {
@@ -138,7 +149,17 @@ public static class ApiInteropExtensions
             return true;
         }
 
-        snackbar.Add($"{failureLead}: {result.Error}", Severity.Error);
+        if (requireInteraction)
+        {
+            snackbar.Add($"{failureLead}: {error}", Severity.Error,
+                config => config.RequireInteraction = true,
+                Guid.NewGuid().ToString("N"));
+        }
+        else
+        {
+            snackbar.Add($"{failureLead}: {error}", Severity.Error);
+        }
+
         return false;
     }
 
@@ -155,7 +176,7 @@ public static class ApiInteropExtensions
     /// field errors at all) is toasted instead, so a rejection can never vanish.
     /// </para>
     /// </summary>
-    /// <returns>True on success — the same contract <see cref="Toast(ApiResult, ISnackbar, string, string?)"/> has.</returns>
+    /// <returns>True on success — the same contract <see cref="Toast(ApiResult, ISnackbar, string, string?, bool)"/> has.</returns>
     public static bool ToastOrFields(
         this ApiResult result,
         ISnackbar snackbar,

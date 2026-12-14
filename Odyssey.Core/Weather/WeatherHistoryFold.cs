@@ -1,5 +1,5 @@
-using Odyssey.Dtos.Journal;
-using M = Odyssey.Dtos.Journal.WeatherHistoryMeasures;
+using Odyssey.Dtos.Weather;
+using M = Odyssey.Dtos.Weather.WeatherHistoryMeasures;
 
 namespace Odyssey.Core.Weather;
 

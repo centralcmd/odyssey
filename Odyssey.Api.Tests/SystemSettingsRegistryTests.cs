@@ -7,6 +7,7 @@ using Odyssey.Dtos.Application;
 using Odyssey.Dtos.Authorization;
 using Xunit;
 using Odyssey.Dtos;
+using Odyssey.Testing;
 
 namespace Odyssey.Api.Tests;
 
@@ -27,6 +28,7 @@ namespace Odyssey.Api.Tests;
 /// cannot silently lose its claim, and reflection is what proves the two stayed in step.
 /// </para>
 /// </summary>
+[Trait("Category", "SourceLint")]
 public class SystemSettingsRegistryTests
 {
     private static readonly string[] WriteClaims =
@@ -255,7 +257,7 @@ public class SystemSettingsRegistryTests
         // sender identity recipients see, and a throttle that is a security control on the anonymous
         // mail path). All carry system-settings.security.update, so all are audited by construction.
         // Unchanged by Wave 3: all nine per-request caps take the ORDINARY write claim (issue #421
-        // §10.10), so none of them is audited. If this number moves when caps are added, the claim
+        // §10.10), so none of them is audited. If this set moves when caps are added, the claim
         // split has drifted.
         //
         // +1 in Wave 4 for the upload cap, which does NOT follow the Wave 3 caps: it bounds a real
@@ -317,7 +319,7 @@ public class SystemSettingsRegistryTests
         //
         // +1 in issue #605 Phase 2: NewsAiExtractionEnabled, the on/off switch for sending article pages to an outside
         // processor, on the security claim like the other two AI switches.
-        Assert.Equal(36, audited.Count);
+        SortedSnapshot.AssertMatches(audited, "Odyssey.Api.Tests", "Snapshots", "system-settings-audited-keys.txt");
         Assert.All(SystemSettingsRegistry.All, descriptor =>
             Assert.Equal(
                 descriptor.RequiredClaim == PermissionClaims.SystemSettingsSecurityUpdate,

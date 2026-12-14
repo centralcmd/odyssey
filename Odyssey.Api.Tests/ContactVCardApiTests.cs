@@ -7,6 +7,7 @@ using Odyssey.Dtos.Application;
 using Odyssey.Dtos.Authorization;
 using Odyssey.Context;
 using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;

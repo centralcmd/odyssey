@@ -6,6 +6,7 @@ using Microsoft.Extensions.Time.Testing;
 using Odyssey.Core.Journal.Geocoding;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 using Odyssey.Testing.Http;
 using Xunit;
 
@@ -405,14 +406,19 @@ public class LocationSearchTests
     public async Task Concurrent_identical_searches_share_one_provider_call()
     {
         var gate = new TaskCompletionSource();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var (service, _, openMeteo) = Build(openMeteo: async _ =>
         {
+            entered.TrySetResult();
             await gate.Task;
             return Json(Fixture("openmeteo-lisbon.json"));
         });
 
+        // SearchAsync joins the single-flight table before its first await, so all five callers have
+        // joined once ToList returns. Releasing the gate only after the shared call has reached the
+        // provider means none of them can arrive after the flight has finished.
         var searches = Enumerable.Range(0, 5).Select(_ => service.SearchAsync(World("lisbon"))).ToList();
-        await Task.Delay(100);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(30));
         gate.SetResult();
         await Task.WhenAll(searches);
 
@@ -423,8 +429,10 @@ public class LocationSearchTests
     public async Task One_cancelled_caller_does_not_fail_the_others_sharing_the_call()
     {
         var gate = new TaskCompletionSource();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var (service, _, _) = Build(openMeteo: async _ =>
         {
+            entered.TrySetResult();
             await gate.Task;
             return Json(Fixture("openmeteo-lisbon.json"));
         });
@@ -432,7 +440,7 @@ public class LocationSearchTests
         using var cts = new CancellationTokenSource();
         var cancelled = service.SearchAsync(World("lisbon"), cts.Token);
         var other = service.SearchAsync(World("lisbon"));
-        await Task.Delay(50);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(30));
         cts.Cancel();
         gate.SetResult();
 

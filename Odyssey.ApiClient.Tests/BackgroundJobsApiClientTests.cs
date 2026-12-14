@@ -3,7 +3,7 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Odyssey.ApiClient.Resources;
 using Odyssey.Dtos.Application;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
 using Odyssey.Testing.Http;
 using Xunit;
 

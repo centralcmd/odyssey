@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Odyssey.Context.Secrets;
 using Odyssey.Core.Preferences;
 using Odyssey.Core.Weather;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
 using Odyssey.Testing.Logging;
 using Xunit;
 

@@ -1,6 +1,7 @@
 using System.Globalization;
 using Odyssey.Client.Components;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
+using Odyssey.Dtos.Locations;
 
 namespace Odyssey.Client.Pages.Weather;
 
