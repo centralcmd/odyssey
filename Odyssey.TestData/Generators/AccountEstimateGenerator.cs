@@ -5,8 +5,8 @@ namespace Odyssey.TestData.Generators;
 
 /// <summary>
 /// Deterministic time-versioned value estimates (issue #182) for the account whose worth is not
-/// derived from transactions — the collectibles asset. The house and the car that used to sit here are
-/// property records since issue #218, and their histories moved to <see cref="PropertyGenerator"/>.
+/// derived from transactions — the collectibles asset. The house and the car are property records
+/// (issue #218), with their histories in <see cref="PropertyGenerator"/>.
 /// The account gets a short history so the "current estimate" resolution (greatest <c>EffectiveFrom</c> on or
 /// before today) and the history listing both have something to show, and so the net-worth
 /// REPLACE policy (estimate over derived balance) is exercised against real seeded data.

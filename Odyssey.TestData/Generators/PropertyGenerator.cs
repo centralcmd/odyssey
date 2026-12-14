@@ -96,7 +96,7 @@ public static class PropertyGenerator
                 }),
         };
 
-        // Formerly accounts of type Property/Vehicle (issue #218), shaped as the migration shapes one:
+        // Shaped as the migration shapes a former Property/Vehicle account (issue #218):
         // kind Other and no detail field, since none can be inferred from an account.
         properties.Add(RealEstate(Residence, "Family home", DemoDataDefaults.Currencies.Usd, D(2017, 9, 1),
             new RealEstateDetails { Kind = RealEstateKind.Other }));
