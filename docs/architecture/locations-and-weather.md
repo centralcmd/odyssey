@@ -160,3 +160,7 @@ answers air quality hour by hour (`Hour`). It is
 - **Hours are stored only for the site that owns the instant**, merged per group: a null never overwrites, a value
   overwrites only from the row's own station or after the group changed station. Purge deletes them in batches of
   10 000; a history-only purge also removes the match and coverage by hand (the point stays, so nothing cascades).
+- **A point read says `hasObservedHours`**: whether any measured hour is stored, whatever the switches say now (one
+  query per page). The client counts hourly history as in effect only with `historyEnabled`, `hourlyHistoryEnabled`
+  and no purge, and maps the `422` keyed `hourlyHistoryEnabled` to the switch and the `503` `cap-gate-busy` to the
+  dialog's problem alert.

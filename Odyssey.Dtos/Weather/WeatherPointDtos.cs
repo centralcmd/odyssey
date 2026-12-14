@@ -33,6 +33,9 @@ public sealed record ExistingWeatherPoint
     /// <summary>Hourly measured history (issue #724): effective only while <see cref="HistoryEnabled"/> is on.</summary>
     public bool HourlyHistoryEnabled { get; set; }
 
+    /// <summary>Whether any measured hour is stored for the point, whatever its switches say now (issue #724).</summary>
+    public bool HasObservedHours { get; set; }
+
     public bool IsTracked { get; set; }
     public bool TrackingSuspended { get; set; }
     public WeatherTrackingSuspendedReason? TrackingSuspendedReason { get; set; }

@@ -40,7 +40,8 @@ public partial class Settings
                 Unit: "min"),
             new("weatherMaxTrackedPoints", "format_list_numbered", "Points on a schedule",
                 "How many weather points may refresh their forecast in the background. Others are fetched only "
-                + "when someone looks. Lowering it pauses the most recently enabled ones first.",
+                + "when someone looks. Lowering it pauses the most recently enabled ones first. The same number "
+                + "limits how many points may keep hourly history.",
                 SettingClaim.Count, SettingControl.Number,
                 Min: SystemSettingsBounds.WeatherMaxTrackedPointsMin, Max: SystemSettingsBounds.WeatherMaxTrackedPointsMax,
                 Field: nameof(SystemSettingsUpdate.WeatherMaxTrackedPoints),

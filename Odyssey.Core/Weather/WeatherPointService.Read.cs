@@ -207,6 +207,12 @@ public partial class WeatherPointService
             .ToListAsync(cancellationToken);
         var windows = windowRows.ToLookup(w => w.WeatherPointId, w => (w.FromDate, w.ToDate));
         var feeds = await feedStatus.FeedsAsync(points, configured, cancellationToken);
+        // Whether any measured hour is stored, so the dialog can say stored hours stay (issue #724): one query per page.
+        var withHours = (await context.WeatherObservationHours.AsNoTracking()
+            .Where(h => ids.Contains(h.WeatherPointId))
+            .Select(h => h.WeatherPointId)
+            .Distinct()
+            .ToListAsync(cancellationToken)).ToHashSet();
 
         return points.Select(point =>
         {
@@ -224,6 +230,7 @@ public partial class WeatherPointService
                 ForecastEnabled = point.ForecastEnabled,
                 HistoryEnabled = point.HistoryEnabled,
                 HourlyHistoryEnabled = point.HourlyHistoryEnabled,
+                HasObservedHours = withHours.Contains(point.WeatherPointId),
                 IsTracked = point.IsTracked,
                 TrackingSuspended = isSuspended,
                 TrackingSuspendedReason = isSuspended ? WeatherTrackingSuspendedReason.CapReached : null,

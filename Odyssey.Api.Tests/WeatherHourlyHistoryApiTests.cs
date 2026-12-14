@@ -12,6 +12,8 @@ using Odyssey.Dtos.Weather;
 using Odyssey.Api.Tests.Infrastructure;
 using Odyssey.Context;
 using Odyssey.Core.Weather;
+using Odyssey.Dtos;
+using Odyssey.Dtos.Application;
 using Odyssey.Dtos.Authorization;
 using Odyssey.Dtos.Journal;
 using Xunit;
@@ -335,6 +337,33 @@ public class WeatherHourlyHistoryApiTests(WeatherApiTests.Host host) : SharedApi
     }
 
     // ── The switch (§5 endpoints 2–4) ─────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task The_point_read_says_whether_hours_are_stored_whatever_the_switch_says()
+    {
+        var bare = await CreatePointAsync();
+        var stored = await CreatePointAsync();
+        Assert.False(bare.HasObservedHours);
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<OdysseyContext>();
+            // Stored while the switch is off: the hours stay and are still shown, so the read must say so.
+            context.WeatherObservationHours.Add(Hour(stored.WeatherPointId, Utc(10), site: 1, temperature: 1.0m));
+            await context.SaveChangesAsync();
+        }
+
+        var single = await Factory.ClientFor(Admin).GetFromJsonAsync<ExistingWeatherPoint>($"/api/weather/points/{stored.WeatherPointId}", Json);
+        Assert.True(single!.HasObservedHours);
+        Assert.False(single.HourlyHistoryEnabled);
+
+        // The list builds every row in one pass; a search for each name keeps the shared host's other points out.
+        foreach (var (point, expected) in new[] { (stored, true), (bare, false) })
+        {
+            var list = await Factory.ClientFor(Admin).GetFromJsonAsync<PagedResult<ExistingWeatherPoint>>(
+                $"/api/weather/points?search={Uri.EscapeDataString(point.Name)}", Json);
+            Assert.Equal(expected, Assert.Single(list!.Items).HasObservedHours);
+        }
+    }
 
     [Fact]
     public async Task The_switch_round_trips_and_null_keeps_it()
