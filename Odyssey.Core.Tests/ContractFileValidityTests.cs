@@ -312,8 +312,8 @@ public class ContractFileValidityTests
     /// <b>Archiving refuses no document write.</b> Attaching and editing a document both work on an
     /// archived contract — archival hides it from the default list, it does not lock it, and the
     /// closing invoice or the handover note is exactly what gets filed after an agreement ends.
-    /// Both writes are exercised here, because the guard that used to refuse them sat on each
-    /// endpoint separately and removing one while leaving the other would read as a partial fix.
+    /// Both writes are exercised here, because a refusing guard would sit on each endpoint
+    /// separately, and one left behind would read as a partial fix.
     /// </summary>
     [Fact]
     public async Task AttachAndUpdateFile_OnAnArchivedContract_AreBothAllowed()

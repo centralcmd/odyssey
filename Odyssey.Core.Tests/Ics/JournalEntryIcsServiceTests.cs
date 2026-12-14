@@ -804,8 +804,8 @@ public class JournalEntryIcsServiceTests : IcsServiceTestBase
     {
         var names = await SeedManyJournalTagsAsync(55);
 
-        // 55 resolvable CATEGORIES against the shipped cap of 50. The excess used to be dropped SILENTLY — issue #434
-        // §9-A: the remainder is now counted AND carries a named skip reason interpolating the effective cap.
+        // 55 resolvable CATEGORIES against the shipped cap of 50. The excess is never dropped silently (issue #434
+        // §9-A): the remainder is counted AND carries a named skip reason interpolating the effective cap.
         var result = await ImportAsync(Vcalendar(Vjournal("cap1", "SUMMARY:Many tags", "DESCRIPTION:x", "DTSTART;VALUE=DATE:20260101",
             "CATEGORIES:" + string.Join(",", names))));
 

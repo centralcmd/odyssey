@@ -634,8 +634,8 @@ public class ContractEventAutomationTests
 
     /// <summary>
     /// AC 30 — pausing and then unpausing emits two <c>Information</c> lines naming the stamp, both
-    /// values and the acting user. Before issue #154 the log covered the two SIGNATURE stamps only, so
-    /// pausing a contract and deleting the event that recorded it would have left zero trace.
+    /// values and the acting user (issue #154). Without the line, pausing a contract and deleting the event
+    /// that recorded it would leave zero trace.
     /// </summary>
     [Fact]
     public async Task PausingThenUnpausing_EmitsTwoStampLines()

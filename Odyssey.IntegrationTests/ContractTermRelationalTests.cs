@@ -21,7 +21,7 @@ namespace Odyssey.IntegrationTests;
 
 /// <summary>
 /// The relational half of the contract term owner (issues #135 and #190): <c>Terms.ContractId</c> is
-/// required, the contract foreign key cascades, and an account delete no longer reaches a term.
+/// required, the contract foreign key cascades, and an account delete never reaches a term.
 /// </summary>
 /// <remarks>
 /// None of this is observable on the fast tiers. The EF InMemory provider enforces neither
@@ -36,7 +36,7 @@ public class ContractTermRelationalTests(MariaDbFixture fixture)
 
     /// <summary>
     /// Issue #190 AC 1 — a term with no contract is refused by the column itself: the contract is the
-    /// only owner, so there is no longer an exactly-one-owner CHECK to do it.
+    /// only owner, so there is no exactly-one-owner CHECK to do it.
     /// </summary>
     [SkippableFact]
     public async Task A_term_naming_no_contract_is_refused_by_the_column()
@@ -90,7 +90,7 @@ public class ContractTermRelationalTests(MariaDbFixture fixture)
     }
 
     /// <summary>
-    /// Issue #190 L3 — deleting an ACCOUNT no longer deletes any term. It removes only the account's
+    /// Issue #190 L3 — deleting an ACCOUNT deletes no term. It removes only the account's
     /// party row; the contract and its terms survive and follow the contract's lifecycle.
     /// </summary>
     [SkippableFact]

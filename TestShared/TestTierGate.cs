@@ -47,7 +47,7 @@ internal sealed class TestTierUnavailableException(string message, Exception? in
 /// <para>
 /// Only an ABSENT prerequisite is ever a skip, and only while the tier is not required. Anything that
 /// goes wrong once the prerequisite is present is a failure unconditionally, because that is the case a
-/// blanket catch used to hide: a provisioning failure, a failed image pull or a slow start on CI skipped
+/// blanket catch would hide: a provisioning failure, a failed image pull or a slow start on CI would skip
 /// the whole tier while the job stayed green.
 /// </para>
 /// <para>

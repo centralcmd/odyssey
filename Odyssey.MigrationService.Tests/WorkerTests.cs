@@ -33,7 +33,7 @@ public class WorkerTests
                 nameof(OdysseyMigrationService),
                 // After the migration creates AspNetRoleClaims, and before anything
                 // that reasons about authorization. Claims are reconciled here rather than seeded by
-                // the model, so adding one no longer needs a hand-written migration.
+                // the model, so adding one needs no hand-written migration.
                 nameof(RoleClaimSeeder),
                 // Before the demo seed: keyed on an empty user table, a bootstrap seeder running second
                 // would find the demo users already there and ignore configured credentials.
@@ -67,8 +67,8 @@ public class WorkerTests
     }
 
     /// <summary>
-    /// The regression guard for the gap this issue closed: a throwing step used to leave the exit code
-    /// at 0, so Compose would start the API behind a failed job — a failed <em>migration</em> included.
+    /// The regression guard: a throwing step must not leave the exit code at 0, or Compose would start
+    /// the API behind a failed job — a failed <em>migration</em> included.
     /// </summary>
     [Theory]
     [InlineData(nameof(OdysseyMigrationService))]

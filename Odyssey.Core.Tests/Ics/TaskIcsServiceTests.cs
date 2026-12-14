@@ -446,7 +446,7 @@ public class TaskIcsServiceTests : IcsServiceTestBase
 
     /// <summary>
     /// Re-importing a task without <c>files.read</c> skips its attachment references and leaves the links it already
-    /// has alone, as the journal-entry import does (§9, N1) — it used to replace them with the empty set (issue #287 M8).
+    /// has alone, as the journal-entry import does (§9, N1) — never replacing them with the empty set (issue #287 M8).
     /// </summary>
     [Fact]
     public async Task Reimport_WithoutFilesRead_KeepsTheExistingAttachments()

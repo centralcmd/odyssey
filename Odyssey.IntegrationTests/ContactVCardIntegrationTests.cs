@@ -83,13 +83,13 @@ public class ContactVCardIntegrationTests(MariaDbFixture fixture)
 
     /// <summary>
     /// Regression coverage for the PR #403 review fix: <c>ContactService.StreamMatchingChunksAsync</c>
-    /// originally held one explicit <c>RepeatableRead</c> transaction open across the whole chunked
+    /// must not hold one explicit <c>RepeatableRead</c> transaction open across the whole chunked
     /// fetch, which throws <c>InvalidOperationException</c> ("does not support user-initiated
     /// transactions") the moment a query runs inside it, on any <c>OdysseyContext</c> configured with
     /// <c>EnableRetryOnFailure()</c> — exactly how production is configured
     /// (<c>Odyssey.Api/DatabaseExtension.cs</c>). EF InMemory never configures a retrying execution
     /// strategy, so no InMemory-backed test tier could ever have caught this; this is the only tier that
-    /// proves the fixed (transaction-free, keyset-snapshot) implementation actually runs against a real
+    /// proves the transaction-free, keyset-snapshot implementation actually runs against a real
     /// retrying engine. A chunk size of 3 over 7 seeded contacts forces 3 chunks (3+3+1), so this also
     /// proves the fetch genuinely spans more than one chunk, not just the trivial single-chunk case.
     /// </summary>

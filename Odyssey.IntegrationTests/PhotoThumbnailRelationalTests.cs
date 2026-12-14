@@ -134,8 +134,8 @@ public class PhotoThumbnailRelationalTests(MariaDbFixture fixture)
     }
 
     /// <summary>
-    /// AC 21: the production catalogue is no longer empty, so a relational host with no volume configured fails B1 —
-    /// the no-op rule no longer covers it. The verifier reads no environment, so Development and Production fail alike.
+    /// AC 21: the production catalogue is not empty, so a relational host with no volume configured fails B1 —
+    /// the no-op rule does not cover it. The verifier reads no environment, so Development and Production fail alike.
     /// </summary>
     [SkippableFact]
     public async Task A_relational_host_with_the_thumbnail_feature_and_no_volumes_fails_B1()

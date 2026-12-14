@@ -161,7 +161,7 @@ public class CalendarIcsServiceTests : IcsServiceTestBase
 
         var body = await ExportAsync(calendarId);
 
-        // Issue #519 §8.3: the edit no longer flattens the series — it is one RECURRENCE-ID component beside the master.
+        // Issue #519 §8.3: the edit does not flatten the series — it is one RECURRENCE-ID component beside the master.
         Assert.Equal(2, Count(body, "BEGIN:VEVENT"));
         Assert.Equal(1, Count(body, "RRULE:"));
         Assert.Contains("RECURRENCE-ID:20300107T090000", body);

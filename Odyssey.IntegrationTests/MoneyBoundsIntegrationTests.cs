@@ -138,9 +138,9 @@ public class MoneyBoundsIntegrationTests(MariaDbFixture fixture)
     }
 
     /// <summary>
-    /// The silent failure the floor pre-empts used to land here: the column rounded the value to zero and every
-    /// conversion through it was zero. Since issue #472, <c>CK_ExchangeRates_RatePositive</c> refuses the
-    /// rounded row instead, so a write that bypasses the DTO's <c>[Range]</c> fails loudly.
+    /// The silent failure the floor pre-empts would land here: the column rounds the value to zero and every
+    /// conversion through it is zero. <c>CK_ExchangeRates_RatePositive</c> refuses the rounded row instead
+    /// (issue #472), so a write that bypasses the DTO's <c>[Range]</c> fails loudly.
     /// </summary>
     [SkippableFact]
     public async Task ARateBelowTheFloor_IsRefusedRatherThanStoredAsZero()

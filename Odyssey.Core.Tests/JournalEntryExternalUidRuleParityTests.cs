@@ -7,8 +7,9 @@ namespace Odyssey.Core.Tests;
 
 /// <summary>
 /// The ICS import and the create/update DTOs must accept the same journal-entry UIDs (issue #287 L8).
-/// The import used to re-implement the rule with <c>char.IsControl</c>, which also rejected the C1
-/// range the DTO pattern allows; it now runs the DTO's own pattern, and this pins the two together.
+/// The import runs the DTO's own pattern rather than re-implementing the rule with
+/// <c>char.IsControl</c>, which would also reject the C1 range the DTO pattern allows; this pins the
+/// two together.
 /// </summary>
 public sealed class JournalEntryExternalUidRuleParityTests
 {

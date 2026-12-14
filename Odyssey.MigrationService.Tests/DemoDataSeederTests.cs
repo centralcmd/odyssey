@@ -697,8 +697,8 @@ public class DemoDataSeederTests(DemoDataSeederTests.SeededOnce seededOnce, Demo
     }
 
     /// <summary>
-    /// Issue #218 AC 14 — the demo seed holds no account of a retired type; the house and the car it
-    /// used to hold as accounts are property records, with their estimate histories and the contract
+    /// Issue #218 AC 14 — the demo seed holds no account of a retired type; the house and the car are
+    /// property records, with their estimate histories and the contract
     /// parties that named them.
     /// </summary>
     [Fact]
@@ -909,10 +909,10 @@ public class DemoDataSeederTests(DemoDataSeederTests.SeededOnce seededOnce, Demo
     }
 
     /// <summary>
-    /// The regression behind the #417 demo-email rename: renaming a login changes its email-derived id,
-    /// so a re-seed of an existing database creates a new user. The legal seed used to guard on "a ToS
-    /// version exists" and skip wholesale, leaving that user with no acceptance rows — and every
-    /// authenticated call from the seeded login answered with a 451 by the compliance gate.
+    /// Renaming a login changes its email-derived id, so a re-seed of an existing database creates a new
+    /// user (issue #417). A legal seed that guarded on "a ToS version exists" and skipped wholesale would
+    /// leave that user with no acceptance rows — and every authenticated call from the seeded login would
+    /// answer with a 451 from the compliance gate.
     /// </summary>
     [Fact]
     public async Task Seeds_legal_acceptances_for_a_user_added_after_the_terms_were_already_published()

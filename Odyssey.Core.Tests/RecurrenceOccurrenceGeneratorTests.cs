@@ -97,8 +97,8 @@ public class RecurrenceOccurrenceGeneratorTests
     [InlineData(256 | 512)]
     public void Weekly_WithNoDefinedDayBit_TerminatesWithNoOccurrences(int rawDays)
     {
-        // A stored row predating issue #243's validation: the loop used to step one day at a time until
-        // DateTime overflowed. It must now end immediately, for both projections.
+        // A stored row predating issue #243's validation: rather than step one day at a time until
+        // DateTime overflows, the loop must end immediately, for both projections.
         var pattern = Pattern(RecurrenceFrequency.Weekly, Utc(2030, 1, 7, 9, 0), count: 3);
         pattern.DaysOfWeek = (DaysOfWeekFlags)rawDays;
 

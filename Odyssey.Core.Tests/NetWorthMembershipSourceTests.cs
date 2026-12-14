@@ -9,10 +9,10 @@ namespace Odyssey.Core.Tests;
 /// open/closed term, and never reads <c>Archived</c>.</b>
 ///
 /// <para>
-/// Both valuation services used to test <c>Archived == null</c> and never read <c>Closed</c> at all,
-/// which is two defects pushing in opposite directions: archiving an account moved the headline figure
-/// (and, in the history, rewrote its whole past), while closing one moved nothing. Neither has an
-/// obvious symptom in a healthy dataset, which is why they survived.
+/// Testing <c>Archived == null</c> and never reading <c>Closed</c> would be two defects pushing in
+/// opposite directions: archiving an account would move the headline figure (and, in the history,
+/// rewrite its whole past), while closing one would move nothing. Neither has an obvious symptom in a
+/// healthy dataset, which is why this lint exists.
 /// </para>
 ///
 /// <para>

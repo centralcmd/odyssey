@@ -207,7 +207,7 @@ public sealed class WorkerHostTests : IDisposable
 
     /// <summary>
     /// The maintenance job verifies the volumes itself, so a failing verdict holds that job alone; the host verifies
-    /// nothing before it runs, which used to stop weather and exchange-rate sync along with it (A3.2 as amended).
+    /// nothing before it runs, so weather and exchange-rate sync keep running (A3.2 as amended).
     /// </summary>
     [Fact]
     public void File_storage_is_verified_by_its_job_not_by_the_host()

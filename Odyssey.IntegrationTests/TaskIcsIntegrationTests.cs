@@ -19,7 +19,7 @@ namespace Odyssey.IntegrationTests;
 /// <c>Position</c>+<c>JournalTaskId</c> as its sort key and two extra <c>.Include()</c>s
 /// (<c>ItemTags</c>/<c>Attachments</c>) plus a tag-name lookup per chunk, none of which Contacts has,
 /// so structural similarity to Contacts' proven fix isn't itself proof this surface's fix actually runs
-/// against a real retrying engine. <see cref="TaskIcsService.ExportStreamingAsync"/> originally held one
+/// against a real retrying engine. <see cref="TaskIcsService.ExportStreamingAsync"/> must not hold one
 /// explicit <c>RepeatableRead</c> transaction across the whole chunked fetch, which throws
 /// <c>InvalidOperationException</c> against any <c>OdysseyContext</c> configured with
 /// <c>EnableRetryOnFailure()</c> — exactly how production is configured

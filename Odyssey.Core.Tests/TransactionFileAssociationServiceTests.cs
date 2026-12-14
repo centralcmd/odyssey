@@ -8,8 +8,8 @@ using ContextAccountType = Odyssey.Context.AccountType;
 namespace Odyssey.Core.Tests;
 
 // TransactionService tests for account-state guards and file associations. These complement
-// TransactionServiceTests (kept focused on create/update/search/status); they were previously
-// duplicated in Odyssey.Api.Tests and are consolidated here, their natural domain-test home.
+// TransactionServiceTests (kept focused on create/update/search/status) and live here, their
+// natural domain-test home.
 public class TransactionFileAssociationServiceTests
 {
     [Fact]

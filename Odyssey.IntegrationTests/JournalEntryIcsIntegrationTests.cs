@@ -21,7 +21,7 @@ namespace Odyssey.IntegrationTests;
 /// (<c>EntryTags</c>/<c>Contacts</c>/<c>Photos</c>/<c>Attachments</c>) plus a row-count cap that throws
 /// on the exact count rather than a bounded probe, none of which Contacts has, so structural similarity
 /// to Contacts' proven fix isn't itself proof this surface's fix actually runs against a real retrying
-/// engine. <see cref="JournalEntryIcsService.ExportStreamingAsync"/> originally held one explicit
+/// engine. <see cref="JournalEntryIcsService.ExportStreamingAsync"/> must not hold one explicit
 /// <c>RepeatableRead</c> transaction across the whole chunked fetch, which throws
 /// <c>InvalidOperationException</c> against any <c>OdysseyContext</c> configured with
 /// <c>EnableRetryOnFailure()</c> — exactly how production is configured

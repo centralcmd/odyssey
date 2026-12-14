@@ -30,9 +30,8 @@ namespace Odyssey.IntegrationTests;
 /// </summary>
 /// <remarks>
 /// <para>
-/// This exists because the guarantee was previously only asserted indirectly. The API-tier test that
-/// looked like it covered this is rejected by an earlier guard clause before the transaction is ever
-/// opened, and an integration test that hand-rolls the same EF calls proves the database can roll back
+/// This asserts the guarantee directly, because nothing else does. An API-tier test that looks like it
+/// covers this is rejected by an earlier guard clause before the transaction is ever opened, and an integration test that hand-rolls the same EF calls proves the database can roll back
 /// — not that <em>this service</em> does. Neither would notice if the transaction were removed from
 /// the service tomorrow.
 /// </para>

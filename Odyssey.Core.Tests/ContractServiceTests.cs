@@ -664,9 +664,8 @@ public class ContractServiceTests
         Assert.Contains(party!.ContractPartyId.ToString(), added);
         Assert.Contains(accountId.ToString(), added);
         Assert.Contains(TestUserId, added);
-        // An ADD has no role before it, and must not borrow one to say so. Unspecified used to sit
-        // in that slot; it is retired, and substituting Other would assert a role the party never
-        // held (issue #157 §8.3).
+        // An ADD has no role before it, and must not borrow one to say so: substituting Other would
+        // assert a role the party never held (issue #157 §8.3).
         Assert.Contains("(none) -> Buyer", added);
         Assert.DoesNotContain("Unspecified", added);
 

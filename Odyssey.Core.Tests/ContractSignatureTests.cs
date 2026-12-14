@@ -323,7 +323,7 @@ public class ContractSignatureTests
 
     /// <summary>
     /// AC 9 — pausing an unsigned contract is refused under the EXISTING code and message key: the
-    /// pause guard now reads the signature-aware derivation, so a pause is never stored on a contract
+    /// pause guard reads the signature-aware derivation, so a pause is never stored on a contract
     /// whose status the derivation would then never report.
     /// </summary>
     [Theory]
