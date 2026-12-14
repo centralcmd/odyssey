@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Primitives;
@@ -142,6 +143,74 @@ public class WeatherHourlyHistoryApiTests(WeatherApiTests.Host host) : SharedApi
         Assert.Equal((0, 1), (body.Periods[1].ObservedHours, body.Periods[1].AirQualityHours));
         Assert.Equal((1, 0, -0.5m), (body.Periods[2].ObservedHours, body.Periods[2].AirQualityHours, body.Periods[2].MeanTempC!.Value));
     }
+
+    [Fact]
+    public async Task Hour_keeps_only_the_hours_the_owning_site_measured_across_a_move()
+    {
+        var point = await CreatePointAsync();
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<OdysseyContext>();
+            // The point moved at 11:00Z: site 1 owns the hours before, site 2 the hours from then on. The site 1 row
+            // is backdated so it owns the morning (a site is applied when it is created).
+            var first = await context.WeatherPointSites.SingleAsync(s => s.WeatherPointId == point.WeatherPointId);
+            first.AppliedAt = Utc(0).AddDays(-1);
+            context.WeatherPointSites.Add(new WeatherPointSite
+            {
+                WeatherPointId = point.WeatherPointId,
+                SiteVersion = 2,
+                Latitude = 60.39m,
+                Longitude = 5.32m,
+                TimeZoneId = "Europe/Oslo",
+                AppliedAt = Utc(11),
+            });
+            (await context.WeatherPoints.SingleAsync(p => p.WeatherPointId == point.WeatherPointId)).CurrentSiteVersion = 2;
+            context.WeatherObservationHours.AddRange(
+                Hour(point.WeatherPointId, Utc(10), site: 1, temperature: 1.0m),
+                Hour(point.WeatherPointId, Utc(10), site: 2, temperature: 9.9m),
+                Hour(point.WeatherPointId, Utc(12), site: 1, temperature: 9.9m),
+                Hour(point.WeatherPointId, Utc(12), site: 2, temperature: 2.0m));
+            await context.SaveChangesAsync();
+        }
+
+        var body = (await Factory.ClientFor(Reader).GetFromJsonAsync<WeatherHistoryResponse>(HourPath(point.WeatherPointId), Json))!;
+
+        Assert.Equal(
+            [(Utc(10), 1.0m), (Utc(12), 2.0m)],
+            body.Periods.Select(p => (p.At!.Value.UtcDateTime, p.MeanTempC!.Value)));
+    }
+
+    [Fact]
+    public async Task Hour_never_returns_an_hour_after_now()
+    {
+        var point = await CreatePointAsync();
+        var future = DateTime.UtcNow.Date.AddDays(2).AddHours(10);
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<OdysseyContext>();
+            // The only site owns every instant; the read stops at now.
+            context.WeatherObservationHours.AddRange(
+                Hour(point.WeatherPointId, DateTime.UtcNow.Date.AddDays(-1).AddHours(10), site: 1, temperature: 1.0m),
+                Hour(point.WeatherPointId, future, site: 1, temperature: 2.0m));
+            await context.SaveChangesAsync();
+        }
+
+        var to = DateOnly.FromDateTime(future).AddDays(1).ToString("yyyy-MM-dd");
+        var body = (await Factory.ClientFor(Reader).GetFromJsonAsync<WeatherHistoryResponse>(
+            $"/api/weather/history?weatherPointId={point.WeatherPointId}&from={DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-3):yyyy-MM-dd}&to={to}&resolution=Hour", Json))!;
+
+        Assert.Equal([1.0m], body.Periods.Select(p => p.MeanTempC!.Value));
+    }
+
+    private static WeatherObservationHour Hour(Guid pointId, DateTime hourUtc, int site, decimal temperature) => new()
+    {
+        WeatherPointId = pointId,
+        HourUtc = hourUtc,
+        SiteVersion = site,
+        AirTemperatureC = temperature,
+        TemperatureStationId = "SN18700",
+        FetchedAtUtc = hourUtc,
+    };
 
     [Fact]
     public async Task Hour_names_the_hourly_stations_without_ids_and_compares_with_the_same_sites_daily_ones()

@@ -365,6 +365,43 @@ public class WeatherHourlyFetchTests
     }
 
     [Fact]
+    public async Task The_recheck_across_the_spring_change_asks_a_window_one_hour_short()
+    {
+        using var f = new Fixture();
+        f.H.Time.Now = new DateTimeOffset(2026, 4, 1, 10, 0, 0, TimeSpan.Zero);
+        var id = await f.CreateAsync(true, W("2026-03-01"));
+        await f.ResolveDailyAsync(id);
+        await f.MatchHourlyAsync(id);
+
+        Assert.True(await f.RunAsync(id));
+
+        // 25 Mar 00:00 Oslo (CET) is 24 Mar 23:00 UTC; 1 Apr 00:00 Oslo (CEST) is 31 Mar 22:00 UTC. 29 March has 23 hours.
+        var (from, to) = Assert.Single(f.Source.Fetches);
+        Assert.Equal((Utc("2026-03-24T23:00:00"), Utc("2026-03-31T22:00:00")), (from, to));
+        Assert.Equal(7 * 24 - 1, (to - from).TotalHours);
+    }
+
+    [Fact]
+    public async Task A_backfilled_autumn_change_stores_all_twenty_five_hours_of_the_day()
+    {
+        using var f = new Fixture();
+        var id = await f.CreateAsync(true, W("2026-10-25", "2026-10-25"));
+        await f.ResolveDailyAsync(id);
+        await f.MatchHourlyAsync(id);
+        await f.RecheckedAsync();
+        f.Source.Hours = (_, from, to) => new HourlyFetchResult(true,
+            [.. Enumerable.Range(0, (int)(to - from).TotalHours).Select(h => new ObservationHourData("SN18700", from.AddHours(h), 1.0m + h, null, null, null))]);
+
+        Assert.True(await f.RunAsync(id));
+
+        // 25 Oct 00:00 Oslo (CEST) is 24 Oct 22:00 UTC; 26 Oct 00:00 Oslo (CET) is 25 Oct 23:00 UTC.
+        Assert.Equal((Utc("2026-10-24T22:00:00"), Utc("2026-10-25T23:00:00")), Assert.Single(f.Source.Fetches));
+        await using var context = f.H.NewContext();
+        Assert.Equal(25, await context.WeatherObservationHours.CountAsync(h => h.WeatherPointId == id));
+        Assert.Equal([(new DateOnly(2026, 10, 25), new DateOnly(2026, 10, 25))], await f.CoverageAsync());
+    }
+
+    [Fact]
     public async Task Backfill_runs_newest_first_doubles_the_chunk_and_stores_only_the_asked_hours()
     {
         using var f = new Fixture();

@@ -54,6 +54,15 @@ public class WeatherPurgerParityTests(MariaDbFixture fixture)
 
         // The seed really did reach the tables the purge touches, and the bystander kept all of its rows.
         Assert.True(relationalCounts.Observations > 0 && relationalCounts.Days > 0);
+        // Both modes delete the target's hours, its hourly match and its hourly coverage (the history-only purge by
+        // hand: the point stays, so nothing cascades); the bystander keeps its own.
+        Assert.Equal(6, relationalCounts.ObservationHours);
+        foreach (var table in new[] { "WeatherObservationHours", "WeatherHourlyStations", "WeatherHourlyStationCandidates", "WeatherObservationHourCoverages" })
+        {
+            Assert.DoesNotContain(relational[table], row => row.Contains($"WeatherPointId={Target}", StringComparison.OrdinalIgnoreCase));
+            Assert.Contains(relational[table], row => row.Contains($"WeatherPointId={Bystander}", StringComparison.OrdinalIgnoreCase));
+        }
+
         if (mode == WeatherPurgeMode.Full)
         {
             Assert.True(relationalCounts is { Steps: > 0, Runs: > 0, Sites: > 1, Alerts: > 0, AstronomyDays: > 0, AirQualitySteps: > 0 });
@@ -153,6 +162,8 @@ public class WeatherPurgerParityTests(MariaDbFixture fixture)
             SunEnabled = true,
             MoonEnabled = true,
             AirQualityEnabled = true,
+            HourlyHistoryEnabled = true,
+            HourlyHistoryEnabledAt = Now,
             SettingsVersion = NextId(),
             CreatedAt = Now,
             UpdatedAt = Now,
@@ -285,6 +296,50 @@ public class WeatherPurgerParityTests(MariaDbFixture fixture)
                 Aqi = 1.5m,
             });
         }
+
+        // Hourly measured weather (issue #724): hours on both sites, the match, its candidates and the coverage.
+        foreach (var hour in Enumerable.Range(0, 3))
+        {
+            foreach (var version in new[] { 1, 2 })
+            {
+                context.WeatherObservationHours.Add(new WeatherObservationHour
+                {
+                    WeatherPointId = id,
+                    HourUtc = new DateTime(2026, 11, 18, 6 + hour, 0, 0, DateTimeKind.Utc),
+                    SiteVersion = version,
+                    AirTemperatureC = 1.5m + hour,
+                    TemperatureStationId = "SN50540",
+                    FetchedAtUtc = Now,
+                });
+            }
+        }
+
+        foreach (var group in new[] { WeatherMeasureGroup.Temperature, WeatherMeasureGroup.Precipitation, WeatherMeasureGroup.Wind })
+        {
+            context.WeatherHourlyStations.Add(new WeatherHourlyStation
+            {
+                WeatherPointId = id,
+                Group = group,
+                StationId = "SN50540",
+                SameAsDaily = true,
+                ResolvedAtUtc = Now,
+            });
+            context.WeatherHourlyStationCandidates.Add(new WeatherHourlyStationCandidate
+            {
+                WeatherPointId = id,
+                Group = group,
+                StationId = "SN50541",
+                DistanceKm = 2.5m,
+            });
+        }
+
+        context.WeatherObservationHourCoverages.Add(new WeatherObservationHourCoverage
+        {
+            WeatherPointId = id,
+            SiteVersion = 2,
+            FromDate = new DateOnly(2026, 11, 1),
+            ToDate = new DateOnly(2026, 11, 7),
+        });
     }
 
     private static WeatherDay Day(Guid id, DateOnly date, bool forecast, bool observed) => new()

@@ -55,6 +55,41 @@ public class FrostHourlyParsingTests
             (hour.StationId, hour.AirTemperatureC, hour.PrecipitationMm, hour.WindSpeedMps, hour.MaxWindGustMps));
     }
 
+    [Theory]
+    // Each bound is inclusive; one step past it is dropped, and a kept value is rounded to one decimal away from zero.
+    [InlineData("air_temperature", -90.0, -90.0)]
+    [InlineData("air_temperature", 60.0, 60.0)]
+    [InlineData("air_temperature", -90.01, null)]
+    [InlineData("air_temperature", 60.01, null)]
+    [InlineData("air_temperature", 4.25, 4.3)]
+    [InlineData("air_temperature", -4.25, -4.3)]
+    [InlineData("sum(precipitation_amount PT1H)", 0.0, 0.0)]
+    [InlineData("sum(precipitation_amount PT1H)", 500.0, 500.0)]
+    [InlineData("sum(precipitation_amount PT1H)", -0.01, null)]
+    [InlineData("sum(precipitation_amount PT1H)", 500.01, null)]
+    [InlineData("wind_speed", 0.0, 0.0)]
+    [InlineData("wind_speed", 120.0, 120.0)]
+    [InlineData("wind_speed", 120.01, null)]
+    [InlineData("max(wind_speed_of_gust PT1H)", 120.0, 120.0)]
+    [InlineData("max(wind_speed_of_gust PT1H)", -0.01, null)]
+    [InlineData("max(wind_speed_of_gust PT1H)", 11.349, 11.3)]
+    public void Each_value_keeps_its_inclusive_bounds_and_one_decimal(string element, double sent, double? kept)
+    {
+        var level = element.Contains("wind", StringComparison.Ordinal) ? 10 : element == "air_temperature" ? 2 : (double?)null;
+        // A second, in-range element keeps the hour, so a dropped value shows as null rather than as no row.
+        var anchor = element == "air_temperature" ? Obs("wind_speed", 3, level: 10) : Obs("air_temperature", 3, level: 2);
+        var hour = Assert.Single(Parse(Item("SN18700:0", "2026-11-09T01:00:00.000Z", Obs(element, sent, level: level), anchor)));
+
+        var value = element switch
+        {
+            "air_temperature" => hour.AirTemperatureC,
+            "sum(precipitation_amount PT1H)" => hour.PrecipitationMm,
+            "wind_speed" => hour.WindSpeedMps,
+            _ => hour.MaxWindGustMps,
+        };
+        Assert.Equal(kept is { } k ? (decimal)k : null, value);
+    }
+
     [Fact]
     public void The_extra_hour_completes_the_last_hour_and_nothing_outside_the_range_is_returned()
     {
