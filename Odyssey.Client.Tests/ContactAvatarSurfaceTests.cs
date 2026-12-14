@@ -1,29 +1,18 @@
 using System.Text.RegularExpressions;
-using Odyssey.Client.Components;
-using Odyssey.Dtos.Journal;
 using Odyssey.Testing;
 using Xunit;
 
 namespace Odyssey.Client.Tests;
 
 /// <summary>
-/// The client surfaces a contact image touches (issue #86 §3, §5.7) — the record card's image mark, the
-/// avatar component's move to a plain <c>&lt;img&gt;</c>, the crop dialog's accessibility contract, and
-/// the claim/archival gating on the row menu.
-///
-/// <para>
-/// These are source lints where the defect IS a literal in source — a missing <c>loading</c> attribute,
-/// a cap typed as a number, an <c>OdsModal</c> hand-rolled instead of composed. A behavioural test
-/// cannot see any of those; it would render exactly as well without them and simply stop honouring the
-/// contract.
-/// </para>
+/// Source-lints over the client surfaces a contact image touches (issue #86 §3, §5.7) where a render cannot see the
+/// rule: a cap or URL typed as a literal, a component that must not come back, and the contacts card, which loads only
+/// in a browser (<c>OperatingSystem.IsBrowser()</c>). The avatar's and the record card's image, and the crop dialog's
+/// accessibility contract, are rendered in <see cref="RecordImageMarkTests"/> and <see cref="ImageCropDialogTests"/>.
 /// </summary>
 [Trait("Category", "SourceLint")]
 public class ContactAvatarSurfaceTests
 {
-    private static string Component(string name) =>
-        File.ReadAllText(Path.Combine(ClientSource.Root, "Components", name));
-
     private static string Page(string name) =>
         File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", name));
 
@@ -37,21 +26,7 @@ public class ContactAvatarSurfaceTests
     private static string CropDialog(string name) =>
         File.ReadAllText(Path.Combine(ClientSource.Root, "Components", name));
 
-    // ── OdsAvatar renders an <img>, not MudImage (AC 33) ──────────────────────────────────────────
-
-    [Fact]
-    public void OdsAvatar_renders_a_plain_img_with_lazy_loading_and_an_error_hook()
-    {
-        var markup = Component("OdsAvatar.razor");
-
-        // MudImage exposes none of loading, decoding or onerror naturally, and this was the client's
-        // only MudImage call site — OdsPhotoTile and JournalPhotoGallery already use a bare <img>.
-        Assert.DoesNotContain("<MudImage", markup, StringComparison.Ordinal);
-        Assert.Contains("<img src=\"@Src\"", markup, StringComparison.Ordinal);
-        Assert.Contains("loading=\"lazy\"", markup, StringComparison.Ordinal);
-        Assert.Contains("decoding=\"async\"", markup, StringComparison.Ordinal);
-        Assert.Contains("@onerror=", markup, StringComparison.Ordinal);
-    }
+    // ── No MudImage (AC 33) ──────────────────────────────────────────────────────────
 
     [Fact]
     public void MudImage_has_no_call_sites_left_in_the_client()
@@ -66,58 +41,7 @@ public class ContactAvatarSurfaceTests
             + string.Join(", ", offenders));
     }
 
-    [Fact]
-    public void OdsAvatar_exposes_the_three_parameters_the_design_system_gained()
-    {
-        var markup = Component("OdsAvatar.razor");
-
-        Assert.Contains("public bool Square", markup, StringComparison.Ordinal);
-        Assert.Contains("public OdsAvatarFit Fit", markup, StringComparison.Ordinal);
-        Assert.Contains("public EventCallback OnError", markup, StringComparison.Ordinal);
-    }
-
     // ── The record card's image mark (AC 31, 32) ──────────────────────────────────────────────────
-
-    [Fact]
-    public void The_record_card_falls_back_to_its_type_glyph_when_the_image_fails()
-    {
-        var markup = Component("OdsRecordCard.razor");
-
-        // Under no-cache a deleted image 404s on EVERY revalidation rather than hiding behind a cached
-        // 200, so the fallback is a mechanism the state needs, not a nicety.
-        Assert.Contains("@onerror=\"OnImageError\"", markup, StringComparison.Ordinal);
-        Assert.Contains("!_imageFailed", markup, StringComparison.Ordinal);
-        Assert.Contains("else if (!string.IsNullOrEmpty(Icon))", markup, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void The_record_cards_image_mark_is_decorative_and_lazy()
-    {
-        var markup = SourceLint.StripComments(Component("OdsRecordCard.razor"));
-        var imgTag = markup[markup.IndexOf("<img src=\"@image.Src\"", StringComparison.Ordinal)..];
-        imgTag = imgTag[..imgTag.IndexOf("/>", StringComparison.Ordinal)];
-
-        // alt="" because the adjacent cell already names the record; lazy because a 50-row view under
-        // no-cache would otherwise issue fifty conditional GETs at once.
-        Assert.Contains("alt=\"\"", imgTag, StringComparison.Ordinal);
-        Assert.Contains("loading=\"lazy\"", imgTag, StringComparison.Ordinal);
-        Assert.Contains("decoding=\"async\"", imgTag, StringComparison.Ordinal);
-    }
-
-    [Theory]
-    [InlineData(OdsAvatarFit.Cover, true, "odc-record-mark img round")]
-    [InlineData(OdsAvatarFit.Contain, false, "odc-record-mark img ground")]
-    public void The_marks_class_names_the_framing_and_only_the_framing(OdsAvatarFit fit, bool round, string expected)
-    {
-        // A person's photo is a circle; an organization's logo is a contained rounded rect on a neutral
-        // ground. What changes is the mark's CONTENT and its own ground — never the card's accent.
-        var image = new OdsRecordImage("https://example.test/avatar", fit, round);
-        var method = typeof(OdsRecordCard).GetMethod(
-            "MarkClass",
-            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
-
-        Assert.Equal(expected, method!.Invoke(null, [image]));
-    }
 
     [Fact]
     public void The_contacts_card_still_passes_the_type_accent_alongside_the_image()
@@ -132,76 +56,12 @@ public class ContactAvatarSurfaceTests
         Assert.Contains("AccentSoft=\"@typeMeta.Soft\"", markup, StringComparison.Ordinal);
     }
 
-    // ── The crop dialog's accessibility contract (AC 34, 35) ──────────────────────────────────────
-
-    [Fact]
-    public void The_crop_dialog_composes_the_form_dialog_rather_than_hand_rolling_a_dialog()
-    {
-        var markup = SourceLint.StripComments(CropDialog("OdsImageCropDialog.razor"));
-
-        // overlay-focus.js already owns focus trapping and focus return, and OdsModal owns the Escape
-        // handling — so Escape closing and returning focus to the invoking control comes for free, and
-        // there is no keyboard trap to get wrong a second time.
-        Assert.Contains("<OdsFormDialog", markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("role=\"dialog\"", markup, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void The_crop_controls_are_native_range_inputs_each_labelled_and_value_texted()
-    {
-        var markup = SourceLint.StripComments(CropDialog("OdsImageCropDialog.razor"));
-
-        // The ids are now GENERATED PER INSTANCE (AC 32) rather than the hardcoded cav-zoom / cav-x /
-        // cav-y this grew from — a shared component mounted twice would otherwise emit duplicate ids
-        // and break every <label for> and aria-describedby, silently. So the assertion is that each
-        // control's `for` and `id` name the SAME per-instance property, not that they equal a literal.
-        foreach (var id in new[] { "ZoomId", "OffsetXId", "OffsetYId" })
-        {
-            Assert.Contains($"for=\"@{id}\"", markup, StringComparison.Ordinal);
-            Assert.Contains($"id=\"@{id}\" type=\"range\"", markup, StringComparison.Ordinal);
-        }
-
-        // Arrow / Home / End work BY CONSTRUCTION on a native range. That is why the widget is built
-        // from three of them rather than from a custom draggable surface.
-        Assert.Equal(3, Regex.Matches(markup, @"type=""range""").Count);
-        Assert.Equal(3, Regex.Matches(markup, @"aria-valuetext=").Count);
-    }
+    // ── The crop dialog's failure routing (AC 35) ─────────────────────────────────────────────────
 
     /// <summary>
-    /// AC 32. The extracted dialog can be mounted twice on one page — the contact surface and the
-    /// account surface are different pages today, but nothing stops a third — and a hardcoded id would
-    /// break <c>&lt;label for&gt;</c> and <c>aria-describedby</c> the moment that happened, without
-    /// failing anything else.
+    /// Reaching a save, and so either failure, needs the JavaScript crop pipeline to have produced an image, which a
+    /// render test does not run; the rest of the dialog's contract is rendered in <see cref="ImageCropDialogTests"/>.
     /// </summary>
-    [Fact]
-    public void The_crop_dialogs_element_ids_are_generated_per_instance()
-    {
-        var markup = SourceLint.StripComments(CropDialog("OdsImageCropDialog.razor"));
-        var code = SourceLint.StripComments(CropDialog("OdsImageCropDialog.razor.cs"));
-
-        foreach (var id in new[] { "cav-file", "cav-zoom", "cav-x", "cav-y" })
-        {
-            Assert.DoesNotContain($"\"{id}\"", markup, StringComparison.Ordinal);
-        }
-
-        // Every id derives from the same per-instance handle, which is a fresh GUID per mount.
-        Assert.Contains("Guid.NewGuid():N", code, StringComparison.Ordinal);
-        foreach (var member in new[] { "FileId", "ZoomId", "OffsetXId", "OffsetYId" })
-        {
-            Assert.Contains($"private string {member} => $\"{{_handle}}", code, StringComparison.Ordinal);
-        }
-    }
-
-    [Fact]
-    public void The_preview_canvas_is_hidden_from_assistive_tech_and_described_in_text_beside_it()
-    {
-        var markup = CropDialog("OdsImageCropDialog.razor");
-
-        // A canvas exposes no accessible structure at all, and the three ranges already carry the state.
-        Assert.Contains("<canvas @ref=\"_canvas\" aria-hidden=\"true\">", markup, StringComparison.Ordinal);
-        Assert.Contains("class=\"odc-crop-state\">@StateText<", markup, StringComparison.Ordinal);
-    }
-
     [Fact]
     public void A_server_failure_is_announced_in_place_and_a_field_failure_is_not()
     {
@@ -218,16 +78,6 @@ public class ContactAvatarSurfaceTests
         // and both would announce it twice.
         Assert.Contains("_focusDropzone = true", code, StringComparison.Ordinal);
         Assert.Contains("focusWithin", code, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void The_upload_field_links_its_error_to_its_dropzone()
-    {
-        var markup = Component("OdsFileUpload.razor");
-
-        Assert.Contains("aria-invalid=", markup, StringComparison.Ordinal);
-        Assert.Contains("aria-describedby=", markup, StringComparison.Ordinal);
-        Assert.Contains("id=\"@ErrorId\"", markup, StringComparison.Ordinal);
     }
 
     // ── No client-side copy of a server cap (AC 38's other half) ──────────────────────────────────
