@@ -12,6 +12,7 @@ using Odyssey.Dtos;
 using Odyssey.Dtos.Authorization;
 using Odyssey.Dtos.Finance;
 using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 using Odyssey.Testing.Logging;
 using Xunit;
 using LocationEntity = Odyssey.Context.Location;

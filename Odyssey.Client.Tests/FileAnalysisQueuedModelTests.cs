@@ -151,7 +151,7 @@ public class FileAnalysisQueuedModelTests
     // ── Source-lint (issue #445 §5, F17) ─────────────────────────────────────
 
     private static string DialogSource =>
-        File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "FileAnalysisDialog.razor.cs"))
+        ClientSource.CodeBehind("Pages/Finance/FileAnalysisDialog.razor.cs")
         + File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "FileAnalysisDialog.razor"));
 
     [Fact]
@@ -172,7 +172,7 @@ public class FileAnalysisQueuedModelTests
     [Fact]
     public void ThePollPath_CallsNoToastVariant()
     {
-        var source = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "FileAnalysisDialog.razor.cs"));
+        var source = ClientSource.CodeBehind("Pages/Finance/FileAnalysisDialog.razor.cs");
         var poll = source[source.IndexOf("private async Task PollLoopAsync", StringComparison.Ordinal)..source.IndexOf("private void ObserveOpen", StringComparison.Ordinal)];
 
         Assert.DoesNotMatch(new Regex(@"OrToast|\bToast\(|Snackbar"), poll);

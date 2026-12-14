@@ -1,6 +1,6 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Components;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
 
 namespace Odyssey.Client.Pages.Weather;
 

@@ -8,7 +8,7 @@ using Odyssey.ApiClient.Resources;
 using Odyssey.Dtos;
 using Odyssey.Client.Components;
 using Odyssey.Client.Pages.Journal;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 using Xunit;
 using static Odyssey.Client.Tests.UnifiedLocationsTestKit;
 

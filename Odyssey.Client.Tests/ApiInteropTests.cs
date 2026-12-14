@@ -186,6 +186,84 @@ public class ApiInteropTests
     }
 
     /// <summary>
+    /// A failed write passes <c>requireInteraction</c> (WCAG 2.2.1, issue #517): the error stays until dismissed and
+    /// is keyed uniquely, so a second identical refusal is shown again rather than swallowed as a duplicate.
+    /// </summary>
+    [Fact]
+    public void Toast_with_requireInteraction_keeps_a_failure_until_dismissed_and_keys_each_one_apart()
+    {
+        var snackbar = new RecordingSnackbar();
+
+        Assert.False(FailedWrite("Locked").Toast(snackbar, "Unable to save", requireInteraction: true));
+        Assert.False(FailedWrite("Locked").Toast(snackbar, "Unable to save", requireInteraction: true));
+
+        Assert.All(snackbar.Toasts, toast => Assert.Equal(("Unable to save: Locked", Severity.Error), toast));
+        Assert.All(snackbar.Settings, shown => Assert.True(shown.Options.RequireInteraction));
+        Assert.All(snackbar.Settings, shown => Assert.False(string.IsNullOrEmpty(shown.Key)));
+        Assert.NotEqual(snackbar.Settings[0].Key, snackbar.Settings[1].Key);
+    }
+
+    /// <summary>Without the flag a failure keeps MudBlazor's default timing: a transient toast with no key.</summary>
+    [Fact]
+    public void Toast_without_requireInteraction_leaves_a_failure_transient()
+    {
+        var snackbar = new RecordingSnackbar();
+
+        Assert.False(FailedWrite("Locked").Toast(snackbar, "Unable to load preferences"));
+
+        var shown = Assert.Single(snackbar.Settings);
+        Assert.NotEqual(true, shown.Options.RequireInteraction);
+        Assert.True(string.IsNullOrEmpty(shown.Key));
+    }
+
+    /// <summary>The flag only governs a failure: a success message stays an ordinary, transient toast.</summary>
+    [Fact]
+    public void Toast_with_requireInteraction_leaves_a_success_message_transient()
+    {
+        var snackbar = new RecordingSnackbar();
+
+        Assert.True(ApiResult.Success(HttpStatusCode.NoContent).Toast(snackbar, "Unable to save", "Saved", requireInteraction: true));
+
+        Assert.Equal(("Saved", Severity.Success), Assert.Single(snackbar.Toasts));
+        Assert.NotEqual(true, Assert.Single(snackbar.Settings).Options.RequireInteraction);
+    }
+
+    // ── Toast<T> (a typed result whose value the caller reads itself) ────────
+
+    [Fact]
+    public void Typed_Toast_reports_success_without_touching_the_value()
+    {
+        var snackbar = new RecordingSnackbar();
+        var result = ApiResult<Row>.Success(new Row("a"), HttpStatusCode.OK);
+
+        Assert.True(result.Toast(snackbar, "Unable to save", "Saved"));
+
+        Assert.Equal(("Saved", Severity.Success), Assert.Single(snackbar.Toasts));
+        Assert.Equal(new Row("a"), result.Value);
+    }
+
+    /// <summary>A success whose body is null (a 204) is still a success: no error toast.</summary>
+    [Fact]
+    public void Typed_Toast_treats_a_null_success_body_as_success()
+    {
+        var snackbar = new RecordingSnackbar();
+
+        Assert.True(ApiResult<Row>.Success(null, HttpStatusCode.NoContent).Toast(snackbar, "Unable to save"));
+        Assert.Empty(snackbar.Toasts);
+    }
+
+    [Fact]
+    public void Typed_Toast_reports_failure_with_the_lead_and_detail_and_honours_requireInteraction()
+    {
+        var snackbar = new RecordingSnackbar();
+
+        Assert.False(Failed<Row>("Name is required").Toast(snackbar, "Couldn't save settings", "Saved", requireInteraction: true));
+
+        Assert.Equal(("Couldn't save settings: Name is required", Severity.Error), Assert.Single(snackbar.Toasts));
+        Assert.True(Assert.Single(snackbar.Settings).Options.RequireInteraction);
+    }
+
+    /// <summary>
     /// A request that never reached the server has no problem body. The toast must still carry a
     /// human-readable reason rather than a bare lead with a dangling colon.
     /// </summary>

@@ -266,6 +266,7 @@ public class ImportNewsFeedsDialogTests
         h.ClickImport();
 
         h.Cut.WaitForElement("#" + ImportNewsFeedsDialog.ResultHeadingId);
+        h.Context.News.Verify(n => n.ImportOpmlAsync(It.Is<ApiUpload>(u => u.FileName == name), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact] // AC 7: oversize, after one re-read of the limit

@@ -208,7 +208,7 @@ public class DropLocationWeatherPointLinkMigrationTests(MariaDbFixture fixture)
             Latitude = latitude,
             Longitude = latitude is null ? null : 10.75027m,
             TimeZoneId = latitude is null ? null : "Europe/Oslo",
-            Source = Odyssey.Dtos.Journal.LocationSource.Manual,
+            Source = Odyssey.Dtos.Locations.LocationSource.Manual,
             CreatedAt = now,
             UpdatedAt = now,
         });

@@ -2,6 +2,9 @@ using System.Collections.Frozen;
 
 namespace Odyssey.Dtos;
 
+// ODY0003: these positional records predate the rule (issue #719); none is form-bound.
+#pragma warning disable ODY0003
+
 /// <summary>
 /// One selectable tag icon: a Material Icons ligature key, its human label, and space-separated search
 /// keywords (synonyms the picker matches beside the label; never stored, never on the wire).

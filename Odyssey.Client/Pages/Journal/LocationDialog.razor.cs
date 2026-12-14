@@ -7,7 +7,7 @@ using Odyssey.ApiClient;
 using Odyssey.ApiClient.Resources;
 using Odyssey.Client.Components;
 using Odyssey.Client.Services;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 
 namespace Odyssey.Client.Pages.Journal;
 

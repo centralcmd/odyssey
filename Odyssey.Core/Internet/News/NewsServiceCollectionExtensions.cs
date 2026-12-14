@@ -5,6 +5,11 @@ using Odyssey.Core.Internet.News.Fetching;
 using Odyssey.Core.Internet.News.Files;
 using Odyssey.Core.Internet.News.Jobs;
 using Odyssey.Core.Jobs;
+using Odyssey.Core.Internet.News.CustomImages;
+using Odyssey.Core.Internet.News.Extraction;
+using Odyssey.Core.Internet.News.Opml;
+using Odyssey.Core.Internet.News.Podcasts;
+using Odyssey.Core.Internet.News.Reading;
 
 namespace Odyssey.Core.Internet.News;
 
@@ -77,6 +82,32 @@ public static class NewsServiceCollectionExtensions
         // Full-article extraction (issue #605 §3): the queue and the runner. AiTransportOptions comes from AddFileAnalysis.
         services.TryAddScoped<Extraction.NewsArticleExtractionQueue>();
         services.TryAddScoped<Extraction.NewsArticleExtractionRunner>();
+        return services;
+    }
+
+    /// <summary>
+    /// The API's half of the news reader: feeds, articles, search, tags, status, podcasts, a feed's uploaded image
+    /// (issue #647), OPML import and export (issue #508), and the extraction requests (issue #605). The worker owns
+    /// the fetching job, the extraction queue and the runner, and sends to the AI provider; the API makes no outbound
+    /// request for news. The caller must also call <c>AddNewsReader</c>, and <c>AddFileAnalysis</c> for the shared
+    /// processor settings the AI extraction graph reads.
+    /// </summary>
+    public static IServiceCollection AddNewsReading(this IServiceCollection services)
+    {
+        services.AddScoped<INewsArticleSearch, NewsArticleSearch>();
+        services.AddSingleton<NewsListCursor>();
+        services.AddScoped<NewsFeedService>();
+        services.AddScoped<NewsFeedCustomImageService>();
+        services.AddScoped<NewsArticleService>();
+        services.AddScoped<NewsArticleExtractionService>();
+        services.AddNewsAiExtraction();
+        services.AddScoped<NewsAiExtractionService>();
+        services.AddSingleton<PodcastEpisodeCursor>();
+        services.AddScoped<PodcastEpisodeService>();
+        services.AddScoped<NewsTagService>();
+        services.AddScoped<NewsStatusService>();
+        services.AddScoped<NewsOpmlImportService>();
+        services.AddScoped<NewsOpmlExportService>();
         return services;
     }
 }

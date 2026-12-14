@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Odyssey.Api.Tests.Infrastructure;
 using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
 using Odyssey.Testing;
 using Xunit;
 
@@ -17,7 +18,7 @@ namespace Odyssey.Api.Tests;
 [Trait("Category", "SourceLint")]
 public class WeatherHistoryWindowRulesSourceLintTests
 {
-    private static readonly string RulesFile = Path.Combine("Odyssey.Dtos", "Journal", "WeatherHistoryWindowDtos.cs");
+    private static readonly string RulesFile = Path.Combine("Odyssey.Dtos", "Weather", "WeatherHistoryWindowDtos.cs");
 
     private static readonly string[] ScannedProjects = ["Odyssey.Core", "Odyssey.Api", "Odyssey.Client", "Odyssey.Dtos"];
 
@@ -72,7 +73,7 @@ public class WeatherHistoryWindowRulesSourceLintTests
         var names = ScannedFiles().Select(file => Path.GetFileName(file.Path)).ToList();
         foreach (var expected in new[]
                  {
-                     "WeatherPointService.cs", "WeatherFetchService.cs", "WeatherHistoryPlan.cs", "WeatherDtos.cs",
+                     "WeatherPointService.cs", "WeatherFetchService.cs", "WeatherHistoryPlan.cs", "WeatherPointDtos.cs",
                      "WeatherHistoryWindows.cs", "WeatherHistoryWindowsEditor.razor", "WeatherPointDialog.razor.cs",
                  })
         {

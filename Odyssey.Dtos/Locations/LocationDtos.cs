@@ -1,8 +1,9 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text;
 using System.Text.RegularExpressions;
+using Odyssey.Dtos.Weather;
 
-namespace Odyssey.Dtos.Journal;
+namespace Odyssey.Dtos.Locations;
 
 /// <summary>
 /// Where a location's coordinates came from (issue #350 §4). <b>Advisory provenance</b> — asserted by the

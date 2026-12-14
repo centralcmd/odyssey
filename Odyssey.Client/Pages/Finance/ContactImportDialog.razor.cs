@@ -101,16 +101,17 @@ public partial class ContactImportDialog
                 return;
             }
 
+            var result = outcome.Value!;
             _fileName = file.Name;
-            _result = outcome.Value;
-            _skipGroups = [.. _result!.Skipped.Select(g => new ImportResultSummary.Group(g.Reason, g.Count, g.SampleNames))];
+            _result = result;
+            _skipGroups = [.. result.Skipped.Select(g => new ImportResultSummary.Group(g.Reason, g.Count, g.SampleNames))];
 
-            if (_result!.CreatedCount > 0 || _result.UpdatedCount > 0)
+            if (result.CreatedCount > 0 || result.UpdatedCount > 0)
             {
                 await OnChanged.InvokeAsync();
             }
 
-            _announce = $"{_result.CreatedCount} created, {_result.UpdatedCount} updated, {SkippedTotal} skipped.";
+            _announce = $"{result.CreatedCount} created, {result.UpdatedCount} updated, {SkippedTotal} skipped.";
             _focusResultPending = true;
         }
         finally
@@ -129,8 +130,13 @@ public partial class ContactImportDialog
         {
             _focusResultPending = false;
             try
-            { await Js.InvokeVoidAsync("odsFocusById", "cp-imp-result-heading"); }
-            catch { /* element not present (e.g. dialog closing) — non-fatal */ }
+            {
+                await Js.InvokeVoidAsync("odsFocusById", "cp-imp-result-heading");
+            }
+            catch
+            {
+                // The element is not present (e.g. the dialog is closing): non-fatal.
+            }
         }
     }
 

@@ -10,7 +10,7 @@ using Odyssey.Context;
 using Odyssey.Context.Migrations;
 using Odyssey.Context.Secrets;
 using Odyssey.Core.Weather;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
 using Odyssey.MigrationService;
 using Xunit;
 

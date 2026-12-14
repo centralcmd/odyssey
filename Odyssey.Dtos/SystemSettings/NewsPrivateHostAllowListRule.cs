@@ -4,6 +4,9 @@ using System.Net.Sockets;
 
 namespace Odyssey.Dtos;
 
+// ODY0003: these positional records predate the rule (issue #719); none is form-bound.
+#pragma warning disable ODY0003
+
 /// <summary>One allow-list grant: a host, and a port when the entry names one (issue #470 §7.9).</summary>
 /// <param name="Host">A lower-case DNS name or a canonical IP literal (an IPv6 literal unbracketed).</param>
 /// <param name="Port">The one extra port granted, or <c>null</c> for 80 and 443 only.</param>

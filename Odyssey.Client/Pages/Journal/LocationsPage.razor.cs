@@ -10,7 +10,7 @@ using Odyssey.Client.Pages.Weather;
 using Odyssey.Client.Services;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Authorization;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 
 namespace Odyssey.Client.Pages.Journal;
 

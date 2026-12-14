@@ -8,7 +8,7 @@ using Odyssey.ApiClient.Resources;
 using Odyssey.Client.Components;
 using Odyssey.Client.Pages.Weather;
 using Odyssey.Client.Services;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
 using Xunit;
 
 namespace Odyssey.Client.Tests;

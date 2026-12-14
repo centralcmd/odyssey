@@ -1,3 +1,5 @@
+using Odyssey.Dtos.Locations;
+
 namespace Odyssey.Dtos.Journal;
 
 public sealed record ExistingCalendarEvent

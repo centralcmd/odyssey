@@ -1,5 +1,5 @@
 using Odyssey.Dtos;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 
 namespace Odyssey.ApiClient.Resources;
 

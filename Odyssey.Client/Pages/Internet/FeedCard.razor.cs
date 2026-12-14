@@ -289,7 +289,7 @@ public partial class FeedCard
             _focusNext = [TickId(article), HeadingId];
         }
 
-        Snackbar.Add($"Couldn’t mark “{article.Title}” read: {result.Error}", Severity.Error);
+        result.Toast(Snackbar, $"Couldn’t mark “{article.Title}” read", requireInteraction: true);
     }
 
     private string[] FocusAfterRemoving(int index)

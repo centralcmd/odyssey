@@ -1,5 +1,8 @@
 namespace Odyssey.Dtos.Internet;
 
+// ODY0003: these positional records predate the rule (issue #719); none is form-bound.
+#pragma warning disable ODY0003
+
 /// <summary>
 /// The stored facts a feed's health is derived from (issue #470 §4.2). The values come from both rows of a feed:
 /// <see cref="Archived"/> and <see cref="IsActive"/> from <c>NewsFeeds</c>, the rest from <c>NewsFeedFetchStates</c>.

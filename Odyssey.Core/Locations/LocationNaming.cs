@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 
 namespace Odyssey.Core.Locations;
 

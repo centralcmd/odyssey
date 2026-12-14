@@ -82,4 +82,19 @@
     <PackageProjectUrl>https://github.com/centralcmd/odyssey</PackageProjectUrl>
   </PropertyGroup>
 
+  <!--
+    Odyssey's own analyzers (Odyssey.Analyzers, issue #719 OT-4) run in every production project's build, so a
+    structural rule fails with a location in the IDE and CI instead of as a text search in a test. A build-time
+    reference only: ReferenceOutputAssembly=false keeps the assembly out of every output, so Odyssey.Dtos still
+    references no project at runtime. IsAspireProjectResource=false tells the Aspire host (Odyssey.AppHost) it is not a
+    service to orchestrate (ASPIRE004 otherwise). Test projects and the analyzer itself are left out.
+  -->
+  <ItemGroup Condition="!$(MSBuildProjectName.StartsWith('Odyssey.Analyzers')) and !$(MSBuildProjectName.Contains('Tests'))">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)Odyssey.Analyzers/Odyssey.Analyzers.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false"
+                      PrivateAssets="all"
+                      IsAspireProjectResource="false" />
+  </ItemGroup>
+
 </Project>

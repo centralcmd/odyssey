@@ -206,7 +206,7 @@ public partial class CreateAccountDialog
             return false;
         }
 
-        Snackbar.Add($"Unable to {(IsEdit ? "update" : "create")} account: {result.Error}", Severity.Error);
+        result.Toast(Snackbar, $"Unable to {(IsEdit ? "update" : "create")} account", requireInteraction: true);
         return false;
     }
 }

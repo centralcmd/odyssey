@@ -1,4 +1,5 @@
 using Odyssey.Dtos;
+using Odyssey.Dtos.Locations;
 using System.ComponentModel.DataAnnotations;
 
 namespace Odyssey.Dtos.Journal;

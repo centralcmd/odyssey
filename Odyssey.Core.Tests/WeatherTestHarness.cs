@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Odyssey.Context;
 using Odyssey.Context.Secrets;
 using Odyssey.Core.Weather;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
 using LocationEntity = Odyssey.Context.Location;
 
 namespace Odyssey.Core.Tests;

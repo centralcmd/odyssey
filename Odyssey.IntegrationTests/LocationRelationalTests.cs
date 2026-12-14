@@ -8,7 +8,7 @@ using MySqlConnector;
 using Odyssey.Context;
 using Odyssey.Core;
 using Odyssey.Core.Journal;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 using Xunit;
 
 namespace Odyssey.IntegrationTests;

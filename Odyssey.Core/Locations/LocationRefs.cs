@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Odyssey.Context;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 
 namespace Odyssey.Core.Locations;
 

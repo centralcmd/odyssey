@@ -20,8 +20,7 @@ namespace Odyssey.Client.Tests;
 public class FileAnalysisRuntimeSwitchSourceTests
 {
     private static string DialogCodeBehind =>
-        File.ReadAllText(Path.Combine(
-            ClientSource.Root, "Pages", "Finance", "FileAnalysisDialog.razor.cs"));
+        ClientSource.CodeBehind("Pages/Finance/FileAnalysisDialog.razor.cs");
 
     private static string DialogMarkup =>
         File.ReadAllText(Path.Combine(
