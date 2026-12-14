@@ -3,7 +3,7 @@ using Bunit;
 using Microsoft.AspNetCore.Components;
 using MudBlazor;
 using Odyssey.Client.Components;
-using Odyssey.Client.Pages.Finance;
+using Odyssey.Client.Pages.Contacts;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Authorization;
 using Odyssey.Dtos.Journal;
@@ -15,7 +15,7 @@ namespace Odyssey.Client.Tests;
 /// The contact surfaces issue #48 changes outside the alias section itself, rendered (AC 37, 39, 41, 44 and
 /// Non-Goal 2): the tile grid and its conditional tiles, the date fields' own error channels, the alias
 /// dialog's focus move onto a splatted id, the bare section components, and the page's one live region with
-/// its nonce. What still needs the rows of <c>ContactsCard</c> stays in <see cref="ContactAliasSurfaceTests"/>.
+/// its nonce. What still needs the rows of <c>ContactsPage</c> stays in <see cref="ContactAliasSurfaceTests"/>.
 /// </summary>
 public sealed class ContactSurfacesTests : IAsyncDisposable
 {
@@ -199,7 +199,7 @@ public sealed class ContactSurfacesTests : IAsyncDisposable
     [Fact]
     public async Task The_page_has_one_live_region_and_an_identical_message_announces_twice()
     {
-        var page = ctx.Render<ContactsCard>();
+        var page = ctx.Render<ContactsPage>();
 
         Assert.Single(page.FindComponents<OdsLiveAnnouncer>());
         Assert.Equal("Search name, alias or notes…", page.Find(".ph-search input").GetAttribute("placeholder"));

@@ -12,7 +12,7 @@ using Odyssey.ApiClient.Auth;
 using Odyssey.Client.Auth;
 using Odyssey.Client.Components;
 using Odyssey.Client.Layout;
-using Odyssey.Client.Pages;
+using Odyssey.Client.Pages.Account;
 using Odyssey.Client.Pages.Auth;
 using Odyssey.Testing.Http;
 using Xunit;
@@ -57,8 +57,8 @@ public class PasswordSurfaceTests
     [Fact]
     public void The_gate_page_is_signed_in_only_under_the_nav_less_layout()
     {
-        Assert.NotNull(typeof(ChangePasswordRequired).GetCustomAttribute<AuthorizeAttribute>());
-        Assert.Equal(typeof(OnboardingLayout), typeof(ChangePasswordRequired).GetCustomAttribute<LayoutAttribute>()?.LayoutType);
+        Assert.NotNull(typeof(ChangePasswordRequiredPage).GetCustomAttribute<AuthorizeAttribute>());
+        Assert.Equal(typeof(OnboardingLayout), typeof(ChangePasswordRequiredPage).GetCustomAttribute<LayoutAttribute>()?.LayoutType);
     }
 
     // ── /forgot-password ─────────────────────────────────────────────────────
@@ -271,7 +271,7 @@ public class PasswordSurfaceTests
     public async Task The_gate_focuses_its_heading_once_and_describes_its_first_field()
     {
         await using var ctx = NewContext(Problem("Incorrect password."));
-        var page = ctx.Render<ChangePasswordRequired>();
+        var page = ctx.Render<ChangePasswordRequiredPage>();
 
         var heading = page.Find("h1");
         Assert.Equal("-1", heading.GetAttribute("tabindex"));
@@ -296,7 +296,7 @@ public class PasswordSurfaceTests
     {
         await using var ctx = NewContext(new RecordingHttpHandler(HttpStatusCode.OK));
         var handler = Handler(ctx);
-        var page = ctx.Render<ChangePasswordRequired>();
+        var page = ctx.Render<ChangePasswordRequiredPage>();
 
         Assert.NotNull(page.Find("a[href='/forgot-password']"));
 

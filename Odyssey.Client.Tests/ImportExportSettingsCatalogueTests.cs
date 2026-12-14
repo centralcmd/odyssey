@@ -13,7 +13,7 @@ public class ImportExportSettingsCatalogueTests
     [InlineData("taskIcsMaxExportTasks")]
     public void Every_export_count_SettingItem_omits_a_max_below_the_shared_capacity_ceiling(string key)
     {
-        var item = Assert.Single(Odyssey.Client.Pages.Settings.AllItems, i => i.Key == key);
+        var item = Assert.Single(Odyssey.Client.Pages.Admin.SettingsPage.AllItems, i => i.Key == key);
 
         Assert.Equal(1_000_000, item.Max);
     }
@@ -26,7 +26,7 @@ public class ImportExportSettingsCatalogueTests
     [InlineData("journalIcsMaxExportMegabytes")]
     public void Settings_catalog_contains_the_new_export_limit_key(string key)
     {
-        Assert.Single(Odyssey.Client.Pages.Settings.AllItems, i => i.Key == key);
+        Assert.Single(Odyssey.Client.Pages.Admin.SettingsPage.AllItems, i => i.Key == key);
     }
 
     /// <summary>

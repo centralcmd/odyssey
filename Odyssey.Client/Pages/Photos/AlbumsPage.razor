@@ -82,7 +82,7 @@
         <OdsPhotoGrid TItem="PhotoSummary" Items="_albumPhotos" ItemKey="p => p.PhotoId" Class="pl-grid"
                       AriaLabel="@($"{_albumPhotos.Count} photo{(_albumPhotos.Count == 1 ? "" : "s")} in {album.Name}")">
             <ItemTemplate Context="p">
-                <OdsPhotoTile Name="@PhotosCard.PhotoName(p)" Image="ImageOf(p)"
+                <OdsPhotoTile Name="@PhotosPage.PhotoName(p)" Image="ImageOf(p)"
                               Badges="@(BadgesOf(album, p))"
                               Selectable="_selecting" Selected="_selected.Contains(p.PhotoId)"
                               OnOpen="() => OpenDetail(p.PhotoId)" OnToggleSelect="() => ToggleSelect(p.PhotoId)"

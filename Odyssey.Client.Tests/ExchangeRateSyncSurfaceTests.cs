@@ -73,15 +73,15 @@ public partial class ExchangeRateSyncSurfaceTests
 
     // The sync folder plus the existing surfaces it changed — exchange rates, and Currencies, which hosts
     // the sync — markup and code-behind.
-    // Settings.razor.cs is deliberately outside: its catalogue descriptions are static copy authored
+    // SettingsPage.razor.cs is deliberately outside: its catalogue descriptions are static copy authored
     // with the design system, for every setting, and carry no runtime value. So is OdsTypeRegistries:
     // its source chip and run-error labels name the provider on purpose, because they are design-system
     // vocabulary keyed per ExchangeRateProvider member (a second provider is a second key, not a changed
     // string), mirrored from the artifact and parity-checked by OdsTypeRegistriesTests.
     private static readonly string[] ChangedSurfaces =
     [
-        "ExchangeRatesCard.razor", "ExchangeRatesCard.razor.cs", "CreateExchangeRateDialog.razor", "CreateExchangeRateDialog.razor.cs",
-        "CurrenciesCard.razor", "CurrenciesCard.Sync.cs",
+        "ExchangeRatesPage.razor", "ExchangeRatesPage.razor.cs", "CreateExchangeRateDialog.razor", "CreateExchangeRateDialog.razor.cs",
+        "CurrenciesPage.razor", "CurrenciesPage.Sync.cs",
     ];
 
     private static IEnumerable<string> NewSurfaceFiles()
@@ -97,8 +97,8 @@ public partial class ExchangeRateSyncSurfaceTests
     {
         var names = NewSurfaceFiles().Select(Path.GetFileName).ToHashSet();
 
-        Assert.Contains("ExchangeRatesCard.razor.cs", names);
-        Assert.Contains("CurrenciesCard.Sync.cs", names);
+        Assert.Contains("ExchangeRatesPage.razor.cs", names);
+        Assert.Contains("CurrenciesPage.Sync.cs", names);
         Assert.Contains("ExchangeRateSyncStatusPanel.razor", names);
     }
 
@@ -351,7 +351,7 @@ public partial class ExchangeRateSyncSurfaceTests
         Provider = source == ExchangeRateSource.Fetched ? ExchangeRateProvider.NorgesBank : null,
     };
 
-    private IRenderedComponent<ExchangeRatesCard> RenderRatesCard(BunitContext ctx, IReadOnlyList<string> claims, params ExistingExchangeRate[] rows)
+    private IRenderedComponent<ExchangeRatesPage> RenderRatesCard(BunitContext ctx, IReadOnlyList<string> claims, params ExistingExchangeRate[] rows)
     {
         var rates = new Mock<IExchangeRatesApiClient>();
         rates.Setup(c => c.GetSummaryAsync(It.IsAny<CancellationToken>()))
@@ -375,7 +375,7 @@ public partial class ExchangeRateSyncSurfaceTests
         ctx.UseInteractivity();
         ctx.Render<MudPopoverProvider>();
         _dialogs = ctx.Render<MudDialogProvider>();
-        var cut = ctx.Render<ExchangeRatesCard>();
+        var cut = ctx.Render<ExchangeRatesPage>();
         cut.WaitForAssertion(() => Assert.Contains("1,234 rates", cut.Markup));
         return cut;
     }
@@ -444,7 +444,7 @@ public partial class ExchangeRateSyncSurfaceTests
         try
         {
             System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("ar-SA");
-            Assert.Equal(stored, Odyssey.Client.Pages.Settings.FormatStoredDate(Odyssey.Client.Pages.Settings.ParseStoredDate(stored)));
+            Assert.Equal(stored, Odyssey.Client.Pages.Admin.SettingsPage.FormatStoredDate(Odyssey.Client.Pages.Admin.SettingsPage.ParseStoredDate(stored)));
         }
         finally
         {
@@ -458,7 +458,7 @@ public partial class ExchangeRateSyncSurfaceTests
     [InlineData("01/03/2020")]
     public void Empty_or_malformed_stored_text_reads_as_no_date_and_no_date_writes_empty(string stored)
     {
-        Assert.Null(Odyssey.Client.Pages.Settings.ParseStoredDate(stored));
-        Assert.Equal(string.Empty, Odyssey.Client.Pages.Settings.FormatStoredDate(null));
+        Assert.Null(Odyssey.Client.Pages.Admin.SettingsPage.ParseStoredDate(stored));
+        Assert.Equal(string.Empty, Odyssey.Client.Pages.Admin.SettingsPage.FormatStoredDate(null));
     }
 }

@@ -17,14 +17,14 @@ public class ContactAliasSurfaceTests
 
     // ── The card, the fields and the copy ─────────────────────────────────────
 
-    // AC 37: the divider is emitted by ContactsCard's Sections slot. The card's rows arrive through
+    // AC 37: the divider is emitted by ContactsPage's Sections slot. The card's rows arrive through
     // OdsInfiniteList, which materialises nothing without the JS observer bUnit has no real
-    // implementation of, so this half stays a source check (the same reason ContractsCardRowActionTests
+    // implementation of, so this half stays a source check (the same reason ContractsPageRowActionTests
     // gives). That both section components render bare is rendered in ContactSurfacesTests.
     [Fact]
     public void The_aliases_divider_is_emitted_by_the_card()
     {
-        var card = ReadClient("Pages/Finance/ContactsCard.razor");
+        var card = ReadClient("Pages/Contacts/ContactsPage.razor");
         Assert.Contains("<OdsSectionDivider Label=\"Aliases\"", card, StringComparison.Ordinal);
         Assert.Contains("<ContactAliasSection", card, StringComparison.Ordinal);
     }
@@ -38,10 +38,10 @@ public class ContactAliasSurfaceTests
 
         foreach (var file in new[]
         {
-            "Pages/Finance/ContactAliasSection.razor",
-            "Pages/Finance/ContactAliasSection.razor.cs",
-            "Pages/Finance/ContactAliasDialog.razor",
-            "Pages/Finance/ContactAliasText.cs",
+            "Pages/Contacts/ContactAliasSection.razor",
+            "Pages/Contacts/ContactAliasSection.razor.cs",
+            "Pages/Contacts/ContactAliasDialog.razor",
+            "Pages/Contacts/ContactAliasText.cs",
         })
         {
             foreach (var line in CodeLines(ReadClient(file)))

@@ -33,8 +33,8 @@ public class UserRoleTintTests
     /// </summary>
     private static class UserDisplayAccessor
     {
-        public static string AvatarBg(string role) => Odyssey.Client.Pages.UserDisplay.AvatarBg(role);
+        public static string AvatarBg(string role) => Odyssey.Client.Pages.Admin.UserDisplay.AvatarBg(role);
 
-        public static string AvatarFg(string role) => Odyssey.Client.Pages.UserDisplay.AvatarFg(role);
+        public static string AvatarFg(string role) => Odyssey.Client.Pages.Admin.UserDisplay.AvatarFg(role);
     }
 }

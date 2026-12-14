@@ -4,6 +4,7 @@ using Odyssey.Client.Pages;
 using Odyssey.Dtos.Application;
 using Odyssey.Dtos.Authorization;
 using Xunit;
+using Odyssey.Client.Pages.Account;
 
 namespace Odyssey.Client.Tests;
 
@@ -39,7 +40,7 @@ public class FirstRunGateChainTests
     // drifted from a hardcoded string would leave these passing against a route the app no longer has.
     private const string PasswordGate = PasswordChangeRequiredHandler.GatePath;
     private const string LegalGate = LegalComplianceHandler.InterstitialPath;
-    private const string OnboardingGate = Onboarding.OnboardingPath;
+    private const string OnboardingGate = OnboardingPage.OnboardingPath;
 
     /// <summary>The shape <c>BootstrapAdminSeeder</c> produces: a one-time password and no profile.</summary>
     private static ProfileDto FirstRunAdmin() => new() { MustChangePassword = true, IsComplete = false };

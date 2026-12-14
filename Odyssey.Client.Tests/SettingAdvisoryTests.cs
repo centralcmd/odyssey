@@ -4,7 +4,7 @@ using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor.Services;
 using Odyssey.Client.Components;
-using Odyssey.Client.Pages;
+using Odyssey.Client.Pages.Admin;
 using Odyssey.Dtos.Application;
 using Odyssey.Testing;
 using Xunit;
@@ -60,7 +60,7 @@ public class SettingAdvisoryTests
         });
 
     /// <summary>The System settings page with the server's advisory on <see cref="AdvisedKey"/>.</summary>
-    private static (BunitContext Context, IRenderedComponent<Settings> Page) AdvisedPage()
+    private static (BunitContext Context, IRenderedComponent<SettingsPage> Page) AdvisedPage()
     {
         var dto = ValidDto();
         dto.CalendarIcsMaxImportMegabytes = 4096;
@@ -69,7 +69,7 @@ public class SettingAdvisoryTests
             [nameof(SystemSettingsUpdate.CalendarIcsMaxImportMegabytes)] = Warning,
         };
         var ctx = NewPageContext(SettingsClient(dto).Object);
-        return (ctx, ctx.Render<Settings>());
+        return (ctx, ctx.Render<SettingsPage>());
     }
 
     // ── Structure and semantics ──────────────────────────────────────────────────────────────────

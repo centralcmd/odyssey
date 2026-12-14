@@ -112,8 +112,8 @@ public class BooksClientTests
     [Fact]
     public void Epub_is_never_previewed_and_pdf_still_is()
     {
-        Assert.False(Odyssey.Client.Pages.Files.IsPreviewable("application/epub+zip"));
-        Assert.True(Odyssey.Client.Pages.Files.IsPreviewable("application/pdf"));
+        Assert.False(Odyssey.Client.Pages.Files.FilesPage.IsPreviewable("application/epub+zip"));
+        Assert.True(Odyssey.Client.Pages.Files.FilesPage.IsPreviewable("application/pdf"));
     }
 
     // ── The Files page (its own kind labels, not the shared registry) ───────────────────────────
@@ -125,7 +125,7 @@ public class BooksClientTests
     [InlineData("image/png", "Image")]
     [InlineData("application/zip", "File")]
     public void The_files_page_labels_epub_as_an_e_book(string contentType, string label) =>
-        Assert.Equal(label, Odyssey.Client.Pages.Files.KindLabel(contentType));
+        Assert.Equal(label, Odyssey.Client.Pages.Files.FilesPage.KindLabel(contentType));
 
     // ── Contact delete refused (§3.10.1) ─────────────────────────────────────────────────────
 
@@ -138,7 +138,7 @@ public class BooksClientTests
     [Fact]
     public void A_book_credit_alone_opens_the_blockers_dialog_in_its_books_state()
     {
-        var blockers = Odyssey.Client.Pages.Finance.ContactsCard.BlockersOf(Refused(System.Net.HttpStatusCode.Conflict,
+        var blockers = Odyssey.Client.Pages.Contacts.ContactsPage.BlockersOf(Refused(System.Net.HttpStatusCode.Conflict,
             """{"bookCredits":{"totalCredits":3,"bookCount":2,"books":[{"bookId":"11111111-1111-1111-1111-111111111111","title":"Dune"}]}}"""));
 
         Assert.NotNull(blockers);
@@ -151,7 +151,7 @@ public class BooksClientTests
     [Fact]
     public void An_unreadable_book_member_still_opens_the_books_state_without_numbers()
     {
-        var blockers = Odyssey.Client.Pages.Finance.ContactsCard.BlockersOf(Refused(System.Net.HttpStatusCode.Conflict,
+        var blockers = Odyssey.Client.Pages.Contacts.ContactsPage.BlockersOf(Refused(System.Net.HttpStatusCode.Conflict,
             """{"bookCredits":"not an object"}"""));
 
         Assert.NotNull(blockers);
@@ -163,7 +163,7 @@ public class BooksClientTests
     [Fact]
     public void Beneficiaries_alone_keep_the_detach_state()
     {
-        var blockers = Odyssey.Client.Pages.Finance.ContactsCard.BlockersOf(Refused(System.Net.HttpStatusCode.Conflict,
+        var blockers = Odyssey.Client.Pages.Contacts.ContactsPage.BlockersOf(Refused(System.Net.HttpStatusCode.Conflict,
             """{"contractBeneficiaries":{"totalLinks":2,"contractCount":1,"contracts":[]}}"""));
 
         Assert.NotNull(blockers);
@@ -176,7 +176,7 @@ public class BooksClientTests
     [InlineData(System.Net.HttpStatusCode.Conflict, """{"contractBeneficiaries":{"totalLinks":0}}""")]
     [InlineData(System.Net.HttpStatusCode.BadRequest, """{"bookCredits":{"totalCredits":1,"bookCount":1,"books":[]}}""")]
     public void Any_other_refusal_falls_through_to_the_toast(System.Net.HttpStatusCode status, string extensions) =>
-        Assert.Null(Odyssey.Client.Pages.Finance.ContactsCard.BlockersOf(Refused(status, extensions)));
+        Assert.Null(Odyssey.Client.Pages.Contacts.ContactsPage.BlockersOf(Refused(status, extensions)));
 
     // ── Year and ISBN ─────────────────────────────────────────────────────────────────────────
 

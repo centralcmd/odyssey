@@ -1,5 +1,5 @@
 using Odyssey.Client.Components;
-using Odyssey.Client.Pages.Finance;
+using Odyssey.Client.Pages.Contacts;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Journal;
 using Xunit;

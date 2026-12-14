@@ -7,7 +7,7 @@ using MudBlazor;
 using MudBlazor.Services;
 using Odyssey.ApiClient.Auth;
 using Odyssey.Client.Components;
-using Odyssey.Client.Pages;
+using Odyssey.Client.Pages.Account;
 using Odyssey.Testing.Http;
 using Xunit;
 

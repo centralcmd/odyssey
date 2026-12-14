@@ -1,6 +1,7 @@
 using Odyssey.Dtos.Application;
 using Odyssey.Client.Pages;
 using Xunit;
+using Odyssey.Client.Pages.Admin;
 
 namespace Odyssey.Client.Tests;
 

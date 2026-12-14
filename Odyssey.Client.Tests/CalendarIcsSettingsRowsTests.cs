@@ -5,6 +5,7 @@ using Odyssey.Dtos;
 using Odyssey.Dtos.Application;
 using Xunit;
 using static Odyssey.Client.Tests.SettingsPageHarness;
+using Odyssey.Client.Pages.Admin;
 
 namespace Odyssey.Client.Tests;
 
@@ -18,7 +19,7 @@ public class CalendarIcsSettingsRowsTests
     private const string ExportKey = "calendarIcsMaxExportMegabytes";
     private const string ImportKey = "calendarIcsMaxImportMegabytes";
 
-    private static Settings.SettingItem Row(string key) => Settings.AllItems.Single(i => i.Key == key);
+    private static SettingsPage.SettingItem Row(string key) => SettingsPage.AllItems.Single(i => i.Key == key);
 
     [Fact] // AC 17
     public void The_size_rows_take_the_shared_bounds_which_stop_at_10240()
@@ -30,8 +31,8 @@ public class CalendarIcsSettingsRowsTests
         Assert.Equal((SystemSettingsBounds.CalendarIcsMaxImportMegabytesMin, SystemSettingsBounds.CalendarIcsMaxImportMegabytesMax), (import.Min, import.Max));
         Assert.Equal(10240, export.Max);
         Assert.Equal(10240, import.Max);
-        Assert.Equal(Settings.SettingControl.Size, export.Control);
-        Assert.Equal(Settings.SettingControl.Size, import.Control);
+        Assert.Equal(SettingsPage.SettingControl.Size, export.Control);
+        Assert.Equal(SettingsPage.SettingControl.Size, import.Control);
     }
 
     [Fact] // §3 Settings: the spec's descriptions
@@ -54,7 +55,7 @@ public class CalendarIcsSettingsRowsTests
         };
         await using var ctx = NewPageContext(SettingsClient(dto).Object);
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         Assert.Equal(10240.ToString(CultureInfo.InvariantCulture), page.Find($"#ss-in-{ImportKey}").GetAttribute("max"));
         Assert.Equal(10240.ToString(CultureInfo.InvariantCulture), page.Find($"#ss-in-{ExportKey}").GetAttribute("max"));
@@ -69,7 +70,7 @@ public class CalendarIcsSettingsRowsTests
         dto.CalendarIcsMaxImportMegabytes = 1024;
         await using var ctx = NewPageContext(SettingsClient(dto).Object);
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         Assert.Empty(page.FindAll($"#ss-advisory-{ImportKey}"));
     }

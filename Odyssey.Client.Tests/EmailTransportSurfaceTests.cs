@@ -15,6 +15,7 @@ using Odyssey.Dtos;
 using Odyssey.Dtos.Application;
 using Odyssey.Dtos.Authorization;
 using Xunit;
+using Odyssey.Client.Pages.Admin;
 
 namespace Odyssey.Client.Tests;
 
@@ -35,7 +36,7 @@ public class EmailTransportSurfaceTests
     [InlineData(nameof(SystemSettingsUpdate.EmailUseStartTls))]
     [InlineData(nameof(SystemSettingsUpdate.EmailClientBaseUrl))]
     public void EachTransportSettingHasExactlyOneCatalogueRow(string fieldName) =>
-        Assert.Single(Settings.AllItems, item => item.Field == fieldName);
+        Assert.Single(SettingsPage.AllItems, item => item.Field == fieldName);
 
     /// <summary>
     /// AC 22. The port row's bounds name <see cref="SystemSettingsBounds"/> rather than restating its
@@ -45,7 +46,7 @@ public class EmailTransportSurfaceTests
     [Fact]
     public void ThePortRow_TakesItsBoundsFromTheSharedPair()
     {
-        var row = Settings.AllItems.Single(item => item.Field == nameof(SystemSettingsUpdate.EmailSmtpPort));
+        var row = SettingsPage.AllItems.Single(item => item.Field == nameof(SystemSettingsUpdate.EmailSmtpPort));
 
         Assert.Equal(SystemSettingsBounds.EmailSmtpPortMin, row.Min);
         Assert.Equal(SystemSettingsBounds.EmailSmtpPortMax, row.Max);
@@ -59,7 +60,7 @@ public class EmailTransportSurfaceTests
     [Fact]
     public void TheEmailRows_ContainNoNumericLiteralBound()
     {
-        var source = ClientSource.CodeBehind("Pages/Settings.razor.cs");
+        var source = ClientSource.CodeBehind("Pages/Admin/SettingsPage.razor.cs");
         var row = Regex.Match(
             source,
             @"new\(""emailSmtpPort"".*?\),\r?\n\s*new\(""emailUseStartTls""",
@@ -82,7 +83,7 @@ public class EmailTransportSurfaceTests
     [InlineData(nameof(SystemSettingsUpdate.EmailSmtpHost))]
     [InlineData(nameof(SystemSettingsUpdate.EmailClientBaseUrl))]
     public void TheTwoTextRows_TreatEmptyAsLegal(string fieldName) =>
-        Assert.True(Settings.AllItems.Single(item => item.Field == fieldName).AllowEmpty);
+        Assert.True(SettingsPage.AllItems.Single(item => item.Field == fieldName).AllowEmpty);
 
     // ── AC 18 — labelling and keyboard reach ─────────────────────────────────────────────────────
 
@@ -96,7 +97,7 @@ public class EmailTransportSurfaceTests
     {
         await using var ctx = NewPageContext(new SystemSettingsDto { EmailSmtpHost = "smtp.example.test" });
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         foreach (var key in new[] { "emailSmtpHost", "emailSmtpPort", "emailUseStartTls", "emailClientBaseUrl" })
         {
@@ -116,7 +117,7 @@ public class EmailTransportSurfaceTests
     {
         await using var ctx = NewPageContext(new SystemSettingsDto { EmailSmtpHost = string.Empty });
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
         var header = page.FindComponent<PageHeader>();
 
         var problem = Assert.Single(header.Instance.Problems!);
@@ -127,7 +128,7 @@ public class EmailTransportSurfaceTests
         Assert.Equal("In Email.", problem.Where);
         Assert.Equal(
             "Email",
-            Settings.Sections.Single(section => section.Items.Any(item => item.Key == "emailSmtpHost")).Group);
+            SettingsPage.Sections.Single(section => section.Items.Any(item => item.Key == "emailSmtpHost")).Group);
     }
 
     [Fact]
@@ -135,7 +136,7 @@ public class EmailTransportSurfaceTests
     {
         await using var ctx = NewPageContext(new SystemSettingsDto { EmailSmtpHost = "smtp.example.test" });
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         Assert.Null(page.FindComponent<PageHeader>().Instance.Problems);
     }
@@ -152,7 +153,7 @@ public class EmailTransportSurfaceTests
             new SystemSettingsDto { EmailSmtpHost = string.Empty },
             claims: [PermissionClaims.SystemSettingsRead, PermissionClaims.SystemSettingsUpdate]);
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         Assert.Null(page.FindComponent<PageHeader>().Instance.Problems);
     }
@@ -175,7 +176,7 @@ public class EmailTransportSurfaceTests
             EmailClientBaseUrl = "https://odyssey.example.net",
         });
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         var advisory = page.Find("#ss-advisory-emailClientBaseUrl");
         Assert.Contains("differs from the address you are using now", advisory.TextContent, StringComparison.Ordinal);
@@ -194,7 +195,7 @@ public class EmailTransportSurfaceTests
             EmailClientBaseUrl = "http://localhost",
         });
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         Assert.DoesNotContain("ss-advisory-emailClientBaseUrl", page.Markup, StringComparison.Ordinal);
     }
@@ -217,7 +218,7 @@ public class EmailTransportSurfaceTests
             },
         });
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         var advisory = page.Find("#ss-advisory-emailClientBaseUrl");
         Assert.Contains("The stored value couldn't be read.", advisory.TextContent, StringComparison.Ordinal);
@@ -242,11 +243,11 @@ public class EmailTransportSurfaceTests
     {
         Assert.Equal(
             "Confirmation required: changing the SMTP host clears the stored SMTP username and password.",
-            Settings.ClearConfirmationAnnouncement(OdsCredentialClearReason.Host));
+            SettingsPage.ClearConfirmationAnnouncement(OdsCredentialClearReason.Host));
 
         Assert.Equal(
             "Confirmation required: turning STARTTLS off clears the stored SMTP username and password.",
-            Settings.ClearConfirmationAnnouncement(OdsCredentialClearReason.StartTls));
+            SettingsPage.ClearConfirmationAnnouncement(OdsCredentialClearReason.StartTls));
     }
 
     /// <summary>
@@ -322,7 +323,7 @@ public class EmailTransportSurfaceTests
     [Fact]
     public void ThePageRestoresFocusOnEveryWayTheDialogCloses()
     {
-        var source = ClientSource.CodeBehind("Pages/Settings.razor.cs");
+        var source = ClientSource.CodeBehind("Pages/Admin/SettingsPage.razor.cs");
 
         // Confirm restores it, and does so BEFORE awaiting the save: Save() awaits a network round
         // trip and a confirmation delay, and a reader left with focus on a removed dialog for that
@@ -368,7 +369,7 @@ public class EmailTransportSurfaceTests
             .ReturnsAsync(ApiResult<SystemSettingsDto>.Success(Valid(), HttpStatusCode.OK));
 
         await using var ctx = NewPageContext(settings);
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         page.Find("#ss-in-emailSmtpHost").Input("smtp.new.test");
         page.FindAll("button").Single(button =>
@@ -409,7 +410,7 @@ public class EmailTransportSurfaceTests
             .ReturnsAsync(ApiResult<SystemSettingsDto>.Success(Valid(), HttpStatusCode.OK));
 
         await using var ctx = NewPageContext(settings);
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         page.Find("#ss-in-emailFromName").Input("Odyssey Mail");
         page.FindAll("button").Single(button =>
@@ -433,7 +434,7 @@ public class EmailTransportSurfaceTests
             .ReturnsAsync(ApiResult<SystemSettingsDto>.Success(Valid(), HttpStatusCode.OK));
 
         await using var ctx = NewPageContext(settings);
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         page.Find("#ss-in-emailSmtpPort").Input("465");
         page.FindAll("button").Single(button =>
@@ -471,7 +472,7 @@ public class EmailTransportSurfaceTests
             .ReturnsAsync(ApiResult<SystemSettingsDto>.Success(Valid(), HttpStatusCode.OK));
 
         await using var ctx = NewPageContext(settings);
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         // Clean: no row carries it.
         foreach (var key in new[] { "emailSmtpHost", "emailSmtpPort", "emailUseStartTls" })
@@ -502,7 +503,7 @@ public class EmailTransportSurfaceTests
             .ReturnsAsync(ApiResult<SystemSettingsDto>.Success(Valid(), HttpStatusCode.OK));
 
         await using var ctx = NewPageContext(settings);
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         page.Find("#ss-in-emailSmtpHost").Input("smtp.new.test");
         Assert.NotEmpty(page.FindAll("#ss-advisory-emailSmtpHost"));
@@ -524,7 +525,7 @@ public class EmailTransportSurfaceTests
             .ReturnsAsync(ApiResult<SystemSettingsDto>.Success(Valid(), HttpStatusCode.OK));
 
         await using var ctx = NewPageContext(settings);
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         page.Find("#ss-in-emailSmtpHost").Input(string.Empty);
 
@@ -550,7 +551,7 @@ public class EmailTransportSurfaceTests
             .ReturnsAsync(ApiResult<SystemSettingsDto>.Success(Valid(), HttpStatusCode.OK));
 
         await using var ctx = NewPageContext(settings);
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         page.Find($"#ss-in-{key}").Input(value);
         page.FindAll("button").Single(button =>
@@ -579,7 +580,7 @@ public class EmailTransportSurfaceTests
             .ReturnsAsync(ApiResult<SystemSettingsDto>.Success(Valid(), HttpStatusCode.OK));
 
         await using var ctx = NewPageContext(settings);
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         page.Find($"#ss-in-{key}").Input(string.Empty);
 
@@ -621,7 +622,7 @@ public class EmailTransportSurfaceTests
             }
         }
 
-        foreach (var item in Settings.AllItems)
+        foreach (var item in SettingsPage.AllItems)
         {
             if (item.Field is not { } field || !properties.TryGetValue(field, out var property))
             {

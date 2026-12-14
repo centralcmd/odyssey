@@ -2,7 +2,7 @@ using Bunit;
 using Microsoft.AspNetCore.Components;
 using MudBlazor.Services;
 using Odyssey.Client.Components;
-using Odyssey.Client.Pages;
+using Odyssey.Client.Pages.Admin;
 using Odyssey.Dtos.Application;
 using Xunit;
 
@@ -103,7 +103,7 @@ public sealed class ImportExportSettingsAtomsTests : IAsyncDisposable
         dto.ContactVCardMaxImportEntries = 100;
         await using var page = SettingsPageHarness.NewPageContext(SettingsPageHarness.SettingsClient(dto).Object);
 
-        var settings = page.Render<Settings>();
+        var settings = page.Render<SettingsPage>();
 
         var band = settings.WaitForElement(".ss-sect-band.error");
         Assert.Equal("alert", band.GetAttribute("role"));

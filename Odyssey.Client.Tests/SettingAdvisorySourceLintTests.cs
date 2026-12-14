@@ -4,7 +4,7 @@ using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor.Services;
 using Odyssey.Client.Components;
-using Odyssey.Client.Pages;
+using Odyssey.Client.Pages.Admin;
 using Odyssey.Dtos.Application;
 using Odyssey.Testing;
 using Xunit;

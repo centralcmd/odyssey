@@ -18,8 +18,8 @@ internal static class ClientSource
 
     /// <summary>
     /// Every <c>.razor</c> and <c>.razor.cs</c> file under the given client-relative directories, plus each
-    /// component's further <c>partial</c> code-behind files (<c>Settings.Catalogue.cs</c> beside
-    /// <c>Settings.razor</c>), so splitting a code-behind never moves code out of a lint's scope.
+    /// component's further <c>partial</c> code-behind files (<c>SettingsPage.Catalogue.cs</c> beside
+    /// <c>SettingsPage.razor</c>), so splitting a code-behind never moves code out of a lint's scope.
     /// </summary>
     public static IEnumerable<string> RazorFilesIn(params string[] relativeDirs) =>
         relativeDirs

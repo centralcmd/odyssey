@@ -34,7 +34,7 @@ public class UserProfilePictureSurfaceTests
     [Fact]
     public void The_users_row_image_is_decorative()
     {
-        var rows = SourceLint.StripComments(Read("Pages", "Users.razor"));
+        var rows = SourceLint.StripComments(Read("Pages", "Admin", "UsersPage.razor"));
 
         Assert.Contains("<UserProfileMark User=\"user\" CanReadProfileImages=\"_canReadProfileImages\" Alt=\"\" />", rows, StringComparison.Ordinal);
     }
@@ -42,7 +42,7 @@ public class UserProfilePictureSurfaceTests
     // ── AC 38: the tint survives the move ─────────────────────────────────────────────────────────
 
     /// <summary>
-    /// AC 38. The header monogram keeps its <c>.ph-avatar</c> tone, and <c>Account.razor.css</c>
+    /// AC 38. The header monogram keeps its <c>.ph-avatar</c> tone, and <c>AccountPage.razor.css</c>
     /// retains no dead rule.
     ///
     /// <para>
@@ -56,8 +56,8 @@ public class UserProfilePictureSurfaceTests
     [Fact]
     public void The_account_header_keeps_its_own_tone_and_its_rule_stays_live()
     {
-        var markup = SourceLint.StripComments(Read("Pages", "Account.razor"));
-        var css = Read("Pages", "Account.razor.css");
+        var markup = SourceLint.StripComments(Read("Pages", "Account", "AccountPage.razor"));
+        var css = Read("Pages", "Account", "AccountPage.razor.css");
 
         // The rule is still USED — so it is not dead, and the tint it carries is still the one in force.
         Assert.Contains("class=\"ph-avatar\"", markup, StringComparison.Ordinal);
@@ -79,8 +79,8 @@ public class UserProfilePictureSurfaceTests
     [Fact]
     public void The_profile_cards_old_monogram_rule_is_removed_and_its_tint_travels_as_a_value()
     {
-        var css = Read("Pages", "AccountProfileSection.razor.css");
-        var markup = Read("Pages", "AccountProfileSection.razor");
+        var css = Read("Pages", "Account", "AccountProfileSection.razor.css");
+        var markup = Read("Pages", "Account", "AccountProfileSection.razor");
 
         Assert.DoesNotContain(".acc-avatar-xl {", css, StringComparison.Ordinal);
         Assert.DoesNotContain("acc-avatar-xl", markup, StringComparison.Ordinal);
@@ -100,8 +100,8 @@ public class UserProfilePictureSurfaceTests
     [Fact]
     public void The_users_row_tint_travels_as_values_and_the_dead_rules_are_removed()
     {
-        var mark = SourceLint.StripComments(Read("Pages", "UserProfileMark.razor"));
-        var css = Read("Pages", "Users.razor.css");
+        var mark = SourceLint.StripComments(Read("Pages", "Admin", "UserProfileMark.razor"));
+        var css = Read("Pages", "Admin", "UsersPage.razor.css");
 
         Assert.Contains("Bg=\"@UserDisplay.AvatarBg(User.Role)\"", mark, StringComparison.Ordinal);
         Assert.Contains("Fg=\"@UserDisplay.AvatarFg(User.Role)\"", mark, StringComparison.Ordinal);
@@ -115,7 +115,7 @@ public class UserProfilePictureSurfaceTests
         // Comments stripped: the doc comment on the replacement legitimately NAMES the removed helper
         // to say why it is gone, and a lint a doc comment can fail is a lint that gets the doc deleted.
         Assert.DoesNotContain(
-            "AvatarClass", SourceLint.StripComments(Read("Pages", "UserDisplay.cs")), StringComparison.Ordinal);
+            "AvatarClass", SourceLint.StripComments(Read("Pages", "Admin", "UserDisplay.cs")), StringComparison.Ordinal);
     }
 
     // ── The URL is never hand-built ───────────────────────────────────────────────────────────────

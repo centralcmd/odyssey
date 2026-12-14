@@ -39,7 +39,7 @@ public class PropertyRateGapTests
     {
         var summary = Summary(Gap(Cabin, "Cabin", "NOK"), Gap(Boat, "Boat", "EUR"));
 
-        var gaps = PropertiesCard.RateGaps(summary, new HashSet<Guid> { Cabin }).ToList();
+        var gaps = PropertiesPage.RateGaps(summary, new HashSet<Guid> { Cabin }).ToList();
 
         Assert.Equal(["Cabin"], gaps.Select(g => g.Name));
     }
@@ -53,8 +53,8 @@ public class PropertyRateGapTests
     {
         var listed = new HashSet<Guid> { Cabin };
 
-        Assert.Empty(PropertiesCard.RateGaps(new PropertySummary { Value = null }, listed));
-        Assert.Empty(PropertiesCard.RateGaps(null, listed));
+        Assert.Empty(PropertiesPage.RateGaps(new PropertySummary { Value = null }, listed));
+        Assert.Empty(PropertiesPage.RateGaps(null, listed));
     }
 
     /// <summary>
@@ -66,7 +66,7 @@ public class PropertyRateGapTests
     {
         Guid? viewed = null;
 
-        var row = Assert.Single(PropertiesCard.RateGapProblems(
+        var row = Assert.Single(PropertiesPage.RateGapProblems(
             Summary(Gap(Cabin, "Cabin", "NOK")), new HashSet<Guid> { Cabin },
             id => EventCallback.Factory.Create(this, () => viewed = id)));
 
@@ -94,7 +94,7 @@ public class PropertyRateGapTests
         ctx.Services.AddSingleton(pageState.Object);
 
         // What the browser-only initialiser would have loaded: two properties, the cabin's in a currency with no rate.
-        var page = ctx.Render<PropertiesCard>();
+        var page = ctx.Render<PropertiesPage>();
         ComponentState.Set(page.Instance, "_isLoading", false);
         ComponentState.Set(page.Instance, "_canReadEstimates", true);
         ComponentState.Set(page.Instance, "_properties", new List<ExistingProperty> { Property(Cabin, "Cabin", "NOK"), Property(Boat, "Boat", "USD") });
@@ -140,8 +140,8 @@ public class PropertyRateGapTests
 
         Assert.Equal(
             "No NOK → USD rate, so this property is left out of the estimated value total.",
-            PropertiesCard.RateGapSummary(gap, "USD"));
-        var detail = PropertiesCard.RateGapDetail(gap, "USD");
+            PropertiesPage.RateGapSummary(gap, "USD"));
+        var detail = PropertiesPage.RateGapDetail(gap, "USD");
         Assert.Contains("main currency (USD)", detail, StringComparison.Ordinal);
         Assert.Contains("no NOK → USD rate stored", detail, StringComparison.Ordinal);
     }

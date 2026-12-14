@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using MudBlazor.Services;
 using Odyssey.Client.Components;
-using Odyssey.Client.Pages;
+using Odyssey.Client.Pages.Admin;
 using Odyssey.Dtos.Application;
 using Xunit;
 using static Odyssey.Client.Tests.SettingsPageHarness;
@@ -265,7 +265,7 @@ public class SettingFieldTests
 
         // …and the page does announce, through its own live region.
         await using var pageContext = NewPageContext(SettingsClient(ValidDto()).Object);
-        var page = pageContext.Render<Settings>();
+        var page = pageContext.Render<SettingsPage>();
         Assert.NotEmpty(page.FindComponents<OdsLiveAnnouncer>());
     }
 
@@ -290,7 +290,7 @@ public class SettingFieldTests
     // ── The page-level wiring ────────────────────────────────────────────────────────────────────
 
     /// <summary>The System settings page over a valid DTO, rendered for an administrator.</summary>
-    private static IRenderedComponent<Settings> RenderPage(BunitContext ctx) => ctx.Render<Settings>();
+    private static IRenderedComponent<SettingsPage> RenderPage(BunitContext ctx) => ctx.Render<SettingsPage>();
 
     /// <summary>
     /// Every listed problem points at a RENDERED row. A search-filtered row is removed from the DOM
@@ -363,7 +363,7 @@ public class SettingFieldTests
     [InlineData("contractEndingWindowDays")]
     public async Task Day_valued_rows_carry_their_unit(string key)
     {
-        var row = Settings.AllItems.SingleOrDefault(item => item.Key == key);
+        var row = SettingsPage.AllItems.SingleOrDefault(item => item.Key == key);
         Assert.True(row is not null, $"Setting row '{key}' is no longer in the catalogue.");
         Assert.Equal("days", row!.Unit);
 

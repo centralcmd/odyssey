@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using MudBlazor.Services;
 using Odyssey.Client.Components;
-using Odyssey.Client.Pages;
+using Odyssey.Client.Pages.Admin;
 using Odyssey.Dtos.Application;
 using Xunit;
 using static Odyssey.Client.Tests.SettingsPageHarness;
@@ -29,7 +29,7 @@ public class SettingFieldSourceLintTests
         File.ReadAllText(Path.Combine(ClientSource.Root, "Components", name));
 
     /// <summary>The System settings page over a valid DTO, rendered for an administrator.</summary>
-    private static IRenderedComponent<Settings> RenderPage(BunitContext ctx) => ctx.Render<Settings>();
+    private static IRenderedComponent<SettingsPage> RenderPage(BunitContext ctx) => ctx.Render<SettingsPage>();
 
     /// <summary>
     /// Inside the notched frame the sheet hides the control's own help/error node, so the field owns the
@@ -77,7 +77,7 @@ public class SettingFieldSourceLintTests
     public void The_locked_dimming_spares_the_tile_helper_line()
     {
         var css = Regex.Replace(
-            File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Settings.razor.css")),
+            File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Admin", "SettingsPage.razor.css")),
             @"/\*.*?\*/", string.Empty, RegexOptions.Singleline);
 
         foreach (Match rule in Regex.Matches(css, @"(?<selectors>[^{}]+)\{(?<body>[^{}]*)\}"))

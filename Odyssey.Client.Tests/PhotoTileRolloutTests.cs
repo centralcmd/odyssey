@@ -112,19 +112,19 @@ public sealed class PhotoTileRolloutTests
         };
         var links = new[] { Link(b, 1, archived: DateTime.UtcNow), Link(a, 0, favourited: DateTime.UtcNow) };
 
-        var tiles = JournalCard.GalleryPhotos(links, new PhotoImageAccess(true), photos.Object);
+        var tiles = JournalPage.GalleryPhotos(links, new PhotoImageAccess(true), photos.Object);
 
         Assert.Equal([a, b], tiles.Select(p => p.PhotoId));
         Assert.Equal([true, false], tiles.Select(p => p.Favourite));
         Assert.Equal([false, true], tiles.Select(p => p.Archived));
         // Without photos.read the tile has no image and shows no heart and no badge.
-        var noAccess = JournalCard.GalleryPhotos(links, new PhotoImageAccess(false), photos.Object);
+        var noAccess = JournalPage.GalleryPhotos(links, new PhotoImageAccess(false), photos.Object);
         Assert.All(noAccess, p => Assert.Equal((true, (bool?)null, false), (p.Unavailable, p.Favourite, p.Archived)));
         photos.Verify(p => p.GetAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Theory]
-    [InlineData("Pages/Journal/JournalCard.razor.cs")]
+    [InlineData("Pages/Journal/JournalPage.razor.cs")]
     [InlineData("Pages/Library/BookRecord.razor.cs")]
     [InlineData("Pages/Library/BookImageGrid.razor")]
     [InlineData("Pages/Library/RecipePhotoGrid.razor.cs")]

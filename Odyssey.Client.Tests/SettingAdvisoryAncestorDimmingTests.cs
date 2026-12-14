@@ -54,15 +54,15 @@ public class SettingAdvisoryAncestorDimmingTests
     private static readonly string[] BannedProperties = ["opacity", "filter", "animation", "animation-name"];
 
     private static string PageMarkup() =>
-        File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Settings.razor"));
+        File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Admin", "SettingsPage.razor"));
 
     private static string PageCss() =>
         Regex.Replace(
-            File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Settings.razor.css")),
+            File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Admin", "SettingsPage.razor.css")),
             @"/\*.*?\*/", string.Empty, RegexOptions.Singleline);
 
     private static string PageCodeBehind() =>
-        ClientSource.CodeBehind("Pages/Settings.razor.cs");
+        ClientSource.CodeBehind("Pages/Admin/SettingsPage.razor.cs");
 
     /// <summary>The advisory element's own class, and the field root that encloses it.</summary>
     private const string AdvisoryClass = "odc-sfield-advisory";
@@ -116,7 +116,7 @@ public class SettingAdvisoryAncestorDimmingTests
     {
         var markup = PageMarkup();
         var callSite = markup.IndexOf("@SettingField(item)", StringComparison.Ordinal);
-        Assert.True(callSite >= 0, "No @SettingField(item) call site found in Settings.razor.");
+        Assert.True(callSite >= 0, "No @SettingField(item) call site found in SettingsPage.razor.");
 
         // Open elements, innermost last. Only the ones still OPEN at the call site enclose the field —
         // collecting every element's classes instead would sweep in siblings (the section head, the
@@ -166,7 +166,7 @@ public class SettingAdvisoryAncestorDimmingTests
         // a literal list, because this is the half that can silently yield nothing.
         var code = PageCodeBehind();
         var fieldClass = code.IndexOf("private string? FieldClass(SettingItem item)", StringComparison.Ordinal);
-        Assert.True(fieldClass >= 0, "No FieldClass(SettingItem) found in Settings.razor.cs.");
+        Assert.True(fieldClass >= 0, "No FieldClass(SettingItem) found in SettingsPage.razor.cs.");
 
         var body = code[fieldClass..];
         var bodyEnd = body.IndexOf("\n    }", StringComparison.Ordinal);
@@ -299,7 +299,7 @@ public class SettingAdvisoryAncestorDimmingTests
         }
 
         Assert.True(offenders.Count == 0,
-            "Settings.razor.css rules that composite an ancestor of the setting-row advisory, dimming it "
+            "SettingsPage.razor.css rules that composite an ancestor of the setting-row advisory, dimming it "
             + "below 4.5:1 for read-only administrators. Move the affordance behind a `::deep` aimed at "
             + "the row's own content instead: " + string.Join("; ", offenders));
     }

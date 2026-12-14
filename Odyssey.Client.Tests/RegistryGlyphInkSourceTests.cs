@@ -38,8 +38,8 @@ public sealed class RegistryGlyphInkSourceTests
     /// </summary>
     private static readonly (string File, string Expr, string Why)[] InlineExempt =
     [
-        (P("Pages", "Finance", "BudgetsCard.razor"), "BalanceColor(PlannedBalance)", "per-theme --finance-* tokens, text-safe on both surfaces"),
-        (P("Pages", "Finance", "AccountsCard.razor"), "BalanceColor(CombinedBalance)", "per-theme --finance-* tokens, text-safe on both surfaces"),
+        (P("Pages", "Finance", "BudgetsPage.razor"), "BalanceColor(PlannedBalance)", "per-theme --finance-* tokens, text-safe on both surfaces"),
+        (P("Pages", "Finance", "AccountsPage.razor"), "BalanceColor(CombinedBalance)", "per-theme --finance-* tokens, text-safe on both surfaces"),
         (P("Pages", "Finance", "TermHistoryTable.razor"), "TermVisuals.ValueColor(term)", "per-theme --finance-* / --trm-fact-ink tokens (fact ink is L 0.50 on light)"),
         (P("Pages", "Finance", "ContractTermsSection.razor"), "valueColor", "TermVisuals.ValueColor: per-theme --finance-* / --trm-fact-ink tokens"),
         (P("Components", "OdsChip.razor"), "Fg", "the atom's own parameter; its callers are linted (OdsChip Fg must be OdsGlyphInk.Text)"),
@@ -61,7 +61,7 @@ public sealed class RegistryGlyphInkSourceTests
     [
         (P("Components", "OdsFilesTable.razor"), @"class=""odc-chip odc-ft-type"" style=""[^""]*OdsGlyphInk\.(?<m>\w+)\("),
         (P("Pages", "Journal", "JournalFileRows.razor"), @"<OdsChip[^>]*\bFg=""@\(OdsGlyphInk\.(?<m>\w+)\("),
-        (P("Pages", "Finance", "ContactDetailPanel.razor"), @"class=""cp-tile-value"" style=""[^""]*OdsGlyphInk\.(?<m>\w+)\("),
+        (P("Pages", "Contacts", "ContactDetailPanel.razor"), @"class=""cp-tile-value"" style=""[^""]*OdsGlyphInk\.(?<m>\w+)\("),
         (P("Pages", "Finance", "CreateTransactionDialog.razor"), @"OdsGlyphInk\.(?<m>\w+)\(sv\.Color\)"),
     ];
 

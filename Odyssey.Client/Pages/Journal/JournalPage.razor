@@ -1,0 +1,175 @@
+@page "/journal"
+@using Odyssey.Client.Authorization
+@using Odyssey.Client.Components
+@using Odyssey.Client.Pages.Photos
+@using Odyssey.Dtos.Finance
+@attribute [Authorize(Policy = PermissionClaims.JournalRead)]
+@implements IAsyncDisposable
+@inject IJournalApiClient Journal
+@inject IJournalIcsApiClient JournalIcs
+@inject INativeTransfer NativeTransfer
+@inject IFilesApiClient Files
+@inject IPhotosApiClient Photos
+@inject ISnackbar Snackbar
+@inject IClipboardService Clipboard
+@inject NavigationManager Nav
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject Odyssey.Client.Services.IPageStateService PageState
+@inject IJSRuntime JS
+@inject IReferenceDataCache ReferenceData
+@inject ITagsApiClient<ExistingJournalTag> JournalTags
+@inject IWeatherApiClient WeatherApi
+@inject ILogger<JournalPage> Log
+
+<PageTitle>Journal</PageTitle>
+
+<OdsLiveAnnouncer Message="@_announce" />
+
+<div class="je-shell">
+<MudStack Spacing="4">
+
+    <PageHeader Title="Journal"
+                Icon="@Icons.Material.Filled.MenuBook"
+                OverviewOpen="_overviewOpen" OverviewOpenChanged="OnOverviewToggled"
+                SearchOpen="_searchOpen" SearchOpenChanged="OnSearchToggled"
+                PrimaryActionText="New entry"
+                OnPrimaryAction="AddClicked"
+                ShowPrimaryAction="_canCreate">
+        <SubLine>@_entries.Count @(_entries.Count == 1 ? "entry" : "entries") · @PhotoTotal @(PhotoTotal == 1 ? "photo" : "photos")</SubLine>
+
+        <OverviewContent>
+            <div class="je-overview">
+                <div class="je-stat-tiles">
+                    <OdsInfoTile Icon="edit_note" IconColor="var(--tag-text)" Label="Entries" ValueVariant="OdsInfoTileVariant.Mono">
+                        <Value>@_entries.Count</Value>
+                        <Foot>shown</Foot>
+                    </OdsInfoTile>
+                    <OdsInfoTile Icon="photo_library" IconColor="var(--sea-400)" Label="Photos" ValueVariant="OdsInfoTileVariant.Mono">
+                        <Value>@PhotoTotal</Value>
+                        <Foot>across shown entries</Foot>
+                    </OdsInfoTile>
+                </div>
+                @* No total: an entry carries several tags, so summing the per-tag counts counts one
+                   entry once per tag on it. *@
+                <OdsBreakdownTile Label="By tag" Rows="TagRows" Empty="No tagged entries." Total="false" />
+            </div>
+        </OverviewContent>
+
+        <SearchContent>
+            <div class="ph-filter-bar">
+                <OdsSearchField Value="@_searchString" ValueChanged="OnSearchChanged"
+                                DebounceInterval="300" OnSearch="LoadEntries"
+                                Placeholder="Search title, content, location…" Class="ph-search" />
+                <OdsMultiSelect Label="Tag" Fit="false" Values="_tagFilter" ValuesChanged="OnTagFilterChanged"
+                                Options="_tagOptions" Class="ph-select" />
+                @* The contact filter is only offered to a caller who can read contacts: without
+                   contacts.read the option list is empty, and an always-empty picker is a dead control. *@
+                @if (_canReadContacts)
+                {
+                    <OdsMultiSelect Label="Contact" Fit="false" Values="_contactFilter" ValuesChanged="OnContactFilterChanged"
+                                    Options="_contactOptions" Class="ph-select" />
+                }
+                <OdsMultiSelect Label="Attachment" Values="_mediaFilter" ValuesChanged="OnMediaFilterChanged"
+                                Options="_mediaOptions" Class="ph-select" />
+                <OdsDateRangePicker Label="Entry date" Icon="event" AriaLabel="Filter by entry date"
+                                    From="_from" FromChanged="OnFromChanged"
+                                    To="_to" ToChanged="OnToChanged" />
+                <OdsMultiSelect Label="Status" Values="_statusFilter" ValuesChanged="OnStatusFilterChanged"
+                                Options="_statusOptions" Class="ph-select" />
+                <OdsSortSelect TRow="JournalEntrySummary" Fields="_sortFields" Sort="_sort" SortChanged="OnSortChanged" />
+                <OdsPageSizeSelect Prefix="Load" Suffix="at a time" Label="Entries per batch"
+                                   Value="_batch" ValueChanged="OnBatchChanged" Options="OdsPageSizes.Batch" />
+            </div>
+        </SearchContent>
+
+        <ActionMenu>
+            <MudMenuItem Icon="@Icons.Material.Filled.EventNote" OnClick="@(() => ExportAsync(filtered: false))">Export all as iCalendar</MudMenuItem>
+            <MudMenuItem Icon="@Icons.Material.Filled.FilterList" OnClick="@(() => ExportAsync(filtered: true))">Export filtered (@_entries.Count) as iCalendar</MudMenuItem>
+            @if (_canImport)
+            {
+                <MudDivider />
+                <MudMenuItem Icon="@Icons.Material.Filled.UploadFile" OnClick="OpenImport">Import from iCalendar…</MudMenuItem>
+            }
+        </ActionMenu>
+    </PageHeader>
+
+    <div class="acct-list">
+        <OdsInfiniteList TItem="JournalEntrySummary" Items="_entries" BatchSize="_batch"
+                         ItemKey="@(e => (object)e.JournalEntryId)" Noun="journal entries"
+                         OnShownChanged="OnShownChanged"
+                         Loading="_isLoading" Refetching="_refetching" Error="_loadError" OnRetry="LoadEntries"
+                         HasFilters="_hasFilters" OnClearFilters="ClearFilters"
+                         EmptyIcon="menu_book"
+                         EmptyDescription="Keep a running, searchable record next to your finances — what happened, where, who it involved, with photos and files attached.">
+            <RenderItem Context="e">
+                @* The entry card is always open and IS the detail, so the row needs no expand step —
+                   everything it renders comes from the list projection. The one exception is the
+                   attachment list, which the card's footer count unfolds and this page hydrates then. *@
+                <JournalEntryCard Id="@($"je-{e.JournalEntryId}")"
+                                  Entry="e"
+                                  Contacts="EntryContacts(e)"
+                                  Tags="TagChips(e.TagIds)"
+                                  Photos="GalleryPhotos(e)"
+                                  Attachments="@(_attachments.GetValueOrDefault(e.JournalEntryId))"
+                                  Actions="BuildActions(e)"
+                                  CanReadFiles="_canReadFiles"
+                                  Weather="WeatherLoader.Get(e.JournalEntryId)"
+                                  WeatherAttribution="WeatherLoader.Attribution"
+                                  OnFilesOpened="@(() => LoadAttachmentsAsync(e))"
+                                  OnOpenPhoto="@(id => OpenPhoto(e, id))"
+                                  OnToggleFavourite="FavouriteCallback"
+                                  OnRemoveFile="@(_canUpdate ? EventCallback.Factory.Create<Guid>(this, fileId => RemoveAttachmentAsync(e, fileId)) : null)" />
+            </RenderItem>
+            <CreateAction>
+                @if (_canCreate)
+                {
+                    <OdsButton Variant="OdsButtonVariant.Filled" Icon="add" OnClick="AddClicked">Write your first entry</OdsButton>
+                }
+            </CreateAction>
+            <Trailing>
+                @if (_canCreate)
+                {
+                    <OdsAddRow Title="New entry"
+                               Sub="Title, content, an entry date, and any photos, files, tags, or contacts."
+                               OnClick="AddClicked" />
+                }
+            </Trailing>
+        </OdsInfiniteList>
+    </div>
+</MudStack>
+</div>
+
+@if (_createKey != Guid.Empty)
+{
+    <CreateJournalEntryDialog @key="_createKey"
+                              @bind-Open="_createOpen"
+                              TagOptions="_tagOptions"
+                              ArchivedTagNames="_archivedTagNames"
+                              ContactOptions="_contactOptions"
+                              OnSaved="OnEntryCreated" />
+}
+
+@if (_editEntry is not null)
+{
+    <CreateJournalEntryDialog @key="_editEntryKey"
+                              @bind-Open="_editEntryOpen"
+                              Entry="_editEntry"
+                              TagOptions="_tagOptions"
+                              ArchivedTagNames="_archivedTagNames"
+                              ContactOptions="_contactOptions"
+                              OnSaved="OnEntryEdited" />
+}
+
+@* VJOURNAL import (issue #339) — gated on journal.create AND journal.update; self-resets on close, so
+   it is mounted through the close (bind-Open toggling) rather than @if-away'd. *@
+@if (_canImport)
+{
+    <ImportJournalEntriesDialog @bind-Open="_importOpen" OnChanged="OnEntriesImported" />
+}
+
+@* THE way a photo opens (PhotoViewer, design system 1795477868-c9a2): the same detail dialog, Edit dialog and
+   writes as the Photos library — Archive and Delete included — over the open entry's photos. *@
+<PhotoViewer @ref="_viewer" Photos="_viewerPhotos" Index="_viewerIndex" IndexChanged="i => _viewerIndex = i"
+             OnChanged="OnViewerChanged" />
+
+<OdsConfirm @ref="_confirm" />

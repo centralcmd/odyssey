@@ -7,7 +7,7 @@ using Moq;
 using MudBlazor.Services;
 using Odyssey.ApiClient;
 using Odyssey.ApiClient.Resources;
-using Odyssey.Client.Pages;
+using Odyssey.Client.Pages.Admin;
 using Odyssey.Client.Services;
 using Odyssey.Dtos.Application;
 using Odyssey.Dtos.Authorization;
@@ -100,7 +100,7 @@ internal static class SettingsPageHarness
             }
         }
 
-        foreach (var item in Settings.AllItems)
+        foreach (var item in SettingsPage.AllItems)
         {
             if (item.Field is not { } field || !properties.TryGetValue(field, out var property))
             {

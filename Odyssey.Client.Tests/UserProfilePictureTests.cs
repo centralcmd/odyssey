@@ -7,7 +7,8 @@ using Odyssey.ApiClient;
 using Odyssey.ApiClient.Auth;
 using Odyssey.ApiClient.Resources;
 using Odyssey.Client.Components;
-using Odyssey.Client.Pages;
+using Odyssey.Client.Pages.Account;
+using Odyssey.Client.Pages.Admin;
 using Odyssey.Client.Services;
 using Odyssey.Dtos.Application;
 using Odyssey.Testing.Http;
@@ -236,7 +237,7 @@ public sealed class UserProfilePictureTests : IAsyncDisposable
     [Fact]
     public async Task The_page_header_mark_is_decorative_and_follows_the_token_the_section_raises()
     {
-        var page = ctx.Render<Account>();
+        var page = ctx.Render<AccountPage>();
         ComponentState.Set(page.Instance, "_isLoading", false);
         ComponentState.Set(page.Instance, "_userId", "u-1");
         ComponentState.Set(page.Instance, "_canReadProfileImages", true);

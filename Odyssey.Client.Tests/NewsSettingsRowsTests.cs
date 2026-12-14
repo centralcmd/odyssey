@@ -11,6 +11,7 @@ using Odyssey.Dtos.Application;
 using Odyssey.Dtos.Authorization;
 using Xunit;
 using static Odyssey.Client.Tests.SettingsPageHarness;
+using Odyssey.Client.Pages.Admin;
 
 namespace Odyssey.Client.Tests;
 
@@ -27,53 +28,53 @@ public class NewsSettingsRowsTests
         "newsDefaultFetchIntervalMinutes", "newsMaxFeeds", "newsImageMaxPerArticle", "newsImageMaxSizeKb",
         "newsImageStoreMaxGiB", "newsTextStoreMaxGiB", "newsFeedMaxArticlesPerDay", "newsFeedMaxImageMbPerDay",
         "newsFeedMaxItemsPerFetch",
-        "newsExtractionMaxPageMegabytes", "newsAiExtractionEnabled", "newsAiExtractionMaxPerDay", Settings.NewsAllowListKey, "newsOpmlMaxImportMegabytes", "newsOpmlMaxImportEntries",
+        "newsExtractionMaxPageMegabytes", "newsAiExtractionEnabled", "newsAiExtractionMaxPerDay", SettingsPage.NewsAllowListKey, "newsOpmlMaxImportMegabytes", "newsOpmlMaxImportEntries",
     ];
 
-    private static IReadOnlyList<string> Rendered(IRenderedComponent<Settings> page) =>
+    private static IReadOnlyList<string> Rendered(IRenderedComponent<SettingsPage> page) =>
         [.. NewsKeys.Where(key => page.FindAll($"#ss-ttl-{key}").Count == 1)];
 
     [Fact]
     public void The_news_group_declares_fifteen_rows_with_the_rss_icon()
     {
-        var section = Settings.Sections.Single(s => s.Group == "News");
+        var section = SettingsPage.Sections.Single(s => s.Group == "News");
 
         Assert.Equal(MudBlazor.Icons.Material.Filled.RssFeed, section.Icon);
         Assert.Equal(NewsKeys, section.Items.Select(i => i.Key));
         // The image size limit bounds what the worker downloads from an untrusted host, so it takes the
         // security claim like the allow-list and the OPML size cap (design system · system-settings-data.js).
-        string[] security = ["newsImageMaxSizeKb", "newsAiExtractionEnabled", Settings.NewsAllowListKey, "newsOpmlMaxImportMegabytes"];
-        Assert.All(section.Items.Where(i => security.Contains(i.Key)), item => Assert.Equal(Settings.SettingClaim.Security, item.Claim));
+        string[] security = ["newsImageMaxSizeKb", "newsAiExtractionEnabled", SettingsPage.NewsAllowListKey, "newsOpmlMaxImportMegabytes"];
+        Assert.All(section.Items.Where(i => security.Contains(i.Key)), item => Assert.Equal(SettingsPage.SettingClaim.Security, item.Claim));
         Assert.All(section.Items.Where(i => !security.Contains(i.Key)),
-            item => Assert.Equal(Settings.SettingClaim.Count, item.Claim));
+            item => Assert.Equal(SettingsPage.SettingClaim.Count, item.Claim));
     }
 
     [Fact] // issue #509 AC 20: §4.2's titles, help, icons, controls and bounds
     public void The_opml_rows_close_the_group_as_the_spec_words_them()
     {
-        var items = Settings.Sections.Single(s => s.Group == "News").Items;
+        var items = SettingsPage.Sections.Single(s => s.Group == "News").Items;
         var size = items[^2];
         var entries = items[^1];
 
         Assert.Equal(("newsOpmlMaxImportMegabytes", "sd_storage", "Maximum OPML import file size"), (size.Key, size.Icon, size.Title));
         Assert.Equal("Largest OPML file the Feeds page accepts for import. Above ~64 MB, also raise the reverse proxy's body-size limit.", size.Description);
-        Assert.Equal(Settings.SettingControl.Size, size.Control);
+        Assert.Equal(SettingsPage.SettingControl.Size, size.Control);
         Assert.Equal((SystemSettingsBounds.NewsOpmlMaxImportMegabytesMin, SystemSettingsBounds.NewsOpmlMaxImportMegabytesMax), (size.Min, size.Max));
 
         Assert.Equal(("newsOpmlMaxImportEntries", "file_upload", "Maximum feeds per OPML import"), (entries.Key, entries.Icon, entries.Title));
         Assert.Equal("Most distinct feeds one OPML file may list. Feeds beyond the feed limit are reported, not added.", entries.Description);
-        Assert.Equal(Settings.SettingControl.Number, entries.Control);
+        Assert.Equal(SettingsPage.SettingControl.Number, entries.Control);
         Assert.Equal((SystemSettingsBounds.NewsOpmlMaxImportEntriesMin, SystemSettingsBounds.NewsOpmlMaxImportEntriesMax), (entries.Min, entries.Max));
     }
 
     [Fact]
     public void The_full_article_page_size_cap_is_a_count_cap_in_megabytes_bounded_by_the_shared_declaration()
     {
-        var row = Settings.Sections.Single(s => s.Group == "News").Items.Single(i => i.Key == "newsExtractionMaxPageMegabytes");
+        var row = SettingsPage.Sections.Single(s => s.Group == "News").Items.Single(i => i.Key == "newsExtractionMaxPageMegabytes");
 
         Assert.Equal(("article", "Full-article page size limit"), (row.Icon, row.Title));
-        Assert.Equal(Settings.SettingClaim.Count, row.Claim);
-        Assert.Equal(Settings.SettingControl.Number, row.Control);
+        Assert.Equal(SettingsPage.SettingClaim.Count, row.Claim);
+        Assert.Equal(SettingsPage.SettingControl.Number, row.Control);
         Assert.Equal("MB", row.Unit);
         Assert.Equal(nameof(SystemSettingsUpdate.NewsExtractionMaxPageMegabytes), row.Field);
         Assert.Equal((SystemSettingsBounds.NewsExtractionMaxPageMegabytesMin, SystemSettingsBounds.NewsExtractionMaxPageMegabytesMax), (row.Min, row.Max));
@@ -86,10 +87,10 @@ public class NewsSettingsRowsTests
         dto.NewsExtractionMaxPageMegabytes = 7;
         await using var ctx = NewPageContext(SettingsClient(dto).Object);
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         Assert.Equal("7", page.Find("#ss-in-newsExtractionMaxPageMegabytes").GetAttribute("value"));
-        var row = Settings.AllItems.Single(i => i.Key == "newsExtractionMaxPageMegabytes");
+        var row = SettingsPage.AllItems.Single(i => i.Key == "newsExtractionMaxPageMegabytes");
         var request = new SystemSettingsUpdate();
         row.Write!(page.Instance, request);
         Assert.Equal(7, request.NewsExtractionMaxPageMegabytes);
@@ -100,7 +101,7 @@ public class NewsSettingsRowsTests
     {
         await using var ctx = NewPageContext(SettingsClient(ValidDto()).Object);
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         Assert.Equal(NewsKeys, Rendered(page));
     }
@@ -111,10 +112,10 @@ public class NewsSettingsRowsTests
         await using var ctx = NewPageContext(SettingsClient(ValidDto()).Object,
             claims: [PermissionClaims.SystemSettingsRead, PermissionClaims.SystemSettingsUpdate]);
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
-        Assert.Equal(NewsKeys.Where(k => k != Settings.NewsAllowListKey), Rendered(page));
-        Assert.DoesNotContain(Settings.NewsAllowListAdvisory, page.Markup, StringComparison.Ordinal);
+        Assert.Equal(NewsKeys.Where(k => k != SettingsPage.NewsAllowListKey), Rendered(page));
+        Assert.DoesNotContain(SettingsPage.NewsAllowListAdvisory, page.Markup, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -124,11 +125,11 @@ public class NewsSettingsRowsTests
         dto.NewsImageMaxSizeKbCeiling = 2048;
         await using var ctx = NewPageContext(SettingsClient(dto).Object);
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         Assert.Equal("2048", page.Find("#ss-in-newsImageMaxSizeKb").GetAttribute("max"));
         Assert.Contains($"Up to {2048.ToString("N0", CultureInfo.CurrentCulture)} KB", page.Markup, StringComparison.Ordinal);
-        Assert.DoesNotContain(Settings.MaxToken, page.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain(SettingsPage.MaxToken, page.Markup, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -138,7 +139,7 @@ public class NewsSettingsRowsTests
         dto.NewsImageMaxSizeKbCeiling = SystemSettingsBounds.NewsImageMaxSizeKbMax * 4;
         await using var ctx = NewPageContext(SettingsClient(dto).Object);
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         Assert.Equal(
             SystemSettingsBounds.NewsImageMaxSizeKbMax.ToString(CultureInfo.InvariantCulture),
@@ -150,9 +151,9 @@ public class NewsSettingsRowsTests
     {
         await using var ctx = NewPageContext(SettingsClient(ValidDto()).Object);
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
-        Assert.Contains(Settings.NewsAllowListAdvisory, page.Find($"#ss-advisory-{Settings.NewsAllowListKey}").TextContent, StringComparison.Ordinal);
+        Assert.Contains(SettingsPage.NewsAllowListAdvisory, page.Find($"#ss-advisory-{SettingsPage.NewsAllowListKey}").TextContent, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -164,9 +165,9 @@ public class NewsSettingsRowsTests
             .Callback((SystemSettingsUpdate update, CancellationToken _) => sent = update)
             .ReturnsAsync(ApiResult<SystemSettingsDto>.Success(ValidDto(), HttpStatusCode.OK));
         await using var ctx = NewPageContext(settings.Object);
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
-        page.Find($"#ss-in-{Settings.NewsAllowListKey}").Input("nas.lan, 192.168.1.20:8080");
+        page.Find($"#ss-in-{SettingsPage.NewsAllowListKey}").Input("nas.lan, 192.168.1.20:8080");
         page.FindAll("button").Single(b => b.TextContent.Contains("Save changes", StringComparison.Ordinal)).Click();
 
         var dialog = AllowListDialog(page);
@@ -185,15 +186,15 @@ public class NewsSettingsRowsTests
     {
         var settings = SettingsClient(ValidDto());
         await using var ctx = NewPageContext(settings.Object);
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
-        page.Find($"#ss-in-{Settings.NewsAllowListKey}").Input("nas.lan");
+        page.Find($"#ss-in-{SettingsPage.NewsAllowListKey}").Input("nas.lan");
         page.FindAll("button").Single(b => b.TextContent.Contains("Save changes", StringComparison.Ordinal)).Click();
         var dialog = AllowListDialog(page);
         await page.InvokeAsync(() => dialog.Instance.OpenChanged.InvokeAsync(false));
 
         Assert.False(AllowListDialog(page).Instance.Open);
-        Assert.Equal("nas.lan", page.Find($"#ss-in-{Settings.NewsAllowListKey}").GetAttribute("value"));
+        Assert.Equal("nas.lan", page.Find($"#ss-in-{SettingsPage.NewsAllowListKey}").GetAttribute("value"));
         settings.Verify(client => client.UpdateAsync(It.IsAny<SystemSettingsUpdate>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -204,7 +205,7 @@ public class NewsSettingsRowsTests
         settings.Setup(client => client.UpdateAsync(It.IsAny<SystemSettingsUpdate>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(ApiResult<SystemSettingsDto>.Success(ValidDto(), HttpStatusCode.OK));
         await using var ctx = NewPageContext(settings.Object);
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         page.Find("#ss-in-newsMaxFeeds").Input("150");
         page.FindAll("button").Single(b => b.TextContent.Contains("Save changes", StringComparison.Ordinal)).Click();
@@ -217,19 +218,19 @@ public class NewsSettingsRowsTests
     [Fact]
     public void The_diff_lists_added_and_removed_grants_in_the_stored_spelling()
     {
-        var change = Settings.DiffAllowList("nas.lan, old.lan", "NAS.lan, 192.168.1.20:8080");
+        var change = SettingsPage.DiffAllowList("nas.lan, old.lan", "NAS.lan, 192.168.1.20:8080");
 
         Assert.NotNull(change);
         Assert.Equal(["192.168.1.20:8080"], change!.Added);
         Assert.Equal(["old.lan"], change.Removed);
-        Assert.Equal("The worker will be allowed to fetch from: 192.168.1.20:8080.", Settings.AllowListAddedSentence(change));
-        Assert.Equal("The worker will no longer be allowed to fetch from: old.lan.", Settings.AllowListRemovedSentence(change));
+        Assert.Equal("The worker will be allowed to fetch from: 192.168.1.20:8080.", SettingsPage.AllowListAddedSentence(change));
+        Assert.Equal("The worker will no longer be allowed to fetch from: old.lan.", SettingsPage.AllowListRemovedSentence(change));
     }
 
     [Fact]
     public void A_spelling_only_change_is_no_change() =>
-        Assert.Null(Settings.DiffAllowList("nas.lan", " NAS.LAN "));
+        Assert.Null(SettingsPage.DiffAllowList("nas.lan", " NAS.LAN "));
 
-    private static IRenderedComponent<OdsFormDialog> AllowListDialog(IRenderedComponent<Settings> page) =>
+    private static IRenderedComponent<OdsFormDialog> AllowListDialog(IRenderedComponent<SettingsPage> page) =>
         page.FindComponents<OdsFormDialog>().Single(d => d.Instance.Title == "Change the private hosts news may reach?");
 }
