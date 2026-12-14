@@ -32,7 +32,7 @@ public sealed class FinanceDependsOnJournalAnalyzer : DiagnosticAnalyzer
     private static void Analyze(SyntaxNodeAnalysisContext context)
     {
         var name = (IdentifierNameSyntax)context.Node;
-        if (!IsInNamespace(DeclaredNamespace(name), Finance))
+        if (!IsInNamespace(DeclaredNamespace(context.SemanticModel, name, context.CancellationToken), Finance))
         {
             return;
         }
@@ -52,14 +52,17 @@ public sealed class FinanceDependsOnJournalAnalyzer : DiagnosticAnalyzer
         }
     }
 
-    /// <summary>The namespace the file declares: usings above a file-scoped namespace belong to it too.</summary>
-    private static string? DeclaredNamespace(SyntaxNode node)
+    /// <summary>
+    /// The full namespace the code sits in, however its declarations are nested. A using above a file-scoped
+    /// namespace sits in the global namespace syntactically but governs that namespace, so it takes the file's.
+    /// </summary>
+    private static string? DeclaredNamespace(SemanticModel model, SyntaxNode node, System.Threading.CancellationToken cancellationToken)
     {
-        var enclosing = node.FirstAncestorOrSelf<BaseNamespaceDeclarationSyntax>()
-            ?? node.SyntaxTree.GetRoot().DescendantNodes(n => n is CompilationUnitSyntax or NamespaceDeclarationSyntax)
-                .OfType<BaseNamespaceDeclarationSyntax>()
-                .FirstOrDefault();
-        return enclosing?.Name.ToString();
+        var declaration = node.FirstAncestorOrSelf<BaseNamespaceDeclarationSyntax>()
+            ?? node.SyntaxTree.GetRoot(cancellationToken).ChildNodes().OfType<FileScopedNamespaceDeclarationSyntax>().FirstOrDefault();
+        return declaration is null
+            ? null
+            : model.GetDeclaredSymbol(declaration, cancellationToken)?.ToDisplayString();
     }
 
     private static bool IsInNamespace(string? candidate, string root) =>

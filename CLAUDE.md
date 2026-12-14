@@ -28,6 +28,7 @@ dotnet test Odyssey.Core.Tests               # unit / service (EF InMemory)
 dotnet test Odyssey.Api.Tests                # API integration (shared OdysseyApiFactory)
 dotnet test Odyssey.Client.Tests             # bUnit components + client source-lints
 dotnet test Odyssey.ApiClient.Tests          # the typed API client
+dotnet test Odyssey.Analyzers.Tests          # the ODY build rules
 dotnet test Odyssey.MigrationService.Tests   # demo seeder
 dotnet test Odyssey.Worker.Tests             # background-job host
 
@@ -87,7 +88,7 @@ OpenSSL and NSS stores; the stack runs fine without it. Procedure in
 | `Odyssey.ApiClient` | The typed HTTP client for `Odyssey.Api`, shared by any .NET consumer. |
 | `Odyssey.Core` | All business logic, split by folder (below). |
 | `Odyssey.Context` | The single EF Core context, `OdysseyContext`, and its migrations. |
-| `Odyssey.Dtos` | All DTOs, permission-claim vocabulary and shared rule declarations. A leaf: zero project references. |
+| `Odyssey.Dtos` | All DTOs, permission-claim vocabulary and shared rule declarations. A leaf: zero runtime project references (only the build-time analyzer). |
 | `Odyssey.Worker` | The background-job host (own container). See [background-jobs.md](docs/architecture/background-jobs.md). |
 | `Odyssey.MigrationService` | Runs migrations, reconciles role claims and seeds demo data before the API starts. |
 | `Odyssey.AppHost` | .NET Aspire orchestrator for local dev. |
@@ -128,9 +129,9 @@ direction stays visible. Analyzer rule **ODY0001** fails the build on any Financ
 | `Authorization/` | `Odyssey.Dtos.Authorization` — `PermissionClaims` |
 | `Application/`, `Finance/`, `Journal/`, `Weather/`, `Locations/`, `Internet/`, `Books/`, `Recipes/` | `Odyssey.Dtos.<Folder>` |
 
-`Odyssey.Dtos` keeps **zero project references**; that is what lets the API and the WASM client name one
-symbol — the shared rule declarations (`ContractPartyRoleMatrix`, `SystemSettingsBounds`, `LocationAddressKey`)
-depend on it.
+`Odyssey.Dtos` keeps **zero runtime project references** (the analyzer `Directory.Build.props` attaches is
+build-time only and never in its output); that is what lets the API and the WASM client name one symbol — the
+shared rule declarations (`ContractPartyRoleMatrix`, `SystemSettingsBounds`, `LocationAddressKey`) depend on it.
 
 `Odyssey.Context` keeps entities in one flat namespace, `Odyssey.Context`; the non-entity folders
 (`Authorization/`, `Legal/`, `Secrets/`, `ModelConfiguration/`) keep sub-namespaces. Disambiguate an entity
