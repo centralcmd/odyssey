@@ -1,7 +1,5 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
-using Odyssey.Client.Components;
-using Odyssey.Client.Pages.Finance;
 using Odyssey.Dtos.Finance;
 using Odyssey.Testing;
 using Xunit;
@@ -9,24 +7,12 @@ using Xunit;
 namespace Odyssey.Client.Tests;
 
 /// <summary>
-/// The dashboard's net worth must come from <c>GET /api/accounts/totals</c>, never from a
-/// client-side aggregate over the accounts list.
-///
-/// <para>
-/// The page was transcribed from the design specimen (<c>Odyssey Design System ·
-/// Dashboard.jsx</c>), whose mock data was single-currency and had no value estimates, so its
-/// <c>accounts.reduce((s, a) =&gt; s + a.balance, 0)</c> was correct there. Carried into the real
-/// contracts it was not: it added unlike currencies as bare numbers, ignored the in-force estimate
-/// replace policy (issue #182 §9), counted <c>AccountType.Unknown</c>, and could not know which
-/// accounts had no rate to the main currency.
-/// </para>
-///
-/// <para>
-/// This is the same class of defect CLAUDE.md already forbids for admin-editable caps — a
-/// client-side reimplementation of a server calculation, which is wrong the moment the two
-/// disagree and silent about it. These lints are cheap where a behavioural test would need the
-/// whole page rendered against a faked API.
-/// </para>
+/// The client-wide residue of the net-worth defects the dashboard removed, which no render of one page can see:
+/// the fabricated growth curve's identifiers anywhere in the client, and a point cap copied into the page instead
+/// of named from <c>NetWorthHistoryQuery</c> (the root CLAUDE.md rule on client copies of server caps). One
+/// ordering rule stays here too: the currency is resolved before <c>OnInitializedAsync</c> fans out, and that
+/// method returns before this code off the browser (<c>OperatingSystem.IsBrowser()</c>), so bUnit never runs the
+/// ordering it pins. The page's behaviour is rendered in <see cref="DashboardNetWorthTests"/>.
 /// </summary>
 [Trait("Category", "SourceLint")]
 public class DashboardNetWorthSourceTests
@@ -36,64 +22,6 @@ public class DashboardNetWorthSourceTests
 
     private static string Markup() =>
         File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "FinanceDashboard.razor"));
-
-    [Fact]
-    public void NetWorth_ComesFromTheServerTotalsEndpoint()
-    {
-        Assert.Contains("GetTotalsAsync", CodeBehind(), StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// The specimen's aggregate, in any of the shapes it could come back as. The accounts list is
-    /// still loaded — for the account count — so the guard has to name the summation rather than
-    /// the list.
-    /// </summary>
-    [Theory]
-    [InlineData(@"Sum\s*\(\s*\w+\s*=>\s*\w+\.Balance\s*\)")]
-    [InlineData(@"Sum\s*\(\s*\w+\s*=>\s*\w+\.CurrentEstimatedValue")]
-    public void NetWorth_IsNotSummedClientSide(string pattern)
-    {
-        var match = Regex.Match(CodeBehind(), pattern);
-        Assert.False(
-            match.Success,
-            $"FinanceDashboard.razor.cs:{SourceLint.LineAt(CodeBehind(), match.Index)} sums account balances "
-            + "client-side. Net worth is server-computed by AccountTotalsService — a local sum "
-            + "skips FX conversion and the estimate replace policy.");
-    }
-
-    /// <summary>
-    /// A figure the server did not give us is withheld, not replaced. Substituting the old naive sum
-    /// on a failed call would reintroduce the defect exactly when it is least visible — the reader
-    /// would see a plausible number with nothing marking it as a fallback.
-    /// </summary>
-    [Fact]
-    public void NetWorth_IsNullableSoAFailedCallShowsNoFigure()
-    {
-        Assert.Contains("private decimal? NetWorth", CodeBehind(), StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// Accounts with no rate to the main currency contribute 0, so the headline is understated.
-    /// The server names them; the header has to pass them on rather than swallow them.
-    /// </summary>
-    [Fact]
-    public void UnconvertedAccounts_AreSurfacedInTheProblemRollup()
-    {
-        Assert.Contains("UnconvertedAccounts", CodeBehind(), StringComparison.Ordinal);
-        Assert.Contains("Problems=\"HeaderProblems\"", Markup(), StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// The specimen hardcoded "$" because its mock data was in one currency. The real figure is
-    /// converted into the user's main currency, so the symbol has to follow that currency.
-    /// </summary>
-    [Fact]
-    public void Money_IsFormattedInTheMainCurrencyNotAHardcodedDollar()
-    {
-        var source = CodeBehind();
-        Assert.Contains("MainCurrencyCode", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("private static string FormatMoney", source, StringComparison.Ordinal);
-    }
 
     // ── AC1 — the fabricated series is gone, and cannot come back ──────────────────────────────
     //
@@ -122,207 +50,20 @@ public class DashboardNetWorthSourceTests
     }
 
     /// <summary>
-    /// The caption said "Since {year}", which described the fabricated curve's span (earliest account
-    /// year → this year) rather than any stored series. Keeping it over the real endpoint's points
-    /// would misdate the window the reader is being shown.
+    /// The currency's decimals are resolved before the accounts load fans out, so a totals failure cannot leave
+    /// the chart rendering in the wrong precision. Since issue #452 it is resolved once in OnInitializedAsync,
+    /// ahead of the accounts load, because the Watchlist card prices in the same currency.
     /// </summary>
     [Fact]
-    public void TheSinceYearCaption_IsGone()
+    public void The_currency_is_resolved_before_the_initialiser_fans_out()
     {
-        Assert.DoesNotContain("Since {", CodeBehind(), StringComparison.Ordinal);
-        Assert.DoesNotContain("$\"Since ", CodeBehind(), StringComparison.Ordinal);
-    }
-
-    // ── The series comes from the server, and only from the server ────────────────────────────
-
-    [Fact]
-    public void TheChartSeries_ComesFromTheNetWorthHistoryEndpoint()
-    {
-        Assert.Contains("GetNetWorthHistoryAsync", CodeBehind(), StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// AC19 / AC11. A failed call yields no series at all — there is no fallback, and a
-    /// plausible-looking line assembled client-side is exactly the defect issue #88 removed. An empty
-    /// RESULT is a different thing: it comes back with a cause, and the copy names it.
-    /// </summary>
-    [Fact]
-    public void AFailedHistoryCall_YieldsNoSeriesAndItsOwnCopy()
-    {
-        Assert.Empty(DashboardFigures.BuildSeries(null));
-
-        var loadFailed = DashboardFigures.ChartEmptyLabel(null, false, "NOK");
-        var emptyResult = DashboardFigures.ChartEmptyLabel(NetWorthEmptyReason.NoAccounts, false, "NOK");
-        Assert.NotEqual(loadFailed, emptyResult);
-    }
-
-    /// <summary>
-    /// The points are carried across as they came, in order, with their state — never re-derived,
-    /// re-scaled or smoothed.
-    /// </summary>
-    [Fact]
-    public void TheSeries_IsTheResponsesPointsUnaltered()
-    {
-        var history = new NetWorthHistory
-        {
-            MainCurrencyCode = "NOK",
-            Interval = NetWorthInterval.Monthly,
-            From = new DateOnly(2024, 10, 1),
-            To = new DateOnly(2025, 1, 15),
-            Points =
-            [
-                Point(new DateOnly(2024, 11, 1), -827_700m),
-                Point(new DateOnly(2024, 12, 1), -402_300m, unconverted: 1),
-                Point(new DateOnly(2025, 1, 1), 2_801_755.50m, revalued: 1),
-            ],
-        };
-
-        var series = DashboardFigures.BuildSeries(history);
-
-        Assert.Equal([-827_700m, -402_300m, 2_801_755.50m], series.Select(point => point.Value));
-        Assert.Equal(
-            [OdsLinePointKind.Normal, OdsLinePointKind.Partial, OdsLinePointKind.Revalued],
-            series.Select(point => point.Kind));
-    }
-
-    /// <summary>
-    /// An understated point is PLOTTED and marked, never dropped. Dropping one would move the first or
-    /// last point, so the delta would silently span a shorter window than its own suffix claims.
-    /// </summary>
-    [Fact]
-    public void AnUnderstatedPoint_IsKeptInTheSeries()
-    {
-        var history = new NetWorthHistory
-        {
-            MainCurrencyCode = "NOK",
-            Interval = NetWorthInterval.Monthly,
-            From = new DateOnly(2024, 10, 1),
-            To = new DateOnly(2024, 12, 15),
-            Points =
-            [
-                Point(new DateOnly(2024, 11, 1), 100m, unconverted: 1),
-                Point(new DateOnly(2024, 12, 1), 200m),
-            ],
-        };
-
-        var series = DashboardFigures.BuildSeries(history);
-
-        Assert.Equal(2, series.Count);
-        Assert.Equal(OdsLinePointKind.Partial, series[0].Kind);
-        Assert.All(series, point => Assert.NotNull(point.Value));
-    }
-
-    /// <summary>
-    /// A point that is somehow both understated and revalued reports the STRONGER caveat. Reporting
-    /// the weaker one would let an understated endpoint keep a delta it cannot support.
-    /// </summary>
-    [Fact]
-    public void APointThatIsBoth_ReportsTheStrongerCaveat()
-    {
-        Assert.Equal(
-            OdsLinePointKind.Partial,
-            DashboardFigures.KindOf(Point(new DateOnly(2025, 1, 1), 1m, unconverted: 1, revalued: 1), included: false));
-    }
-
-    // ── AC30 — a totals failure must not change how the chart's figures are denominated ────────
-
-    /// <summary>
-    /// The currency is resolved from the user's PREFERENCE before the fan-out, not from the totals
-    /// response. It used to be assigned inside the totals load, so a totals failure left the page with
-    /// no denomination at all while the history call succeeded.
-    ///
-    /// <para>
-    /// The old defect this guarded — a NOK series rendered under a generic "$" — is now structurally
-    /// impossible: money carries its ISO code, and the code comes from <c>_mainCurrencyCode</c>, which
-    /// is always a real code. What the ordering still buys is the currency's DECIMALS, resolved before
-    /// anything renders rather than after a call that may fail.
-    /// </para>
-    /// </summary>
-    [Fact]
-    public void TheMoneyFormat_IsNotOwnedByTheTotalsResponse()
-    {
-        var source = CodeBehind();
-        var totalsLoad = Between(source, "private async Task LoadTotalsAsync()", "private async Task<int?>");
-
-        Assert.DoesNotContain("_mainCurrencyMinorUnits", totalsLoad, StringComparison.Ordinal);
-
-        // …and it is resolved before the three calls fan out, not after any of them returns. Since issue #452
-        // it is resolved once in OnInitializedAsync, ahead of the accounts load, because the Watchlist card
-        // prices in the same currency and must not wait on (or race) the net-worth calls.
-        var init = Between(source, "protected override async Task OnInitializedAsync()", "protected override void OnAfterRender");
+        var init = Between(CodeBehind(), "protected override async Task OnInitializedAsync()", "protected override void OnAfterRender");
         var resolvedAt = init.IndexOf("ResolveMainCurrencyMinorUnitsAsync", StringComparison.Ordinal);
         var fannedOutAt = init.IndexOf("LoadAccountsAsync()", StringComparison.Ordinal);
-        Assert.DoesNotContain("ResolveMainCurrencyMinorUnitsAsync",
-            Between(source, "private async Task LoadAccountsAsync()", "private async Task LoadHistoryAsync()"), StringComparison.Ordinal);
 
         Assert.True(resolvedAt >= 0 && fannedOutAt > resolvedAt,
             "The currency has to be resolved before the accounts load fans out: a totals failure must not be able "
             + "to leave the chart's figures rendering in the wrong precision.");
-    }
-
-    /// <summary>
-    /// A main-currency figure is always denominated by <c>_mainCurrencyCode</c>, never by a generic
-    /// fallback.
-    ///
-    /// <para>
-    /// This is a regression guard for a real defect found in review. Decoupling the format from the
-    /// totals response (above) made a previously-unreachable state reachable: totals succeeding while
-    /// the reference-data lookup failed. The chart was guarded against it, but <c>HeaderSubLine</c>
-    /// was not, and the format fell back to a generic "$" — so the header rendered a NOK net worth as
-    /// "$48,260.00". That is the same misreported-denomination defect this page removes from the
-    /// chart, relocated to the header.
-    /// </para>
-    ///
-    /// <para>
-    /// The fix is now structural rather than a fallback rule: there is no generic format left to reach
-    /// for, and the only thing a failed lookup costs is the currency's decimals.
-    /// </para>
-    /// </summary>
-    [Fact]
-    public void TheMainCurrencyFormat_NeverFallsBackToTheGenericDollarFormat()
-    {
-        var source = CodeBehind();
-        var accessor = Between(source, "private string FormatMoney(decimal value)", ";");
-
-        Assert.Contains("_mainCurrencyCode", accessor, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"$\"", source, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// A failure the page degrades through still has to be SAID. The chart region used to render
-    /// nothing at all — no skeleton, no chart, no copy — when the format was unresolved, which is the
-    /// one outcome this page's whole design forbids elsewhere.
-    /// </summary>
-    [Fact]
-    public void ADegradedCurrencyFormat_IsDisclosedInTheHeaderRollup()
-    {
-        var source = CodeBehind();
-
-        Assert.Contains("_currencyFormatIsDegraded", source, StringComparison.Ordinal);
-
-        var rollup = Between(source, "private IReadOnlyCollection<PageHeaderProblem> HeaderProblems", "// ── Recent transactions");
-        Assert.Contains("_currencyFormatIsDegraded", rollup, StringComparison.Ordinal);
-
-        // …and the chart region no longer has a branch that can render nothing.
-        Assert.DoesNotContain("_chartCanRender", Markup(), StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// The denomination is the CODE, trailing the figure, whether or not the reference row resolved —
-    /// so a missing row costs the currency's decimals and nothing about what the figure is in. The
-    /// generic "$" this used to fall back to asserted USD about a NOK balance.
-    /// </summary>
-    [Fact]
-    public void TheResolvedFigure_NeverFallsBackToAGenericDollar()
-    {
-        var known = OdsMoney.Format(48260m, "NOK",
-            new ExistingCurrency { CurrencyCode = "NOK", Name = "Norwegian Krone", Symbol = "kr", MinorUnits = 2 });
-        Assert.EndsWith(" NOK", known, StringComparison.Ordinal);
-        Assert.DoesNotContain("$", known, StringComparison.Ordinal);
-
-        var unknownRow = OdsMoney.Format(48260m, "NOK", currency: null);
-        Assert.EndsWith(" NOK", unknownRow, StringComparison.Ordinal);
-        Assert.DoesNotContain("$", unknownRow, StringComparison.Ordinal);
     }
 
     // ── AC37 — no client-side copy of a server cap ────────────────────────────────────────────
@@ -356,17 +97,6 @@ public class DashboardNetWorthSourceTests
             + "and the default window live on NetWorthHistoryQuery in Odyssey.Dtos, which the client can "
             + "reference — name the constant rather than copying the number.");
     }
-
-    private static NetWorthHistoryPoint Point(DateOnly date, decimal netWorth, int unconverted = 0, int revalued = 0) => new()
-    {
-        Date = date,
-        TotalAssets = netWorth > 0 ? netWorth : 0m,
-        TotalLiabilities = netWorth < 0 ? -netWorth : 0m,
-        NetWorth = netWorth,
-        UnconvertedAccountCount = unconverted,
-        RevaluedAccountCount = revalued,
-        ContributingAccountCount = 1,
-    };
 
     private static string Between(string source, string start, string end)
     {

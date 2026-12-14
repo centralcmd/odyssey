@@ -31,14 +31,14 @@ public class TiingoPriceSourceTests
     {
         public Wiring(Func<HttpRequestMessage, HttpResponseMessage> respond, SecretResult? secret = null)
         {
-            Clock = new ManualClock(Now);
+            Clock = new SystemTimerClock(Now);
             Source = new TiingoPriceSource(Clock);
             Handler = new ScriptedPriceHandler { Respond = respond };
             Secrets = new SettableSecrets { Result = secret ?? SecretResult.Found(Token) };
             Http = NewHttp();
         }
 
-        public ManualClock Clock { get; }
+        public SystemTimerClock Clock { get; }
 
         public TiingoPriceSource Source { get; }
 
@@ -54,16 +54,6 @@ public class TiingoPriceSourceTests
 
         public Task<SourceFetchResult> FetchAsync(SourceFetchRequest? request = null) =>
             Source.FetchClosesAsync(request ?? Request(), Http, CancellationToken.None);
-    }
-
-    /// <summary>A settable "now" whose timers are real, so the transport's short retry delays elapse.</summary>
-    internal sealed class ManualClock(DateTimeOffset now) : TimeProvider
-    {
-        private DateTimeOffset now = now;
-
-        public void Advance(TimeSpan by) => now += by;
-
-        public override DateTimeOffset GetUtcNow() => now;
     }
 
     internal sealed class SettableSecrets : ISecretSettingsReader

@@ -87,7 +87,7 @@ public class OdysseyApiTests
     [Fact]
     public async Task A_network_failure_becomes_a_failure_result_rather_than_an_exception()
     {
-        var api = new OdysseyApi(new HttpClient(new ThrowingHandler())
+        var api = new OdysseyApi(new HttpClient(new RecordingHttpHandler(_ => throw new HttpRequestException("boom")))
         {
             BaseAddress = new Uri("http://localhost/"),
         });
@@ -96,12 +96,6 @@ public class OdysseyApiTests
 
         Assert.False(result.IsSuccess);
         Assert.Contains("boom", result.Error);
-    }
-
-    private sealed class ThrowingHandler : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
-            throw new HttpRequestException("boom");
     }
 
     [Theory]

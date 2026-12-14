@@ -41,6 +41,24 @@ public class RecordImageMarkTests
         Assert.Equal(1, failures);
     }
 
+    /// <summary>The avatar's root class carries its framing: a circle by default, a square, or a contained square.</summary>
+    [Theory]
+    [InlineData(false, OdsAvatarFit.Cover, "odc-avatar")]
+    [InlineData(true, OdsAvatarFit.Cover, "odc-avatar sq")]
+    [InlineData(true, OdsAvatarFit.Contain, "odc-avatar sq contain")]
+    public async Task OdsAvatar_frames_its_image_by_the_square_and_fit_parameters(bool square, OdsAvatarFit fit, string expected)
+    {
+        await using var ctx = NewContext();
+
+        var cut = ctx.Render<OdsAvatar>(p => p
+            .Add(a => a.Src, Src)
+            .Add(a => a.Square, square)
+            .Add(a => a.Fit, fit));
+
+        var frame = cut.Find(".odc-avatar").ClassList.Where(c => c is "odc-avatar" or "sq" or "contain");
+        Assert.Equal(expected, string.Join(' ', frame));
+    }
+
     /// <summary>Decorative, because the name is in the very next cell; lazy, for the reason above.</summary>
     [Fact]
     public async Task The_record_cards_image_mark_is_decorative_and_lazy()

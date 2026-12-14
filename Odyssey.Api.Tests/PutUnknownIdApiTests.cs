@@ -18,7 +18,7 @@ namespace Odyssey.Api.Tests;
 /// could create rows, and the row got a server-generated id, so a retry after a lost <c>201</c>
 /// duplicated it. Six routes now answer <c>404</c> and create nothing; <c>PUT /api/accounts/{id}</c>
 /// keeps its documented upsert but authorizes <c>accounts.create</c> explicitly and creates under the
-/// route id.
+/// route id. (The controller-level <c>TransactionTagControllerTests</c> folded into this class, issue #727.)
 /// </summary>
 public class PutUnknownIdApiTests(PutUnknownIdApiTests.Host host) : SharedApiHostTests<PutUnknownIdApiTests.Host>(host)
 {
@@ -145,6 +145,49 @@ public class PutUnknownIdApiTests(PutUnknownIdApiTests.Host host) : SharedApiHos
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.Equal(1, await CountAsync(factory, "accounts"));
+    }
+
+    /// <summary>
+    /// The other half of "not an upsert": an existing id updates that row in place (<c>204</c>) for an
+    /// update-only caller, and never adds a second tag.
+    /// </summary>
+    [Fact]
+    public async Task A_put_to_an_existing_transaction_tag_updates_it_in_place_with_204()
+    {
+        var factory = Factory.ForCaller([PermissionClaims.TransactionTagsUpdate]);
+        await EnsureCreatedAsync(factory);
+        var id = Guid.NewGuid();
+        using (var scope = factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<OdysseyContext>();
+            context.TransactionTags.Add(new TransactionTag
+            {
+                TransactionTagId = id,
+                Name = "Original",
+                Description = "Original description",
+            });
+            await context.SaveChangesAsync();
+        }
+        var before = await CountAsync(factory, "transaction-tags");
+        using var client = factory.CreateClient();
+
+        var response = await client.PutAsJsonAsync($"/api/transaction-tags/{id}", new NewTransactionTag
+        {
+            Name = "Renamed",
+            Description = "Updated description",
+            Archived = true,
+        });
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(before, await CountAsync(factory, "transaction-tags"));
+        using (var scope = factory.Services.CreateScope())
+        {
+            var reloaded = await scope.ServiceProvider.GetRequiredService<OdysseyContext>().TransactionTags
+                .AsNoTracking().SingleAsync(t => t.TransactionTagId == id);
+            Assert.Equal("Renamed", reloaded.Name);
+            Assert.Equal("Updated description", reloaded.Description);
+            Assert.NotNull(reloaded.Archived); // archiving stamps a timestamp
+        }
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

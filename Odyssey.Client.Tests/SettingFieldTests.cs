@@ -7,7 +7,8 @@ namespace Odyssey.Client.Tests;
 /// <summary>
 /// Source-lints over the System settings page's wiring of its two atoms, <c>OdsSettingField</c> and
 /// <c>OdsErrorSummary</c>, and over upload hints across the client. The atoms' own contracts are rendered in
-/// <see cref="SettingFieldRenderTests"/>.
+/// <see cref="SettingFieldRenderTests"/>, and the page's row wiring (problem list, percent scaling, day units, toggle
+/// descriptions) in <see cref="SettingsPageRowWiringTests"/>.
 /// </summary>
 [Trait("Category", "SourceLint")]
 public class SettingFieldTests
@@ -32,29 +33,6 @@ public class SettingFieldTests
     }
 
     // ── The page-level wiring ────────────────────────────────────────────────────────────────────
-
-    /// <summary>
-    /// Every listed problem points at a RENDERED row. A search-filtered row is removed from the DOM
-    /// entirely and <c>window.odsFocusById</c> is a bare <c>.focus()</c> that no-ops silently on a
-    /// missing id, so an entry built from the whole catalogue would be a dead end presented as a fix.
-    /// </summary>
-    [Fact]
-    public void The_problem_list_is_built_from_rendered_sections_only()
-    {
-        var code = PageCodeBehind();
-        var start = code.IndexOf("private IReadOnlyList<OdsErrorSummaryProblem> BlockingProblems =>", StringComparison.Ordinal);
-        Assert.True(start >= 0, "No BlockingProblems rollup found in SettingsPage.razor.cs.");
-
-        var body = code[start..code.IndexOf("];", start, StringComparison.Ordinal)];
-
-        Assert.Contains("VisibleSections", body, StringComparison.Ordinal);
-        Assert.DoesNotContain("AllItems", body, StringComparison.Ordinal);
-
-        // Both halves of "blocking": the per-row errors AND the group-level round-trip conflicts, whose
-        // offending row may itself be disabled and therefore unfocusable.
-        Assert.Contains("ErrorFor(item)", body, StringComparison.Ordinal);
-        Assert.Contains("RoundTripAlertId(section.Group)", body, StringComparison.Ordinal);
-    }
 
     /// <summary>
     /// Each <c>RenderFragment</c> in the page's <c>@code</c> block, keyed by method name. The fragments
@@ -125,30 +103,6 @@ public class SettingFieldTests
         // The suppression this depends on is real.
         var sheet = File.ReadAllText(Path.Combine(ClientSource.Root, "wwwroot", "css", "odyssey-components.css"));
         Assert.Contains(".odc-sfield-ctrl .odc-field-help { display: none; }", sheet, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// A stored 0.0–1.0 fraction is entered as a whole percent, scaled at the control boundary — never
-    /// exposed raw with a two-decimal stepper, which gives the reader no clue the number is a proportion
-    /// and is a fiddly target. The bounds and the error message follow the displayed unit, so the field
-    /// can never report a range it would refuse.
-    /// </summary>
-    [Fact]
-    public void A_percent_row_scales_at_the_control_boundary()
-    {
-        var page = Page();
-        var code = PageCodeBehind();
-
-        Assert.Contains("Min=\"@PercentOf(item.DecimalMin)\" Max=\"@PercentOf(item.DecimalMax)\"", page, StringComparison.Ordinal);
-        Assert.Contains("Unit=\"%\"", page, StringComparison.Ordinal);
-        Assert.Contains("Value=\"@GetPercent(item.Key)\"", page, StringComparison.Ordinal);
-
-        // The stored contract is untouched: the draft store still holds the fraction.
-        Assert.Contains("SetDecimal(key, percent is null ? null : percent.Value / 100m)", code, StringComparison.Ordinal);
-
-        // The message is phrased in the unit the field shows.
-        Assert.Contains("Must be between {PercentOf(item.DecimalMin)} and {PercentOf(item.DecimalMax)}%",
-            code, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -225,22 +179,6 @@ public class SettingFieldTests
     }
 
     /// <summary>
-    /// A Toggle row's helper line reaches assistive tech (WCAG 1.3.1 Level A; PR #449, accessibility
-    /// review): every other control type on the page passes <c>AriaDescribedBy</c>, and Toggle rows did not, so the
-    /// description and any server advisory were visible but unannounced. That <see cref="Odyssey.Client.Components.OdsSwitch"/>
-    /// honours it is rendered in <see cref="SettingFieldRenderTests"/>.
-    /// </summary>
-    [Fact]
-    public void Toggle_rows_describe_their_control()
-    {
-        var toggle = Page();
-        var fragment = toggle[toggle.IndexOf("private RenderFragment ToggleControl", StringComparison.Ordinal)..];
-        fragment = fragment[..fragment.IndexOf(";", StringComparison.Ordinal)];
-
-        Assert.Contains("AriaDescribedBy=", fragment, StringComparison.Ordinal);
-    }
-
-    /// <summary>
     /// The claim-locked dimming never composites the helper line (WCAG 1.4.3 Level AA; PR #449,
     /// accessibility review).
     ///
@@ -285,33 +223,6 @@ public class SettingFieldTests
 
         // And the shape the rule is supposed to have, so deleting it outright fails too.
         Assert.Contains(".odc-sfield-tile-ctrl", css, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// A unit-bearing row states its unit in the input rather than in prose (PR #449). Three day-valued
-    /// rows shipped without one, rendering a bare number beside siblings reading "30 days".
-    /// </summary>
-    [Fact]
-    public void Day_valued_rows_carry_their_unit()
-    {
-        var catalogue = PageCodeBehind();
-
-        foreach (var key in new[]
-                 {
-                     "calendarMaxWindowDays", "calendarMaxEventDurationDays",
-                     "contractEndingWindowDays",
-                 })
-        {
-            var start = catalogue.IndexOf($"new(\"{key}\"", StringComparison.Ordinal);
-            Assert.True(start > 0, $"Setting row '{key}' is no longer in the catalogue.");
-
-            // The row ends at the next catalogue entry, or the end of the section.
-            var next = catalogue.IndexOf("new(\"", start + 5, StringComparison.Ordinal);
-            var row = next > 0 ? catalogue[start..next] : catalogue[start..];
-
-            Assert.True(row.Contains("Unit:", StringComparison.Ordinal),
-                $"Setting row '{key}' is day-valued but names no Unit, so it renders a bare number.");
-        }
     }
 
     /// <summary>

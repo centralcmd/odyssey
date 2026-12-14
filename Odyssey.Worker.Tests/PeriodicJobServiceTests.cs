@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Odyssey.Core.Jobs;
 using Odyssey.Worker.Hosting;
 using Xunit;
@@ -9,6 +10,8 @@ namespace Odyssey.Worker.Tests;
 public class PeriodicJobServiceTests
 {
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(5);
+
+    private static readonly DateTimeOffset Start = new(2026, 10, 25, 9, 0, 0, TimeSpan.Zero);
 
     private sealed class RecordingJob(Func<int, CancellationToken, Task>? run = null) : IPeriodicJob
     {
@@ -40,13 +43,13 @@ public class PeriodicJobServiceTests
         public async Task WaitForRunAsync() => Assert.True(await ran.WaitAsync(Wait), "the job did not run");
     }
 
-    private static PeriodicJobService<RecordingJob> Service(RecordingJob job, ManualClock clock) =>
+    private static PeriodicJobService<RecordingJob> Service(RecordingJob job, FakeTimeProvider clock) =>
         new(job, clock, NullLogger<PeriodicJobService<RecordingJob>>.Instance);
 
     [Fact]
     public async Task The_first_run_is_immediate_and_the_next_waits_for_the_interval()
     {
-        var clock = new ManualClock();
+        var clock = new FakeTimeProvider(Start);
         var job = new RecordingJob();
         using var service = Service(job, clock);
 
@@ -67,7 +70,7 @@ public class PeriodicJobServiceTests
     [Fact]
     public async Task A_failed_run_is_logged_and_the_next_run_goes_ahead()
     {
-        var clock = new ManualClock();
+        var clock = new FakeTimeProvider(Start);
         var job = new RecordingJob((number, _) => number == 1 ? throw new InvalidOperationException("boom") : Task.CompletedTask);
         using var service = Service(job, clock);
 
@@ -85,7 +88,7 @@ public class PeriodicJobServiceTests
     [Fact]
     public async Task Stopping_cancels_a_run_in_progress_and_ends_cleanly()
     {
-        var clock = new ManualClock();
+        var clock = new FakeTimeProvider(Start);
         var started = new TaskCompletionSource();
         var job = new RecordingJob(async (_, cancellationToken) =>
         {

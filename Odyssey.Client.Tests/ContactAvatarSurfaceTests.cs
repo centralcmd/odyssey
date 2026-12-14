@@ -8,7 +8,8 @@ namespace Odyssey.Client.Tests;
 /// Source-lints over the client surfaces a contact image touches (issue #86 §3, §5.7) where a render cannot see the
 /// rule: a cap or URL typed as a literal, a component that must not come back, and the contacts card, which loads only
 /// in a browser (<c>OperatingSystem.IsBrowser()</c>). The avatar's and the record card's image, and the crop dialog's
-/// accessibility contract, are rendered in <see cref="RecordImageMarkTests"/> and <see cref="ImageCropDialogTests"/>.
+/// accessibility contract, are rendered in <see cref="RecordImageMarkTests"/>, <see cref="ImageCropDialogTests"/> and
+/// <see cref="ImageCropDialogInteractionTests"/>.
 /// </summary>
 [Trait("Category", "SourceLint")]
 public class ContactAvatarSurfaceTests
@@ -51,30 +52,6 @@ public class ContactAvatarSurfaceTests
         Assert.Contains("Icon=\"@typeMeta.Icon\"", markup, StringComparison.Ordinal);
         Assert.Contains("Accent=\"@typeMeta.Color\"", markup, StringComparison.Ordinal);
         Assert.Contains("AccentSoft=\"@typeMeta.Soft\"", markup, StringComparison.Ordinal);
-    }
-
-    // ── The crop dialog's failure routing (AC 35) ─────────────────────────────────────────────────
-
-    /// <summary>
-    /// Reaching a save, and so either failure, needs the JavaScript crop pipeline to have produced an image, which a
-    /// render test does not run; the rest of the dialog's contract is rendered in <see cref="ImageCropDialogTests"/>.
-    /// </summary>
-    [Fact]
-    public void A_server_failure_is_announced_in_place_and_a_field_failure_is_not()
-    {
-        var markup = CropDialog("OdsImageCropDialog.razor");
-        var code = CropDialog("OdsImageCropDialog.razor.cs");
-
-        // Not attributable to a control → role="alert", focus stays put, and the text is the server's
-        // own ProblemDetails message, which names the actual limit.
-        Assert.Contains("class=\"odc-crop-alert\" role=\"alert\"", markup, StringComparison.Ordinal);
-        Assert.Contains("result.Problem?.Detail", code, StringComparison.Ordinal);
-
-        // Attributable to a control → rendered on that control and focus MOVES there. Deliberately not
-        // role="alert" as well: focusing a control whose description is the error already announces it,
-        // and both would announce it twice.
-        Assert.Contains("_focusDropzone = true", code, StringComparison.Ordinal);
-        Assert.Contains("focusWithin", code, StringComparison.Ordinal);
     }
 
     // ── No client-side copy of a server cap (AC 38's other half) ──────────────────────────────────

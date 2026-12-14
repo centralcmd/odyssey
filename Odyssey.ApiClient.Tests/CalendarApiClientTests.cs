@@ -182,25 +182,12 @@ public class CalendarApiClientTests
     [InlineData(false)]
     public async Task ImportAsync_SendsAllowRemovals_OnlyWhenAsked(bool allowRemovals)
     {
-        string? body = null;
-        var handler = new CapturingBodyHandler(text => body = text);
+        var handler = new RecordingHttpHandler("""{"importedCount":1}""");
         var client = new CalendarApiClient(new OdysseyApi(new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") }));
         var upload = new ApiUpload("mine.ics", "text/calendar", 3, () => new MemoryStream([1, 2, 3]));
 
         await client.ImportAsync(Guid.NewGuid(), upload, allowRemovals);
 
-        Assert.Equal(allowRemovals, body!.Contains("name=allowRemovals", StringComparison.Ordinal));
-    }
-
-    private sealed class CapturingBodyHandler(Action<string> capture) : HttpMessageHandler
-    {
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            capture(await request.Content!.ReadAsStringAsync(cancellationToken));
-            return new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent("""{"importedCount":1}""", System.Text.Encoding.UTF8, "application/json"),
-            };
-        }
+        Assert.Equal(allowRemovals, handler.LastBody!.Contains("name=allowRemovals", StringComparison.Ordinal));
     }
 }

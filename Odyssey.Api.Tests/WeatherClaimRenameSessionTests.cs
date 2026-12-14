@@ -43,7 +43,7 @@ public class WeatherClaimRenameSessionTests
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/weather/points")).StatusCode);
         using var scope = factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<OdysseyContext>();
-        Assert.False(await context.RoleClaims.AnyAsync(c => AuthorizationPolicyTests.RetiredWeatherClaimValues.Contains(c.ClaimValue!)));
+        Assert.False(await context.RoleClaims.AnyAsync(c => RetiredClaimTests.RetiredClaimValues.Contains(c.ClaimValue!)));
     }
 
     /// <summary>The Admin role's claims as a database from before the deploy holds them: the three old values.</summary>
@@ -55,7 +55,7 @@ public class WeatherClaimRenameSessionTests
         context.RoleClaims.RemoveRange(await context.RoleClaims
             .Where(c => c.RoleId == RoleDefinitions.AdminId && renamed.Contains(c.ClaimValue!))
             .ToListAsync());
-        foreach (var value in AuthorizationPolicyTests.RetiredWeatherClaimValues)
+        foreach (var value in RetiredClaimTests.RetiredClaimValues)
         {
             context.RoleClaims.Add(new Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>
             {

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using Odyssey.Core.Locations;
 using Odyssey.Core;
 using Odyssey.Context;
@@ -11,13 +12,6 @@ public class PropertySmartTagServiceTests
 {
     // Deliberately NOT the shipped 20, so a service reading a constant instead of the setting fails.
     private const int SmartTagCap = 3;
-
-    private sealed class MovableTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        public DateTimeOffset Now { get; set; } = now;
-
-        public override DateTimeOffset GetUtcNow() => Now;
-    }
 
     private static async Task<Guid> SeedProperty(OdysseyContext context) =>
         (await new PropertyService(context, TestContextFactory.ContactLookup(context)).Create(PropertyTestData.House(), userId: null, claims: LocationClaims.Trusted)).PropertyId;
@@ -89,14 +83,14 @@ public class PropertySmartTagServiceTests
     public async Task GetSmartTags_IsOldestAssociationFirst_AndRemoveReportsAbsence()
     {
         await using var context = TestContextFactory.Create();
-        var clock = new MovableTimeProvider(new DateTimeOffset(2026, 1, 2, 0, 0, 0, TimeSpan.Zero));
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 1, 2, 0, 0, 0, TimeSpan.Zero));
         var service = new PropertySmartTagService(context, new FakePropertyLimitsLookup(), clock);
         var propertyId = await SeedProperty(context);
         var later = await SeedTag(context, "A-later");
         var earlier = await SeedTag(context, "Z-earlier");
 
         await service.AddSmartTag(propertyId, later);
-        clock.Now = clock.Now.AddDays(-1);
+        clock.AdjustTime(clock.GetUtcNow().AddDays(-1));
         await service.AddSmartTag(propertyId, earlier);
 
         Assert.Equal(["Z-earlier", "A-later"], (await service.GetSmartTags(propertyId))!.Select(t => t.Name));

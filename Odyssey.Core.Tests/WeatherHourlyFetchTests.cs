@@ -28,9 +28,9 @@ public class WeatherHourlyFetchTests
 
     private sealed class Fixture : IDisposable
     {
-        public Fixture()
+        public Fixture(DateTimeOffset? start = null)
         {
-            H = new WeatherTestHarness(Morning);
+            H = new WeatherTestHarness(start ?? Morning);
             H.Secrets.Frost = SecretResult.Found("client-id");
             var services = new ServiceCollection().AddScoped(_ => H.NewContext()).BuildServiceProvider();
             Pause = new WeatherFrostPause(services.GetRequiredService<IServiceScopeFactory>());
@@ -319,7 +319,7 @@ public class WeatherHourlyFetchTests
         Assert.Single(f.Source.Calls);
         Assert.Equal(Utc("2026-11-08T00:00:00"), (await f.ScheduleAsync()).NextHourlyFetchAfterUtc);
 
-        f.H.Time.Now = new DateTimeOffset(2026, 11, 8, 0, 0, 0, TimeSpan.Zero);
+        f.H.Time.SetUtcNow(new DateTimeOffset(2026, 11, 8, 0, 0, 0, TimeSpan.Zero));
         Assert.True(await f.RunAsync(id));
         Assert.Equal(1, (await f.ScheduleAsync()).HourlyRequestsUsed);
     }
@@ -368,8 +368,7 @@ public class WeatherHourlyFetchTests
     [Fact]
     public async Task The_recheck_across_the_spring_change_asks_a_window_one_hour_short()
     {
-        using var f = new Fixture();
-        f.H.Time.Now = new DateTimeOffset(2026, 4, 1, 10, 0, 0, TimeSpan.Zero);
+        using var f = new Fixture(new DateTimeOffset(2026, 4, 1, 10, 0, 0, TimeSpan.Zero));
         var id = await f.CreateAsync(true, W("2026-03-01"));
         await f.ResolveDailyAsync(id);
         await f.MatchHourlyAsync(id);

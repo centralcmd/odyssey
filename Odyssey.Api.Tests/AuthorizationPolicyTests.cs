@@ -248,26 +248,6 @@ public class AuthorizationPolicyTests
         Assert.Equal(["Admin"], holders);
     }
 
-    /// <summary>The three values issue #387 §7.2 renamed away. Release notes and the changelog name them; nothing else may.</summary>
-    internal static readonly string[] RetiredWeatherClaimValues =
-        ["weather.locations.read", "weather.locations.update", "weather.history.delete"];
-
-    /// <summary>
-    /// Issue #387 AC 9: no role holds a retired weather value, so <c>RoleClaimSeeder</c> — which reconciles
-    /// <c>AspNetRoleClaims</c> to this mapping, removals included — revokes them on its next run.
-    /// </summary>
-    [Fact]
-    public void No_role_holds_a_retired_weather_claim_value()
-    {
-        Assert.All(RetiredWeatherClaimValues, value => Assert.DoesNotContain(value, RolePermissions.AllClaims));
-        Assert.All(MappedRoles(), role => Assert.Empty(role.Claims.Intersect(RetiredWeatherClaimValues, StringComparer.Ordinal)));
-        var constants = typeof(PermissionClaims)
-            .GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
-            .Where(field => field.IsLiteral)
-            .Select(field => (string)field.GetRawConstantValue()!);
-        Assert.Empty(constants.Intersect(RetiredWeatherClaimValues, StringComparer.Ordinal));
-    }
-
     /// <summary>
     /// Issue #387 §7.2, AC 10: linking a place to a weather point needs <c>locations.update</c> and
     /// <c>weather.read</c>; the holders of both are exactly Admin, Owner and User, and Guest lacks the first.

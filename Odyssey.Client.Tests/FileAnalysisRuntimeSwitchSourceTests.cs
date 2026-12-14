@@ -4,13 +4,13 @@ using Xunit;
 namespace Odyssey.Client.Tests;
 
 /// <summary>
-/// Source-lints for the client half of issue #439 — the Analyze affordance's dependence on the live
-/// switch, and the re-prompt after a <c>409 disclosure_changed</c>.
+/// Source-lints for the client half of issue #439: the re-prompt after a <c>409 disclosure_changed</c>, and no
+/// page copy of the base URL or the switch.
 ///
 /// <para>
-/// Text checks only where a render cannot see the rule: the files section loads its availability flag only in a
-/// browser (<c>OperatingSystem.IsBrowser()</c>), and the re-prompt's focus move is not observable under bUnit. The
-/// re-prompt itself, the echoed disclosure version and the fallback's switch are rendered in
+/// Text checks only where a render cannot see the rule: the re-prompt's focus move is not observable under bUnit.
+/// The Analyze affordance's dependence on the live switch is rendered in <see cref="FileAnalysisRuntimeSwitchTests"/>;
+/// the re-prompt itself, the echoed disclosure version and the fallback's switch in
 /// <see cref="FileAnalysisQueuedDialogTests"/> and <see cref="FileAnalysisConsentPanelTests"/>.
 /// </para>
 ///
@@ -26,60 +26,12 @@ namespace Odyssey.Client.Tests;
 [Trait("Category", "SourceLint")]
 public class FileAnalysisRuntimeSwitchSourceTests
 {
-    private static string AccountFilesSection =>
-        File.ReadAllText(Path.Combine(
-            ClientSource.Root, "Pages", "Finance", "AccountFilesSection.razor.cs"));
-
     private static string DialogCodeBehind =>
         ClientSource.CodeBehind("Pages/Finance/FileAnalysisDialog.razor.cs");
 
     private static string DialogMarkup =>
         File.ReadAllText(Path.Combine(
             ClientSource.Root, "Pages", "Finance", "FileAnalysisDialog.razor"));
-
-    // ── AC 53 — with the switch off, the affordance is GONE ──────────────────────────────────────
-
-    /// <summary>
-    /// The Analyze menu item is bound to the fetched <c>enabled</c> flag, and with the switch off it
-    /// is not rendered at all (Odyssey Design System · components/Menu): an action that cannot be
-    /// taken is absent from the menu rather than dimmed with an explanation, so the consent gate is
-    /// never opened for a transfer that cannot happen.
-    ///
-    /// <para>
-    /// The negative assertions are the load-bearing half. The binding alone would still pass if the
-    /// item re-acquired an explanatory note, which is the shape this deliberately moved away from —
-    /// a reason a reader can only reach by opening the menu is not where the reason belongs.
-    /// </para>
-    /// </summary>
-    [Fact]
-    public void TheAnalyzeMenuItem_IsWithheldEntirely_WhenTheLiveSwitchIsOff()
-    {
-        var source = AccountFilesSection;
-
-        Assert.Contains("Disabled = !_analysisEnabled", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("AI document analysis is turned off", source, StringComparison.Ordinal);
-
-        var items = System.Text.RegularExpressions.Regex.Matches(source, @"new OdsMenuItem\s*\{[^}]*\}");
-        Assert.NotEmpty(items);
-        Assert.All(items, match =>
-            Assert.DoesNotContain("Description", match.Value, StringComparison.Ordinal));
-    }
-
-    /// <summary>
-    /// The flag comes from the disclosure cache, not from a local default. <c>IsResolved</c> is part of
-    /// the condition, so an unresolved fetch leaves the affordance disabled rather than optimistically
-    /// enabled.
-    /// </summary>
-    [Fact]
-    public void TheAvailabilityFlag_IsFetched_AndRequiresAResolvedDisclosure()
-    {
-        var source = AccountFilesSection;
-
-        Assert.Contains("Disclosures.GetAsync()", source, StringComparison.Ordinal);
-        Assert.Contains("Disclosures.IsResolved && disclosure.Enabled", source, StringComparison.Ordinal);
-    }
-
-    // ── AC 54 — an unresolved disclosure is never treated as "on" ────────────────────────────────
 
     // ── AC 55 — the re-prompt ────────────────────────────────────────────────────────────────────
 

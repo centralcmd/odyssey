@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
 using Odyssey.Api.Email;
 using Odyssey.Api.Tests.Infrastructure;
 using Odyssey.Testing.Logging;
@@ -173,7 +174,7 @@ public class EmailSendThrottleTests
     private static (EmailSendThrottle Throttle, FakeTimeProvider Time, RecordingLogger<EmailSendThrottle> Logger)
         CreateThrottle()
     {
-        var time = new FakeTimeProvider();
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
         var logger = new RecordingLogger<EmailSendThrottle>();
 
         return (new EmailSendThrottle(time, logger), time, logger);
@@ -183,13 +184,4 @@ public class EmailSendThrottleTests
 
     private static ReadOnlyMemory<byte> Key(string value) =>
         System.Text.Encoding.UTF8.GetBytes(value);
-
-    private sealed class FakeTimeProvider : TimeProvider
-    {
-        private DateTimeOffset now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
-
-        public override DateTimeOffset GetUtcNow() => now;
-
-        public void Advance(TimeSpan amount) => now = now.Add(amount);
-    }
 }
