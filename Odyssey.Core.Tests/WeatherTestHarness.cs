@@ -97,6 +97,9 @@ internal sealed class StubObservationSource : IWeatherObservationSource
 
     public List<IReadOnlyCollection<string>> DailyStations { get; } = [];
 
+    /// <summary>When set, answers every lookup in place of <see cref="StationId"/> and <see cref="Stations"/>.</summary>
+    public Func<WeatherMeasureGroup, StationLookupResult>? Lookup { get; set; }
+
     /// <summary>Runs while a station lookup is "out" — how a test fences a lookup off mid-call.</summary>
     public Func<Task>? DuringLookup { get; set; }
 
@@ -108,6 +111,11 @@ internal sealed class StubObservationSource : IWeatherObservationSource
         if (DuringLookup is { } during)
         {
             await during();
+        }
+
+        if (Lookup is { } lookup)
+        {
+            return lookup(group);
         }
 
         var id = Stations.TryGetValue(group, out var station) ? station : StationId;

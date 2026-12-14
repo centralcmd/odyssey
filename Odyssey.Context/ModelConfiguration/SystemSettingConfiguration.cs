@@ -123,6 +123,8 @@ internal sealed class SystemSettingConfiguration : IEntityTypeConfiguration<Syst
             new SystemSetting { Key = SystemSettingsKeys.WeatherAlertsRefreshIntervalMinutes, Value = "720", UpdatedAt = seededAt },
             new SystemSetting { Key = SystemSettingsKeys.WeatherAirQualityRefreshIntervalMinutes, Value = "60", UpdatedAt = seededAt },
             new SystemSetting { Key = SystemSettingsKeys.WeatherFeedBackfillDailyLimit, Value = "250", UpdatedAt = seededAt },
+            // Hourly measured history (issue #724): 48 hourly Frost requests per point a day.
+            new SystemSetting { Key = SystemSettingsKeys.WeatherHourlyDailyRequestLimit, Value = "48", UpdatedAt = seededAt },
             new SystemSetting { Key = SystemSettingsKeys.WeatherAlertsLanguage, Value = "en", UpdatedAt = seededAt },
             // The file-analysis kill switch, model and destination (issue #439). Seeded to today's
             // effective values, so a default install is behaviourally identical: analysis OFF,
