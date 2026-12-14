@@ -270,6 +270,7 @@ public partial class WeatherPointDialog
         _tz = p.Site.TimeZoneId;
         _forecast = p.ForecastEnabled;
         _history = p.HistoryEnabled;
+        _hourly = p.HourlyHistoryEnabled;
         _tracked = p.IsTracked;
         foreach (var feed in WeatherPointFeedSwitch.All)
         {
@@ -547,6 +548,7 @@ public partial class WeatherPointDialog
         _submitted = true;
         _conflict = null;
         _trackedError = null;
+        _hourlyError = null;
         _feedErrors.Clear();
         _feedProblem = null;
         _note = null;
@@ -607,6 +609,8 @@ public partial class WeatherPointDialog
         request.ForecastEnabled = _forecast;
         request.HistoryEnabled = _history;
         request.IsTracked = _forecast && _tracked;
+        // Never on without history, which the server refuses.
+        request.HourlyHistoryEnabled = _history && _hourly;
         request.HistoryWindows = WindowsRequest;
         // All four, never null from this client: the dialog is the single source of the point's state.
         request.AlertsEnabled = _feedOn[WeatherFeedKind.Alerts];
@@ -654,6 +658,7 @@ public partial class WeatherPointDialog
             ForecastEnabled = _forecast,
             HistoryEnabled = _history,
             IsTracked = _forecast && _tracked,
+            HourlyHistoryEnabled = _history && _hourly,
             HistoryWindows = WindowsRequest,
             AlertsEnabled = _feedOn[WeatherFeedKind.Alerts],
             SunEnabled = _feedOn[WeatherFeedKind.Sun],
@@ -689,6 +694,11 @@ public partial class WeatherPointDialog
     /// <summary>Server validation lands in the same places as the client's, keyed by the server's field names.</summary>
     private async Task ShowProblemAsync(HttpStatusCode status, ApiProblem? problem)
     {
+        if (await ShowHourlyProblemAsync(status, problem))
+        {
+            return;
+        }
+
         if (problem?.ErrorFor("isTracked") is { } tracked)
         {
             _trackedError = Cap is { } cap

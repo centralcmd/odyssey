@@ -36,6 +36,7 @@ public sealed class WeatherSettingsLookup(
         SystemSettingsKeys.WeatherAlertsRefreshIntervalMinutes,
         SystemSettingsKeys.WeatherAirQualityRefreshIntervalMinutes,
         SystemSettingsKeys.WeatherFeedBackfillDailyLimit,
+        SystemSettingsKeys.WeatherHourlyDailyRequestLimit,
         SystemSettingsKeys.WeatherAlertsLanguage,
     ];
 
@@ -81,6 +82,13 @@ public sealed class WeatherSettingsLookup(
         SystemSettingsBounds.WeatherFeedBackfillDailyLimitMin,
         SystemSettingsBounds.WeatherFeedBackfillDailyLimitMax);
 
+    /// <summary>Issue #724: like the backfill limit, a degraded read resolves smaller.</summary>
+    private static readonly IntSettingSpec HourlyDailyLimit = new(
+        SystemSettingsKeys.WeatherHourlyDailyRequestLimit,
+        SystemSettingsDefaults.WeatherHourlyDailyRequestLimit,
+        SystemSettingsBounds.WeatherHourlyDailyRequestLimitMin,
+        SystemSettingsBounds.WeatherHourlyDailyRequestLimitMax);
+
     private readonly IntSettingResolver resolver = new(cache, logger, CacheKey);
 
     public async Task<WeatherSettings> GetAsync(CancellationToken cancellationToken = default)
@@ -97,9 +105,11 @@ public sealed class WeatherSettingsLookup(
         var alertsInterval = resolver.Resolve(AlertsInterval, values, readFailed);
         var airQualityInterval = resolver.Resolve(AirQualityInterval, values, readFailed);
         var backfillLimit = resolver.Resolve(BackfillDailyLimit, values, readFailed);
+        var hourlyLimit = resolver.Resolve(HourlyDailyLimit, values, readFailed);
 
         var degraded = readFailed || interval.IsDegraded || maxTracked.IsDegraded || nearest.IsDegraded
-            || alertsInterval.IsDegraded || airQualityInterval.IsDegraded || backfillLimit.IsDegraded;
+            || alertsInterval.IsDegraded || airQualityInterval.IsDegraded || backfillLimit.IsDegraded
+            || hourlyLimit.IsDegraded;
         string? contact = null;
         if (values.TryGetValue(SystemSettingsKeys.WeatherUserAgentContact, out var storedContact) && storedContact.Length > 0)
         {
@@ -142,7 +152,8 @@ public sealed class WeatherSettingsLookup(
 
         var settings = new WeatherSettings(
             contact, interval.Value, maxTracked.Value, householdDefault, degraded, nearest.Value,
-            alertsInterval.Value, airQualityInterval.Value, backfillLimit.Value, language);
+            alertsInterval.Value, airQualityInterval.Value, backfillLimit.Value, language,
+            hourlyLimit.Value);
         if (!degraded)
         {
             cache.Set(CacheKey, settings, IntSettingResolver.CacheTtl);

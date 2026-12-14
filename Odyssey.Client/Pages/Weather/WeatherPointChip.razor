@@ -2,7 +2,8 @@
 @using Odyssey.Dtos.Journal
 @* The weather point row chip (design system · Weather.jsx WeatherPointChip): the state in words, never colour alone.
    Then one compact chip per enabled MET feed (issue #699 §3.4; WeatherPointFeedChips), words only; a suspended or
-   failing feed adds "· problem" in the warning tone, which only repeats the text. None while purging. *@
+   failing feed adds "· problem" in the warning tone, which only repeats the text. Before them, "Hourly history"
+   while it takes effect (issue #724). None while purging. *@
 
 @if (PurgeInProgress)
 {
@@ -27,6 +28,12 @@ else
 
 @if (!PurgeInProgress)
 {
+    @* Hourly history (issue #724) only while it takes effect: Historical data on. *@
+    @if (HistoryEnabled && HourlyHistoryEnabled)
+    {
+        <OdsChip Tone="OdsChipTone.Outline" Class="sm">Hourly history</OdsChip>
+    }
+
     @foreach (var feed in Feeds.Where(f => f.Enabled))
     {
         var problem = feed.TrackingSuspended || feed.FailureKind is not null;
@@ -41,4 +48,5 @@ else
     [Parameter] public bool ForecastEnabled { get; set; }
     [Parameter] public bool HistoryEnabled { get; set; }
     [Parameter] public bool PurgeInProgress { get; set; }
+    [Parameter] public bool HourlyHistoryEnabled { get; set; }
 }

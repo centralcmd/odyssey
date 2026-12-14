@@ -158,21 +158,8 @@ public class SystemSettingsApiTests(SystemSettingsApiTests.Host host) : SharedAp
         await context.Database.EnsureCreatedAsync();
 
         var rows = await context.SystemSettings.AsNoTracking().ToListAsync();
-        // 59 before issue #437, +3 for the Subscriptions summary limits, +4 for the mail transport
-        // and the public link origin (issue #8), +1 for the per-contract term cap (issue #135), +3
-        // for the Contracts summary windows and its next-charge row cap, +1 for the per-contract
-        // smart-tag cap (issue #166), then -3 when the standalone subscriptions feature was removed
-        // and -5 when the standalone insurance-policy feature was, then +1 for the per-property
-        // smart-tag cap (issue #167), then +4 for weather (issue #348), then +2 for the exchange-rate sync
-        // start date and interval (issue #349), then +1 for the file-storage deletion grace (issue #346), then +1
-        // for the background-job run retention (issue #409), then -1 for the retired match vocabulary cap
-        // and +2 for the extraction and match prompt guidance (issue #433), then +3 for the instrument-price
-        // settings (issue #446), then +9 for the news reader (issue #470), then +2 for the OPML import caps (issue #508),
-        // then +1 for the calendar link cap (issue #521), then +4 for podcasts (issue #556), then +2 for AI recipe import (issue #602),
-        // then +1 for the full-article extraction page-size cap (issue #605), then +2 for AI extraction (issue #605 Phase 2),
-        // then +1 for the per-fetch item cap, then +1 for the nearest-weather-point cutoff (issue #665), then +4 for the
-        // weather feeds (issue #696).
-        Assert.Equal(104, rows.Count);
+        // One row per key in the catalogue; the newest is issue #724's hourly request limit.
+        Assert.Equal(105, rows.Count);
         Assert.Equal(SystemSettingsKeys.AllKeys.OrderBy(k => k), rows.Select(r => r.Key).OrderBy(k => k));
     }
 

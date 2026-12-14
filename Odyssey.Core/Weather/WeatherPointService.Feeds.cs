@@ -173,6 +173,38 @@ public partial class WeatherPointService
         }
     }
 
+    /// <summary>
+    /// At most <c>WeatherMaxTrackedPoints</c> points with hourly history on (issue #724 §5), counted under the cap gate
+    /// in the caller's transaction: a <c>422</c> keyed <c>hourlyHistoryEnabled</c>.
+    /// </summary>
+    private async Task EnsureHourlyCapacityAsync(Guid? pointId, WeatherSettings configured, CancellationToken cancellationToken)
+    {
+        await WeatherCapGates.EnterAsync(context, WeatherCapGates.HourlyHistory, cancellationToken);
+        var count = await WeatherCapGates.CountHourlyAsync(context, pointId, cancellationToken);
+        if (count >= configured.MaxTrackedPoints)
+        {
+            throw new DomainUnprocessableException(
+                $"{configured.MaxTrackedPoints} of {configured.MaxTrackedPoints} weather points already keep hourly history. Turn it off for another point, or raise the limit in System settings.",
+                HourlyField);
+        }
+    }
+
+    private const string HourlyField = "hourlyHistoryEnabled";
+
+    private static DomainUnprocessableException HourlyNeedsHistory() =>
+        new("Hourly history needs measured history on. Turn measured history on first.", HourlyField);
+
+    /// <summary>Every hourly progress column back to its start; the day's request budget stays.</summary>
+    private static void ResetHourly(WeatherPointSchedule schedule)
+    {
+        schedule.HourlyCheckedAtUtc = null;
+        schedule.HourlyChunkDays = WeatherHourlyRules.DefaultChunkDays;
+        schedule.HourlyChunkCeilingDays = null;
+        schedule.HourlyFailureKind = null;
+        schedule.HourlyConsecutiveFailures = 0;
+        schedule.NextHourlyFetchAfterUtc = null;
+    }
+
     private async Task EnsureTrackedCapacityAsync(Guid? pointId, WeatherSettings configured, CancellationToken cancellationToken)
     {
         var tracked = await TrackedQueue(context).CountAsync(p => p.WeatherPointId != pointId, cancellationToken);

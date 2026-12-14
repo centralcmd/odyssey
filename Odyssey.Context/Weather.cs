@@ -68,6 +68,15 @@ public class WeatherPoint
     public bool AirQualityEnabled { get; set; }
 
     /// <summary>
+    /// Hourly measured history (issue #724): effective only while <see cref="HistoryEnabled"/> is on and the point is not
+    /// purging. Turning history off keeps the switch; turning this off keeps the stored hours.
+    /// </summary>
+    public bool HourlyHistoryEnabled { get; set; }
+
+    /// <summary>When <see cref="HourlyHistoryEnabled"/> last turned on: the hourly queue's order (issue #724).</summary>
+    public DateTime? HourlyHistoryEnabledAt { get; set; }
+
+    /// <summary>
     /// The Admin's concurrency token, rotated only by Admin writes (create, <c>PUT</c>, purge start). The fetch fence
     /// is <see cref="WeatherPointSchedule.Version"/>; the two guard different writers, so a background fetch never
     /// makes an Admin's <c>PUT</c> a spurious <c>409</c>.
@@ -155,6 +164,28 @@ public class WeatherPointSchedule
     public WeatherFetchFailureKind? ObservationFailureKind { get; set; }
 
     public int ObservationConsecutiveFailures { get; set; }
+
+    /// <summary>When the last hourly re-check of the newest days was sent (issue #724): its 6-hour cadence.</summary>
+    public DateTime? HourlyCheckedAtUtc { get; set; }
+
+    /// <summary>The UTC day <see cref="HourlyRequestsUsed"/> counts; a claim on another day resets it.</summary>
+    public DateOnly? HourlyBudgetDateUtc { get; set; }
+
+    /// <summary>Every hourly Frost request (lookup, re-check, backfill) claimed on <see cref="HourlyBudgetDateUtc"/>.</summary>
+    public int HourlyRequestsUsed { get; set; }
+
+    /// <summary>The local days one hourly request asks for; halved by an answer at the size cap, doubled by a full success.</summary>
+    public int HourlyChunkDays { get; set; } = WeatherHourlyRules.DefaultChunkDays;
+
+    /// <summary>The smallest chunk that has hit the size cap for this point: doubling never reaches it again.</summary>
+    public int? HourlyChunkCeilingDays { get; set; }
+
+    public WeatherFetchFailureKind? HourlyFailureKind { get; set; }
+
+    public int HourlyConsecutiveFailures { get; set; }
+
+    /// <summary>The hourly step's own backoff: an hourly failure never delays the daily step.</summary>
+    public DateTime? NextHourlyFetchAfterUtc { get; set; }
 }
 
 /// <summary>One forecast as MET issued it for one site. Append-only.</summary>
@@ -668,4 +699,128 @@ public class WeatherAirQualityStep
     [Precision(6, 1)] public decimal? Pm10 { get; set; }
     [Precision(6, 1)] public decimal? Pm25 { get; set; }
     [Precision(6, 1)] public decimal? O3 { get; set; }
+}
+
+/// <summary>
+/// One measured hour of one site of a point (issue #724): the latest accepted Frost answer for it. Upserted per measure
+/// group, never appended. <see cref="HourUtc"/> is the start of the UTC hour the values describe. RESTRICT to the point:
+/// a point delete goes through the batched purger.
+/// </summary>
+[PrimaryKey(nameof(WeatherPointId), nameof(HourUtc), nameof(SiteVersion))]
+public class WeatherObservationHour
+{
+    public Guid WeatherPointId { get; set; }
+
+    public DateTime HourUtc { get; set; }
+
+    public int SiteVersion { get; set; }
+
+    /// <summary>Copies of the station each group's value came from; no key, like the daily columns.</summary>
+    [StringLength(WeatherRules.StationIdMaxLength)]
+    public string? TemperatureStationId { get; set; }
+
+    [StringLength(WeatherRules.StationIdMaxLength)]
+    public string? PrecipitationStationId { get; set; }
+
+    [StringLength(WeatherRules.StationIdMaxLength)]
+    public string? WindStationId { get; set; }
+
+    [Precision(4, 1)] public decimal? AirTemperatureC { get; set; }
+    [Precision(5, 1)] public decimal? PrecipitationMm { get; set; }
+    [Precision(4, 1)] public decimal? WindSpeedMps { get; set; }
+    [Precision(4, 1)] public decimal? MaxWindGustMps { get; set; }
+
+    public DateTime FetchedAtUtc { get; set; }
+}
+
+/// <summary>
+/// The Frost station one measure group of a point is measured at hourly, for the current site (issue #724): the hourly
+/// twin of <see cref="WeatherStation"/>. A null <see cref="StationId"/> is a lookup that found nothing in reach.
+/// Temperature, precipitation and wind only. Cascades with the point.
+/// </summary>
+[PrimaryKey(nameof(WeatherPointId), nameof(Group))]
+public class WeatherHourlyStation
+{
+    public Guid WeatherPointId { get; set; }
+
+    public WeatherMeasureGroup Group { get; set; }
+
+    [StringLength(WeatherRules.StationIdMaxLength)]
+    public string? StationId { get; set; }
+
+    [StringLength(WeatherRules.StationNameMaxLength)]
+    public string? Name { get; set; }
+
+    [Precision(5, 1)] public decimal? DistanceKm { get; set; }
+
+    public int? AltitudeMeters { get; set; }
+
+    /// <summary>The group's daily station was chosen, so a day and its hours come from one station.</summary>
+    public bool SameAsDaily { get; set; }
+
+    public DateTime ResolvedAtUtc { get; set; }
+}
+
+/// <summary>
+/// A station that passed the nearest-station filter, kept between the two calls of an hourly station lookup (issue
+/// #724). At most 11 per (point, group). Cascades with the point.
+/// </summary>
+[PrimaryKey(nameof(WeatherPointId), nameof(Group), nameof(StationId))]
+public class WeatherHourlyStationCandidate
+{
+    public Guid WeatherPointId { get; set; }
+
+    public WeatherMeasureGroup Group { get; set; }
+
+    [StringLength(WeatherRules.StationIdMaxLength)]
+    public required string StationId { get; set; }
+
+    [StringLength(WeatherRules.StationNameMaxLength)]
+    public string? Name { get; set; }
+
+    [Precision(5, 1)] public decimal DistanceKm { get; set; }
+
+    public int? AltitudeMeters { get; set; }
+}
+
+/// <summary>
+/// A range of point-local dates of one site whose hours were requested and stored (issue #724): the hourly twin of
+/// <see cref="WeatherObservationCoverage"/>, never over the newest re-checked days. Cascades with the point.
+/// </summary>
+[PrimaryKey(nameof(WeatherPointId), nameof(SiteVersion), nameof(FromDate))]
+public class WeatherObservationHourCoverage
+{
+    public Guid WeatherPointId { get; set; }
+
+    public int SiteVersion { get; set; }
+
+    public DateOnly FromDate { get; set; }
+
+    public DateOnly ToDate { get; set; }
+}
+
+/// <summary>
+/// A provider's instance-wide pause after a rate limit (issue #724). Frost limits per client id, not per point, so one
+/// <c>429</c> pauses every Frost call. Writes only ever raise <see cref="PausedUntilUtc"/>. Not keyed on a point.
+/// </summary>
+public class WeatherProviderPause
+{
+    [Key]
+    [StringLength(WeatherHourlyRules.ProviderMaxLength)]
+    public required string Provider { get; set; }
+
+    public DateTime PausedUntilUtc { get; set; }
+
+    public WeatherFetchFailureKind Reason { get; set; }
+}
+
+/// <summary>
+/// A sentinel row locked <c>FOR UPDATE</c> to serialise a cap check (issue #724): the hourly switch's count and write
+/// run under it in one transaction. Not keyed on a point.
+/// </summary>
+public class WeatherCapGate
+{
+    [Key]
+    [StringLength(WeatherHourlyRules.CapGateNameMaxLength)]
+    public required string Name { get; set; }
 }
