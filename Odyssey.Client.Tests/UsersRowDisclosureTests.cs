@@ -36,7 +36,7 @@ public class UsersRowDisclosureTests
 {
     static UsersRowDisclosureTests() => BunitContext.DefaultWaitTimeout = TimeSpan.FromSeconds(10);
 
-    private static readonly ExistingUser[] People =
+    internal static readonly ExistingUser[] People =
     [
         new() { Id = "u-1", UserName = "ada", Email = "ada@example.test", Role = "Admin", Enabled = true, EmailConfirmed = true },
         new() { Id = "u-2", UserName = "bob", Email = "bob@example.test", Role = "User", Enabled = true },
@@ -49,7 +49,7 @@ public class UsersRowDisclosureTests
     /// is cleared by hand — the one private field touched, because that flag has no seam outside a
     /// browser and the alternative is not rendering the page at all.
     /// </summary>
-    private static (BunitContext Ctx, IRenderedComponent<UsersPage> Cut) RenderUsers()
+    internal static (BunitContext Ctx, IRenderedComponent<UsersPage> Cut) RenderUsers()
     {
         var ctx = new BunitContext();
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
