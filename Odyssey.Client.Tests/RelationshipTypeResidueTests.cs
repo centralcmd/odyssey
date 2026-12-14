@@ -23,7 +23,7 @@ namespace Odyssey.Client.Tests;
 /// the schema disagreeing with nothing in the repository to catch it.
 /// </para>
 /// <para>
-/// The design system is not swept: it is no longer in the repository (it lives in a claude.ai
+/// The design system is not swept: it is not in the repository (it lives in a claude.ai
 /// artifact, <c>.claude/design-system-artifact.md</c>), and nothing in the shipped app loads it. Its
 /// camelCase <c>relationshipType</c> residue is a design-system correction, tracked in issue #54.
 /// </para>

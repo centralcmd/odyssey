@@ -392,7 +392,7 @@ public class OdsTypeSelectListboxTests
 
     /// <summary>
     /// Re-choosing the current value raises nothing — but it still has to close. These rows are not
-    /// MudMenuItems, so MudBlazor no longer closes the popover for us.
+    /// MudMenuItems, so MudBlazor does not close the popover for us.
     /// </summary>
     [Fact]
     public void Re_choosing_the_current_option_closes_without_reporting_a_change()
@@ -462,12 +462,9 @@ public class OdsTypeSelectListboxTests
     /// open the list.
     ///
     /// <para>
-    /// This used to be the opposite assertion. While the trigger sat inside MudMenu's
-    /// <c>ActivatorContent</c>, MudBlazor's <c>div role="button"</c> wrapper toggled the menu on the
-    /// keydown and the browser's synthesised click toggled it again, so the component ignored
-    /// <c>Detail == 0</c> clicks to keep the pair from cancelling. Issue #255 removed the wrapper —
-    /// the trigger is OdsPopupMenu's own button beside the MudMenu — so the keyboard click is now the
-    /// ONLY activation, and ignoring it would make the field impossible to open from the keyboard.
+    /// The trigger is OdsPopupMenu's own button beside the MudMenu, not inside a MudBlazor
+    /// <c>div role="button"</c> wrapper that would toggle the menu on the keydown as well (issue #255),
+    /// so the keyboard click is the ONLY activation, and ignoring it would make the field impossible to open from the keyboard.
     /// </para>
     /// </summary>
     [Fact]

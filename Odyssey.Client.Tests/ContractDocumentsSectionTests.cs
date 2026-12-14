@@ -18,12 +18,12 @@ namespace Odyssey.Client.Tests;
 /// <c>ui_kits/web/Contracts.jsx</c>, the ContractDetail documents section).
 /// </summary>
 /// <remarks>
-/// With no documents the design system renders the empty LINE alone — no table. The implementation
-/// used to hand the line to the table as its <c>Empty</c> slot instead, which headed a single
-/// "none yet" cell with the four sortable column headers and the pager frame: chrome describing
-/// rows that do not exist, and controls a keyboard user tabs through before reaching the sentence
-/// saying there is nothing to sort. Parties, Terms and Events all take the standalone form, so the
-/// table-headed one also read as a different kind of emptiness than its three sibling sections.
+/// With no documents the design system renders the empty LINE alone — no table. Handing the line
+/// to the table as its <c>Empty</c> slot would head a single "none yet" cell with the four sortable
+/// column headers and the pager frame: chrome describing rows that do not exist, and controls a
+/// keyboard user tabs through before reaching the sentence saying there is nothing to sort. Parties,
+/// Terms and Events all take the standalone form, so a table-headed one would also read as a
+/// different kind of emptiness than its three sibling sections.
 /// </remarks>
 public class ContractDocumentsSectionTests
 {

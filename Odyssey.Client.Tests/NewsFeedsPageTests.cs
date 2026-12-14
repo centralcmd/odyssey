@@ -452,7 +452,7 @@ public class NewsFeedsPageTests
 
     /// <summary>
     /// With every Status member ticked, pausing a feed keeps its card: a paused feed's health is Paused, which no health
-    /// member names, so the ticked Paused lifecycle member vouches for it (regression: the card used to vanish).
+    /// member names, so the ticked Paused lifecycle member vouches for it (regression: the card must not vanish).
     /// </summary>
     [Fact]
     public async Task Pausing_a_feed_with_every_status_member_ticked_keeps_its_card()

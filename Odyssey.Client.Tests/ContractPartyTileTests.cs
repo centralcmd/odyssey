@@ -368,7 +368,7 @@ public class ContractPartyTileTests
     /// Detach are both live, and neither carries a disabled state or a reason for one.
     ///
     /// <para>
-    /// The detail view no longer takes an archive flag at all, so the archived case is the same
+    /// The detail view takes no archive flag at all, so the archived case is the same
     /// render as any other; what this pins is that nothing re-introduces a gate under a different
     /// name.
     /// </para>

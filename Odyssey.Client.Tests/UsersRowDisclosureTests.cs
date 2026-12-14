@@ -23,12 +23,12 @@ namespace Odyssey.Client.Tests;
 /// The <c>/users</c> row is not a button (issue #273, WCAG 2.2 SC 4.1.2, axe <c>nested-interactive</c>).
 ///
 /// <para>
-/// Every body row used to be <c>&lt;tr role="button" tabindex="0" aria-expanded&gt;</c> holding the
+/// A body row must not be <c>&lt;tr role="button" tabindex="0" aria-expanded&gt;</c> holding the
 /// "More actions" menu and the expand chevron. A <c>button</c> role has presentational children, so a
-/// screen reader announced one button named after every cell, and the keyboard met two tab stops per
-/// row. The design-system RecordTable never modelled the row as the control: the chevron is the only
+/// screen reader would announce one button named after every cell, and the keyboard would meet two tab
+/// stops per row. The design-system RecordTable never models the row as the control: the chevron is the only
 /// disclosure, and the row click is a pointer convenience. These render the real page and assert that
-/// shape, then that the header row reads as one style and the empty Created column is gone (issue #274).
+/// shape, then that the header row reads as one style with no empty Created column (issue #274).
 /// </para>
 /// </summary>
 [Trait("Category", "SourceLint")]

@@ -9,9 +9,9 @@ using Xunit;
 namespace Odyssey.Client.Tests;
 
 /// <summary>
-/// Issue #252: OdsFilesTable and OdsRecordTable used to close the editor and flash "Saved" whatever
-/// the host's save did, so a failed write showed an error toast and a green "Saved" chip at the same
-/// moment and discarded the user's edits with the dialog. The host now reports the outcome through
+/// Issue #252: OdsFilesTable and OdsRecordTable must not close the editor and flash "Saved" whatever
+/// the host's save did, or a failed write shows an error toast and a green "Saved" chip at the same
+/// moment and discards the user's edits with the dialog. The host reports the outcome through
 /// <see cref="OdsRecordSaveEventArgs.Fail"/>; these tests pin all three outcomes on both tables —
 /// success closes and flashes, a reported failure keeps the editor open and does not flash, and a
 /// throwing handler is surfaced rather than swallowed and does not flash either.
@@ -233,8 +233,8 @@ public class TableSaveOutcomeTests
     }
 
     /// <summary>
-    /// The save used to run as a discarded task, so a throwing OnSave vanished and the flash was
-    /// never reached only by accident. It now reaches the renderer's error handling.
+    /// The save is not a discarded task: a throwing OnSave reaches the renderer's error handling
+    /// rather than vanishing, and the flash is skipped by design, not by accident.
     /// </summary>
     [Fact]
     public async Task RecordTable_ThrowingHandler_ReachesTheRenderer_AndDoesNotFlash()

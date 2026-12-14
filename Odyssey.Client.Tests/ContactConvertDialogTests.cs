@@ -326,7 +326,7 @@ public class ContactConvertDialogTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// The edit dialog no longer claims the type is fixed, and the row menu carries the one conversion
+    /// The edit dialog does not claim the type is fixed, and the row menu carries the one conversion
     /// that exists for the contact — the conversion lives in the menu, never in the edit dialog.
     /// </summary>
     [Fact]

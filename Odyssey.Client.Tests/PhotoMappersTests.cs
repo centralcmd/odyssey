@@ -107,8 +107,7 @@ public class PhotoMappersTests
 
         Assert.Equal(photoId, s.PhotoId);
         // Null, not empty: the author is genuinely unknown on this path, and the attribution columns
-        // became nullable when they turned into real foreign keys to AspNetUsers. The empty-string
-        // placeholder only ever existed because the property used to be `required string`.
+        // are nullable foreign keys to AspNetUsers, so an empty-string placeholder would name no one.
         Assert.Null(s.CreatedByUserId);
         Assert.Equal(0, s.PersonCount);
         Assert.Equal(0, s.AlbumCount);

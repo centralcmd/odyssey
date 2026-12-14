@@ -14,8 +14,8 @@ namespace Odyssey.Client.Tests;
 /// user-unit <c>stroke-width</c> is divided by the container's scale factor before it reaches the
 /// device. At a 600px card that is 0.6, so the shipped 1.5 landed at 0.9 device px: a sub-pixel stroke
 /// covers no whole pixel, anti-aliasing splits the token's alpha across the two rows it straddles, and
-/// the darkest rendered pixel measured 1.56:1 — roughly where the decorative token was before #97.
-/// At a 320px reflow width it was 1.28:1. At DPR ≥ 2 the same declaration passes, which is why the
+/// the darkest rendered pixel measured 1.56:1, decorative-token territory (issue #97). At a 320px
+/// reflow width it was 1.28:1. At DPR ≥ 2 the same declaration passes, which is why the
 /// defect reads as absent on a retina display.
 /// </para>
 ///

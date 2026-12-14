@@ -188,8 +188,8 @@ public class LocationDialogTests
         Type(cut, "Storgata 1");
         cut.WaitForElement("li[role=option]", TimeSpan.FromSeconds(3));
 
-        // The new query never answers, so the assertion cannot race the 350 ms debounce: on a slow runner the
-        // second search used to complete and render its own option before the check ran.
+        // The new query never answers, so the assertion cannot race the 350 ms debounce: on a slow runner a
+        // second search that answered could complete and render its own option before the check ran.
         api.Setup(a => a.SearchAsync(It.Is<LocationSearchRequest>(r => r.Query == "Storgata 12"), It.IsAny<CancellationToken>()))
             .Returns(new TaskCompletionSource<ApiResult<LocationSearchResponse>>().Task);
         Type(cut, "Storgata 12");

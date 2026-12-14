@@ -680,7 +680,7 @@ public class ControlContrastTests
     /// <summary>
     /// MudBlazor sets <c>outline: 0</c> on every <c>.mud-button-root</c> and marks keyboard focus with a background tint
     /// alone, under 3:1 on any variant. The client draws the design system's <c>.odc-btn:focus-visible</c> ring on every
-    /// MudButton (WCAG 2.4.7); without it the outlined variant, whose edge no longer turns primary on focus (#419),
+    /// MudButton (WCAG 2.4.7); without it the outlined variant, whose edge does not turn primary on focus (#419),
     /// would show focus only as that tint.
     /// </summary>
     [Fact]

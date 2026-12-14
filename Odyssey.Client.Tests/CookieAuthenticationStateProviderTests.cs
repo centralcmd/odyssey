@@ -117,8 +117,8 @@ public class CookieAuthenticationStateProviderTests
         await provider.GetAuthenticationStateAsync();
         var calls = api.InfoCalls;
 
-        // The router, the layout, the expiry redirect: each read during an outage used to start its own
-        // retry chain against a rate limiter that was already refusing.
+        // The router, the layout, the expiry redirect: no read during an outage may start its own
+        // retry chain against a rate limiter that is already refusing.
         for (var i = 0; i < 5; i++)
         {
             Assert.True(SessionUnavailable.Is((await provider.GetAuthenticationStateAsync()).User));

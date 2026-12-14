@@ -419,8 +419,8 @@ public class ContractEventSurfaceTests
 
     /// <summary>
     /// The design's "When" pair carries ONE visible label — the shell's. The date and time controls
-    /// under it take no floating or stacked label of their own (they used to render "Date *" inside the
-    /// outline and "Time" above the box, two different label styles out of line with each other), yet
+    /// under it take no floating or stacked label of their own (never "Date *" inside the outline and
+    /// "Time" above the box, two different label styles out of line with each other), yet
     /// each input keeps an accessible name so a screen reader can tell them apart.
     /// </summary>
     [Fact]
@@ -456,8 +456,8 @@ public class ContractEventSurfaceTests
     /// <summary>
     /// The section takes no Archived parameter at all, and this is why: the server accepts every event
     /// write on an archived contract, so withdrawing the affordance would refuse something the API
-    /// allows. <c>ContractTermsSection</c> used to be the contrast — it went read-only — and no longer
-    /// is; every section of a contract record now behaves like this one.
+    /// allows. Every section of a contract record behaves like this one, <c>ContractTermsSection</c>
+    /// included.
     /// </summary>
     [Fact]
     public void An_archived_contract_keeps_its_per_entry_actions()
@@ -928,7 +928,7 @@ public class ContractEventSurfaceTests
 
     /// <summary>
     /// An event carrying an ordinal this build does not know renders as <c>Other</c> — the trailing
-    /// registry entry, which is why <c>Other</c> must stay last even though it no longer ends the enum.
+    /// registry entry, which is why <c>Other</c> must stay last even though it does not end the enum.
     /// </summary>
     [Fact]
     public void An_unknown_ordinal_renders_as_Other()

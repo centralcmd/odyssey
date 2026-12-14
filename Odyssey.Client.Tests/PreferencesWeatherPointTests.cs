@@ -47,7 +47,7 @@ public class PreferencesWeatherPointTests
     [Fact]
     public async Task The_dark_mode_switch_is_named_for_assistive_technology()
     {
-        // The only theme control since the rail's toggle was removed (design system · Preferences.jsx), so a
+        // The only theme control (design system · Preferences.jsx), so a
         // screen reader must be able to find it by name, like the page's other controls.
         await using var ctx = Context();
 

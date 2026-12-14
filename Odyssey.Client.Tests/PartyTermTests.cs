@@ -5,8 +5,7 @@ namespace Odyssey.Client.Tests;
 
 /// <summary>
 /// <see cref="PartyTerm"/> formats a contract party's <c>FromDate</c>/<c>ToDate</c> pair (issue #121).
-/// It was renamed from <c>InsurancePartyTerm</c> when it served the since-removed insurance-policy parties
-/// too; one formatter remains so the format cannot drift between surfaces.
+/// One formatter serves every surface so the format cannot drift between them.
 /// </summary>
 public class PartyTermTests
 {

@@ -14,8 +14,7 @@ using Xunit;
 namespace Odyssey.Client.Tests;
 
 /// <summary>
-/// <c>/account</c>'s email section (issue #246). It used to be a design preview that reported success without a
-/// request; these render it over the real <see cref="AuthApiClient"/> and pin the request it sends, what each
+/// <c>/account</c>'s email section (issue #246), which must never report success without a request. These render it over the real <see cref="AuthApiClient"/> and pin the request it sends, what each
 /// outcome shows, where focus goes and the form semantics its accessibility review asked for.
 /// </summary>
 public class AccountEmailSectionTests

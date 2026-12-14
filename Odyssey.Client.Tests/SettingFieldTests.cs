@@ -146,9 +146,9 @@ public class SettingFieldTests
     /// <para>
     /// The sibling test above bans a LITERAL in the hint. This one closes the other end: a call site
     /// that passes neither <c>Hint</c> nor <c>MaxMegabytes</c> renders the fallback, which omits the
-    /// size clause entirely rather than asserting a default that may not be this deployment's. Three
-    /// Journal call sites regressed exactly that way when the hardcoded "25 MB" default was removed —
-    /// silently, because a missing clause reads as a design choice rather than a defect.
+    /// size clause entirely rather than asserting a default that may not be this deployment's. A call
+    /// site that drops its size silently is the regression, because a missing clause reads as a design
+    /// choice rather than a defect.
     /// </para>
     /// </summary>
     [Fact]

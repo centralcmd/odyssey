@@ -11,10 +11,10 @@ namespace Odyssey.Client.Tests;
 /// <remarks>
 /// <para>
 /// The ledger appears on the Transactions page and inside three embedded sections — an account's
-/// transactions, a budget's matched transactions, and an account's smart-tag watchlist. Each embedded
-/// copy used to build its own two-item menu (View details · Copy ID), so the same row that could be
-/// edited, approved, flagged and deleted on the page was read-only when embedded, with no visible
-/// reason for the difference.
+/// transactions, a budget's matched transactions, and an account's smart-tag watchlist. An embedded
+/// copy that built its own two-item menu (View details · Copy ID) would make the same row that can be
+/// edited, approved, flagged and deleted on the page read-only when embedded, with no visible reason
+/// for the difference.
 /// </para>
 /// <para>
 /// Two rules are pinned here. The menu's <b>content</b> is decided by permission claims and the row's

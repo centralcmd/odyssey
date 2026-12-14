@@ -19,11 +19,11 @@ namespace Odyssey.Client.Tests;
 ///
 /// <para>
 /// MudMenu wraps a custom <c>ActivatorContent</c> in its own
-/// <c>&lt;div tabindex="0" role="button" aria-haspopup="menu" aria-expanded&gt;</c>. Every Ods menu
-/// and select put a real <c>&lt;button&gt;</c> inside that div, so each control was two tab stops
-/// (an unnamed "button", then the real one — 25 extra on a 25-row table), a screen reader announced
-/// a button nested in a button, and <c>aria-expanded</c> sat on the div rather than the focused,
-/// named control. OdsMenu now uses MudMenu's built-in icon-button activator, and every select-style
+/// <c>&lt;div tabindex="0" role="button" aria-haspopup="menu" aria-expanded&gt;</c>. A real
+/// <c>&lt;button&gt;</c> inside that div makes each control two tab stops (an unnamed "button", then
+/// the real one — one extra per row on a table), a screen reader announces a button nested in a
+/// button, and <c>aria-expanded</c> sits on the div rather than the focused, named control. So
+/// OdsMenu uses MudMenu's built-in icon-button activator, and every select-style
 /// control is built on <see cref="OdsPopupMenu"/>, whose trigger is a sibling of the MudMenu.
 /// </para>
 ///
@@ -294,7 +294,7 @@ public class NestedInteractiveControlTests
     /// The trigger's <c>aria-haspopup</c> must name the role of the popup it controls (WCAG 4.1.2):
     /// a single-choice list is a <c>menu</c> of <c>menuitem*</c> rows and nothing else; a checkbox
     /// panel or a search-plus-listbox is a <c>dialog</c>. MudMenu hard-codes <c>role="menu"</c> on its
-    /// list, which is why the select-style controls no longer use it.
+    /// list, which is why the select-style controls do not use it.
     /// </summary>
     [Theory]
     [MemberData(nameof(Cases))]

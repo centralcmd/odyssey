@@ -73,9 +73,9 @@ public class ReturnUrlCallSiteTests
     /// <see cref="Login.Destination"/> accepts.
     /// </summary>
     /// <remarks>
-    /// This end failed silently, which is why it needs its own test. The stubs used to hand
-    /// <c>ToBaseRelativePath</c>'s output straight to <c>returnUrl</c>, unrooted — and an unrooted value
-    /// is not rejected loudly, it is simply dropped by <see cref="LocalReturnUrl"/> and the user lands on
+    /// This end fails silently, which is why it needs its own test. A stub that hands
+    /// <c>ToBaseRelativePath</c>'s output straight to <c>returnUrl</c> passes it unrooted — and an
+    /// unrooted value is not rejected loudly, it is simply dropped by <see cref="LocalReturnUrl"/> and the user lands on
     /// the dashboard instead of the page they asked for. Round-tripping producer through consumer is what
     /// makes the two ends fail together rather than drift apart.
     /// </remarks>

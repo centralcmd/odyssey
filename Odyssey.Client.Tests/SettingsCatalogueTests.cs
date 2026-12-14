@@ -19,8 +19,8 @@ namespace Odyssey.Client.Tests;
 ///
 /// <list type="bullet">
 /// <item>
-/// A key with no <c>Load</c>: <c>ErrorFor</c> → <c>Capacity(key)</c> used to index the draft
-/// dictionary, so a missing entry threw <see cref="KeyNotFoundException"/> from a <em>render</em> path —
+/// A key with no <c>Load</c>: <c>ErrorFor</c> → <c>Capacity(key)</c> indexing the draft dictionary
+/// would throw <see cref="KeyNotFoundException"/> from a <em>render</em> path —
 /// and there is no <c>ErrorBoundary</c> anywhere in the client to catch it. A blank page.
 /// </item>
 /// <item>

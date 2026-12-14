@@ -49,7 +49,7 @@ public sealed class TransactionDialogTests : IAsyncLifetime
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();
 
-        // Any file call from this dialog is a regression: it no longer uploads, attaches or detaches. The
+        // Any file call from this dialog is a regression: it never uploads, attaches or detaches. The
         // transaction is seeded WITH an attached file so the dialog has one it could wrongly touch.
         files.Setup(f => f.UploadAsync(It.IsAny<ApiUpload>(), It.IsAny<Odyssey.Dtos.FileUploadArea>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .Callback(() => calls.Add("upload"))

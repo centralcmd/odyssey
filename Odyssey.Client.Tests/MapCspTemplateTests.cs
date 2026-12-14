@@ -18,7 +18,7 @@ public class MapCspTemplateTests
 
     private static readonly Lazy<string> Template = new(() => File.ReadAllText(TemplatePath));
 
-    // The policy as shipped before issue #370, minus the three directives the map touches. Any change to
+    // The policy's directives other than the three the map touches (issue #370). Any change to
     // these is a CSP change in its own right and should be made here deliberately.
     private static readonly Dictionary<string, string> Unchanged = new(StringComparer.Ordinal)
     {

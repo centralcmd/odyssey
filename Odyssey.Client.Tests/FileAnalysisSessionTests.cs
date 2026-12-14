@@ -676,9 +676,9 @@ public class FileAnalysisSessionTests
     [Fact]
     public void An_amount_carrying_TWO_separators_is_ambiguous_and_leaves_the_row_untouched()
     {
-        // "1,234.50" used to read as 1234.50 by stripping the comma as a thousands separator. That is
-        // what made a typed decimal comma ("1234,56") land as 123456, so the comma is now a decimal
-        // point everywhere and a string with both separators is refused rather than guessed at. The
+        // Stripping the comma as a thousands separator would read "1,234.50" as 1234.50 and land a typed
+        // decimal comma ("1234,56") as 123456, so the comma is a decimal point everywhere and a string
+        // with both separators is refused rather than guessed at. The
         // cell cannot produce one anyway — SanitizeAmount rejects the second separator as it is typed.
         var row = new FileAnalysisRow { Amount = 7m };
 

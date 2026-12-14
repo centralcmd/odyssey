@@ -168,9 +168,8 @@ public class ListPageContractTests
     }
 
     /// <summary>
-    /// Recording the failure is only half of it — the page also has to *render* it, and before issue
-    /// #368 each one assembled the loading / refetching / error / empty states by hand, in one of two
-    /// competing dialects. <c>OdsListStatus</c> (reached directly or through <c>OdsRecordTable</c> /
+    /// Recording the failure is only half of it — the page also has to *render* it, without assembling
+    /// the loading / refetching / error / empty states by hand (issue #368). <c>OdsListStatus</c> (reached directly or through <c>OdsRecordTable</c> /
     /// <c>OdsInfiniteList</c>, which forward the same parameters) owns the whole state machine, and a
     /// page opts into the error state by handing it <c>Error</c>. A page that doesn't pass it renders
     /// its onboarding empty state after a 500 — the exact defect the field was added to prevent.
@@ -373,10 +372,10 @@ public class ListPageContractTests
             .ToDictionary(p => p.page, p => p.source);
 
     /// <summary>
-    /// Search (debounced), filters, sort, page and page size all call one fetch, and before issue #249
-    /// nothing cancelled or ignored a superseded request: a slower earlier response that landed last
-    /// overwrote the newer one, leaving rows for a search the user had already replaced, a pager and
-    /// announcement that disagreed with them, and the refetch bar cleared while the newest request was
+    /// Search (debounced), filters, sort, page and page size all call one fetch, so a superseded request
+    /// has to be cancelled or ignored (issue #249): a slower earlier response that lands last would
+    /// overwrite the newer one, leaving rows for a search the user has already replaced, a pager and
+    /// announcement that disagree with them, and the refetch bar cleared while the newest request is
     /// still running. <c>ListLoader</c> is the one guard.
     /// </summary>
     /// <remarks>
