@@ -323,6 +323,29 @@ public class WeatherHourlyFetchTests
         Assert.Equal(1, (await f.ScheduleAsync()).HourlyRequestsUsed);
     }
 
+    [Fact]
+    public async Task A_request_is_counted_before_it_is_sent_so_a_fenced_off_save_keeps_the_count()
+    {
+        using var f = new Fixture();
+        var id = await f.CreateAsync();
+        await f.ResolveDailyAsync(id);
+        await f.MatchHourlyAsync(id);
+
+        // The Admin turns hourly history off while the request is out: the save after it is fenced off.
+        f.Source.Hours = (_, _, _) =>
+        {
+            using var context = f.H.NewContext();
+            context.WeatherPoints.Single(p => p.WeatherPointId == id).HourlyHistoryEnabled = false;
+            context.SaveChanges();
+            return new HourlyFetchResult(true, []);
+        };
+
+        Assert.True(await f.RunAsync(id));
+        Assert.Single(f.Source.Calls);
+        Assert.Equal(1, (await f.ScheduleAsync()).HourlyRequestsUsed);
+        Assert.Empty(await f.CoverageAsync());
+    }
+
     // ── Re-check and backfill ─────────────────────────────────────────────────────────────────────
 
     [Fact]
@@ -543,6 +566,32 @@ public class WeatherHourlyFetchTests
         kept.HourlyHistoryEnabled = null;
         await admin.UpdateAsync(first, kept, WeatherTestHarness.AdminId, CancellationToken.None);
         Assert.True((await f.H.Admin(f.H.NewContext()).GetAsync(first, CancellationToken.None))!.HourlyHistoryEnabled);
+    }
+
+    [Fact]
+    public async Task Turning_history_back_on_under_a_kept_hourly_switch_is_checked_against_the_cap()
+    {
+        using var f = new Fixture();
+        var first = await f.CreateAsync();
+
+        // The first point turns measured history off; its hourly switch stays set but is no longer in effect.
+        var admin = f.H.Admin(f.H.NewContext());
+        var off = WeatherPointServiceTestExtensions.Update((await admin.GetAsync(first, CancellationToken.None))!);
+        off.HistoryEnabled = false;
+        off.HourlyHistoryEnabled = null;
+        await admin.UpdateAsync(first, off, WeatherTestHarness.AdminId, CancellationToken.None);
+
+        // A second point takes the only place.
+        f.H.Settings.Value = f.H.Settings.Value with { MaxTrackedPoints = 1 };
+        f.H.Time.Advance(TimeSpan.FromMinutes(1));
+        await f.CreateAsync();
+
+        admin = f.H.Admin(f.H.NewContext());
+        var back = WeatherPointServiceTestExtensions.Update((await admin.GetAsync(first, CancellationToken.None))!);
+        back.HistoryEnabled = true;
+        var ex = await Assert.ThrowsAsync<DomainUnprocessableException>(
+            () => admin.UpdateAsync(first, back, WeatherTestHarness.AdminId, CancellationToken.None));
+        Assert.True(ex.Errors!.ContainsKey("hourlyHistoryEnabled"));
     }
 
     [Fact]

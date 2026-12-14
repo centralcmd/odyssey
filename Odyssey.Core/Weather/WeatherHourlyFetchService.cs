@@ -141,12 +141,13 @@ public sealed class WeatherHourlyFetchService(
             .ToListAsync(cancellationToken);
         var now = Now;
 
+        // Counted in the claim's own save, before the request leaves: a fenced-off save after the call keeps the count.
+        schedule.HourlyRequestsUsed++;
         if (!await ClaimAsync(schedule, now, cancellationToken))
         {
             return false;
         }
 
-        schedule.HourlyRequestsUsed++;
         if (candidates.Count == 0)
         {
             // Call 1: the nearest stations reporting the group's hourly element.
@@ -300,6 +301,8 @@ public sealed class WeatherHourlyFetchService(
             return false;
         }
 
+        // Counted in the claim's own save, before the request leaves (as in the match).
+        schedule.HourlyRequestsUsed++;
         if (!await ClaimAsync(schedule, now, cancellationToken))
         {
             return false;
@@ -316,7 +319,6 @@ public sealed class WeatherHourlyFetchService(
             .GroupBy(c => c.Value, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => (IReadOnlySet<WeatherMeasureGroup>)g.Select(c => c.Key).ToHashSet(), StringComparer.Ordinal);
 
-        schedule.HourlyRequestsUsed++;
         var fetched = await source.FetchHourlyAsync(stationGroups, fromUtc, toUtc, contact, clientId, cancellationToken);
         now = Now;
         tally?.Attempt();

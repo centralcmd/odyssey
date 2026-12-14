@@ -427,17 +427,19 @@ public sealed class WeatherPointService
 
             changes.AddRange(feedsSwitched.Select(k => k + "Enabled"));
 
-            // The hourly switch (issue #724 §5): null keeps the stored value, like the feed switches. Only an off-to-on
-            // transition is checked, so a point over a lowered cap keeps its switch until it is turned off.
+            // The hourly switch (issue #724 §5): null keeps the stored value, like the feed switches. The cap is checked
+            // when hourly history comes INTO EFFECT — the switch turned on, or measured history turned back on under a
+            // kept switch — so a point over a lowered cap keeps its switch until it is turned off.
             var hourly = request.HourlyHistoryEnabled ?? point.HourlyHistoryEnabled;
-            var hourlyTurnedOn = hourly && !point.HourlyHistoryEnabled;
-            if (hourlyTurnedOn)
+            if (hourly && !point.HourlyHistoryEnabled && !history)
             {
-                if (!history)
-                {
-                    throw HourlyNeedsHistory();
-                }
+                throw HourlyNeedsHistory();
+            }
 
+            var hourlyTurnedOn = hourly && !point.HourlyHistoryEnabled;
+            var hourlyComesIntoEffect = hourly && history && !(point.HourlyHistoryEnabled && point.HistoryEnabled);
+            if (hourlyComesIntoEffect)
+            {
                 await EnsureHourlyCapacityAsync(pointId, configured, cancellationToken);
             }
 
@@ -489,7 +491,8 @@ public sealed class WeatherPointService
             point.IsTracked = tracked;
             feeds.ApplyTo(point);
             point.HourlyHistoryEnabled = hourly;
-            if (hourlyTurnedOn)
+            // Back of the hourly queue whenever it comes into effect, so it never displaces a point already served.
+            if (hourlyComesIntoEffect)
             {
                 point.HourlyHistoryEnabledAt = now;
             }

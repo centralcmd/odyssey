@@ -40,7 +40,9 @@ public static class WeatherCapGates
     /// <summary>
     /// The points with hourly history in effect, other than <paramref name="pointId"/>, read under the gate. On MariaDB
     /// a locking read: the transaction's snapshot predates the gate, so a plain read would miss a switch-on that
-    /// committed while this one waited.
+    /// committed while this one waited. The read scans <c>WeatherPoints</c> (no index serves the predicate) and share-locks
+    /// those rows until the transaction ends: the table holds the points an Admin created, and the transaction is one
+    /// point save, so only another point write waits, briefly.
     /// </summary>
     public static async Task<int> CountHourlyAsync(OdysseyContext context, Guid? pointId, CancellationToken cancellationToken)
     {
