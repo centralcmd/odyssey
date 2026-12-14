@@ -15,8 +15,9 @@ namespace Odyssey.Core.Weather;
 /// requested span. The range is deliberately uncapped (§7.9).
 /// </para>
 /// <para>
-/// <see cref="WeatherHistoryResolution.Hour"/> reads the air-quality store alone — the only one that holds hours — and
-/// answers each owned stored hour as its own period, unfolded; the observed and astronomy stores are not queried.
+/// <see cref="WeatherHistoryResolution.Hour"/> merges the two stores that hold hours, the measured hours and air
+/// quality, one period per owned instant, unfolded (<see cref="WeatherHourlyHistory"/>, issue #724 §3.3); the daily
+/// observed and astronomy stores are not queried. The HTTP path streams it through <see cref="HourlyAsync"/>.
 /// </para>
 /// </summary>
 public sealed class WeatherHistoryReadService
@@ -37,6 +38,92 @@ public sealed class WeatherHistoryReadService
     }
 
     public async Task<WeatherHistoryResponse> HistoryAsync(WeatherHistoryQuery query, string userId, CancellationToken cancellationToken)
+    {
+        var prepared = await PrepareAsync(query, userId, cancellationToken);
+        var response = prepared.Response;
+        if (response.Resolution == WeatherHistoryResolution.Hour)
+        {
+            var read = await HourlyAsync(prepared, cancellationToken);
+            var periods = new List<WeatherHistoryPeriod>();
+            await foreach (var period in read.Periods.WithCancellation(cancellationToken))
+            {
+                periods.Add(period);
+            }
+
+            read.Envelope.Periods = periods;
+            read.Envelope.Status = read.StatusAfter(periods.Count > 0);
+            return read.Envelope;
+        }
+
+        if (response.Point is null || prepared.Purging)
+        {
+            return response;
+        }
+
+        var (from, to, clock, now) = (response.From, response.To, prepared.Clock, prepared.Now);
+        var today = clock?.DateForInstant(now) ?? DateOnly.FromDateTime(now);
+        var pointId = response.Point!.WeatherPointId;
+        var fold = new WeatherHistoryFold(response.Resolution, from, to, today);
+        await FoldObservedAsync(fold, pointId, from, to, cancellationToken);
+        if (clock is not null)
+        {
+            // Astronomy rows run ahead of today; those are a forecast of the sky, not history.
+            if (from <= today)
+            {
+                await FoldAstronomyAsync(fold, clock, pointId, from, to < today ? to : today, cancellationToken);
+            }
+
+            await FoldAirQualityAsync(fold, clock, pointId, from, to, now, cancellationToken);
+        }
+
+        response.Periods = fold.Result();
+        response.Status = response.Periods.Count > 0 ? WeatherStatus.Ok : WeatherStatus.NoData;
+        response.History = await new WeatherHistoryBoundsReader(context, fetch).ReadAsync(pointId, cancellationToken);
+        return response;
+    }
+
+    /// <summary>
+    /// The streamed <see cref="WeatherHistoryResolution.Hour"/> read (issue #724 §3.3). Everything that can fail with a
+    /// problem response — validation, the point, the sites, the observed hours, the station and bounds envelope — runs
+    /// here, before the caller writes a byte; only the air-quality stream is left for the enumeration.
+    /// </summary>
+    public async Task<WeatherHourlyHistoryRead> HourlyAsync(WeatherHistoryQuery query, string userId, CancellationToken cancellationToken)
+    {
+        var prepared = await PrepareAsync(query, userId, cancellationToken);
+        if (prepared.Response.Resolution != WeatherHistoryResolution.Hour)
+        {
+            throw new DomainValidationException("resolution must be Hour.", code: null, field: "resolution");
+        }
+
+        return await HourlyAsync(prepared, cancellationToken);
+    }
+
+    private async Task<WeatherHourlyHistoryRead> HourlyAsync(Prepared prepared, CancellationToken cancellationToken)
+    {
+        var response = prepared.Response;
+        if (response.Point is not { } point || prepared.Purging)
+        {
+            return WeatherHourlyHistoryRead.Empty(response);
+        }
+
+        if (prepared.Clock is not { } clock)
+        {
+            response.History = await new WeatherHistoryBoundsReader(context, fetch).ReadAsync(point.WeatherPointId, cancellationToken);
+            return WeatherHourlyHistoryRead.Empty(response);
+        }
+
+        var hours = new WeatherHourlyHistory(context, clock, point.WeatherPointId, response.From, response.To, prepared.Now);
+        await hours.LoadObservedAsync(cancellationToken);
+        var stations = await hours.StationsAsync(cancellationToken);
+        response.History = await new WeatherHistoryBoundsReader(context, fetch).ReadAsync(point.WeatherPointId, cancellationToken);
+        response.History.HourlyStations = stations;
+        return new WeatherHourlyHistoryRead { Envelope = response, Periods = hours.MergeAsync(cancellationToken) };
+    }
+
+    private sealed record Prepared(WeatherHistoryResponse Response, Clock? Clock, DateTime Now, bool Purging);
+
+    /// <summary>Validation, the point and its sites: the part every resolution shares.</summary>
+    private async Task<Prepared> PrepareAsync(WeatherHistoryQuery query, string userId, CancellationToken cancellationToken)
     {
         // Model validation already ran on the HTTP path; this re-check is for a caller that skipped it.
         if (query.From is not { } from)
@@ -60,12 +147,13 @@ public sealed class WeatherHistoryReadService
         }
 
         var response = new WeatherHistoryResponse { Status = WeatherStatus.NoPlace, Resolution = step, From = from, To = to };
+        var now = time.GetUtcNow().UtcDateTime;
 
         // Selectability is not a gate (§3 step 2): a forecast-off point with kept history answers by explicit id.
         var resolution = await resolver.ResolveAsync(query.WeatherPointId, userId, cancellationToken);
         if (resolution.Point is not { } point)
         {
-            return response;
+            return new Prepared(response, null, now, Purging: false);
         }
 
         response.Point = point;
@@ -78,41 +166,13 @@ public sealed class WeatherHistoryReadService
             .FirstOrDefaultAsync(cancellationToken);
         if (purgeStarted is not null)
         {
-            return response;
+            return new Prepared(response, null, now, Purging: true);
         }
 
         var sites = await context.WeatherPointSites.AsNoTracking()
             .Where(s => s.WeatherPointId == point.WeatherPointId)
             .ToListAsync(cancellationToken);
-        var clock = sites.Count == 0 ? null : new Clock(sites);
-        var now = time.GetUtcNow().UtcDateTime;
-        var today = clock?.DateForInstant(now) ?? DateOnly.FromDateTime(now);
-
-        if (step == WeatherHistoryResolution.Hour)
-        {
-            response.Periods = clock is null ? [] : await HourlyAirQualityAsync(clock, point.WeatherPointId, from, to, now, cancellationToken);
-            response.Status = response.Periods.Count > 0 ? WeatherStatus.Ok : WeatherStatus.NoData;
-            response.History = await new WeatherHistoryBoundsReader(context, fetch).ReadAsync(point.WeatherPointId, cancellationToken);
-            return response;
-        }
-
-        var fold = new WeatherHistoryFold(step, from, to, today);
-        await FoldObservedAsync(fold, point.WeatherPointId, from, to, cancellationToken);
-        if (clock is not null)
-        {
-            // Astronomy rows run ahead of today; those are a forecast of the sky, not history.
-            if (from <= today)
-            {
-                await FoldAstronomyAsync(fold, clock, point.WeatherPointId, from, to < today ? to : today, cancellationToken);
-            }
-
-            await FoldAirQualityAsync(fold, clock, point.WeatherPointId, from, to, now, cancellationToken);
-        }
-
-        response.Periods = fold.Result();
-        response.Status = response.Periods.Count > 0 ? WeatherStatus.Ok : WeatherStatus.NoData;
-        response.History = await new WeatherHistoryBoundsReader(context, fetch).ReadAsync(point.WeatherPointId, cancellationToken);
-        return response;
+        return new Prepared(response, sites.Count == 0 ? null : new Clock(sites), now, Purging: false);
     }
 
     private async Task FoldObservedAsync(
@@ -269,75 +329,6 @@ public sealed class WeatherHistoryReadService
             fold.AddAirQuality(day);
         }
     }
-
-    /// <summary>
-    /// The <see cref="WeatherHistoryResolution.Hour"/> read: each air-quality hour its site version owns, up to now and
-    /// within the point-local range, as one period stamped with its local start. Values are the stored hour's, rounded
-    /// once to each measure's decimals, away from zero; a missing value stays null.
-    /// </summary>
-    private async Task<List<WeatherHistoryPeriod>> HourlyAirQualityAsync(
-        Clock clock, Guid pointId, DateOnly from, DateOnly to, DateTime now, CancellationToken cancellationToken)
-    {
-        var (fromUtc, toUtc) = WeatherHistoryPeriods.AirQualitySpanUtc(from, to);
-        var rows = context.WeatherAirQualitySteps.AsNoTracking()
-            .Where(s => s.WeatherPointId == pointId && s.TimeUtc >= fromUtc && s.TimeUtc < toUtc && s.TimeUtc <= now)
-            .OrderBy(s => s.TimeUtc).ThenBy(s => s.SiteVersion)
-            .Select(s => new
-            {
-                s.SiteVersion,
-                s.TimeUtc,
-                s.Aqi,
-                s.AqiNo2,
-                s.AqiPm10,
-                s.AqiPm25,
-                s.AqiO3,
-                s.No2,
-                s.Pm10,
-                s.Pm25,
-                s.O3,
-            })
-            .AsAsyncEnumerable()
-            .WithCancellation(cancellationToken);
-        var periods = new List<WeatherHistoryPeriod>();
-        await foreach (var s in rows)
-        {
-            // A step counts only when its site version owns its instant — the /api/weather/air-quality rule.
-            if (clock.Timeline.SiteForInstant(s.TimeUtc).SiteVersion != s.SiteVersion)
-            {
-                continue;
-            }
-
-            var at = clock.LocalAt(s.TimeUtc, s.SiteVersion);
-            var date = DateOnly.FromDateTime(at.DateTime);
-            if (date < from || date > to)
-            {
-                continue;
-            }
-
-            periods.Add(new WeatherHistoryPeriod
-            {
-                Start = date,
-                End = date,
-                At = at,
-                AirQualityDays = 1,
-                AirQualityHours = 1,
-                Aqi = Round(s.Aqi, M.Aqi),
-                AqiNo2 = Round(s.AqiNo2, M.AqiNo2),
-                AqiPm10 = Round(s.AqiPm10, M.AqiPm10),
-                AqiPm25 = Round(s.AqiPm25, M.AqiPm25),
-                AqiO3 = Round(s.AqiO3, M.AqiO3),
-                No2UgM3 = Round(s.No2, M.No2UgM3),
-                Pm10UgM3 = Round(s.Pm10, M.Pm10UgM3),
-                Pm25UgM3 = Round(s.Pm25, M.Pm25UgM3),
-                O3UgM3 = Round(s.O3, M.O3UgM3),
-            });
-        }
-
-        return periods;
-    }
-
-    private static decimal? Round(decimal? value, int measure) =>
-        value is { } v ? Math.Round(v, M.All[measure].Decimals, MidpointRounding.AwayFromZero) : null;
 
     /// <summary>
     /// The point's site timeline with each site's zone resolved once per request (§3 step 4), and the conversions the

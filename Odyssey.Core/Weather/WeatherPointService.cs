@@ -1110,8 +1110,7 @@ public sealed class WeatherPointService
     private async Task EnsureHourlyCapacityAsync(Guid? pointId, WeatherSettings configured, CancellationToken cancellationToken)
     {
         await WeatherCapGates.EnterAsync(context, WeatherCapGates.HourlyHistory, cancellationToken);
-        var count = await WeatherHourlyQueue.Effective(context.WeatherPoints.AsNoTracking())
-            .CountAsync(p => p.WeatherPointId != pointId, cancellationToken);
+        var count = await WeatherCapGates.CountHourlyAsync(context, pointId, cancellationToken);
         if (count >= configured.MaxTrackedPoints)
         {
             throw new DomainUnprocessableException(

@@ -7,7 +7,7 @@ namespace Odyssey.Core.Weather;
 /// <summary>
 /// Serializes a cap check with its write (issue #724 §5): the caller's transaction locks one sentinel row in
 /// <c>WeatherCapGates</c> before it counts, so two concurrent switch-ons cannot both pass a cap that only one fits.
-/// A row lock, not <c>GET_LOCK</c>: it ends with the transaction however the request ends, and the lock wait is
+/// A row lock, not a named advisory lock: it ends with the transaction however the request ends, and the lock wait is
 /// bounded per statement so a stuck holder turns into a <c>503</c>, never a hung request.
 /// </summary>
 public static class WeatherCapGates
@@ -24,8 +24,9 @@ public static class WeatherCapGates
 
         try
         {
+            // The insert waits on a held row too (a duplicate key takes a shared lock), so it is bounded as well.
             await context.Database.ExecuteSqlInterpolatedAsync(
-                $"INSERT IGNORE INTO `WeatherCapGates` (`Name`) VALUES ({gate})", cancellationToken);
+                $"SET STATEMENT innodb_lock_wait_timeout=5 FOR INSERT IGNORE INTO `WeatherCapGates` (`Name`) VALUES ({gate})", cancellationToken);
             await context.Database.ExecuteSqlInterpolatedAsync(
                 $"SET STATEMENT innodb_lock_wait_timeout=5 FOR SELECT `Name` FROM `WeatherCapGates` WHERE `Name` = {gate} FOR UPDATE",
                 cancellationToken);
@@ -34,5 +35,26 @@ public static class WeatherCapGates
         {
             throw new WeatherCapGateBusyException(ex);
         }
+    }
+
+    /// <summary>
+    /// The points with hourly history in effect, other than <paramref name="pointId"/>, read under the gate. On MariaDB
+    /// a locking read: the transaction's snapshot predates the gate, so a plain read would miss a switch-on that
+    /// committed while this one waited.
+    /// </summary>
+    public static async Task<int> CountHourlyAsync(OdysseyContext context, Guid? pointId, CancellationToken cancellationToken)
+    {
+        if (!context.Database.IsRelational())
+        {
+            return await WeatherHourlyQueue.Effective(context.WeatherPoints.AsNoTracking())
+                .CountAsync(p => p.WeatherPointId != pointId, cancellationToken);
+        }
+
+        return await context.Database.SqlQuery<int>($"""
+            SELECT COUNT(*) AS `Value` FROM `WeatherPoints`
+            WHERE `HourlyHistoryEnabled` AND `HistoryEnabled` AND `PurgeStartedAt` IS NULL
+              AND ({pointId} IS NULL OR `WeatherPointId` <> {pointId})
+            LOCK IN SHARE MODE
+            """).SingleAsync(cancellationToken);
     }
 }

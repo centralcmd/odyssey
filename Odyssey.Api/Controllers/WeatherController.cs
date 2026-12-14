@@ -17,7 +17,8 @@ namespace Odyssey.Api.Controllers;
 [ApiController]
 [Route("api/weather")]
 public sealed class WeatherController(
-    WeatherReadService service, WeatherBatchReadService batch, WeatherFeedReadService feeds, WeatherHistoryReadService history) : ControllerBase
+    WeatherReadService service, WeatherBatchReadService batch, WeatherFeedReadService feeds, WeatherHistoryReadService history,
+    ILogger<WeatherController> logger) : ControllerBase
 {
     [HttpGet("current", Name = "GetWeatherCurrent")]
     [Authorize(Policy = PermissionClaims.WeatherRead)]
@@ -71,7 +72,7 @@ public sealed class WeatherController(
 
     [HttpGet("history", Name = "GetWeatherHistory")]
     [Authorize(Policy = PermissionClaims.WeatherRead)]
-    [EnableRateLimiting(WeatherRateLimiting.ReadPolicy)]
+    [EnableRateLimiting(WeatherRateLimiting.HistoryPolicy)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(WeatherHistoryResponse))]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
@@ -81,6 +82,15 @@ public sealed class WeatherController(
         if (User.ActingUserId() is not { } userId)
         {
             return this.MissingUserProblem();
+        }
+
+        // The read resolves a point, so it is never cached (the rule for every read that carries a match).
+        Response.Headers.CacheControl = NoStore;
+
+        // Hour streams (issue #724 §3.3): everything that can fail as a problem response runs before the first byte.
+        if (query.Resolution == WeatherHistoryResolution.Hour)
+        {
+            return Ok(new WeatherHistoryStreamResponse(await history.HourlyAsync(query, userId, cancellationToken), logger));
         }
 
         return Ok(await history.HistoryAsync(query, userId, cancellationToken));
