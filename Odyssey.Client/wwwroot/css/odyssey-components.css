@@ -3867,7 +3867,10 @@ tr:focus-within > .odc-rowactions.reveal,
 .cal-mgr-footer { display: flex; align-items: center; gap: 8px; width: 100%; }
 .cal-mgr-footer-spacer { flex: 1; }
 
-/* ---------- Import calendar dialog ---------- */
+/* ---------- Import calendar dialog ----------
+   The result's -stats/-stat*, -skips*, -skip* and -clean classes are emitted by the shared ImportResultSummary and
+   ImportSkipGroup components, composed from their Prefix parameter ("cal-imp" here, "cp-imp" for the contact import),
+   so a search for the full class name finds no markup. Rename a class here and in those components together. */
 .cal-imp-dialog { width: 560px; max-width: 96vw; }
 .cal-imp-form { display: flex; flex-direction: column; gap: 16px; }
 .cal-imp-note { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-md); background: var(--mud-palette-action-default-hover); color: var(--mud-palette-text-secondary); font: var(--fw-regular) var(--fs-caption)/1.45 var(--font-sans); }
@@ -4034,6 +4037,8 @@ tr:focus-within > .odc-rowactions.reveal,
 .cal-exp-choice-t span { font: var(--fw-regular) var(--fs-caption)/1.4 var(--font-sans); color: var(--mud-palette-text-secondary); }
 
 /* ── ContactImportDialog (issue #338, Odyssey Design System · ContactImportModal) ── */
+/* The result classes (-stats, -skips, -skip*, -clean) come from ImportResultSummary with Prefix="cp-imp"; see the
+   note above the import calendar dialog. */
 .cp-imp-dialog { width: 560px; max-width: 96vw; }
 .cp-imp-form { display: flex; flex-direction: column; gap: 16px; }
 .cp-imp-note { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-md); background: var(--mud-palette-action-default-hover); color: var(--mud-palette-text-secondary); font: var(--fw-regular) var(--fs-caption)/1.5 var(--font-sans); }

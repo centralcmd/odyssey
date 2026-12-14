@@ -362,7 +362,7 @@ public partial class ExchangeRateHistoryCard
         _baseCode = string.Equals(settings.BaseCurrency, MainCurrencyCode, StringComparison.OrdinalIgnoreCase)
             ? null
             : settings.BaseCurrency;
-        _interval = settings.Interval;
+        _interval = settings.Interval.ToExchangeRateInterval();
         _scale = settings.Scale;
         _view = settings.View;
         var range = settings.Range;

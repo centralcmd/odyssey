@@ -14,6 +14,10 @@ namespace Odyssey.Core.Weather;
 /// (<see cref="WeatherHistoryFold"/>), so the work follows the stored rows and nothing is held or iterated over the
 /// requested span. The range is deliberately uncapped (§7.9).
 /// </para>
+/// <para>
+/// <see cref="WeatherHistoryResolution.Hour"/> reads the air-quality store alone — the only one that holds hours — and
+/// answers each owned stored hour as its own period, unfolded; the observed and astronomy stores are not queried.
+/// </para>
 /// </summary>
 public sealed class WeatherHistoryReadService
 {
@@ -52,7 +56,7 @@ public sealed class WeatherHistoryReadService
 
         if (query.Resolution is not { } step || !Enum.IsDefined(step))
         {
-            throw new DomainValidationException("resolution must be Day, Week, Month or Year.", code: null, field: "resolution");
+            throw new DomainValidationException("resolution must be Hour, Day, Week, Month or Year.", code: null, field: "resolution");
         }
 
         var response = new WeatherHistoryResponse { Status = WeatherStatus.NoPlace, Resolution = step, From = from, To = to };
@@ -83,6 +87,14 @@ public sealed class WeatherHistoryReadService
         var clock = sites.Count == 0 ? null : new Clock(sites);
         var now = time.GetUtcNow().UtcDateTime;
         var today = clock?.DateForInstant(now) ?? DateOnly.FromDateTime(now);
+
+        if (step == WeatherHistoryResolution.Hour)
+        {
+            response.Periods = clock is null ? [] : await HourlyAirQualityAsync(clock, point.WeatherPointId, from, to, now, cancellationToken);
+            response.Status = response.Periods.Count > 0 ? WeatherStatus.Ok : WeatherStatus.NoData;
+            response.History = await new WeatherHistoryBoundsReader(context, fetch).ReadAsync(point.WeatherPointId, cancellationToken);
+            return response;
+        }
 
         var fold = new WeatherHistoryFold(step, from, to, today);
         await FoldObservedAsync(fold, point.WeatherPointId, from, to, cancellationToken);
@@ -259,6 +271,75 @@ public sealed class WeatherHistoryReadService
     }
 
     /// <summary>
+    /// The <see cref="WeatherHistoryResolution.Hour"/> read: each air-quality hour its site version owns, up to now and
+    /// within the point-local range, as one period stamped with its local start. Values are the stored hour's, rounded
+    /// once to each measure's decimals, away from zero; a missing value stays null.
+    /// </summary>
+    private async Task<List<WeatherHistoryPeriod>> HourlyAirQualityAsync(
+        Clock clock, Guid pointId, DateOnly from, DateOnly to, DateTime now, CancellationToken cancellationToken)
+    {
+        var (fromUtc, toUtc) = WeatherHistoryPeriods.AirQualitySpanUtc(from, to);
+        var rows = context.WeatherAirQualitySteps.AsNoTracking()
+            .Where(s => s.WeatherPointId == pointId && s.TimeUtc >= fromUtc && s.TimeUtc < toUtc && s.TimeUtc <= now)
+            .OrderBy(s => s.TimeUtc).ThenBy(s => s.SiteVersion)
+            .Select(s => new
+            {
+                s.SiteVersion,
+                s.TimeUtc,
+                s.Aqi,
+                s.AqiNo2,
+                s.AqiPm10,
+                s.AqiPm25,
+                s.AqiO3,
+                s.No2,
+                s.Pm10,
+                s.Pm25,
+                s.O3,
+            })
+            .AsAsyncEnumerable()
+            .WithCancellation(cancellationToken);
+        var periods = new List<WeatherHistoryPeriod>();
+        await foreach (var s in rows)
+        {
+            // A step counts only when its site version owns its instant — the /api/weather/air-quality rule.
+            if (clock.Timeline.SiteForInstant(s.TimeUtc).SiteVersion != s.SiteVersion)
+            {
+                continue;
+            }
+
+            var at = clock.LocalAt(s.TimeUtc, s.SiteVersion);
+            var date = DateOnly.FromDateTime(at.DateTime);
+            if (date < from || date > to)
+            {
+                continue;
+            }
+
+            periods.Add(new WeatherHistoryPeriod
+            {
+                Start = date,
+                End = date,
+                At = at,
+                AirQualityDays = 1,
+                AirQualityHours = 1,
+                Aqi = Round(s.Aqi, M.Aqi),
+                AqiNo2 = Round(s.AqiNo2, M.AqiNo2),
+                AqiPm10 = Round(s.AqiPm10, M.AqiPm10),
+                AqiPm25 = Round(s.AqiPm25, M.AqiPm25),
+                AqiO3 = Round(s.AqiO3, M.AqiO3),
+                No2UgM3 = Round(s.No2, M.No2UgM3),
+                Pm10UgM3 = Round(s.Pm10, M.Pm10UgM3),
+                Pm25UgM3 = Round(s.Pm25, M.Pm25UgM3),
+                O3UgM3 = Round(s.O3, M.O3UgM3),
+            });
+        }
+
+        return periods;
+    }
+
+    private static decimal? Round(decimal? value, int measure) =>
+        value is { } v ? Math.Round(v, M.All[measure].Decimals, MidpointRounding.AwayFromZero) : null;
+
+    /// <summary>
     /// The point's site timeline with each site's zone resolved once per request (§3 step 4), and the conversions the
     /// fold needs done on ticks, clamped at the calendar's ends, so a stored row on <c>0001-01-01</c> or
     /// <c>9999-12-31</c> never steps past them.
@@ -277,6 +358,10 @@ public sealed class WeatherHistoryReadService
 
         /// <summary>The point-local date of an instant, in the zone of the site that owns it.</summary>
         public DateOnly DateForInstant(DateTime instantUtc) => LocalDate(instantUtc, Timeline.SiteForInstant(instantUtc).SiteVersion);
+
+        /// <summary>An instant as wall-clock time in the zone of <paramref name="siteVersion"/>, with that zone's offset then.</summary>
+        public DateTimeOffset LocalAt(DateTime instantUtc, int siteVersion) =>
+            TimeZoneInfo.ConvertTime(new DateTimeOffset(DateTime.SpecifyKind(instantUtc, DateTimeKind.Utc)), zones[siteVersion]);
 
         public DateOnly LocalDate(DateTime instantUtc, int siteVersion) =>
             DateOnly.FromDayNumber((int)(LocalTicks(instantUtc, zones[siteVersion]) / TimeSpan.TicksPerDay));

@@ -46,7 +46,7 @@ else if (State == OdsHistoryChartState.Error)
 else
 {
     <div class="odc-hcc@(string.IsNullOrEmpty(Class) ? "" : $" {Class}")" tabindex="-1" aria-label="@Title" role="region" @ref="_region">
-        <OdsTermHistoryChart Series="Series"
+        <OdsTermHistoryChart Series="Series" Now="Now"
                              PickerLabel="@PickerLabel"
                              SearchLabel="@SearchLabel"
                              EmptyText="@EmptyText"
@@ -56,6 +56,7 @@ else
                              AxisUnit="@(AxisUnit ?? BaseCurrency)"
                              View="EffectiveView"
                              PeriodFormat="EffectivePeriodFormat"
+                             DenseNote="@DenseNote"
                              TableAnyMix="TableAnyMix"
                              TableCap="TableCap"
                              Curve="Curve"
@@ -101,7 +102,7 @@ else
     <OdsChartSettingsDialog Title="@SettingsTitle" @bind-Open="_settingsOpen" Value="Range" OnApply="ApplyRangeAsync"
                             Scale="@(FixedScale is null ? Scale : null)" OnApplyScale="@((OdsStepScale s) => _draftScale = s)"
                             ScaleOptions="ScaleOptions"
-                            Interval="Interval" OnApplyInterval="@((ExchangeRateHistoryInterval i) => _draftInterval = i)"
+                            Interval="Interval" OnApplyInterval="@((OdsChartInterval i) => _draftInterval = i)"
                             IntervalOptions="IntervalOptions"
                             BaseCurrency="@BaseCurrency" BaseCurrencyOptions="BaseOptions" MainCurrencyCode="@MainCurrencyCode"
                             BaseCurrencyHelp="@BaseHelp"

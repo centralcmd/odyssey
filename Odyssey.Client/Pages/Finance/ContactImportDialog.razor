@@ -15,7 +15,6 @@
                   the list.
 *@
 
-@using Odyssey.Dtos.Finance
 @inject IContactVCardApiClient VCardApi
 @inject Odyssey.Client.Services.IImportLimitsCache ImportLimits
 @inject IJSRuntime Js
@@ -34,7 +33,7 @@
 
                 <ImportResultSummary Prefix="cp-imp" AddedIcon="person_add" AddedLabel="created" AddedCount="_result.CreatedCount"
                                      UpdatedCount="_result.UpdatedCount" SkippedCount="SkippedTotal" SkipsHeading="Skipped entries, by reason"
-                                     SkipGroups="@(_result.Skipped.Select(g => new ImportResultSummary.Group(g.Reason, g.Count, g.SampleNames)))"
+                                     SkipGroups="_skipGroups"
                                      SampleIcon="person_off" SampleText="@(n => string.IsNullOrWhiteSpace(n) ? "(unnamed)" : n)"
                                      CleanText="Every contact in the file imported cleanly."
                                      OpenReasons="_openReasons" OnToggle="ToggleReason">
@@ -94,152 +93,7 @@
 </OdsModal>
 
 @code {
-    [Parameter] public bool Open { get; set; }
-    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
-
-    /// <summary>Fires after an import that created or updated any rows, so the page reloads its list.</summary>
-    [Parameter] public EventCallback OnChanged { get; set; }
-
     private RenderFragment TitleContent => @<text>Import contacts</text>;
 
     private RenderFragment SubtitleContent => @<text>Add people and organizations from a vCard (.vcf) file. Entries whose UID matches an existing contact are updated in place; the rest are created. Anything invalid is skipped with a reason — the rest of the file still imports.</text>;
-
-    private IReadOnlyList<OdsUploadFile> _files = [];
-    private string? _fileError;
-    private string? _rejected;
-    private bool _isImporting;
-
-    private VCardImportResult? _result;
-    private string? _fileName;
-    private string? _announce;
-    private bool _focusResultPending;
-
-    private readonly HashSet<string> _openReasons = new(StringComparer.Ordinal);
-
-    // Effective limit (issue #343 §3/§11) — read from the live IImportLimitsCache, which itself
-    // falls back to the shipped default when the load fails, so the dialog still opens and accepts
-    // a file at that limit rather than erroring out (fe C4 — the fallback lives in the cache, not
-    // here; see Odyssey.Client.Services.ImportLimitsCache.Fallback).
-    private int _maxImportMb = Odyssey.Client.Services.ImportLimitsCache.Fallback.ContactVCardMaxImportMegabytes;
-    private long _maxImportBytes = Odyssey.Client.Services.ImportLimitsCache.Fallback.ContactVCardMaxImportMegabytes * 1024L * 1024;
-
-    private int SkippedTotal => _result?.Skipped.Sum(g => g.Count) ?? 0;
-
-    protected override async Task OnParametersSetAsync()
-    {
-        if (!Open)
-        {
-            return;
-        }
-
-        var limits = await ImportLimits.GetAsync();
-        _maxImportMb = limits.ContactVCardMaxImportMegabytes;
-        _maxImportBytes = _maxImportMb * 1024L * 1024;
-    }
-
-    private void OnFilesChanged(IReadOnlyList<OdsUploadFile> files)
-    {
-        _files = files;
-        _fileError = null;
-        _rejected = null;
-    }
-
-    private async Task SubmitAsync()
-    {
-        if (_isImporting)
-        {
-            return;
-        }
-
-        _fileError = null;
-        _rejected = null;
-
-        var file = _files.FirstOrDefault()?.Source;
-        if (file is null)
-        {
-            _fileError = "Choose a .vcf file to import.";
-            return;
-        }
-
-        if (!file.Name.EndsWith(".vcf", StringComparison.OrdinalIgnoreCase))
-        {
-            _fileError = "That isn't a .vcf file. vCard files use the .vcf extension.";
-            return;
-        }
-
-        if (file.Size > _maxImportBytes)
-        {
-            _fileError = $"That file is larger than the {_maxImportMb} MB limit.";
-            return;
-        }
-
-        _isImporting = true;
-        try
-        {
-            // Same effective value used for the pre-check above and for OpenReadStream — otherwise
-            // a dialog opened against a raised limit but still handed the old constant here would
-            // throw IOException mid-submit on a large-but-now-valid file (issue #343 fe C2).
-            var outcome = await VCardApi.ImportAsync(file.ToApiUpload(_maxImportBytes));
-            if (!outcome.IsSuccess)
-            {
-                _rejected = outcome.Error ?? "The file could not be imported.";
-                return;
-            }
-
-            _fileName = file.Name;
-            _result = outcome.Value;
-
-            if (_result!.CreatedCount > 0 || _result.UpdatedCount > 0)
-            {
-                await OnChanged.InvokeAsync();
-            }
-
-            _announce = $"{_result.CreatedCount} created, {_result.UpdatedCount} updated, {SkippedTotal} skipped.";
-            _focusResultPending = true;
-        }
-        finally
-        {
-            _isImporting = false;
-        }
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        // Move focus to the result heading once the summary renders. Goes through JS by
-        // element id rather than an ElementReference: the heading lives inside OdsModal's
-        // MudDialog content, which MudBlazor teleports into MudDialogProvider on its own
-        // render pass, so a captured ElementReference can still be unconfigured here.
-        if (_focusResultPending)
-        {
-            _focusResultPending = false;
-            try { await Js.InvokeVoidAsync("odsFocusById", "cp-imp-result-heading"); }
-            catch { /* element not present (e.g. dialog closing) — non-fatal */ }
-        }
-    }
-
-    private void ToggleReason(string reason)
-    {
-        if (!_openReasons.Remove(reason))
-        {
-            _openReasons.Add(reason);
-        }
-    }
-
-    private void Reset()
-    {
-        _result = null;
-        _files = [];
-        _fileError = null;
-        _rejected = null;
-        _announce = null;
-        _fileName = null;
-        _openReasons.Clear();
-    }
-
-    private Task CloseAsync()
-    {
-        // Reset so a subsequent open starts clean; the page owns Open.
-        Reset();
-        return OpenChanged.InvokeAsync(false);
-    }
 }

@@ -70,11 +70,8 @@ public abstract class IcsImportDialogBase<TResult> : ComponentBase
     /// <summary>The sentence on the attached files (and photos) stored or matched, or null when there were none.</summary>
     protected abstract string? AttachedContentMessage { get; }
 
-    /// <summary>
-    /// Whether a failed attempt clears the "Importing…" announcement, so a retry announces it again (the announcer only
-    /// speaks a message that differs from the one it holds).
-    /// </summary>
-    protected virtual bool ClearAnnouncementAfterFailure => true;
+    /// <summary>The result's skip reasons, mapped once when the result arrives rather than on every render.</summary>
+    protected abstract IEnumerable<ImportResultSummary.Group> SkipGroupsOf(TResult result);
 
     protected IReadOnlyList<OdsUploadFile> Files { get; private set; } = [];
 
@@ -85,6 +82,8 @@ public abstract class IcsImportDialogBase<TResult> : ComponentBase
     protected bool IsImporting { get; private set; }
 
     protected TResult? Result { get; private set; }
+
+    protected IReadOnlyList<ImportResultSummary.Group> SkipGroups { get; private set; } = [];
 
     protected string FileName { get; private set; } = "file";
 
@@ -171,6 +170,7 @@ public abstract class IcsImportDialogBase<TResult> : ComponentBase
 
             FileName = string.IsNullOrWhiteSpace(file!.Name) ? "file" : file.Name;
             Result = outcome.Value;
+            SkipGroups = [.. SkipGroupsOf(Result!)];
 
             if (ImportedCount(Result!) > 0 || UpdatedCount(Result!) > 0)
             {
@@ -184,7 +184,9 @@ public abstract class IcsImportDialogBase<TResult> : ComponentBase
         finally
         {
             IsImporting = false;
-            if (Result is null && ClearAnnouncementAfterFailure)
+            // A failed attempt clears "Importing…" so a retry announces it again: the announcer only speaks a message
+            // that differs from the one it holds (WCAG 4.1.3).
+            if (Result is null)
             {
                 Announce = null;
             }
@@ -227,6 +229,7 @@ public abstract class IcsImportDialogBase<TResult> : ComponentBase
     protected void Reset()
     {
         Result = null;
+        SkipGroups = [];
         Files = [];
         FileError = null;
         Error = null;

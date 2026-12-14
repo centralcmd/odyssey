@@ -21,6 +21,12 @@ public enum WeatherHistoryResolution
     Week = 2,
     Month = 4,
     Year = 8,
+
+    /// <summary>
+    /// One point-local hour. Only the air-quality store holds hours, so every other measure is null at this resolution;
+    /// each stored hour is its own period, stamped with <see cref="WeatherHistoryPeriod.At"/>.
+    /// </summary>
+    Hour = 16,
 }
 
 /// <summary>
@@ -44,7 +50,7 @@ public enum WeatherHistoryAggregate
     Min = 3,
     Sum = 4,
 
-    /// <summary>Only at <see cref="WeatherHistoryResolution.Day"/>; <c>null</c> at every coarser resolution.</summary>
+    /// <summary>Only at <see cref="WeatherHistoryResolution.Day"/>; <c>null</c> at every other resolution.</summary>
     DayOnly = 5,
 }
 
@@ -124,8 +130,8 @@ public static class WeatherHistoryMeasures
 }
 
 /// <summary>
-/// <c>GET /api/weather/history</c> (issue #710 §8.1). Deliberately no maximum span and no period cap (§7.9): the work
-/// is bounded by what is stored, not by the range asked for.
+/// <c>GET /api/weather/history</c> (issue #710 §8.1). Deliberately no maximum span and no period cap (§7.9), at
+/// <see cref="WeatherHistoryResolution.Hour"/> too: the work is bounded by what is stored, not by the range asked for.
 /// </summary>
 public sealed class WeatherHistoryQuery : IValidatableObject
 {
@@ -154,13 +160,22 @@ public sealed class WeatherHistoryQuery : IValidatableObject
 /// One period of the history read (issue #710 §8.5). <see cref="Start"/> and <see cref="End"/> are the calendar
 /// period's, clamped at the calendar's ends; <see cref="Partial"/> is true only when the requested range cuts it. A
 /// measure with no value on any of the period's days is null, never 0. Clock times are signed minutes from the local
-/// midnight that starts the stored day, unwrapped (a sunset after 24:00 is ≥ 1440).
+/// midnight that starts the stored day, unwrapped (a sunset after 24:00 is ≥ 1440). At
+/// <see cref="WeatherHistoryResolution.Hour"/> a period is one stored air-quality hour: <see cref="Start"/> and
+/// <see cref="End"/> are its point-local date and <see cref="At"/> its start.
 /// </summary>
 public sealed record WeatherHistoryPeriod
 {
     public DateOnly Start { get; set; }
     public DateOnly End { get; set; }
     public bool Partial { get; set; }
+
+    /// <summary>
+    /// Only at <see cref="WeatherHistoryResolution.Hour"/>: the hour's start, in the zone of the site that owns it, with
+    /// its offset — so the two 02:00 hours of a daylight-saving fall-back stay distinct. Omitted at every other resolution.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? At { get; set; }
 
     public int ObservedDays { get; set; }
     public int SunDays { get; set; }
