@@ -252,7 +252,7 @@ public class ContractPartyService
     /// <remarks>
     /// A service-layer rule rather than a data annotation, deliberately: legality depends on the
     /// <em>contract's</em> type, which model validation cannot see because the request body does not
-    /// carry it. This is the derived-bound case CLAUDE.md distinguishes from a compile-time one, so a
+    /// carry it. This is the derived-bound case docs/architecture/settings.md distinguishes from a compile-time one, so a
     /// validator here is correct rather than decorative.
     ///
     /// <para>
