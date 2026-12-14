@@ -129,7 +129,7 @@ public static class CalendarTimeZones
 
     /// <summary>
     /// A stored value as a read returns it (issue #519 §5): the wall-clock in its zone with <c>Kind = Unspecified</c>, or
-    /// — for a floating row — the stored value labelled UTC exactly as before #519, so an older client keeps working.
+    /// — for a floating row — the stored value labelled UTC, so an older client keeps working.
     /// </summary>
     public static DateTime ReadValue(DateTime stored, string? timeZoneId) =>
         Find(timeZoneId) is { } zone ? ToWall(stored, zone) : DateTime.SpecifyKind(stored, DateTimeKind.Utc);

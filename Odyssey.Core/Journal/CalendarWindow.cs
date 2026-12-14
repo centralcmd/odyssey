@@ -13,8 +13,8 @@ namespace Odyssey.Core.Journal;
 /// <para>
 /// <b>The filter</b> keeps each branch of the <c>OR</c> sargable on <c>(CalendarId, StartDateTime)</c>:
 /// <c>(TimeZoneId IS NOT NULL AND Start &lt; @To AND End &gt; @From) OR (TimeZoneId IS NULL AND Start &lt; @ToWall AND
-/// End &gt; @FromWall)</c>. With the default view zone, <c>UTC</c>, the two branches are one, which is exactly the
-/// behaviour before #519.
+/// End &gt; @FromWall)</c>. With the default view zone, <c>UTC</c>, the two branches are one, so a caller that sends no
+/// zone sees what a UTC-only reader expects.
 /// </para>
 /// <para>
 /// <b>The order</b> puts both classes on the instant line: a zoned row sorts by its stored instant, a floating row by
