@@ -5,15 +5,9 @@ using Xunit;
 namespace Odyssey.Client.Tests;
 
 /// <summary>
-/// The contracts of the two atoms the system-settings grid is built from — <c>OdsSettingField</c> (the
-/// notched-outline setting block) and <c>OdsErrorSummary</c> (the "n problems · Review" control beside a
-/// disabled Save) — plus the page-level rules that only hold if the two are wired together correctly.
-///
-/// <para>
-/// Source lints rather than render tests, matching the rest of this project's design-system guards: each
-/// one is a claim the design system makes in prose that would otherwise be re-decided by whoever next
-/// edits the markup.
-/// </para>
+/// Source-lints over the System settings page's wiring of its two atoms, <c>OdsSettingField</c> and
+/// <c>OdsErrorSummary</c>, and over upload hints across the client. The atoms' own contracts are rendered in
+/// <see cref="SettingFieldRenderTests"/>.
 /// </summary>
 [Trait("Category", "SourceLint")]
 public class SettingFieldTests
@@ -21,211 +15,20 @@ public class SettingFieldTests
     private static string Component(string name) =>
         File.ReadAllText(Path.Combine(ClientSource.Root, "Components", name));
 
-    /// <summary>
-    /// The rendered markup only, with the <c>@code</c> block and Razor comments stripped. The parameter
-    /// documentation legitimately DISCUSSES <c>aria-invalid</c> and <c>role="alert"</c> — a test a doc
-    /// comment can fail is a test that gets its docs deleted.
-    /// </summary>
-    private static string RenderedMarkup(string name)
-    {
-        var markup = Component(name);
-        var code = markup.IndexOf("@code {", StringComparison.Ordinal);
-        var body = code < 0 ? markup : markup[..code];
-        return SourceLint.StripComments(body);
-    }
-
-    /// <summary>Each rendered <c>.odc-sfield-advisory</c> element, opening tag through closing div.</summary>
-    private static List<string> AdvisoryBlocks() =>
-        Regex.Matches(
-                RenderedMarkup("OdsSettingField.razor"),
-                "<div class=\"odc-sfield-advisory\".*?</div>\\s*</div>",
-                RegexOptions.Singleline)
-            .Select(match => match.Value)
-            .ToList();
-
     private static string Page() =>
         File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Admin", "SettingsPage.razor"));
 
     private static string PageCodeBehind() =>
         ClientSource.CodeBehind("Pages/Admin/SettingsPage.razor.cs");
 
-    // ── OdsSettingField ──────────────────────────────────────────────────────────────────────────
-
     /// <summary>
-    /// The outline is a real <c>fieldset</c>/<c>legend</c>, not a floating span over a border.
-    ///
-    /// <para>
-    /// This is the whole reason the atom exists in this shape: the BROWSER cuts the notch, so the gap
-    /// tracks the label's own text metrics at any font size or zoom, and nothing has to be painted to
-    /// match the card behind it. A span-over-border reimplementation looks identical at the default
-    /// size and breaks at 200% zoom or with a user font stack — the two cases nobody screenshots.
-    /// </para>
+    /// The error summary announces nothing itself (rendered in <see cref="SettingFieldRenderTests"/>), so the page has
+    /// to: it announces politely on a save attempt.
     /// </summary>
     [Fact]
-    public void The_outline_is_a_real_fieldset_and_legend()
+    public void The_settings_page_carries_its_own_announcer()
     {
-        var markup = RenderedMarkup("OdsSettingField.razor");
-
-        Assert.Contains("<fieldset class=\"@FrameClass\">", markup, StringComparison.Ordinal);
-        Assert.Contains("<legend class=\"odc-sfield-legend\">", markup, StringComparison.Ordinal);
-
-        // The label inside the legend is a real <label for> whenever the control has a focusable id.
-        Assert.Contains("for=\"@HtmlFor\"", markup, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// The error renders ABOVE the helper line and does not displace it: the reader keeps the definition
-    /// of the setting while fixing its value. Both nodes are independent conditionals, so neither can
-    /// suppress the other.
-    /// </summary>
-    [Fact]
-    public void The_error_does_not_displace_the_description()
-    {
-        var markup = RenderedMarkup("OdsSettingField.razor");
-
-        // The frame branch only — the tile branch has no error slot, so searching the whole file would
-        // measure the tile's helper line against the frame's error.
-        var frame = markup[markup.IndexOf("<fieldset", StringComparison.Ordinal)..];
-        var errorAt = frame.IndexOf("odc-sfield-err", StringComparison.Ordinal);
-        var helpAt = frame.IndexOf("odc-sfield-help", StringComparison.Ordinal);
-
-        Assert.True(errorAt >= 0 && helpAt > errorAt,
-            "The error block must render before (above) the helper line, not instead of it.");
-
-        // Independent conditions — the helper line's gate must not mention Error.
-        Assert.Contains("private bool HasHelpLine =>", Component("OdsSettingField.razor"), StringComparison.Ordinal);
-        var gate = Component("OdsSettingField.razor");
-        var gateStart = gate.IndexOf("private bool HasHelpLine =>", StringComparison.Ordinal);
-        var gateLine = gate[gateStart..gate.IndexOf(';', gateStart)];
-        Assert.DoesNotContain("Error", gateLine, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// An advisory is not a validation error and not a live region of its own. It must never set
-    /// <c>aria-invalid</c>, and <c>role="alert"</c> stays reserved for the field-error path because an
-    /// advisory must not interrupt — a live region inserted into the DOM at the same time as its content
-    /// is frequently not announced at all, so announcement is routed through the page's existing
-    /// <c>OdsLiveAnnouncer</c> instead.
-    /// </summary>
-    [Fact]
-    public void The_advisory_is_neither_invalid_nor_a_live_region()
-    {
-        // Both branches render one — the tile and the frame — so both are checked. Slicing from the
-        // first occurrence to end of file would sweep in the frame's error node, which legitimately
-        // carries role="alert".
-        var blocks = AdvisoryBlocks();
-        Assert.Equal(2, blocks.Count);
-
-        foreach (var block in blocks)
-        {
-            Assert.DoesNotContain("aria-invalid", block, StringComparison.Ordinal);
-            Assert.DoesNotContain("role=\"status\"", block, StringComparison.Ordinal);
-            Assert.DoesNotContain("role=\"alert\"", block, StringComparison.Ordinal);
-            Assert.DoesNotContain("aria-live", block, StringComparison.Ordinal);
-        }
-    }
-
-    /// <summary>
-    /// Meaning as TEXT, never colour or icon alone (WCAG 1.4.1): the literal word "Advisory" precedes the
-    /// message and the glyph is <c>aria-hidden</c>. This is also what makes an advisory distinguishable
-    /// from a field error by more than hue.
-    /// </summary>
-    [Fact]
-    public void The_advisory_states_its_meaning_in_text_with_a_hidden_icon()
-    {
-        foreach (var block in AdvisoryBlocks())
-        {
-            Assert.Contains("odc-sfield-advisory-t\">Advisory</b>", block, StringComparison.Ordinal);
-            Assert.Contains("aria-hidden=\"true\"", block, StringComparison.Ordinal);
-        }
-    }
-
-    /// <summary>
-    /// The amber outline is suppressed while an error is showing. Coral outranks amber and two border
-    /// colours cannot both win, so a row that is both advised and invalid must read as invalid.
-    /// </summary>
-    [Fact]
-    public void An_error_outranks_an_advisory_on_the_outline()
-    {
-        var component = Component("OdsSettingField.razor");
-        var frameClass = component[component.IndexOf("private string FrameClass =>", StringComparison.Ordinal)..];
-        var body = frameClass[..frameClass.IndexOf("private string? BoundMarker", StringComparison.Ordinal)];
-
-        Assert.Contains("\"advised\"", body, StringComparison.Ordinal);
-        Assert.Contains("string.IsNullOrEmpty(Error)", body, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// A tile always spans the grid. A switch or an action has no text value to notch a label into, so it
-    /// renders as one full-width tile — a half-width tile would leave the control floating beside a gap.
-    /// </summary>
-    [Fact]
-    public void A_tile_always_spans_the_grid()
-    {
-        var component = Component("OdsSettingField.razor");
-        Assert.Contains("(Wide || Tile) ? \"wide\" : null", component, StringComparison.Ordinal);
-    }
-
-    // ── OdsErrorSummary ──────────────────────────────────────────────────────────────────────────
-
-    /// <summary>
-    /// It is a BUTTON, not a banner. Pressing it moves focus to the offending field, and that is what
-    /// makes a disabled primary action recoverable by keyboard — a banner saying the same words is not
-    /// operable and leaves the user hunting.
-    /// </summary>
-    [Fact]
-    public void The_error_summary_is_a_button()
-    {
-        var markup = RenderedMarkup("OdsErrorSummary.razor");
-
-        Assert.Contains("<button type=\"button\" class=\"odc-errsum\"", markup, StringComparison.Ordinal);
-        Assert.Contains("class=\"odc-errsum-item\"", markup, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// The count is folded into the accessible NAME, so it reads "2 problems, review" rather than
-    /// "2 · Review" — the visible count, the separator and the action word are all <c>aria-hidden</c>,
-    /// which would otherwise announce as three disconnected fragments.
-    /// </summary>
-    [Fact]
-    public void The_count_is_folded_into_the_accessible_name()
-    {
-        var markup = RenderedMarkup("OdsErrorSummary.razor");
-
-        Assert.Contains("aria-label=\"@($\"{CountLabel}, {Action.ToLowerInvariant()}\")\"", markup, StringComparison.Ordinal);
-
-        var visible = markup[markup.IndexOf("odc-errsum-count", StringComparison.Ordinal)..];
-        var head = visible[..visible.IndexOf("odc-errsum-chev", StringComparison.Ordinal)];
-        Assert.Equal(3, Regex.Matches(head, "aria-hidden=\"true\"").Count);
-    }
-
-    /// <summary>
-    /// It announces NOTHING itself. The validation behind it recomputes on every keystroke, so a live
-    /// region here would interrupt a screen-reader user once per character of "1000"; the page announces
-    /// politely on a save ATTEMPT instead.
-    /// </summary>
-    [Fact]
-    public void The_error_summary_is_not_a_live_region()
-    {
-        var markup = RenderedMarkup("OdsErrorSummary.razor");
-
-        Assert.DoesNotContain("aria-live", markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("role=\"status\"", markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("role=\"alert\"", markup, StringComparison.Ordinal);
-
-        // …and the page does announce on a save attempt.
         Assert.Contains("<OdsLiveAnnouncer", Page(), StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// <c>aria-expanded</c> is present only when there is something to expand. Announcing "collapsed" on
-    /// a control that just moves focus is a promise of a disclosure that never opens.
-    /// </summary>
-    [Fact]
-    public void Aria_expanded_is_only_present_when_the_control_expands()
-    {
-        var markup = RenderedMarkup("OdsErrorSummary.razor");
-        Assert.Contains("aria-expanded=\"@(Expandable ? (_open ? \"true\" : \"false\") : null)\"", markup, StringComparison.Ordinal);
     }
 
     // ── The page-level wiring ────────────────────────────────────────────────────────────────────
@@ -423,14 +226,9 @@ public class SettingFieldTests
 
     /// <summary>
     /// A Toggle row's helper line reaches assistive tech (WCAG 1.3.1 Level A; PR #449, accessibility
-    /// review).
-    ///
-    /// <para>
-    /// Every other control type on the page passes <c>AriaDescribedBy</c>; Toggle rows did not, so the
-    /// description and any server advisory were visible but unannounced. <c>MudSwitch</c> has no
-    /// <c>AriaDescribedBy</c> of its own, which is why <c>OdsSwitch</c> has to expose one — and why the
-    /// attribute must sit AFTER the <c>UserAttributes</c> splat, or a call site's stray value wins.
-    /// </para>
+    /// review): every other control type on the page passes <c>AriaDescribedBy</c>, and Toggle rows did not, so the
+    /// description and any server advisory were visible but unannounced. That <see cref="Odyssey.Client.Components.OdsSwitch"/>
+    /// honours it is rendered in <see cref="SettingFieldRenderTests"/>.
     /// </summary>
     [Fact]
     public void Toggle_rows_describe_their_control()
@@ -440,13 +238,6 @@ public class SettingFieldTests
         fragment = fragment[..fragment.IndexOf(";", StringComparison.Ordinal)];
 
         Assert.Contains("AriaDescribedBy=", fragment, StringComparison.Ordinal);
-
-        var component = RenderedMarkup("OdsSwitch.razor");
-        Assert.Contains("aria-describedby=\"@AriaDescribedBy\"", component, StringComparison.Ordinal);
-        Assert.True(
-            component.IndexOf("@attributes=\"UserAttributes\"", StringComparison.Ordinal)
-                < component.IndexOf("aria-describedby=", StringComparison.Ordinal),
-            "aria-describedby must follow the UserAttributes splat, or a call site's value overrides it.");
     }
 
     /// <summary>
@@ -521,36 +312,6 @@ public class SettingFieldTests
             Assert.True(row.Contains("Unit:", StringComparison.Ordinal),
                 $"Setting row '{key}' is day-valued but names no Unit, so it renders a bare number.");
         }
-    }
-
-    /// <summary>
-    /// The count pill carries its meaning as text, not as a shape (PR #449, test review).
-    ///
-    /// <para>
-    /// The pill is decorative: "Save changes, 3" tells a screen-reader user nothing, so the visible
-    /// glyph is <c>aria-hidden</c> and the count is repeated as a NAMED visually-hidden suffix inside
-    /// the button — part of its accessible name rather than a separate node an author has to remember
-    /// to associate. A badge with no <c>BadgeLabel</c> would announce a bare number, which is why the
-    /// fallback names something rather than defaulting to empty.
-    /// </para>
-    /// </summary>
-    [Fact]
-    public void The_button_badge_announces_what_it_counts()
-    {
-        var markup = RenderedMarkup("OdsButton.razor");
-        var badge = markup[markup.IndexOf("<span class=\"odc-btn-badge\"", StringComparison.Ordinal)..];
-        badge = badge[..badge.IndexOf("</span>", badge.IndexOf("sr-only", StringComparison.Ordinal), StringComparison.Ordinal)];
-
-        // The visible pill is decorative…
-        Assert.Matches(@"class=""odc-btn-badge""\s+aria-hidden=""true""", badge);
-
-        // …and the same count is restated for assistive tech, named by BadgeLabel.
-        Assert.Contains("sr-only", badge, StringComparison.Ordinal);
-        Assert.Contains("@Badge", badge, StringComparison.Ordinal);
-        Assert.Contains("BadgeLabel", badge, StringComparison.Ordinal);
-
-        // A bare number is never announced: the fallback names something.
-        Assert.Matches(@"BadgeLabel \?\? ""[^""]+""", badge);
     }
 
     /// <summary>
