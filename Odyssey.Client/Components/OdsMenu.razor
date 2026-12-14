@@ -13,9 +13,8 @@
     extra on a 25-row table), and aria-expanded on the unnamed div instead of the
     focused control. The built-in activator is ONE real button carrying
     aria-haspopup, aria-expanded and the name, and MudMenu returns focus to it on
-    close. The old Trigger parameter (a custom trigger element) had no callers and
-    could only have been built the nested way, so it was removed; a select-style
-    control with its own trigger belongs on OdsPopupMenu instead.
+    close. There is no custom-trigger parameter (it could only be built the nested way);
+    a select-style control with its own trigger belongs on OdsPopupMenu instead.
 
     Horizontal clamp (DS ActionMenu, 1795477868-c9a2): the menu hangs from the trigger's right edge, and
     from its left edge when that would run it off the left of the window (a photo tile's ⋯). MudPopover's

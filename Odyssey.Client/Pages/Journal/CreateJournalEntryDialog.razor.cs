@@ -79,7 +79,7 @@ public partial class CreateJournalEntryDialog
         try
         {
             var photos = new List<JournalDraftPhoto>();
-            // The label travels on the link itself since issue #428; no Files request.
+            // The label travels on the link itself (issue #428); no Files request.
             foreach (var p in entry.Photos.OrderBy(p => p.Position))
             {
                 photos.Add(new JournalDraftPhoto(

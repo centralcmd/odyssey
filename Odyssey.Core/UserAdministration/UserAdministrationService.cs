@@ -454,16 +454,14 @@ public sealed class UserAdministrationService
             throw new DomainConflictException("Cannot delete the last enabled Admin user.");
         }
 
-        // Everything the user owns or is attributed on shares this context now, so the deletion below
+        // Everything the user owns or is attributed on shares this context, so the deletion below
         // resolves all of it inside the one transaction and no explicit purge is needed here. Their
-        // profile and preferences CASCADE away with the row; the twenty-three user-attribution columns
+        // profile and preferences CASCADE away with the row; the user-attribution columns
         // across the domain — who created a journal entry, uploaded a file, attached a document —
         // SET NULL, keeping the shared record and dropping only the name. See OdysseyContext's
         // "User attribution foreign keys" for why nulling rather than cascading is the right direction.
         //
-        // This is what the merge of the identity and domain contexts bought: those columns used to be
-        // bare strings in another model, left pointing at an account that no longer existed, and no
-        // transaction could have spanned the two contexts to fix them. Note EF InMemory enforces no
+        // Note EF InMemory enforces no
         // foreign keys at all, so none of it happens on the fast test tiers — the guarantee is proven
         // in Odyssey.IntegrationTests against real MariaDB.
         //

@@ -101,7 +101,7 @@
                                 <span class="odc-ft-desc" title="@file.Description">@file.Description</span>
                             }
                         </span>
-                        @* The flash is the table's own now that editing happens in a dialog rather than
+                        @* The flash is the table's own because editing happens in a dialog rather than
                            through OdsRecordTable's edit lifecycle; ctx.JustSaved still covers a host
                            that saves through the record table directly. *@
                         @if (ctx.JustSaved || _savedIds.Contains(file.Id))

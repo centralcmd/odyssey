@@ -32,7 +32,7 @@ public static class SecretSettingKeys
     /// Its descriptor is marked non-Production, so it is filtered out of the registry — and therefore
     /// out of the status endpoint, the write path and the reader — whenever
     /// <c>IHostEnvironment.IsProduction()</c>. That mirrors <c>DemoDataSeeder</c>'s Production refusal
-    /// (test scaffolding), not a feature toggle, so it does not contradict CLAUDE.md's
+    /// (test scaffolding), not a feature toggle, so it does not contradict docs/architecture/settings.md's
     /// "no runtime feature toggles" rule.
     /// </para>
     /// </summary>
@@ -88,8 +88,8 @@ public static class SecretSettingKeys
     /// permanently un-re-derivable — the property GDPR Art. 7(1) attribution depends on.
     ///
     /// <para>
-    /// That is why its durability now depends on two artefacts staying in sync (the database backup and
-    /// the Data Protection keys volume) where it used to depend on one, and why the Clear confirmation
+    /// Its durability depends on two artefacts staying in sync (the database backup and the Data
+    /// Protection keys volume), which is why the Clear confirmation
     /// tells an administrator to export the value first.
     /// </para>
     /// </summary>
@@ -123,7 +123,7 @@ public static class SecretSettingKeys
     ];
 
     /// <summary>
-    /// The maximum plaintext length, in characters (§6). A compile-time bound, so per CLAUDE.md it
+    /// The maximum plaintext length, in characters (§6). A compile-time bound, so per docs/architecture/settings.md it
     /// belongs on the request DTO's <c>[StringLength]</c> rather than in a validator; the service
     /// re-checks it as defence in depth for non-HTTP callers.
     /// </summary>

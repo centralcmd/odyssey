@@ -34,7 +34,7 @@ public class EmailConfirmationTests
         using var client = factory.CreateClient();
 
         // Register → Identity must produce a confirmation link via the email sender. No throwaway
-        // registration first: since issue #290 the first-ever account is created unconfirmed like any
+        // registration first: per issue #290, the first-ever account is created unconfirmed like any
         // other, so the user under test needs no padding to be ordinary.
         var register = await client.PostAsJsonAsync("/register", new { email = Email, password = Password });
         Assert.True(register.IsSuccessStatusCode, $"Registration should succeed; got {register.StatusCode}.");

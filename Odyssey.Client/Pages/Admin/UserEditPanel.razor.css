@@ -1,4 +1,4 @@
-/* ── Edit panel ── moved here from Users.razor.css with the markup it styles. */
+/* ── Edit panel ── scoped to the markup it styles. */
 .usr-edit {
     border-top-width: 2px !important;
 }

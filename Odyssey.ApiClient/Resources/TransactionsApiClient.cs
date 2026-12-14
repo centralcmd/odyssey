@@ -4,10 +4,9 @@ using Odyssey.Dtos;
 namespace Odyssey.ApiClient.Resources;
 
 /// <summary>
-/// Typed client for the transactions endpoints. Replaces the hand-built <c>"api/transactions?…"</c>
-/// URLs the pages used to assemble individually — five call sites loaded "every transaction" with
-/// three different (and, because <see cref="IOdysseyApi.GetAllAsync{T}"/> owns its own window,
-/// inert) limits.
+/// Typed client for the transactions endpoints, so no page assembles an <c>"api/transactions?…"</c>
+/// URL by hand. <see cref="IOdysseyApi.GetAllAsync{T}"/> owns its own window, so a caller-chosen limit
+/// on "every transaction" would be inert.
 /// </summary>
 public interface ITransactionsApiClient
 {
@@ -50,7 +49,7 @@ public interface ITransactionsApiClient
     /// <summary>
     /// The summary rollup behind the page header (issue #372): whole-ledger counts by status and
     /// direction plus the money in / out totals. Unfiltered — the header reflects every transaction
-    /// while the grid stays paged, so opening the page no longer downloads the table. Null on failure.
+    /// while the grid stays paged, so opening the page does not download the table. Null on failure.
     /// </summary>
     Task<TransactionSummary?> GetSummaryAsync(CancellationToken ct = default);
 

@@ -321,7 +321,7 @@ public class FileAnalysisRuntimeSettingsApiTests(FileAnalysisRuntimeSettingsApiT
     /// <summary>
     /// AC 11's guard half. The DTO's 128 must stay at or below <c>FileAnalysisJob.AnalyzerModel</c>'s
     /// <c>[StringLength(256)]</c>, so the entity bound can never fire and a <c>RequestCapCeilings</c>
-    /// validator against 256 would be exactly the decorative ceiling <c>CLAUDE.md</c> warns about. If
+    /// validator against 256 would be exactly the decorative ceiling <c>docs/architecture/settings.md</c> warns about. If
     /// this relationship ever inverts, the DTO bound stops being the real one — silently.
     /// </summary>
     [Fact]

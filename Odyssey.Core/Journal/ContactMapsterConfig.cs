@@ -66,7 +66,7 @@ public static class ContactMapsterConfig
                 .Map(dest => dest.DissolvedDate,
                     src => src.DissolvedDate == null ? (DateTime?)null : src.DissolvedDate.Value.ToDateTime(TimeOnly.MinValue));
 
-            // A contact address is a link row since issue #380; today's address shape is projected from the
+            // A contact address is a link row (issue #380); the address shape is projected from the
             // linked location, which every read loads (ThenInclude), under contacts.read alone (AC 5).
             // OtherUses depends on the caller's claims, so ContactService fills it after mapping.
             TypeAdapterConfig<Address, ExistingAddress>

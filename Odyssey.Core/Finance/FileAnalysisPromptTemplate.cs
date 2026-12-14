@@ -19,10 +19,10 @@ public interface IFileAnalysisPromptTemplate
 }
 
 /// <summary>
-/// The shipped template, compiled into <c>Odyssey.Core</c> as an embedded resource. Before issue #444 the
-/// version and the file path were two configuration keys, so a deployment could pair a version with a
-/// file it did not name, and the API and worker could each read their own copy. Compiling both into one
-/// assembly is the strongest form of "a version string must not drift from the file it names".
+/// The shipped template, compiled into <c>Odyssey.Core</c> as an embedded resource (issue #444). As
+/// configuration keys, a deployment could pair a version with a file it did not name, and the API and
+/// worker could each read their own copy. Compiling both into one assembly is the strongest form of
+/// "a version string must not drift from the file it names".
 /// </summary>
 public sealed class EmbeddedFileAnalysisPromptTemplate : IFileAnalysisPromptTemplate
 {

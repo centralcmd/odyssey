@@ -8,10 +8,9 @@
     TransactionListView — the embedded ledger: an OdsInlinePager over OdsTxnTable, its expanded
     detail, its row action menu and the edit dialog that menu opens.
 
-    It exists so a transaction row behaves identically wherever it is rendered. The account, budget
-    and smart-tag sections each used to host their own OdsTxnTable and hand it a two-item menu (View
-    details · Copy ID), which made the same row read-only when embedded and fully actionable on the
-    Transactions page — a difference with no reason a user could see. The menu itself comes from
+    It exists so a transaction row behaves identically wherever it is rendered — the account, budget
+    and smart-tag sections as on the Transactions page, never read-only when embedded and fully
+    actionable on the page, a difference with no reason a user could see. The menu itself comes from
     TransactionRowMenu, which the Transactions page uses too, so the four surfaces cannot drift.
 
     The component resolves its own permission claims rather than taking them as parameters: the gates

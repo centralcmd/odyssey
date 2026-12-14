@@ -23,7 +23,7 @@ public sealed class WeatherTileMeasures
     public const string Moon = "moon";
     public const string AirQuality = "airQuality";
 
-    /// <summary>The feed keys among the measures — the ones the retired "Also show" group kept in its own hidden list.</summary>
+    /// <summary>The feed keys among the measures — the ones a stored preference may hold in its own hidden-feeds list.</summary>
     public static IReadOnlyList<string> DayFeedKeys { get; } = [Sun, Moon, AirQuality];
 
     /// <summary>Every measure, in the order the tile and the dialog show them.</summary>

@@ -68,8 +68,7 @@ public static class ContractPartyRoleMatrix
     /// <b>A member here must NOT also appear in a column's <c>allowedBeyondUniversal</c> list.</b>
     /// <see cref="Cell"/>'s constructor composes the two, so a role in both yields a duplicated entry
     /// in <see cref="LegalFor"/> — a self-inflicted failure of the distinctness assertion on the
-    /// ordinary path, which is why <see cref="ContractPartyRole.Guarantor"/> was deleted from the
-    /// Rental, Purchase, Loan and Other columns as it was promoted here (issue #169 §3).
+    /// ordinary path (issue #169 §3).
     /// </remarks>
     private static readonly ContractPartyRole[] UniversallyAllowed =
         [ContractPartyRole.Guarantor, ContractPartyRole.Broker, ContractPartyRole.Other];

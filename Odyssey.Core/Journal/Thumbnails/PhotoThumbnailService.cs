@@ -77,7 +77,7 @@ public sealed class PhotoThumbnailService(OdysseyContext context, IObjectStore s
     }
 
     /// <summary>
-    /// Stages the release of both of a photo's thumbnails, in the delete's own save (§4.1; graced since issue #428 §3.6). The rows and the
+    /// Stages the release of both of a photo's thumbnails, in the delete's own save (§4.1; graced, issue #428 §3.6). The rows and the
     /// job are removed too rather than left to the cascade, which the EF InMemory provider does not run.
     /// </summary>
     public async Task StageDeleteAsync(Guid photoId, CancellationToken cancellationToken)

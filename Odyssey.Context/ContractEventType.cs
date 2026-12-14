@@ -31,10 +31,10 @@ public enum ContractEventType
     // ── Appended by issue #154 at ordinals 9-17 ──────────────────────────────────
     //
     // Every existing ordinal above is untouched, Other included: a stored 8 must keep meaning Other.
-    // The consequence is that Other is no longer the LAST ordinal, so the enum's storage order and the
+    // The consequence is that Other is not the LAST ordinal, so the enum's storage order and the
     // UI's reading order diverge — the same split ContractType already carries. OdsTypeRegistries
     // documents its TRAILING entry as the fallback for an unknown ordinal, so Other must stay last in
-    // that registry even though it no longer ends this enum.
+    // that registry even though it does not end this enum.
     //
     // There is deliberately no new Signed member: ordinal 0 already is one, and the signing transition
     // reuses it.

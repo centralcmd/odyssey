@@ -299,7 +299,7 @@ public class JournalTagIconApiTests(JournalTagIconApiTests.Host host) : SharedAp
         _ => [PermissionClaims.PhotosRead, PermissionClaims.PhotosCreate, PermissionClaims.PhotosUpdate, PermissionClaims.FilesRead],
     };
 
-    // A photo is uploaded as multipart since issue #428; the other kinds post JSON.
+    // A photo is uploaded as multipart (issue #428); the other kinds post JSON.
     private static Task<HttpResponseMessage> PostRecordAsync(HttpClient client, Kind kind, Guid[] tagIds) =>
         kind == Kind.Photo
             ? PhotoTestSupport.PostPhotoAsync(client, new NewPhotoUpload { TagIds = tagIds })

@@ -238,10 +238,9 @@ public sealed class AccountSecurityController : ControllerBase
     /// <remarks>
     /// <para>
     /// The route is absolute (<c>/logout</c>, not <c>/api/account/logout</c>) because that is what
-    /// <c>AuthApiClient.LogoutAsync</c> has always called and what <c>LegalComplianceMiddleware</c>'s
-    /// allowlist has always named — <c>MapIdentityApi</c> maps <c>/login</c> but no matching sign-out, so
-    /// until now that call answered 404 and the cookie outlived the sign-out. Added with issue #406
-    /// because the must-change-password gate leans on it: a user who does not know their current password
+    /// <c>AuthApiClient.LogoutAsync</c> calls and what <c>LegalComplianceMiddleware</c>'s allowlist names
+    /// — <c>MapIdentityApi</c> maps <c>/login</c> but no matching sign-out. The must-change-password gate
+    /// (issue #406) leans on it: a user who does not know their current password
     /// must be able to leave and use the emailed link instead, which is why it is also one of the five
     /// endpoints exempt from that gate.
     /// </para>
@@ -271,7 +270,7 @@ public sealed class AccountSecurityController : ControllerBase
     }
 
     /// <summary>
-    /// The link <c>MapIdentityApi</c>'s own <c>/manage/info</c> used to build: its <c>/confirmEmail</c>
+    /// The same link <c>MapIdentityApi</c>'s own <c>/manage/info</c> builds: its <c>/confirmEmail</c>
     /// with <c>userId</c>, the Base64Url-encoded token and <c>changedEmail</c>. The mailer rewrites the
     /// origin onto the client's <c>confirm-email</c> page and keeps this query verbatim.
     /// </summary>

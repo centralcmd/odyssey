@@ -15,12 +15,11 @@ using LocationEntity = Odyssey.Context.Location;
 namespace Odyssey.Core.Journal;
 
 /// <summary>
-/// The household's places (issue #350), since issue #380 the one store for every place and address in the
-/// app: list, get, create, update, merge and delete.
+/// The household's places — the one store for every place and address in the app (issue #380): list, get, create, update, merge and delete.
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Audit, never values (§7.7, S4; issue #380 §7.1.11).</b> Every write logs the location id, the acting
+/// <b>Audit, never values (§7.7, S4).</b> Every write logs the location id, the acting
 /// user, the operation and the NAMES of the fields that changed — never their values — so a household can
 /// answer "who changed the cabin's address and when" without the log keeping the old address.
 /// </para>
@@ -160,7 +159,7 @@ public class LocationService
     /// <summary>
     /// Full replacement (issue #350 §5; issue #380 §5.5). A merged-away place is frozen (<c>422</c> keyed
     /// <c>id</c>); the source may be kept or changed to one a caller may assert (<c>422</c> keyed
-    /// <c>source</c>); coordinates are all-or-none (<c>422</c> keyed <c>latitude</c>) and, since issue #387, may be
+    /// <c>source</c>); coordinates are all-or-none (<c>422</c> keyed <c>latitude</c>) and may be
     /// cleared whatever weather point the place links to; an address another place holds is a <c>409</c> keyed <c>line1</c>; and a
     /// place a contact address uses keeps a complete street address.
     /// </summary>

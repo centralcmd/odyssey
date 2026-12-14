@@ -74,7 +74,7 @@ public sealed record SecretSettingUpdate
     /// <summary>
     /// The plaintext credential. Bounded here rather than in a validator because the bound is a
     /// compile-time constant, so <c>[ApiController]</c> model validation rejects an over-length value
-    /// before the service runs (CLAUDE.md: "a cap whose bound is a compile-time constant belongs in
+    /// before the service runs (docs/architecture/settings.md: "a cap whose bound is a compile-time constant belongs in
     /// the attribute").
     /// </summary>
     [Required]

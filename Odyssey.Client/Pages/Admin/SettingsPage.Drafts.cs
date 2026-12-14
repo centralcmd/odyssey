@@ -260,7 +260,7 @@ public partial class SettingsPage
     }
 
     // TryGetValue, never an indexer. ErrorFor -> Capacity(key) runs on the RENDER path, and there is
-    // no ErrorBoundary anywhere in the client, so a catalogue key whose Load never ran used to blank
+    // no ErrorBoundary anywhere in the client, so a catalogue key whose Load never ran would blank
     // the whole page with a KeyNotFoundException. The catalogue registry makes that unreachable and
     // a test asserts it; this is the belt to that braces, and it costs nothing.
     private CapacityState Capacity(string key) =>

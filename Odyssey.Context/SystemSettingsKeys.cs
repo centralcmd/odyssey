@@ -61,13 +61,12 @@ public static class SystemSettingsKeys
     public const string FileAnalysisMatchAutoLinkThreshold = "FileAnalysisMatchAutoLinkThreshold";
 
     // ---------------------------------------------------------------------------------------------
-    // Transactional-email sender identity and the per-recipient throttle (issue #421 Wave 2), joined
-    // by the SMTP TRANSPORT and the public link origin (issue #8).
+    // Transactional-email sender identity, the per-recipient throttle, the SMTP TRANSPORT and the
+    // public link origin (issue #8).
     //
-    // Issue #421 Non-Goal 2 kept SmtpHost, SmtpPort and UseStartTls out of this store, because the
-    // sender connects to the host and THEN authenticates: a writable host would harvest the relay
-    // credential and every reset token in the message bodies. Issue #8 reverses that deliberately,
-    // and closes the threat STRUCTURALLY rather than by detection — changing EmailSmtpHost, or
+    // The sender connects to the host and THEN authenticates, so a writable host could harvest the
+    // relay credential and every reset token in the message bodies. The threat is closed
+    // STRUCTURALLY rather than by detection — changing EmailSmtpHost, or
     // turning EmailUseStartTls off, CLEARS the stored SMTP username and password in the same
     // transaction, so there is no credential left to present to the new host or to put on the wire
     // in clear. See SystemSettingsService.UpdateAsync and SecretSettingsService.StageClear.
@@ -130,10 +129,9 @@ public static class SystemSettingsKeys
     public const string CalendarEventMaxLinksPerKind = "CalendarEventMaxLinksPerKind";
 
     // ---------------------------------------------------------------------------------------------
-    // The upload cap (issue #421 Wave 4). Megabytes, matching the sixteen existing size caps rather
-    // than the bytes of the retired `FileStorage:MaxFileSizeBytes` — which is NOT retired, only
-    // repurposed: it stays in configuration as the startup TRANSPORT ceiling (Kestrel's request-body
-    // limit), and this setting can only be tightened below it. See RequestCapCeilings.
+    // The upload cap (issue #421 Wave 4). Megabytes, matching the other size caps. `FileStorage:MaxFileSizeBytes`
+    // stays in configuration as the startup TRANSPORT ceiling (Kestrel's request-body limit), and this
+    // setting can only be tightened below it. See RequestCapCeilings.
     // ---------------------------------------------------------------------------------------------
 
     public const string FileStorageMaxUploadMegabytes = "FileStorageMaxUploadMegabytes";
@@ -191,7 +189,7 @@ public static class SystemSettingsKeys
     // deliberately absent from the FileAnalysisSettings snapshot, so no caller can consume a cached
     // copy of the kill switch by accident. Model and BaseUrl DO join the snapshot, as NULLABLE members
     // — null means "the stored value could not be used", and the analysis refuses rather than
-    // substituting the compiled default (issue #439 §11).
+    // substituting the compiled default.
     // ---------------------------------------------------------------------------------------------
 
     public const string FileAnalysisEnabled = "FileAnalysisEnabled";

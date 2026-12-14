@@ -112,10 +112,9 @@ public class TransactionService
         {
             TransactionSortBy.Amount => ascending ? q.OrderBy(t => t.Amount) : q.OrderByDescending(t => t.Amount),
             TransactionSortBy.Desc => ascending ? q.OrderBy(t => t.Description) : q.OrderByDescending(t => t.Description),
-            // NOTE: contact-name sort is still id-order. It degraded when Contact moved to its own
-            // context and a name sort stopped being expressible in SQL; merging the contexts makes it
-            // expressible again, but restoring it changes result ordering, so it belongs to its own
-            // change rather than to the merge. Nulls-last is preserved.
+            // NOTE: contact-name sort is id-order. A name sort is expressible in SQL with the single
+            // context, but switching to it changes result ordering, so it belongs to its own change.
+            // Nulls-last is preserved.
             TransactionSortBy.Contact => ascending
                 ? q.OrderBy(t => t.ContactId == null).ThenBy(t => t.ContactId)
                 : q.OrderBy(t => t.ContactId == null).ThenByDescending(t => t.ContactId),
@@ -365,8 +364,8 @@ public class TransactionService
 
     /// <summary>
     /// Attaches an already-uploaded file to the transaction, or returns <c>null</c> when the transaction
-    /// does not exist. A file already attached to it is a <see cref="DomainConflictException"/> — it used to
-    /// silently re-type the existing link, the one surface of five that did (issue #287 H3).
+    /// does not exist. A file already attached to it is a <see cref="DomainConflictException"/>, never a
+    /// silent re-type of the existing link — the same rule as the other four surfaces (issue #287 H3).
     /// </summary>
     public Task<ExistingTransactionFile?> AttachFileToTransaction(Guid transactionId, Guid fileId, string userId, Context.TransactionFileType type = Context.TransactionFileType.Other, CancellationToken cancellationToken = default) =>
         FileLinks.Attach(transactionId, fileId, userId, (link, _) =>

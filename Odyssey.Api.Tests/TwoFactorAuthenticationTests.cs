@@ -261,7 +261,7 @@ public class TwoFactorAuthenticationTests
         Assert.True(result.Succeeded, string.Join(", ", result.Errors.Select(e => e.Description)));
 
         // The require-admin-approval gate disables every newly added account, with no first-user
-        // exemption since issue #290, so "loginable" now has to be made explicit.
+        // exemption (issue #290), so "loginable" now has to be made explicit.
         user.LockoutEnd = null;
         await userManager.UpdateAsync(user);
 

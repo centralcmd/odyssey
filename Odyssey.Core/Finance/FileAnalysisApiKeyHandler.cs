@@ -10,11 +10,11 @@ namespace Odyssey.Core.Finance;
 /// Attaches the file-analysis provider credential to each outbound request (issue #445 Wave 1).
 ///
 /// <para>
-/// <strong>Why a handler and not a header.</strong> Before this, the key was applied inside the
-/// synchronous <c>AddHttpClient</c> configure callback as a <c>DefaultRequestHeaders</c> entry
-/// evaluated ONCE at client construction. That callback cannot <c>await</c> a scoped
-/// <c>OdysseyContext</c>, so a database-backed value could not reach it at all — and even if it
-/// could, a header fixed at construction could never follow a rotation. Per-send is the only shape
+/// <strong>Why a handler and not a default header.</strong> The synchronous <c>AddHttpClient</c>
+/// configure callback, where a <c>DefaultRequestHeaders</c> entry is evaluated ONCE at client
+/// construction, cannot <c>await</c> a scoped <c>OdysseyContext</c>, so a database-backed value could
+/// not reach it at all — and even if it could, a header fixed at construction could never follow a
+/// rotation. Per-send is the only shape
 /// that delivers "a replacement binds on the next request, with no restart".
 /// </para>
 ///
@@ -26,8 +26,7 @@ namespace Odyssey.Core.Finance;
 ///
 /// <para>
 /// <strong>It never falls back to configuration.</strong> There is nothing to fall back to —
-/// <c>FileAnalysis:ApiKey</c> was retired from <c>FileAnalysisOptions</c> in the same change, so the
-/// property a fallback would have read no longer exists. <c>Unreadable</c> throws; it is never
+/// <c>FileAnalysisOptions</c> has no API-key property. <c>Unreadable</c> throws; it is never
 /// silently treated as <c>NotSet</c>, because the administrator who rotated the key would otherwise
 /// see analyses continue to fail with a generic provider error.
 /// </para>
@@ -42,9 +41,9 @@ namespace Odyssey.Core.Finance;
 /// </para>
 ///
 /// <para>
-/// <strong>No key, no send (issue #444 S1).</strong> <c>NotSet</c> used to send the request without the
-/// header and let the provider reject it — which meant the whole document still left the deployment.
-/// It now refuses before the transfer, on both the extraction and the match path. The accepted
+/// <strong>No key, no send (issue #444 S1).</strong> <c>NotSet</c> refuses before the transfer, on both
+/// the extraction and the match path: sending without the header and letting the provider reject it
+/// would still let the whole document leave the deployment. The accepted
 /// consequence is that a keyless internal gateway needs a stored key (any value it ignores).
 /// </para>
 /// </summary>

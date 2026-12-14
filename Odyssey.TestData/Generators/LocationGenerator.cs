@@ -10,7 +10,7 @@ namespace Odyssey.TestData.Generators;
 /// in their stored form: names cleaned and coordinates at 5 decimals.
 /// </summary>
 /// <remarks>
-/// Since issue #380 a location is the one address record, so the demo addresses are built here too:
+/// A location is the one address record (issue #380), so the demo addresses are built here too:
 /// <see cref="SharedAddress"/> is listed by two contacts, three properties link their address, one address
 /// is used by nothing (<see cref="UnusedAddress"/>), and <see cref="Home"/> is linked from journal entries
 /// and an event. The address-derived places carry no coordinates, as a converted one would.

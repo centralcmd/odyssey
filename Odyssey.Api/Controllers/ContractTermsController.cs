@@ -33,8 +33,7 @@ public sealed class ContractTermsController : ControllerBase
     //
     // Gated on the parent contracts.read / contracts.update, NOT on a dedicated claim (issue #135
     // §7.2). That is this controller's own convention rather than a departure from it: parties and
-    // file attach/download are already gated the same way. Since issue #190 these five are the only
-    // term API — the account-owned routes and their dedicated claim pair were removed.
+    // file attach/download are gated the same way. These five are the only term API (issue #190).
 
     [HttpGet("{id}/terms", Name = "GetContractTerms")]
     [Authorize(Policy = PermissionClaims.ContractsRead)]

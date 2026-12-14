@@ -30,7 +30,7 @@ internal static class ContractProjection
     // Explicit member mapping (never a permissive Adapt) so a future field added to Account, Contact or
     // Property cannot silently re-leak into this cross-claim projection (§9/§10 #2, issue #208 §7.3).
     // Each branch tests its OWN column: a bare trailing else would classify every property party as an
-    // Institution (issue #208 §8).
+    // Institution.
     internal static ExistingContractParty ToPartyDto(ContractParty party, IReadOnlyDictionary<Guid, ContactRef> contacts)
     {
         var dto = new ExistingContractParty

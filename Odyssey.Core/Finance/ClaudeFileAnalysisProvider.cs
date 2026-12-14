@@ -83,7 +83,7 @@ public class ClaudeFileAnalysisProvider : IFileAnalysisProvider
     /// <summary>
     /// One Messages call through the shared transport (<see cref="ClaudeMessages"/>, #602 §3.1): redirects
     /// refused, and a failure carries the status, the error type and the request id — never the provider's
-    /// body, which used to be logged here and put in the exception message.
+    /// body, which is neither logged nor put in the exception message.
     /// </summary>
     private async Task<ClaudeResponse> SendAsync(FileAnalysisTarget target, ClaudeRequest request, CancellationToken cancellationToken)
     {

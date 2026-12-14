@@ -8,7 +8,7 @@ internal sealed class TermConfiguration : IEntityTypeConfiguration<Term>
     public void Configure(EntityTypeBuilder<Term> entity)
     {
         // A contract's price history is meaningless once the contract is gone and is only
-        // reachable through it. The contract is the only owner since issue #190.
+        // reachable through it. The contract is the only owner (issue #190).
         entity.HasOne(term => term.Contract)
             .WithMany(contract => contract.Terms)
             .HasForeignKey(term => term.ContractId)

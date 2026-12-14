@@ -12,7 +12,7 @@ using System.ComponentModel.DataAnnotations;
 namespace Odyssey.Core.Tests;
 
 /// <summary>
-/// The single term validation path, exercised through its only owner — a contract, since issue #190.
+/// The single term validation path, exercised through its only owner, a contract (issue #190).
 /// Contract-specific rules (cap, archived refusal, event staging) live in
 /// <see cref="ContractTermServiceTests"/>.
 /// </summary>

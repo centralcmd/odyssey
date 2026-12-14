@@ -39,9 +39,8 @@ public class CalendarEventService
     private readonly TimeProvider timeProvider;
     private readonly ILogger? logger;
 
-    // The window and duration bounds were `private const` here until issue #434 (keys 6 and 7). This
-    // service held no settings lookup at all, so it gains one — one cached read per request, on a path
-    // that already performs at least one database round-trip.
+    // The window and duration bounds are settings (issue #434 keys 6 and 7): one cached read per request,
+    // on a path that already performs at least one database round-trip.
     public CalendarEventService(
         OdysseyContext context, IJournalLimitsLookup limits, TimeProvider? timeProvider = null,
         ILogger<CalendarEventService>? logger = null)

@@ -131,9 +131,8 @@ public class ImportExportSettingsSourceTests
     // ─────────────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// The settings catalogue moved from one <c>OdsSettingRow</c> card per setting to a grid of
-    /// <c>OdsSettingField</c> blocks, so the ids this checks are now <c>LabelId</c> and <c>HelpId</c>.
-    /// The requirement is unchanged and load-bearing in exactly the same way: a control with no visible
+    /// The settings catalogue is a grid of <c>OdsSettingField</c> blocks, so the ids this checks are
+    /// <c>LabelId</c> and <c>HelpId</c>. They are load-bearing: a control with no visible
     /// label of its own (an <c>OdsCapacityField</c>, an <c>OdsSwitch</c>) names itself with
     /// <c>aria-labelledby</c> pointing at the label, and describes itself with <c>aria-describedby</c>
     /// pointing at the helper line — and both are also the jump targets the problems rollup and the

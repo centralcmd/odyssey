@@ -31,7 +31,7 @@ public class FileMetadata
     public required string Sha256Hash { get; set; }
 
     // The bytes live on the object store, in exactly one of the three stored-object columns below
-    // (CK_FileMetadata_ExactlyOneSource). The legacy database copy (FileBlob) is gone since RemoveLegacyFileBlobStorage.
+    // (CK_FileMetadata_ExactlyOneSource). Bytes never live in the database.
 
     /// <summary>The bytes on the store, feature <c>FinanceFiles</c> (RESTRICT, issue #448 §4.1).</summary>
     public Guid? FinanceStoredObjectId { get; set; }

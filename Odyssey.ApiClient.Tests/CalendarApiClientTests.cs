@@ -12,11 +12,8 @@ namespace Odyssey.ApiClient.Tests;
 /// untested at any tier.
 /// </summary>
 /// <remarks>
-/// This class used to construct the client with <c>api: null!, snackbar: null!</c> and could therefore
-/// only exercise paths that touched neither — which excluded every error path, since those toasted.
-/// Now that the client returns results instead of presenting them and depends only on
-/// <see cref="IOdysseyApi"/>, it can be built for real over a recording handler and the error paths
-/// are reachable.
+/// The client returns results instead of presenting them and depends only on <see cref="IOdysseyApi"/>,
+/// so it is built for real over a recording handler and the error paths are reachable.
 /// </remarks>
 public class CalendarApiClientTests
 {

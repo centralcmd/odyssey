@@ -11,7 +11,7 @@ namespace Odyssey.Api.Tests;
 // .env.prod.example was a valid, publicly-known value — so this guard is what stands between an
 // operator who edited only ODYSSEY_DOMAIN and a Production instance running on a published database
 // password and a published one-time administrator credential. It covers configuration only; the five
-// application credentials moved into the encrypted secret store (issue #445) and are not read from
+// application credentials live in the encrypted secret store (issue #445) and are not read from
 // configuration at all, so a placeholder left in those variables is inert.
 [Trait("Category", "SourceLint")]
 public class PlaceholderConfigurationGuardTests

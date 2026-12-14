@@ -158,7 +158,7 @@ public class SystemSettingsApiTests(SystemSettingsApiTests.Host host) : SharedAp
         await context.Database.EnsureCreatedAsync();
 
         var rows = await context.SystemSettings.AsNoTracking().ToListAsync();
-        // One row per key in the catalogue; the newest is issue #724's hourly request limit.
+        // One seed row per key: a new setting adds its key and raises this count.
         Assert.Equal(105, rows.Count);
         Assert.Equal(SystemSettingsKeys.AllKeys.OrderBy(k => k), rows.Select(r => r.Key).OrderBy(k => k));
     }

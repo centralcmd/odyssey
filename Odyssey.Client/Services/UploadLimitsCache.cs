@@ -9,11 +9,9 @@ namespace Odyssey.Client.Services;
 /// </summary>
 /// <remarks>
 /// <para>
-/// This exists because the cap used to be a <c>private const</c> repeated across seven upload sites,
-/// each interpolating the literal into its own error text. That made lowering the cap useless (the
-/// user uploaded the whole file before the server rejected it) and raising it impossible (the local
-/// pre-check still refused at the old number). Every one of those constants is now gone; this is the
-/// only place a fallback number is written down.
+/// The cap is admin-editable, so a local constant at an upload site would make lowering it useless (the
+/// user uploads the whole file before the server rejects it) and raising it impossible (the local
+/// pre-check refuses at the old number). This is the only place a fallback number is written down.
 /// </para>
 /// <para>
 /// <b>Failures are never cached, and never surfaced as null.</b> A failed load — including the

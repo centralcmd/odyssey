@@ -6,7 +6,7 @@ namespace Odyssey.Core.Journal.Thumbnails;
 
 /// <summary>
 /// The thumbnail feature on the #346 store (issue #362 §3.2): <c>photo-thumbnails/&lt;size&gt;/&lt;bucket&gt;/&lt;stem&gt;.webp</c>,
-/// original names. Released after the deletion grace since issue #428 §3.6: one admin setting
+/// original names. Released after the deletion grace (issue #428 §3.6): one admin setting
 /// (<c>FileStorageDeletionGraceHours</c>) governs every file on disk, originals and thumbnails alike.
 /// </summary>
 public static class PhotoThumbnailStorage

@@ -10,14 +10,12 @@ namespace Odyssey.TestData.Generators;
 /// <summary>
 /// Deterministic contracts and their parties (issue #174). Anchored to
 /// <see cref="DemoDataDefaults.AnchorDate"/> so each contract's derived status is stable, and the set
-/// deliberately exercises every <see cref="ContractType"/> — the original four (Employment, Service,
-/// Rental, Other) and the four later ones (Insurance, Subscription, Purchase, Membership) — every
+/// deliberately exercises every <see cref="ContractType"/>, every
 /// derived status (Active, Upcoming, Expired, Archived) and all three party kinds (an account, a
 /// contact/"institution" and a property).
 ///
 /// <para>
-/// Since issue #140 the set also covers the fifth derived status,
-/// <b>Paused</b>: one contract carries a pause stamp <i>and</i> an in-force periodic fee, so the demo
+/// The set also covers the <b>Paused</b> derived status (issue #140): one contract carries a pause stamp <i>and</i> an in-force periodic fee, so the demo
 /// shows both halves of the feature at once — the amber status, and the run rate and next-charges
 /// list it is absent from. Seeding a paused contract with no price on file would leave the exclusion
 /// invisible.
@@ -32,14 +30,14 @@ namespace Odyssey.TestData.Generators;
 /// </para>
 ///
 /// <para>
-/// Since issue #159 the employment contract carries both DIRECTIONS at once — an incoming salary and
+/// The employment contract carries both DIRECTIONS at once (issue #159) — an incoming salary and
 /// an outgoing union fee, anchored to different days of the month. That is what makes the incoming
 /// run rate, the net and the second movement list non-empty in the demo, and it is the one shape a
 /// single flag on the contract could not express.
 /// </para>
 ///
 /// <para>
-/// Since issue #145 it also covers the two <b>signature</b> states: one <b>Draft</b> (no stamps, a
+/// It also covers the two <b>signature</b> states (issue #145): one <b>Draft</b> (no stamps, a
 /// future start date, and a fully priced fee — so the money gate is visible rather than asserted) and
 /// one <b>Ready</b> (a ready stamp, never signed, with a term that has since run out, which reads
 /// Ready and not Expired). Every other contract is seeded SIGNED, because the signature layer sits
@@ -47,15 +45,13 @@ namespace Odyssey.TestData.Generators;
 /// demonstrate into Draft.
 /// </para>
 ///
-/// Since issue #121 every party also carries a <see cref="ContractPartyRole"/> and an optional term,
-/// and since issue #157 the legal roles are decided by the contract's TYPE
-/// (<c>ContractPartyRoleMatrix</c>). <b>Every seeded party is a legal cell</b> — asserted by a seeder
+/// Every party carries a <see cref="ContractPartyRole"/> and an optional term, and the legal roles are
+/// decided by the contract's TYPE (<c>ContractPartyRoleMatrix</c>, issue #157). <b>Every seeded party is a legal cell</b> — asserted by a seeder
 /// test rather than by inspection, because a violation here would be demo data the API itself would
 /// refuse. The set covers both tiers of the matrix: suggested roles on every type, plus the
 /// <c>Guarantor</c> and <c>Other</c> allowed-but-not-suggested cases, and at least one party carries a
-/// non-default term. Since issue #169 it also seeds the two type-specific OBJECT roles —
-/// <c>Property</c> on the house purchase and <c>Collateral</c> on the car loan. Since issue #187 it
-/// seeds a fixed-term <c>Deposit</c> with both of its suggested roles, <c>Depositor</c> and
+/// non-default term. It also seeds the two type-specific OBJECT roles —
+/// <c>Property</c> on the house purchase and <c>Collateral</c> on the car loan — and a fixed-term <c>Deposit</c> with both of its suggested roles, <c>Depositor</c> and
 /// <c>Custodian</c>, and an incoming interest term. That is not decoration:
 /// the browser and API E2E tiers read seeded data, so a role absent from this set is a role no
 /// full-stack test ever renders or round-trips. Roles stay unconstrained by party KIND — an account may
@@ -214,9 +210,8 @@ public static class ContractGenerator
                 "Combined power and water supply agreement (starts next quarter).",
                 anchor.AddMonths(2), anchor.AddYears(1).AddMonths(2), false,
                 [
-                    // Seller, not the retired ServiceProvider: its documented meaning — the party
-                    // disposing under this agreement — already covers supplying a service, which is
-                    // why the migration moved every such row here.
+                    // Seller: its documented meaning — the party disposing under this agreement —
+                    // covers supplying a service.
                     new(PartyKind.Contact, Catalog.Contacts.CityPowerWater, ContractPartyRole.Seller),
                 ]),
 
@@ -363,7 +358,7 @@ public static class ContractGenerator
                     new(PartyKind.Account, Catalog.Accounts.CarLoanVolvo, ContractPartyRole.Borrower),
                     new(PartyKind.Contact, Catalog.Contacts.PolicyHolder, ContractPartyRole.Guarantor),
                     // The security pledged against the loan — Norwegian pant (issue #169). The car is
-                    // the asset — a property record since issue #218 — and CarLoanVolvo above is the
+                    // the asset — a property record — and CarLoanVolvo above is the
                     // liability that finances it, in a different role on one contract.
                     new(PartyKind.Property, PropertyGenerator.FamilyCar, ContractPartyRole.Collateral),
                 ]),

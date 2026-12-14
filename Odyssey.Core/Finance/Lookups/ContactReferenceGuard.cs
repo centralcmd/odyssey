@@ -66,7 +66,7 @@ public sealed class ContactReferenceGuard(OdysseyContext context) : IContactRefe
 
     public async Task ClearAndCascadeReferencesAsync(Guid contactId, CancellationToken cancellationToken = default)
     {
-        // SetNull links (previously ON DELETE SET NULL FKs).
+        // SetNull links.
         await context.Transactions
             .Where(t => t.ContactId == contactId)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.ContactId, (Guid?)null), cancellationToken);
@@ -95,7 +95,7 @@ public sealed class ContactReferenceGuard(OdysseyContext context) : IContactRefe
             .Where(c => c.MatchedContactId == contactId)
             .ExecuteUpdateAsync(s => s.SetProperty(c => c.MatchedContactId, (Guid?)null), cancellationToken);
 
-        // Cascade link (previously ON DELETE CASCADE FK): remove the contract-party rows so the XOR
+        // Cascade link: remove the contract-party rows so the XOR
         // "exactly one target" check constraint stays satisfied.
         //
         // EXCLUDING the Beneficiary role (issue #157 §5.5). Those rows are a blocker, so either the

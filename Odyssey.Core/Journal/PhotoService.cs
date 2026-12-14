@@ -13,8 +13,7 @@ using Odyssey.Dtos;
 namespace Odyssey.Core.Journal;
 
 /// <summary>
-/// CRUD, archival, and server-side listing for library photos (issue #321). Since issue #428 a photo owns its
-/// original: an upload writes it to the object store (<c>PhotoOriginals</c>) and creates the photo in one request,
+/// CRUD, archival, and server-side listing for library photos (issue #321). A photo owns its original (issue #428): an upload writes it to the object store (<c>PhotoOriginals</c>) and creates the photo in one request,
 /// and no photo is ever made from an existing file. Reads return link ids only (§10.5), and unresolved person links
 /// are dropped at read time (§10.4). Metadata extraction runs on add only and never overrides a caller-supplied value.
 /// </summary>

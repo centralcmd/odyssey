@@ -188,7 +188,7 @@ public sealed class PhotoThumbnailApiTests(PhotoThumbnailApiTests.Host host) : S
         var entryId = Guid.NewGuid();
         using (var scope = factory.Services.CreateScope())
         {
-            // The photo's thumbnails are ready, and an entry links it — seeded directly, because since issue #428 a
+            // The photo's thumbnails are ready, and an entry links it — seeded directly, because per issue #428, a
             // caller without photos.read cannot link a new photo, and the rule must hold for that caller's reads too.
             var context = scope.ServiceProvider.GetRequiredService<OdysseyContext>();
             context.PhotoThumbnails.AddRange(Thumbnail(photoId, ThumbnailSize.Small, Guid.NewGuid()), Thumbnail(photoId, ThumbnailSize.Medium, Guid.NewGuid()));

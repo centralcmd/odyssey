@@ -25,7 +25,7 @@ public class PropertiesApiTests(PropertiesApiTests.Host host) : SharedApiHostTes
         PermissionClaims.PropertiesRead,
         PermissionClaims.PropertiesUpdate,
         PermissionClaims.PropertiesDelete,
-        // A property address is a link to a place since issue #380: entering one needs locations.create,
+        // A property address is a link to a place (issue #380): entering one needs locations.create,
         // and the read-back of a changed one locations.read — as every role holding properties.update has.
         PermissionClaims.LocationsRead,
         PermissionClaims.LocationsCreate,

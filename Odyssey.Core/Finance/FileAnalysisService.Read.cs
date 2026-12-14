@@ -18,7 +18,7 @@ public partial class FileAnalysisService
 {
     public async Task<ExistingFileAnalysisJob?> GetJobAsync(Guid jobId, CancellationToken cancellationToken = default)
     {
-        // No enabled-gate since issue #444: the job is a historical record, like the audit log — and a client
+        // No enabled-gate (issue #444): the job is a historical record, like the audit log — and a client
         // polling a job the kill switch cancelled must be able to read that it was cancelled. The inline sweep
         // fails this one job if it went stale, so a missing worker never leaves a client polling for ever.
         await queue.SweepAsync(jobId: jobId, cancellationToken: cancellationToken);
@@ -70,7 +70,7 @@ public partial class FileAnalysisService
         Guid accountId,
         CancellationToken cancellationToken = default)
     {
-        // No enabled-gate since issue #444: these are reads of existing jobs, and View progress / View result
+        // No enabled-gate: these are reads of existing jobs, and View progress / View result
         // / Resume review must keep working while analysis is switched off.
 
         // 404 only when the account itself doesn't exist (an empty list otherwise).

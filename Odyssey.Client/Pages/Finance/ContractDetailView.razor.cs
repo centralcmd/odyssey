@@ -241,9 +241,8 @@ public partial class ContractDetailView : IAsyncDisposable
                     return new PartyVisual("Account", a.Name, typeLabel,
                         AccountTypeVisuals.MaterialIcon(a.Type), AccountTypeVisuals.FgColor(a.Type), AccountTypeVisuals.BgColor(a.Type));
                 }
-            // The DTO member is still named Institution — it is a serialized enum value, so renaming it
-            // would de-authorize nothing but would break every stored and in-flight payload. The design
-            // renamed what the reader sees, which is all that changed here.
+            // The DTO member is named Institution — it is a serialized enum value, so renaming it would
+            // break every stored and in-flight payload. Only what the reader sees says "Contact".
             case ContractPartyKind.Institution when party.Institution is { } c:
                 {
                     var m = OdsTypeRegistries.ContactTypeOf(c.Type.ToString());

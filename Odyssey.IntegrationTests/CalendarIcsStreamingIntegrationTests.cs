@@ -167,7 +167,7 @@ public class CalendarIcsStreamingIntegrationTests(MariaDbFixture fixture)
         var calendarId = await SeedCalendarAsync(options, rows: 0, series: 0);
         try
         {
-            // Groups commit in UID-hash order since issue #519, so the failure is one every group spends alike: 1,500
+            // Groups commit in UID-hash order (issue #519), so the failure is one every group spends alike: 1,500
             // single-occurrence series against an occurrence budget of 1,000 fail in batch three whatever the order.
             var file = File(1500, i => $"{Guid.NewGuid()}@odyssey.local", rule: "RRULE:FREQ=DAILY;COUNT=1");
             await using (var context = new OdysseyContext(options))

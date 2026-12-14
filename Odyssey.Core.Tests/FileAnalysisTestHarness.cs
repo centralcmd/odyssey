@@ -13,7 +13,7 @@ namespace Odyssey.Core.Tests;
 
 /// <summary>
 /// Builds a <see cref="FileAnalysisService"/> together with the queue and the extraction runner that the worker
-/// uses since issue #444, so a test can enqueue and then run a job in one call
+/// uses (issue #444), so a test can enqueue and then run a job in one call
 /// (<see cref="AnalyzeAndRunAsync"/>). The runner re-checks the requester, so the requester is seeded as a user
 /// holding <c>file-analysis.create</c> through a role.
 /// </summary>

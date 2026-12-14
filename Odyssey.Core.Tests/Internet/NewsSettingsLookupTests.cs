@@ -29,8 +29,8 @@ public sealed class NewsSettingsLookupTests : IDisposable
         cache.Dispose();
     }
 
-    // The shipped transport ceiling (10 GiB), so neither derived ceiling — the image size's or, since issue #556, the
-    // podcast episode size's — clamps a shipped default. Ceiling tests pass their own value.
+    // The shipped transport ceiling (10 GiB), so neither derived ceiling — the image size's or the
+    // podcast episode size's (issue #556) — clamps a shipped default. Ceiling tests pass their own value.
     private NewsSettingsLookup Lookup(long maxFileSizeBytes = 10L * 1024 * 1024 * 1024) =>
         new(context, cache, Options.Create(new FileStorageOptions { MaxFileSizeBytes = maxFileSizeBytes }), NullLogger<NewsSettingsLookup>.Instance);
 

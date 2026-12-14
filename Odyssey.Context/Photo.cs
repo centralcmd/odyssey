@@ -5,12 +5,10 @@ using Microsoft.EntityFrameworkCore;
 namespace Odyssey.Context;
 
 /// <summary>
-/// A library photo (issue #321). Since issue #428 a photo <b>owns its original</b>: the bytes are a
+/// A library photo (issue #321). A photo <b>owns its original</b> (issue #428): the bytes are a
 /// <see cref="StoredObject"/> of the <c>PhotoOriginals</c> feature, named by <see cref="StoredObjectId"/>, and the
 /// photo carries its own <see cref="FileName"/>, <see cref="ContentType"/>, <see cref="SizeBytes"/> and
-/// <see cref="Sha256Hash"/>, all required. The legacy shape — a photo wrapping a Files-store file through a
-/// <c>FileId</c> — is gone: every photo was moved onto the store, and <c>RemoveLegacyFileBlobStorage</c> dropped the
-/// column. Extracted metadata lives only here; the original is never modified.
+/// <see cref="Sha256Hash"/>, all required. Extracted metadata lives only here; the original is never modified.
 /// </summary>
 [Index(nameof(StoredObjectId), IsUnique = true)]
 [Index(nameof(LegacyFileId), IsUnique = true)]

@@ -114,7 +114,7 @@ public abstract class PhotoThumbnailRenameScenarios : PhotoThumbnailTestBase
         Clock.Advance(PhotoThumbnailTiming.RenameCooldown);
         await Job(host).RunOnceAsync(default);
         Assert.Equal(PhotoThumbnailJobState.Unsupported, (await JobRowAsync(host, photoId)).State);
-        // Thumbnails are graced since issue #428 §3.5: the old-stem files go once the grace has run.
+        // Thumbnails are graced (issue #428 §3.5): the old-stem files go once the grace has run.
         Clock.Advance(TimeSpan.FromHours(24));
         await InScopeAsync(host, sp => sp.GetRequiredService<FileStorageSweeper>().SweepDeferredDeletesAsync(24, default));
 

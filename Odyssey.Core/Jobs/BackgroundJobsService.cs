@@ -165,7 +165,7 @@ public sealed class BackgroundJobsService(
         // holding the job's detail-read claim; anyone else sees the health the run log alone gives (Idle when the log
         // holds no work), which tells them nothing they cannot already read (security review on PR #418).
         // Activity is not a health: a job working right now is IsActive, so a failing or overdue job that keeps
-        // finding work still reads Failing or Overdue (it used to read Running around the clock).
+        // finding work still reads Failing or Overdue rather than Running around the clock.
         var health =
             !ticking ? JobHealth.NotTicking
             : liveHeld is not null ? JobHealth.Held

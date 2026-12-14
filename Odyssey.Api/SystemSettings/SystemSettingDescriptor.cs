@@ -13,7 +13,7 @@ namespace Odyssey.Api.SystemSettings;
 /// <strong>Returned rather than logged</strong>, because <see cref="SystemSettingsRegistry.All"/> is
 /// <c>static readonly</c> and built at type initialisation, so a descriptor can never hold a scoped
 /// <c>ILogger</c> or <c>IMemoryCache</c>. A static logger on the registry would recreate exactly the
-/// process-wide-versus-per-factory hazard <c>CLAUDE.md</c> records for <c>RequestCapCeilings</c>.
+/// process-wide-versus-per-factory hazard <c>docs/architecture/settings.md</c> records for <c>RequestCapCeilings</c>.
 /// <c>SystemSettingsService.AssembleAsync</c> — a private instance method both <c>GetAsync</c> and
 /// <c>UpdateAsync</c> return through — has both, so the outcome threads with no public signature change.
 /// </para>

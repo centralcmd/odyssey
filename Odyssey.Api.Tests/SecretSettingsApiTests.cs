@@ -151,7 +151,7 @@ public class SecretSettingsApiTests(SecretSettingsApiTests.Host host) : SharedAp
     /// <summary>
     /// AC 5. The cap is a <c>[StringLength]</c> on the request DTO, so model validation rejects the
     /// over-length value before the service is reached — which is why the bound lives in the attribute
-    /// and not in a validator (CLAUDE.md).
+    /// and not in a validator (docs/architecture/settings.md).
     /// </summary>
     [Fact]
     public async Task Put_AtTheCap_RoundTrips_AndOneOverIsRejected()
@@ -524,7 +524,7 @@ public class SecretSettingsApiTests(SecretSettingsApiTests.Host host) : SharedAp
     // ── Read states (ACs 17–22) ─────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// AC 17. An absent row is HEALTHY, not degraded — the same posture CLAUDE.md records for the
+    /// AC 17. An absent row is HEALTHY, not degraded — the same posture docs/architecture/settings.md records for the
     /// plaintext store. The status endpoint returns <c>200</c> with every key unset, never a
     /// <c>503</c>.
     /// </summary>

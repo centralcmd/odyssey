@@ -427,7 +427,7 @@ public partial class ContractsPage
     private bool _uploadOpen;
 
     /// <summary>
-    /// This surface's own, tighter product limit — kept from the retired ContractUploadDialog. The
+    /// This surface's own, tighter product limit. The
     /// effective cap is the smaller of it and the instance-wide one; a surface may tighten, never loosen.
     /// </summary>
     private const int ContractSurfaceMaxMegabytes = 25;

@@ -28,9 +28,8 @@ public static class OdsPageSizes
     /// <summary>
     /// The page size to start from when restoring persisted page state: the stored value, or the
     /// first preset when nothing has been stored yet. Persisted UI state defaults <c>int</c> fields
-    /// to <c>0</c>, which is not a legal page size, so every list page needs this fallback — it was
-    /// previously written out as <c>state.PageSize == 0 ? 25 : state.PageSize</c> on thirteen pages,
-    /// each repeating the literal 25 that the presets already define.
+    /// to <c>0</c>, which is not a legal page size, so every list page needs this fallback, taken from
+    /// the presets rather than a literal.
     /// </summary>
     /// <param name="persisted">The size read back from page state; <c>0</c> when never stored.</param>
     /// <param name="presets">The page's presets — pass <see cref="Batch"/> for a card list.</param>

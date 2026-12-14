@@ -28,8 +28,8 @@
                   Class="mt-4"
                   autocomplete="new-password" />
 
-    @* The live checklist replaces the one-error-at-a-time validation this page used to do on
-       submit: the same rules, from the same PasswordPolicy, as /account and /reset-password. *@
+    @* A live checklist rather than one-error-at-a-time validation on submit: the same rules, from the
+       same PasswordPolicy, as /account and /reset-password. *@
     @if (!registrationSucceeded)
     {
         <div class="mt-3 mb-1">

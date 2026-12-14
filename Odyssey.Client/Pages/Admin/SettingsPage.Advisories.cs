@@ -322,8 +322,8 @@ public partial class SettingsPage
 
     /// <summary>
     /// The card the relay credentials render in, read off <see cref="SecretCatalogue"/> rather than
-    /// written as a literal: there is no "Credentials" group any more — secrets sit in their subject
-    /// cards — and a hardcoded name is how the copy came to point at one that does not exist.
+    /// written as a literal: secrets sit in their subject cards, and a hardcoded name would point the copy
+    /// at a group that does not exist the moment one moves.
     /// </summary>
     internal static string RelayCredentialGroup =>
         SecretCatalogue.First(item => item.Key == SecretSettingKeys.EmailUsername).Group;

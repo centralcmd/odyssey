@@ -78,7 +78,7 @@ public static class MapsterConfig
                 .NewConfig()
                 .MapWith(src => EnumMirror.ConvertOrThrow<DtoTermValueUnit, ContextTermValueUnit>(src));
 
-            // The retired ordinal 4 (was Quarterly) is defined in neither copy, so a stored row still
+            // The retired ordinal 4 is defined in neither copy, so a stored row still
             // holding it reads as OneTime: readable and repairable rather than 500-ing the account page.
             // The write path never reaches that fallback — TermService refuses an undefined ordinal first.
             //
@@ -133,13 +133,11 @@ public static class MapsterConfig
                     dest.DisplayColor = display.Color;
                 });
 
-            // (The former Account→ExistingAccount Ignore(Custodian) pin was removed with the Contact
-            // move: Account no longer has a Custodian navigation — only the scalar CustodianId — so there
-            // is nothing for Mapster to auto-map onto the slim Custodian DTO. The service resolves
-            // ExistingAccount.Custodian explicitly via IContactLookup. Contact read-projection Mapster
-            // config moved to Odyssey.Core.Journal/ContactMapsterConfig.cs with the aggregate (issue #325).)
+            // Account has no Custodian navigation — only the scalar CustodianId — so there is nothing for
+            // Mapster to auto-map onto the slim Custodian DTO; the service resolves ExistingAccount.Custodian
+            // via IContactLookup. Contact read-projection config is in Journal/ContactMapsterConfig.cs.
 
-            // A property's address is its linked location since issue #380; the four DTO fields are projected
+            // A property's address is its linked location (issue #380); the four DTO fields are projected
             // from it (AddressLine is Line1) under properties.read alone, and every read loads it
             // (ThenInclude). OtherUses depends on the caller's claims, so PropertyService fills it; the
             // request-only members never echo.

@@ -535,8 +535,8 @@ public class TaxStatementService
 
     // ── File attachments ──────────────────────────────────────────────────────
 
-    // One rule set with the other four file surfaces (issue #287 H3): a duplicate attach is a 409 —
-    // it used to return the existing link as if newly created — and a missing link a 404.
+    // One rule set with the other four file surfaces (issue #287 H3): a duplicate attach is a 409, never
+    // the existing link returned as if newly created, and a missing link a 404.
     private static readonly OwnedFileSurface<TaxStatementFile, ExistingTaxStatementFile> FileSurface = new()
     {
         OwnerNoun = "tax statement",

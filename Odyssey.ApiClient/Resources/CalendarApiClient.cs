@@ -10,9 +10,9 @@ namespace Odyssey.ApiClient.Resources;
 /// multipart helpers, since a <c>text/calendar</c> body is not JSON.
 /// </summary>
 /// <remarks>
-/// Every method returns an <see cref="ApiResult{T}"/> rather than presenting its own errors — the
-/// export paths used to raise MudBlazor toasts from inside this client, which is exactly the coupling
-/// that kept it out of a shared library. Callers decide between a toast and an inline dialog error.
+/// Every method returns an <see cref="ApiResult{T}"/> rather than presenting its own errors — a toast
+/// raised from inside this client would couple it to MudBlazor. Callers decide between a toast and an
+/// inline dialog error.
 /// </remarks>
 public interface ICalendarApiClient
 {

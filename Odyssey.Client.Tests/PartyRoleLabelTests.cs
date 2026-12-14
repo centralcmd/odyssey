@@ -66,7 +66,7 @@ public class PartyRoleLabelTests
 
     /// <summary>
     /// <c>IsUnknown</c> is what withholds the tile's <b>Edit party</b>, so it must fire for the skew
-    /// case alone. Since issue #157 it is the exact complement of <see cref="PartyRoleLabel.IsNamed"/>:
+    /// case alone. Per issue #157, it is the exact complement of <see cref="PartyRoleLabel.IsNamed"/>:
     /// with <c>Unspecified</c> retired there is no third state.
     /// </summary>
     [Fact]

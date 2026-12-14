@@ -160,8 +160,7 @@ public class ContactAliasAuditTests(ContactAliasAuditTests.Host host) : SharedAp
     }
 
     /// <summary>
-    /// The image and vCard audit lines moved out of <c>ContactsController</c> with their actions when the
-    /// controller was split per sub-resource (issue #287 M2). These pin that each still reaches the one
+    /// The image and vCard audit lines live in the per-sub-resource contact controllers (issue #287). These pin that each still reaches the one
     /// <c>ContactAuditLog</c> category, names the actor, and echoes no name, value or file detail.
     /// </summary>
     [Fact]

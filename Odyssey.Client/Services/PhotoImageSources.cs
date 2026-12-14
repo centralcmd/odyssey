@@ -6,8 +6,8 @@ using Odyssey.Dtos.Journal;
 namespace Odyssey.Client.Services;
 
 /// <summary>
-/// The caller's image claim, read once per page or dialog, never per tile (issue #365 §3.3). Since issue #428 both the
-/// thumbnail and the original are photo data under <c>photos.read</c>; <c>files.read</c> reaches no photo.
+/// The caller's image claim, read once per page or dialog, never per tile (issue #365 §3.3). Both the
+/// thumbnail and the original are photo data under <c>photos.read</c> (issue #428); <c>files.read</c> reaches no photo.
 /// </summary>
 public sealed record PhotoImageAccess(bool CanReadPhotos)
 {

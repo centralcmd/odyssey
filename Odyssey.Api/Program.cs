@@ -96,8 +96,8 @@ builder.Services.AddOptions<IdentityOptions>()
         identity.Tokens.PasswordResetTokenProvider = PasswordResetTokenProviderOptions.ProviderName);
 
 // Legal acceptance (issue #354 §5). This Replace MUST come after the Identity builder call above, which
-// registers an IUserClaimsPrincipalFactory of its own (there were two such calls until issue #245; any
-// further one would discard a factory handed to an earlier call): the app builds, boots and logs in, the
+// registers an IUserClaimsPrincipalFactory of its own (any further such call would discard a factory
+// handed to an earlier one): the app builds, boots and logs in, the
 // pending-acceptance claim is simply never added, and the entire feature enforces nothing with no error
 // anywhere. Replacing after it is order-independent and therefore correct regardless of which
 // registration would otherwise win — LegalClaimsFactoryTests resolves the service from a real container
@@ -123,17 +123,12 @@ builder.Services.PostConfigure<CookieAuthenticationOptions>(IdentityConstants.Ap
     };
 });
 
-// The Legal options binding is GONE (issue #445 Wave 4). Its one member — the pseudonymization
-// secret — moved to the encrypted secret store, so there is no section left to bind and no
-// startup-time value left to validate.
-//
-// That removes the Production startup failure an unset secret used to cause, deliberately and with a
-// cost: a Production deployment that upgrades without entering the credential now starts cleanly and
-// fails at the first account deletion instead. A startup gate is not available any more — the value
-// lives in a database this process has not migrated yet at the point options are validated, and a
-// credential an administrator is expected to enter through the UI cannot be a precondition for the UI
-// coming up. LegalPseudonymizer throws with the remedy in the message instead, inside the deletion's
-// own transaction, so the acceptance rows stay intact and attributable.
+// No Legal options binding: the pseudonymization secret lives in the encrypted secret store (issue #445).
+// So an unset secret cannot fail startup — the value lives in a database this process has not migrated
+// yet when options are validated, and a credential entered through the UI cannot be a precondition for
+// the UI coming up. A deployment without it starts cleanly and fails at the first account deletion:
+// LegalPseudonymizer throws with the remedy in the message, inside the deletion's own transaction, so
+// the acceptance rows stay intact and attributable.
 
 // Singleton with an eagerly-bound content root: the LICENSE is read from disk once and cached for the
 // process lifetime, so the per-request compliance computation never touches the filesystem.
@@ -164,9 +159,8 @@ builder.Services.ConfigureApplicationCookie(options =>
 
     // With the cookie as the default scheme (issue #245) its challenge and forbid answer every API
     // request, and the handler's defaults are 302s to /Account/Login and /Account/AccessDenied — pages
-    // that do not exist here. The removed composite forwarded both to the bearer handler, which answered
-    // with a bare 401/403; keep that wire behaviour. The events are assigned individually because
-    // AddIdentityCookies already installed OnValidatePrincipal on the same instance.
+    // that do not exist here. The API answers with a bare 401/403 instead. The events are assigned
+    // individually because AddIdentityCookies already installed OnValidatePrincipal on the same instance.
     options.Events.OnRedirectToLogin = context =>
     {
         context.Response.StatusCode = StatusCodes.Status401Unauthorized;
@@ -202,12 +196,10 @@ builder.Services.AddOptions<IdentityOptions>()
 // IEmailSender<ApplicationUser>; without it Identity uses a no-op sender that silently
 // drops the confirmation link.
 //
-// There is NO options binding left (issue #8 G3). Every Email:* value the sender needs is a row in
-// the database-backed settings store — the sender identity and the throttle since issue #421, the
-// relay credential since #445, and the transport and public link origin since #8 — so EmailOptions
-// and the whole Email configuration section were deleted rather than trimmed. Nothing reads
-// `Email:` from configuration any more, and re-adding a binding here would re-create the fallback
-// path the moves exist to remove.
+// There is NO options binding (issue #8 G3). Every value the sender needs — sender identity, throttle,
+// relay credential, transport and public link origin — is a row in the database-backed settings store.
+// Nothing reads `Email:` from configuration, and adding a binding here would create a second, fallback
+// source for the same values.
 builder.Services.AddTransient<IEmailSender<ApplicationUser>, SmtpEmailSender>();
 
 // The same sender behind a narrower, outcome-returning seam for the admin-initiated reset (issue #406
@@ -219,13 +211,11 @@ builder.Services.AddTransient<IPasswordResetLinkSender, SmtpEmailSender>();
 // and the notice to the old one, through the same composition and the same fail-closed transport rules.
 builder.Services.AddTransient<IEmailChangeMailer, SmtpEmailSender>();
 
-// The Production ValidateOnStart gate on Email:SmtpHost is GONE (issue #8 §11.3), and its removal is
-// forced rather than incidental: a value entered through the settings UI cannot be a precondition for
-// that UI coming up. The failure moves from startup to the first send, which logs and skips — the
-// identical trade issue #445 made when Legal:PseudonymizationSecret lost its own gate and moved the
-// failure into the first account deletion.
+// No startup gate on the SMTP host (issue #8 §11.3): a value entered through the settings UI cannot be
+// a precondition for that UI coming up. An unset host fails at the first send, which logs and skips —
+// the same trade as the pseudonymization secret above.
 //
-// What replaces it is a page-level signal, not a startup one: while no host is set, the System
+// The signal is page-level instead: while no host is set, the System
 // settings page reports "Transactional mail is not configured" in its header rollup. That covers an
 // administrator who is looking; docs/deployment.md covers the operator who is not, and states the
 // consequence — no confirmation and no password recovery until a relay is configured.
@@ -251,9 +241,8 @@ builder.Services.AddAuthorization(options =>
     }
 
     // Fail closed by default. Without this, an endpoint that is simply missing its
-    // [Authorize] attribute is reachable anonymously — which is exactly how
-    // GET /api/budgets/{id}/transactions once served financial records to the public
-    // internet. MapControllers().RequireAuthorization() below covers controllers, but
+    // [Authorize] attribute is reachable anonymously and can serve financial records to the
+    // public internet. MapControllers().RequireAuthorization() below covers controllers, but
     // not minimal-API endpoints; this covers both. Genuinely public endpoints
     // (login, register, password reset, /healthz) carry [AllowAnonymous], which wins.
     options.FallbackPolicy = new AuthorizationPolicyBuilder()
@@ -387,16 +376,16 @@ builder.Services.AddMemoryCache();
 builder.Services.AddScoped<Odyssey.Api.SystemSettings.SystemSettingsService>();
 builder.Services.AddScoped<Odyssey.Core.Finance.ISystemSettingsLookup, Odyssey.Api.SystemSettings.SystemSettingsLookup>();
 
-// The sixteen import/export volume caps (issue #343 and a follow-up), same 30s-cached-lookup shape
+// The import/export volume caps (issue #343), same 30s-cached-lookup shape
 // as the Contracts settings above, just owned by Odyssey.Core.Journal (the four import/export
 // services' home) instead.
 builder.Services.AddScoped<Odyssey.Core.Journal.IImportExportLimitsLookup, Odyssey.Api.SystemSettings.ImportExportLimitsLookup>();
 
-// The AI file-analysis settings lookup (issue #421 Wave 1) is registered by AddFileAnalysis below, with its own
-// cache key: shared with the worker since issue #444, which reads it uncached before every transfer.
+// The AI file-analysis settings lookup is registered by AddFileAnalysis below, with its own cache key; the
+// worker shares it and reads it uncached before every transfer.
 
 // The photo/journal per-request caps (issue #421 Wave 3). A second lookup rather than a method on
-// ISystemSettingsLookup: the nine Wave 3 caps span two domain projects, and a lookup interface lives
+// ISystemSettingsLookup: these caps span two domain projects, and a lookup interface lives
 // in the project that consumes it so that project's tests can fake it.
 builder.Services.AddScoped<Odyssey.Core.Journal.IJournalLimitsLookup, Odyssey.Api.SystemSettings.JournalLimitsLookup>();
 
@@ -510,7 +499,7 @@ if (!string.IsNullOrWhiteSpace(dataProtectionKeysPath))
 //
 // ForwardLimit is the number of proxy hops in front of the API, and production has TWO (issue #244):
 // Caddy sets X-Forwarded-For to the client, nginx appends Caddy's address, so the API receives
-// `<client>, <caddy>`. The framework default of 1 consumes only the rightmost entry, which made
+// `<client>, <caddy>`. The framework default of 1 consumes only the rightmost entry, which would make
 // Caddy's container IP the RemoteIpAddress of every request — one shared rate-limit partition for
 // the whole internet, and Caddy's address on every audit line. The walk still stops at the first
 // entry outside KnownNetworks, so a public client cannot push a spoofed entry past a real one; the
@@ -652,8 +641,8 @@ identityApi.RequireMailEndpointRateLimiting();
 identityApi.LogPasswordResetCompletion(
     app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(PasswordResetLogging)));
 
-// POST /manage/info is closed (issue #246): it changed the sign-in email with no password check and no
-// notice to the old address, and its password change skipped lockout accounting. GET /manage/info stays —
+// POST /manage/info is closed (issue #246): it would change the sign-in email with no password check and
+// no notice to the old address, and its password change skips lockout accounting. GET /manage/info stays —
 // the client resolves its session through it. Both writes have first-party replacements under
 // /api/account. Whether the block landed is checked, fail-fast, at the bottom of this file.
 identityApi.BlockManageInfoWrites();
@@ -787,11 +776,9 @@ else
 // and re-runs every convention on them.
 //
 // All three are read from the BUILT endpoints rather than from an IEndpointConventionBuilder.Finally
-// convention. Two of them used to be, on the assumption that Finally runs after the whole group has
-// been walked; RouteEndpointDataSource in fact applies group conventions and then group finally
-// conventions per endpoint, so those reports fired against the first endpoint built and logged their
-// "route not found" error on every single boot while working correctly. See
-// IdentityRateLimiting.ValidateMailEndpointRateLimiting.
+// convention: RouteEndpointDataSource applies group conventions and then group finally conventions per
+// endpoint, so a Finally-based report would fire against the first endpoint built and log a false
+// "route not found" on every boot. See IdentityRateLimiting.ValidateMailEndpointRateLimiting.
 var builtEndpoints = ((IEndpointRouteBuilder)app).DataSources
     .SelectMany(source => source.Endpoints)
     .ToArray();

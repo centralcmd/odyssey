@@ -54,7 +54,7 @@ public class DomainExceptionHierarchyGuardTests
         "Odyssey.Core.Internet.News.Fetching.NewsEgressRefusedException",
         // The news job's own control flow (issue #470 §3.5, §6.3): the headroom refusal and an interrupted transaction
         // that is not replayed. Both are caught by the worker's ingestor as a transient skip; the API writes no news
-        // file and runs no ingest, so no request reaches either. Since issue #508 an API news write that is interrupted
+        // file and runs no ingest, so no request reaches either. Per issue #508, an API news write that is interrupted
         // is mapped to 503 news-busy by NewsQueryGuard, so it never reaches the global handler either.
         "Odyssey.Core.Internet.News.Files.NewsHeadroomException",
         "Odyssey.Core.Internet.News.NewsTransactionRetryException",

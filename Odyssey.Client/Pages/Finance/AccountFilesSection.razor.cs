@@ -373,7 +373,7 @@ public partial class AccountFilesSection
     // ── Inline edit + delete (table-owned lifecycle) ──
     // Edit appears only when CanEdit; the default panel commits an OdsFileEdit
     // (name + AccountFileType key), persisted via the file-metadata + account-file
-    // endpoints — the same two PUTs the retired EditFileDialog made.
+    // endpoints.
     private EventCallback<OdsRecordSaveEventArgs> SaveAction =>
         CanEdit ? EventCallback.Factory.Create<OdsRecordSaveEventArgs>(this, HandleSaveAsync) : default;
 

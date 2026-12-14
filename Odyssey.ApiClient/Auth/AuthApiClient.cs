@@ -330,18 +330,17 @@ public sealed class AuthApiClient(HttpClient httpClient, AntiforgeryTokenStore a
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Moved off Identity's <c>POST manage/info</c> with issue #406. That endpoint changes the password
-    /// <em>and</em> the email address, which made it impossible to leave open to a session that is
+    /// Not Identity's <c>POST manage/info</c> (issue #406). That endpoint changes the password
+    /// <em>and</em> the email address, which makes it impossible to leave open to a session that is
     /// blocked pending a forced password change without also letting it move the account's sign-in
     /// identity to another mailbox. The first-party endpoint does one thing, so it can be the single
     /// exemption — and it refreshes the auth cookie against the rotated security stamp, so a password
-    /// change no longer quietly signs the user out a minute later.
+    /// change does not quietly sign the user out a minute later.
     /// </para>
     /// <para>
     /// It also answers RFC 7807, unlike <c>manage/info</c>'s plain-string failures — which is why this
-    /// returns <see cref="ApiResult"/> rather than the old <c>(bool, string?)</c>: a caller that
-    /// rendered the previous <c>Error</c> verbatim would now be putting a raw JSON document on the page.
-    /// <see cref="ApiProblem.Message"/> carries the server's own wording, so the gate page and
+    /// returns <see cref="ApiResult"/>: a raw error body rendered verbatim would put a JSON document on
+    /// the page. <see cref="ApiProblem.Message"/> carries the server's own wording, so the gate page and
     /// <c>/account</c> can tell a wrong current password from a policy rejection.
     /// </para>
     /// </remarks>

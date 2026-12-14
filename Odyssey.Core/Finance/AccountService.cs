@@ -63,7 +63,7 @@ public class AccountService
     /// <summary>
     /// Server-side paged list (issue #277): search + type/status filters + allowlisted sort. The
     /// <c>balance</c> and <c>txnCount</c> keys are expressed as correlated subqueries so the ordering
-    /// happens in SQL <b>before</b> the page slice (they were previously aggregated post-materialisation).
+    /// happens in SQL <b>before</b> the page slice.
     /// </summary>
     /// <param name="includeContractCount">
     /// Whether to fill <see cref="ExistingAccount.ContractCount"/>. The caller decides from its own
@@ -434,11 +434,6 @@ public class AccountService
             .ToDictionary(e => e.AccountId, e => e);
     }
 
-    /// <summary>
-    /// Returns the files attached to the given account, or <c>null</c> if the account does not exist.
-    /// Backs <c>GET /api/accounts/{id}/files</c> now that <see cref="ExistingAccount"/> no longer
-    /// embeds the file collection.
-    /// </summary>
     /// <summary>The account's files, oldest attachment first; <c>null</c> when the account does not exist.</summary>
     public async Task<IList<ExistingAccountFile>?> GetAccountFiles(Guid accountId, CancellationToken cancellationToken = default) =>
         await FileLinks.List(accountId, cancellationToken);

@@ -133,7 +133,7 @@ public static partial class LocationVisuals
         $"{FormatCoordinate(Math.Abs(latitude))}° {(latitude >= 0 ? "N" : "S")} · "
         + $"{FormatCoordinate(Math.Abs(longitude))}° {(longitude >= 0 ? "E" : "W")}";
 
-    /// <summary>A place may have no coordinates since issue #380 (they are all-or-none).</summary>
+    /// <summary>A place may have no coordinates (they are all-or-none, issue #380).</summary>
     public const string NoCoordinates = "No coordinates";
 
     public static string FormatPair(decimal? latitude, decimal? longitude) =>

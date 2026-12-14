@@ -47,7 +47,7 @@ public class FileAnalysisResilienceTests
         new(configuration: configuration, configureServices: services =>
         {
             services.AddHttpClient(ClientName).ConfigurePrimaryHttpMessageHandler(() => handler);
-            // A stored key: since issue #444 the handler refuses to send without one, and this test is about
+            // A stored key: per issue #444, the handler refuses to send without one, and this test is about
             // the retry ladder, not the credential.
             services.AddSingleton<Odyssey.Context.Secrets.ISecretSettingsReader>(
                 new StubSecretSettingsReader().Found(Odyssey.Dtos.Application.SecretSettingKeys.FileAnalysisApiKey, "test-key"));

@@ -133,14 +133,13 @@ public partial class ContactService
     /// this method itself never throws on row count.
     /// </summary>
     /// <remarks>
-    /// A PR #403 review fix replaced this method's original design — the whole chunked fetch inside one
-    /// explicit <see cref="IsolationLevel.RepeatableRead"/> transaction — because <c>OdysseyContext</c>
-    /// enables <c>EnableRetryOnFailure()</c> in production, which forbids a bare
+    /// No explicit <see cref="IsolationLevel.RepeatableRead"/> transaction around the chunked fetch:
+    /// <c>OdysseyContext</c> enables <c>EnableRetryOnFailure()</c> in production, which forbids a bare
     /// <c>Database.BeginTransactionAsync</c> unless the ENTIRE unit of work (begin, every query, commit)
-    /// runs inside one <c>CreateExecutionStrategy().ExecuteAsync</c> call — verified against real MariaDB,
-    /// not just from the docs. That doesn't compose with a chunked read that yields output as it goes (a
-    /// retry would re-emit chunks already streamed to the client), so this no longer opens a transaction
-    /// at all: the ordered <c>ContactId</c> set is captured in one cheap up-front read (itself a plain,
+    /// runs inside one <c>CreateExecutionStrategy().ExecuteAsync</c> call — verified against real MariaDB.
+    /// That doesn't compose with a chunked read that yields output as it goes (a retry would re-emit
+    /// chunks already streamed to the client, PR #403), so this opens no transaction at all: the
+    /// ordered <c>ContactId</c> set is captured in one cheap up-front read (itself a plain,
     /// safely-retryable query), and each chunk is then fetched independently by a fixed id batch — see
     /// <see cref="ExportChunking.ReorderToSnapshot{T}"/> for the consistency trade-off this makes.
     /// </remarks>

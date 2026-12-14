@@ -2,7 +2,7 @@ namespace Odyssey.Dtos.Journal;
 
 /// <summary>
 /// A journal entry's photo link (issue #321 v4): a reference to a library <c>Photo</c> by
-/// <see cref="PhotoId"/> plus its gallery order. Since issue #428 the client reaches the original through
+/// <see cref="PhotoId"/> plus its gallery order. The client reaches the original through
 /// <c>GET /api/photos/{PhotoId}/content</c>; the read carries the photo's <see cref="Title"/> and effective
 /// <see cref="FileName"/> so the gallery can label it without the Files API. A link whose <see cref="PhotoId"/>
 /// no longer resolves is omitted from the read entirely.

@@ -7,8 +7,8 @@ using Odyssey.Context.Authorization;
 namespace Odyssey.MigrationService;
 
 /// <summary>
-/// Creates the initial administrator from configuration (issue #290), replacing the
-/// trust-on-first-use branch that used to promote whoever registered first.
+/// Creates the initial administrator from configuration (issue #290), so no trust-on-first-use branch
+/// promotes whoever registers first.
 /// </summary>
 /// <remarks>
 /// <para>

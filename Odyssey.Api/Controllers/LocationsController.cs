@@ -15,8 +15,7 @@ using Odyssey.Dtos.Locations;
 namespace Odyssey.Api.Controllers;
 
 /// <summary>
-/// The household's places (issue #350) — since issue #380 the one store for every place and address in the
-/// app. A place is archived through <c>PUT</c> with <c>archived: true</c>; two duplicates are merged with
+/// The household's places — the one store for every place and address in the app (issue #380). A place is archived through <c>PUT</c> with <c>archived: true</c>; two duplicates are merged with
 /// <c>POST {id}/merge</c>; and an unused place is deleted outright with <c>DELETE</c>, under
 /// <c>locations.delete</c> — refused with a <c>409</c> while anything uses it.
 /// </summary>

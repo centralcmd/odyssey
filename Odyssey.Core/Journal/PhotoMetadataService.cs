@@ -9,24 +9,14 @@ namespace Odyssey.Core.Journal;
 /// stream, timeout, corrupt data) is logged at Warning and yields <see cref="PhotoMetadata.Empty"/>.
 /// </summary>
 /// <remarks>
-/// The read size and the timeout were <c>PhotoLibraryOptions</c> defaults on a bound section with no
-/// <c>appsettings.json</c> entry and no environment plumbing at all — nobody could change them without
-/// a code edit. They are database-backed since issue #434 (keys 4 and 5), so this service gains the
-/// journal limits lookup it did not hold before: one cached read per extraction, on a path that
-/// already reads the upload.
+/// The read size and the timeout are settings (issue #434 keys 4 and 5), read through the journal limits
+/// lookup: one cached read per extraction, on a path that already reads the upload. There is no options
+/// class behind them: the fallback for a degraded read is <c>SystemSettingsDefaults</c>, resolved inside
+/// the lookup — one number, one place, and no tuning key that can silently disagree with the database.
 ///
 /// <para>
-/// <c>PhotoLibraryOptions</c> is <strong>deleted</strong> rather than kept as a compiled fallback,
-/// because both of its members moved and nothing else read it. The fallback for a degraded read is
-/// <c>SystemSettingsDefaults</c>, resolved inside the lookup — one number, one place. Leaving a bound
-/// options class nobody reads is exactly the "tuning key that can silently disagree with the database"
-/// this feature exists to remove.
-/// </para>
-///
-/// <para>
-/// Note the unit change: configuration held <strong>bytes</strong>, the setting holds
-/// <strong>megabytes</strong> (matching the nine existing size settings), and the lookup converts once
-/// at its own boundary so no consumer repeats the arithmetic.
+/// The read-size setting holds <strong>megabytes</strong> (matching the other size settings), and the
+/// lookup converts to bytes once at its own boundary so no consumer repeats the arithmetic.
 /// </para>
 /// </remarks>
 public sealed class PhotoMetadataService(

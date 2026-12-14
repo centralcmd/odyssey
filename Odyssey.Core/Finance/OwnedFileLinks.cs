@@ -187,8 +187,7 @@ public sealed class OwnedFileLinks<TLink, TDto>
 
     /// <summary>
     /// Normalises and stores a document's validity dates and issuer — the one rule
-    /// <see cref="DocumentValidity"/> defines, plus the issuer existence check that used to be copied
-    /// into three services.
+    /// <see cref="DocumentValidity"/> defines, plus the issuer existence check, shared by three services.
     /// </summary>
     public async Task ApplyValidity(
         IDocumentValidityLink link,

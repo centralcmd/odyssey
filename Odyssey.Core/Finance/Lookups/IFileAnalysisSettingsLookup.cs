@@ -1,8 +1,8 @@
 namespace Odyssey.Core.Finance;
 
 /// <summary>
-/// The AI file-analysis policy and processor-disclosure values migrated off <c>appsettings.json</c>
-/// into the database-backed system-settings store (issue #421 Wave 1).
+/// The AI file-analysis policy and processor-disclosure values, from the database-backed system-settings
+/// store (issue #421).
 /// </summary>
 /// <param name="Processor">Third party the document is transferred to. GDPR Art. 13(1)(e).</param>
 /// <param name="ProcessorRegion">Where that processing happens — GDPR Chapter V.</param>
@@ -65,7 +65,7 @@ namespace Odyssey.Core.Finance;
 /// </param>
 /// <param name="MatchPromptAddition">The same, for the match prompt.</param>
 /// <param name="ReadFailed">
-/// True only when the settings query itself failed (issue #433 §8). Unlike <see cref="IsDegraded"/>,
+/// True only when the settings query itself failed. Unlike <see cref="IsDegraded"/>,
 /// which also covers one unusable row, this means nothing in the snapshot is known — including the
 /// guidance flags the disclosure version is computed from — so analyze and match refuse with
 /// <c>503</c> rather than verify consent against values nobody read.

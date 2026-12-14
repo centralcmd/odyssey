@@ -11,7 +11,7 @@ namespace Odyssey.Context;
 ///
 /// <para>
 /// The address is personal data (it identifies a natural person) and is never echoed in an error body or
-/// a log line. Since issue #380 it is the linked <see cref="Location"/> (optional, <c>RESTRICT</c>), which
+/// a log line. It is the linked <see cref="Location"/> (issue #380) (optional, <c>RESTRICT</c>), which
 /// <c>properties.read</c> reads through this record and <c>locations.read</c> reads directly (product
 /// decision 3).
 /// </para>

@@ -226,7 +226,7 @@ public class DtoValidationBoundaryTests(DtoValidationBoundaryTests.Host host) : 
         ["Budget Description over [StringLength(256)]"] =
             ("/api/budgets", nameof(NewBudget.Description), () => ValidBudget() with { Description = new string('x', 257) }),
 
-        // NewBudgetItem. The item has no Name or Description of its own any more (issue #75): its REQUIRED
+        // NewBudgetItem. The item has no Name or Description of its own (issue #75): its REQUIRED
         // transaction tag is its identity, so the boundary cases sit on that field.
         // AC 7 — omitting the tag is caught by [Required] in model validation, before the service runs.
         ["BudgetItem TransactionTagId missing, [Required]"] =

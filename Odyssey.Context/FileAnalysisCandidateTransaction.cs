@@ -76,7 +76,7 @@ public class FileAnalysisCandidateTransaction
 
     /// <summary>The AI-suggested or user-chosen contact; null = unmatched. A real FK to <c>Contact</c>
     /// with <c>ON DELETE SET NULL</c>, declared in <see cref="OdysseyContext"/>; also cleared via IContactReferenceGuard on contact
-    /// delete (previously a real ON DELETE SET NULL).</summary>
+    /// delete.</summary>
     public Guid? MatchedContactId { get; set; }
 
     /// <summary>Match confidence for the merchant → contact link (0.0–1.0); null when no match.</summary>

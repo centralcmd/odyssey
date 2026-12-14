@@ -35,7 +35,7 @@ public class FileAnalysisDisclosureApiTests(FileAnalysisDisclosureApiTests.Host 
     /// Note what is <em>absent</em> and must stay absent: the file-analysis base URL, and the host it
     /// names. Issue #421 justified the claim-free widening field by field on the grounds that each
     /// value is disclosed to the user anyway; the base URL is not — it is deployment infrastructure, it
-    /// can name an internal host, and since issue #439 it is admin-editable.
+    /// can name an internal host, and it is admin-editable (issue #439).
     /// </para>
     /// </summary>
     private static readonly string[] DocumentedProperties =

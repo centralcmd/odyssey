@@ -94,18 +94,16 @@ public partial class ContractService
         };
 
     /// <summary>
-    /// One structured <c>Information</c> line per stamp transition (issue #145 §7.7, widened to all
-    /// four stamps by issue #154 §8.8). A write that changes no stamp emits nothing.
+    /// One structured <c>Information</c> line per stamp transition, all four stamps (issue #154 §8.8).
+    /// A write that changes no stamp emits nothing.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// <b>This is the safety net under an editable log.</b> Every <c>ContractEvent</c> issue #154
-    /// records is editable and deletable by any <c>contracts.update</c> holder, so a row's presence is
+    /// <b>This is the safety net under an editable log.</b> Every system-recorded <c>ContractEvent</c>
+    /// is editable and deletable by any <c>contracts.update</c> holder, so a row's presence is
     /// evidence that something happened and its absence is evidence of nothing. These lines go to the
     /// application log rather than the database, which no endpoint can edit or delete — so pausing a
-    /// contract and then deleting the event that recorded it still leaves a trace. Before #154 this
-    /// covered the two <em>signature</em> stamps only, which would have left exactly that hole under
-    /// <c>Paused</c> and <c>Archived</c>.
+    /// contract and then deleting the event that recorded it still leaves a trace.
     /// </para>
     /// <para>
     /// Neither signature field carries a <c>MarkedReadyByUserId</c> / <c>SignedRecordedByUserId</c>

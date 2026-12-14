@@ -30,8 +30,7 @@ public static class ContractCardTone
 
     /// <summary>
     /// The card root's classes: <c>con-unsigned</c> dashes the edge of a Draft or Ready row. The header
-    /// mark no longer follows the figure's tone — the design system retired that tint, so the mark reads
-    /// the type accent like the rest of the card.
+    /// mark does not follow the figure's tone: it reads the type accent like the rest of the card.
     /// </summary>
     public static string CardClass(bool unsigned) =>
         unsigned ? "con-card con-unsigned" : "con-card";
