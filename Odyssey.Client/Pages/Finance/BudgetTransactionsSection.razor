@@ -1,6 +1,7 @@
 @using Odyssey.Dtos.Finance
 @inject ISnackbar Snackbar
 @inject ITransactionsApiClient Transactions
+@inject IRenderInteractivity Interactivity
 
 @* Transaction list for an expanded budget card. The transactions shown are those
    whose tag is one of the budget's item tags and whose timestamp falls within the
@@ -63,7 +64,7 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }
