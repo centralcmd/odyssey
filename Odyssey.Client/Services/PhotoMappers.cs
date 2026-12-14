@@ -3,8 +3,8 @@ using Odyssey.Dtos.Journal;
 namespace Odyssey.Client.Services;
 
 /// <summary>
-/// Shared mapping between the Photos DTOs, used by both the Photos library (<c>PhotosCard</c>) and the
-/// Journal photo integration (<c>JournalCard</c>). Kept in one place so the full-body PUT payload can't
+/// Shared mapping between the Photos DTOs, used by both the Photos library (<c>PhotosPage</c>) and the
+/// Journal photo integration (<c>JournalPage</c>). Kept in one place so the full-body PUT payload can't
 /// drift between call sites — a divergence there silently wipes fields on a favourite/archive toggle
 /// (PR #326 review).
 /// </summary>

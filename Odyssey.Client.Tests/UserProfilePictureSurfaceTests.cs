@@ -33,9 +33,9 @@ public class UserProfilePictureSurfaceTests
     [Fact]
     public void Each_surface_names_its_image_according_to_what_sits_beside_it()
     {
-        var account = SourceLint.StripComments(Read("Pages", "AccountProfileSection.razor"));
-        var rows = SourceLint.StripComments(Read("Pages", "Users.razor"));
-        var detail = SourceLint.StripComments(Read("Pages", "UserDetailPanel.razor"));
+        var account = SourceLint.StripComments(Read("Pages", "Account", "AccountProfileSection.razor"));
+        var rows = SourceLint.StripComments(Read("Pages", "Admin", "UsersPage.razor"));
+        var detail = SourceLint.StripComments(Read("Pages", "Admin", "UserDetailPanel.razor"));
 
         // The subject of its own controls — never decorative.
         Assert.Contains("Alt=\"Your profile picture\"", account, StringComparison.Ordinal);
@@ -59,7 +59,7 @@ public class UserProfilePictureSurfaceTests
     [Fact]
     public void The_account_page_header_mark_stays_decorative()
     {
-        var markup = SourceLint.StripComments(Read("Pages", "Account.razor"));
+        var markup = SourceLint.StripComments(Read("Pages", "Account", "AccountPage.razor"));
         var leading = markup[markup.IndexOf("<Leading>", StringComparison.Ordinal)..];
         leading = leading[..leading.IndexOf("</Leading>", StringComparison.Ordinal)];
 
@@ -72,7 +72,7 @@ public class UserProfilePictureSurfaceTests
     // ── AC 38: the tint survives the move ─────────────────────────────────────────────────────────
 
     /// <summary>
-    /// AC 38. The header monogram keeps its <c>.ph-avatar</c> tone, and <c>Account.razor.css</c>
+    /// AC 38. The header monogram keeps its <c>.ph-avatar</c> tone, and <c>AccountPage.razor.css</c>
     /// retains no dead rule.
     ///
     /// <para>
@@ -86,8 +86,8 @@ public class UserProfilePictureSurfaceTests
     [Fact]
     public void The_account_header_keeps_its_own_tone_and_its_rule_stays_live()
     {
-        var markup = SourceLint.StripComments(Read("Pages", "Account.razor"));
-        var css = Read("Pages", "Account.razor.css");
+        var markup = SourceLint.StripComments(Read("Pages", "Account", "AccountPage.razor"));
+        var css = Read("Pages", "Account", "AccountPage.razor.css");
 
         // The rule is still USED — so it is not dead, and the tint it carries is still the one in force.
         Assert.Contains("class=\"ph-avatar\"", markup, StringComparison.Ordinal);
@@ -109,8 +109,8 @@ public class UserProfilePictureSurfaceTests
     [Fact]
     public void The_profile_cards_old_monogram_rule_is_removed_and_its_tint_travels_as_a_value()
     {
-        var css = Read("Pages", "AccountProfileSection.razor.css");
-        var markup = Read("Pages", "AccountProfileSection.razor");
+        var css = Read("Pages", "Account", "AccountProfileSection.razor.css");
+        var markup = Read("Pages", "Account", "AccountProfileSection.razor");
 
         Assert.DoesNotContain(".acc-avatar-xl {", css, StringComparison.Ordinal);
         Assert.DoesNotContain("acc-avatar-xl", markup, StringComparison.Ordinal);
@@ -130,8 +130,8 @@ public class UserProfilePictureSurfaceTests
     [Fact]
     public void The_users_row_tint_travels_as_values_and_the_dead_rules_are_removed()
     {
-        var mark = SourceLint.StripComments(Read("Pages", "UserProfileMark.razor"));
-        var css = Read("Pages", "Users.razor.css");
+        var mark = SourceLint.StripComments(Read("Pages", "Admin", "UserProfileMark.razor"));
+        var css = Read("Pages", "Admin", "UsersPage.razor.css");
 
         Assert.Contains("Bg=\"@UserDisplay.AvatarBg(User.Role)\"", mark, StringComparison.Ordinal);
         Assert.Contains("Fg=\"@UserDisplay.AvatarFg(User.Role)\"", mark, StringComparison.Ordinal);
@@ -145,7 +145,7 @@ public class UserProfilePictureSurfaceTests
         // Comments stripped: the doc comment on the replacement legitimately NAMES the removed helper
         // to say why it is gone, and a lint a doc comment can fail is a lint that gets the doc deleted.
         Assert.DoesNotContain(
-            "AvatarClass", SourceLint.StripComments(Read("Pages", "UserDisplay.cs")), StringComparison.Ordinal);
+            "AvatarClass", SourceLint.StripComments(Read("Pages", "Admin", "UserDisplay.cs")), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -173,9 +173,9 @@ public class UserProfilePictureSurfaceTests
     /// </summary>
     private static class UserDisplayAccessor
     {
-        public static string AvatarBg(string role) => Odyssey.Client.Pages.UserDisplay.AvatarBg(role);
+        public static string AvatarBg(string role) => Odyssey.Client.Pages.Admin.UserDisplay.AvatarBg(role);
 
-        public static string AvatarFg(string role) => Odyssey.Client.Pages.UserDisplay.AvatarFg(role);
+        public static string AvatarFg(string role) => Odyssey.Client.Pages.Admin.UserDisplay.AvatarFg(role);
     }
 
     // ── The token drives every state, and the failed flag is per row ──────────────────────────────
@@ -190,8 +190,8 @@ public class UserProfilePictureSurfaceTests
     {
         foreach (var (name, source) in new[]
         {
-            ("the /users mark", Read("Pages", "UserProfileMark.razor")),
-            ("the /account control", Read("Pages", "AccountProfileSection.razor.cs")),
+            ("the /users mark", Read("Pages", "Admin", "UserProfileMark.razor")),
+            ("the /account control", Read("Pages", "Account", "AccountProfileSection.razor.cs")),
         })
         {
             var text = SourceLint.StripComments(source);
@@ -217,7 +217,7 @@ public class UserProfilePictureSurfaceTests
     [Fact]
     public void The_failed_image_state_is_per_mark_and_reset_when_the_token_changes()
     {
-        var mark = SourceLint.StripComments(Read("Pages", "UserProfileMark.razor"));
+        var mark = SourceLint.StripComments(Read("Pages", "Admin", "UserProfileMark.razor"));
 
         Assert.Contains("private bool _imageFailed;", mark, StringComparison.Ordinal);
         Assert.Contains("_failedFor != User.ProfileImageVersion", mark, StringComparison.Ordinal);
@@ -231,7 +231,7 @@ public class UserProfilePictureSurfaceTests
     [Fact]
     public void A_failed_image_surfaces_nothing_to_the_user()
     {
-        var mark = SourceLint.StripComments(Read("Pages", "UserProfileMark.razor"));
+        var mark = SourceLint.StripComments(Read("Pages", "Admin", "UserProfileMark.razor"));
         var field = SourceLint.StripComments(Read("Components", "OdsProfilePictureField.razor"));
 
         foreach (var text in new[] { mark, field })
@@ -278,8 +278,8 @@ public class UserProfilePictureSurfaceTests
     [Fact]
     public void The_pre_claim_window_disables_the_control_and_says_how_to_clear_it()
     {
-        var code = Read("Pages", "AccountProfileSection.razor.cs");
-        var markup = Read("Pages", "AccountProfileSection.razor");
+        var code = Read("Pages", "Account", "AccountProfileSection.razor.cs");
+        var markup = Read("Pages", "Account", "AccountProfileSection.razor");
 
         Assert.Contains("ImageControlsDisabled => !CanReadProfileImages", code, StringComparison.Ordinal);
         Assert.Contains("Disabled=\"@ImageControlsDisabled\"", markup, StringComparison.Ordinal);
@@ -331,8 +331,8 @@ public class UserProfilePictureSurfaceTests
     [Fact]
     public void Removing_a_picture_is_confirmed_and_announced()
     {
-        var markup = Read("Pages", "AccountProfileSection.razor");
-        var code = Read("Pages", "AccountProfileSection.razor.cs");
+        var markup = Read("Pages", "Account", "AccountProfileSection.razor");
+        var code = Read("Pages", "Account", "AccountProfileSection.razor.cs");
         var field = SourceLint.StripComments(Read("Components", "OdsProfilePictureField.razor"));
 
         Assert.Contains("_removeOpen", markup, StringComparison.Ordinal);
@@ -358,8 +358,8 @@ public class UserProfilePictureSurfaceTests
     [Fact]
     public void The_page_owns_the_image_token_so_the_header_re_renders_with_it()
     {
-        var section = Read("Pages", "AccountProfileSection.razor.cs");
-        var page = Read("Pages", "Account.razor.cs");
+        var section = Read("Pages", "Account", "AccountProfileSection.razor.cs");
+        var page = Read("Pages", "Account", "AccountPage.razor.cs");
 
         // The section raises the whole DTO up rather than keeping the new token to itself.
         Assert.Contains(

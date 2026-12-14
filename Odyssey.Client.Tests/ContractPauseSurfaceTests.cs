@@ -13,12 +13,12 @@ namespace Odyssey.Client.Tests;
 /// <summary>
 /// The client half of issue #140 — the contract pause: the status registry (including the neutral
 /// fallback §14's release coupling turns on), the summary rollup's fifth bucket and its run-rate
-/// caveat, and the row-menu / write-path branches on <c>ContractsCard</c>.
+/// caveat, and the row-menu / write-path branches on <c>ContractsPage</c>.
 /// </summary>
 /// <remarks>
 /// The registry and the summary RENDER, because both are ordinary components with ordinary
 /// parameters. The page's own branches are source lints for the reason
-/// <see cref="ContractsCardRowActionTests"/> records: <c>ContractsCard</c> is an <c>@page</c> whose
+/// <see cref="ContractsPageRowActionTests"/> records: <c>ContractsPage</c> is an <c>@page</c> whose
 /// rows arrive through <c>OdsInfiniteList</c>, which materialises nothing without a JS observer
 /// bUnit has no real implementation of, so a render test there asserts against an empty list and
 /// passes whatever the branch says. The lint's limit is honest — it proves the branch is present and
@@ -205,7 +205,7 @@ public class ContractPauseSurfaceTests
     {
         foreach (var (file, source) in new[]
                  {
-                     ("ContractsCard.razor.cs", CardSource()),
+                     ("ContractsPage.razor.cs", CardSource()),
                      ("CreateContractDialog.razor.cs", Source("CreateContractDialog.razor.cs")),
                      ("EditSmartTagScopeDialog.razor.cs", Source("EditSmartTagScopeDialog.razor.cs")),
                  })
@@ -302,7 +302,7 @@ public class ContractPauseSurfaceTests
     [Fact]
     public void A_stored_pause_stamp_gets_its_own_tile()
     {
-        var markup = Source("ContractsCard.razor");
+        var markup = Source("ContractsPage.razor");
 
         Assert.Matches(
             new Regex(@"@if\s*\(detail\.Paused is \{ \} \w+\)[\s\S]{0,500}?Icon=""pause_circle""[\s\S]{0,300}?Label=""Paused"""),
@@ -352,7 +352,7 @@ public class ContractPauseSurfaceTests
     /// The page source with comments stripped: its own doc comments legitimately DISCUSS the pause
     /// branches, and a lint a comment can satisfy is a lint that proves nothing.
     /// </summary>
-    private static string CardSource() => Source("ContractsCard.razor.cs");
+    private static string CardSource() => Source("ContractsPage.razor.cs");
 
     private static string Source(string fileName)
     {

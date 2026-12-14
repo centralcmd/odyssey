@@ -119,7 +119,7 @@ public class BackgroundJobRunsPageTests
         ctx.Services.AddSingleton(api.Object);
 
         var state = new Mock<IPageStateService>();
-        state.Setup(s => s.LoadAsync<BackgroundJobsPageState>(BackgroundJobRuns.PageKey)).ReturnsAsync(stored);
+        state.Setup(s => s.LoadAsync<BackgroundJobsPageState>(BackgroundJobRunsPage.PageKey)).ReturnsAsync(stored);
         ctx.Services.AddSingleton(state.Object);
         ctx.Services.AddSingleton<AuthenticationStateProvider>(new SignedInWith(claims ?? Admin));
 
@@ -132,19 +132,19 @@ public class BackgroundJobRunsPageTests
         return fixture;
     }
 
-    private static IRenderedComponent<BackgroundJobRuns> Render(Fixture f, string? uri = null)
+    private static IRenderedComponent<BackgroundJobRunsPage> Render(Fixture f, string? uri = null)
     {
         if (uri is not null)
         {
             f.Ctx.Services.GetRequiredService<NavigationManager>().NavigateTo(uri);
         }
 
-        var cut = f.Ctx.Render<BackgroundJobRuns>();
+        var cut = f.Ctx.Render<BackgroundJobRunsPage>();
         cut.WaitForAssertion(() => Assert.NotEmpty(f.Requests));
         return cut;
     }
 
-    private static IReadOnlyList<AngleSharp.Dom.IElement> OpenMenu(Fixture f, IRenderedComponent<BackgroundJobRuns> cut)
+    private static IReadOnlyList<AngleSharp.Dom.IElement> OpenMenu(Fixture f, IRenderedComponent<BackgroundJobRunsPage> cut)
     {
         cut.Find("button[aria-label='More actions']").Click();
         f.Popover.WaitForAssertion(() => Assert.Contains("Refresh", f.Popover.Markup));
@@ -152,7 +152,7 @@ public class BackgroundJobRunsPageTests
     }
 
     /// <summary>Renders the page and waits until its runs are on screen.</summary>
-    private static Task<IRenderedComponent<BackgroundJobRuns>> RenderLoaded(Fixture f)
+    private static Task<IRenderedComponent<BackgroundJobRunsPage>> RenderLoaded(Fixture f)
     {
         var cut = Render(f);
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("button.odc-rec-expand")));
@@ -253,7 +253,7 @@ public class BackgroundJobRunsPageTests
 
         var first = Assert.Single(f.Requests);
         Assert.Equal([JobType.Weather, JobType.PhotoThumbnails], first!.JobTypes);
-        f.State.Verify(s => s.QueueSave(BackgroundJobRuns.PageKey, It.Is<BackgroundJobsPageState>(st =>
+        f.State.Verify(s => s.QueueSave(BackgroundJobRunsPage.PageKey, It.Is<BackgroundJobsPageState>(st =>
             st.Jobs!.SequenceEqual(new[] { "Weather", "PhotoThumbnails" }))), Times.Once);
         Assert.Equal(["Weather", "PhotoThumbnails"], cut.FindComponents<OdsMultiSelect>()[0].Instance.Values);
     }
@@ -266,7 +266,7 @@ public class BackgroundJobRunsPageTests
 
         Assert.Equal([JobType.Weather], Assert.Single(f.Requests)!.JobTypes);
         Assert.Null(f.Requests[0]!.Statuses);
-        f.State.Verify(s => s.QueueSave(BackgroundJobRuns.PageKey, It.Is<BackgroundJobsPageState>(st =>
+        f.State.Verify(s => s.QueueSave(BackgroundJobRunsPage.PageKey, It.Is<BackgroundJobsPageState>(st =>
             st.Jobs!.SequenceEqual(new[] { "Weather" }) && st.Statuses!.Count == 0)), Times.Once);
     }
 
@@ -283,7 +283,7 @@ public class BackgroundJobRunsPageTests
 
     // ── Filters (AC 7, 27) ──────────────────────────────────────────────────────────────────────────────
 
-    private static Task Toggle(IRenderedComponent<BackgroundJobRuns> cut, int select, params string[] values) =>
+    private static Task Toggle(IRenderedComponent<BackgroundJobRunsPage> cut, int select, params string[] values) =>
         cut.InvokeAsync(() => cut.FindComponents<OdsMultiSelect>()[select].Instance.ValuesChanged.InvokeAsync(values));
 
     [Fact]
@@ -297,7 +297,7 @@ public class BackgroundJobRunsPageTests
         await Toggle(cut, 1, "Failed");
         Assert.Single(f.Requests);
 
-        await cut.InvokeAsync(() => f.Time.Advance(BackgroundJobRuns.FilterDebounce));
+        await cut.InvokeAsync(() => f.Time.Advance(BackgroundJobRunsPage.FilterDebounce));
 
         cut.WaitForAssertion(() => Assert.Equal(2, f.Requests.Count));
         Assert.Equal([JobType.Weather, JobType.PhotoThumbnails], f.Requests[1]!.JobTypes);
@@ -316,9 +316,9 @@ public class BackgroundJobRunsPageTests
             .Returns(() => ++calls == 1 ? slow.Task : Task.FromResult(Page(newer)));
 
         await Toggle(cut, 0, "Weather");
-        await cut.InvokeAsync(() => f.Time.Advance(BackgroundJobRuns.FilterDebounce));
+        await cut.InvokeAsync(() => f.Time.Advance(BackgroundJobRunsPage.FilterDebounce));
         await Toggle(cut, 0, "PhotoThumbnails");
-        await cut.InvokeAsync(() => f.Time.Advance(BackgroundJobRuns.FilterDebounce));
+        await cut.InvokeAsync(() => f.Time.Advance(BackgroundJobRunsPage.FilterDebounce));
         cut.WaitForAssertion(() => Assert.Contains("Photo thumbnails run started", cut.Markup));
 
         await cut.InvokeAsync(() => slow.SetResult(Page(Run(JobType.Weather), Run(JobType.Weather))));
@@ -329,7 +329,7 @@ public class BackgroundJobRunsPageTests
 
     // ── tz (AC 9, 28) ───────────────────────────────────────────────────────────────────────────────────
 
-    private static Task PickTo(IRenderedComponent<BackgroundJobRuns> cut, DateTime day) =>
+    private static Task PickTo(IRenderedComponent<BackgroundJobRunsPage> cut, DateTime day) =>
         cut.InvokeAsync(() => cut.FindComponent<OdsDateRangePicker>().Instance.ToChanged.InvokeAsync(day));
 
     private static ApiResult<PagedResult<ExistingJobRun>> BadRequest(string field) =>
@@ -394,7 +394,7 @@ public class BackgroundJobRunsPageTests
         var run = Run(JobType.Weather);
         await using var f = NewFixture(runs: [run]);
         var cut = Render(f);
-        var name = BackgroundJobRuns.RowLabel(run);
+        var name = BackgroundJobRunsPage.RowLabel(run);
         Assert.Equal($"Weather run started {RunTime.Precise(run.StartedAtUtc)}", name);
 
         var toggle = cut.WaitForElement($"button[aria-label='Show details for {name}']");
@@ -433,7 +433,7 @@ public class BackgroundJobRunsPageTests
 
     // ── Sort (AC 6) ─────────────────────────────────────────────────────────────────────────────────────
 
-    private static AngleSharp.Dom.IElement Header(IRenderedComponent<BackgroundJobRuns> cut, string text) =>
+    private static AngleSharp.Dom.IElement Header(IRenderedComponent<BackgroundJobRunsPage> cut, string text) =>
         cut.FindAll("thead th[aria-sort]").Single(th => th.QuerySelector("button > span")!.TextContent.Trim() == text);
 
     [Fact]
@@ -464,7 +464,7 @@ public class BackgroundJobRunsPageTests
         Assert.Equal("none", Header(cut, "Duration").GetAttribute("aria-sort"));
         Assert.Equal((JobRunSortBy?)JobRunSortBy.Status, f.Requests[^1]!.SortBy);
         Assert.True(f.Requests[^1]!.Ascending);
-        f.State.Verify(s => s.QueueSave(BackgroundJobRuns.PageKey, It.Is<BackgroundJobsPageState>(st =>
+        f.State.Verify(s => s.QueueSave(BackgroundJobRunsPage.PageKey, It.Is<BackgroundJobsPageState>(st =>
             st.SortKey == nameof(JobRunSortBy.Status) && st.SortDir == "asc")), Times.Once);
     }
 
@@ -487,8 +487,8 @@ public class BackgroundJobRunsPageTests
 
         cut.WaitForAssertion(() => Assert.Contains("Filters reset. 2 runs", cut.Instance.Announcements.Requested));
         var defaults = JobRunFilters.Default.ToState();
-        f.State.Verify(s => s.QueueSave(BackgroundJobRuns.PageKey, It.Is<BackgroundJobsPageState>(st => st.Fingerprint == defaults.Fingerprint)), Times.Once);
-        Assert.Equal(BackgroundJobRuns.FirstFilterId, FocusCalls(f).LastOrDefault());
+        f.State.Verify(s => s.QueueSave(BackgroundJobRunsPage.PageKey, It.Is<BackgroundJobsPageState>(st => st.Fingerprint == defaults.Fingerprint)), Times.Once);
+        Assert.Equal(BackgroundJobRunsPage.FirstFilterId, FocusCalls(f).LastOrDefault());
         var last = f.Requests[^1]!;
         Assert.Null(last.TimeZone);
         Assert.Null(last.StartedFrom);

@@ -1,6 +1,6 @@
 @* DS parity — no consumer yet: blocked on data, not on wiring. The design system's Files
    screen filters by AccountFileType, but the client's flat /files list carries no document
-   type at all (see Pages/Files.razor), so its Type filter is derived from the MIME kind via a
+   type at all (see Pages/Files/FilesPage.razor), so its Type filter is derived from the MIME kind via a
    generic OdsMultiSelect; the per-entity attachment sections (transaction, tax statement,
    property) list one record's files and are short enough to need no filter. Adopt this once a
    surface filters across files by document type. *@

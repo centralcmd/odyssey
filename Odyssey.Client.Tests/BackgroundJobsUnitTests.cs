@@ -15,6 +15,7 @@ using Odyssey.Dtos.Application;
 using Odyssey.Dtos.Journal;
 using Odyssey.Dtos.Weather;
 using Xunit;
+using Odyssey.Client.Pages.Admin;
 
 namespace Odyssey.Client.Tests;
 
@@ -382,9 +383,9 @@ public class BackgroundJobsUnitTests
         Assert.Equal("Held: storage check failed (VolumeLost)", BackgroundJobDetail.HeldLine(
             Held(JobType.FileStorageMaintenance, JobHeldReason.StorageCheckFailed, canRead: true) with { HeldCheck = "VolumeLost" }));
 
-        Assert.Equal("Photo thumbnails is held.", BackgroundJobs.ProblemText(Held(JobType.PhotoThumbnails, null, canRead: false)));
+        Assert.Equal("Photo thumbnails is held.", BackgroundJobsPage.ProblemText(Held(JobType.PhotoThumbnails, null, canRead: false)));
         Assert.Equal("Weather is not ticking. Last heartbeat never.",
-            BackgroundJobs.ProblemText(new BackgroundJobSummary { JobType = JobType.Weather, Health = JobHealth.NotTicking }));
+            BackgroundJobsPage.ProblemText(new BackgroundJobSummary { JobType = JobType.Weather, Health = JobHealth.NotTicking }));
     }
 
     [Fact]
@@ -392,24 +393,24 @@ public class BackgroundJobsUnitTests
     {
         var beat = new DateTime(2026, 11, 30, 8, 15, 0, DateTimeKind.Utc);
 
-        Assert.Equal($"Weather’s last run failed at {RunTime.Clock(beat)}.", BackgroundJobs.ProblemText(
+        Assert.Equal($"Weather’s last run failed at {RunTime.Clock(beat)}.", BackgroundJobsPage.ProblemText(
             new BackgroundJobSummary { JobType = JobType.Weather, Health = JobHealth.Failing, LastHeartbeatAtUtc = beat }));
-        Assert.Equal("Weather’s last run failed.", BackgroundJobs.ProblemText(
+        Assert.Equal("Weather’s last run failed.", BackgroundJobsPage.ProblemText(
             new BackgroundJobSummary { JobType = JobType.Weather, Health = JobHealth.Failing }));
     }
 
     [Fact]
     public void A_null_worker_health_block_is_not_shown()
     {
-        Assert.Empty(BackgroundJobs.WorkerHealthLines(new BackgroundJobsWorkerHealth()));
-        Assert.Empty(BackgroundJobs.WorkerHealthLines(new BackgroundJobsWorkerHealth
+        Assert.Empty(BackgroundJobsPage.WorkerHealthLines(new BackgroundJobsWorkerHealth()));
+        Assert.Empty(BackgroundJobsPage.WorkerHealthLines(new BackgroundJobsWorkerHealth
         {
             FileStorage = new FileStorageWorkerHealth { FailingWorkers = 0 },
             Thumbnails = new ThumbnailWorkerHealth { State = ThumbnailWorkerState.Running },
         }));
         Assert.Equal(
             ["1 worker can’t verify file storage (VolumeLost). File-storage maintenance is held on it."],
-            BackgroundJobs.WorkerHealthLines(new BackgroundJobsWorkerHealth
+            BackgroundJobsPage.WorkerHealthLines(new BackgroundJobsWorkerHealth
             {
                 FileStorage = new FileStorageWorkerHealth { FailingWorkers = 1, FailingChecks = ["VolumeLost"] },
             }));

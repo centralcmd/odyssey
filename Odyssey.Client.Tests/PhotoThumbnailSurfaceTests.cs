@@ -14,12 +14,12 @@ public class PhotoThumbnailSurfaceTests
     /// <summary>The eight surfaces (§3.2), with the file where each builds its photo image.</summary>
     private static readonly string[] Surfaces =
     [
-        "Pages/Photos/PhotosCard.razor", "Pages/Photos/PhotosCard.razor.cs",
+        "Pages/Photos/PhotosPage.razor", "Pages/Photos/PhotosPage.razor.cs",
         "Pages/Photos/AlbumsPage.razor", "Pages/Photos/AlbumsPage.razor.cs",
         "Pages/Photos/AlbumFormDialog.razor", "Pages/Photos/AlbumFormDialog.razor.cs",
         "Pages/Photos/AddToAlbumDialog.razor",
         "Pages/Attachments/AttachPhotosDialog.razor", "Pages/Attachments/AttachPhotosDialog.razor.cs",
-        "Pages/Journal/JournalCard.razor.cs",
+        "Pages/Journal/JournalPage.razor.cs",
         "Pages/Attachments/AttachmentLinkFields.razor",
         "Components/OdsPhotoTile.razor",
         "Components/JournalPhotoGallery.razor",

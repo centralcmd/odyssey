@@ -1,6 +1,6 @@
 /* Albums page — the album card grid, the album back-row and the day-count pill.
    Moved out of the globally-linked wwwroot/css/photos.css by issue #371. The
-   library chrome this page shares with PhotosCard (.pl-grid / .pl-skel /
+   library chrome this page shares with PhotosPage (.pl-grid / .pl-skel /
    .pl-selbar* / .pl-toolbtn / .pl-drop-hint) stays in odyssey-components.css —
    one definition, two consumers. */
 

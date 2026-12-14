@@ -2746,7 +2746,7 @@ tr:focus-within > .odc-rowactions.reveal,
    Contracts — feature styles (issue #174). Ported from the design system's
    contracts.css. Global (not scoped) because these classes live in the page,
    the detail child, the summary child and the dialogs. The page scaffold
-   (.acct-*) is in the scoped ContractsCard.razor.css. The feature accent is a
+   (.acct-*) is in the scoped ContractsPage.razor.css. The feature accent is a
    warm clay/bronze (oklch hue 42) — distinct from brand tide
    and Tax's magenta; it never encodes money.
    ============================================================ */
@@ -4224,12 +4224,12 @@ tr:focus-within > .odc-rowactions.reveal,
    What is left of the former wwwroot/css/photos.css, which used to be <link>ed
    unconditionally from index.html — on Login too (issue #371). Everything with a
    single owner moved into that component's .razor.css; these rules have two or
-   more consumers (PhotosCard + AlbumsPage, and the two photo dialogs), so they
+   more consumers (PhotosPage + AlbumsPage, and the two photo dialogs), so they
    keep one definition here rather than being copied per page. Dead rules went
    with the move: .pl-page, .pl-drop / .pl-drop.over, .pl-grid.dense, the plfade
    keyframes, and a .mono duplicate of the app.css utility. */
 
-/* ---- Toolbar buttons in the header search row (PhotosCard, AlbumsPage) ---- */
+/* ---- Toolbar buttons in the header search row (PhotosPage, AlbumsPage) ---- */
 .pl-toolbtn {
   display: inline-flex; align-items: center; gap: 6px; height: var(--control-h); padding: 0 14px;
   border-radius: var(--radius-sm, 4px); cursor: pointer;
@@ -4241,10 +4241,10 @@ tr:focus-within > .odc-rowactions.reveal,
 .pl-toolbtn.on { color: var(--brand-text); border-color: var(--nav-active); background: rgba(79,215,203,0.10); }
 .pl-toolbtn .material-icons { font-size: 17px; }
 
-/* ---- Uniform thumbnail grid (PhotosCard, AlbumsPage) ---- */
+/* ---- Uniform thumbnail grid (PhotosPage, AlbumsPage) ---- */
 .pl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(158px, 100%), 1fr)); gap: 10px; }
 
-/* ---- Selection bar (PhotosCard, AlbumsPage) ---- */
+/* ---- Selection bar (PhotosPage, AlbumsPage) ---- */
 .pl-selbar { position: sticky; top: 0; z-index: var(--z-sticky); display: flex; align-items: center; justify-content: space-between; gap: 16px;
   padding: 10px 14px; border-radius: var(--radius-md, 8px);
   background: color-mix(in oklab, var(--mud-palette-surface) 88%, var(--tide-400) 12%);
@@ -4260,10 +4260,10 @@ tr:focus-within > .odc-rowactions.reveal,
 .pl-selact:hover { background: rgba(199,208,224,0.10); color: var(--mud-palette-text-primary); }
 .pl-selact .material-icons { font-size: 17px; }
 
-/* ---- Empty-state hint (PhotosCard, AlbumsPage, AlbumFormDialog, AttachPhotosDialog) ---- */
+/* ---- Empty-state hint (PhotosPage, AlbumsPage, AlbumFormDialog, AttachPhotosDialog) ---- */
 .pl-drop-hint { margin-top: 14px; font: 400 12px/1.4 var(--font-sans); color: var(--mud-palette-text-disabled, #6b7385); }
 
-/* ---- Loading skeleton tile (PhotosCard, AlbumsPage) ---- */
+/* ---- Loading skeleton tile (PhotosPage, AlbumsPage) ---- */
 .pl-skel { aspect-ratio: 1 / 1; border-radius: var(--radius-md); background: linear-gradient(100deg, var(--mud-palette-surface) 30%, rgba(199,208,224,0.10) 50%, var(--mud-palette-surface) 70%); background-size: 220% 100%; animation: plsh 1.3s ease-in-out infinite; }
 @keyframes plsh { 0% { background-position: 180% 0; } 100% { background-position: -80% 0; } }
 

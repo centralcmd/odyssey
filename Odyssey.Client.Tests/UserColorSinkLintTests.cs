@@ -39,7 +39,7 @@ public class UserColorSinkLintTests
     /// <summary>The album surfaces that must stay in the scan set (issue #406 AC 9).</summary>
     private static readonly string[] AlbumFiles =
     [
-        "AlbumsPage.razor", "AlbumFormDialog.razor", "AddToAlbumDialog.razor", "PhotoLibraryOverview.razor", "PhotosCard.razor.cs",
+        "AlbumsPage.razor", "AlbumFormDialog.razor", "AddToAlbumDialog.razor", "PhotoLibraryOverview.razor", "PhotosPage.razor.cs",
     ];
 
     /// <summary>The only client files that may read an album's <c>Color</c> outside an <c>AlbumVisuals</c> call (issue #406 §4).</summary>

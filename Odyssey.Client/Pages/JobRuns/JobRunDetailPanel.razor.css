@@ -1,5 +1,5 @@
 /* The run-detail panel (Odyssey Design System · ui_kits/web/background-jobs.css, "Detail", #410). Its own sheet,
-   because the page's scoped rules do not reach a child component: Blazor scopes them to BackgroundJobs.razor.
+   because the page's scoped rules do not reach a child component: Blazor scopes them to BackgroundJobsPage.razor.
    Existing tokens only. The meta grid lives in the per-kind bodies, so it is reached with ::deep. */
 
 .bgj-detail { display: flex; flex-direction: column; gap: var(--space-3); scroll-margin-top: var(--space-16); }

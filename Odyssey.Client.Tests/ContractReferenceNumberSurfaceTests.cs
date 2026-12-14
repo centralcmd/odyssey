@@ -17,7 +17,7 @@ namespace Odyssey.Client.Tests;
 /// <summary>
 /// The client half of issue #181 — the contract reference number: the shared rules, the two atoms
 /// (<c>OdsReferenceNumberField</c>, <c>OdsReferenceNumber</c>), the dialog's create and edit writes,
-/// and the <c>ContractsCard</c> surfaces the design system places it on.
+/// and the <c>ContractsPage</c> surfaces the design system places it on.
 /// </summary>
 /// <remarks>
 /// The atoms and the dialog RENDER. The card's branches are source lints, for the reason
@@ -256,8 +256,8 @@ public class ContractReferenceNumberSurfaceTests : IAsyncLifetime
     [Fact]
     public void The_card_places_the_number_where_the_design_system_does()
     {
-        var markup = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "ContractsCard.razor"));
-        var code = ClientSource.CodeBehind("Pages/Finance/ContractsCard.razor.cs");
+        var markup = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "ContractsPage.razor"));
+        var code = ClientSource.CodeBehind("Pages/Finance/ContractsPage.razor.cs");
 
         // Search covers it, and the placeholder says so.
         Assert.Contains("Placeholder=\"Search name, reference, party…\"", markup, StringComparison.Ordinal);

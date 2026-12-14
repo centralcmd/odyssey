@@ -112,19 +112,19 @@ public class ContactAliasSurfaceTests
 
     // ── The card, the fields and the copy ─────────────────────────────────────
 
-    // AC 37: the divider is emitted by ContactsCard's Sections slot, and ContactDetailPanel still
+    // AC 37: the divider is emitted by ContactsPage's Sections slot, and ContactDetailPanel still
     // renders bare — one heading per section. v2 named two different places for this.
     [Fact]
     public void The_aliases_divider_is_emitted_by_the_card_not_by_either_panel()
     {
-        var card = ReadClient("Pages/Finance/ContactsCard.razor");
+        var card = ReadClient("Pages/Contacts/ContactsPage.razor");
         Assert.Contains("<OdsSectionDivider Label=\"Aliases\"", card, StringComparison.Ordinal);
         Assert.Contains("<ContactAliasSection", card, StringComparison.Ordinal);
 
         // Both section components render BARE — the card owns the headings, so neither may emit one.
         // The opening tag, not the bare name: both files mention the component in prose explaining
         // exactly this rule.
-        foreach (var panel in new[] { "Pages/Finance/ContactAliasSection.razor", "Pages/Finance/ContactDetailPanel.razor" })
+        foreach (var panel in new[] { "Pages/Contacts/ContactAliasSection.razor", "Pages/Contacts/ContactDetailPanel.razor" })
         {
             Assert.DoesNotContain("<OdsSectionDivider", ReadClient(panel), StringComparison.Ordinal);
         }
@@ -140,7 +140,7 @@ public class ContactAliasSurfaceTests
         Assert.DoesNotContain("public string? Id { get; set; }", field, StringComparison.Ordinal);
         Assert.Contains("CaptureUnmatchedValues = true", field, StringComparison.Ordinal);
 
-        var dialog = ReadClient("Pages/Finance/ContactAliasDialog.razor");
+        var dialog = ReadClient("Pages/Contacts/ContactAliasDialog.razor");
         Assert.Contains("id=\"@ValueFieldId\"", dialog, StringComparison.Ordinal);
         Assert.Contains("focusById", dialog, StringComparison.Ordinal);
     }
@@ -151,15 +151,15 @@ public class ContactAliasSurfaceTests
     [Fact]
     public void Announcements_carry_a_nonce_so_an_identical_message_announces_twice()
     {
-        var card = ReadClient("Pages/Finance/ContactsCard.razor.cs");
+        var card = ReadClient("Pages/Contacts/ContactsPage.razor.cs");
         Assert.Contains("_announceNonce", card, StringComparison.Ordinal);
         Assert.Contains("\\u200B", card, StringComparison.Ordinal);
 
         // And there is exactly ONE live region on the page — a component-level Assertive parameter is
         // fixed at render rather than per message, so a second region would buy nothing.
-        var markup = ReadClient("Pages/Finance/ContactsCard.razor");
+        var markup = ReadClient("Pages/Contacts/ContactsPage.razor");
         Assert.Equal(1, CountOccurrences(markup, "<OdsLiveAnnouncer"));
-        Assert.DoesNotContain("OdsLiveAnnouncer", ReadClient("Pages/Finance/ContactAliasSection.razor"), StringComparison.Ordinal);
+        Assert.DoesNotContain("OdsLiveAnnouncer", ReadClient("Pages/Contacts/ContactAliasSection.razor"), StringComparison.Ordinal);
     }
 
     // Two copy changes the widened behaviour requires. The label is deliberately NOT searched, so the
@@ -169,12 +169,12 @@ public class ContactAliasSurfaceTests
     {
         Assert.Contains(
             "Search name, alias or notes…",
-            ReadClient("Pages/Finance/ContactsCard.razor"),
+            ReadClient("Pages/Contacts/ContactsPage.razor"),
             StringComparison.Ordinal);
 
         Assert.Contains(
             "bumped by any address, email, phone or alias change",
-            ReadClient("Pages/Finance/ContactInfoTiles.razor"),
+            ReadClient("Pages/Contacts/ContactInfoTiles.razor"),
             StringComparison.Ordinal);
     }
 
@@ -185,7 +185,7 @@ public class ContactAliasSurfaceTests
     {
         Assert.Contains(
             "<OdsInfoTileGrid Dense=\"true\">",
-            ReadClient("Pages/Finance/ContactInfoTiles.razor"),
+            ReadClient("Pages/Contacts/ContactInfoTiles.razor"),
             StringComparison.Ordinal);
     }
 
@@ -194,7 +194,7 @@ public class ContactAliasSurfaceTests
     [Fact]
     public void The_middle_name_and_lifecycle_tiles_are_conditional()
     {
-        var tiles = ReadClient("Pages/Finance/ContactInfoTiles.razor");
+        var tiles = ReadClient("Pages/Contacts/ContactInfoTiles.razor");
 
         Assert.Contains("Label=\"Middle name\"", tiles, StringComparison.Ordinal);
         Assert.Contains("!string.IsNullOrWhiteSpace(person.MiddleName)", tiles, StringComparison.Ordinal);
@@ -209,7 +209,7 @@ public class ContactAliasSurfaceTests
     [Fact]
     public void Every_contact_date_field_has_its_own_error_channel()
     {
-        var fields = ReadClient("Pages/Finance/ContactFields.razor");
+        var fields = ReadClient("Pages/Contacts/ContactFields.razor");
 
         Assert.DoesNotContain("<OdsDatePicker", fields, StringComparison.Ordinal);
         foreach (var field in new[] { "dateOfBirth", "dateOfDeath", "establishedDate", "dissolvedDate" })
@@ -224,8 +224,8 @@ public class ContactAliasSurfaceTests
     [Fact]
     public void The_contact_dialog_does_not_edit_aliases()
     {
-        Assert.DoesNotContain("Alias", ReadClient("Pages/Finance/ContactDialog.razor"), StringComparison.Ordinal);
-        Assert.DoesNotContain("Alias", ReadClient("Pages/Finance/ContactFields.razor"), StringComparison.Ordinal);
+        Assert.DoesNotContain("Alias", ReadClient("Pages/Contacts/ContactDialog.razor"), StringComparison.Ordinal);
+        Assert.DoesNotContain("Alias", ReadClient("Pages/Contacts/ContactFields.razor"), StringComparison.Ordinal);
         Assert.Null(typeof(NewContact).GetProperty("Aliases"));
     }
 
@@ -238,10 +238,10 @@ public class ContactAliasSurfaceTests
 
         foreach (var file in new[]
         {
-            "Pages/Finance/ContactAliasSection.razor",
-            "Pages/Finance/ContactAliasSection.razor.cs",
-            "Pages/Finance/ContactAliasDialog.razor",
-            "Pages/Finance/ContactAliasText.cs",
+            "Pages/Contacts/ContactAliasSection.razor",
+            "Pages/Contacts/ContactAliasSection.razor.cs",
+            "Pages/Contacts/ContactAliasDialog.razor",
+            "Pages/Contacts/ContactAliasText.cs",
         })
         {
             foreach (var line in CodeLines(ReadClient(file)))

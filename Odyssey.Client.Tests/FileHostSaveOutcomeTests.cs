@@ -17,6 +17,7 @@ using Odyssey.Dtos;
 using Odyssey.Dtos.Authorization;
 using Odyssey.Dtos.Finance;
 using Xunit;
+using Odyssey.Client.Pages.Files;
 
 namespace Odyssey.Client.Tests;
 
@@ -125,10 +126,10 @@ public sealed class FilesPageSaveOutcomeTests : IAsyncDisposable
         await ctx.DisposeAsync();
     }
 
-    private IRenderedComponent<Files> RenderPage()
+    private IRenderedComponent<FilesPage> RenderPage()
     {
         ctx.Render<MudDialogProvider>();
-        var page = ctx.Render<Files>();
+        var page = ctx.Render<FilesPage>();
         page.WaitForAssertion(() => Assert.Contains("statement.pdf", page.Markup, StringComparison.Ordinal));
         return page;
     }

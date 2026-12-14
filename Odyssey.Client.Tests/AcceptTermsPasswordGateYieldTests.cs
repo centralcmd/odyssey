@@ -10,6 +10,7 @@ using Odyssey.ApiClient.Resources;
 using Odyssey.Client.Auth;
 using Odyssey.Client.Pages;
 using Xunit;
+using Odyssey.Client.Pages.Account;
 
 namespace Odyssey.Client.Tests;
 
@@ -42,7 +43,7 @@ public class AcceptTermsPasswordGateYieldTests
     public async Task ARefusedRequest_YieldsToThePasswordGate_CarryingTheReturnUrl()
     {
         await using var ctx = NewContext();
-        ctx.Render<AcceptTerms>();
+        ctx.Render<AcceptTermsPage>();
 
         ctx.Services.GetRequiredService<PasswordChangeRequiredNotifier>().NotifyPasswordChangeRequired();
 
@@ -59,7 +60,7 @@ public class AcceptTermsPasswordGateYieldTests
     public async Task RepeatedRefusals_NavigateOnce()
     {
         await using var ctx = NewContext();
-        ctx.Render<AcceptTerms>();
+        ctx.Render<AcceptTermsPage>();
 
         var notifier = ctx.Services.GetRequiredService<PasswordChangeRequiredNotifier>();
         var navigation = (BunitNavigationManager)ctx.Services.GetRequiredService<NavigationManager>();
@@ -80,7 +81,7 @@ public class AcceptTermsPasswordGateYieldTests
     public async Task OnceDisposed_ARefusalNoLongerNavigates()
     {
         await using var ctx = NewContext();
-        var page = ctx.Render<AcceptTerms>();
+        var page = ctx.Render<AcceptTermsPage>();
 
         var notifier = ctx.Services.GetRequiredService<PasswordChangeRequiredNotifier>();
         var navigation = (BunitNavigationManager)ctx.Services.GetRequiredService<NavigationManager>();

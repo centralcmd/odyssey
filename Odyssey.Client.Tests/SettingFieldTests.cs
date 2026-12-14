@@ -44,10 +44,10 @@ public class SettingFieldTests
             .ToList();
 
     private static string Page() =>
-        File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Settings.razor"));
+        File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Admin", "SettingsPage.razor"));
 
     private static string PageCodeBehind() =>
-        ClientSource.CodeBehind("Pages/Settings.razor.cs");
+        ClientSource.CodeBehind("Pages/Admin/SettingsPage.razor.cs");
 
     // ── OdsSettingField ──────────────────────────────────────────────────────────────────────────
 
@@ -240,7 +240,7 @@ public class SettingFieldTests
     {
         var code = PageCodeBehind();
         var start = code.IndexOf("private IReadOnlyList<OdsErrorSummaryProblem> BlockingProblems =>", StringComparison.Ordinal);
-        Assert.True(start >= 0, "No BlockingProblems rollup found in Settings.razor.cs.");
+        Assert.True(start >= 0, "No BlockingProblems rollup found in SettingsPage.razor.cs.");
 
         var body = code[start..code.IndexOf("];", start, StringComparison.Ordinal)];
 
@@ -262,7 +262,7 @@ public class SettingFieldTests
     {
         var page = Page();
         var code = page.IndexOf("@code {", StringComparison.Ordinal);
-        Assert.True(code >= 0, "Settings.razor has no @code block.");
+        Assert.True(code >= 0, "SettingsPage.razor has no @code block.");
 
         var fragments = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (Match declaration in Regex.Matches(
@@ -466,7 +466,7 @@ public class SettingFieldTests
     public void The_locked_dimming_spares_the_tile_helper_line()
     {
         var css = Regex.Replace(
-            File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Settings.razor.css")),
+            File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Admin", "SettingsPage.razor.css")),
             @"/\*.*?\*/", string.Empty, RegexOptions.Singleline);
 
         foreach (Match rule in Regex.Matches(css, @"(?<selectors>[^{}]+)\{(?<body>[^{}]*)\}"))

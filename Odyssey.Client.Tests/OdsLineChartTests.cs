@@ -209,7 +209,7 @@ public class OdsLineChartTests
 
     /// <summary>
     /// Issue #215 AC10: with no description passed, the table reads exactly as it did before the two
-    /// optional parameters existed — which is what keeps every other caller (TaxStatementsCard) unchanged.
+    /// optional parameters existed — which is what keeps every other caller (TaxStatementsPage) unchanged.
     /// </summary>
     [Fact]
     public void With_no_descriptions_passed_the_table_keeps_its_original_wording()

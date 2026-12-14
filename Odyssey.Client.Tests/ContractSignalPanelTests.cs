@@ -168,7 +168,7 @@ public class ContractSignalPanelTests
             charges: [Charge(name: "Rent", daysUntil: 9), Charge(name: "Power", daysUntil: 2)],
             receipts: [Charge(name: "Salary", daysUntil: 5)]);
 
-        var movements = ContractsCard.UpcomingMovements(summary, new HashSet<Guid> { ContractId }).ToList();
+        var movements = ContractsPage.UpcomingMovements(summary, new HashSet<Guid> { ContractId }).ToList();
 
         Assert.Equal(["Power", "Salary", "Rent"], movements.Select(m => m.Row.Name));
         Assert.Equal([false, true, false], movements.Select(m => m.Incoming));
@@ -185,7 +185,7 @@ public class ContractSignalPanelTests
             charges: [Charge(name: "Fee A", daysUntil: 4), Charge(name: "Fee B", daysUntil: 4)],
             receipts: [Charge(name: "Interest", daysUntil: 4)]);
 
-        var movements = ContractsCard.UpcomingMovements(summary, new HashSet<Guid> { ContractId }).ToList();
+        var movements = ContractsPage.UpcomingMovements(summary, new HashSet<Guid> { ContractId }).ToList();
 
         Assert.Equal(["Fee A", "Fee B", "Interest"], movements.Select(m => m.Row.Name));
     }
@@ -201,7 +201,7 @@ public class ContractSignalPanelTests
             charges: [Charge(name: "Shown"), Charge(name: "Hidden charge") with { ContractId = OtherContractId }],
             receipts: [Charge(name: "Hidden receipt") with { ContractId = OtherContractId }]);
 
-        var movements = ContractsCard.UpcomingMovements(summary, new HashSet<Guid> { ContractId }).ToList();
+        var movements = ContractsPage.UpcomingMovements(summary, new HashSet<Guid> { ContractId }).ToList();
 
         Assert.Equal(["Shown"], movements.Select(m => m.Row.Name));
     }
@@ -222,10 +222,10 @@ public class ContractSignalPanelTests
             new UnconvertedContract { ContractId = OtherContractId, Name = "Hidden", CurrencyCodes = ["GBP"] },
         ];
 
-        var gaps = ContractsCard.RateGaps(summary, new HashSet<Guid> { ContractId }).ToList();
+        var gaps = ContractsPage.RateGaps(summary, new HashSet<Guid> { ContractId }).ToList();
 
         Assert.Equal(["Streaming"], gaps.Select(g => g.Name));
-        Assert.Empty(ContractsCard.RateGaps(null, new HashSet<Guid> { ContractId }));
+        Assert.Empty(ContractsPage.RateGaps(null, new HashSet<Guid> { ContractId }));
     }
 
     /// <summary>
@@ -239,8 +239,8 @@ public class ContractSignalPanelTests
 
         Assert.Equal(
             "No EUR, GBP → NOK rate, so this contract is left out of the run rate.",
-            ContractsCard.RateGapSummary(gap, "NOK"));
-        var detail = ContractsCard.RateGapDetail(gap, "NOK");
+            ContractsPage.RateGapSummary(gap, "NOK"));
+        var detail = ContractsPage.RateGapDetail(gap, "NOK");
         Assert.Contains("main currency (NOK)", detail, StringComparison.Ordinal);
         Assert.Contains("EUR and GBP fees are left out of the run rate and the net", detail, StringComparison.Ordinal);
     }
@@ -258,7 +258,7 @@ public class ContractSignalPanelTests
             [new UnconvertedContract { ContractId = ContractId, Name = "Streaming", CurrencyCodes = ["EUR"] }];
         Guid? viewed = null;
 
-        var row = Assert.Single(ContractsCard.RateGapProblems(
+        var row = Assert.Single(ContractsPage.RateGapProblems(
             summary, new HashSet<Guid> { ContractId },
             id => EventCallback.Factory.Create(this, () => viewed = id)));
 
@@ -280,8 +280,8 @@ public class ContractSignalPanelTests
     public void The_contracts_page_wires_the_missing_rate_signal_chip_and_alert()
     {
         var finance = Path.Combine(ClientSource.Root, "Pages", "Finance");
-        var markup = File.ReadAllText(Path.Combine(finance, "ContractsCard.razor"));
-        var code = ClientSource.CodeBehind("Pages/Finance/ContractsCard.razor.cs");
+        var markup = File.ReadAllText(Path.Combine(finance, "ContractsPage.razor"));
+        var code = ClientSource.CodeBehind("Pages/Finance/ContractsPage.razor.cs");
 
         Assert.Contains("ProblemsLabel=\"Attention\"", markup, StringComparison.Ordinal);
         var problems = code[code.IndexOf("private List<PageHeaderProblem> HeaderProblems", StringComparison.Ordinal)..];
@@ -304,8 +304,8 @@ public class ContractSignalPanelTests
     {
         var listed = new HashSet<Guid> { ContractId };
 
-        Assert.Empty(ContractsCard.UpcomingMovements(null, listed));
-        Assert.Empty(ContractsCard.UpcomingMovements(Summary([], []), listed));
+        Assert.Empty(ContractsPage.UpcomingMovements(null, listed));
+        Assert.Empty(ContractsPage.UpcomingMovements(Summary([], []), listed));
     }
 
     // ── ContractChargeRow ────────────────────────────────────────────────────

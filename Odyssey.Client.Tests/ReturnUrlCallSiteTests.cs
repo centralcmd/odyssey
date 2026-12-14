@@ -4,6 +4,7 @@ using Odyssey.Client.Pages;
 using Odyssey.Client.Pages.Auth;
 using Odyssey.Testing;
 using Xunit;
+using Odyssey.Client.Pages.Account;
 
 namespace Odyssey.Client.Tests;
 
@@ -117,7 +118,7 @@ public class ReturnUrlCallSiteTests
     [Theory]
     [MemberData(nameof(HostileTargets))]
     public void Onboarding_rejectsAnOffSiteTarget(string returnUrl) =>
-        Assert.Null(Onboarding.ReadReturnUrl(
+        Assert.Null(OnboardingPage.ReadReturnUrl(
             $"https://app.test/onboarding?returnUrl={Uri.EscapeDataString(returnUrl)}"));
 
     [Theory]
@@ -126,7 +127,7 @@ public class ReturnUrlCallSiteTests
     [InlineData("/journal#entry-3")]
     [InlineData("/")]
     public void Onboarding_readsALocalTarget(string returnUrl) =>
-        Assert.Equal(returnUrl, Onboarding.ReadReturnUrl(
+        Assert.Equal(returnUrl, OnboardingPage.ReadReturnUrl(
             $"https://app.test/onboarding?returnUrl={Uri.EscapeDataString(returnUrl)}"));
 
     [Theory]
@@ -134,12 +135,12 @@ public class ReturnUrlCallSiteTests
     [InlineData("https://app.test/onboarding?returnUrl=")]
     [InlineData("https://app.test/onboarding?other=1")]
     public void Onboarding_withoutAReturnUrl_isNull(string uri) =>
-        Assert.Null(Onboarding.ReadReturnUrl(uri));
+        Assert.Null(OnboardingPage.ReadReturnUrl(uri));
 
     /// <summary>A completed gate must not send the user back into the gate.</summary>
     [Fact]
     public void Onboarding_refusesToReturnToItself() =>
-        Assert.Null(Onboarding.ReadReturnUrl("https://app.test/onboarding?returnUrl=%2Fonboarding"));
+        Assert.Null(OnboardingPage.ReadReturnUrl("https://app.test/onboarding?returnUrl=%2Fonboarding"));
 
     // ───────────────────── one implementation, not three ────────────────
 
