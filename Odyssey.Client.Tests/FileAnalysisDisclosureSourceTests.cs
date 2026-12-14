@@ -4,9 +4,9 @@ using Xunit;
 namespace Odyssey.Client.Tests;
 
 /// <summary>
-/// Source-lints for the consent-gate half of issue #421 Wave 1 (AC 20), in the style of
-/// <see cref="ImportExportSettingsSourceTests"/> — the client test project has no bUnit or render
-/// harness, so the source-shaped acceptance criteria are pinned as text checks.
+/// Source-lints for the consent-gate half of issue #421 Wave 1 (AC 20): no page re-hardcodes a processor fact. What
+/// the panel renders, the composed consent sentence and the cache's fallback are pinned by rendering, in
+/// <see cref="FileAnalysisConsentPanelTests"/>.
 ///
 /// <para>
 /// These exist because the defect they guard against was not a bug in logic, it was a <em>duplicate</em>:
@@ -97,55 +97,6 @@ public class FileAnalysisDisclosureSourceTests
         Assert.True(violations.Count == 0,
             "Disclosure values must come from the server, in prose as well as in interpolations: "
             + string.Join("; ", violations));
-    }
-
-    /// <summary>
-    /// The model holds no disclosure constants; the compiled values are the cache's <c>Fallback</c> —
-    /// §3/§11 require a complete compiled disclosure while the fetch is in flight or has failed, so
-    /// "the constants are deleted" and "a fallback exists" would otherwise contradict each other.
-    /// </summary>
-    [Fact]
-    public void The_consent_model_no_longer_declares_the_processor_facts()
-    {
-        var text = File.ReadAllText(Path.Combine(ClientSource.Root, "Models", "FileAnalysisConsent.cs"));
-
-        foreach (var member in new[] { "const string Processor", "const string ProcessorRegion",
-                                       "const string LawfulBasis", "const string PrivacyNoticeUrl" })
-        {
-            Assert.DoesNotContain(member, text, StringComparison.Ordinal);
-        }
-
-        // And the frozen sentence became a composer, so the affirmed text cannot disagree with the
-        // panel it is rendered beside.
-        Assert.DoesNotContain("const string Text", text, StringComparison.Ordinal);
-        Assert.Contains("Compose(string processor)", text, StringComparison.Ordinal);
-    }
-
-    /// <summary>The fallback must still be complete — a blank disclosure is worse than a stale one.</summary>
-    [Fact]
-    public void The_cache_fallback_carries_every_disclosure_value()
-    {
-        var text = File.ReadAllText(Path.Combine(ClientSource.Root, "Services", "FileAnalysisDisclosureCache.cs"));
-
-        Assert.Contains("Processor =", text, StringComparison.Ordinal);
-        Assert.Contains("ProcessorRegion =", text, StringComparison.Ordinal);
-        Assert.Contains("LawfulBasis =", text, StringComparison.Ordinal);
-        Assert.Contains("PrivacyNoticeUrl =", text, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// The panel stays presentational — parameters only, no injection. It was split out of the dialog
-    /// in #373 for that reason, and "which component fetches" was left unspecified by the spec's first
-    /// draft, which is how an implementer ends up injecting an API client into a display component.
-    /// </summary>
-    [Fact]
-    public void The_consent_panel_does_not_inject_anything()
-    {
-        var text = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "FileAnalysisConsentPanel.razor"));
-
-        Assert.DoesNotContain("@inject", text, StringComparison.Ordinal);
-        Assert.Contains("[Parameter, EditorRequired] public FileAnalysisDisclosureDto Disclosure",
-            text, StringComparison.Ordinal);
     }
 
     /// <summary>
