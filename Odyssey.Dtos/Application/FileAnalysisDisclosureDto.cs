@@ -31,8 +31,7 @@ public sealed record FileAnalysisDisclosureDto
     public string PrivacyNoticeUrl { get; set; } = string.Empty;
 
     /// <summary>
-    /// The model the server will actually call. Sourced from the settings store since issue #439 —
-    /// the exposure is unchanged, only where the value comes from.
+    /// The model the server will actually call, from the settings store (issue #439).
     /// </summary>
     public string Model { get; set; } = string.Empty;
 
@@ -43,8 +42,8 @@ public sealed record FileAnalysisDisclosureDto
     /// <para>
     /// It exists so the Analyze affordance can render disabled with an explanation instead of letting
     /// a user pick a document, read the consent gate, affirm it and only then receive a <c>503</c> —
-    /// a poor sequence for a consent interaction, and one that becomes reachable at runtime now that
-    /// the switch is editable. No consent is collected for a transfer that cannot happen.
+    /// a poor sequence for a consent interaction, and reachable at runtime because the switch is
+    /// editable. No consent is collected for a transfer that cannot happen.
     /// </para>
     ///
     /// <para>

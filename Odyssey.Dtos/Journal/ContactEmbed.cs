@@ -9,10 +9,9 @@ namespace Odyssey.Dtos.Journal;
 /// <para>
 /// It exists for the same reason <c>ContactRef</c> does: those endpoints are gated by
 /// <c>transactions.read</c> / <c>accounts.read</c> / <c>budgets.read</c>, <b>not</b> by
-/// <c>contacts.read</c>. Embedding the full <see cref="ExistingContact"/> there — which is what the
-/// lookup used to return — sent every contact field to a caller holding none of the
-/// <c>contacts.*</c> claims, and would have carried the alias list, the middle name and the three
-/// lifecycle dates across with zero further code change.
+/// <c>contacts.read</c>. Embedding the full <see cref="ExistingContact"/> there would send every
+/// contact field to a caller holding none of the <c>contacts.*</c> claims, and would carry the alias
+/// list, the middle name and the three lifecycle dates across with zero further code change.
 /// </para>
 ///
 /// <para>

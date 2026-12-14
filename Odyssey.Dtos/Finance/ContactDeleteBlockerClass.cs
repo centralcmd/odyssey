@@ -8,8 +8,8 @@ namespace Odyssey.Dtos.Finance;
 /// destroy rows in another domain.
 /// </summary>
 /// <remarks>
-/// Ordinal <c>0</c> is a permanent hole: it held <c>InsuranceLink</c> until the standalone
-/// insurance-policy feature was removed. One member today, but the per-class machinery stays — it is
+/// Ordinal <c>0</c> is a permanent hole (a retired class), so it is never reused. One member, but the
+/// per-class machinery stays — it is
 /// what keeps the claim determination and the destruction reading one snapshot (CWE-367).
 /// </remarks>
 public enum ContactDeleteBlockerClass

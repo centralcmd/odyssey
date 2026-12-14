@@ -21,8 +21,8 @@ public enum ContractSmartTagEmptyReason
     NoContactParties = 2,
 
     /// <summary>
-    /// RESERVED — no longer emitted (issue #308). It meant "the term ends before it starts"; the match
-    /// now reads the smart-tag scope, whose order a CHECK constraint holds, so an empty window is
+    /// RESERVED — never emitted (issue #308). It meant "the term ends before it starts"; the match
+    /// reads the smart-tag scope, whose order a CHECK constraint holds, so an empty window is
     /// unrepresentable. Kept so the ordinal is never reused.
     /// </summary>
     InvalidTerm = 3,

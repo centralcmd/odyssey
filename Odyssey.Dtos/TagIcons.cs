@@ -36,7 +36,7 @@ public sealed record TagDisplay(string Icon, string? Color);
 /// client picker all name one symbol — the <c>ContractPartyRoleMatrix</c> precedent.
 ///
 /// <para>
-/// <b>A key is a wire contract.</b> It is persisted in the four tag tables' <c>Icon</c> columns and in <c>PhotoAlbums.Icon</c> (issue #404), so a key
+/// <b>A key is a wire contract.</b> It is persisted in the four tag tables' <c>Icon</c> columns and in <c>PhotoAlbums.Icon</c>, so a key
 /// may be <em>removed</em> (rows still holding it project as <c>null</c>, the default, and no read fails)
 /// but a removed key is never re-assigned to a different meaning — that would silently re-label old rows.
 /// Treat a retired key as a permanent hole, the same convention enum ordinals follow. Every key must be a

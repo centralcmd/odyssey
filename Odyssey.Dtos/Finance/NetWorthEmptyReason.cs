@@ -55,8 +55,7 @@ public enum NetWorthEmptyReason
     /// yields this rather than <see cref="NothingConvertible"/>.
     /// </summary>
     /// <remarks>
-    /// The mirror of <see cref="WindowBeforeFirstAccount"/>, and unreachable before issue #99, when a
-    /// closed account contributed forever. It is separate from <see cref="NothingConvertible"/>
+    /// The mirror of <see cref="WindowBeforeFirstAccount"/>. It is separate from <see cref="NothingConvertible"/>
     /// because the two say opposite things about the deployment: one is a missing exchange rate to fix,
     /// the other is a correct and complete answer about a window with nothing in it.
     /// </remarks>

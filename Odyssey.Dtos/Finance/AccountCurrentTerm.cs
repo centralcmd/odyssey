@@ -4,8 +4,8 @@ namespace Odyssey.Dtos.Finance;
 
 /// <summary>
 /// One in-force term on a contract — the projection the record card's "Current" band renders on
-/// <see cref="ExistingContract"/>. The name predates issue #190, when accounts could own terms too;
-/// it is kept rather than renamed (issue #190 Non-Goal 5). There is at most one entry per
+/// <see cref="ExistingContract"/>. The "Account" in the name is a wire-compatible holdover, kept rather
+/// than renamed (issue #190 Non-Goal 5). There is at most one entry per
 /// SERIES — its <c>Label</c> — being the term with the latest <c>EffectiveFrom</c> on or
 /// before today, which is what "in force" means for a series that is a run of supersessions.
 /// </summary>

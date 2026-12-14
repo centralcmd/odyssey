@@ -88,8 +88,8 @@ public static class SecretSettingKeys
     /// permanently un-re-derivable — the property GDPR Art. 7(1) attribution depends on.
     ///
     /// <para>
-    /// That is why its durability now depends on two artefacts staying in sync (the database backup and
-    /// the Data Protection keys volume) where it used to depend on one, and why the Clear confirmation
+    /// Its durability depends on two artefacts staying in sync (the database backup and the Data
+    /// Protection keys volume), which is why the Clear confirmation
     /// tells an administrator to export the value first.
     /// </para>
     /// </summary>

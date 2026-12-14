@@ -9,7 +9,7 @@ namespace Odyssey.Dtos;
 /// <c>Odyssey.Dtos</c> has zero project references and is reachable from both halves of the stack,
 /// including the WebAssembly client, so the client catalogue applies the same constraint the server's
 /// <c>PUT</c> path does rather than a hand-copied approximation of it. It is also the rule the
-/// <em>send</em> path re-applies (issue #8 §5.9) — the write validator constrains only what an
+/// <em>send</em> path re-applies — the write validator constrains only what an
 /// administrator can submit, and says nothing about a row planted by a restore or a hand edit.
 /// </para>
 ///
