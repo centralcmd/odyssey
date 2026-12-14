@@ -32,7 +32,7 @@ public static class SecretSettingKeys
     /// Its descriptor is marked non-Production, so it is filtered out of the registry — and therefore
     /// out of the status endpoint, the write path and the reader — whenever
     /// <c>IHostEnvironment.IsProduction()</c>. That mirrors <c>DemoDataSeeder</c>'s Production refusal
-    /// (test scaffolding), not a feature toggle, so it does not contradict CLAUDE.md's
+    /// (test scaffolding), not a feature toggle, so it does not contradict docs/architecture/settings.md's
     /// "no runtime feature toggles" rule.
     /// </para>
     /// </summary>
@@ -123,7 +123,7 @@ public static class SecretSettingKeys
     ];
 
     /// <summary>
-    /// The maximum plaintext length, in characters (§6). A compile-time bound, so per CLAUDE.md it
+    /// The maximum plaintext length, in characters (§6). A compile-time bound, so per docs/architecture/settings.md it
     /// belongs on the request DTO's <c>[StringLength]</c> rather than in a validator; the service
     /// re-checks it as defence in depth for non-HTTP callers.
     /// </summary>

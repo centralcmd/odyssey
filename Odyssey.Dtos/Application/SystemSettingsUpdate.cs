@@ -429,7 +429,7 @@ public sealed record SystemSettingsUpdate
     /// The 128 is a <strong>static</strong> bound and therefore belongs in this attribute rather than
     /// in a <c>RequestCapCeilings</c> validator. <c>FileAnalysisJob.AnalyzerModel</c> is
     /// <c>[StringLength(256)]</c>, so 128 is strictly tighter and the entity bound can never fire — a
-    /// ceiling validator against 256 would be exactly the decorative ceiling <c>CLAUDE.md</c> warns
+    /// ceiling validator against 256 would be exactly the decorative ceiling <c>docs/architecture/settings.md</c> warns
     /// about. A guard test asserts <c>128 &lt;= 256</c> against the entity's own attribute so the
     /// relationship cannot silently invert.
     /// </para>

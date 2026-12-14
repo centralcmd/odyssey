@@ -18,7 +18,7 @@ namespace Odyssey.Dtos;
 /// </para>
 ///
 /// <para>
-/// This is the same vocabulary/mapping split <c>CLAUDE.md</c> documents for
+/// This is the same vocabulary/mapping split <c>docs/architecture/settings.md</c> documents for
 /// <see cref="Authorization.PermissionClaims"/>: the shared half carries values everybody needs,
 /// while the server-only half (<c>SystemSettingsKeys</c>) keeps the key strings, <c>AllKeys</c> and
 /// the parse/format helpers.

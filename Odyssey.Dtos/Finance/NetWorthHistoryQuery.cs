@@ -29,7 +29,7 @@ namespace Odyssey.Dtos.Finance;
 /// <para>
 /// The window and cap rules are not data annotations because <b>no single property carries the
 /// bound</b>: the point count is derived from <c>From</c>, <c>To</c> and <c>Interval</c> together, and
-/// an attribute can only see one property. None of the decorative-ceiling failure mode CLAUDE.md's
+/// an attribute can only see one property. None of the decorative-ceiling failure mode docs/architecture/settings.md's
 /// rule guards against is possible here — there is no attribute the check could duplicate.
 /// </para>
 /// </remarks>
