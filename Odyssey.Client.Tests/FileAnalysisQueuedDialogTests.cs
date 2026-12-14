@@ -43,6 +43,8 @@ public sealed class FileAnalysisQueuedDialogTests : IAsyncDisposable
     private readonly FakeTimeProvider time = new(new DateTimeOffset(2026, 11, 8, 12, 0, 0, TimeSpan.Zero));
     private readonly Queue<ApiResult<ExistingFileAnalysisJob>> polls = new();
     private readonly Mock<IFileAnalysisDisclosureCache> disclosures = new();
+    private readonly Mock<IContactsApiClient> contacts = new();
+    private readonly Mock<ITagsApiClient<ExistingTransactionTag>> tags = new();
     private string disclosureVersion = "v1";
     private int pollCount;
 
@@ -56,8 +58,8 @@ public sealed class FileAnalysisQueuedDialogTests : IAsyncDisposable
         ctx.Services.AddSingleton<TimeProvider>(time);
         ctx.Services.AddSingleton(accounts.Object);
         ctx.Services.AddSingleton(analysis.Object);
-        ctx.Services.AddSingleton(Mock.Of<IContactsApiClient>());
-        ctx.Services.AddSingleton(Mock.Of<ITagsApiClient<ExistingTransactionTag>>());
+        ctx.Services.AddSingleton(contacts.Object);
+        ctx.Services.AddSingleton(tags.Object);
 
         var reference = new Mock<IReferenceDataCache>();
         reference.Setup(r => r.ContactsAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
@@ -166,6 +168,61 @@ public sealed class FileAnalysisQueuedDialogTests : IAsyncDisposable
         cut.WaitForAssertion(() => Assert.Contains("Merchants and categories aren’t matched yet.", Text(cut)));
         Assert.Contains("Review 2 transactions", Text(cut));
         analysis.Verify(a => a.MatchAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>
+    /// The settle gate. An inline merchant or category create links its row against a TEMPORARY id and posts
+    /// behind it (the picker's callback cannot await), and the import request parses those ids straight into
+    /// GUIDs. So the import waits for every staged create — both kinds — before it builds the request; posting
+    /// inside the round trip would send an id no server row backs. The happy path passes either way, so the
+    /// creates are held open here while the import is asked for.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Import_WaitsForEveryStagedCreate_BeforeItBuildsTheRequest(bool contactLandsFirst)
+    {
+        polls.Enqueue(Ok(Job(FileAnalysisJobStatus.Completed, sent: FileAnalysisDocumentSent.Yes, candidates: 2)));
+        var contactCreate = new TaskCompletionSource<ApiResult>();
+        var tagCreate = new TaskCompletionSource<ApiResult>();
+        var contactId = Guid.NewGuid();
+        var tagId = Guid.NewGuid();
+        contacts.Setup(c => c.CreateAsync(It.IsAny<NewContact>(), It.IsAny<CancellationToken>())).Returns(contactCreate.Task);
+        tags.Setup(t => t.CreateAsync(It.IsAny<TagWrite>(), It.IsAny<CancellationToken>())).Returns(tagCreate.Task);
+        ImportRequest? posted = null;
+        analysis.Setup(a => a.ImportAsync(JobId, It.IsAny<ImportRequest>(), It.IsAny<CancellationToken>()))
+            .Callback((Guid _, ImportRequest request, CancellationToken _) => posted = request)
+            .ReturnsAsync(ApiResult<ImportResponse>.Failure(new HttpRequestException("stop here")));
+        var cut = Render(FileAnalysisDialog.StartMode.Progress, JobId);
+        cut.WaitForAssertion(() => Assert.Contains("Review 2 transactions", Text(cut)));
+        var dialog = cut.FindComponent<FileAnalysisDialog>().Instance;
+        var session = ComponentState.Get<FileAnalysisSession>(dialog, "_session");
+        Assert.True(session.SelectedCount > 0);
+
+        // What the review grid does on "Add ‹name›": stage the row against a temporary id, then post behind it.
+        var row = session.Rows[0];
+        await cut.InvokeAsync(() =>
+        {
+            session.BeginCreateContact(row, "Kiwi", Odyssey.Dtos.ContactType.Organization, out var contactTemp);
+            session.BeginCreateTag(row, "Groceries", out var tagTemp);
+            ComponentState.Invoke(dialog, "CreateContactAsync", new FileAnalysisPendingContact(contactTemp, "Kiwi", Odyssey.Dtos.ContactType.Organization));
+            ComponentState.Invoke(dialog, "CreateTagAsync", new FileAnalysisPendingTag(tagTemp, "Groceries"));
+        });
+        Task import = null!;
+        await cut.InvokeAsync(() => { import = ComponentState.Call(dialog, "ImportAsync"); });
+
+        var contactDone = ApiResult.Success(HttpStatusCode.Created, new Uri($"http://localhost/api/contacts/{contactId}"));
+        var tagDone = ApiResult.Success(HttpStatusCode.Created, new Uri($"http://localhost/api/transaction-tags/{tagId}"));
+        Assert.Null(posted);
+        await cut.InvokeAsync(() => (contactLandsFirst ? contactCreate : tagCreate).SetResult(contactLandsFirst ? contactDone : tagDone));
+        Assert.Null(posted);
+        await cut.InvokeAsync(() => (contactLandsFirst ? tagCreate : contactCreate).SetResult(contactLandsFirst ? tagDone : contactDone));
+        await cut.InvokeAsync(() => import);
+
+        Assert.NotNull(posted);
+        var candidate = posted.Candidates.Single(c => c.CandidateId == row.CandidateId);
+        Assert.Equal(contactId, candidate.ContactId);
+        Assert.Contains(tagId, candidate.TransactionTagIds!);
     }
 
     [Fact]

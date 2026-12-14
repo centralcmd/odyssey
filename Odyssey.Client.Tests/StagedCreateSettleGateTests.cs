@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Xunit;
 
 namespace Odyssey.Client.Tests;
@@ -15,9 +14,11 @@ namespace Odyssey.Client.Tests;
 /// file-analysis dialog, its own <c>WhenCreatesSettledAsync()</c>) before it builds a request.
 /// </para>
 /// <para>
-/// This is a source lint rather than a behavioural test because the defect is an ORDERING one: the
-/// happy path passes either way, and it only bites when a reviewer clicks submit inside the round
-/// trip. A lint is the cheapest thing that fails when the await is dropped or moved after the build.
+/// What remains here is a rule over every host that maps a staged id, wherever it lives — a scan, not a
+/// behaviour of one component. The file-analysis dialog's own gate (it stages through its session, not a
+/// shared creator) is driven behaviourally in
+/// <see cref="FileAnalysisQueuedDialogTests.Import_WaitsForEveryStagedCreate_BeforeItBuildsTheRequest"/>,
+/// which holds both creates open while the import is asked for.
 /// </para>
 /// </remarks>
 [Trait("Category", "SourceLint")]
@@ -56,44 +57,5 @@ public class StagedCreateSettleGateTests
         Assert.True(checkedHosts.Count >= 5,
             "The lint found almost no host to check, so it proves little. Scanned: "
             + string.Join(", ", checkedHosts));
-    }
-
-    /// <summary>
-    /// The file-analysis import is the one host that stages its creates through the session rather
-    /// than a shared creator, and the one whose request parses row ids straight into GUIDs. Its gate
-    /// has to run BEFORE the request is built, not merely somewhere in the method.
-    /// </summary>
-    [Fact]
-    public void The_file_analysis_import_settles_before_it_builds_its_request()
-    {
-        var path = Path.Combine(ClientSource.Root, "Pages", "Finance", "FileAnalysisDialog.razor.cs");
-        var text = File.ReadAllText(path);
-
-        var settle = text.IndexOf("await WhenCreatesSettledAsync();", StringComparison.Ordinal);
-        var build = text.IndexOf("_session.BuildImportRequest()", StringComparison.Ordinal);
-
-        Assert.True(settle >= 0,
-            "ImportAsync no longer waits for staged merchant/category creates, so a reviewer who "
-            + "creates one and imports immediately posts a temporary id no server row backs.");
-        Assert.True(build > settle,
-            "The settle gate must run before BuildImportRequest — after it, the request has already "
-            + "captured the temporary ids.");
-    }
-
-    /// <summary>
-    /// Every staged create must be captured for that gate to have anything to wait on. A callback
-    /// raised fire-and-forget without recording its task is invisible to the settle.
-    /// </summary>
-    [Fact]
-    public void The_file_analysis_dialog_records_every_staged_create()
-    {
-        var path = Path.Combine(ClientSource.Root, "Pages", "Finance", "FileAnalysisDialog.razor.cs");
-        var text = File.ReadAllText(path);
-
-        var recorded = Regex.Matches(text, @"_pendingCreates\.Add\(task\);").Count;
-
-        Assert.True(recorded >= 2,
-            "Both the merchant and the category create must register their task with _pendingCreates; "
-            + $"found {recorded} registration(s).");
     }
 }
