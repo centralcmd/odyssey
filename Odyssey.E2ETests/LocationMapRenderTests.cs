@@ -339,37 +339,44 @@ public sealed class LocationMapRenderTests(StackFixture fixture) : IAsyncLifetim
         Skip.IfNot(fixture.Available, fixture.SkipReason);
         var page = await OpenMapAsync();
         var host = page.Locator(".loc-map-host");
-        var pin = page.Locator(".loc-map-pin");
         await page.Locator(".loc-map-frame").ScrollIntoViewIfNeededAsync();
         await Expect(host).ToHaveAttributeAsync("data-zoom", "14.00");
 
-        async Task<(float X, float Y)> PinAsync()
-        {
-            var b = (await pin.BoundingBoxAsync())!;
-            return (b.X, b.Y);
-        }
+        // The pin's offset inside the map frame, read in-page: the baseline and every check use the same coordinates,
+        // and a page scroll (a click scrolls its target into view) cannot pass for, or cancel, a pan.
+        const string PinInFrame = @"() => {
+            const p = document.querySelector('.loc-map-pin').getBoundingClientRect();
+            const f = document.querySelector('.loc-map-frame').getBoundingClientRect();
+            return [p.x - f.x, p.y - f.y];
+        }";
 
         async Task AssertMovesAsync(Func<Task> act, string what, int dx, int dy)
         {
             await Control(page, "Re-centre on pin").ClickAsync();
             // A re-centre may ease; the baseline is taken once it has stopped, so its motion cannot pass for the input's.
             await WaitForMapToSettleAsync(page);
-            var before = await PinAsync();
+            var before = await page.EvaluateAsync<double[]>(PinInFrame);
+            await page.EvaluateAsync("() => { window.__locMapPolls = 0; }");
             await act();
             // Wait for the pin itself to have moved the expected way, however long the browser takes to draw it.
             try
             {
                 await page.WaitForFunctionAsync(
                     @"([x, y, dx, dy]) => {
-                        const b = document.querySelector('.loc-map-pin').getBoundingClientRect();
-                        return Math.sign(Math.round(b.x - x)) === dx && Math.sign(Math.round(b.y - y)) === dy;
+                        window.__locMapPolls++;
+                        const p = document.querySelector('.loc-map-pin').getBoundingClientRect();
+                        const f = document.querySelector('.loc-map-frame').getBoundingClientRect();
+                        return Math.sign(Math.round(p.x - f.x - x)) === dx && Math.sign(Math.round(p.y - f.y - y)) === dy;
                     }",
-                    new object[] { before.X, before.Y, dx, dy },
+                    new object[] { before[0], before[1], dx, dy },
                     new() { Timeout = 10_000 });
             }
             catch (TimeoutException)
             {
-                Assert.Fail($"{what}: the pin moved from {before} to {await PinAsync()}.");
+                var after = await page.EvaluateAsync<double[]>(PinInFrame);
+                var detail = await page.EvaluateAsync<string>(
+                    "() => `${window.__locMapPolls} polls, scrollY ${window.scrollY}, ${document.visibilityState}`");
+                Assert.Fail($"{what}: the pin moved from ({before[0]}, {before[1]}) to ({after[0]}, {after[1]}) in the frame ({detail}).");
             }
         }
 
