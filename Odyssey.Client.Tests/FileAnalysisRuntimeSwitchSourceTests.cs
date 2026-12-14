@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Odyssey.Testing;
 using Xunit;
 
@@ -9,10 +8,10 @@ namespace Odyssey.Client.Tests;
 /// switch, and the re-prompt after a <c>409 disclosure_changed</c>.
 ///
 /// <para>
-/// Text checks rather than rendered assertions, in the style of
-/// <see cref="FileAnalysisDisclosureSourceTests"/>: the client test project has no bUnit or render
-/// harness, so the source-shaped acceptance criteria are pinned the way every other client AC in this
-/// family is.
+/// Text checks only where a render cannot see the rule: the files section loads its availability flag only in a
+/// browser (<c>OperatingSystem.IsBrowser()</c>), and the re-prompt's focus move is not observable under bUnit. The
+/// re-prompt itself, the echoed disclosure version and the fallback's switch are rendered in
+/// <see cref="FileAnalysisQueuedDialogTests"/> and <see cref="FileAnalysisConsentPanelTests"/>.
 /// </para>
 ///
 /// <para>
@@ -37,10 +36,6 @@ public class FileAnalysisRuntimeSwitchSourceTests
     private static string DialogMarkup =>
         File.ReadAllText(Path.Combine(
             ClientSource.Root, "Pages", "Finance", "FileAnalysisDialog.razor"));
-
-    private static string DisclosureCache =>
-        File.ReadAllText(Path.Combine(
-            ClientSource.Root, "Services", "FileAnalysisDisclosureCache.cs"));
 
     // ── AC 53 — with the switch off, the affordance is GONE ──────────────────────────────────────
 
@@ -86,94 +81,23 @@ public class FileAnalysisRuntimeSwitchSourceTests
 
     // ── AC 54 — an unresolved disclosure is never treated as "on" ────────────────────────────────
 
-    /// <summary>
-    /// <c>Fallback</c> is the last resort for a failed fetch and supplies display text only. Extending
-    /// it to carry <c>Enabled = true</c> would turn a failed fetch into a green light — the one change
-    /// that must not be made here, and one that would look like a harmless completeness fix.
-    /// </summary>
-    [Fact]
-    public void TheDisclosureFallback_NeverSuppliesEnabledTrue()
-    {
-        var source = DisclosureCache;
-        var fallback = source[source.IndexOf("Fallback = new()", StringComparison.Ordinal)..];
-        var initialiser = fallback[..fallback.IndexOf("};", StringComparison.Ordinal)];
-
-        Assert.DoesNotContain("Enabled = true", initialiser, StringComparison.Ordinal);
-        Assert.DoesNotContain("Enabled", initialiser, StringComparison.Ordinal);
-    }
-
     // ── AC 55 — the re-prompt ────────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// A <c>409</c> re-prompts rather than failing. Every clause here is a separate requirement, and
-    /// the checkbox reset is the one that carries the legal weight: the previous affirmation was given
-    /// for different facts and must not carry over into a transfer the user was not told about.
+    /// The re-prompt's explanation receives focus, so a keyboard or screen-reader user lands on the reason rather than
+    /// on a checkbox that silently reset beneath them. Its announcement, its role and its absence from the dialog's
+    /// polite region are rendered in <see cref="FileAnalysisQueuedDialogTests"/>; the focus move is not observable
+    /// there, because the dialog asks for it before bUnit has captured the element reference (the attempt throws and
+    /// is swallowed), so it stays a source-lint until that is resolved.
     /// </summary>
     [Fact]
-    public void AConflictResponse_ReprompsTheGate_ResettingTheAffirmation()
-    {
-        var source = DialogCodeBehind;
-
-        Assert.Contains("HttpStatusCode.Conflict", source, StringComparison.Ordinal);
-        Assert.Contains("RepromptForChangedDisclosureAsync", source, StringComparison.Ordinal);
-
-        var reprompt = source[source.IndexOf(
-            "private async Task RepromptForChangedDisclosureAsync", StringComparison.Ordinal)..];
-
-        Assert.Contains("Disclosures.Invalidate()", reprompt, StringComparison.Ordinal);
-        Assert.Contains("Disclosures.GetAsync()", reprompt, StringComparison.Ordinal);
-        Assert.Contains("_consentChecked = false", reprompt, StringComparison.Ordinal);
-        Assert.Contains("FileAnalysisPhase.Consent", reprompt, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// The explanation announces itself and receives focus, so it is not conveyed by visual position
-    /// alone and a keyboard or screen-reader user lands on the reason rather than on a checkbox that
-    /// silently reset beneath them.
-    ///
-    /// <para>
-    /// Announcement comes from <c>OdsAlert Severity="Warning"</c>, which carries <c>role="alert"</c>.
-    /// It must <strong>not</strong> also go through the dialog's polite region: the notice field is
-    /// never cleared for the life of the dialog, so putting it at the front of <c>DesiredLiveMsg</c>'s
-    /// null-coalescing chain masked every later announcement — grid actions and phase transitions —
-    /// for the rest of the session, and spoke the notice itself two or three times over on the way in.
-    /// The first version of this lint pinned exactly that pattern, which is why the negative assertion
-    /// below is the load-bearing half.
-    /// </para>
-    /// </summary>
-    [Fact]
-    public void TheRepromptExplanation_AnnouncesItselfAndIsFocused_WithoutHijackingTheLiveRegion()
+    public void TheRepromptExplanation_IsFocused()
     {
         var code = DialogCodeBehind;
 
-        // The notice must NOT sit in the live region's desired text at all.
-        Assert.DoesNotMatch(
-            new Regex(@"DesiredLiveMsg\s*=>[^;]*_disclosureChangedNotice", RegexOptions.Singleline),
-            code);
-
-        // Focused, once per re-prompt.
         Assert.Contains("_disclosureChangedNeedsFocus", code, StringComparison.Ordinal);
         Assert.Contains("_disclosureChangedRef.FocusAsync()", code, StringComparison.Ordinal);
-
-        // Announced by the alert's own role, so the severity that yields role="alert" is the contract.
-        var markup = DialogMarkup;
-        Assert.Contains("OdsAlert Severity=\"Severity.Warning\"", markup, StringComparison.Ordinal);
-
-        // And the element it focuses is programmatically focusable and carries the text.
-        Assert.Contains("tabindex=\"-1\" @ref=\"_disclosureChangedRef\"", markup, StringComparison.Ordinal);
-        Assert.Contains("@notice", markup, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// The gate echoes the version it rendered. Without this the server's check is opt-out by
-    /// omission — a missing echo is treated as a mismatch, so a client that forgot it would simply stop
-    /// working, but silently sending nothing would be the worse failure to reintroduce.
-    /// </summary>
-    [Fact]
-    public void TheAnalyzeRequest_EchoesTheRenderedDisclosureVersion()
-    {
-        Assert.Contains(
-            "DisclosureVersion = _disclosure.DisclosureVersion", DialogCodeBehind, StringComparison.Ordinal);
+        Assert.Contains("tabindex=\"-1\" @ref=\"_disclosureChangedRef\"", DialogMarkup, StringComparison.Ordinal);
     }
 
     // ── AC 60 — no client-side copy of a server value ────────────────────────────────────────────

@@ -40,6 +40,8 @@ public sealed class FileAnalysisQueuedDialogTests : IAsyncDisposable
     private readonly BunitContext ctx = new();
     private readonly Mock<IAccountsApiClient> accounts = new();
     private readonly Mock<IFileAnalysisApiClient> analysis = new();
+    private readonly Mock<IFileAnalysisDisclosureCache> disclosures = new();
+    private FileAnalysisDisclosureDto servedDisclosure = Disclosure("Today's Processor", "v1");
     private readonly FakeTimeProvider time = new(new DateTimeOffset(2026, 11, 8, 12, 0, 0, TimeSpan.Zero));
     private readonly Queue<ApiResult<ExistingFileAnalysisJob>> polls = new();
     private int pollCount;
@@ -63,19 +65,8 @@ public sealed class FileAnalysisQueuedDialogTests : IAsyncDisposable
         reference.Setup(r => r.ActiveCurrenciesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
         ctx.Services.AddSingleton(reference.Object);
 
-        var disclosures = new Mock<IFileAnalysisDisclosureCache>();
-        disclosures.Setup(d => d.GetAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new FileAnalysisDisclosureDto
-        {
-            Processor = "Today's Processor",
-            ProcessorRegion = "United States",
-            LawfulBasis = "Consent",
-            PrivacyNoticeUrl = "https://example.com/privacy",
-            Model = "model",
-            Enabled = true,
-            DisclosureVersion = "v1",
-            MatchVocabularyFields = ["contactName", "tagName"],
-            MatchVocabularyCoverage = FileAnalysisDisclosureText.AllActiveCoverage,
-        });
+        // A cache: what it serves changes only once it is invalidated and re-read.
+        disclosures.Setup(d => d.GetAsync(It.IsAny<CancellationToken>())).ReturnsAsync(() => servedDisclosure);
         disclosures.SetupGet(d => d.IsResolved).Returns(true);
         ctx.Services.AddSingleton(disclosures.Object);
 
@@ -95,6 +86,19 @@ public sealed class FileAnalysisQueuedDialogTests : IAsyncDisposable
     }
 
     // ── Builders ─────────────────────────────────────────────────────────────
+
+    private static FileAnalysisDisclosureDto Disclosure(string processor, string version) => new()
+    {
+        Processor = processor,
+        ProcessorRegion = "United States",
+        LawfulBasis = "Consent",
+        PrivacyNoticeUrl = "https://example.com/privacy",
+        Model = "model",
+        Enabled = true,
+        DisclosureVersion = version,
+        MatchVocabularyFields = ["contactName", "tagName"],
+        MatchVocabularyCoverage = FileAnalysisDisclosureText.AllActiveCoverage,
+    };
 
     private static ExistingFileAnalysisJob Job(
         FileAnalysisJobStatus status, string? code = null, FileAnalysisDocumentSent sent = FileAnalysisDocumentSent.No,
@@ -334,6 +338,59 @@ public sealed class FileAnalysisQueuedDialogTests : IAsyncDisposable
 
         cut.WaitForAssertion(() => Assert.Contains("Sending to Stamped Processor and extracting", Text(cut)));
         analysis.Verify(a => a.GetJobAsync(JobId, It.IsAny<CancellationToken>()), Times.AtLeastOnce);
+    }
+
+    /// <summary>
+    /// The gate echoes the version it rendered; without the echo the server's check would be opt-out by omission.
+    /// </summary>
+    [Fact]
+    public async Task TheAnalyzeRequest_EchoesTheRenderedDisclosureVersion()
+    {
+        accounts.Setup(a => a.AnalyzeFileAsync(AccountId, FileId, It.IsAny<AnalyzeFileRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResult<AnalyzeFileResponse>.Success(new AnalyzeFileResponse(JobId), HttpStatusCode.Accepted));
+        polls.Enqueue(Ok(Job(FileAnalysisJobStatus.Queued)));
+        var cut = Render(FileAnalysisDialog.StartMode.Consent);
+
+        await SendFromConsentAsync(cut);
+
+        accounts.Verify(a => a.AnalyzeFileAsync(AccountId, FileId,
+            It.Is<AnalyzeFileRequest>(r => r.DisclosureVersion == "v1"), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>
+    /// A <c>409 disclosure_changed</c> re-prompts rather than failing (issue #439): the cache is re-read, the gate
+    /// re-renders with the new facts and the affirmation resets, because the previous tick was given for facts that no
+    /// longer hold. The reason is announced by the alert's own role on a focusable container; it is kept out of the
+    /// dialog's polite region, which it would otherwise hold for the rest of the session. The next send echoes the new
+    /// version.
+    /// </summary>
+    [Fact]
+    public async Task A409DisclosureChanged_RepromptsTheGate_WithTheNewFacts_AndAnUntickedAffirmation()
+    {
+        disclosures.Setup(d => d.Invalidate()).Callback(() => servedDisclosure = Disclosure("Tomorrow's Gateway", "v2"));
+        accounts.SetupSequence(a => a.AnalyzeFileAsync(AccountId, FileId, It.IsAny<AnalyzeFileRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResult<AnalyzeFileResponse>.Failure(HttpStatusCode.Conflict,
+                Problem("""{"status":409,"code":"disclosure_changed"}""")))
+            .ReturnsAsync(ApiResult<AnalyzeFileResponse>.Success(new AnalyzeFileResponse(JobId), HttpStatusCode.Accepted));
+        polls.Enqueue(Ok(Job(FileAnalysisJobStatus.Queued)));
+        var cut = Render(FileAnalysisDialog.StartMode.Consent);
+        await SendFromConsentAsync(cut);
+
+        cut.WaitForAssertion(() => Assert.Contains("Tomorrow's Gateway", cut.Find(".fan-consent-text").TextContent, StringComparison.Ordinal));
+        Assert.False(cut.FindComponent<FileAnalysisConsentPanel>().Instance.Checked);
+        var reprompt = cut.Find(".fan-consent-reprompt");
+        Assert.Equal("-1", reprompt.GetAttribute("tabindex"));
+        var alert = reprompt.QuerySelector(".mud-alert")!;
+        Assert.Equal("alert", alert.GetAttribute("role"));
+        Assert.Contains("changed while this dialog was open", alert.TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain("changed while this dialog was open", cut.Find(".fan-live").TextContent, StringComparison.Ordinal);
+
+        await SendFromConsentAsync(cut);
+
+        cut.WaitForAssertion(() => Assert.Contains("Queued — nothing has been sent yet", Text(cut)));
+        accounts.Verify(a => a.AnalyzeFileAsync(AccountId, FileId,
+            It.Is<AnalyzeFileRequest>(r => r.DisclosureVersion == "v2" && r.ConsentText!.Contains("Tomorrow's Gateway")),
+            It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
