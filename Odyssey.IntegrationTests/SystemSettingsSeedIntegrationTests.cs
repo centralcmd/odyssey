@@ -106,21 +106,7 @@ public class SystemSettingsSeedIntegrationTests(MariaDbFixture fixture)
         {
             var rows = await context.SystemSettings.AsNoTracking().ToDictionaryAsync(row => row.Key, row => row);
 
-            // 62 before issue #8, +4 for the mail transport and the public link origin, +1 for the
-            // insurance link cap (issue #27), +1 for the per-contract term cap (issue #135), +3 for the
-            // Contracts summary windows and its next-charge row cap, +1 for the per-contract smart-tag
-            // cap (issue #166), then -3 when the standalone subscriptions feature was removed and its
-            // migration deleted the three summary-limit rows, and -5 when the standalone
-            // insurance-policy feature went the same way, then +1 for the per-property smart-tag cap
-            // (issue #167), then +4 for weather (issue #348), then +2 for the exchange-rate sync start
-            // date and interval (issue #349), then +1 for the file-storage deletion grace (issue #346), then +1
-            // for the background-job run retention (issue #409), then +2 -1 for the two prompt-guidance
-            // rows and the retired match-vocabulary cap (issue #433), then +3 for instrument prices (issue #446),
-            // then +9 for the news reader (issue #470), then +2 for the OPML import caps (issue #508), then +1 for
-            // the per-kind calendar event link cap (issue #521), then +4 for podcasts (issue #556), then +2 for AI recipe
-            // import's switch and retention period (issue #602), then +1 for the full-article extraction page-size cap
-            // and +2 for AI extraction's switch and day cap (issue #605), then +1 for the per-fetch item cap, then +1 for
-            // the nearest-weather-point cutoff (issue #665), then +4 for the weather feeds (issue #696).
+            // One seed row per key: a new setting adds its key and raises this count.
             Assert.Equal(104, rows.Count);
             Assert.Equal(SystemSettingsKeys.AllKeys.OrderBy(key => key), rows.Keys.OrderBy(key => key));
 
