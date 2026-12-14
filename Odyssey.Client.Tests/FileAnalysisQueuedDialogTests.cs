@@ -42,6 +42,8 @@ public sealed class FileAnalysisQueuedDialogTests : IAsyncDisposable
     private readonly Mock<IFileAnalysisApiClient> analysis = new();
     private readonly FakeTimeProvider time = new(new DateTimeOffset(2026, 11, 8, 12, 0, 0, TimeSpan.Zero));
     private readonly Queue<ApiResult<ExistingFileAnalysisJob>> polls = new();
+    private readonly Mock<IFileAnalysisDisclosureCache> disclosures = new();
+    private string disclosureVersion = "v1";
     private int pollCount;
 
     static FileAnalysisQueuedDialogTests() => BunitContext.DefaultWaitTimeout = TimeSpan.FromSeconds(10);
@@ -63,19 +65,7 @@ public sealed class FileAnalysisQueuedDialogTests : IAsyncDisposable
         reference.Setup(r => r.ActiveCurrenciesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
         ctx.Services.AddSingleton(reference.Object);
 
-        var disclosures = new Mock<IFileAnalysisDisclosureCache>();
-        disclosures.Setup(d => d.GetAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new FileAnalysisDisclosureDto
-        {
-            Processor = "Today's Processor",
-            ProcessorRegion = "United States",
-            LawfulBasis = "Consent",
-            PrivacyNoticeUrl = "https://example.com/privacy",
-            Model = "model",
-            Enabled = true,
-            DisclosureVersion = "v1",
-            MatchVocabularyFields = ["contactName", "tagName"],
-            MatchVocabularyCoverage = FileAnalysisDisclosureText.AllActiveCoverage,
-        });
+        disclosures.Setup(d => d.GetAsync(It.IsAny<CancellationToken>())).ReturnsAsync(() => Disclosure(disclosureVersion));
         disclosures.SetupGet(d => d.IsResolved).Returns(true);
         ctx.Services.AddSingleton(disclosures.Object);
 
@@ -95,6 +85,19 @@ public sealed class FileAnalysisQueuedDialogTests : IAsyncDisposable
     }
 
     // ── Builders ─────────────────────────────────────────────────────────────
+
+    private static FileAnalysisDisclosureDto Disclosure(string version) => new()
+    {
+        Processor = "Today's Processor",
+        ProcessorRegion = "United States",
+        LawfulBasis = "Consent",
+        PrivacyNoticeUrl = "https://example.com/privacy",
+        Model = "model",
+        Enabled = true,
+        DisclosureVersion = version,
+        MatchVocabularyFields = ["contactName", "tagName"],
+        MatchVocabularyCoverage = FileAnalysisDisclosureText.AllActiveCoverage,
+    };
 
     private static ExistingFileAnalysisJob Job(
         FileAnalysisJobStatus status, string? code = null, FileAnalysisDocumentSent sent = FileAnalysisDocumentSent.No,
@@ -319,6 +322,61 @@ public sealed class FileAnalysisQueuedDialogTests : IAsyncDisposable
         accounts.Verify(a => a.AnalyzeFileAsync(AccountId, FileId,
             It.Is<AnalyzeFileRequest>(r => r.ConsentText!.EndsWith(FileAnalysisConsent.BackgroundSentence, StringComparison.Ordinal)),
             It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>
+    /// The gate echoes the version of the disclosure it rendered (issue #439 §5.3c). The server answers 409 when it
+    /// differs from the snapshot the transfer would use, so a consent affirmed against a cached disclosure never
+    /// authorises a transfer to a recipient the user was not told about.
+    /// </summary>
+    [Fact]
+    public async Task TheAnalyzeRequest_EchoesTheRenderedDisclosureVersion()
+    {
+        accounts.Setup(a => a.AnalyzeFileAsync(AccountId, FileId, It.IsAny<AnalyzeFileRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResult<AnalyzeFileResponse>.Success(new AnalyzeFileResponse(JobId), HttpStatusCode.Accepted));
+        polls.Enqueue(Ok(Job(FileAnalysisJobStatus.Queued)));
+        var cut = Render(FileAnalysisDialog.StartMode.Consent);
+
+        await SendFromConsentAsync(cut);
+
+        accounts.Verify(a => a.AnalyzeFileAsync(AccountId, FileId,
+            It.Is<AnalyzeFileRequest>(r => r.DisclosureVersion == "v1"), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>
+    /// A <c>409 disclosure_changed</c> is a fresh consent interaction, not an error (issue #439 §5.3c): the cached
+    /// disclosure is dropped and re-fetched, the affirmation resets because it was given for facts that no longer
+    /// hold, and the next send echoes the new version. The reason is a warning alert (role="alert"); it never goes
+    /// through the dialog's polite region, where a notice that is never cleared masked every later announcement.
+    /// (That focus moves to the notice stays a source check in <c>FileAnalysisRuntimeSwitchSourceTests</c>: the
+    /// modal's content is rendered by the dialog container after the dialog's own after-render, so under bUnit the
+    /// reference is still unassigned when the focus call runs.)
+    /// </summary>
+    [Fact]
+    public async Task A409DisclosureChanged_RepromptsTheGate_ResettingTheAffirmation()
+    {
+        accounts.SetupSequence(a => a.AnalyzeFileAsync(AccountId, FileId, It.IsAny<AnalyzeFileRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResult<AnalyzeFileResponse>.Failure(HttpStatusCode.Conflict,
+                Problem($$"""{"status":409,"code":"{{FileAnalysisCodes.DisclosureChanged}}"}""")))
+            .ReturnsAsync(ApiResult<AnalyzeFileResponse>.Success(new AnalyzeFileResponse(JobId), HttpStatusCode.Accepted));
+        polls.Enqueue(Ok(Job(FileAnalysisJobStatus.Queued)));
+        var cut = Render(FileAnalysisDialog.StartMode.Consent);
+        disclosureVersion = "v2";
+
+        await SendFromConsentAsync(cut);
+
+        const string Notice = "The details of who processes your document changed while this dialog was open.";
+        cut.WaitForAssertion(() => Assert.Contains(Notice, cut.Find(".fan-consent-reprompt [role=alert]").TextContent, StringComparison.Ordinal));
+        disclosures.Verify(d => d.Invalidate(), Times.Once);
+        Assert.False(cut.FindComponent<FileAnalysisConsentPanel>().Instance.Checked);
+        Assert.Equal("-1", cut.Find(".fan-consent-reprompt").GetAttribute("tabindex"));
+        Assert.DoesNotContain(Notice, cut.Find(".fan-live").TextContent, StringComparison.Ordinal);
+
+        await SendFromConsentAsync(cut);
+
+        accounts.Verify(a => a.AnalyzeFileAsync(AccountId, FileId,
+            It.Is<AnalyzeFileRequest>(r => r.DisclosureVersion == "v2"), It.IsAny<CancellationToken>()), Times.Once);
+        cut.WaitForAssertion(() => Assert.DoesNotContain(Notice, cut.Find(".fan-live").TextContent, StringComparison.Ordinal));
     }
 
     [Fact]
