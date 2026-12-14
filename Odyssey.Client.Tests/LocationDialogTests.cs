@@ -137,8 +137,14 @@ public class LocationDialogTests
     private static string? FieldError(IRenderedComponent<DialogHost> cut, string label) =>
         cut.FindComponents<OdsField>().Single(f => f.Instance.Label == label).Instance.Error;
 
-    private static void Click(IRenderedComponent<DialogHost> cut, string text) =>
-        cut.FindAll("button").First(b => b.TextContent.Contains(text, StringComparison.Ordinal)).Click();
+    /// <summary>
+    /// Clicks the button and waits for its handler and the render it causes. bUnit's synchronous <c>Click()</c> only
+    /// queues the event when the renderer is busy (a debounced search, an after-render continuation); the next lookup
+    /// then reads a button the queued click is about to re-render, and its click goes to a retired handler id, which
+    /// fails silently on a background task. Awaiting the click is what orders the two.
+    /// </summary>
+    private static Task ClickAsync(IRenderedComponent<DialogHost> cut, string text) =>
+        cut.FindAll("button").First(b => b.TextContent.Contains(text, StringComparison.Ordinal)).ClickAsync(new());
 
     [Fact]
     public void Create_opens_on_the_search_step_and_names_the_one_provider_that_receives_the_text()
@@ -240,7 +246,7 @@ public class LocationDialogTests
         Type(cut, "Storgata 1");
         PickFirst(cut);
 
-        Click(cut, "Create location");
+        await ClickAsync(cut, "Create location");
 
         await cut.InvokeAsync(() => { });
         cut.WaitForAssertion(() => Assert.Equal(["closed", "saved"], order));
@@ -350,7 +356,7 @@ public class LocationDialogTests
         Assert.Equal("Storgata 1, 0155 Oslo", cut.FindComponents<OdsField>().Single(f => f.Instance.Label == "Address as written").Instance.Value);
         Assert.Null(cut.FindComponent<OdsNoteField>().Instance.Value);
 
-        Click(cut, "Create location");
+        await ClickAsync(cut, "Create location");
 
         await cut.InvokeAsync(() => { });
         api.Verify(a => a.CreateAsync(It.Is<NewLocation>(n =>
@@ -374,7 +380,7 @@ public class LocationDialogTests
         await cut.InvokeAsync(() => coords.Instance.LatChanged.InvokeAsync(59.9m));
 
         Assert.Contains("will be saved as entered by hand", cut.Markup);
-        Click(cut, "Create location");
+        await ClickAsync(cut, "Create location");
 
         await cut.InvokeAsync(() => { });
         api.Verify(a => a.CreateAsync(It.Is<NewLocation>(n =>
@@ -390,8 +396,8 @@ public class LocationDialogTests
         var coords = cut.FindComponent<OdsCoordinateField>();
         await cut.InvokeAsync(() => coords.Instance.LatChanged.InvokeAsync(59.9m));
 
-        Click(cut, "Use Kartverket’s coordinates");
-        Click(cut, "Create location");
+        await ClickAsync(cut, "Use Kartverket’s coordinates");
+        await ClickAsync(cut, "Create location");
 
         await cut.InvokeAsync(() => { });
         api.Verify(a => a.CreateAsync(It.Is<NewLocation>(n =>
@@ -408,7 +414,7 @@ public class LocationDialogTests
         await cut.InvokeAsync(() => coords.Instance.LatChanged.InvokeAsync(59.912731m));
 
         Assert.Contains("Saved as 59.91273, 10.75027", cut.Markup);
-        Click(cut, "Create location");
+        await ClickAsync(cut, "Create location");
 
         await cut.InvokeAsync(() => { });
         api.Verify(a => a.CreateAsync(It.Is<NewLocation>(n =>
@@ -428,7 +434,7 @@ public class LocationDialogTests
         PickFirst(cut);
 
         Assert.Contains("Open-Meteo didn’t return a time zone Odyssey recognises.", cut.Markup);
-        Click(cut, "Create location");
+        await ClickAsync(cut, "Create location");
 
         await cut.InvokeAsync(() => { });
         Assert.Contains("Choose the time zone this place keeps.", cut.Markup);
@@ -447,7 +453,7 @@ public class LocationDialogTests
         Type(cut, "Storgata 1");
         PickFirst(cut);
 
-        Click(cut, "Create location");
+        await ClickAsync(cut, "Create location");
 
         cut.WaitForAssertion(() => Assert.Equal(message, FieldError(cut, "Name")));
     }
@@ -456,7 +462,7 @@ public class LocationDialogTests
     public async Task Entering_by_hand_skips_the_search_and_sends_manual()
     {
         var (cut, api) = Render();
-        Click(cut, "Enter by hand");
+        await ClickAsync(cut, "Enter by hand");
 
         await SetField(cut, "Name", "Mooring");
         var coords = cut.FindComponent<OdsCoordinateField>();
@@ -464,7 +470,7 @@ public class LocationDialogTests
         await cut.InvokeAsync(() => coords.Instance.LngChanged.InvokeAsync(10.2m));
         var zone = cut.FindComponent<OdsCombobox>();
         await cut.InvokeAsync(() => zone.Instance.ValueChanged.InvokeAsync("Europe/Oslo"));
-        Click(cut, "Create location");
+        await ClickAsync(cut, "Create location");
 
         await cut.InvokeAsync(() => { });
         api.Verify(a => a.CreateAsync(It.Is<NewLocation>(n =>
@@ -480,7 +486,7 @@ public class LocationDialogTests
 
         Assert.Contains("This location is archived. Saving keeps it archived", cut.Markup);
         await SetField(cut, "Name", "The cabin");
-        Click(cut, "Save changes");
+        await ClickAsync(cut, "Save changes");
 
         await cut.InvokeAsync(() => { });
         api.Verify(a => a.UpdateAsync(cabin.LocationId, It.Is<UpdateLocation>(u =>
@@ -497,12 +503,12 @@ public class LocationDialogTests
         var cabin = Cabin();
         var (cut, api) = Render(cabin);
 
-        Click(cut, "Search for a new address");
+        await ClickAsync(cut, "Search for a new address");
         Type(cut, "Storgata 1");
         PickFirst(cut);
 
         Assert.Contains("The name and description are unchanged.", cut.Markup);
-        Click(cut, "Save changes");
+        await ClickAsync(cut, "Save changes");
 
         await cut.InvokeAsync(() => { });
         api.Verify(a => a.UpdateAsync(cabin.LocationId, It.Is<UpdateLocation>(u =>

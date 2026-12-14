@@ -22,6 +22,7 @@ wildcard — check the `TestShared` item group of each consumer.
 | `StackProbe.cs` | Polls a running stack and classifies the answer for `TestTierGate` (nothing listening = skip; anything else short of ready = fail). |
 | `DemoFileWait.cs` | Bounded polling (3 minutes) for demo files and photos, which the worker writes after the stack is healthy. |
 | `SourceTree.cs`, `SourceLint.cs` | The repository-root lookup and file walk (build output pruned), and comment/string stripping for source-lints. |
+| `SortedSnapshot.cs` | Pins a vocabulary (claim strings, setting keys) to a committed, sorted snapshot file instead of a count; a failure names the values added and removed. `ODYSSEY_UPDATE_SNAPSHOTS=1` rewrites the file and fails the test, so an update run is never a pass. |
 | `FileStorage/` | A test host for the object store, a test Files store, test storage features, and `StoredFileFixtures` to stage files and photos with their bytes on the store. |
 | `Fixtures/` | `ContactImageFixtures` (real image containers and adversarial variants) and `met-symbol-codes.txt`. |
 | `Http/`, `Logging/`, `Lookups/` | `RecordingHttpHandler`, `RecordingLogger`, a settable import/export limits lookup. |
