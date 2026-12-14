@@ -14,11 +14,10 @@ namespace Odyssey.Core.Configuration;
 /// repository, and create the first administrator from a published one-time credential.
 /// </para>
 /// <para>
-/// This guards <em>configuration</em>, so it covers only what is still read from configuration. The
-/// five application credentials moved into the encrypted secret store (issue #445), and their
-/// configuration properties were deleted rather than kept — a placeholder in those variables is inert,
-/// and refusing a deploy over a value nothing reads would be a false alarm. What remains is the
-/// database connection strings and the bootstrap administrator.
+/// This guards <em>configuration</em>, so it covers only what is read from configuration: the
+/// database connection strings and the bootstrap administrator. The application credentials live in
+/// the encrypted secret store (issue #445) and have no configuration property — a placeholder in
+/// those variables is inert, and refusing a deploy over a value nothing reads would be a false alarm.
 /// </para>
 /// <para>
 /// Production only. The dev stack ships none of these values, and a developer pasting an example value

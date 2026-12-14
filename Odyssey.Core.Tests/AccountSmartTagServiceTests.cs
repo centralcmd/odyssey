@@ -14,7 +14,7 @@ public class AccountSmartTagServiceTests
 {
     /// <summary>
     /// The cap the fake lookup serves. A local constant rather than a reference to the deleted
-    /// <c>AccountSmartTagService.MaxSmartTagsPerAccount</c>: the cap is admin-editable since issue #434
+    /// <c>AccountSmartTagService.MaxSmartTagsPerAccount</c>: the cap is admin-editable (issue #434)
     /// (key 15) and the service reads it from <see cref="IAccountLimitsLookup"/>, so the number under
     /// test is whatever the fake was constructed with — see <c>AddSmartTag_AtCap_ThrowsUnprocessable</c>,
     /// which now pins a NON-default cap and so proves the setting is actually consulted.

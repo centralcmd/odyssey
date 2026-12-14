@@ -26,8 +26,8 @@ public partial class AccountsPage
     // ── Data ───────────────────────────────────────────────────────────────
     private List<ExistingAccount> _accounts = [];
     // Server-computed rollup backing the overview donuts + header count/balance (issue #372). It
-    // spans every account — unlike the display list, which the server filters — and replaces the
-    // full-table fetch the page used to do just to count and sum rows in the browser.
+    // spans every account — unlike the display list, which the server filters — so the page never
+    // fetches the full table just to count and sum rows in the browser.
     private AccountSummary? _summary;
     private List<ExistingCurrency> _currencies = [];
     private Dictionary<string, ExistingCurrency> _currenciesByCode = new(StringComparer.OrdinalIgnoreCase);
@@ -747,7 +747,7 @@ public partial class AccountsPage
     }
 
     // The full account lifecycle as one line — opened, then closed and/or archived when
-    // present. Consolidates the formerly-separate Opened / Closed tiles under the Status tile.
+    // present, under the Status tile.
     private static string GetLifecycle(ExistingAccount a)
     {
         var parts = new List<string> { $"Opened {OdsDates.Long(a.Opened)}" };

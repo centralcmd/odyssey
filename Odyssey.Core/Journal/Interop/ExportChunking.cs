@@ -5,7 +5,7 @@ namespace Odyssey.Core.Journal.Interop;
 /// §5): an internal, algorithmic constant under §6's boundary rule — an operator has no basis to
 /// choose a chunk size, so it is not a System Settings field. 500 is the starting value; tune it
 /// against the AC 11e peak-heap measurement and the AC 11f round-trip-count measurement together —
-/// larger chunks trade round trips for peak heap (issue #343 §12).
+/// larger chunks trade round trips for peak heap.
 /// </summary>
 public static class ExportChunking
 {
@@ -18,13 +18,13 @@ public static class ExportChunking
     /// and this chunk's fetch) is silently omitted rather than raised as an error.
     /// </summary>
     /// <remarks>
-    /// Part of the PR #403 review fix for the bulk-export transaction bug: <c>OdysseyContext</c> runs
+    /// Why the exports hold no transaction (PR #403): <c>OdysseyContext</c> runs
     /// with <c>EnableRetryOnFailure()</c> in production, which forbids a bare
     /// <c>Database.BeginTransactionAsync</c> unless the entire unit of work — begin, every query,
     /// commit — runs inside one <c>CreateExecutionStrategy().ExecuteAsync</c> call. That doesn't
     /// compose with a chunked read that yields output as it goes (a retry would re-emit chunks already
-    /// streamed to the client), so the four export services no longer hold a transaction open across
-    /// the whole export. Instead, the ordered id set is captured in one cheap up-front read (itself a
+    /// streamed to the client), so the four export services hold no transaction open across the whole
+    /// export. Instead, the ordered id set is captured in one cheap up-front read (itself a
     /// plain, safely-retryable query), and each chunk is fetched independently by a fixed id batch —
     /// this method restores that batch's captured order to the result. The trade-off: a row edited
     /// between the snapshot and its chunk's fetch reflects its value at fetch time, not snapshot time,

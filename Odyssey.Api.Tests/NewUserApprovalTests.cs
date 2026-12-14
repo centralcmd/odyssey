@@ -8,8 +8,8 @@ namespace Odyssey.Api.Tests;
 /// Pins the require-admin-approval registration gate enforced by <see cref="OdysseyContext"/>:
 /// new accounts are created disabled (permanent lockout) until an admin enables them, and the gate can
 /// be turned off via the live <see cref="SystemSettingsKeys.RegistrationRequireAdminApproval"/> setting
-/// (issue #349 — moved off static config). Since issue #290 the gate has no exemption at all — the
-/// first-ever user is no longer special; see <see cref="RegistrationGrantsNoPrivilegeTests"/>.
+/// (issue #349). The gate has no exemption at all — the
+/// first-ever user is not special (issue #290); see <see cref="RegistrationGrantsNoPrivilegeTests"/>.
 /// </summary>
 public class NewUserApprovalTests
 {

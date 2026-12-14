@@ -6,7 +6,7 @@ namespace Odyssey.Client.Services;
 /// How a background job's surfaces write a moment: an absolute local time, and a relative phrase ("in 8 hours",
 /// "4 hours ago") computed against a given clock — the overview's <c>generatedAtUtc</c>, or an injected
 /// <see cref="TimeProvider"/> — so a test can pin it and a render recomputes it. Shared by Background jobs,
-/// Currencies' exchange-rate sync and Storage health (issue #410 F13; formerly <c>ExchangeRateSyncTime</c>).
+/// Currencies' exchange-rate sync and Storage health (issue #410 F13).
 /// </summary>
 public static class RunTime
 {

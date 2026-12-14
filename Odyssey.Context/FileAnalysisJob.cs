@@ -92,17 +92,15 @@ public class FileAnalysisJob
     /// Wave 1).
     ///
     /// <para>
-    /// Every other field on the read DTO comes from the persisted job, but the threshold used to be
-    /// read from live options — harmless while it was a compile-time constant, and wrong the moment an
-    /// admin can change it: the client re-derives "auto-linked" versus "suggested" from this value, so
-    /// editing it would silently re-interpret the stored confidences of jobs that already completed.
+    /// Persisted like every other field on the read DTO, because an admin can change the live value:
+    /// the client re-derives "auto-linked" versus "suggested" from this value, so reading the live one
+    /// would silently re-interpret the stored confidences of jobs that already completed.
     /// </para>
     ///
     /// <para>
     /// <strong>Nullable on purpose.</strong> Jobs created before this column existed were never matched
     /// under a recorded threshold, and back-filling a default would assert a threshold they did not
-    /// run under. A null reads as "fall back to the live value", which is exactly the old behaviour,
-    /// preserved for old rows.
+    /// run under. A null reads as "fall back to the live value".
     /// </para>
     /// </summary>
     /// <remarks>
@@ -134,9 +132,9 @@ public class FileAnalysisJob
 
     // ── Transfer provenance (issue #439) ───────────────────────────────────────
     // AnalyzerModel, PromptVersion, LawfulBasis, AutoLinkThresholdInForce and MaxTokensInForce
-    // already record the conditions a job ran under. Once the RECIPIENT of the personal data became
-    // admin-editable, the recipient joined those conditions: GDPR Art. 30(1)(e) record-keeping asks
-    // where personal data went, and the answer is no longer "whatever the deployment config said".
+    // already record the conditions a job ran under. The RECIPIENT of the personal data is
+    // admin-editable, so it is one of those conditions: GDPR Art. 30(1)(e) record-keeping asks
+    // where personal data went.
     //
     // All three are written ONCE at job creation from the SAME per-run settings snapshot as the
     // lawful basis and the threshold, and are immutable thereafter — so they describe one coherent
@@ -171,8 +169,8 @@ public class FileAnalysisJob
 
     /// <summary>
     /// The processing region disclosed at the moment of this transfer. This is the fact that decides
-    /// whether the transfer was a third-country transfer under GDPR Art. 44–49, and before this column
-    /// it was recorded nowhere at all — despite having been admin-editable since issue #421.
+    /// whether the transfer was a third-country transfer under GDPR Art. 44–49, and it is admin-editable,
+    /// so it must be recorded per job.
     /// </summary>
     [StringLength(128)]
     public string? ProcessorRegionInForce { get; set; }

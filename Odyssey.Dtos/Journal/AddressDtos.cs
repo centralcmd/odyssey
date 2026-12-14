@@ -5,8 +5,8 @@ using System.ComponentModel.DataAnnotations;
 namespace Odyssey.Dtos.Journal;
 
 /// <summary>
-/// Create/replace payload for a contact address (issue #325 §7). Since issue #380 an address is a link to
-/// a <c>Location</c>, given <b>either</b> by <see cref="LocationId"/> or by the six fields (§5.3):
+/// Create/replace payload for a contact address (issue #325 §7). An address is a link to a <c>Location</c>
+/// (issue #380), given <b>either</b> by <see cref="LocationId"/> or by the six fields (§5.3):
 /// <list type="bullet">
 /// <item>by id: needs <c>locations.read</c> when it changes the link, and an address-complete place;</item>
 /// <item>by fields: needs <c>locations.create</c>, and <see cref="Line1"/>, <see cref="City"/> and

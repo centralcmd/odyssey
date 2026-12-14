@@ -8,9 +8,7 @@ namespace Odyssey.ApiClient.Tests;
 /// <see cref="PagedQuery.Window"/> offset/limit arithmetic and filter escaping.
 /// </summary>
 /// <remarks>
-/// Split from the client's PaginationTests when <see cref="PagedQuery"/> moved into this library —
-/// the <c>OdsPagerMath</c> / <c>OdsPageSizes</c> half of that file is UI and stayed behind in
-/// <c>Odyssey.Client.Tests</c>.
+/// The <c>OdsPagerMath</c> / <c>OdsPageSizes</c> coverage is UI and lives in <c>Odyssey.Client.Tests</c>.
 /// </remarks>
 public class PagedQueryTests
 {

@@ -1,5 +1,5 @@
 /* ── /account · the profile section ──
-   Ported from the design system's account.css and moved out of Account.razor.css with
+   Ported from the design system's account.css and scoped to
    the markup it styles (issue #373). The chrome shared by every section — .acc-cardhead,
    .acc-ic, .acc-sec-*, .acc-form*, .acc-divider*, .acc-block-alert, .acc-saved — stays on
    the page, which reaches it here through `.acc-section ::deep`. */

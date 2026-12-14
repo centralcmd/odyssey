@@ -12,7 +12,7 @@ public interface ILegalPseudonymizer
     /// works from a differently-cased claim of the same address).
     ///
     /// <para>
-    /// <strong>Asynchronous since issue #445 Wave 4</strong>, because the key now lives in the encrypted
+    /// <strong>Asynchronous</strong> (issue #445), because the key lives in the encrypted
     /// secret store and is read live on each call. A value captured once at construction could not
     /// follow a rotation, and this type is a singleton resolved from the root provider — so it can hold
     /// neither the key nor the scoped context behind it.

@@ -4,11 +4,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 var builder = DistributedApplication.CreateBuilder(args);
 
-// The repo .env is no longer read here (issue #8). It existed to map EMAIL_SMTP_HOST / _PORT /
-// _USE_STARTTLS onto Aspire:Email:* so `dotnet run --project Odyssey.AppHost` picked up the same SMTP
-// configuration as `docker compose`. Those three variables no longer exist in either place: the
-// transport is a settings row edited at /settings, so there is nothing left to map and no resource to
-// forward it to.
+// The repo .env is not read here (issue #8): the SMTP transport is a settings row edited at /settings,
+// so there is nothing to map from it.
 
 var config = builder.Configuration;
 
@@ -163,13 +160,11 @@ var worker = builder
 // that are actually set — emitting an empty value would override the API's appsettings defaults,
 // and an empty value for a non-nullable target fails to bind.
 //
-// No Email__* is forwarded any more (issue #8). The transport — host, port, STARTTLS — and the public
-// link origin joined the sender identity in the database-backed settings store, so the API reads none
-// of them from configuration and there is nothing to forward. The relay credential was already gone
-// (issue #445 Wave 2): it lives in the encrypted secret store, is entered once at /settings →
-// Credentials, and is deliberately not adopted from configuration either — adoption would require the
-// plaintext to still be in the environment at upgrade time, which is most of what the move exists to
-// escape.
+// No Email__* is forwarded (issue #8). The transport — host, port, STARTTLS — the public link origin and
+// the sender identity are database-backed settings, so the API reads none of them from configuration.
+// The relay credential lives in the encrypted secret store (issue #445), entered once at /settings →
+// Credentials, and is deliberately never adopted from configuration: that would require the plaintext
+// to sit in the environment.
 // The upload transport ceiling (issue #421 Wave 4). The API needs it at startup to size Kestrel and
 // the multipart reader; nothing else reads it. The cap a user is validated against is a setting, is
 // bounded by this number, and is edited in the UI.
@@ -177,13 +172,12 @@ ForwardOptionalSetting(api, "FileStorage__MaxFileSizeBytes", "Aspire:FileStorage
 // The worker caps a podcast episode at the same ceiling (issue #556 §8.2), so it reads the same value.
 ForwardOptionalSetting(worker, "FileStorage__MaxFileSizeBytes", "Aspire:FileStorage:MaxFileSizeBytes");
 
-// Nothing is forwarded to MIGRATIONS. The sender identity (issue #421), the file-analysis tuning
-// values (#434) and the switch, model and destination (#439) are all settings edited in the UI, and
-// the migrations job's only interest in them was SystemSettingsConfigAdoption — the one-time
-// carry-over of a value an older release had configured, removed before any production database
-// existed (a setting moved out of configuration from now on needs that step again). FileAnalysis:ApiKey and Legal:PseudonymizationSecret are absent for
-// a different reason: both live in the encrypted secret store (issue #445), which configuration never
-// feeds. Outside Production an unset pseudonymization secret still falls back to the fixed
+// Nothing is forwarded to MIGRATIONS. The sender identity, the file-analysis tuning values and the
+// switch, model and destination are all settings edited in the UI, and the migrations job carries no
+// configured value over into them (a setting moved out of configuration needs a carry-over step; see
+// docs/architecture/settings.md). The file-analysis API key and the pseudonymization secret live in the
+// encrypted secret store (issue #445), which configuration never feeds. Outside Production an unset
+// pseudonymization secret falls back to the fixed
 // development value, so the Aspire stack's delete flow works with nothing configured.
 
 // No ApiBaseAddress environment variable: the client is a WASM app running in the BROWSER, which
@@ -209,9 +203,9 @@ void ForwardOptionalSetting(IResourceBuilder<ProjectResource> resource, string e
     }
 }
 
-// Whitespace is rejected, not just absence: `appsettings.json` shipped empty credential strings
-// until issue #458, and `?? throw` let them straight through into the MariaDB container, which then
-// refused to initialise with no indication of why. Name the override paths in the message — the
+// Whitespace is rejected, not just absence (issue #458): an empty credential string passes `?? throw`
+// straight into the MariaDB container, which then refuses to initialise with no indication of why.
+// Name the override paths in the message — the
 // values that actually matter live in user-secrets or `appsettings.Development.json`, neither of
 // which is in the repository.
 string GetRequiredValue(string key) =>

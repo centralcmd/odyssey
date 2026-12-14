@@ -98,9 +98,7 @@ public class TransactionTagService(OdysseyContext context, TimeProvider? timePro
     /// <para>
     /// Every blocker class is counted before any is reported, so a tag blocked by two of them names
     /// both rather than the first one found. Adding a class is one more count and one more clause
-    /// here; do not collapse them into a single message that could only describe one. The contract
-    /// clause is exactly that — issue #166 §9.4 asked whichever of the two smart-tag halves landed
-    /// first to leave the second as one added clause, and this is the second.
+    /// here; do not collapse them into a single message that could only describe one.
     /// </para>
     /// <para>
     /// Each clause names a COUNT and never the blocking records: naming them would reach past

@@ -162,7 +162,7 @@ public static partial class WeatherRules
 /// The alert rules both the server and the client name (issue #696 §4 and §7.8): active, upcoming and ended, the URL
 /// allow-list and the text sanitising.
 /// </summary>
-/// <summary>Storage limits of the feed schedule (issue #696 §4).</summary>
+/// <summary>Storage limits of the feed schedule.</summary>
 public static class WeatherFeedRules
 {
     public const int AreaNameMaxLength = 200;

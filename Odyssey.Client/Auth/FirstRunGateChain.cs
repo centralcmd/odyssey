@@ -31,14 +31,14 @@ namespace Odyssey.Client.Auth;
 /// </list>
 /// <para>
 /// <b>The answer deliberately does not depend on where the browser currently is.</b> That is the whole
-/// point of resolving it in one place. The chain used to be three predicates each returning "did I
-/// navigate?", and a gate that was already on screen reported <see langword="false"/> — indistinguishable
-/// from "does not apply" — so the chain fell through to the next gate. This is reachable in ordinary
+/// point of resolving it in one place. A chain of predicates each returning "did I navigate?" would have
+/// a gate that is already on screen report <see langword="false"/> — indistinguishable from "does not
+/// apply" — and fall through to the next gate. This is reachable in ordinary
 /// operation, because <c>AuthorizeRouteView</c> renders <c>DefaultLayout</c> (<c>MainLayout</c>) for the
 /// whole async authorizing phase, so the layout initialises on a cold load of every <c>[Authorize]</c>
 /// gate page whatever that page's own <c>@layout</c> says. A freshly bootstrapped administrator
-/// (issue #290) owes all three at once, so it was pulled off <c>/change-password-required</c> onto
-/// <c>/accept-terms</c>, whose status call the API then refused with a 403 — a blank interstitial and no
+/// (issue #290) owes all three at once, and would be pulled off <c>/change-password-required</c> onto
+/// <c>/accept-terms</c>, whose status call the API refuses with a 403 — a blank interstitial and no
 /// reachable route back to the only form that could clear the flag.
 /// </para>
 /// <para>

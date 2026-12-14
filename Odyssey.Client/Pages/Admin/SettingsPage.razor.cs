@@ -267,7 +267,7 @@ public partial class SettingsPage : IDisposable
     /// is why a source-lint pins this method's shape.
     ///
     /// <para>
-    /// <strong><c>Search</c> was removed from it deliberately</strong> (issue #444 §10). The lint pins
+    /// <strong><c>Search</c> is deliberately not in it</strong> (issue #444 §10). The lint pins
     /// the payload's shape but cannot cover a value the <em>user types</em> into a field that is
     /// legitimately persisted — and pasting a credential into a search box named after that credential
     /// is a plausible slip on this page in particular. The cost is losing the restoration of a filter

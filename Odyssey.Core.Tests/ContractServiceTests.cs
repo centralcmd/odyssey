@@ -26,13 +26,12 @@ public class ContractServiceTests
     // Fixed UTC "today" so DeriveStatus is deterministic.
     private static readonly DateTime FixedToday = new(2026, 6, 15, 0, 0, 0, DateTimeKind.Utc);
 
-    // Contact moved to OdysseyContext; one journal per test backs both the seeded contact and the
+    // One journal per test backs both the seeded contact and the
     // IContactLookup the service resolves through (xUnit creates a fresh test-class instance per test).
     private readonly OdysseyContext journal = TestContextFactory.CreateJournal();
 
     /// <summary>
-    /// The contract caps moved into the settings store (issue #421 Wave 3), so the service takes a
-    /// lookup rather than <c>IOptions&lt;ContractOptions&gt;</c> — that class is gone.
+    /// The contract caps are settings rows (issue #421), so the service takes a settings lookup.
     /// </summary>
     private ContractService CreateService(
         OdysseyContext context, ISystemSettingsLookup? caps = null, ILogger<ContractService>? logger = null) =>

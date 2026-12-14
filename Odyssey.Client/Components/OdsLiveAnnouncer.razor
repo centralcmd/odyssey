@@ -12,10 +12,10 @@
     string renders nothing new, so it clears the region and sets the text on the
     next render — "Rate deleted" twice in a row is read twice.
 
-    Announcements are queued and played one at a time. Two that overlapped used to
-    race on the clear-then-set, so the first could be replaced in the same frame and
-    never read ("Sync started for USD" lost to "Run finished"). Each now renders on
-    its own, and one with another waiting behind it stays up for Dwell first.
+    Announcements are queued and played one at a time. Two that overlapped would race on
+    the clear-then-set, so the first could be replaced in the same frame and never read
+    ("Sync started for USD" lost to "Run finished"). Each renders on its own, and one with
+    another waiting behind it stays up for Dwell first.
 *@
 
 <div role="@(Assertive ? "alert" : "status")"

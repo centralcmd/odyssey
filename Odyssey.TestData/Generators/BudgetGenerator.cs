@@ -10,10 +10,7 @@ namespace Odyssey.TestData.Generators;
 /// </summary>
 /// <remarks>
 /// An item is defined by its TAG, not by a name of its own (issue #75): the tag names the line
-/// wherever it is displayed. Three template rows used to carry a name differing from their tag —
-/// "Investment Income" (Dividends), "Savings Contributions" (Savings) and "Investment Contributions"
-/// (Investments) — and now read as the tag. The deterministic seed is keyed by tag name too, so demo
-/// budget item GUIDs changed with this switch.
+/// wherever it is displayed. The deterministic seed is keyed by tag name too.
 /// </remarks>
 public static class BudgetGenerator
 {

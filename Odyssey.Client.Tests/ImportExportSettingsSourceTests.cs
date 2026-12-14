@@ -131,9 +131,8 @@ public class ImportExportSettingsSourceTests
     // ─────────────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// The settings catalogue moved from one <c>OdsSettingRow</c> card per setting to a grid of
-    /// <c>OdsSettingField</c> blocks, so the ids this checks are now <c>LabelId</c> and <c>HelpId</c>.
-    /// The requirement is unchanged and load-bearing in exactly the same way: a control with no visible
+    /// The settings catalogue is a grid of <c>OdsSettingField</c> blocks, so the ids this checks are
+    /// <c>LabelId</c> and <c>HelpId</c>. They are load-bearing: a control with no visible
     /// label of its own (an <c>OdsCapacityField</c>, an <c>OdsSwitch</c>) names itself with
     /// <c>aria-labelledby</c> pointing at the label, and describes itself with <c>aria-describedby</c>
     /// pointing at the helper line — and both are also the jump targets the problems rollup and the
@@ -231,12 +230,9 @@ public class ImportExportSettingsSourceTests
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    //  Follow-up (post-#343): every "number of records" capacity field on the page supports "No
-    //  limit" — including calendarIcsMaxExportEvents (an earlier fix incorrectly special-cased it
-    //  off, coupling it to a hard ceiling on a DIFFERENT, unrelated export path; the real fix was
-    //  removing that coupling server-side, not carving out a UI exception) and taskIcsMaxExportTasks
-    //  (a new field — Tasks previously had no export cap at all). OdsCapacityField itself must never
-    //  regain a way to hide the switch.
+    //  Every "number of records" capacity field on the page supports "No limit" — including
+    //  calendarIcsMaxExportEvents (it bounds no other export path, so it gets no UI exception) and
+    //  taskIcsMaxExportTasks. OdsCapacityField itself must never regain a way to hide the switch.
     // ─────────────────────────────────────────────────────────────────────────
 
     [Fact]

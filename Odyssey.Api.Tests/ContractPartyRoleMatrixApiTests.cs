@@ -294,7 +294,7 @@ public class ContractPartyRoleMatrixApiTests(ContractPartyRoleMatrixApiTests.Hos
     }
 
     /// <summary>
-    /// Issue #169 AC 6 — <c>Guarantor</c> is accepted on ALL TEN types (<c>Deposit</c> since issue #187), including the five that
+    /// Issue #169 AC 6 — <c>Guarantor</c> is accepted on ALL TEN types (<c>Deposit</c> by issue #187), including the five that
     /// rejected it before this change. A party standing behind another's obligation belongs to no
     /// particular kind of agreement.
     /// </summary>

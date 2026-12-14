@@ -217,7 +217,7 @@ public class FileStorageMaintenanceTests : FileStorageTestBase
     /// <summary>
     /// Every production storage feature is <c>Graced</c>, so a release always passes through the one deletion delay an
     /// administrator sets. A new feature fails here until it is added to the list, and one declared <c>Immediate</c>
-    /// fails until that is a decision. Restored after #550 deleted the test file it used to live in.
+    /// fails until that is a decision.
     /// </summary>
     [Fact]
     public void Every_production_storage_feature_is_graced()

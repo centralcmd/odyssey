@@ -23,8 +23,8 @@
     with their claims, copy and DTO accessors. Writes post a { Name, Description, Archived, Icon }
     body, valid for every tag resource (ApiClient · TagWrite).
 
-    IconOf switches on tag icons (the factory's cfg.icons) — transaction tags since issue #279, and
-    journal, task and photo tags since #345, so every page passes it today: the leading avatar
+    IconOf switches on tag icons (the factory's cfg.icons) — every tag kind has icons, so every page
+    passes it: the leading avatar
     becomes the icon column, the dialog gains the Icon picker, and every write carries the icon —
     PUT is full replacement, so an edit or an archive that dropped it would reset the tag to the
     default. IconHelp names the records the icon then represents.

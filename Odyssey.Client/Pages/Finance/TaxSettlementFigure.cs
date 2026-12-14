@@ -14,8 +14,8 @@ namespace Odyssey.Client.Pages.Finance;
 /// </para>
 ///
 /// <para>
-/// It is a static here so those readings are testable: the wording used to collapse every non-null
-/// estimate into "outstanding (est.)", which made an estimated refund read as tax owed.
+/// It is a static here so those readings are testable: collapsing every non-null estimate into
+/// "outstanding (est.)" would make an estimated refund read as tax owed.
 /// </para>
 /// </summary>
 public static class TaxSettlementFigure

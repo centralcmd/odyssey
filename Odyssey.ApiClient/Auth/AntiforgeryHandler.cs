@@ -5,8 +5,8 @@ namespace Odyssey.ApiClient.Auth;
 /// <c>AutoValidateAntiforgeryToken</c> filter accepts the write.
 /// </summary>
 /// <remarks>
-/// This is the transport-portable half of what used to be the Blazor client's
-/// <c>CookieCredentialsHandler</c>. The other half — opting the browser's <c>fetch</c> into sending
+/// This is the transport-portable half of the cookie-auth pipeline. The other half — opting the
+/// browser's <c>fetch</c> into sending
 /// credentials cross-origin — is WASM-only and stays in <c>Odyssey.Client</c> as
 /// <c>BrowserCredentialsHandler</c>. Consumers outside the browser get the same effect from
 /// <c>new HttpClientHandler { UseCookies = true, CookieContainer = new() }</c>.

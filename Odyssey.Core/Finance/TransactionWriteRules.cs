@@ -6,9 +6,8 @@ namespace Odyssey.Core.Finance;
 /// <summary>
 /// The invariants every transaction write enforces, declared once so <see cref="TransactionService"/>
 /// and the file-analysis import (<see cref="FileAnalysisService.ImportCandidatesAsync"/>) cannot drift
-/// apart (issue #237). The import used to build <see cref="Transaction"/> rows by hand and skipped every
-/// one of these, so a foreign-currency amount was summed as if it were in the account's currency, a
-/// closed account kept growing, and an unknown contact surfaced as a raw FK <c>500</c>.
+/// apart (issue #237). A write that skipped them would sum a foreign-currency amount as if it were in the
+/// account's currency, keep growing a closed account, and surface an unknown contact as a raw FK <c>500</c>.
 /// </summary>
 internal static class TransactionWriteRules
 {

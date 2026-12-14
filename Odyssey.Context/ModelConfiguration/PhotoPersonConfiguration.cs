@@ -14,7 +14,7 @@ internal sealed class PhotoPersonConfiguration : IEntityTypeConfiguration<PhotoP
             .HasForeignKey(link => link.PhotoId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        // Contact moved into this context: the person link is a real FK. Cascade so a photo's person
+        // The person link is a real FK. Cascade so a photo's person
         // links die with the contact.
         entity.HasOne<Contact>()
             .WithMany()

@@ -9,7 +9,7 @@ namespace Odyssey.Core.FileStorage;
 /// The worker's file-storage startup checks (issue #346 A3.2), owned by the maintenance job rather than the host: a
 /// failing verdict stops that job and nothing else, so weather and exchange-rate sync keep running. Each process
 /// records its own verdict in <see cref="FileStorageWorkerVerdict"/>, which is how <c>GET /api/file-storage/volumes</c>
-/// reports it — the worker container stays up, so its exit can no longer be the signal.
+/// reports it — the worker container stays up, so its exit cannot be the signal.
 /// </summary>
 /// <remarks>
 /// The first attempt waits up to <see cref="InitialWait"/> for the API to initialise a new volume. After a failure —

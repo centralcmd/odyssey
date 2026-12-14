@@ -9,8 +9,8 @@ namespace Odyssey.TestData.Generators;
 
 /// <summary>
 /// Deterministic time-versioned terms that describe an ACCOUNT's own agreement (issue #172): interest
-/// rates, expected returns and bank fees, every one of them a labelled term. Since issue #190 a term
-/// is owned by a contract only, so each is placed on the contract <c>ContractGenerator</c> resolves
+/// rates, expected returns and bank fees, every one of them a labelled term. A term is owned by a
+/// contract only (issue #190), so each is placed on the contract <c>ContractGenerator</c> resolves
 /// for its account — the one Deposit/Loan the account already takes part in, or one created from the
 /// account — exactly as the <c>MoveAccountTermsToContracts</c> migration places a real account's. The set deliberately exercises both
 /// <see cref="TermValueUnit"/>s and several <see cref="Interval"/>s, and includes a couple of
@@ -19,8 +19,8 @@ namespace Odyssey.TestData.Generators;
 ///
 /// <para>
 /// Every fee is named by its own <c>Label</c>, which is what makes the travel card's six charges six
-/// separate series — before labels they were four kinds that collapsed to two in-force values, and
-/// the rest were silently superseded. Two of the card's ATM fees share a label across two dates, so
+/// separate series rather than a few kinds that supersede each other. Two of the card's ATM fees share
+/// a label across two dates, so
 /// per-series supersession has something to demonstrate too.
 /// </para>
 ///

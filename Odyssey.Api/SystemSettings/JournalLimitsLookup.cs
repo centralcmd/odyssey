@@ -14,8 +14,7 @@ namespace Odyssey.Api.SystemSettings;
 /// <para>
 /// Separate from <see cref="SystemSettingsLookup"/> because the caps span two domain modules and a
 /// lookup interface lives with the code that consumes it — that is what lets <c>Odyssey.Core.Tests</c>
-/// fake each one without referencing <c>Odyssey.Context</c>. The Finance and Journal
-/// services were separate projects when this split was made; they are now folders in
+/// fake each one without referencing <c>Odyssey.Context</c>. Finance and Journal are folders in
 /// <c>Odyssey.Core</c>, so the boundary is a module convention rather than a compile-time one.
 /// </para>
 ///
@@ -23,11 +22,9 @@ namespace Odyssey.Api.SystemSettings;
 /// <strong>Degradation matches <see cref="ImportExportLimitsLookup"/>, deliberately and on purpose.</strong>
 /// Every value here is a cap, so the conservative direction is <c>min(last-known-good, compiled
 /// default)</c> for all eight, and <see cref="JournalLimits.IsDegraded"/> reports when any of them fell
-/// back. Before issue #434 this record kept no watermark and had no flag at all: a corrupt row silently
-/// yielded the compiled default and the result was cached as if it were healthy. That mattered once the
-/// two link caps started being read from here on the ICS import path as well as the create/update path —
-/// one setting resolving by two different rules depending on the reader is precisely the divergence
-/// §9-A exists to remove.
+/// back (issue #434). Without them a corrupt row would silently yield the compiled default, cached as if
+/// it were healthy; and the two link caps are read from here on the ICS import path as well as the
+/// create/update path, so one setting must not resolve by two different rules depending on the reader.
 /// </para>
 ///
 /// <para>
@@ -37,8 +34,7 @@ namespace Odyssey.Api.SystemSettings;
 /// on ordinary photo/journal/task create and update requests with no limiter at all, so re-querying per
 /// request while the database is already unhealthy would be a thundering herd at exactly the wrong
 /// moment. Recovery therefore lingers for up to the 30s TTL, which is the same staleness bound every
-/// other value here already carries. This is also the behaviour this lookup has always had; the
-/// watermark is what is new.
+/// other value here already carries.
 /// </para>
 ///
 /// <para>

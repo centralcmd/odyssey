@@ -13,8 +13,8 @@ namespace Odyssey.Client.Pages.Finance;
 
 /// <summary>
 /// Exchange-rate sync on the Currencies page (Odyssey Design System ·
-/// docs/components-exchange-rate-sync.md, "Currencies"). It used to be its own page at
-/// /settings/exchange-rate-sync; both tables listed one row per currency, so it was merged here.
+/// docs/components-exchange-rate-sync.md, "Currencies"). Not a page of its own: sync and currencies
+/// both list one row per currency.
 /// </summary>
 /// <remarks>
 /// Everything here is behind <c>system-settings.read</c>, and absent — not greyed — without it: the server

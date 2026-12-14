@@ -46,9 +46,8 @@ public partial class JournalEntryIcsService
     /// Reported when an entry carries more links of one kind than the cap allows (issue #434 §9-A).
     ///
     /// <para>
-    /// This path used to cap and move on <em>silently</em>. That is a deliberate, declared contract
-    /// change, not a bug fix: a silent cap is indistinguishable from data loss to the user, and the
-    /// task import already reported its own capped links. The number is interpolated because the cap is
+    /// Reported, never capped <em>silently</em>: a silent cap is indistinguishable from data loss to the
+    /// user, and the task import reports its own capped links. The number is interpolated because the cap is
     /// admin-editable — a literal in the text would go stale the moment it changed.
     /// </para>
     /// </summary>

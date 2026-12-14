@@ -10,7 +10,7 @@ namespace Odyssey.Context;
 /// a <see cref="Label"/> and an application-enforced single <see cref="IsPrimary"/> per contact.
 /// </summary>
 /// <remarks>
-/// Since issue #380 this is a <b>link row</b>: the address itself is the linked <see cref="Location"/>'s
+/// A <b>link row</b> (issue #380): the address itself is the linked <see cref="Location"/>'s
 /// structured fields, which every contact at that address shares, and the read path projects today's
 /// address shape from it. A contact lists a location at most once (unique <c>(ContactId, LocationId)</c>,
 /// which also serves the <c>ContactId</c> key).

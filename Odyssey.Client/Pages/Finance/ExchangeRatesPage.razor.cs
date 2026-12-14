@@ -14,7 +14,7 @@ public partial class ExchangeRatesPage
 {
     private List<ExistingExchangeRate> _rates = new();
     // The whole table's counts, currencies and attribution — one summary call, so the
-    // page cost no longer grows with the fetched history the way loading every row did.
+    // page cost does not grow with the history the way loading every row would.
     private ExchangeRateSummary? _summary;
     private bool _isLoading = true;
     private bool _refetching;

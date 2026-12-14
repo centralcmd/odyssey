@@ -22,8 +22,7 @@ internal sealed class SystemSettingConfiguration : IEntityTypeConfiguration<Syst
             // Import/export volume caps (issue #343 §6/§15) — seeded to today's effective values so
             // out-of-the-box behavior is unchanged. The two vCard count caps seed "unlimited" (today's
             // effective int.MaxValue); the three ICS surfaces keep their existing 2,000-derived count
-            // defaults. All eight size (MB) fields below are seeded at 64, a later unification of what
-            // was originally a per-surface split (see SystemSettingsKeys' doc comment).
+            // defaults. All eight size (MB) fields below are seeded at 64 (see SystemSettingsKeys' doc comment).
             new SystemSetting { Key = SystemSettingsKeys.ContactVCardMaxExportRows, Value = SystemSettingsDefaults.ContactVCardMaxExportRows, UpdatedAt = seededAt },
             new SystemSetting { Key = SystemSettingsKeys.ContactVCardMaxImportEntries, Value = SystemSettingsDefaults.ContactVCardMaxImportEntries, UpdatedAt = seededAt },
             new SystemSetting { Key = SystemSettingsKeys.ContactVCardMaxImportMegabytes, Value = "64", UpdatedAt = seededAt },
@@ -35,8 +34,8 @@ internal sealed class SystemSettingConfiguration : IEntityTypeConfiguration<Syst
             new SystemSetting { Key = SystemSettingsKeys.JournalIcsMaxExportRows, Value = SystemSettingsDefaults.JournalIcsMaxExportRows, UpdatedAt = seededAt },
             new SystemSetting { Key = SystemSettingsKeys.JournalIcsMaxImportEntries, Value = SystemSettingsDefaults.JournalIcsMaxImportEntries, UpdatedAt = seededAt },
             new SystemSetting { Key = SystemSettingsKeys.JournalIcsMaxImportMegabytes, Value = "10240", UpdatedAt = seededAt },
-            // Export-side follow-up (post-#343): a "maximum export file size" per surface, plus a Tasks
-            // export row cap (Tasks previously had none — see SystemSettingsKeys' doc comment).
+            // A "maximum export file size" per surface, plus a Tasks export row cap (see SystemSettingsKeys'
+            // doc comment).
             new SystemSetting { Key = SystemSettingsKeys.ContactVCardMaxExportMegabytes, Value = "64", UpdatedAt = seededAt },
             new SystemSetting { Key = SystemSettingsKeys.CalendarIcsMaxExportMegabytes, Value = $"{SystemSettingsDefaults.CalendarIcsMaxExportMegabytes}", UpdatedAt = seededAt },
             new SystemSetting { Key = SystemSettingsKeys.TaskIcsMaxExportTasks, Value = SystemSettingsDefaults.TaskIcsMaxExportTasks, UpdatedAt = seededAt },
@@ -84,14 +83,9 @@ internal sealed class SystemSettingConfiguration : IEntityTypeConfiguration<Syst
             new SystemSetting { Key = SystemSettingsKeys.JournalTaskMaxLinksPerKind, Value = "50", UpdatedAt = seededAt },
             new SystemSetting { Key = SystemSettingsKeys.CalendarEventMaxLinksPerKind, Value = "50", UpdatedAt = seededAt },
             new SystemSetting { Key = SystemSettingsKeys.FileStorageMaxUploadMegabytes, Value = "64", UpdatedAt = seededAt },
-            // The last compiled-in tuning constants (issue #434). Every seed is today's effective
-            // value, so a default install is behaviourally identical after the migration — with the
-            // single deliberate exception of the two Wave 3 ICS link caps, which start being honoured
-            // on the import path where a hardcoded 50 used to win.
-            //
-            // Only the three FileAnalysis keys ever had a documented configuration surface; ten were
-            // `const` and two were POCO defaults on a section with no appsettings entry. None of them
-            // has one now — an administrator sets every one of these at /settings.
+            // The tuning values (issue #434). Each seed is the value the code ran with before it became a
+            // setting, so a default install behaves as it did; an administrator sets every one of these at
+            // /settings, and none has a configuration surface.
             new SystemSetting { Key = SystemSettingsKeys.FileAnalysisMaxTokens, Value = "8096", UpdatedAt = seededAt },
             new SystemSetting { Key = SystemSettingsKeys.FileAnalysisMatchTimeoutSeconds, Value = "60", UpdatedAt = seededAt },
             // Bytes on the options class, MEGABYTES here — matching the nine existing size settings.

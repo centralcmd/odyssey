@@ -187,9 +187,9 @@ public partial class FinanceDashboard
 
     private async Task LoadAccountsAsync()
     {
-        // The currency was resolved before the fan-out (OnInitializedAsync). It used to be resolved inside
-        // LoadTotalsAsync, so a totals failure left the dashboard with no denomination at all while the
-        // history call succeeded. The preference and the reference data are both client-side caches, so
+        // The currency was resolved before the fan-out (OnInitializedAsync), not inside LoadTotalsAsync,
+        // so a totals failure cannot leave the dashboard with no denomination while the history call
+        // succeeds. The preference and the reference data are both client-side caches, so
         // paying for them first costs a round trip only on the very first load.
         // The accounts list supplies the count and the earliest opening, the totals endpoint the
         // headline figure, and the history endpoint the series. The list and the totals go out
@@ -372,8 +372,8 @@ public partial class FinanceDashboard
     // in-term account — and, when the response says PropertiesIncluded, every held property's
     // in-force estimate (issue #214) — into the user's main currency at the latest rate, applies
     // the in-force estimate replace policy (issue #182 §9), and splits assets from liabilities.
-    // The dashboard used to sum ExistingAccount.Balance client-side instead, which added
-    // unlike currencies as bare numbers and ignored estimates entirely.
+    // Summing ExistingAccount.Balance client-side instead would add unlike currencies as bare numbers
+    // and ignore estimates entirely.
     private async Task LoadTotalsAsync()
     {
         var result = await Accounts.GetTotalsAsync(_mainCurrencyCode);
@@ -453,9 +453,8 @@ public partial class FinanceDashboard
 
     private bool _chartIsLoading => _isLoadingAccounts || _isLoadingHistory;
 
-    // There is no "withhold the chart" state any more. It existed because an unresolved format meant a
-    // wrong sigil, and the region then rendered NOTHING — no skeleton, no chart, no explanation — which
-    // is its own defect. With the code-based fallback above, a failed reference-data lookup costs the
+    // There is no "withhold the chart" state: a region that renders NOTHING — no skeleton, no chart, no
+    // explanation — is its own defect. With the code-based fallback above, a failed reference-data lookup costs the
     // symbol and the minor-unit count, and the degradation is disclosed in the header rollup instead.
     private bool _currencyFormatIsDegraded => _mainCurrencyMinorUnits is null;
 

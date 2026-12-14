@@ -13,7 +13,7 @@
     A plain list rather than a card grid: fifteen members is a list, and the role is the one field a
     reader scans for.
 
-    Since issue #157 it is the ONLY picker in the system whose option list depends on ANOTHER field.
+    It is the ONLY picker in the system whose option list depends on ANOTHER field (issue #157).
     Pass `ContractType` and the control offers exactly the roles that type accepts — suggested ones
     first, under their own group heading — read off the SHARED `ContractPartyRoleMatrix` in
     Odyssey.Dtos, the same declaration the server's write-path validator consults. So the picker
@@ -21,7 +21,7 @@
     something the user is walked into. Omit `ContractType` and the full vocabulary is offered
     ungrouped, which is what a surface with no contract in hand gets.
 
-    There is no default and no empty member: `Unspecified` was retired with the matrix, so the control
+    There is no default and no empty member (no role means "nobody has said"), so the control
     starts on its placeholder and the form's save stays disabled until a role is picked.
 *@
 

@@ -45,12 +45,9 @@ else
     builder.Services.AddOdysseyDbContext(odysseyConnectionString);
 }
 
-// NO Data Protection key ring here, deliberately (issue #444 §14, revisited). This job briefly had
-// one, mounted from the same volume as the API's, so that a config-adoption step could protect a
-// secret under the ring the API reads — protecting under an ephemeral ring would have produced a row
-// the API could never decrypt. Adoption is gone and nothing else in this job reads or writes a
-// protected value, so the ring bought nothing while costing something real: it let a second container
-// decrypt every stored credential.
+// NO Data Protection key ring here, deliberately (issue #444 §14). Nothing in this job reads or writes
+// a protected value, so a ring would buy nothing while costing something real: it would let a second
+// container decrypt every stored credential.
 //
 // Re-adding it is the correct move IF a step here ever needs to protect a value — but then it must be
 // the same directory AND the same SetApplicationName("Odyssey") as Odyssey.Api, or the two derive

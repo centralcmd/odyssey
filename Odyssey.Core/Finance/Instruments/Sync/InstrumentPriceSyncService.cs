@@ -197,8 +197,8 @@ public sealed class InstrumentPriceSyncService(
     /// history not yet backfilled, or a forward gap the last run did not attempt (a deferred binding).
     ///
     /// <para>
-    /// A forward gap the last run <em>did</em> attempt is not "behind". Since issue #447 A6 the watermark is the newest
-    /// returned date, so a healthy binding is short of today most of the day and over every weekend and holiday; counting
+    /// A forward gap the last run <em>did</em> attempt is not "behind". The watermark is the newest returned date
+    /// (issue #447 A6), so a healthy binding is short of today most of the day and over every weekend and holiday; counting
     /// that would re-ask the same empty window every catch-up. A binding skipped for today (A9) is not asked again until
     /// the next Oslo day, so it is not behind either.
     /// </para>

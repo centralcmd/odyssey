@@ -342,8 +342,8 @@ public class SystemSettingsLookupTests
     [Fact]
     public async Task TheLookup_KeepsNoPrivateParseCopy()
     {
-        // The parse/clamp/degrade logic moved to the shared IntSettingResolver (issue #287 H1); this
-        // lookup must not keep a private parse that could drift again. Expiry itself is asserted
+        // The parse/clamp/degrade logic lives in the shared IntSettingResolver (issue #287); this
+        // lookup must not keep a private parse that could drift. Expiry itself is asserted
         // behaviourally by SettingsLookupReadPathContractTests and IntSettingResolverTests.
         var lookup = await File.ReadAllTextAsync(
             SourceTree.File("Odyssey.Api", "SystemSettings", "SystemSettingsLookup.cs"));

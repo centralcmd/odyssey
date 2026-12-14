@@ -140,7 +140,7 @@ public class PhotoThumbnailSurfaceRenderTests
             Assert.Empty(cut.FindAll(".pl-albcover-cell[style*=url]"));
         }
 
-        // files.read reaches no photo since issue #428: without photos.read a cover carries no image at all.
+        // files.read reaches no photo (issue #428): without photos.read a cover carries no image at all.
         await using (var ctx = PageTestContext.Create(PermissionClaims.PhotoAlbumsRead, PermissionClaims.FilesRead))
         {
             var (_, _, client) = Clients(ctx);

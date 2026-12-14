@@ -246,7 +246,7 @@ public sealed class ExchangeRateSyncService(
 
         context.ChangeTracker.Clear();
         // A run row deleted under the run (a hand edit, a restore) leaves nothing to finish; it holds no
-        // guard any more either, so log it and stop rather than throw out of the job.
+        // guard either, so log it and stop rather than throw out of the job.
         var tracked = await Runs.FirstOrDefaultAsync(
             value => value.JobRunId == runId, CancellationToken.None);
         if (tracked is null)
@@ -897,7 +897,7 @@ public sealed class ExchangeRateSyncService(
     /// <summary>
     /// Finishes a run row. Its <see cref="JobRun.FailureCategory"/> is its error kind — the ordinals are equal by
     /// design (issue #409 §4.1.1). Pruning is the run log's retention setting, applied by the worker's
-    /// <c>JobRunMaintenanceJob</c>; the newest-500 rule this replaced is gone.
+    /// <c>JobRunMaintenanceJob</c>.
     /// </summary>
     internal async Task FinishAsync(
         ExchangeRateSyncJobRun run, ExchangeRateSyncRunStatus status, ExchangeRateSyncErrorKind? errorKind, CancellationToken cancellationToken)

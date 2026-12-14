@@ -17,8 +17,7 @@ public sealed record TransactionStatusCounts
 /// </summary>
 /// <remarks>
 /// <see cref="TotalIn"/> and <see cref="TotalOut"/> are naive cross-currency sums (the app applies no
-/// FX on this path), matching what the page previously computed in the browser after downloading the
-/// entire table. <see cref="TotalOut"/> is reported as a positive magnitude.
+/// FX on this path). <see cref="TotalOut"/> is reported as a positive magnitude.
 /// </remarks>
 public sealed record TransactionSummary
 {

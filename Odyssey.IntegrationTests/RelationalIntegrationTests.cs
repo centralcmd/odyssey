@@ -315,10 +315,10 @@ public class RelationalIntegrationTests(MariaDbFixture fixture)
     }
 
     /// <summary>
-    /// The cross-module references are real foreign keys again now that finance and journal share one
+    /// The cross-module references are real foreign keys, because finance and journal share one
     /// context, so the on-delete behaviours belong to the database rather than to
     /// <c>ContactReferenceGuard</c>. The guard is still in front of them on the service path (it turns
-    /// the insurer RESTRICT into a 409, and it is the only implementation the InMemory tiers see), which
+    /// a <c>Beneficiary</c> party into an explained 409, and it is the only implementation the InMemory tiers see), which
     /// is what the service-level tests above cover — this one deletes the contact row directly, so only
     /// the constraint can be what nulls and cascades.
     /// </summary>
@@ -511,7 +511,7 @@ public class RelationalIntegrationTests(MariaDbFixture fixture)
     /// <summary>
     /// The other direction across the old boundary: a journal-entry or task attachment is meaningless without its file,
     /// so deleting the file takes the link rows with it and keeps the entry and the task. (A library photo once wrapped
-    /// a file the same way; it owns its original on the store since issue #428.)
+    /// a file the same way; it owns its original on the store (issue #428).)
     /// </summary>
     [SkippableFact]
     public async Task Deleting_a_file_cascades_its_journal_attachment_links()
@@ -1257,8 +1257,7 @@ public class RelationalIntegrationTests(MariaDbFixture fixture)
         await using (var context = NewRelationalContext())
         await using (var journal = NewRelationalContext())
         {
-            // FileAnalysisService now takes an IContactLookup (Contact moved to OdysseyContext). The
-            // resumable-jobs read never resolves a contact, so any lookup wired over the same DB works.
+            // FileAnalysisService takes an IContactLookup. The resumable-jobs read never resolves a contact, so any lookup wired over the same DB works.
             var service = new FileAnalysisService(
                 context,
                 new NoopAnalysisProvider(),
@@ -1524,7 +1523,7 @@ public class RelationalIntegrationTests(MariaDbFixture fixture)
     {
         Skip.IfNot(fixture.Available, fixture.SkipReason);
 
-        // UserPreference moved into OdysseyContext so UserId could become a real FK. Neither the
+        // UserPreference.UserId is a real FK. Neither the
         // constraint nor its cascade is representable on EF InMemory, so this is the tier that proves it.
         // A private schema keeps the seeded AspNetUsers rows out of the shared demo dataset.
         var connectionString = await fixture.CreateMigratedDatabaseAsync("odyssey_userpreference_it");

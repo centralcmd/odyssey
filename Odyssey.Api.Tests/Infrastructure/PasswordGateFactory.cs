@@ -151,7 +151,7 @@ public class PasswordGateFactory : WebApplicationFactory<Program>
         }
 
         // OdysseyContext locks every newly added user behind the admin-approval gate (issue #349,
-        // and since issue #290 with no first-user exemption), so a test user would be created unable to
+        // and per issue #290, with no first-user exemption), so a test user would be created unable to
         // sign in — the same reason DemoDataSeeder creates its users confirmed AND unlocked. Cleared
         // here rather than per test, because a fixture whose users cannot log in is never what a test is
         // trying to express.

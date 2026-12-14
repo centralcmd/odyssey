@@ -151,7 +151,7 @@ public class CalendarIcsStreamingApiTests(CalendarIcsStreamingApiTests.Host host
         using var client = factory.CreateClient();
         var calendar = await CreateCalendarAsync(client, "Capped");
         var series = await CreateSeriesAsync(client, calendar.CalendarId, "Six", count: 6);
-        // An edited occurrence is a RECURRENCE-ID component since issue #519: the calendar export carries the master, the
+        // An edited occurrence is a RECURRENCE-ID component (issue #519): the calendar export carries the master, the
         // override and the single event (3), the series export the master and the override (2), and the unfiltered
         // aggregate — flat for a series with any exception — the six rows and the single event (7).
         await EditFirstOccurrenceAsync(factory, series.RecurrencePatternId);

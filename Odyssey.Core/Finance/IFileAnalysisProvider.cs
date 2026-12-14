@@ -2,15 +2,14 @@ namespace Odyssey.Core.Finance;
 
 /// <remarks>
 /// <c>maxTokens</c> is a <strong>parameter, not something the provider reads for itself</strong>
-/// (issue #434 key 1). It is database-backed now, and <see cref="FileAnalysisService"/> already takes
+/// (issue #434 key 1). It is database-backed, and <see cref="FileAnalysisService"/> already takes
 /// one settings snapshot per run and stamps it on the job — so passing it down is what guarantees the
 /// value the request was built with is the value the audit record reports. Reading it inside the
 /// provider would let a concurrent admin write separate the two.
 ///
 /// <para>
-/// <see cref="FileAnalysisTarget"/> joins it for the same reason (issue #439). The model used to come
-/// from <c>IOptions&lt;FileAnalysisOptions&gt;</c> and the destination from the typed client's
-/// <c>BaseAddress</c>, both fixed at startup; both are admin-editable now, and both are recorded on the
+/// <see cref="FileAnalysisTarget"/> is a parameter for the same reason (issue #439): the model and the
+/// destination are admin-editable, and both are recorded on the
 /// job — <c>AnalyzerModel</c> and <c>AnalyzerBaseUrlHost</c>. Passing them per call is what keeps the
 /// stamp and the request that was actually made describing the same thing.
 /// </para>

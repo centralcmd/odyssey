@@ -9,7 +9,7 @@ namespace Odyssey.Dtos.Journal;
 /// </summary>
 public static class ContactMethodLimits
 {
-    // A contact address is a link to a location since issue #380, so its widths are the location's.
+    // A contact address is a link to a location (issue #380), so its widths are the location's.
     public const int AddressLineMaxLength = LocationRules.AddressLineMaxLength;
     public const int CityMaxLength = LocationRules.CityMaxLength;
     public const int PostalCodeMaxLength = LocationRules.PostalCodeMaxLength;

@@ -168,7 +168,7 @@ public class UserDeletionRollbackTests(MariaDbFixture fixture)
             identity.AddUserManager<FailingDeleteUserManager>();
         }
 
-        // The pseudonymization secret is database-backed since issue #445 Wave 4, so the pseudonymizer
+        // The pseudonymization secret is database-backed (issue #445 Wave 4), so the pseudonymizer
         // resolves it through a scope. A stub reader supplies a fixed one here: this fixture is about
         // the deletion's TRANSACTION, and a real store round-trip would only add a way for it to fail
         // for reasons that are not the subject.

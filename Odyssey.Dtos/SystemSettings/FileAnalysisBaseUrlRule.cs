@@ -11,7 +11,7 @@ namespace Odyssey.Dtos;
 /// receives the document and the configured API key. Moving it to <c>Odyssey.Dtos</c>, which has zero
 /// project references and is reachable from both halves, made drift impossible rather than merely
 /// detected. Adoption has since been removed and the API is the only caller, but the rule stays here:
-/// it is the same split <c>CLAUDE.md</c> documents for <see cref="SystemSettingsDefaults"/>, and the
+/// it is the same split <c>docs/architecture/settings.md</c> documents for <see cref="SystemSettingsDefaults"/>, and the
 /// client catalogue reaches it from the other side.
 /// </para>
 ///

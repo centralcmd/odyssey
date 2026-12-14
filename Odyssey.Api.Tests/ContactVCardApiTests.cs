@@ -299,7 +299,7 @@ public class ContactVCardApiTests(ContactVCardApiTests.Host host) : SharedApiHos
     [Fact]
     public async Task Export_OverConfiguredByteCap_TruncatesBelowThePromisedRowCount()
     {
-        // Follow-up to #343: ContactVCardMaxExportMegabytes can't be rejected up front like the
+        // ContactVCardMaxExportMegabytes can't be rejected up front like the
         // row-count cap above (total output size isn't knowable until it's generated) — once writing
         // the next chunk would cross it, the stream stops, leaving the body with fewer vCards than
         // X-Odyssey-Export-Rows already promised.

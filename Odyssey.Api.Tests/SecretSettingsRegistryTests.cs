@@ -212,7 +212,7 @@ public class SecretSettingsRegistryTests
         Assert.DoesNotContain(
             registry.All, descriptor => descriptor.Key == SecretSettingKeys.DiagnosticsSelfTest);
 
-        // …and ONLY it. Since issue #445 the registry also carries five real credentials, and a filter
+        // …and ONLY it. Per issue #445, the registry also carries five real credentials, and a filter
         // that swallowed those would be catastrophic in exactly the environment they matter in:
         // Production would show no Credentials group, every write would 404, and the reader would
         // report NotSet for a key that is stored — quietly sending mail unauthenticated and failing
@@ -239,7 +239,7 @@ public class SecretSettingsRegistryTests
     /// write path answers <c>404</c> for it — the same answer an unregistered key gets anywhere else.
     ///
     /// <para>
-    /// Since issue #445 the assertion is per-key rather than "the endpoint reports nothing": the
+    /// Per issue #445, the assertion is per-key rather than "the endpoint reports nothing": the
     /// registry now carries five real credentials that a Production deployment MUST see, so an empty
     /// listing would be the bug, not the guarantee.
     /// </para>

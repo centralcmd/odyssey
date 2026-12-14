@@ -127,13 +127,10 @@ internal static class UserDisplay
     /// authoritative one (issue #94 §3).
     ///
     /// <para>
-    /// <b>It has to be a value, not a class.</b> The <c>usr-av-*</c> rules these values came from were
-    /// <b>scoped</b> to <c>UsersPage.razor</c>, and scoped CSS does not cross a component boundary — a
+    /// <b>It has to be a value, not a class.</b> Scoped CSS does not cross a component boundary — a
     /// <c>Class</c> handed to a component would compile, render, and silently produce the default
-    /// neutral tint on every row. Those rules, and the <c>AvatarClass</c> helper that named them, are
-    /// <b>deleted</b> rather than left behind: the page no longer renders a plain
-    /// <c>&lt;span class="avatar"&gt;</c> anywhere, so a surviving rule would be dead and unreachable
-    /// while still reading as the source of truth.
+    /// neutral tint on every row. No CSS rule restates these values: a dead rule would still read as
+    /// the source of truth.
     /// </para>
     /// </summary>
     public static string AvatarBg(string role) => role.ToLowerInvariant() switch

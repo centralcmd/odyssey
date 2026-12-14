@@ -2,10 +2,8 @@
     OdsListStatus — the one loading / refetching / error / empty state machine every list
     surface renders (Odyssey Design System · list states).
 
-    A list has four states before it has rows, and every page used to assemble them by hand
-    in one of two competing dialects (a MudOverlay spinner over the table, or a full-page
-    spinner plus a MudProgressLinear refetch bar) — which is how a failed load came to render
-    as "nothing here yet" on eight pages (issue #364 defect 2). This component owns all four,
+    A list has four states before it has rows, and a page assembling them by hand can render a
+    failed load as "nothing here yet" (issue #364 defect 2). This component owns all four,
     in precedence order:
 
       1. Loading   — the FIRST fetch, nothing to show yet: a centered spinner.

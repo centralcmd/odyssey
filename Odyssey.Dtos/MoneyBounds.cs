@@ -10,7 +10,7 @@ namespace Odyssey.Dtos;
 /// Without these bounds a value outside the column's precision reached MariaDB and failed there
 /// (error 1264, out of range) as a <c>500</c>, and a rate below half the rate column's smallest step
 /// passed <c>Rate &gt; 0</c> and was stored as <c>0.00000000</c> — silently zeroing every conversion
-/// through it. Both are compile-time bounds, so they belong in <c>[Range]</c> (CLAUDE.md), where model
+/// through it. Both are compile-time bounds, so they belong in <c>[Range]</c> (docs/architecture/settings.md), where model
 /// validation turns them into a <c>400</c> before the service runs.
 /// </para>
 /// <para>

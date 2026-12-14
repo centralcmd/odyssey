@@ -214,9 +214,9 @@ public sealed record SystemSettingsUpdate
     /// materialised-fetch caps carry: each row is its own rendered block in an always-open region.
     ///
     /// <para>
-    /// Since issue #159 the cap applies to the outgoing charges and the incoming receipts SEPARATELY,
-    /// so a file with many charges cannot starve the receipts. The bound itself is unchanged; the
-    /// worst-case row count for that part of the payload doubles.
+    /// The cap applies to the outgoing charges and the incoming receipts SEPARATELY (issue #159), so a
+    /// file with many charges cannot starve the receipts; the worst-case row count for that part of the
+    /// payload is twice the bound.
     /// </para>
     /// </summary>
     [Range(SystemSettingsBounds.ContractMaxSummaryChargesMin,
@@ -253,11 +253,11 @@ public sealed record SystemSettingsUpdate
     public int? FileStorageMaxUploadMegabytes { get; set; }
 
     // ---------------------------------------------------------------------------------------------
-    // The last compiled-in tuning constants (issue #434).
+    // The tuning settings (issue #434).
     //
     // [Range] IS the bound for all six bounded keys here — there is no second RequestCapCeilings
     // validator, deliberately. Model validation runs FIRST, so a validator whose limit equalled the
-    // range limit could never fire; that layer was deleted rather than left decorative (§9). The
+    // range limit could never fire, so it would only be decorative (§9). The
     // photo/upload ceilings keep theirs because those are runtime- or cross-assembly-derived and
     // genuinely cannot live in an attribute.
     //
@@ -269,7 +269,7 @@ public sealed record SystemSettingsUpdate
     //   * EmailMaxTrackedRecipients                     min = default → raise-only
     //
     // Widening one of those ranges "so a ceiling has something to reject" is the tempting fix that
-    // would re-open the write amplification the tighten-only conversion closed. A guard test asserts
+    // would re-open the write amplification tighten-only exists to prevent. A guard test asserts
     // the pinned end equals the shared default, which makes that change fail the build.
     // ---------------------------------------------------------------------------------------------
 
@@ -429,7 +429,7 @@ public sealed record SystemSettingsUpdate
     /// The 128 is a <strong>static</strong> bound and therefore belongs in this attribute rather than
     /// in a <c>RequestCapCeilings</c> validator. <c>FileAnalysisJob.AnalyzerModel</c> is
     /// <c>[StringLength(256)]</c>, so 128 is strictly tighter and the entity bound can never fire — a
-    /// ceiling validator against 256 would be exactly the decorative ceiling <c>CLAUDE.md</c> warns
+    /// ceiling validator against 256 would be exactly the decorative ceiling <c>docs/architecture/settings.md</c> warns
     /// about. A guard test asserts <c>128 &lt;= 256</c> against the entity's own attribute so the
     /// relationship cannot silently invert.
     /// </para>

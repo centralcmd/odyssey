@@ -74,7 +74,7 @@ public sealed record ContractRunRateTypeRow
 /// (<c>Value ÷ IntervalCount × periods</c>) and converted to <see cref="BaseCurrency"/>.
 ///
 /// <para>
-/// Since issue #159 each term also says which way its money moves, and the two sides are reported
+/// Each term also says which way its money moves (issue #159), and the two sides are reported
 /// separately: <b>no gross total ever mixes directions</b>. <see cref="Monthly"/>/<see cref="Yearly"/>/
 /// <see cref="ByType"/> count outgoing terms only, <see cref="IncomingMonthly"/>/
 /// <see cref="IncomingYearly"/>/<see cref="IncomingByType"/> incoming terms only, and the one figure
@@ -171,8 +171,8 @@ public sealed record UnconvertedContract
 
 /// <summary>
 /// A derived next money movement: the soonest occurrence of one of a contract's in-force periodic fee
-/// terms — a charge or, since issue #159, a receipt. The record's name predates direction and is kept
-/// rather than renamed: it carries one dated movement either way, and which way is said by the list it
+/// terms — a charge or a receipt. Named for charges, but it carries one dated movement either way, and
+/// which way is said by the list it
 /// appears in (<see cref="ContractSummary.UpcomingCharges"/> or
 /// <see cref="ContractSummary.UpcomingReceipts"/>) rather than by a field on the row. The occurrence is
 /// projected from that term's cadence anchor (<c>AnchorDate</c>, else <c>EffectiveFrom</c>) and never
@@ -234,7 +234,7 @@ public sealed record ContractSummary
 
     /// <summary>
     /// The soonest OUTGOING movement of each contract inside the look-ahead window. Bounded by
-    /// <c>ContractMaxSummaryCharges</c>, which since issue #159 bounds each list separately so a file
+    /// <c>ContractMaxSummaryCharges</c>, which bounds each list separately so a file
     /// with many charges cannot starve <see cref="UpcomingReceipts"/>.
     /// </summary>
     public List<ContractUpcomingCharge> UpcomingCharges { get; set; } = new();

@@ -12,7 +12,7 @@ namespace Odyssey.E2ETests.Api;
 /// Exercises <c>DELETE /api/contacts/{id}</c> end to end over real HTTP → <c>ContactsController</c> →
 /// the DI-resolved <c>ContactService</c>/<c>IContactReferenceGuard</c> → real MariaDB. The guard runs in
 /// front of the database's own cross-module foreign keys (SET NULL for the optional contact links,
-/// CASCADE for contract parties). No key to a contact is RESTRICT any more; the one rule that still
+/// CASCADE for contract parties). No key to a contact is RESTRICT; the one rule that
 /// blocks a delete — a <c>Beneficiary</c> contract party — is the guard's alone, and it answers with an
 /// explained 409. That is behaviour EF InMemory cannot run (the guard uses ExecuteUpdate/ExecuteDelete)
 /// and that the direct-service integration tests exercise without the controller/DI wiring. These fill

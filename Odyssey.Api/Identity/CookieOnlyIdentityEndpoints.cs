@@ -7,7 +7,7 @@ namespace Odyssey.Api.Identity;
 /// its permission claims frozen at issue time.
 /// </summary>
 /// <remarks>
-/// Removing the bearer handler is the structural half — a token can no longer be minted or accepted.
+/// Registering no bearer handler is the structural half — a token cannot be minted or accepted.
 /// These filters are the contract half: without them <c>/login?useCookies=false</c> would reach
 /// <c>SignInAsync</c> against a scheme that is not registered and <c>/refresh</c> would dereference
 /// bearer options that were never configured, and both would surface as a <c>500</c>. They are

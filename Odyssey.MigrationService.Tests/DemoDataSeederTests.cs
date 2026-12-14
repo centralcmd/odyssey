@@ -101,7 +101,6 @@ public class DemoDataSeederTests(DemoDataSeederTests.SeededOnce seededOnce, Demo
         Assert.False(await finance.Contacts.AnyAsync(c => c.AvatarFileId != null));
 
         // Every seeded contact has a non-null, unique ExternalUid (issue #338 §6, AC #9).
-        // Contacts moved to OdysseyContext (issue #325 follow-up).
         var journalForContacts = scope.ServiceProvider.GetRequiredService<OdysseyContext>();
         var externalUids = await journalForContacts.Contacts.Select(c => c.ExternalUid).ToListAsync();
         Assert.All(externalUids, uid => Assert.False(string.IsNullOrWhiteSpace(uid)));
@@ -214,7 +213,7 @@ public class DemoDataSeederTests(DemoDataSeederTests.SeededOnce seededOnce, Demo
         using var scope = provider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<OdysseyContext>();
 
-        // Since issue #190 the card's terms sit on the Loan contract created for it, named after it.
+        // Per issue #190, the card's terms sit on the Loan contract created for it, named after it.
         var cardContractId = await context.Contracts
             .Where(c => c.Name == TestData.Catalog.Accounts.TravelRewardsCard)
             .Select(c => c.ContractId)

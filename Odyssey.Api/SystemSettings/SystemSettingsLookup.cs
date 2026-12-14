@@ -7,31 +7,27 @@ using Odyssey.Dtos;
 namespace Odyssey.Api.SystemSettings;
 
 /// <summary>
-/// Backs <see cref="ISystemSettingsLookup"/> for the finance domain's hot read paths (issue #349,
-/// extended by issue #421 Wave 3 and issue #437): a 30s <see cref="IMemoryCache"/> TTL bounds
-/// cross-instance staleness without a measurable regression versus the cached-forever options reads it
-/// replaced. <see cref="SystemSettingsService.UpdateAsync"/> evicts the matching cache entry
+/// Backs <see cref="ISystemSettingsLookup"/> for the finance domain's hot read paths (issue #349): a
+/// 30s <see cref="IMemoryCache"/> TTL bounds cross-instance staleness.
+/// <see cref="SystemSettingsService.UpdateAsync"/> evicts the matching cache entry
 /// synchronously on the writing instance the moment a field actually changes.
 ///
 /// <para>
-/// <strong>Issue #437 hardened all three read paths, and each part closes a live defect.</strong>
+/// <strong>What each read path guarantees (issue #437):</strong>
 /// </para>
 ///
 /// <list type="number">
 /// <item>
-/// <strong>A real logger.</strong> <c>ReadAsync</c> wrote failures to
-/// <c>System.Diagnostics.Debug.WriteLine</c>, which is invisible in any deployed configuration.
+/// <strong>A real logger.</strong> Failures are logged, never written somewhere invisible in a
+/// deployed configuration.
 /// </item>
 /// <item>
-/// <strong>Absent is distinguished from failed.</strong> The read returned <c>[]</c> on failure, so
-/// "row absent" (healthy — resolves to the compiled default) and "query failed" (degraded) were
-/// indistinguishable, and the two cannot both hold under one signal.
+/// <strong>Absent is distinguished from failed.</strong> "Row absent" (healthy — resolves to the
+/// compiled default) and "query failed" (degraded) cannot both hold under one signal.
 /// </item>
 /// <item>
-/// <strong>Real bounds.</strong> The old <c>Cap()</c> ended in <c>Math.Min(parsed, int.MaxValue)</c>
-/// — a no-op — so none of the five keys using it had a read-path bound at all. Some keys did not
-/// even use it: they went through a throwing <c>int.Parse</c>, so a corrupt row was a live
-/// <c>500</c>.
+/// <strong>Real bounds.</strong> Every key is clamped to its shared bound pair on the read path, and a
+/// corrupt row never throws.
 /// </item>
 /// <item>
 /// <strong>A last-known-good watermark carrying the TTL.</strong> Written <em>with</em> the 30-second
@@ -44,7 +40,7 @@ namespace Odyssey.Api.SystemSettings;
 ///
 /// <para>
 /// Parsing, clamping, the watermark and the throttled logging are <see cref="IntSettingResolver"/>'s,
-/// shared with every other settings lookup (issue #287 H1) so the copies cannot drift again.
+/// shared with every other settings lookup (issue #287 H1) so there are no copies to drift.
 /// </para>
 ///
 /// <para>

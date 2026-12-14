@@ -373,17 +373,14 @@ public static partial class OdsTypeRegistries
     }
 
     /// <summary>
-    /// ContractEventType — what kind of thing HAPPENED to an agreement (issue #138, extended by
-    /// issue #154). Mirrors the DS <c>contractEventTypes</c> registry and the C#
+    /// ContractEventType — what kind of thing HAPPENED to an agreement (issue #138). Mirrors the DS <c>contractEventTypes</c> registry and the C#
     /// <c>ContractEventType</c> enum.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// <b>This is READING order, and it is no longer ordinal order.</b> It used to be both, because
-    /// <c>Other</c> happened to carry the last ordinal as well as being the catch-all. Issue #154
-    /// appended nine members at 9–17 while <c>Other</c> kept 8 — an ordinal is a wire and persistence
-    /// contract and is never renumbered — so the two orders have parted company here exactly as they
-    /// already had on <see cref="ContractTypes"/>.
+    /// <b>This is READING order, not ordinal order.</b> Nine members sit at ordinals 9–17 while the
+    /// catch-all <c>Other</c> holds 8 (issue #154) — an ordinal is a wire and persistence contract and is
+    /// never renumbered — so the two orders differ here exactly as they do on <see cref="ContractTypes"/>.
     /// </para>
     /// <para>
     /// <b><c>Other</c> must therefore stay the LAST entry.</b> <see cref="ContractEventTypeOf"/>

@@ -24,7 +24,7 @@ public partial class OnboardingPage
 
     private IJSObjectReference? _js;
 
-    // Source order used to move focus to the first offending field on a failed save (spec §3 a11y).
+    // Source order, used to move focus to the first offending field on a failed save (spec §3 a11y).
     private static readonly (string Field, string Id)[] FocusOrder =
     [
         (nameof(ProfileDto.FirstName), "onb-first"),

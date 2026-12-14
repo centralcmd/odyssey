@@ -83,7 +83,7 @@ public sealed record IntSettingSpec(
 /// after a <em>natural</em> expiry finds no live watermark and resolves against the cold value
 /// (<see cref="IntSettingSpec.ColdFallback"/>, else the shipped default), so an administrator-tightened
 /// cap reads as the shipped default for the length of that fault. Lengthening the watermark's TTL would
-/// close that gap at the cost of the rule above; that trade is a CLAUDE.md decision, not this type's.
+/// close that gap at the cost of the rule above; that trade is a docs/architecture/settings.md decision, not this type's.
 /// </para>
 ///
 /// <para>

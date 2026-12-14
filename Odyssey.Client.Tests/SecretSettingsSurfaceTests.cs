@@ -251,7 +251,7 @@ public class SecretSettingsSurfaceTests
     }
 
     /// <summary>
-    /// There is no Credentials group any more, and nothing renders one. The rows are found by TYPE
+    /// There is no Credentials group, and nothing renders one. The rows are found by TYPE
     /// wherever they sit, which is what lets grouping stay a presentation choice.
     /// </summary>
     [Fact]

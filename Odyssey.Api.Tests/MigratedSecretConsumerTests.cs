@@ -374,7 +374,7 @@ public class MigratedSecretConsumerTests
     ///
     /// <para>
     /// A source-lint, because the property is one of ordering in the shared registration
-    /// (<c>FileAnalysisServiceCollectionExtensions</c>, since issue #444) and
+    /// (<c>FileAnalysisServiceCollectionExtensions</c>, issue #444) and
     /// <c>IHttpClientFactory</c> exposes no way to inspect a built pipeline's handler order. Nothing
     /// depends on it today — <c>AddStandardResilienceHandler()</c>'s default predicates match
     /// <c>HttpRequestException</c> and timeouts, not a custom

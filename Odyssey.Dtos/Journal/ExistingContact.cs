@@ -11,11 +11,10 @@ namespace Odyssey.Dtos.Journal;
 ///
 /// <para>
 /// <b>Every member of this projection is gated by <c>contacts.read</c> and is reachable through no
-/// other claim</b> (issue #48 §10.2). That was previously stated as if it followed from the DTO's
-/// own shape; it does not. <c>IContactLookup.ResolveContactsAsync</c> used to hand this whole record
-/// to the finance read paths, so a caller holding only <c>transactions.read</c>, <c>accounts.read</c>
-/// or <c>budgets.read</c> received it. That path now returns <see cref="ContactEmbed"/> — two members
-/// and nothing else — which is what makes the sentence above true. Do not widen it back.
+/// other claim</b> (issue #48 §10.2). That does not follow from the DTO's own shape: it holds because
+/// the finance read paths (<c>transactions.read</c>, <c>accounts.read</c>, <c>budgets.read</c>) get
+/// <see cref="ContactEmbed"/> from <c>IContactLookup.ResolveContactsAsync</c> — two members and nothing
+/// else — never this record. Do not widen that lookup to return this.
 /// </para>
 /// </summary>
 public sealed record ExistingContact

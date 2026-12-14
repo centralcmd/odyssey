@@ -153,7 +153,7 @@ public class CalendarIcsStreamingServiceTests : IcsServiceTestBase
     {
         var calendar = await CreateCalendarAsync("Capped");
         var series = await CreateSeriesAsync(calendar, "Six", count: 6);
-        // An edited occurrence is a RECURRENCE-ID component since issue #519, so every one of the three exports below
+        // An edited occurrence is a RECURRENCE-ID component (issue #519), so every one of the three exports below
         // plans more than one VEVENT.
         await WithContextAsync(async db =>
         {

@@ -11,7 +11,7 @@
     min-width: 0;
 }
 
-/* ── Role-permission claim chips ── moved here from Users.razor.css with the markup they style.
+/* ── Role-permission claim chips ── scoped to the markup they style.
    The surrounding .acct-detail / .meta-* overrides stay on the page, which already reaches them
    through `.usr-detail-cell ::deep`. */
 .usr-claims-pad {

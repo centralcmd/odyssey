@@ -50,7 +50,7 @@
 
     @* Declared figures are money, so each carries the statement's base currency inside the control,
        locked — a figure in another currency would not belong to this statement. They read the same
-       on create and on edit: the collapsed create-only subset is gone. *@
+       on create and on edit. *@
     <OdsSectionDivider Label="Declared figures" Meta="from the official statement" HeadingLevel="0" />
     <OdsFormRow>
         <OdsMoneyField Label="Total assets" @bind-Value="_totalAssetsText" AllowNegative="false"

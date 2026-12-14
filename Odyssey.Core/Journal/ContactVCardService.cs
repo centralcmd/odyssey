@@ -24,9 +24,8 @@ namespace Odyssey.Core.Journal;
 /// </summary>
 public partial class ContactVCardService
 {
-    // The repeatable-property bound was a `private const 200` here until issue #434 (key 12). It is
-    // now admin-editable and TIGHTEN-ONLY, because the cost it guards is worse than the O(N^2) sibling
-    // re-query the original comment described: ContactService.CreateAddress/CreateEmail/CreatePhone each
+    // The repeatable-property bound is admin-editable and TIGHTEN-ONLY (issue #434 key 12), because the
+    // cost it guards is worse than an O(N^2) sibling re-query: ContactService.CreateAddress/CreateEmail/CreatePhone each
     // perform a sibling ToListAsync AND their own SaveChangesAsync per property, and that is multiplied
     // by ContactVCardMaxImportEntries, which ships "unlimited". Any numeric ceiling above 200 would be a
     // guess about a product of three unbounded terms, so the raise direction is removed instead.

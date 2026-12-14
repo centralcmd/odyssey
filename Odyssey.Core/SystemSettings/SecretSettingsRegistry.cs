@@ -90,9 +90,9 @@ public sealed class SecretSettingsRegistry
         },
 
         // Wave 4. The key whose dominant risk is LOSS, not disclosure: nothing re-issues it, and every
-        // consent row already pseudonymised with it becomes permanently un-re-derivable. Moving it in
-        // makes its durability depend on the database backup AND the Data Protection keys volume where
-        // it used to depend on one environment variable — an accepted trade, paid for by the export
+        // consent row already pseudonymised with it becomes permanently un-re-derivable. Storing it here
+        // makes its durability depend on the database backup AND the Data Protection keys volume rather
+        // than on one environment variable — an accepted trade, paid for by the export
         // instruction in the Clear confirmation and by the keys-volume backup guidance in
         // docs/deployment.md.
         new SecretSettingDescriptor

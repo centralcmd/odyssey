@@ -265,7 +265,7 @@ public sealed class FileAnalysisExtractionRunner(
             return false;
         }
 
-        // Inline comparison against the sentinel (CLAUDE.md): EF translates no arbitrary static method call,
+        // Inline comparison against the sentinel (docs/architecture/images.md): EF translates no arbitrary static method call,
         // and only an ADMINISTRATIVE disable counts — a transient lockout does not stop a consented analysis.
         var user = await context.Users.AsNoTracking()
             .Where(u => u.Id == userId)

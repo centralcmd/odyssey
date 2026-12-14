@@ -11,9 +11,9 @@ namespace Odyssey.Core.Finance;
 ///
 /// <para>
 /// <b>Why these two live here.</b> <c>AccountEstimateService</c> and <c>PropertyEstimateService</c> are
-/// sibling services over sibling tables. Since issue #718 (DU-3) they share their whole flow, scalar checks
-/// included (non-negative value, owner-currency match), through <c>OwnedEstimateService</c>; these two rules
-/// predate that and stay here because they are also read outside the estimate services — the list sort's
+/// sibling services over sibling tables. They share their whole flow, scalar checks included (non-negative
+/// value, owner-currency match), through <c>OwnedEstimateService</c> (issue #718 DU-3); these two rules
+/// live here because they are also read outside the estimate services — the list sort's
 /// <see cref="CurrentValue{TOwner, T}"/> and the net-worth history. A divergence in either rule fails
 /// <em>silently</em> — a duplicate one surface forbids is permitted on another, or the same data returns a
 /// different "current" number — so both live once.

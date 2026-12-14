@@ -18,7 +18,7 @@ namespace Odyssey.Dtos;
 /// </para>
 ///
 /// <para>
-/// This is the same vocabulary/mapping split <c>CLAUDE.md</c> documents for
+/// This is the same vocabulary/mapping split <c>docs/architecture/settings.md</c> documents for
 /// <see cref="Authorization.PermissionClaims"/>: the shared half carries values everybody needs,
 /// while the server-only half (<c>SystemSettingsKeys</c>) keeps the key strings, <c>AllKeys</c> and
 /// the parse/format helpers.
@@ -91,9 +91,8 @@ public static class SystemSettingsDefaults
 
     // ── Transactional email (issue #421 Wave 2), mirroring today's shipped values ────────────────
 
-    // The SMTP transport and the public link origin (issue #8). These four mirror the shipped
-    // EmailOptions defaults the class carried before it was deleted — with one difference that is
-    // the whole point: there is NO configuration to fall back to any more, so an empty host is not a
+    // The SMTP transport and the public link origin (issue #8). There is NO configuration to fall
+    // back to, so an empty host is not a
     // stand-in for "read it from the environment", it IS the value, and it means mail is not
     // configured on this deployment. A fresh deployment therefore sends nothing until an
     // administrator sets a host at /settings; that window is documented in docs/deployment.md and
