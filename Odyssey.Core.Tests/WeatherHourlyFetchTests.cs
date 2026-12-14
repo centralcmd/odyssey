@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Odyssey.Core.Jobs;
 using Odyssey.Context;
 using Odyssey.Context.Secrets;
 using Odyssey.Core.Weather;
@@ -73,7 +74,8 @@ public class WeatherHourlyFetchTests
         public async Task ResolveDailyAsync(Guid pointId, string daily = "SN18700")
         {
             await using var context = H.NewContext();
-            foreach (var group in WeatherStationGroups.All)
+            var resolved = await context.WeatherStations.Where(s => s.WeatherPointId == pointId).Select(s => s.Group).ToListAsync();
+            foreach (var group in WeatherStationGroups.All.Except(resolved))
             {
                 context.WeatherStations.Add(new WeatherStation
                 {
@@ -116,6 +118,27 @@ public class WeatherHourlyFetchTests
             await using var context = H.NewContext();
             (await context.WeatherPointSchedules.SingleAsync()).HourlyCheckedAtUtc = H.Time.GetUtcNow().UtcDateTime;
             await context.SaveChangesAsync();
+        }
+
+        /// <summary>The scheduler over the same store, with this fixture's hourly source and pause.</summary>
+        public WeatherScheduleJob Job()
+        {
+            var services = new ServiceCollection()
+                .AddScoped(_ => H.NewContext())
+                .AddScoped(sp => new WeatherFetchService(
+                    sp.GetRequiredService<OdysseyContext>(), H.Forecasts, H.Observations, H.Settings, H.Secrets, H.Time,
+                    catalogue: H.Catalogue, pause: Pause))
+                .AddScoped(sp => new WeatherHourlyFetchService(
+                    sp.GetRequiredService<OdysseyContext>(), Source, H.Settings, H.Secrets, Pause, H.Time,
+                    NullLogger<WeatherHourlyFetchService>.Instance))
+                .AddSingleton<IWeatherFrostPause>(Pause)
+                .AddSingleton<IWeatherSettingsLookup>(H.Settings)
+                .AddSingleton<ISecretSettingsReader>(H.Secrets)
+                .AddSingleton<IWeatherObservationSource>(H.Observations)
+                .AddWeatherFeedsFor(H)
+                .AddJobRunRecordingWith(H.Time)
+                .BuildServiceProvider();
+            return new WeatherScheduleJob(services.GetRequiredService<IServiceScopeFactory>(), H.Time, NullLogger<WeatherScheduleJob>.Instance);
         }
 
         public void Dispose() => H.Dispose();
@@ -535,6 +558,60 @@ public class WeatherHourlyFetchTests
         Assert.Equal([first], await WeatherHourlyQueue.ServedAsync(f.H.NewContext(), 1, CancellationToken.None));
         Assert.False(await f.RunAsync(second));
         Assert.Empty(f.Source.Calls);
+    }
+
+    // ── The scheduler ─────────────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task The_hourly_step_runs_only_in_a_call_where_the_daily_step_sent_nothing()
+    {
+        using var f = new Fixture();
+        var id = await f.CreateAsync(true, W("2026-10-01"));
+        var job = f.Job();
+
+        // The daily step still has its station lookups to send: each tick's call is the daily one's.
+        await job.RunOnceAsync(CancellationToken.None);
+        Assert.Single(f.H.Observations.LookedUp);
+        Assert.Empty(f.Source.Calls);
+
+        await f.ResolveDailyAsync(id);
+        await using (var context = f.H.NewContext())
+        {
+            (await context.WeatherPoints.SingleAsync()).StationResolvedAtUtc = f.H.Time.GetUtcNow().UtcDateTime;
+            var schedule = await context.WeatherPointSchedules.SingleAsync();
+            schedule.NextObservationFetchAfterUtc = f.H.Time.GetUtcNow().UtcDateTime.AddDays(1);
+            await context.SaveChangesAsync();
+        }
+
+        f.H.Time.Advance(WeatherScheduleJob.Tick);
+        await job.RunOnceAsync(CancellationToken.None);
+        Assert.Equal(["candidates:Temperature"], f.Source.Calls);
+    }
+
+    [Fact]
+    public async Task A_frost_pause_holds_the_whole_observation_pass()
+    {
+        using var f = new Fixture();
+        var id = await f.CreateAsync(true, W("2026-10-01"));
+        await f.Pause.RaiseAsync(TimeSpan.FromHours(1), f.H.Time.GetUtcNow().UtcDateTime, CancellationToken.None);
+
+        await f.Job().RunOnceAsync(CancellationToken.None);
+
+        Assert.Empty(f.H.Observations.LookedUp);
+        Assert.Empty(f.Source.Calls);
+    }
+
+    [Fact]
+    public async Task A_daily_rate_limit_raises_the_shared_pause()
+    {
+        using var f = new Fixture();
+        await f.CreateAsync(true, W("2026-10-01"));
+        f.H.Observations.Lookup = _ => new StationLookupResult(false, null, WeatherFetchFailureKind.RateLimited, TimeSpan.FromMinutes(20));
+
+        await f.Job().RunOnceAsync(CancellationToken.None);
+
+        var now = f.H.Time.GetUtcNow().UtcDateTime;
+        Assert.Equal(now.AddMinutes(20), await WeatherFrostPause.UntilAsync(f.H.NewContext(), now, CancellationToken.None));
     }
 
     // ── Purge and move ────────────────────────────────────────────────────────────────────────────

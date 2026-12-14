@@ -39,7 +39,9 @@ is the property's address. Every key to `Locations` is `RESTRICT`. Six rules are
   reads every address. Logs carry ids and counts only — never a name, address or detail.
 
 **Weather is kept per weather POINT, and a place uses its NEAREST point** (issues #387, #665). `WeatherPoint` is a
-named position with its own versioned sites, schedule and data; every weather table is keyed on `WeatherPointId`.
+named position with its own versioned sites, schedule and data; every weather table is keyed on `WeatherPointId`,
+except two instance-wide ones: `WeatherProviderPauses` (the shared Frost pause) and `WeatherCapGates` (the cap-check
+row locks).
 Nothing links a place to a point: `Locations` has no weather column. Rules that are easy to get backwards:
 
 - **One matcher, `NearestWeatherPoint` (`Odyssey.Core/Weather/`).** Every read that turns a place into a point — the
@@ -127,9 +129,34 @@ answers air quality hour by hour (`Hour`). It is
 - **Clock times are unwrapped minutes from local midnight** (a sunset after midnight is > 1 440), so a mean never folds
   across midnight. Moonrise and moonset are `Day`-only (`null` otherwise); a long mean of moon illumination trends to
   ~50 %, which is correct, not a bug.
-- **`Hour` reads the air-quality store alone**, the only store that holds hours: one query, each owned stored hour up to
-  now its own period (`start` = `end` = its local date), unfolded, stamped with `at` — its local start **with the
-  offset**, so the two 02:00 hours of a daylight-saving fall-back stay apart. Every other measure is null; the observed
-  and astronomy stores are not queried. It is as uncapped as the rest (§7.9): an all-time hourly read is one period per
-  stored hour.
+- **`Hour` merges the two stores that hold hours**, measured hours (`WeatherObservationHours`) and air quality (issue
+  #724): one query each, each owned stored hour up to now its own period (`start` = `end` = its local date), unfolded,
+  merged by UTC instant and stamped with `at` — its local start **with the offset**, so the two 02:00 hours of a
+  daylight-saving fall-back stay apart. The daily observed and astronomy stores are not queried. The measured hours are
+  held as a slim 24-byte list; the air-quality hours stream, and the HTTP body streams too
+  (`WeatherHistoryStreamResponse`, server-only, `periods` first): everything that can be a problem response runs before
+  the first byte. `minTempC`/`maxTempC` are null at `Hour` (one temperature per hour); `history.hourlyStations` (no
+  station id) is present at `Hour` only. One `Hour` read in flight per user (`WeatherRateLimiting.HistoryPolicy`, fail
+  closed on the `resolution` value). It is as uncapped as the rest (§7.9).
 - **`airQualityBasis` is always `Forecast`:** MET serves air quality as a model forecast, never a measurement.
+
+**Hourly measured weather is a per-point opt-in** (issue #724): `HourlyHistoryEnabled`, in effect only with
+`HistoryEnabled` and no purge. Rules that are easy to get backwards:
+
+- **One Frost request per call, still.** The hourly step (`WeatherHourlyFetchService`) runs in the observation pass only
+  when the daily step sent nothing for the point; the scheduler's due query offers a point when either step is due.
+- **One shared, persisted Frost pause** (`WeatherFrostPause`): a `429` on any Frost call — daily fetch, daily lookup,
+  catalogue fill, hourly — pauses all of them for `Retry-After` clamped to 24 h (15 min without one), never shortened.
+- **Every hourly request is claimed against a per-point UTC-day budget** (`WeatherHourlyDailyRequestLimit`, kept across
+  a purge, a move and a switch). Points beyond `WeatherMaxTrackedPoints` (by `HourlyHistoryEnabledAt`, then id) are not
+  served; switching one on beyond it is a `422` keyed `hourlyHistoryEnabled`, counted under the `WeatherCapGates` row
+  lock with a locking read (the snapshot predates the lock). A held gate is a `503` with `Retry-After: 2`.
+- **The hourly station is matched per group in two calls** and prefers the daily station. A daily station change
+  deletes the group's hourly match and, when it had a station, the current site's hourly coverage. A move resets the
+  match and the progress; an empty match is retried after 7 days.
+- **Coverage never covers the newest 7 complete local days**: they are re-checked every 6 h. Older windows backfill
+  newest-first in chunks that halve on an oversized answer (no backoff, ceiling remembered) and double on success;
+  an oversized single day is covered empty, so the backfill always ends.
+- **Hours are stored only for the site that owns the instant**, merged per group: a null never overwrites, a value
+  overwrites only from the row's own station or after the group changed station. Purge deletes them in batches of
+  10 000; a history-only purge also removes the match and coverage by hand (the point stays, so nothing cascades).
