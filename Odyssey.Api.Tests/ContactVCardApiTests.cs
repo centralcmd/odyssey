@@ -360,7 +360,7 @@ public class ContactVCardApiTests(ContactVCardApiTests.Host host) : SharedApiHos
         // the service directly with a raw contentLength. This posts an actual oversized multipart body
         // and confirms the transport itself rejects it, then confirms a same-shape body under the cap
         // still succeeds (so a rejection above isn't just "everything is broken").
-        await using var factory = new ApiFactory(
+        var factory = Factory.ForCaller(
             [.. ReadWrite, PermissionClaims.SystemSettingsRead, PermissionClaims.SystemSettingsSecurityUpdate]);
         using var client = factory.CreateClient();
         (await client.PutAsJsonAsync("/api/system-settings", new SystemSettingsUpdate

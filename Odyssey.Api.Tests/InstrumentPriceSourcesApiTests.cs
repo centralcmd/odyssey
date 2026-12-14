@@ -183,27 +183,24 @@ public class InstrumentPriceSourcesApiTests(InstrumentPriceSourcesApiTests.Host 
     [Fact]
     public async Task The_surface_needs_system_settings_read_and_the_write_also_needs_update()
     {
-        await using var admin = new ApiFactory(Admin);
+        var admin = Factory.ForCaller(Admin);
         using var adminClient = admin.CreateClient();
         var instrument = await CreateAsync(adminClient);
 
         // An Owner: every instrument claim, no system-settings claim.
-        await using var owner = new ApiFactory(
-            [PermissionClaims.InstrumentsRead, PermissionClaims.InstrumentsUpdate, PermissionClaims.InstrumentPricesRead], sharing: admin);
-        using var ownerClient = owner.CreateClient();
+        using var ownerClient = admin.ClientFor(
+            [PermissionClaims.InstrumentsRead, PermissionClaims.InstrumentsUpdate, PermissionClaims.InstrumentPricesRead]);
         Assert.Equal(HttpStatusCode.Forbidden, (await ownerClient.GetAsync(Route)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await ownerClient.GetAsync($"{Route}/bindings/{instrument.InstrumentId}")).StatusCode);
 
         // A settings reader who cannot write.
-        await using var reader = new ApiFactory([PermissionClaims.InstrumentsRead, PermissionClaims.SystemSettingsRead], sharing: admin);
-        using var readerClient = reader.CreateClient();
+        using var readerClient = admin.ClientFor([PermissionClaims.InstrumentsRead, PermissionClaims.SystemSettingsRead]);
         Assert.Equal(HttpStatusCode.OK, (await readerClient.GetAsync(Route)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden,
             (await readerClient.PutAsJsonAsync($"{Route}/bindings/{instrument.InstrumentId}", Bindings((FakePrimarySource.DeclaredKey, "EQNR.OL")))).StatusCode);
 
         // The bindings embed instrument fields, so they need instruments.read as well.
-        await using var noInstruments = new ApiFactory([PermissionClaims.SystemSettingsRead], sharing: admin);
-        using var noInstrumentsClient = noInstruments.CreateClient();
+        using var noInstrumentsClient = admin.ClientFor([PermissionClaims.SystemSettingsRead]);
         Assert.Equal(HttpStatusCode.Forbidden, (await noInstrumentsClient.GetAsync($"{Route}/bindings/{instrument.InstrumentId}")).StatusCode);
     }
 

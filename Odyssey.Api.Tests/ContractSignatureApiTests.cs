@@ -442,12 +442,11 @@ public class ContractSignatureApiTests(ContractSignatureApiTests.Host host) : Sh
     [Fact]
     public async Task TheStampsRideTheExistingClaims()
     {
-        await using var write = new ApiFactory(ReadWrite);
+        var write = Factory.ForCaller(ReadWrite);
         using var writer = write.CreateClient();
         var id = await CreateAsync(writer);
 
-        await using var read = new ApiFactory(ReadOnly);
-        using var reader = read.CreateClient();
+        using var reader = write.ClientFor(ReadOnly);
 
         // contracts.read reaches all three read surfaces …
         (await reader.GetAsync(Path)).EnsureSuccessStatusCode();

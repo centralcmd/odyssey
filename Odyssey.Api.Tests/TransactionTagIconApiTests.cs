@@ -142,8 +142,7 @@ public class TransactionTagIconApiTests(TransactionTagIconApiTests.Host host) : 
     [Fact]
     public async Task Put_without_the_update_claim_is_forbidden_whatever_the_body()
     {
-        await using var factory = new OdysseyApiFactory(
-            [PermissionClaims.TransactionTagsRead, PermissionClaims.TransactionTagsCreate]);
+        var factory = Factory.ForCaller([PermissionClaims.TransactionTagsRead, PermissionClaims.TransactionTagsCreate]);
         var tagId = await SeedTagAsync(factory, "Groceries", null);
         using var client = factory.CreateClient();
 

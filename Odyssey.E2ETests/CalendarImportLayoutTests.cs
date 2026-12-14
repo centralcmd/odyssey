@@ -21,29 +21,20 @@ public sealed class CalendarImportLayoutTests(StackFixture fixture) : IAsyncLife
 {
     private const string Uid = "odyssey-e2e-517-layout@example.test";
 
-    private IPlaywright? playwright;
+    // The collection's one browser, owned and closed by the fixture (issue #725).
     private IBrowser? browser;
 
-    public async Task InitializeAsync()
+    public Task InitializeAsync()
     {
-        if (!fixture.Available)
+        if (fixture.Available)
         {
-            return;
+            browser = fixture.Browser;
         }
 
-        playwright = await Playwright.CreateAsync();
-        browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
+        return Task.CompletedTask;
     }
 
-    public async Task DisposeAsync()
-    {
-        if (browser is not null)
-        {
-            await browser.DisposeAsync();
-        }
-
-        playwright?.Dispose();
-    }
+    public Task DisposeAsync() => Task.CompletedTask;
 
     private static string Ics(bool cancelled) =>
         string.Join("\r\n",

@@ -145,7 +145,7 @@ public class ExchangeRateSyncApiTests(ExchangeRateSyncApiTests.Host host) : Shar
     [Fact]
     public async Task Every_caller_gets_the_derived_status_but_only_a_settings_reader_gets_the_sync_projection()
     {
-        await using var admin = new ApiFactory([.. Admin, PermissionClaims.CurrenciesRead]);
+        var admin = Factory.ForCaller([.. Admin, PermissionClaims.CurrenciesRead]);
         await SeedAsync(admin);
         using (var adminClient = admin.CreateClient())
         {
@@ -161,7 +161,8 @@ public class ExchangeRateSyncApiTests(ExchangeRateSyncApiTests.Host host) : Shar
             Assert.All(bySync.Items, item => Assert.NotNull(item.Status));
         }
 
-        // An Owner: the status is everyone's, the sync's detail is not.
+        // An Owner: the status is everyone's, the sync's detail is not. A fresh store of its own: the admin half above
+        // changed the sync state, and SeedAsync seeds the same rows again.
         await using var ownerFactory = new ApiFactory([.. RateOwner, PermissionClaims.CurrenciesRead]);
         await SeedAsync(ownerFactory);
         using var ownerClient = ownerFactory.CreateClient();

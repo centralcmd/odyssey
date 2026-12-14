@@ -58,7 +58,7 @@ public class RequestDtoValidationApiTests(RequestDtoValidationApiTests.Host host
     [MemberData(nameof(OutOfRangeFileTypes))]
     public async Task Attach_WithoutAFileId_IsRejectedByModelValidation(string route, string field, string updateClaim)
     {
-        await using var factory = new OdysseyApiFactory([updateClaim, PermissionClaims.FilesRead]);
+        var factory = Factory.ForCaller([updateClaim, PermissionClaims.FilesRead]);
         using var client = factory.CreateClient();
 
         var body = new Dictionary<string, object> { [field] = 1 };
@@ -71,9 +71,9 @@ public class RequestDtoValidationApiTests(RequestDtoValidationApiTests.Host host
         Assert.Contains("fileId", text, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static async Task AssertRejectedAsync(string route, string field, string updateClaim, int ordinal)
+    private async Task AssertRejectedAsync(string route, string field, string updateClaim, int ordinal)
     {
-        await using var factory = new OdysseyApiFactory([updateClaim, PermissionClaims.FilesRead]);
+        var factory = Factory.ForCaller([updateClaim, PermissionClaims.FilesRead]);
         using var client = factory.CreateClient();
 
         var body = new Dictionary<string, object> { ["fileId"] = Guid.NewGuid(), [field] = ordinal };

@@ -31,29 +31,20 @@ public sealed class DarkThemeAttributeTests(StackFixture fixture) : IAsyncLifeti
 
     private const string PreferencesPath = "/api/user-preferences/preferences-page";
 
-    private IPlaywright? playwright;
+    // The collection's one browser, owned and closed by the fixture (issue #725).
     private IBrowser? browser;
 
-    public async Task InitializeAsync()
+    public Task InitializeAsync()
     {
-        if (!fixture.Available)
+        if (fixture.Available)
         {
-            return;
+            browser = fixture.Browser;
         }
 
-        playwright = await Playwright.CreateAsync();
-        browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
+        return Task.CompletedTask;
     }
 
-    public async Task DisposeAsync()
-    {
-        if (browser is not null)
-        {
-            await browser.DisposeAsync();
-        }
-
-        playwright?.Dispose();
-    }
+    public Task DisposeAsync() => Task.CompletedTask;
 
     [SkippableFact]
     public async Task Toggling_dark_mode_owns_the_root_data_theme_attribute()

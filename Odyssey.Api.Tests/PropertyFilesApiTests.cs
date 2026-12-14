@@ -40,8 +40,8 @@ public class PropertyFilesApiTests(PropertyFilesApiTests.Host host) : SharedApiH
     private static readonly DateTime ValidTo = new(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime IssuedAt = new(2021, 5, 20, 0, 0, 0, DateTimeKind.Utc);
 
-    public class ApiFactory(IReadOnlyCollection<string>? permissions, OdysseyApiFactory? sharingStoreWith = null)
-        : OdysseyApiFactory(permissions, ActorUserId, sharingStoreWith: sharingStoreWith);
+    public class ApiFactory(IReadOnlyCollection<string>? permissions)
+        : OdysseyApiFactory(permissions, ActorUserId);
 
     private static string FilesPath(Guid propertyId) => $"{PropertyPath(propertyId)}/files";
 
@@ -249,18 +249,16 @@ public class PropertyFilesApiTests(PropertyFilesApiTests.Host host) : SharedApiH
     [Fact]
     public async Task ListAndDownload_RequirePropertiesRead()
     {
-        await using var seed = new ApiFactory(ReadWriteWithFiles);
-        using var seedClient = seed.CreateClient();
-        var propertyId = await SeedPropertyAsync(seed);
-        var fileId = await AttachAsync(seed, seedClient, propertyId);
+        var factory = Factory.ForCaller(ReadWriteWithFiles);
+        using var seedClient = factory.ClientFor(ReadWriteWithFiles);
+        var propertyId = await SeedPropertyAsync(factory);
+        var fileId = await AttachAsync(factory, seedClient, propertyId);
 
-        await using var denied = new ApiFactory([PermissionClaims.PropertiesUpdate, PermissionClaims.FilesRead], seed);
-        using var deniedClient = denied.CreateClient();
+        using var deniedClient = factory.ClientFor([PermissionClaims.PropertiesUpdate, PermissionClaims.FilesRead]);
         Assert.Equal(HttpStatusCode.Forbidden, (await deniedClient.GetAsync(FilesPath(propertyId))).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await deniedClient.GetAsync(FilePath(propertyId, fileId))).StatusCode);
 
-        await using var admitted = new ApiFactory([PermissionClaims.PropertiesRead], seed);
-        using var admittedClient = admitted.CreateClient();
+        using var admittedClient = factory.ClientFor([PermissionClaims.PropertiesRead]);
         Assert.Equal(HttpStatusCode.OK, (await admittedClient.GetAsync(FilesPath(propertyId))).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await admittedClient.GetAsync(FilePath(propertyId, fileId))).StatusCode);
     }
@@ -268,19 +266,17 @@ public class PropertyFilesApiTests(PropertyFilesApiTests.Host host) : SharedApiH
     [Fact]
     public async Task UpdateAndDetach_RequirePropertiesUpdate_ButNotFilesRead()
     {
-        await using var seed = new ApiFactory(ReadWriteWithFiles);
-        using var seedClient = seed.CreateClient();
-        var propertyId = await SeedPropertyAsync(seed);
-        var fileId = await AttachAsync(seed, seedClient, propertyId);
+        var factory = Factory.ForCaller(ReadWriteWithFiles);
+        using var seedClient = factory.ClientFor(ReadWriteWithFiles);
+        var propertyId = await SeedPropertyAsync(factory);
+        var fileId = await AttachAsync(factory, seedClient, propertyId);
 
-        await using var denied = new ApiFactory([PermissionClaims.PropertiesRead, PermissionClaims.FilesRead], seed);
-        using var deniedClient = denied.CreateClient();
+        using var deniedClient = factory.ClientFor([PermissionClaims.PropertiesRead, PermissionClaims.FilesRead]);
         Assert.Equal(HttpStatusCode.Forbidden,
             (await deniedClient.PutAsync(FilePath(propertyId, fileId), Json("""{"fileType":1}"""))).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await deniedClient.DeleteAsync(FilePath(propertyId, fileId))).StatusCode);
 
-        await using var admitted = new ApiFactory([PermissionClaims.PropertiesUpdate], seed);
-        using var admittedClient = admitted.CreateClient();
+        using var admittedClient = factory.ClientFor([PermissionClaims.PropertiesUpdate]);
         Assert.Equal(HttpStatusCode.NoContent,
             (await admittedClient.PutAsync(FilePath(propertyId, fileId), Json("""{"fileType":1}"""))).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await admittedClient.DeleteAsync(FilePath(propertyId, fileId))).StatusCode);

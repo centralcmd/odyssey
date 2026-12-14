@@ -354,8 +354,7 @@ public class PropertyEventsApiTests(PropertyEventsApiTests.Host host) : SharedAp
     [Fact]
     public async Task WithoutPropertiesRead_TheListIs403()
     {
-        await using var factory = new ApiFactory(
-            [.. RolePermissions.AllClaims.Where(c => c is not (PermissionClaims.PropertiesRead or PermissionClaims.PropertiesUpdate))]);
+        var factory = Factory.ForCaller([.. RolePermissions.AllClaims.Where(c => c is not (PermissionClaims.PropertiesRead or PermissionClaims.PropertiesUpdate))]);
         var propertyId = await SeedPropertyAsync(factory);
         using var client = factory.CreateClient();
 

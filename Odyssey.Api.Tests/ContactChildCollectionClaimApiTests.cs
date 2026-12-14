@@ -18,7 +18,7 @@ namespace Odyssey.Api.Tests;
 /// removing a phone number edits the contact; it neither creates nor deletes one, so
 /// <c>contacts.create</c> and <c>contacts.delete</c> confer nothing here.
 /// </summary>
-public class ContactChildCollectionClaimApiTests
+public class ContactChildCollectionClaimApiTests(ContactChildCollectionClaimApiTests.Host host) : SharedApiHostTests<ContactChildCollectionClaimApiTests.Host>(host)
 {
     private static readonly string[] UpdateOnly = [PermissionClaims.ContactsRead, PermissionClaims.ContactsUpdate];
 
@@ -33,8 +33,7 @@ public class ContactChildCollectionClaimApiTests
     {
         // Entering an address also creates or finds a place, which needs locations.create (issue #380
         // §5.3); nothing else about the contact's own claim changes.
-        await using var factory = new OdysseyApiFactory(
-            collection == "addresses" ? [.. UpdateOnly, PermissionClaims.LocationsCreate] : UpdateOnly);
+        var factory = Factory.ForCaller(collection == "addresses" ? [.. UpdateOnly, PermissionClaims.LocationsCreate] : UpdateOnly);
         var contactId = await SeedContactAsync(factory);
         using var client = factory.CreateClient();
         var path = $"/api/contacts/{contactId}/{collection}";
@@ -52,7 +51,7 @@ public class ContactChildCollectionClaimApiTests
     [MemberData(nameof(Collections))]
     public async Task CreateAndDeleteWithoutUpdate_AreForbiddenOnEveryWriteVerb(string collection)
     {
-        await using var factory = new OdysseyApiFactory(CreateAndDeleteWithoutUpdate);
+        var factory = Factory.ForCaller(CreateAndDeleteWithoutUpdate);
         var contactId = await SeedContactAsync(factory);
         using var client = factory.CreateClient();
         var path = $"/api/contacts/{contactId}/{collection}";
@@ -90,4 +89,7 @@ public class ContactChildCollectionClaimApiTests
         await context.SaveChangesAsync();
         return id;
     }
+
+    /// <summary>The class's shared host: every caller's claims travel per request (<see cref="SharedApiHostClients"/>).</summary>
+    public sealed class Host() : OdysseyApiFactory([]);
 }

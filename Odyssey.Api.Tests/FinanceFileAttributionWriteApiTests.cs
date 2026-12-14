@@ -41,8 +41,7 @@ public class FinanceFileAttributionWriteApiTests(FinanceFileAttributionWriteApiT
     [Fact]
     public async Task PutContract_ResolvesFileAttribution()
     {
-        await using var factory = new OdysseyApiFactory(
-            [PermissionClaims.ContractsRead, PermissionClaims.ContractsUpdate]);
+        var factory = Factory.ForCaller([PermissionClaims.ContractsRead, PermissionClaims.ContractsUpdate]);
         using var client = factory.CreateClient();
         var contractId = await SeedContractAsync(factory);
 
@@ -60,8 +59,7 @@ public class FinanceFileAttributionWriteApiTests(FinanceFileAttributionWriteApiT
     [Fact]
     public async Task PutTaxStatement_ResolvesFileAttribution()
     {
-        await using var factory = new OdysseyApiFactory(
-            [PermissionClaims.TaxesRead, PermissionClaims.TaxesUpdate]);
+        var factory = Factory.ForCaller([PermissionClaims.TaxesRead, PermissionClaims.TaxesUpdate]);
         using var client = factory.CreateClient();
         var statementId = await SeedTaxStatementAsync(factory);
 
@@ -85,8 +83,7 @@ public class FinanceFileAttributionWriteApiTests(FinanceFileAttributionWriteApiT
     [Fact]
     public async Task PatchTaxStatementStatus_ResolvesFileAttribution()
     {
-        await using var factory = new OdysseyApiFactory(
-            [PermissionClaims.TaxesRead, PermissionClaims.TaxesUpdate]);
+        var factory = Factory.ForCaller([PermissionClaims.TaxesRead, PermissionClaims.TaxesUpdate]);
         using var client = factory.CreateClient();
         var statementId = await SeedTaxStatementAsync(factory);
 
@@ -104,8 +101,7 @@ public class FinanceFileAttributionWriteApiTests(FinanceFileAttributionWriteApiT
     [Fact]
     public async Task PutTaxStatementTags_ResolvesFileAttribution()
     {
-        await using var factory = new OdysseyApiFactory(
-            [PermissionClaims.TaxesRead, PermissionClaims.TaxesUpdate]);
+        var factory = Factory.ForCaller([PermissionClaims.TaxesRead, PermissionClaims.TaxesUpdate]);
         using var client = factory.CreateClient();
         var statementId = await SeedTaxStatementAsync(factory);
 

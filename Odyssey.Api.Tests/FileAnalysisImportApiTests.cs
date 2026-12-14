@@ -23,7 +23,7 @@ namespace Odyssey.Api.Tests;
 /// between this one's read and its save is a <c>409</c>. The per-candidate outcomes are covered by
 /// <c>FileAnalysisServiceTests</c>; the real-engine rollback by <c>FileAnalysisImportConcurrencyTests</c>.
 /// </summary>
-public class FileAnalysisImportApiTests
+public class FileAnalysisImportApiTests(FileAnalysisImportApiTests.Host host) : SharedApiHostTests<FileAnalysisImportApiTests.Host>(host)
 {
     private static readonly string[] Claims = [PermissionClaims.FileAnalysisRead, PermissionClaims.FileAnalysisImport];
 
@@ -32,7 +32,7 @@ public class FileAnalysisImportApiTests
     [InlineData(false)]
     public async Task Import_into_a_closed_or_archived_account_is_a_400(bool closed)
     {
-        await using var factory = new OdysseyApiFactory(Claims);
+        var factory = Factory.ForCaller(Claims);
         await factory.EnableFileAnalysisAsync();
         var (jobId, candidateId) = await SeedAsync(factory, account =>
         {
@@ -76,7 +76,7 @@ public class FileAnalysisImportApiTests
     [Fact]
     public async Task Import_succeeds_once_and_reports_the_retry_as_a_failure()
     {
-        await using var factory = new OdysseyApiFactory(Claims);
+        var factory = Factory.ForCaller(Claims);
         await factory.EnableFileAnalysisAsync();
         var (jobId, candidateId) = await SeedAsync(factory);
         using var client = factory.CreateClient();
@@ -209,4 +209,7 @@ public class FileAnalysisImportApiTests
             return result;
         }
     }
+
+    /// <summary>The class's shared host: every caller's claims travel per request (<see cref="SharedApiHostClients"/>).</summary>
+    public sealed class Host() : OdysseyApiFactory([]);
 }

@@ -7,7 +7,8 @@ namespace Odyssey.E2ETests;
 
 /// <summary>
 /// Prepares the end-to-end environment: ensures the seeded application stack is reachable, that its
-/// client can reach the API, and that the Playwright browser is installed. The stack is expected to
+/// client can reach the API, and that the Playwright browser is installed, then launches the ONE browser
+/// every class in the collection drives (<see cref="Browser"/>). The stack is expected to
 /// already be running (<c>docker compose up -d --build</c>); set <c>E2E_MANAGE_STACK=true</c> to have the
 /// fixture bring it up and tear it down itself.
 /// </summary>
@@ -31,6 +32,29 @@ public sealed class StackFixture : IAsyncLifetime
     private static readonly TimeSpan PreflightBudget = TimeSpan.FromSeconds(30);
 
     private bool stackStartedByFixture;
+
+    private IPlaywright? playwright;
+    private IBrowser? browser;
+
+    /// <summary>
+    /// The collection's browser (issue #725): launched once here, closed in <see cref="DisposeAsync"/>. A class
+    /// opens its own <see cref="IBrowserContext"/> on it — a context is the isolation unit (cookies, storage), so
+    /// sharing the browser shares no session — and never disposes the browser itself. Only valid when
+    /// <see cref="Available"/>.
+    /// </summary>
+    /// <remarks>
+    /// Launched with SwiftShader's WebGL enabled, which the MapLibre map in <c>LocationMapRenderTests</c> needs on a
+    /// GPU-less runner; nothing else in the collection uses WebGL.
+    /// </remarks>
+    public IBrowser Browser => browser
+        ?? throw new InvalidOperationException("The stack is not available; check StackFixture.Available first.");
+
+    /// <summary>
+    /// The collection's Chromium, for the rare test that needs a browser launched with options of its own (a
+    /// host-resolver rule); such a test disposes what it launches. Only valid when <see cref="Available"/>.
+    /// </summary>
+    public IBrowserType Chromium => (playwright
+        ?? throw new InvalidOperationException("The stack is not available; check StackFixture.Available first.")).Chromium;
 
     public string BaseUrl { get; } =
         Environment.GetEnvironmentVariable(BaseUrlEnvVar)?.TrimEnd('/') ?? DefaultBaseUrl;
@@ -96,9 +120,16 @@ public sealed class StackFixture : IAsyncLifetime
             return;
         }
 
+        playwright = await Microsoft.Playwright.Playwright.CreateAsync();
+        browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
+        {
+            Headless = true,
+            Args = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+        });
+
         if (sameOriginApi == SameOriginApi.Absent)
         {
-            await AssertClientDoesNotCallMissingSameOriginApiAsync();
+            await AssertClientDoesNotCallMissingSameOriginApiAsync(browser);
         }
 
         Available = true;
@@ -108,6 +139,16 @@ public sealed class StackFixture : IAsyncLifetime
 
     private async Task TearDownAsync()
     {
+        // Closing the browser closes every context a class left open on it (the signed-in static ones).
+        if (browser is not null)
+        {
+            await browser.DisposeAsync();
+            browser = null;
+        }
+
+        playwright?.Dispose();
+        playwright = null;
+
         if (stackStartedByFixture)
         {
             stackStartedByFixture = false;
@@ -205,14 +246,13 @@ public sealed class StackFixture : IAsyncLifetime
     /// never requests that path (it calls <c>http://localhost:5188</c>), so it cannot trip this — which is
     /// why the decision rests on what the app requests rather than on what the path returns to us.
     /// </summary>
-    private async Task AssertClientDoesNotCallMissingSameOriginApiAsync()
+    private async Task AssertClientDoesNotCallMissingSameOriginApiAsync(IBrowser browser)
     {
         var origin = new Uri(BaseUrl).GetLeftPart(UriPartial.Authority);
         var htmlApiResponses = new List<string>();
 
-        using var playwright = await Playwright.CreateAsync();
-        await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
-        var page = await browser.NewPageAsync();
+        await using var context = await browser.NewContextAsync();
+        var page = await context.NewPageAsync();
         page.Response += (_, response) =>
         {
             if (IsSameOriginApiHtml(origin, response.Url, response.Status, response.Headers.GetValueOrDefault("content-type")))

@@ -14,14 +14,14 @@ namespace Odyssey.Api.Tests.News;
 /// The article list's <c>textLength</c> paths that need a host of their own or long bodies: the bounded read, a store
 /// that fails part-way through a page, and the excerpt fallback's truncation flag.
 /// </summary>
-public class NewsListTextApiTests
+public class NewsListTextApiTests(NewsListTextApiTests.Host host) : SharedApiHostTests<NewsListTextApiTests.Host>(host)
 {
     private const string Articles = "/api/news-articles";
 
     [Fact]
     public async Task A_body_far_longer_than_the_read_cap_is_read_only_to_the_cap_and_cut_at_a_word()
     {
-        using var factory = new OdysseyApiFactory(AllNewsClaims);
+        var factory = Factory.ForCaller(AllNewsClaims);
         var feed = await factory.SeedFeedAsync();
         var id = (await factory.SeedArticlesAsync(feed, 1))[0];
         await factory.SeedTextAsync(feed, id, "alpha beta gamma " + string.Concat(Enumerable.Repeat("delta ", 5_000)));
@@ -35,7 +35,7 @@ public class NewsListTextApiTests
     [Fact]
     public async Task A_read_cap_that_ends_inside_a_surrogate_pair_still_cuts_cleanly()
     {
-        using var factory = new OdysseyApiFactory(AllNewsClaims);
+        var factory = Factory.ForCaller(AllNewsClaims);
         var feed = await factory.SeedFeedAsync();
         var id = (await factory.SeedArticlesAsync(feed, 1))[0];
         // textLength 4 reads 2 × 4 + 2 = 10 UTF-16 units: the 10th is the high half of the emoji.
@@ -81,7 +81,7 @@ public class NewsListTextApiTests
     [InlineData(5, false)]
     public async Task The_excerpt_fallback_is_truncated_when_the_body_is_longer_than_the_excerpt(int bodyLength, bool truncated)
     {
-        using var factory = new OdysseyApiFactory(AllNewsClaims);
+        var factory = Factory.ForCaller(AllNewsClaims);
         var feed = await factory.SeedFeedAsync();
         var id = (await factory.SeedArticlesAsync(feed, 1))[0];
         await factory.WithContextAsync(async context =>
@@ -139,4 +139,7 @@ public class NewsListTextApiTests
         public Task<string> ReadBackHashAsync(StoredObject storedObject, CancellationToken cancellationToken) =>
             inner.ReadBackHashAsync(storedObject, cancellationToken);
     }
+
+    /// <summary>The class's shared host: every caller's claims travel per request (<see cref="SharedApiHostClients"/>).</summary>
+    public sealed class Host() : OdysseyApiFactory([]);
 }

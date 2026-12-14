@@ -186,15 +186,14 @@ public class AlbumIconColorApiTests(AlbumIconColorApiTests.Host host) : SharedAp
     [Fact]
     public async Task Without_update_a_colour_only_put_is_403_and_without_read_both_gets_are_403()
     {
-        await using var readOnly = new OdysseyApiFactory([PermissionClaims.PhotoAlbumsRead], ActorUserId);
-        await using var none = new OdysseyApiFactory([], ActorUserId);
+        var readOnly = Factory.ForCaller([PermissionClaims.PhotoAlbumsRead]);
         var id = await SeedAlbumAsync(readOnly, icon: null, color: null);
 
         using var readClient = readOnly.CreateClient();
         var put = await readClient.PutAsJsonAsync($"{Path}/{id}", new UpdatePhotoAlbum { Name = "A", Color = "#0369A1" });
         Assert.Equal(HttpStatusCode.Forbidden, put.StatusCode);
 
-        using var noneClient = none.CreateClient();
+        using var noneClient = readOnly.ClientFor([]);
         Assert.Equal(HttpStatusCode.Forbidden, (await noneClient.GetAsync(Path)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await noneClient.GetAsync($"{Path}/{id}")).StatusCode);
     }

@@ -157,7 +157,7 @@ public class ExchangeRateResolutionApiTests(ExchangeRateResolutionApiTests.Host 
     [Fact] // AC 17
     public async Task Every_other_endpoint_returns_inverted_false_over_HTTP()
     {
-        await using var factory = new ApiFactory([
+        var factory = Factory.ForCaller([
             PermissionClaims.ExchangeRatesRead, PermissionClaims.ExchangeRatesCreate, PermissionClaims.ExchangeRatesUpdate]);
         var fetched = await SeedFetchedAsync(factory, "USD", 10m);
         using var client = factory.CreateClient();
@@ -198,15 +198,13 @@ public class ExchangeRateResolutionApiTests(ExchangeRateResolutionApiTests.Host 
     [InlineData("/api/exchange-rates/resolved?from=NOK&to=USD")]
     public async Task Both_reads_need_the_read_claim(string path)
     {
-        await using (var anonymous = new ApiFactory(permissions: null))
+        using (var client = Factory.AnonymousClient())
         {
-            using var client = anonymous.CreateClient();
             Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(path)).StatusCode);
         }
 
-        await using (var unprivileged = new ApiFactory([]))
+        using (var client = Factory.ClientFor([]))
         {
-            using var client = unprivileged.CreateClient();
             Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(path)).StatusCode);
         }
     }

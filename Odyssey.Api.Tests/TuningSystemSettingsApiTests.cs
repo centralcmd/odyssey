@@ -799,8 +799,7 @@ public class TuningSystemSettingsApiTests(TuningSystemSettingsApiTests.Host host
     [Fact]
     public async Task Put_ALinkCap_IsObservedByTheIcsImportPath_Immediately()
     {
-        await using var factory = new ApiFactory(
-        [
+        var factory = Factory.ForCaller([
             .. ReadAndBoth,
             PermissionClaims.JournalRead, PermissionClaims.JournalCreate, PermissionClaims.JournalUpdate,
         ]);

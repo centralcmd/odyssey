@@ -1473,12 +1473,11 @@ public class ContractsApiTests(ContractsApiTests.Host host) : SharedApiHostTests
     [Fact]
     public async Task Put_Pause_WithoutUpdateClaim_ReturnsForbidden_AndWritesNothing()
     {
-        await using var factory = new ApiFactory(ReadWrite);
+        var factory = Factory.ForCaller(ReadWrite);
         using var client = factory.CreateClient();
         var id = await CreateAsync(client);
 
-        await using var readOnlyFactory = new ApiFactory(ReadOnly);
-        using var readOnly = readOnlyFactory.CreateClient();
+        using var readOnly = factory.ClientFor(ReadOnly);
         var refused = await readOnly.PutAsJsonAsync($"{Path}/{id}", UpdateContract(isPaused: true, isArchived: false));
 
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);

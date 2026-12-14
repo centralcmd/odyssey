@@ -479,7 +479,8 @@ a whole tier while CI stayed green having run none of it. The rule now, shared t
 
 `ODYSSEY_REQUIRE_TIER` is a comma-separated list of `integration`, `e2e`, `e2e-api`, `design-system`, `perf` or `all`;
 an unknown name fails the run, so a typo cannot silently un-require a tier. A CI job that is *meant* to exercise a
-tier sets it — the main CI job for `integration`, the E2E workflow for `e2e,e2e-api`. Requiring an E2E
+tier sets it — the main CI job for `integration`, the E2E workflow (which the release workflow also dispatches on the
+Release PR) for `e2e,e2e-api`. Requiring an E2E
 tier also stretches the readiness wait from 10 s to 120 s (`E2E_READY_TIMEOUT_SECONDS` overrides), so a
 stack whose port is live while migrations still run is waited for rather than failed.
 

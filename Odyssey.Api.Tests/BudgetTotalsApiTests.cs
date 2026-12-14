@@ -27,8 +27,7 @@ public class BudgetTotalsApiTests(BudgetTotalsApiTests.Host host) : SharedApiHos
     [Fact]
     public async Task Unauthenticated_IsUnauthorized()
     {
-        await using var factory = new ApiFactory(permissions: null);
-        using var client = factory.CreateClient();
+        using var client = Factory.AnonymousClient();
 
         var response = await client.GetAsync(TotalsPath(Guid.NewGuid()));
 

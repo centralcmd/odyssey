@@ -112,8 +112,7 @@ public class SummaryEndpointsApiTests(SummaryEndpointsApiTests.Host host) : Shar
     [Fact]
     public async Task TransactionSummary_MovesAfterCreateAndDelete()
     {
-        await using var factory = new ApiFactory(
-            [PermissionClaims.TransactionsRead, PermissionClaims.TransactionsCreate, PermissionClaims.TransactionsDelete]);
+        var factory = Factory.ForCaller([PermissionClaims.TransactionsRead, PermissionClaims.TransactionsCreate, PermissionClaims.TransactionsDelete]);
         var accountId = await SeedAccountAsync(factory);
         await SeedCurrencyAsync(factory);
         using var client = factory.CreateClient();

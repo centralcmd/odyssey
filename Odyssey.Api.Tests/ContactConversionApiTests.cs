@@ -247,7 +247,7 @@ public class ContactConversionApiTests(ContactConversionApiTests.Host host) : Sh
     [Fact]
     public async Task Preview_HomeownerAssociation_PropertyNamesFollowPropertiesRead()
     {
-        await using var factory = new ApiFactory(ContactsOnly);
+        var factory = Factory.ForCaller(ContactsOnly);
         var contact = await SeedOrgAsync(factory, "Maple Heights HOA");
         await SeedAssociatedPropertyAsync(factory, contact.Id, "Maple St house");
         using var client = factory.CreateClient();
@@ -259,10 +259,9 @@ public class ContactConversionApiTests(ContactConversionApiTests.Host host) : Sh
         Assert.Equal(1, preview.Blockers.HomeownerAssociations.Count);
         Assert.Empty(preview.Blockers.HomeownerAssociations.Properties);
 
-        await using var privileged = new ApiFactory(ContactsPhotosProperties);
-        var other = await SeedOrgAsync(privileged, "Solberg Sameie");
-        await SeedAssociatedPropertyAsync(privileged, other.Id, "Storgata 14");
-        using var privilegedClient = privileged.CreateClient();
+        var other = await SeedOrgAsync(factory, "Solberg Sameie");
+        await SeedAssociatedPropertyAsync(factory, other.Id, "Storgata 14");
+        using var privilegedClient = factory.ClientFor(ContactsPhotosProperties);
         var named = await privilegedClient.GetFromJsonAsync<ContactConversionPreview>(
             $"/api/contacts/{other.Id}/conversion-preview?targetType=Person");
         Assert.Equal("Storgata 14", Assert.Single(named!.Blockers.HomeownerAssociations.Properties).Name);

@@ -42,29 +42,20 @@ public sealed class CalendarTimeZoneReflowTests(StackFixture fixture) : IAsyncLi
     private string? apiBase;
     private string? seriesId;
 
-    private IPlaywright? playwright;
+    // The collection's one browser, owned and closed by the fixture (issue #725).
     private IBrowser? browser;
 
-    public async Task InitializeAsync()
+    public Task InitializeAsync()
     {
-        if (!fixture.Available)
+        if (fixture.Available)
         {
-            return;
+            browser = fixture.Browser;
         }
 
-        playwright = await Playwright.CreateAsync();
-        browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
+        return Task.CompletedTask;
     }
 
-    public async Task DisposeAsync()
-    {
-        if (browser is not null)
-        {
-            await browser.DisposeAsync();
-        }
-
-        playwright?.Dispose();
-    }
+    public Task DisposeAsync() => Task.CompletedTask;
 
     public sealed class Measurement
     {

@@ -17,29 +17,20 @@ namespace Odyssey.E2ETests;
 [Collection(StackCollection.Name)]
 public sealed class RecipeIngredientKeyboardReorderTests(StackFixture fixture) : IAsyncLifetime
 {
-    private IPlaywright? playwright;
+    // The collection's one browser, owned and closed by the fixture (issue #725).
     private IBrowser? browser;
 
-    public async Task InitializeAsync()
+    public Task InitializeAsync()
     {
-        if (!fixture.Available)
+        if (fixture.Available)
         {
-            return;
+            browser = fixture.Browser;
         }
 
-        playwright = await Playwright.CreateAsync();
-        browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
+        return Task.CompletedTask;
     }
 
-    public async Task DisposeAsync()
-    {
-        if (browser is not null)
-        {
-            await browser.DisposeAsync();
-        }
-
-        playwright?.Dispose();
-    }
+    public Task DisposeAsync() => Task.CompletedTask;
 
     [SkippableFact]
     public async Task Space_arrow_down_space_moves_an_ingredient_down_one_place()

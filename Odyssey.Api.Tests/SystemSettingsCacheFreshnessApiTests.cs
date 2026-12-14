@@ -30,7 +30,7 @@ namespace Odyssey.Api.Tests;
 /// made the original bug present as intermittent.
 /// </para>
 /// </summary>
-public class SystemSettingsCacheFreshnessApiTests
+public class SystemSettingsCacheFreshnessApiTests(SystemSettingsCacheFreshnessApiTests.Host host) : SharedApiHostTests<SystemSettingsCacheFreshnessApiTests.Host>(host)
 {
     private const string Path = "/api/system-settings";
     private const string ActorUserId = "33333333-3333-3333-3333-333333333333";
@@ -60,7 +60,7 @@ public class SystemSettingsCacheFreshnessApiTests
     [Fact]
     public async Task Saving_the_files_per_contract_cap_is_in_force_on_the_next_request()
     {
-        await using var factory = new ApiFactory(ReadAndOrdinary);
+        var factory = Factory.ForCaller(ReadAndOrdinary);
         using var client = factory.CreateClient();
 
         var before = await ReadCapsAsync(factory);
@@ -81,7 +81,7 @@ public class SystemSettingsCacheFreshnessApiTests
     [Fact]
     public async Task Saving_a_cap_leaves_the_summary_snapshot_entry_warm()
     {
-        await using var factory = new ApiFactory(ReadAndOrdinary);
+        var factory = Factory.ForCaller(ReadAndOrdinary);
         using var client = factory.CreateClient();
 
         var capsBefore = await ReadCapsAsync(factory);
@@ -101,7 +101,7 @@ public class SystemSettingsCacheFreshnessApiTests
     [Fact]
     public async Task Saving_the_ending_window_is_in_force_on_the_next_request()
     {
-        await using var factory = new ApiFactory(ReadAndOrdinary);
+        var factory = Factory.ForCaller(ReadAndOrdinary);
         using var client = factory.CreateClient();
 
         var before = await ReadSummaryAsync(factory);
@@ -113,6 +113,9 @@ public class SystemSettingsCacheFreshnessApiTests
         Assert.Equal(wanted, after.EndingWindowDays);
     }
 
-    private sealed class ApiFactory(IReadOnlyCollection<string>? permissions)
+    public class ApiFactory(IReadOnlyCollection<string>? permissions)
         : OdysseyApiFactory(permissions, ActorUserId);
+
+    /// <summary>The class's shared host: every caller's claims travel per request (<see cref="SharedApiHostClients"/>).</summary>
+    public sealed class Host() : ApiFactory(permissions: null);
 }
