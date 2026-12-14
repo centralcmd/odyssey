@@ -683,7 +683,7 @@ public class OdysseyContext : IdentityDbContext<ApplicationUser>
     /// <see cref="SystemSettings"/>: every enumeration of that one projects onto the read DTO, so
     /// ciphertext sharing the table would ride along on the wire unless somebody remembered a filter.
     /// It carries no <c>HasData</c> seed and no compiled default — an absent row is a secret's correct
-    /// initial state, and that is the one place CLAUDE.md's "adding a setting" recipe does not apply.
+    /// initial state, and that is the one place the "adding a setting" recipe in docs/architecture/settings.md does not apply.
     /// </summary>
     public DbSet<Secrets.SystemSettingSecret> SystemSettingSecrets => Set<Secrets.SystemSettingSecret>();
 
