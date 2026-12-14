@@ -474,11 +474,10 @@ public class ContractTermsApiTests(ContractTermsApiTests.Host host) : SharedApiH
     [Fact]
     public async Task Reads_WithContractsReadAlone_Succeed()
     {
-        await using var writeFactory = await NewFactoryAsync(ReadWrite);
-        using var writer = writeFactory.CreateClient();
+        using var writer = Factory.ClientFor(ReadWrite);
         var contractId = await CreateContractAsync(writer);
 
-        await using var factory = await NewFactoryAsync(ReadOnly);
+        var factory = Factory.ForCaller(ReadOnly);
         using var client = factory.CreateClient();
         var readableId = await SeedContractDirectlyAsync(factory);
 
@@ -563,7 +562,7 @@ public class ContractTermsApiTests(ContractTermsApiTests.Host host) : SharedApiH
     [Fact]
     public async Task List_MarksAContractThatIsBothOutgoingAndIncoming()
     {
-        await using var factory = await NewFactoryAsync(ReadWrite);
+        var factory = Factory.ForCaller(ReadWrite);
         using var client = factory.CreateClient();
         var contractId = await CreateContractAsync(client);
 
@@ -592,22 +591,6 @@ public class ContractTermsApiTests(ContractTermsApiTests.Host host) : SharedApiH
         response.EnsureSuccessStatusCode();
         var page = await response.Content.ReadFromJsonAsync<PagedResult<ContractListItem>>();
         return page!.Items.Single(i => i.ContractId == contractId).HasIncomingTerm;
-    }
-
-    /// <summary>
-    /// A factory whose database has actually been created. The reference-data currencies are a
-    /// <c>HasData</c> seed on the model, and the InMemory provider materialises a seed only on
-    /// <c>EnsureCreated</c> — so without this, the first term naming a currency is refused as
-    /// unsupported, which reads as a validation bug rather than an unseeded fixture.
-    /// </summary>
-    private static async Task<ApiFactory> NewFactoryAsync(
-        IReadOnlyCollection<string>? permissions,
-        IReadOnlyDictionary<string, string?>? configuration = null)
-    {
-        var factory = new ApiFactory(permissions, configuration);
-        using var scope = factory.Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<OdysseyContext>().Database.EnsureCreatedAsync();
-        return factory;
     }
 
     private static string Terms(Guid contractId) => $"{Path}/{contractId}/terms";

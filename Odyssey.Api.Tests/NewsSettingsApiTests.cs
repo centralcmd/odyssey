@@ -138,15 +138,15 @@ public class NewsSettingsApiTests(NewsSettingsApiTests.Host host) : SharedApiHos
     [Fact]
     public async Task The_image_size_limit_needs_the_security_claim()
     {
-        await using (var ordinary = new ApiFactory(ReadAndOrdinary))
+        using (var ordinary = Factory.ClientFor(ReadAndOrdinary))
         {
-            var refused = await ordinary.CreateClient().PutAsJsonAsync(Path, new SystemSettingsUpdate { NewsImageMaxSizeKb = 2048 });
+            var refused = await ordinary.PutAsJsonAsync(Path, new SystemSettingsUpdate { NewsImageMaxSizeKb = 2048 });
             Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
             Assert.Contains(nameof(SystemSettingsUpdate.NewsImageMaxSizeKb), await refused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         }
 
-        await using var security = new ApiFactory(ReadAndSecurity);
-        var accepted = await security.CreateClient().PutAsJsonAsync(Path, new SystemSettingsUpdate { NewsImageMaxSizeKb = 2048 });
+        using var security = Factory.ClientFor(ReadAndSecurity);
+        var accepted = await security.PutAsJsonAsync(Path, new SystemSettingsUpdate { NewsImageMaxSizeKb = 2048 });
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
         Assert.Equal(2048, (await accepted.Content.ReadFromJsonAsync<SystemSettingsDto>())!.NewsImageMaxSizeKb);
     }

@@ -350,8 +350,7 @@ public class FileAnalysisRuntimeSettingsApiTests(FileAnalysisRuntimeSettingsApiT
     [Fact]
     public async Task SavingTheModel_EvictsTheSnapshot_SoAnImmediateReadSeesIt()
     {
-        await using var factory = new ApiFactory(
-            [.. ReadAndSecurity, PermissionClaims.FileAnalysisRead]);
+        var factory = Factory.ForCaller([.. ReadAndSecurity, PermissionClaims.FileAnalysisRead]);
         using var client = factory.CreateClient();
 
         var before = await client.GetFromJsonAsync<FileAnalysisDisclosureDto>("/api/file-analysis/disclosure");

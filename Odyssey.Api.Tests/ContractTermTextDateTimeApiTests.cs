@@ -262,7 +262,7 @@ public class ContractTermTextDateTimeApiTests(ContractTermTextDateTimeApiTests.H
     [Fact]
     public async Task Post_StagesATermChangedEvent_RenderingTheTextQuotedAndTheInstantInUtc()
     {
-        await using var factory = await NewFactoryAsync(ReadWrite);
+        var factory = Factory.ForCaller(ReadWrite);
         using var client = factory.CreateClient();
         var contractId = await CreateContractAsync(client);
 
@@ -350,14 +350,6 @@ public class ContractTermTextDateTimeApiTests(ContractTermTextDateTimeApiTests.H
         });
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<ExistingContract>())!.ContractId;
-    }
-
-    private static async Task<ApiFactory> NewFactoryAsync(IReadOnlyCollection<string> permissions)
-    {
-        var factory = new ApiFactory(permissions);
-        using var scope = factory.Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<OdysseyContext>().Database.EnsureCreatedAsync();
-        return factory;
     }
 
     private sealed record ApiProblemBody

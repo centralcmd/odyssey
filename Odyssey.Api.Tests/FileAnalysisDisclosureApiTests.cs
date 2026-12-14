@@ -256,8 +256,7 @@ public class FileAnalysisDisclosureApiTests(FileAnalysisDisclosureApiTests.Host 
     public async Task DisclosureVersion_ChangesWithEveryDisclosureFact_ButNotWithTheSwitch(
         string _, SystemSettingsUpdate change, bool expectChange)
     {
-        await using var factory = new ApiFactory(
-            [PermissionClaims.SystemSettingsRead, PermissionClaims.SystemSettingsSecurityUpdate]);
+        var factory = Factory.ForCaller([PermissionClaims.SystemSettingsRead, PermissionClaims.SystemSettingsSecurityUpdate]);
         using var client = factory.CreateClient();
 
         var before = (await client.GetFromJsonAsync<FileAnalysisDisclosureDto>(Path))!.DisclosureVersion;

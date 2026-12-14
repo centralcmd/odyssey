@@ -113,8 +113,7 @@ public class FileAnalysisQueueApiTests(FileAnalysisQueueApiTests.Host host) : Sh
     [Fact]
     public async Task TheQueue_HasNoManualRun()
     {
-        await using var factory = new OdysseyApiFactory(
-            [PermissionClaims.SystemSettingsRead, PermissionClaims.SystemSettingsUpdate, .. Claims]);
+        var factory = Factory.ForCaller([PermissionClaims.SystemSettingsRead, PermissionClaims.SystemSettingsUpdate, .. Claims]);
         using var client = factory.CreateClient();
 
         var response = await client.PostAsync($"/api/background-jobs/{JobType.FileAnalysis}/runs", null);

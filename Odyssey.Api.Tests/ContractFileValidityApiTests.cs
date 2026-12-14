@@ -211,8 +211,7 @@ public class ContractFileValidityApiTests(ContractFileValidityApiTests.Host host
         var fileId = await AttachAsync(seeding, seedingClient, contractId);
 
         // A second principal over the SAME store, so the link the first one attached is addressable.
-        await using var narrowed = new NarrowedFactory(seeding, [PermissionClaims.ContractsUpdate]);
-        using var client = narrowed.CreateClient();
+        using var client = seeding.ClientFor([PermissionClaims.ContractsUpdate]);
 
         var put = await client.PutAsJsonAsync($"{Path}/{contractId}/files/{fileId}",
             new UpdateContractFileRequest { FileType = ContractFileType.Amendment });
@@ -530,9 +529,6 @@ public class ContractFileValidityApiTests(ContractFileValidityApiTests.Host host
     }
 
     // ── Helpers ────────────────────────────────────────────────────────────────
-
-    private sealed class NarrowedFactory(OdysseyApiFactory sharing, IReadOnlyCollection<string> permissions)
-        : OdysseyApiFactory(permissions, ActorUserId, sharingStoreWith: sharing);
 
     private static StringContent Json(string body) => new(body, Encoding.UTF8, "application/json");
 

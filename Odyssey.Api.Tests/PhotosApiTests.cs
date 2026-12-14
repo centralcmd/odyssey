@@ -598,7 +598,7 @@ public class PhotosApiTests(PhotosApiTests.Host host) : SharedApiHostTests<Photo
     [Fact]
     public async Task ContentRoute_ServesTheOriginalFromTheStore_AndNeedsPhotosRead()
     {
-        await using var factory = new ApiFactory(ReadWrite);
+        var factory = Factory.ForCaller(ReadWrite);
         var bytes = Odyssey.Testing.FileStorage.PhotoTestData.Jpeg(9);
         var photoId = await PhotoTestSupport.SeedPhotoAsync(factory, ActorUserId, "old.jpg", bytes);
         using var client = factory.CreateClient();
@@ -610,8 +610,7 @@ public class PhotosApiTests(PhotosApiTests.Host host) : SharedApiHostTests<Photo
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Path}/{Guid.NewGuid()}/content")).StatusCode);
 
         // files.read reaches no photo original (issue #428 §7.2).
-        await using var filesOnly = new ApiFactory([PermissionClaims.FilesRead]);
-        using var filesClient = filesOnly.CreateClient();
+        using var filesClient = factory.ClientFor([PermissionClaims.FilesRead]);
         Assert.Equal(HttpStatusCode.Forbidden, (await filesClient.GetAsync($"{Path}/{photoId}/content")).StatusCode);
     }
 

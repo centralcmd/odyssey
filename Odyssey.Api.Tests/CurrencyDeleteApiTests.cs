@@ -14,14 +14,14 @@ namespace Odyssey.Api.Tests;
 /// foreign keys, so the refusal here is the service's pre-check; the keys themselves are covered by
 /// <c>Odyssey.IntegrationTests</c>.
 /// </summary>
-public class CurrencyDeleteApiTests
+public class CurrencyDeleteApiTests(CurrencyDeleteApiTests.Host host) : SharedApiHostTests<CurrencyDeleteApiTests.Host>(host)
 {
     private const string ActorUserId = "currency-delete-actor-id";
 
     [Fact]
     public async Task DeletingACurrencyInUse_ReturnsConflictNamingTheCounts_AndKeepsTheCurrency()
     {
-        await using var factory = new ApiFactory([PermissionClaims.CurrenciesDelete]);
+        var factory = Factory.ForCaller([PermissionClaims.CurrenciesDelete]);
         await EnsureCreatedAsync(factory);
         await SeedAsync(factory, context =>
         {
@@ -75,7 +75,7 @@ public class CurrencyDeleteApiTests
     [Fact]
     public async Task DeletingAnUnusedCurrency_ReturnsNoContent_AndRemovesIt()
     {
-        await using var factory = new ApiFactory([PermissionClaims.CurrenciesDelete]);
+        var factory = Factory.ForCaller([PermissionClaims.CurrenciesDelete]);
         await EnsureCreatedAsync(factory);
         using var client = factory.CreateClient();
 
@@ -88,7 +88,7 @@ public class CurrencyDeleteApiTests
     [Fact]
     public async Task DeletingWithoutTheDeleteClaim_ReturnsForbidden_AndKeepsTheCurrency()
     {
-        await using var factory = new ApiFactory([PermissionClaims.CurrenciesRead, PermissionClaims.CurrenciesUpdate]);
+        var factory = Factory.ForCaller([PermissionClaims.CurrenciesRead, PermissionClaims.CurrenciesUpdate]);
         await EnsureCreatedAsync(factory);
         using var client = factory.CreateClient();
 
@@ -113,6 +113,9 @@ public class CurrencyDeleteApiTests
         return await context.Currencies.AnyAsync(c => c.CurrencyCode == code);
     }
 
-    private sealed class ApiFactory(IReadOnlyCollection<string>? permissions)
+    public class ApiFactory(IReadOnlyCollection<string>? permissions)
         : OdysseyApiFactory(permissions, ActorUserId);
+
+    /// <summary>The class's shared host: every caller's claims travel per request (<see cref="SharedApiHostClients"/>).</summary>
+    public sealed class Host() : ApiFactory(permissions: null);
 }

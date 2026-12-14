@@ -150,8 +150,7 @@ public class PropertySmartTagsApiTests(PropertySmartTagsApiTests.Host host) : Sh
     [Fact]
     public async Task LoweringTheCap_ViaSystemSettings_IsEnforcedOnTheNextAdd_AndServedByTheLimitsEndpoint()
     {
-        await using var factory = new ApiFactory(
-            [.. ReadWrite, PermissionClaims.SystemSettingsRead, PermissionClaims.SystemSettingsUpdate]);
+        var factory = Factory.ForCaller([.. ReadWrite, PermissionClaims.SystemSettingsRead, PermissionClaims.SystemSettingsUpdate]);
         var propertyId = await SeedPropertyAsync(factory);
         using var client = factory.CreateClient();
 
@@ -179,8 +178,7 @@ public class PropertySmartTagsApiTests(PropertySmartTagsApiTests.Host host) : Sh
     [Fact]
     public async Task PutSystemSettings_AboveTheFilterArrayCeiling_IsRejected()
     {
-        await using var factory = new ApiFactory(
-            [PermissionClaims.SystemSettingsRead, PermissionClaims.SystemSettingsUpdate]);
+        var factory = Factory.ForCaller([PermissionClaims.SystemSettingsRead, PermissionClaims.SystemSettingsUpdate]);
         using var client = factory.CreateClient();
 
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync("/api/system-settings",

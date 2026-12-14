@@ -27,7 +27,7 @@ namespace Odyssey.Api.Tests;
 /// insufficient, having stayed green throughout the period a real leak existed.
 /// </para>
 /// </summary>
-public class BudgetItemTagEmbedExposureTests
+public class BudgetItemTagEmbedExposureTests(BudgetItemTagEmbedExposureTests.Host host) : SharedApiHostTests<BudgetItemTagEmbedExposureTests.Host>(host)
 {
     private const string ActorUserId = "budget-tag-actor-id";
 
@@ -78,7 +78,7 @@ public class BudgetItemTagEmbedExposureTests
     [Fact]
     public async Task ListBudgetItems_WithoutTagsReadClaim_EmbedsTheWholeTagAndNothingMore()
     {
-        await using var factory = new ApiFactory([PermissionClaims.BudgetsRead]);
+        var factory = Factory.ForCaller([PermissionClaims.BudgetsRead]);
         var seeded = await SeedAsync(factory);
         using var client = factory.CreateClient();
 
@@ -115,8 +115,7 @@ public class BudgetItemTagEmbedExposureTests
     [Fact]
     public async Task PostWithANestedTagObject_NeitherCreatesNorMutatesNorRelinks()
     {
-        await using var factory = new ApiFactory(
-            [PermissionClaims.BudgetsRead, PermissionClaims.BudgetsCreate]);
+        var factory = Factory.ForCaller([PermissionClaims.BudgetsRead, PermissionClaims.BudgetsCreate]);
         var seeded = await SeedAsync(factory);
         using var client = factory.CreateClient();
 
@@ -211,6 +210,9 @@ public class BudgetItemTagEmbedExposureTests
         return new Seeded(budgetId, secondBudgetId, tagId);
     }
 
-    private sealed class ApiFactory(IReadOnlyCollection<string>? permissions)
+    public class ApiFactory(IReadOnlyCollection<string>? permissions)
         : OdysseyApiFactory(permissions, ActorUserId);
+
+    /// <summary>The class's shared host: every caller's claims travel per request (<see cref="SharedApiHostClients"/>).</summary>
+    public sealed class Host() : ApiFactory(permissions: null);
 }

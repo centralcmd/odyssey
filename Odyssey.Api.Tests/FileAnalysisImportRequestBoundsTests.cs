@@ -14,7 +14,7 @@ namespace Odyssey.Api.Tests;
 /// column's width — the review grid sends the extracted values back verbatim, so a value at that width
 /// must still pass model validation.
 /// </summary>
-public class FileAnalysisImportRequestBoundsTests
+public class FileAnalysisImportRequestBoundsTests(FileAnalysisImportRequestBoundsTests.Host host) : SharedApiHostTests<FileAnalysisImportRequestBoundsTests.Host>(host)
 {
     private static readonly string[] Claims = [PermissionClaims.FileAnalysisRead, PermissionClaims.FileAnalysisImport];
 
@@ -67,10 +67,13 @@ public class FileAnalysisImportRequestBoundsTests
         _ => throw new ArgumentOutOfRangeException(nameof(field)),
     };
 
-    private static async Task<HttpResponseMessage> PostAsync(ImportCandidateRequest candidate)
+    private async Task<HttpResponseMessage> PostAsync(ImportCandidateRequest candidate)
     {
-        await using var factory = new OdysseyApiFactory(Claims);
+        var factory = Factory.ForCaller(Claims);
         using var client = factory.CreateClient();
         return await client.PostAsJsonAsync($"/api/file-analysis/{Guid.NewGuid()}/import", new ImportRequest { Candidates = [candidate] });
     }
+
+    /// <summary>The class's shared host: every caller's claims travel per request (<see cref="SharedApiHostClients"/>).</summary>
+    public sealed class Host() : OdysseyApiFactory([]);
 }

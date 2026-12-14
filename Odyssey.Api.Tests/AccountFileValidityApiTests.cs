@@ -30,7 +30,7 @@ namespace Odyssey.Api.Tests;
 /// is the endpoint AC 18 names.
 /// </para>
 /// </remarks>
-public sealed class AccountFileValidityApiTests
+public sealed class AccountFileValidityApiTests(AccountFileValidityApiTests.Host host) : SharedApiHostTests<AccountFileValidityApiTests.Host>(host)
 {
     private const string Path = "/api/accounts";
     private const string ActorUserId = "account-doc-actor";
@@ -38,13 +38,13 @@ public sealed class AccountFileValidityApiTests
     private static readonly DateTime ValidFrom = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime ValidTo = new(2026, 12, 31, 0, 0, 0, DateTimeKind.Utc);
 
-    private sealed class ApiFactory(IReadOnlyCollection<string>? permissions)
+    public class ApiFactory(IReadOnlyCollection<string>? permissions)
         : OdysseyApiFactory(permissions, ActorUserId);
 
     [Fact]
     public async Task GetAccountFiles_APreExistingViolatingRow_IsStillReturnedUnchanged()
     {
-        await using var factory = new ApiFactory([PermissionClaims.AccountsRead]);
+        var factory = Factory.ForCaller([PermissionClaims.AccountsRead]);
         using var client = factory.CreateClient();
 
         // Written past the service — the only way such a row can exist now that both write paths
@@ -68,8 +68,7 @@ public sealed class AccountFileValidityApiTests
     [Fact]
     public async Task UpdateAccountFile_ResendingAViolatingRowUnchanged_IsNowRejectedOnValidTo()
     {
-        await using var factory = new ApiFactory(
-            [PermissionClaims.AccountsRead, PermissionClaims.AccountsUpdate]);
+        var factory = Factory.ForCaller([PermissionClaims.AccountsRead, PermissionClaims.AccountsUpdate]);
         using var client = factory.CreateClient();
         var (accountId, fileId) = await SeedViolatingRowAsync(factory);
 
@@ -136,4 +135,7 @@ public sealed class AccountFileValidityApiTests
 
         return (account.AccountId, metadata.Id);
     }
+
+    /// <summary>The class's shared host: every caller's claims travel per request (<see cref="SharedApiHostClients"/>).</summary>
+    public sealed class Host() : ApiFactory(permissions: null);
 }

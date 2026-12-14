@@ -352,7 +352,7 @@ public class ContractSmartTagsApiTests(ContractSmartTagsApiTests.Host host) : Sh
     [Fact]
     public async Task DeletingAContract_RemovesItsLinks_AndLeavesTheTagsIntact()
     {
-        await using var factory = await NewFactoryAsync(
+        var factory = Factory.ForCaller(
             [.. ReadWrite, PermissionClaims.ContractsDelete]);
         var contractId = await SeedContractDirectlyAsync(factory);
         var tagId = await SeedTagAsync(factory);
@@ -498,7 +498,7 @@ public class ContractSmartTagsApiTests(ContractSmartTagsApiTests.Host host) : Sh
     [Fact]
     public async Task DeletingATagThatIsAContractSmartTag_ReturnsConflict_AndTheTagSurvives()
     {
-        await using var factory = await NewFactoryAsync(
+        var factory = Factory.ForCaller(
             [.. ReadWrite, PermissionClaims.TransactionTagsDelete]);
         var first = await SeedContractDirectlyAsync(factory, "Maple St lease");
         var second = await SeedContractDirectlyAsync(factory, "Harbor Point parking");
@@ -523,7 +523,7 @@ public class ContractSmartTagsApiTests(ContractSmartTagsApiTests.Host host) : Sh
     [Fact]
     public async Task DeletingATagAfterItsLinksAreRemoved_Succeeds()
     {
-        await using var factory = await NewFactoryAsync(
+        var factory = Factory.ForCaller(
             [.. ReadWrite, PermissionClaims.TransactionTagsDelete]);
         var contractId = await SeedContractDirectlyAsync(factory);
         var tagId = await SeedTagAsync(factory);
@@ -544,7 +544,7 @@ public class ContractSmartTagsApiTests(ContractSmartTagsApiTests.Host host) : Sh
     [Fact]
     public async Task PutSystemSettings_AboveTheFilterArrayCeiling_IsRejected()
     {
-        await using var factory = await NewFactoryAsync(
+        var factory = Factory.ForCaller(
             [PermissionClaims.SystemSettingsRead, PermissionClaims.SystemSettingsUpdate]);
         using var client = factory.CreateClient();
 
@@ -565,7 +565,7 @@ public class ContractSmartTagsApiTests(ContractSmartTagsApiTests.Host host) : Sh
     [Fact]
     public async Task ContractLimits_AfterASave_ServesTheNewCap()
     {
-        await using var factory = await NewFactoryAsync(
+        var factory = Factory.ForCaller(
             [PermissionClaims.SystemSettingsRead, PermissionClaims.SystemSettingsUpdate]);
         using var client = factory.CreateClient();
 
@@ -577,14 +577,6 @@ public class ContractSmartTagsApiTests(ContractSmartTagsApiTests.Host host) : Sh
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
-
-    private static async Task<ApiFactory> NewFactoryAsync(IReadOnlyCollection<string>? permissions)
-    {
-        var factory = new ApiFactory(permissions);
-        using var scope = factory.Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<OdysseyContext>().Database.EnsureCreatedAsync();
-        return factory;
-    }
 
     private static async Task<Guid> SeedContractDirectlyAsync(
         WebApplicationFactory<Program> factory, string name = "Maple St lease")

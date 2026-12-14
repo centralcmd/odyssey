@@ -284,7 +284,7 @@ public class PropertyHomeownerAssociationApiTests(PropertyHomeownerAssociationAp
     [Fact]
     public async Task Put_WithoutPropertiesUpdate_Returns403_AndLeavesTheLink()
     {
-        await using var factory = await NewFactoryAsync([PermissionClaims.PropertiesRead]);
+        var factory = Factory.ForCaller([PermissionClaims.PropertiesRead]);
         var association = await SeedContactAsync(factory, "Storgata Borettslag");
         var id = await SeedPropertyAsync(factory, "Flat");
         using var client = factory.CreateClient();
@@ -342,13 +342,6 @@ public class PropertyHomeownerAssociationApiTests(PropertyHomeownerAssociationAp
         var contact = await context.Contacts.SingleAsync(c => c.ContactId == contactId);
         mutate(contact);
         await context.SaveChangesAsync();
-    }
-
-    private static async Task<ApiFactory> NewFactoryAsync(IReadOnlyCollection<string>? permissions)
-    {
-        var factory = new ApiFactory(permissions);
-        await EnsureCreatedAsync(factory);
-        return factory;
     }
 
     public class ApiFactory(IReadOnlyCollection<string>? permissions)

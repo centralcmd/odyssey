@@ -330,7 +330,7 @@ public class ContractTermDirectionApiTests(ContractTermDirectionApiTests.Host ho
     {
         Assert.DoesNotContain(PermissionClaims.ContractsRead, Odyssey.Context.Authorization.RolePermissions.GuestClaims);
 
-        await using var seedFactory = await NewFactoryAsync(ReadWrite);
+        var seedFactory = Factory.ForCaller(ReadWrite);
         Guid contractId;
         using (var writer = seedFactory.CreateClient())
         {
@@ -338,9 +338,7 @@ public class ContractTermDirectionApiTests(ContractTermDirectionApiTests.Host ho
             await PostTermAsync(writer, contractId, Salary(600000m, TermDirection.Incoming));
         }
 
-        await using var guestFactory =
-            await NewFactoryAsync(Odyssey.Context.Authorization.RolePermissions.GuestClaims, seedFactory);
-        using var guest = guestFactory.CreateClient();
+        using var guest = seedFactory.ClientFor(Odyssey.Context.Authorization.RolePermissions.GuestClaims);
 
         foreach (var route in new[] { $"{Path}/summary", $"{Path}/{contractId}", Terms(contractId) })
         {
@@ -427,15 +425,6 @@ public class ContractTermDirectionApiTests(ContractTermDirectionApiTests.Host ho
     private sealed record ApiProblemBody
     {
         public Dictionary<string, string[]>? Errors { get; init; }
-    }
-
-    private static async Task<ApiFactory> NewFactoryAsync(
-        IReadOnlyCollection<string>? permissions, ApiFactory? sharingStoreWith = null)
-    {
-        var factory = new ApiFactory(permissions, sharingStoreWith);
-        using var scope = factory.Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<OdysseyContext>().Database.EnsureCreatedAsync();
-        return factory;
     }
 
     public class ApiFactory : OdysseyApiFactory

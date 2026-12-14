@@ -30,7 +30,7 @@ namespace Odyssey.Api.Tests;
 /// obvious guard would have picked — passed green throughout the period the leak existed.
 /// </para>
 /// </summary>
-public class ContactEmbedExposureTests
+public class ContactEmbedExposureTests(ContactEmbedExposureTests.Host host) : SharedApiHostTests<ContactEmbedExposureTests.Host>(host)
 {
     private const string ActorUserId = "embed-actor-id";
 
@@ -69,7 +69,7 @@ public class ContactEmbedExposureTests
     [Fact]
     public async Task GetTransactions_WithoutAnyContactsClaim_EmbedsOnlyIdAndName()
     {
-        await using var factory = new ApiFactory([PermissionClaims.TransactionsRead]);
+        var factory = Factory.ForCaller([PermissionClaims.TransactionsRead]);
         var (accountId, contactId) = await SeedAsync(factory);
         using var client = factory.CreateClient();
 
@@ -105,7 +105,7 @@ public class ContactEmbedExposureTests
     [Fact]
     public async Task GetContact_WithContactsRead_StillCarriesEverything()
     {
-        await using var factory = new ApiFactory([PermissionClaims.ContactsRead]);
+        var factory = Factory.ForCaller([PermissionClaims.ContactsRead]);
         var (_, contactId) = await SeedAsync(factory);
         using var client = factory.CreateClient();
 
@@ -170,6 +170,9 @@ public class ContactEmbedExposureTests
         return (accountId, contactId);
     }
 
-    private sealed class ApiFactory(IReadOnlyCollection<string>? permissions)
+    public class ApiFactory(IReadOnlyCollection<string>? permissions)
         : OdysseyApiFactory(permissions, ActorUserId);
+
+    /// <summary>The class's shared host: every caller's claims travel per request (<see cref="SharedApiHostClients"/>).</summary>
+    public sealed class Host() : ApiFactory(permissions: null);
 }

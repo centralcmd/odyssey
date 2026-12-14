@@ -112,8 +112,7 @@ public class FinanceFileAttributionApiTests(FinanceFileAttributionApiTests.Host 
     [Fact]
     public async Task GetTransactionFiles_WithUsersRead_FallsBackToEmail()
     {
-        await using var factory = new OdysseyApiFactory(
-            [PermissionClaims.TransactionsRead, PermissionClaims.UsersRead]);
+        var factory = Factory.ForCaller([PermissionClaims.TransactionsRead, PermissionClaims.UsersRead]);
         using var client = factory.CreateClient();
         var seeded = await SeedAsync(factory, displayName: null);
 

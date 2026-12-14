@@ -10,7 +10,7 @@ namespace Odyssey.Api.Tests;
 // shipped without an [Authorize] attribute and, absent a fail-closed default, was reachable
 // fully unauthenticated — leaking transaction PII. The endpoint now requires transactions.read
 // and MapControllers().RequireAuthorization() guards any future un-attributed action.
-public class BudgetTransactionsAuthorizationTests
+public class BudgetTransactionsAuthorizationTests(BudgetTransactionsAuthorizationTests.Host host) : SharedApiHostTests<BudgetTransactionsAuthorizationTests.Host>(host)
 {
     private const string ActorUserId = "budget-transactions-actor-id";
 
@@ -19,7 +19,7 @@ public class BudgetTransactionsAuthorizationTests
     [Fact]
     public async Task GetBudgetTransactions_Unauthenticated_ReturnsUnauthorized()
     {
-        await using var factory = new ApiFactory(permissions: null);
+        var factory = Factory.ForCaller(permissions: null);
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync(TransactionsPath(Guid.NewGuid()));
@@ -30,7 +30,7 @@ public class BudgetTransactionsAuthorizationTests
     [Fact]
     public async Task GetBudgetTransactions_WithoutTransactionsReadPermission_ReturnsForbidden()
     {
-        await using var factory = new ApiFactory(permissions: []);
+        var factory = Factory.ForCaller(permissions: []);
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync(TransactionsPath(Guid.NewGuid()));
@@ -41,7 +41,7 @@ public class BudgetTransactionsAuthorizationTests
     [Fact]
     public async Task GetBudgetTransactions_WithTransactionsReadPermission_ReachesHandler()
     {
-        await using var factory = new ApiFactory([PermissionClaims.TransactionsRead]);
+        var factory = Factory.ForCaller([PermissionClaims.TransactionsRead]);
         using var client = factory.CreateClient();
 
         // No budget with this id exists, so a caller that clears authorization reaches the
@@ -51,6 +51,9 @@ public class BudgetTransactionsAuthorizationTests
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    private sealed class ApiFactory(IReadOnlyCollection<string>? permissions)
+    public class ApiFactory(IReadOnlyCollection<string>? permissions)
         : OdysseyApiFactory(permissions, ActorUserId);
+
+    /// <summary>The class's shared host: every caller's claims travel per request (<see cref="SharedApiHostClients"/>).</summary>
+    public sealed class Host() : ApiFactory(permissions: null);
 }

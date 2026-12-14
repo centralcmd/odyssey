@@ -541,13 +541,12 @@ public class NewsFeedsApiTests(NewsFeedsApiTests.Host host) : SharedApiHostTests
     [Fact]
     public async Task Put_with_tags_needs_news_feeds_update()
     {
-        await using var owner = new OdysseyApiFactory(AllNewsClaims);
+        var owner = Factory.ForCaller(AllNewsClaims);
         var id = await owner.SeedFeedAsync();
         var one = await owner.SeedTagAsync("One");
         using var ownerClient = owner.CreateClient();
         var current = await (await ownerClient.GetAsync($"{Feeds}/{id}")).ReadAsync<ExistingNewsFeed>();
-        await using var reader = new OdysseyApiFactory([.. AllNewsClaims.Where(c => c != PermissionClaims.NewsFeedsUpdate)], sharingStoreWith: owner);
-        using var client = reader.CreateClient();
+        using var client = owner.ClientFor([.. AllNewsClaims.Where(c => c != PermissionClaims.NewsFeedsUpdate)]);
 
         var response = await client.PutAsJsonAsync($"{Feeds}/{id}", Body(current, "Renamed", [one]));
 

@@ -13,7 +13,7 @@ namespace Odyssey.Api.Tests;
 /// <see cref="PasswordChangeRequiredGateTests"/> is a smoke check; this is what proves no endpoint was
 /// missed, and that no endpoint gained an exemption nobody reviewed.
 /// </summary>
-public class PasswordChangeExemptEndpointsTests
+public class PasswordChangeExemptEndpointsTests(PasswordChangeExemptEndpointsTests.Host host) : SharedApiHostTests<PasswordChangeExemptEndpointsTests.Host>(host)
 {
     [Fact]
     public async Task EveryEndpointIsEitherAnonymousOrBlockedByDefault()
@@ -22,7 +22,7 @@ public class PasswordChangeExemptEndpointsTests
         // authorization metadata, so a controller written next year is covered the day it is written.
         // Nothing to assert per endpoint, then — this states the invariant the rule depends on, that the
         // two categories are exhaustive.
-        await using var factory = new OdysseyApiFactory([]);
+        var factory = Factory.ForCaller([]);
 
         var uncategorised = Endpoints(factory)
             .Where(endpoint =>
@@ -43,7 +43,7 @@ public class PasswordChangeExemptEndpointsTests
     [Fact]
     public async Task TheExemptSetIsExactlyTheFiveExpectedRouteAndMethodPairs()
     {
-        await using var factory = new OdysseyApiFactory([]);
+        var factory = Factory.ForCaller([]);
 
         var exempt = Endpoints(factory)
             .Where(endpoint => endpoint.Metadata.GetMetadata<IPasswordChangeExemptMetadata>() is not null)
@@ -66,7 +66,7 @@ public class PasswordChangeExemptEndpointsTests
     [Fact]
     public async Task NoEndpointCarriesBothAuthorizeDataAndAllowAnonymous_WithoutBeingUnderstood()
     {
-        await using var factory = new OdysseyApiFactory([]);
+        var factory = Factory.ForCaller([]);
 
         // The blanket MapControllers().RequireAuthorization() puts IAuthorizeData on every controller
         // endpoint, so an [AllowAnonymous] action necessarily carries both. That combination is exactly
@@ -136,7 +136,7 @@ public class PasswordChangeExemptEndpointsTests
     {
         // Program.cs runs this at boot, so a host that starts has already passed — asserting it here names
         // the guarantee rather than leaving it implied by every other test's setup.
-        await using var factory = new OdysseyApiFactory([]);
+        var factory = Factory.ForCaller([]);
 
         PasswordChangeExemptRoutes.ValidateExemptEndpoints(Endpoints(factory));
     }
@@ -160,4 +160,7 @@ public class PasswordChangeExemptEndpointsTests
             .ToList();
 
     private sealed class StubExemption : IPasswordChangeExemptMetadata;
+
+    /// <summary>The class's shared host: every caller's claims travel per request (<see cref="SharedApiHostClients"/>).</summary>
+    public sealed class Host() : OdysseyApiFactory([]);
 }

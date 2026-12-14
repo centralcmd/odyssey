@@ -23,13 +23,13 @@ namespace Odyssey.Api.Tests;
 /// carries counts only — never candidate free-text). The 503-when-disabled short-circuit is proven in
 /// <see cref="FileAnalysisFeatureFlagTests"/>.
 /// </summary>
-public class ResumableAnalysisApiTests
+public class ResumableAnalysisApiTests(ResumableAnalysisApiTests.Host host) : SharedApiHostTests<ResumableAnalysisApiTests.Host>(host)
 {
     // The kill switch is a SETTINGS ROW since issue #439, not configuration — so enabling it means
     // writing that row rather than passing a config key. It ships false, hence the explicit flip.
-    private static async Task<OdysseyApiFactory> EnabledFactoryAsync(params string[] permissions)
+    private async Task<OdysseyApiFactory> EnabledFactoryAsync(params string[] permissions)
     {
-        var factory = new OdysseyApiFactory(permissions);
+        var factory = Factory.ForCaller(permissions);
         await factory.EnableFileAnalysisAsync();
         return factory;
     }
@@ -39,7 +39,7 @@ public class ResumableAnalysisApiTests
     {
         // Authorization runs before the feature-flag check, so the claim gate holds regardless of the
         // flag — a holder of accounts.read but not file-analysis.read is stopped at 403.
-        await using var factory = await EnabledFactoryAsync(PermissionClaims.AccountsRead);
+        var factory = await EnabledFactoryAsync(PermissionClaims.AccountsRead);
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync($"/api/accounts/{Guid.NewGuid()}/files/analysis/resumable");
@@ -50,7 +50,7 @@ public class ResumableAnalysisApiTests
     [Fact]
     public async Task GetResumable_EnabledUnknownAccount_ReturnsNotFound()
     {
-        await using var factory = await EnabledFactoryAsync(PermissionClaims.FileAnalysisRead);
+        var factory = await EnabledFactoryAsync(PermissionClaims.FileAnalysisRead);
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync($"/api/accounts/{Guid.NewGuid()}/files/analysis/resumable");
@@ -61,7 +61,7 @@ public class ResumableAnalysisApiTests
     [Fact]
     public async Task GetResumable_EnabledWithResumableJob_Returns200WithSummary()
     {
-        await using var factory = await EnabledFactoryAsync(PermissionClaims.FileAnalysisRead);
+        var factory = await EnabledFactoryAsync(PermissionClaims.FileAnalysisRead);
         using var client = factory.CreateClient();
 
         var (accountId, fileId, jobId) = await SeedResumableJobAsync(factory, pending: 4, reviewed: 2);
@@ -81,7 +81,7 @@ public class ResumableAnalysisApiTests
     [Fact]
     public async Task GetResumable_ResponseBody_CarriesNoCandidateFreeText()
     {
-        await using var factory = await EnabledFactoryAsync(PermissionClaims.FileAnalysisRead);
+        var factory = await EnabledFactoryAsync(PermissionClaims.FileAnalysisRead);
         using var client = factory.CreateClient();
 
         // A candidate whose description/merchant are distinctive sentinels — the data-minimisation
@@ -181,4 +181,7 @@ public class ResumableAnalysisApiTests
 
         return (account.AccountId, file.Id, job.Id);
     }
+
+    /// <summary>The class's shared host: every caller's claims travel per request (<see cref="SharedApiHostClients"/>).</summary>
+    public sealed class Host() : OdysseyApiFactory([]);
 }

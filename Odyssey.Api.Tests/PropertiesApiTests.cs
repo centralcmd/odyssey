@@ -563,7 +563,7 @@ public class PropertiesApiTests(PropertiesApiTests.Host host) : SharedApiHostTes
     public async Task List_SortByValue_UsesTheCurrentEstimate_WithNullsLastInBothDirections()
     {
         // Sorting by value ranks the properties by worth, so it needs the estimates claim as well.
-        await using var factory = await NewFactoryAsync([.. FullAccess, PermissionClaims.PropertiesEstimatesRead]);
+        var factory = Factory.ForCaller([.. FullAccess, PermissionClaims.PropertiesEstimatesRead]);
         var cheap = await SeedPropertyAsync(factory, "Cheap");
         var dear = await SeedPropertyAsync(factory, "Dear");
         await SeedPropertyAsync(factory, "Unvalued");
@@ -593,13 +593,6 @@ public class PropertiesApiTests(PropertiesApiTests.Host host) : SharedApiHostTes
         var response = await client.GetAsync(PropertiesPath + query);
         Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         return (await response.Content.ReadFromJsonAsync<PagedResult<ExistingProperty>>())!;
-    }
-
-    private static async Task<ApiFactory> NewFactoryAsync(IReadOnlyCollection<string>? permissions)
-    {
-        var factory = new ApiFactory(permissions);
-        await EnsureCreatedAsync(factory);
-        return factory;
     }
 
     public class ApiFactory(IReadOnlyCollection<string>? permissions)

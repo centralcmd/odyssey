@@ -1025,7 +1025,7 @@ public class ContractEventsApiTests(ContractEventsApiTests.Host host) : SharedAp
     [Fact]
     public async Task List_CarriesTheEventCount()
     {
-        await using var factory = await NewFactoryAsync(ReadWrite);
+        var factory = Factory.ForCaller(ReadWrite);
         using var client = factory.CreateClient();
         var withEvents = await CreateContractAsync(client);
         var without = await CreateContractAsync(client, name: "Harbor Point parking");

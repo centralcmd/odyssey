@@ -806,9 +806,9 @@ public class BackgroundJobsApiTests(BackgroundJobsApiTests.Host host) : SharedAp
         Assert.Equal("BreakerTripped", problem.GetProperty("heldReason").GetString());
         Assert.Equal(Now.AddMinutes(-1).AddHours(1), problem.GetProperty("resumesAtUtc").GetDateTime());
 
-        await using var updater = new ApiFactory(
-            [PermissionClaims.SystemSettingsRead, PermissionClaims.SystemSettingsUpdate, PermissionClaims.PhotosUpdate], sharingStoreWith: admin);
-        var withheld = await (await updater.CreateClient().PostAsync($"{Base}/PhotoThumbnails/runs", null)).Content.ReadFromJsonAsync<JsonElement>();
+        using var updater = admin.ClientFor(
+            [PermissionClaims.SystemSettingsRead, PermissionClaims.SystemSettingsUpdate, PermissionClaims.PhotosUpdate]);
+        var withheld = await (await updater.PostAsync($"{Base}/PhotoThumbnails/runs", null)).Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(JobRunConflictCodes.Held, withheld.GetProperty("code").GetString());
         Assert.False(withheld.TryGetProperty("heldReason", out _));
         Assert.False(withheld.TryGetProperty("resumesAtUtc", out _));
@@ -825,7 +825,7 @@ public class BackgroundJobsApiTests(BackgroundJobsApiTests.Host host) : SharedAp
     [Fact]
     public async Task A_file_storage_run_while_every_live_worker_is_held_is_a_409_held()
     {
-        await using var factory = new ApiFactory(Admin);
+        var factory = Factory.ForCaller(Admin);
         var first = Guid.NewGuid();
         var second = Guid.NewGuid();
         await factory.SeedAsync(context =>
@@ -848,6 +848,7 @@ public class BackgroundJobsApiTests(BackgroundJobsApiTests.Host host) : SharedAp
             Assert.Equal(2, await scope.Context.JobRuns.CountAsync());
         }
 
+        // A second store, not the first one mutated: this half needs a host of its own.
         await using var partly = new ApiFactory(Admin);
         await partly.SeedAsync(context =>
         {
