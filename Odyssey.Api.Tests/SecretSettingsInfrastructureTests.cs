@@ -20,7 +20,8 @@ namespace Odyssey.Api.Tests;
 /// <para>
 /// <strong>These tests assert AC 25 as narrowed: holders of the ring are counted.</strong> The
 /// migrations job protects nothing, so giving it the ring would be pure exposure — any container that
-/// mounts it can decrypt every stored credential. The assertions below therefore count holders, not occurrences of a string: the base
+/// mounts it can decrypt every stored credential. The assertions below therefore count holders, not occurrences of
+/// a string: the base
 /// file declares and mounts the ring exactly once, and the production overlay — which is always
 /// layered on top of it — adds nothing at all. A re-added mount has to come back with a step that
 /// needs it, and changing these numbers is how that gets noticed.

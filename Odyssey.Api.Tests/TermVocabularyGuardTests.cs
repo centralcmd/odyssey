@@ -28,9 +28,10 @@ public class TermVocabularyGuardTests
     /// AC 1 / AC 20 — the cadence enum pinned by LITERAL ordinal, in both directions.
     /// </summary>
     /// <remarks>
-    /// Two cadence enums that overlap by member name while no ordinal does are easy to confuse. A mistaken
-    /// cast or a copy-pasted literal changes meaning silently rather than failing to compile, so the
-    /// numbers stay pinned here: a later edit that renumbers one fails the build instead.
+    /// The cadence is stored by ordinal and declared twice — the DTO enum and the context enum, kept in
+    /// lockstep — so a renumbering, a mistaken cast or a copy-pasted literal changes what stored rows mean
+    /// silently rather than failing to compile. The numbers stay pinned here as literals, so an edit that
+    /// renumbers either copy fails this test instead.
     /// </remarks>
     [Fact]
     public void TheCadenceEnum_KeepsItsOrdinals()

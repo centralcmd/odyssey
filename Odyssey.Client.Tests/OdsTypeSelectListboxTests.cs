@@ -464,7 +464,8 @@ public class OdsTypeSelectListboxTests
     /// <para>
     /// The trigger is OdsPopupMenu's own button beside the MudMenu, not inside a MudBlazor
     /// <c>div role="button"</c> wrapper that would toggle the menu on the keydown as well (issue #255),
-    /// so the keyboard click is the ONLY activation, and ignoring it would make the field impossible to open from the keyboard.
+    /// so the keyboard click is the ONLY activation, and ignoring it would make the field impossible to open from
+    /// the keyboard.
     /// </para>
     /// </summary>
     [Fact]
