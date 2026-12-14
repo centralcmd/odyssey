@@ -5,7 +5,7 @@ namespace Odyssey.Core.Tests;
 /// <c>Task.Delay(span, time)</c> in the code under test returns without waiting in real time.
 /// </summary>
 /// <remarks>
-/// <see cref="ManualTime"/> overrides only <see cref="TimeProvider.GetUtcNow"/>, so its timers are the system's:
+/// The weather harness's <see cref="SystemTimerClock"/> fakes only the time, so its timers are the system's:
 /// <c>WeatherScheduleJob</c>'s one-second <c>RequestSpacing</c> between MET requests was a real second, which made
 /// <see cref="WeatherFeedServiceTests"/> about three minutes of sleeping (issue #725). The clock the job reads
 /// does not move during the delay either way, so a test sees the same times and the same requests.
