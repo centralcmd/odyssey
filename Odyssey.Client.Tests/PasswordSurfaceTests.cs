@@ -13,7 +13,7 @@ using Odyssey.ApiClient.Resources;
 using Odyssey.Client.Auth;
 using Odyssey.Client.Components;
 using Odyssey.Client.Layout;
-using Odyssey.Client.Pages;
+using Odyssey.Client.Pages.Account;
 using Odyssey.Client.Pages.Auth;
 using Odyssey.Testing.Http;
 using Xunit;
@@ -201,7 +201,7 @@ public class PasswordSurfaceTests
         await using var ctx = NewContext(new RecordingHttpHandler());
 
         var account = ctx.Render<AccountPasswordSection>();
-        var gate = ctx.Render<ChangePasswordRequired>();
+        var gate = ctx.Render<ChangePasswordRequiredPage>();
 
         Assert.Equal(3, account.FindComponent<OdsPasswordChangeForm>().FindAll("input").Count);
         Assert.Equal(3, account.FindAll("input").Count);
@@ -274,8 +274,8 @@ public class PasswordSurfaceTests
     [Fact]
     public void The_gate_page_requires_sign_in_and_renders_under_the_nav_less_layout()
     {
-        Assert.NotNull(typeof(ChangePasswordRequired).GetCustomAttribute<AuthorizeAttribute>());
-        Assert.Equal(typeof(OnboardingLayout), typeof(ChangePasswordRequired).GetCustomAttribute<LayoutAttribute>()?.LayoutType);
+        Assert.NotNull(typeof(ChangePasswordRequiredPage).GetCustomAttribute<AuthorizeAttribute>());
+        Assert.Equal(typeof(OnboardingLayout), typeof(ChangePasswordRequiredPage).GetCustomAttribute<LayoutAttribute>()?.LayoutType);
     }
 
     /// <summary>A user who does not know their current password cannot complete the form, so the page lets them leave.</summary>
@@ -284,7 +284,7 @@ public class PasswordSurfaceTests
     {
         var handler = new RecordingHttpHandler();
         await using var ctx = NewContext(handler);
-        var gate = ctx.Render<ChangePasswordRequired>();
+        var gate = ctx.Render<ChangePasswordRequiredPage>();
 
         Assert.Contains(gate.FindAll("a"), a => a.GetAttribute("href") == "/forgot-password");
         ButtonNamed(gate, "Sign out").Click();
@@ -302,7 +302,7 @@ public class PasswordSurfaceTests
     {
         await using var ctx = NewContext(new RecordingHttpHandler());
 
-        var gate = ctx.Render<ChangePasswordRequired>();
+        var gate = ctx.Render<ChangePasswordRequiredPage>();
         var heading = gate.Find("h1");
         Assert.Equal("-1", heading.GetAttribute("tabindex"));
         var headingRef = heading.GetAttribute("blazor:elementReference")!;
@@ -321,7 +321,7 @@ public class PasswordSurfaceTests
     public async Task The_gate_explanation_describes_the_first_field_and_claims_no_admin_cause()
     {
         await using var ctx = NewContext(new RecordingHttpHandler());
-        var gate = ctx.Render<ChangePasswordRequired>();
+        var gate = ctx.Render<ChangePasswordRequiredPage>();
 
         var describedBy = gate.FindAll("input")[0].GetAttribute("aria-describedby");
         Assert.False(string.IsNullOrEmpty(describedBy));
