@@ -71,7 +71,7 @@ public partial class WeatherPointsUiTests
     }
 
     [Fact]
-    public async Task Save_sends_hourly_only_with_history_so_turning_history_off_sends_it_off()
+    public async Task Save_sends_hourly_on_while_history_and_the_switch_are_on()
     {
         var point = Point("Oslo", OsloId) with { HourlyHistoryEnabled = true };
         var weather = Weather(point);
@@ -181,7 +181,7 @@ public partial class WeatherPointsUiTests
     }
 
     [Fact]
-    public async Task The_list_shows_an_hourly_chip_only_where_hourly_history_takes_effect_and_counts_only_those()
+    public async Task The_list_shows_an_hourly_chip_only_where_hourly_history_takes_effect()
     {
         var effective = Point("Oslo", OsloId) with { HourlyHistoryEnabled = true };
         var historyOff = Point("Bergen", Guid.NewGuid()) with { HourlyHistoryEnabled = true, HistoryEnabled = false };
@@ -190,7 +190,7 @@ public partial class WeatherPointsUiTests
         var page = ctx.Render<ProvidersHost>(p => p.AddChildContent<WeatherPointsPage>());
 
         page.WaitForAssertion(() => Assert.Contains("Oslo", page.Markup));
-        Assert.Single(page.FindAll(".odc-chip, .ods-chip, [class*=chip]"), c => c.TextContent.Trim() == "Hourly history");
+        Assert.Single(page.FindAll(".odc-chip"), c => c.TextContent.Trim() == "Hourly history");
         Assert.True(WeatherPointsPage.HasHourlyInEffect(effective));
         Assert.False(WeatherPointsPage.HasHourlyInEffect(historyOff));
         Assert.False(WeatherPointsPage.HasHourlyInEffect(effective with { PurgeInProgress = true }));
