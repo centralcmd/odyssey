@@ -935,7 +935,8 @@ public class JournalEntriesApiTests(JournalEntriesApiTests.Host host) : SharedAp
     }
 
     /// <summary>
-    /// The journal link cap is an admin setting, not a <c>private const</c> (issue #421 Wave 3). Two tag links are far under the shipped 50, so a rejection here can only come from the
+    /// The journal link cap is an admin setting, not a <c>private const</c> (issue #421 Wave 3). Two tag links are
+    /// far under the shipped 50, so a rejection here can only come from the
     /// seeded row, which is what proves a lowered cap binds without a restart.
     /// </summary>
     [Fact]

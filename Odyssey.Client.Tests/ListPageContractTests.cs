@@ -169,7 +169,8 @@ public class ListPageContractTests
 
     /// <summary>
     /// Recording the failure is only half of it — the page also has to *render* it, without assembling
-    /// the loading / refetching / error / empty states by hand (issue #368). <c>OdsListStatus</c> (reached directly or through <c>OdsRecordTable</c> /
+    /// the loading / refetching / error / empty states by hand (issue #368). <c>OdsListStatus</c> (reached
+    /// directly or through <c>OdsRecordTable</c> /
     /// <c>OdsInfiniteList</c>, which forward the same parameters) owns the whole state machine, and a
     /// page opts into the error state by handing it <c>Error</c>. A page that doesn't pass it renders
     /// its onboarding empty state after a 500 — the exact defect the field was added to prevent.

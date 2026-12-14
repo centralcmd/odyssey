@@ -21,7 +21,8 @@ namespace Odyssey.Api.Tests;
 /// </para>
 ///
 /// <para>
-/// The branch returns before the transport is read at all, which is what keeps a deployment with confirmation switched off from logging "mail is not
+/// The branch returns before the transport is read at all, which is what keeps a deployment with confirmation
+/// switched off from logging "mail is not
 /// configured" on every registration — noise that would train an operator to ignore the one signal
 /// that says their relay is broken.
 /// </para>

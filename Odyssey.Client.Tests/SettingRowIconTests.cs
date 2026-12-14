@@ -22,7 +22,8 @@ namespace Odyssey.Client.Tests;
 /// <strong>This is an allow-list, not a deny-list.</strong> A list of names already observed failing
 /// can only ever catch a repeat of a known mistake, and it leaves a growing surface resting on reviewer
 /// discipline. "Appears in .razor markup" is a bad proxy for "exists in the font" — it rejects icons
-/// whose only consumer is the settings catalogue — so the allow-list is the font itself: the ligature list is extractable from the woff2's
+/// whose only consumer is the settings catalogue — so the allow-list is the font itself: the ligature list is
+/// extractable from the woff2's
 /// own GSUB table, so <c>MaterialIconsLigatures.txt</c> is checked in and asserted against the
 /// <em>actual font</em> rather than against inference. Its header carries the regeneration recipe.
 /// </para>

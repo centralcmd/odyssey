@@ -515,7 +515,8 @@ public class SecretSettingsSurfaceTests
     /// <c>Unreadable</c> is a degraded state.
     ///
     /// <para>
-    /// What the AC protects is the CONDITION on the field's own advisory: <c>NotSet</c> only, <c>Consequence</c> only, with the fault text built in a
+    /// What the AC protects is the CONDITION on the field's own advisory: <c>NotSet</c> only, <c>Consequence</c>
+    /// only, with the fault text built in a
     /// separate member that never feeds it. The rendered behaviour is covered by
     /// <c>OdsSecretSettingFieldTests.TheConsequenceAdvisory_RendersOnlyWhileTheRowIsUnset</c>; this
     /// pins the guard in source so it cannot be widened without a reader noticing.

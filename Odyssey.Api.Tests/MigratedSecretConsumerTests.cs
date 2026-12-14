@@ -22,7 +22,8 @@ namespace Odyssey.Api.Tests;
 /// <para>
 /// The rule every test here circles is AC 12: <strong>an <c>Unreadable</c> row never causes the
 /// consuming code to read the configuration value.</strong> It is asserted the strongest way
-/// available — the consumers have no configuration property to read, so a regression is a compile error rather than a test failure — and then again behaviourally, with a
+/// available — the consumers have no configuration property to read, so a regression is a compile error rather
+/// than a test failure — and then again behaviourally, with a
 /// distinctive sentinel that must not appear anywhere in the outcome or the log.
 /// </para>
 /// </summary>
