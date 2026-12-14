@@ -23,7 +23,7 @@ namespace Odyssey.Client.Tests;
 /// A feed's uploaded image on <c>/news-feeds</c> (issue #648; AC 1–5, 7–11, 16): the row-menu items, the crop dialog's
 /// feed binding, the remove confirmation, the re-read on every close, the claim refresh after a <c>403</c>, focus return
 /// to the card's ⋯, and untrusted titles rendered as text. The crop stage itself is the shared
-/// <see cref="OdsImageCropDialog"/> (its own lints in <see cref="ContactAvatarSurfaceTests"/>); here the binding's
+/// <see cref="OdsImageCropDialog"/> (its own behaviour in <see cref="ImageCropDialogTests"/>); here the binding's
 /// parameters and its upload delegate are exercised directly, because the canvas needs a browser.
 /// </summary>
 public class NewsFeedImageTests
