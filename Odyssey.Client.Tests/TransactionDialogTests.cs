@@ -21,8 +21,8 @@ namespace Odyssey.Client.Tests;
 
 /// <summary>
 /// The Edit-transaction dialog (design system · AddTransactionModal): it edits the transaction's details
-/// and tags only — attaching moved to the row menu's "Attach documents" (TransactionAttachDialog) and
-/// detaching to the Documents section — and it pins the required date, the one Save-blocking rule the
+/// and tags only — attaching is the row menu's "Attach documents" (TransactionAttachDialog) and
+/// detaching is the Documents section — and it pins the required date, the one Save-blocking rule the
 /// form adds on top of the DTO.
 /// </summary>
 public sealed class TransactionDialogTests : IAsyncLifetime
@@ -137,7 +137,7 @@ public sealed class TransactionDialogTests : IAsyncLifetime
         cut.FindAll(".atm-dialog button").Single(b => b.TextContent.Contains(label, StringComparison.OrdinalIgnoreCase)).Click();
 
     // ─────────────────────────────────────────────────────────────────────────
-    //  No attachments (design system · AddTransactionModal, attachments moved to the row)
+    //  No attachments (design system · AddTransactionModal, attachments are on the row)
     // ─────────────────────────────────────────────────────────────────────────
 
     [Fact]
@@ -329,8 +329,8 @@ public sealed class TransactionDialogTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// Choosing an account runs the dialog's selection (the trigger now names it and the amount takes
-    /// its currency), closes the picker — the rows are not MudMenuItems any more — and hands focus
+    /// Choosing an account runs the dialog's selection (the trigger names it and the amount takes
+    /// its currency), closes the picker — the rows are not MudMenuItems — and hands focus
     /// back to the trigger.
     /// </summary>
     [Fact]

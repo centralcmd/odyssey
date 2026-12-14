@@ -8,7 +8,7 @@ namespace Odyssey.Client.Tests;
 /// <summary>
 /// The services the shared smart-tags section injects, as inert mocks — for a test that renders a
 /// record view containing the section but does not exercise it. The contract record renders the
-/// section unconditionally since issue #226, so every <c>ContractDetailView</c> host needs these.
+/// section unconditionally (issue #226), so every <c>ContractDetailView</c> host needs these.
 /// </summary>
 internal static class SmartTagSectionServices
 {

@@ -9,8 +9,7 @@ namespace Odyssey.Client.Tests;
 /// that <c>OdsPager</c> and the pages' live-region announcements share.
 /// </summary>
 /// <remarks>
-/// The query-builder half of this file moved to <c>Odyssey.ApiClient.Tests.PagedQueryTests</c> along
-/// with <c>PagedQuery</c> itself; what remains here is the UI arithmetic.
+/// The query builder's coverage is <c>Odyssey.ApiClient.Tests.PagedQueryTests</c>; this is the UI arithmetic.
 /// </remarks>
 public class PaginationTests
 {

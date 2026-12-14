@@ -15,10 +15,10 @@ using static Odyssey.Client.Tests.SettingsPageHarness;
 namespace Odyssey.Client.Tests;
 
 /// <summary>
-/// System settings → News (issue #473 §3.6, §5.4, AC 23; issue #508 §8.5, AC 35; issue #606 §3.1): fifteen rows, eleven without the security
-/// claim, every bound from the API, the image size bounded by the published ceiling, and the allow-list's
-/// confirm-before-save. The two OPML import rows close the group (issue #509 §4.2, AC 20), the size cap first: the entry cap on the ordinary claim, the size
-/// cap on the security one (amendment v5).
+/// System settings → News (issue #473): the rows in <c>NewsKeys</c>, four of them on the security claim,
+/// every bound from the API, the image size bounded by the published ceiling, and the allow-list's
+/// confirm-before-save. The two OPML import rows close the group, the size cap first: the entry cap on
+/// the ordinary claim, the size cap on the security one.
 /// </summary>
 public class NewsSettingsRowsTests
 {

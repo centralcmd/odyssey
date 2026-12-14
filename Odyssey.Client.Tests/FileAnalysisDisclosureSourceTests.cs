@@ -100,7 +100,7 @@ public class FileAnalysisDisclosureSourceTests
     }
 
     /// <summary>
-    /// The four client constants are gone from the model. They moved to the cache's <c>Fallback</c> —
+    /// The model holds no disclosure constants; the compiled values are the cache's <c>Fallback</c> —
     /// §3/§11 require a complete compiled disclosure while the fetch is in flight or has failed, so
     /// "the constants are deleted" and "a fallback exists" would otherwise contradict each other.
     /// </summary>

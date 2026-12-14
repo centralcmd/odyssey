@@ -27,7 +27,7 @@ namespace Odyssey.Client.Tests;
 /// its upload-only form by the Photos page.
 /// </summary>
 /// <remarks>
-/// A photo already on the entry or album is disabled and says so in text. Since issue #428 both hosts name a
+/// A photo already on the entry or album is disabled and says so in text. Per issue #428, both hosts name a
 /// photo by its photo id, and an upload is one multipart call that creates the library photo.
 /// </remarks>
 public class AttachPhotosDialogTests
