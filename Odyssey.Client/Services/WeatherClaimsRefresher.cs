@@ -4,8 +4,8 @@ using Microsoft.AspNetCore.Components.Authorization;
 namespace Odyssey.Client.Services;
 
 /// <summary>
-/// The weather points page's claims refresher (issue #388 §5, #387 §7.2). Since issue #509 (v5 §5) it is an adapter
-/// over the shared <see cref="IClaimsRefresher"/>, so its callers are unchanged and the bounds — single-flight, at
+/// The weather points page's claims refresher (issue #388 §5). An adapter over the shared
+/// <see cref="IClaimsRefresher"/> (issue #509 v5 §5), so the bounds — single-flight, at
 /// most once per signed-in session — are the shared ones.
 /// </summary>
 public interface IWeatherClaimsRefresher

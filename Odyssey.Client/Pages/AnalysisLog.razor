@@ -124,9 +124,9 @@
                                     }
                                 </div>
                             </div>
-                            @* The provider actually RECORDED on this entry. It previously prefixed a hardcoded "Anthropic",
-                               which asserted a processor name the audit row never stored — and would keep asserting it
-                               after an admin changed the configured processor (issue #421 Wave 1). *@
+                            @* The provider actually RECORDED on this entry, never a hardcoded name: that would assert a
+                               processor the audit row never stored, and keep asserting it after an admin changed the
+                               configured processor (issue #421 Wave 1). *@
                             <div class="fal-fact"><div class="fal-fact-label">Processor</div><div class="fal-fact-value">@e.Provider</div></div>
                             <div class="fal-fact"><div class="fal-fact-label">Model</div><div class="fal-fact-value mono">@(e.Model ?? "—")</div></div>
                             <div class="fal-fact"><div class="fal-fact-label">Prompt version</div><div class="fal-fact-value mono">@(string.IsNullOrWhiteSpace(e.PromptVersion) ? "—" : $"v{e.PromptVersion}")</div></div>
@@ -183,7 +183,7 @@
 </MudStack>
 
 @code {
-    // Live processor disclosure for the banner (issue #421 Wave 1) — previously prose literals.
+    // Live processor disclosure for the banner (issue #421 Wave 1).
     private FileAnalysisDisclosureDto _disclosure = FileAnalysisDisclosureCache.Fallback;
     private bool _isLoading = true;
     private bool _refetching;

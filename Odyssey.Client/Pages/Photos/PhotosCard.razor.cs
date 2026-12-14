@@ -460,7 +460,7 @@ public partial class PhotosCard
     }
 
     /// <summary>
-    /// The library upload's own, tighter product limit — kept from the retired UploadPhotosDialog. The
+    /// The library upload's own, tighter product limit. The
     /// effective cap is the smaller of it and the instance-wide one; a surface may tighten, never loosen.
     /// </summary>
     private const int PhotoUploadMaxMegabytes = 25;

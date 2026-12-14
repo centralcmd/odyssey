@@ -46,7 +46,7 @@ public partial class AddContractPartyDialog
 
     private ContractPartyKind _kind = ContractPartyKind.Account;
 
-    // No default (issue #157 §8.1). Unspecified was retired, so there is no member meaning "nobody
+    // No default (issue #157 §8.1). There is no member meaning "nobody
     // has said" to start on — the control starts empty and Save stays disabled until a role is
     // picked, which is the client half of the server's [Required].
     private ContractPartyRole? _role;
@@ -70,7 +70,7 @@ public partial class AddContractPartyDialog
         new(ContractPartyKind.Account, "Account", "account_balance_wallet", "an account", "accounts",
             nameof(ContractPartyRequest.AccountId)),
         // The enum member keeps its name — it is a serialized wire value. Only the label and
-        // glyph the reader sees were renamed.
+        // glyph the reader sees say "Contact".
         new(ContractPartyKind.Institution, "Contact", "groups", "a contact", "contacts",
             nameof(ContractPartyRequest.ContactId)),
         // Issue #208. The kind implies no role and no role implies the kind.
@@ -330,7 +330,7 @@ public partial class AddContractPartyDialog
         _roleError = null;
         _errors.Clear();
 
-        // Required on every write since issue #157 §8.1. Refused here with a message about the ROLE,
+        // Required on every write (issue #157 §8.1). Refused here with a message about the ROLE,
         // rather than posting and taking the server's — which is the same message, but a round trip
         // later and on a control the user has already left.
         if (_role is not { } role)

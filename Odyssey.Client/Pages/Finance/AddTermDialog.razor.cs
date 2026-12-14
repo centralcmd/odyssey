@@ -8,7 +8,7 @@ using Odyssey.Dtos.Finance;
 namespace Odyssey.Client.Pages.Finance;
 
 /// <summary>
-/// New / Edit dialog for a term on a contract — the only owner a term has since issue #190. The value
+/// New / Edit dialog for a term on a contract — the only owner a term has (issue #190). The value
 /// bounds, label rule, cadence pair and duplicate guard mirror <c>TermService.ApplyAndValidate</c>.
 /// </summary>
 public partial class AddTermDialog

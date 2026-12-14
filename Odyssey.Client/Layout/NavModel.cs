@@ -83,7 +83,7 @@ public static class NavModel
                 new("tasks", "Tasks", "checklist", "tasks", PermissionClaims.TasksRead),
                 new("contacts", "Contacts", "groups", "contacts", PermissionClaims.ContactsRead),
                 new("locations", "Locations", "place", "locations", PermissionClaims.LocationsRead),
-                // Weather points (issue #387), back in Journal after Locations now the Internet module is gone.
+                // Weather points (issue #387), in Journal after Locations.
                 new("weather-points", "Weather points", "wb_sunny", "weather-points", PermissionClaims.WeatherPointsRead),
                 new("journal-tags", "Journal Tags", "local_offer", "journal-tags", PermissionClaims.JournalTagsRead),
                 new("task-tags", "Task Tags", "local_offer", "task-tags", PermissionClaims.TaskTagsRead),
@@ -91,8 +91,8 @@ public static class NavModel
             ]),
         ]),
         // Library (issues #571 §3.1, #526): a navigation grouping, not a shared data model — Books and Recipes now, Music
-        // later. The design system's order: its dashboard, the reading pages (the news reader, issues #473, #559, moved
-        // here from the retired Internet module), the collections, then Feeds and the tag pages, and Recipe imports last.
+        // later. The design system's order: its dashboard, the reading pages (the news reader, issues #473, #559), the
+        // collections, then Feeds and the tag pages, and Recipe imports last.
         new("library", "Library", "local_library",
         [
             new(null, [new("library-dashboard", "Dashboard", "space_dashboard", "library/dashboard")]),

@@ -155,7 +155,7 @@ public static class BackgroundJobPresentation
         [JobHeldReason.BreakerTripped] = "paused after repeated crashes",
         [JobHeldReason.DecoderPaused] = "paused while a stuck decode ends",
         [JobHeldReason.DecoderPolicyFailed] = "the image decoder failed its security check",
-        // Generic since issue #449: thumbnails and the news reader read it.
+        // Generic (issue #449): thumbnails and the news reader read it.
         [JobHeldReason.StorageUnavailable] = "file storage isn’t available",
     };
 

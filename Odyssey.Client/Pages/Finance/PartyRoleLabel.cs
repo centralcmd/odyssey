@@ -15,10 +15,9 @@ namespace Odyssey.Client.Pages.Finance;
 /// accessible name, not a presentation detail of the tile.
 /// </para>
 /// <para>
-/// <b>One condition falls back now, not two.</b> Issue #157 retired <c>Unspecified</c> — a role is
-/// required on every write, so "nobody has said" is no longer a value the client can be handed. What
-/// remains is the <b>unknown ordinal</b>: a real version-skew state, and a wider one than before,
-/// since that change added nine members a deployed-but-stale client cannot name. It is named as
+/// <b>One condition falls back.</b> A role is required on every write (issue #157), so "nobody has said"
+/// is not a value the client can be handed. What falls back is the <b>unknown ordinal</b>: a real
+/// version-skew state, for members a deployed-but-stale client cannot name. It is named as
 /// unrecognised rather than collapsed into <c>Other</c>, which would assert a deliberate role the
 /// party may never have held.
 /// </para>
@@ -46,8 +45,8 @@ public static class PartyRoleLabel
 
     /// <summary>
     /// True when this build's registry has no entry for the ordinal — the version-skew case, which is
-    /// what withholds the edit affordance. Since issue #157 this is the exact complement of
-    /// <see cref="IsNamed"/>: with <c>Unspecified</c> retired there is no third state.
+    /// what withholds the edit affordance. This is the exact complement of <see cref="IsNamed"/>: there
+    /// is no third state.
     /// </summary>
     public static bool IsUnknown(ContractPartyRole role) =>
         OdsTypeRegistries.ContractPartyRoleOf(role) is null;

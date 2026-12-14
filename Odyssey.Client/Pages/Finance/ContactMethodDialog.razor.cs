@@ -307,7 +307,7 @@ public partial class ContactMethodDialog
     private async Task<bool> SubmitAsync()
     {
         // An address is only ever written through its block. Before the block exists there is nothing to send,
-        // and falling through to OnCommit (which refuses addresses) used to do nothing, silently (N2).
+        // and falling through to OnCommit (which refuses addresses) would do nothing, silently (N2).
         if (Kind == "address")
         {
             return _block is not null && await SubmitAddressAsync();

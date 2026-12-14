@@ -274,7 +274,7 @@ public partial class Settings
                         "Confirmation and password-reset messages are logged and skipped, so no account "
                         + "can be confirmed or recovered until an SMTP host is set.",
                     // Computed from the catalogue rather than a literal: the group a row sits in is a
-                    // presentation choice that has moved once already.
+                    // presentation choice that can move.
                     Where = $"In {GroupOf(SmtpHostKey)}.",
                     ViewLabel = "Fix",
                     OnView = EventCallback.Factory.Create(this, () => JumpToElementAsync(TitleId(SmtpHostKey))),

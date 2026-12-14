@@ -102,10 +102,9 @@ public partial class ContractsCard
             }
 
             // Pause is enterable from Active ALONE, so the action is ABSENT everywhere else — as
-            // every unavailable action now is (design system · components/Menu). The unsigned case
-            // used to be the exception, offered dimmed with "sign it first" as an instruction the
-            // reader could act on; that whole treatment is retired, and where a precondition still
-            // needs stating the RECORD states it, not a menu row nobody has opened. Resume is offered
+            // every unavailable action is (design system · components/Menu), the unsigned case
+            // included: where a precondition needs stating the RECORD states it, not a menu row
+            // nobody has opened. Resume is offered
             // wherever a stamp exists, in any state — clearing a pause is never refused, which is
             // what stops an archived or expired contract being stranded holding one.
             if (c.Status == ContractStatus.Active)

@@ -367,7 +367,7 @@ public partial class JournalCard
     }
 
     // ── Detail on demand + file hydration ────────────────────────────────────────
-    // The card renders from the list projection, so a detail fetch is no longer part of DISPLAY: it is
+    // The card renders from the list projection, so a detail fetch is not part of DISPLAY: it is
     // fetched only for the writes that must re-project the whole entry (edit, archive, detach a file).
     private async Task<ExistingJournalEntry?> EnsureDetail(Guid id)
     {
@@ -813,9 +813,8 @@ public partial class JournalCard
         return items;
     }
 
-    // Tag and contact links are no longer detached from the card: the card shows them as chips and the
-    // edit dialog owns the picker that adds and removes them. The focus-return dance that used to land
-    // a caller on a neighbouring tile went with them — a dialog returns focus to its own trigger.
+    // Tag and contact links are not detached from the card: the card shows them as chips and the edit
+    // dialog owns the picker that adds and removes them — a dialog returns focus to its own trigger.
 
     // The card is gone, and with it its ⋯ button and anything inside it that held focus: land on the page's h1
     // rather than letting focus fall to <body> (issue #363 §3.6 step 6).

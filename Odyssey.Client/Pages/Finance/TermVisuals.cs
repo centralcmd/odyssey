@@ -25,9 +25,8 @@ public sealed record TermInfo(string Label, string Icon, string Color, string So
 /// ("every 3 <em>months</em>").
 /// </summary>
 /// <remarks>
-/// Mirrors the design system's <c>OdysseyData.intervals</c> registry (data.js). <c>Chip</c> and
-/// <c>Suffix</c> are gone with <c>BillingPeriod</c>: a cadence is now two fields, and "/mo" cannot
-/// say "every 3 months", so every surface words it through
+/// Mirrors the design system's <c>OdysseyData.intervals</c> registry (data.js). No chip or suffix: a
+/// cadence is two fields, and "/mo" cannot say "every 3 months", so every surface words it through
 /// <see cref="TermVisuals.CadenceText"/> instead.
 /// </remarks>
 public sealed record IntervalInfo(string Label, bool Periodic, string Adverb, string One, string Many);
@@ -315,7 +314,7 @@ public static class TermVisuals
 
     /// <summary>
     /// The finance hue of the term's direction — coral out, mint in. Every priced term states one: a
-    /// term is owned by a contract, and since issue #190 by nothing else. One helper, so the tiles,
+    /// term is owned by a contract and by nothing else (issue #190). One helper, so the tiles,
     /// the table rows and the chart cannot disagree about which figure is which colour.
     /// </summary>
     public static string DirectionColor(ExistingTerm term) => TermDirectionVisuals.Info(term.Direction).Color;

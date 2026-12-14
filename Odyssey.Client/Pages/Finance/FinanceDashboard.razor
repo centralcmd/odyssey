@@ -30,10 +30,9 @@
         rollup, because each one counts as 0 and understates the figure.
       • The history line comes from GET /api/accounts/net-worth-history, reconstructed
         server-side from stored data with every point measured as of its own instant
-        (issue #90). It used to resample the design's eased growth curve across the
-        account span and anchor it on today's figure, so every point but the last was
-        fabricated and the curve rose for everyone (issue #88). Nothing is interpolated
-        now, so the line can fall and can go negative, and its last point is the same
+        (issue #90). Nothing is interpolated — resampling a growth curve anchored on
+        today's figure would fabricate every point but the last (issue #88) — so the line
+        can fall and can go negative, and its last point is the same
         figure the header shows. When the data is not there the chart is not there:
         there is no fallback series, and the empty copy NAMES its cause, which the
         response carries because several of the causes cannot be told apart from the

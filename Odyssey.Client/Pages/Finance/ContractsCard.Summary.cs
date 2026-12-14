@@ -141,7 +141,7 @@ public partial class ContractsCard
             // best-effort scroll swallows the miss.
             //
             // Charges and receipts (issue #159) read as ONE date-ordered group, as the design system
-            // draws them: the signed amount names the direction, so the group heading no longer has
+            // draws them: the signed amount names the direction, so the group heading does not have
             // to. Each list keeps its own server-side cap, so a contract heavy with charges still
             // cannot starve the receipts. A contract that pays a salary on the 25th and deducts a fee
             // on the 1st appears twice — the server collapses per (contract, direction), so neither

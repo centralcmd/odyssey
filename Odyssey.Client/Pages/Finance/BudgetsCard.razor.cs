@@ -45,8 +45,8 @@ public partial class BudgetsCard
     // The deep-linked budget (OpenBudgetId): the list reveals past its batch up to it.
     private Guid? _revealId;
 
-    // "Edit multiple" moved out of the items section's own header and onto the row menu (a section
-    // header inside a record body labels, it does not act), so the page owns the mode. At most one
+    // "Edit multiple" is on the row menu, not the items section's own header (a section header inside
+    // a record body labels, it does not act), so the page owns the mode. At most one
     // budget is in it — the same budget as the open card.
     private Guid? _editingItemsId;
 
