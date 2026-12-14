@@ -5,10 +5,9 @@ using Odyssey.Dtos.Finance;
 namespace Odyssey.Client.Pages.Finance;
 
 /// <summary>
-/// The dashboard's money formatting and advisory wording, split out of <c>Home</c> because a branch that
-/// lives as a private method on a component is checkable only by rendering the page, and
-/// <c>Home</c> cannot be rendered in a test — its <c>OnInitializedAsync</c> early-returns on
-/// <c>!OperatingSystem.IsBrowser()</c> rather than reading <c>IRenderInteractivity</c>.
+/// The finance dashboard's money formatting and advisory wording, split out of the page because a branch
+/// that lives as a private method on a component is checkable only by rendering the whole page, with every
+/// account, totals, history and currency call it fans out to stubbed.
 /// </summary>
 /// <remarks>
 /// These are the branches a source-lint cannot reach. A lint proves the page asks the server for its

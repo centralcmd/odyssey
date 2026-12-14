@@ -18,8 +18,8 @@ using Xunit;
 namespace Odyssey.Client.Tests;
 
 /// <summary>
-/// <c>FinanceDashboard</c> rendered for a test. The page loads nothing outside a browser
-/// (<c>OperatingSystem.IsBrowser()</c>), so the state its browser-only initialiser would have set — the accounts
+/// <c>FinanceDashboard</c> rendered for a test. The harness renders it non-interactively, so its initialiser loads
+/// nothing, and the state that initialiser would have set — the accounts
 /// permission, the currency options, the header's totals — is set by name, the way
 /// <see cref="UnifiedLocationsWritePathRenderTests"/> does, and a load the initialiser starts is called by name. A
 /// renamed member fails loudly with the name to update.
@@ -47,6 +47,7 @@ internal static class FinanceDashboardHarness
         {
             ctx.JSInterop.Mode = JSRuntimeMode.Loose;
             ctx.Services.AddMudServices();
+            ctx.UseInteractivity(false);
             Accounts.Setup(a => a.GetNetWorthHistoryAsync(It.IsAny<string>(), It.IsAny<NetWorthInterval?>(), It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(ApiResult<NetWorthHistory>.Failure(HttpStatusCode.InternalServerError, new ApiProblem()));
             ctx.Services.AddSingleton(Accounts.Object);
