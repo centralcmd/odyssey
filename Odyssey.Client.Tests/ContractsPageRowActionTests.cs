@@ -28,7 +28,7 @@ namespace Odyssey.Client.Tests;
 /// </para>
 /// </remarks>
 [Trait("Category", "SourceLint")]
-public class ContractsCardRowActionTests
+public class ContractsPageRowActionTests
 {
     /// <summary>
     /// The source with comments stripped. The file's own doc comments legitimately DISCUSS the reason

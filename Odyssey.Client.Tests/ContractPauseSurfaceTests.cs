@@ -18,7 +18,7 @@ namespace Odyssey.Client.Tests;
 /// <remarks>
 /// The registry and the summary RENDER, because both are ordinary components with ordinary
 /// parameters. The page's own branches are source lints for the reason
-/// <see cref="ContractsCardRowActionTests"/> records: <c>ContractsPage</c> is an <c>@page</c> whose
+/// <see cref="ContractsPageRowActionTests"/> records: <c>ContractsPage</c> is an <c>@page</c> whose
 /// rows arrive through <c>OdsInfiniteList</c>, which materialises nothing without a JS observer
 /// bUnit has no real implementation of, so a render test there asserts against an empty list and
 /// passes whatever the branch says. The lint's limit is honest — it proves the branch is present and

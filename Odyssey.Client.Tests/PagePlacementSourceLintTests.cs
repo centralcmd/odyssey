@@ -3,7 +3,7 @@ using Xunit;
 namespace Odyssey.Client.Tests;
 
 /// <summary>
-/// Where a routed page lives and what it is called (CLAUDE.md, "Placement for new client code"; issue #719
+/// Where a routed page lives and what it is called (CLAUDE.md, "Placement for client pages"; issue #719
 /// OT-6): every routed page sits in a feature folder under <c>Pages/</c>, never loose in its root, and none is
 /// named <c>*Card</c>, the name the old list pages carried before they became <c>*Page</c>.
 /// </summary>

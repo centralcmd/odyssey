@@ -346,7 +346,7 @@ public class ContractEventSurfaceTests
     /// is empty, which is exactly wrong for a log someone has been keeping.
     /// </summary>
     /// <remarks>
-    /// A source-lint for the reason <see cref="ContractsCardRowActionTests"/> records: the rows this
+    /// A source-lint for the reason <see cref="ContractsPageRowActionTests"/> records: the rows this
     /// strip renders on arrive through <c>OdsInfiniteList</c>, which materialises nothing in bUnit.
     /// The count is asserted end to end over HTTP in <c>ContractEventsApiTests.List_CarriesTheEventCount</c>
     /// — what is checked here is that the card actually spends it.
