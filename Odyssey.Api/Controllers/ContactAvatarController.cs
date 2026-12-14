@@ -103,7 +103,7 @@ image is never served from a stale cache.")]
 
     [HttpPost("{id}/avatar", Name = "PostContactAvatar")]
     [Authorize(Policy = PermissionClaims.ContactsUpdate)]
-    // The image now goes to disk (issue #448 §5.2), so it counts against the file upload's per-user limit.
+    // The image goes to disk (issue #448 §5.2), so it counts against the file upload's per-user limit.
     [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(FileUploadRateLimiting.UploadPolicy)]
     [ProducesResponseType(StatusCodes.Status429TooManyRequests, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status503ServiceUnavailable, Type = typeof(ProblemDetails))]
