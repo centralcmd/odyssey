@@ -12,16 +12,14 @@ namespace Odyssey.MigrationService;
 /// </summary>
 /// <remarks>
 /// <para>
-/// These rows used to be seeded by <c>HasData</c> on <c>OdysseyContext</c>. Because
-/// <see cref="IdentityRoleClaim{TKey}.Id"/> is an int identity, that seed had to assign ids
+/// Not a <c>HasData</c> seed on <c>OdysseyContext</c>. Because
+/// <see cref="IdentityRoleClaim{TKey}.Id"/> is an int identity, such a seed has to assign ids
 /// positionally from a counter running across all four role lists — so adding a single claim
-/// renumbered every claim after it and scaffolded a migration full of <c>UpdateData</c> operations
-/// against unchanged rows. The established workaround was to hand-write a raw-SQL migration per claim
-/// addition at fresh out-of-band ids and strip the renumbering out of the scaffold, which is why the
-/// model snapshot and every real database deliberately disagreed on claim ids.
+/// renumbers every claim after it and scaffolds a migration full of <c>UpdateData</c> operations
+/// against unchanged rows.
 /// </para>
 /// <para>
-/// Reconciling at runtime removes the problem rather than working around it: identity is
+/// Reconciling at runtime removes the problem: identity is
 /// <c>(RoleId, ClaimType, ClaimValue)</c>, the database assigns ids, and adding or removing a claim is
 /// an edit to <see cref="RolePermissions"/> with no migration at all. That matches how the claims are
 /// already compared — <c>AuthorizationPolicyTests</c> and the relational guard both assert on the
@@ -35,8 +33,8 @@ namespace Odyssey.MigrationService;
 /// </para>
 /// <para>
 /// Runs immediately after the <c>OdysseyContext</c> migration and before every seeder, so anything
-/// downstream that reasons about authorization sees the finished mapping. A role-claim change still
-/// only reaches existing sessions after a sign-out/sign-in, since claims are baked into issued cookies.
+/// downstream that reasons about authorization sees the finished mapping. A role-claim change reaches
+/// an existing session at its next security-stamp revalidation, within one minute.
 /// </para>
 /// </remarks>
 public sealed class RoleClaimSeeder(
