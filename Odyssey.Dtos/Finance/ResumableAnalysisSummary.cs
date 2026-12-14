@@ -1,5 +1,8 @@
 namespace Odyssey.Dtos.Finance;
 
+// ODY0003: these positional records predate the rule (issue #719); none is form-bound.
+#pragma warning disable ODY0003
+
 /// <summary>
 /// A file's latest analysis state for the Files surface (issue #444 §5.3; before it, only a resumable
 /// review). The <em>primary</em> job, by precedence: an open (Queued or Running) job; else the latest

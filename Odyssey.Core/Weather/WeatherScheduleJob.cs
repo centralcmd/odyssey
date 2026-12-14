@@ -5,7 +5,7 @@ using Odyssey.Context;
 using Odyssey.Context.Secrets;
 using Odyssey.Core.Jobs;
 using Odyssey.Dtos.Application;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
 
 namespace Odyssey.Core.Weather;
 

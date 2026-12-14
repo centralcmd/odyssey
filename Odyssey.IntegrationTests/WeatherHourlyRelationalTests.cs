@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Odyssey.Dtos.Weather;
 using Odyssey.Context;
 using Odyssey.Context.Secrets;
 using Odyssey.Core;

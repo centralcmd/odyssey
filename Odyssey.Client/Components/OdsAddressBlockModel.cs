@@ -1,6 +1,6 @@
 using Odyssey.Dtos.Authorization;
 using Odyssey.Client.Pages.Journal;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 
 namespace Odyssey.Client.Components;
 

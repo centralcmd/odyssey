@@ -67,4 +67,28 @@ public static class WeatherServiceCollectionExtensions
 
     private static HttpClient MetClient(IServiceProvider services) =>
         services.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(MetNorwayForecastSource));
+
+    /// <summary>
+    /// The API's weather reads and the weather-point editor (issue #348). The history purge is a bulk delete on a
+    /// real engine and tracked deletes when <paramref name="relationalDatabase"/> is false: the EF InMemory provider
+    /// throws on <c>ExecuteDelete</c>.
+    /// </summary>
+    public static IServiceCollection AddWeatherReading(this IServiceCollection services, bool relationalDatabase)
+    {
+        services.AddScoped<WeatherReadService>();
+        services.AddScoped<WeatherHistoryReadService>();
+        services.AddScoped<WeatherBatchReadService>();
+        services.AddScoped<WeatherFeedReadService>();
+        services.AddScoped<WeatherPointService>();
+        if (relationalDatabase)
+        {
+            services.AddScoped<IWeatherHistoryPurger, RelationalWeatherHistoryPurger>();
+        }
+        else
+        {
+            services.AddScoped<IWeatherHistoryPurger, TrackedWeatherHistoryPurger>();
+        }
+
+        return services;
+    }
 }

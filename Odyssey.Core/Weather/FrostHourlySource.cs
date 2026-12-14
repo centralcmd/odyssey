@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
+using Odyssey.Dtos.Weather;
 using Odyssey.Dtos.Journal;
 
 namespace Odyssey.Core.Weather;

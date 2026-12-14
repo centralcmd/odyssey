@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
+using Odyssey.Dtos.Weather;
 using Odyssey.Core.Weather;
 using Odyssey.Dtos.Journal;
 

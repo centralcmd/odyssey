@@ -1,4 +1,4 @@
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
 
 namespace Odyssey.Client.Pages.Weather;
 
@@ -118,7 +118,7 @@ internal static class WeatherEventText
     /// <i>0.4 mm</i>, or <i>0.8 mm in 6 h</i> when the amount covers more hours than the event lasts — a short event
     /// inside a 6-hour block does not own the block's whole amount. Null when dry or unknown.
     /// </summary>
-    public static string? AgendaPrecipitation(Odyssey.Dtos.Journal.WeatherEventSummary summary, double eventHours) =>
+    public static string? AgendaPrecipitation(Odyssey.Dtos.Weather.WeatherEventSummary summary, double eventHours) =>
         summary.PrecipitationMm is > 0
             ? summary.PrecipitationHours is { } hours && hours > eventHours
                 ? $"{WeatherVisuals.Mm(summary.PrecipitationMm)} in {hours} h"

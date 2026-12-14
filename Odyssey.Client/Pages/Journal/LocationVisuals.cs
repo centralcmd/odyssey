@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Odyssey.Client.Components;
 using Odyssey.Dtos;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 
 namespace Odyssey.Client.Pages.Journal;
 

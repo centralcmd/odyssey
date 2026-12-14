@@ -12,10 +12,12 @@ namespace Odyssey.Client.Tests;
 [Trait("Category", "SourceLint")]
 public class CalendarAttachmentSourceLintTests
 {
-    private static string Code(string relative) =>
-        SourceLint.StripComments(File.ReadAllText(Path.Combine(ClientSource.Root, relative)));
+    private static string Code(string relative) => SourceLint.StripComments(Raw(relative));
 
-    private static string Raw(string relative) => File.ReadAllText(Path.Combine(ClientSource.Root, relative));
+    // A component's code-behind is read whole, partial files included, so a member moved into one stays in scope.
+    private static string Raw(string relative) => relative.EndsWith(".razor.cs", StringComparison.Ordinal)
+        ? ClientSource.CodeBehind(relative)
+        : File.ReadAllText(Path.Combine(ClientSource.Root, relative));
 
     [Fact] // §8 (SX5, O1): no client file holds the link cap as a number, and the fallback holds none
     public void The_link_cap_is_never_a_client_literal()

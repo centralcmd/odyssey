@@ -2,6 +2,7 @@ using Odyssey.Core;
 using Odyssey.Context;
 using Odyssey.Dtos.Finance;
 using Odyssey.Dtos;
+using Microsoft.Extensions.Time.Testing;
 using Xunit;
 using ContextAccountType = Odyssey.Context.AccountType;
 using Odyssey.Core.Finance;
@@ -575,7 +576,8 @@ public class TransactionServiceTests
         context.Accounts.Add(account);
         await context.SaveChangesAsync();
 
-        var service = new TransactionService(context, TestContextFactory.EmptyContactLookup());
+        var clock = new FakeTimeProvider(new DateTimeOffset(2025, 1, 10, 12, 0, 0, TimeSpan.Zero));
+        var service = new TransactionService(context, TestContextFactory.EmptyContactLookup(), clock);
         var created = await service.Create(new NewTransaction
         {
             Description = "Initial",
@@ -584,7 +586,7 @@ public class TransactionServiceTests
         });
 
         var firstStatusChangedAt = created.StatusChangedAt;
-        await Task.Delay(20);
+        clock.Advance(TimeSpan.FromMinutes(1));
 
         var unchangedStatus = await service.Update(created.TransactionId, new NewTransaction
         {
@@ -599,7 +601,7 @@ public class TransactionServiceTests
         Assert.Equal(firstStatusChangedAt, unchangedStatus!.StatusChangedAt);
         Assert.Equal("comment updated", unchangedStatus.StatusComment);
 
-        await Task.Delay(20);
+        clock.Advance(TimeSpan.FromMinutes(1));
 
         var changedStatus = await service.Update(created.TransactionId, new NewTransaction
         {
@@ -613,7 +615,7 @@ public class TransactionServiceTests
         Assert.NotNull(changedStatus);
         Assert.Equal(TransactionStatus.Flagged, changedStatus!.Status);
         Assert.Equal("Needs review", changedStatus.StatusComment);
-        Assert.True(changedStatus.StatusChangedAt > firstStatusChangedAt);
+        Assert.Equal(firstStatusChangedAt.AddMinutes(2), changedStatus.StatusChangedAt);
     }
 
 

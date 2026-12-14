@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Odyssey.Dtos.Weather;
 using Odyssey.Context;
 using Odyssey.Context.Secrets;
 using Odyssey.Core.SystemSettings;

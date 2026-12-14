@@ -9,6 +9,10 @@ using Odyssey.Core.Jobs;
 using Odyssey.Core.Journal.Thumbnails;
 using Odyssey.Core.Finance;
 using Odyssey.Core.Finance.ExchangeRateSync;
+using Odyssey.Core.Finance.Instruments;
+using Odyssey.Core.Internet.News;
+using Odyssey.Core.Internet.News.Extraction;
+using Odyssey.Core.Recipes.Import;
 using Odyssey.Core.SystemSettings;
 using Odyssey.Core.Weather;
 using Odyssey.Worker.Hosting;
@@ -45,7 +49,7 @@ public static class WorkerHost
         services.AddPeriodicJob<ExchangeRateSyncJob>();
         // Instrument prices (issue #446) with the production sources (Tiingo, issue #447). The job sends nothing until an
         // Admin pastes a source's token and enables a binding.
-        Odyssey.Core.Finance.Instruments.InstrumentPriceSyncServiceCollectionExtensions.AddProductionInstrumentPriceSources(services);
+        services.AddProductionInstrumentPriceSources();
         services.AddPeriodicJob<Odyssey.Core.Finance.Instruments.Sync.InstrumentPriceSyncJob>();
         // The file store (issue #346 A3): shared with the API, which serves and writes; here the maintenance job
         // erases released files, sweeps abandoned writes, scrubs and reconciles the disk. The job verifies the volumes
@@ -67,8 +71,8 @@ public static class WorkerHost
         // News reader (issue #470): the NewsArticles storage feature and the egress client, shared with the API, and the
         // fetch job — purge, fetch, ingest, images and maintenance — which runs here only (§7.9: the API makes no
         // outbound request). Every replica runs it; the per-feed leases and the host throttle rows coordinate them.
-        Odyssey.Core.Internet.News.NewsServiceCollectionExtensions.AddNewsReader(services);
-        Odyssey.Core.Internet.News.NewsServiceCollectionExtensions.AddNewsFeedFetching(services);
+        services.AddNewsReader();
+        services.AddNewsFeedFetching();
         services.AddPeriodicJob<Odyssey.Core.Internet.News.Jobs.NewsFeedJob>();
         services.AddPeriodicJob<Odyssey.Core.Internet.News.Podcasts.PodcastAudioDownloadJob>();
         services.AddPeriodicJob<Odyssey.Core.Internet.News.Podcasts.PodcastAudioRetentionJob>();
@@ -86,12 +90,12 @@ public static class WorkerHost
         services.AddPeriodicJob<FileAnalysisQueueJob>();
         // AI recipe import (issue #602): its own queue and named client beside statement analysis, plus the retention
         // job that purges finished imports' content. Same egress need as file analysis.
-        Odyssey.Core.Recipes.Import.RecipeImportServiceCollectionExtensions.AddRecipeImport(services);
+        services.AddRecipeImport();
         services.AddPeriodicJob<Odyssey.Core.Recipes.Import.RecipeImportQueueJob>();
         services.AddPeriodicJob<Odyssey.Core.Recipes.Import.RecipeImportRetentionJob>();
         // AI full-article extraction (issue #605 Phase 2): the extraction queue job above sends an AI row's page text
         // through its own named client and circuit breaker. Same egress need as file analysis.
-        Odyssey.Core.Internet.News.Extraction.NewsAiExtractionServiceCollectionExtensions.AddNewsAiExtraction(services);
+        services.AddNewsAiExtraction();
         // The shared run log's upkeep (issue #409 §3.4, §3.6): the stale-run sweep every 5 minutes, the retention
         // prune once an hour. Infrastructure, not a catalogue job: it records no runs of its own.
         services.AddJobRunRecording();

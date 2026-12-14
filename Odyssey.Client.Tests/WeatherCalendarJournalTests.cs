@@ -17,6 +17,7 @@ using Odyssey.Client.Pages.Journal;
 using Odyssey.Client.Pages.Weather;
 using Odyssey.Dtos.Authorization;
 using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
 using Odyssey.Testing;
 using Xunit;
 

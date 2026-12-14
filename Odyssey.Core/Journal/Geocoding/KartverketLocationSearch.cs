@@ -1,5 +1,5 @@
 using System.Text.Json;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 
 namespace Odyssey.Core.Journal.Geocoding;
 

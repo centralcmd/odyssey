@@ -1,6 +1,6 @@
 using System.Globalization;
 using Odyssey.Client.Components;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
 
 namespace Odyssey.Client.Pages.Weather;
 
@@ -51,14 +51,14 @@ public static class WeatherFeedText
 
     public static string MoonPhase(MoonPhase phase) => phase switch
     {
-        Dtos.Journal.MoonPhase.NewMoon => "New moon",
-        Dtos.Journal.MoonPhase.WaxingCrescent => "Waxing crescent",
-        Dtos.Journal.MoonPhase.FirstQuarter => "First quarter",
-        Dtos.Journal.MoonPhase.WaxingGibbous => "Waxing gibbous",
-        Dtos.Journal.MoonPhase.FullMoon => "Full moon",
-        Dtos.Journal.MoonPhase.WaningGibbous => "Waning gibbous",
-        Dtos.Journal.MoonPhase.LastQuarter => "Last quarter",
-        Dtos.Journal.MoonPhase.WaningCrescent => "Waning crescent",
+        Dtos.Weather.MoonPhase.NewMoon => "New moon",
+        Dtos.Weather.MoonPhase.WaxingCrescent => "Waxing crescent",
+        Dtos.Weather.MoonPhase.FirstQuarter => "First quarter",
+        Dtos.Weather.MoonPhase.WaxingGibbous => "Waxing gibbous",
+        Dtos.Weather.MoonPhase.FullMoon => "Full moon",
+        Dtos.Weather.MoonPhase.WaningGibbous => "Waning gibbous",
+        Dtos.Weather.MoonPhase.LastQuarter => "Last quarter",
+        Dtos.Weather.MoonPhase.WaningCrescent => "Waning crescent",
         _ => phase.ToString(),
     };
 

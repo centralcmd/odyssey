@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Odyssey.Dtos.Weather;
 using Odyssey.Context;
 using Odyssey.Dtos.Journal;
 

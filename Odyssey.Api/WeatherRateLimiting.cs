@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
+using Odyssey.Dtos.Weather;
 using Odyssey.Dtos.Journal;
 
 namespace Odyssey.Api;

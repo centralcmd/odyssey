@@ -51,7 +51,7 @@ internal sealed class WeatherPointScheduleConfiguration : IEntityTypeConfigurati
         entity.Property(schedule => schedule.ForecastFailureKind).HasConversion<int?>();
         entity.Property(schedule => schedule.ObservationFailureKind).HasConversion<int?>();
         entity.Property(schedule => schedule.HourlyFailureKind).HasConversion<int?>();
-        entity.Property(schedule => schedule.HourlyChunkDays).HasDefaultValue(Odyssey.Dtos.Journal.WeatherHourlyRules.DefaultChunkDays);
+        entity.Property(schedule => schedule.HourlyChunkDays).HasDefaultValue(Odyssey.Dtos.Weather.WeatherHourlyRules.DefaultChunkDays);
 
         // Issue #724: the chunk stays inside 1…31 days, so a halving or doubling bug cannot ask Frost for nothing or a year.
         entity.ToTable(tb => tb.HasCheckConstraint("CK_WeatherPointSchedules_HourlyChunk",
@@ -339,6 +339,6 @@ internal sealed class WeatherProviderPauseConfiguration : IEntityTypeConfigurati
     {
         entity.Property(pause => pause.Reason).HasConversion<int>();
         entity.ToTable(tb => tb.HasCheckConstraint(
-            "CK_WeatherProviderPauses_Reason", $"`Reason` = {(int)Odyssey.Dtos.Journal.WeatherFetchFailureKind.RateLimited}"));
+            "CK_WeatherProviderPauses_Reason", $"`Reason` = {(int)Odyssey.Dtos.Weather.WeatherFetchFailureKind.RateLimited}"));
     }
 }

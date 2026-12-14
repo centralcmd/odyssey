@@ -14,7 +14,8 @@ using Odyssey.Core.Weather;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Application;
 using Odyssey.Dtos.Authorization;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
+using Odyssey.Dtos.Locations;
 using Xunit;
 
 namespace Odyssey.Api.Tests;
@@ -1524,6 +1525,13 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
     /// <summary>The server's today (UTC, as <c>WeatherPointValidation</c> takes it) plus a number of days.</summary>
     private static string ServerToday(int plusDays) => DateOnly.FromDateTime(DateTime.UtcNow).AddDays(plusDays).ToString("yyyy-MM-dd");
 
+    /// <summary>
+    /// Stands for "today + 731" in <see cref="InvalidWindowSets"/>, filled in when the request is sent. xUnit enumerates
+    /// member data at discovery, so a date computed there could be a day stale by the time the test runs across UTC
+    /// midnight — and one day is exactly what separates the refused 731st day from the accepted 730th.
+    /// </summary>
+    private const string FirstRefusedDay = "@today+731";
+
     // AC 6: each case names the ONE key it must produce, and the test compares the whole key set, so a stray second key
     // (a per-element attribute error, a duplicate under another casing) fails as surely as a missing one.
     public static TheoryData<string, string> InvalidWindowSets => new()
@@ -1533,8 +1541,8 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
         { """[{"from":"2025-01-01"},{"from":"2026-01-01"}]""", "HistoryWindows[0]" },
         { """[{"from":"2026-06-10","to":"2026-06-09"}]""", "HistoryWindows[0].To" },
         { """[{"from":"1949-12-31","to":"2026-06-09"}]""", "HistoryWindows[0].From" },
-        { $$"""[{"from":"{{ServerToday(731)}}"}]""", "HistoryWindows[0].From" },
-        { $$"""[{"from":"2026-06-10","to":"{{ServerToday(731)}}"}]""", "HistoryWindows[0].To" },
+        { $$"""[{"from":"{{FirstRefusedDay}}"}]""", "HistoryWindows[0].From" },
+        { $$"""[{"from":"2026-06-10","to":"{{FirstRefusedDay}}"}]""", "HistoryWindows[0].To" },
         { """[{"to":"2026-06-09"}]""", "HistoryWindows[0].From" },
         { """[]""", "HistoryWindows" },
     };
@@ -1546,7 +1554,17 @@ public class WeatherApiTests(WeatherApiTests.Host host) : SharedApiHostTests<Wea
         var factory = Factory;
         using var client = factory.ClientFor(Admin);
 
-        var response = await client.PostAsync("/api/weather/points", JsonBody(PointBody(windowsJson)));
+        // The server reads its clock during the request, so equal UTC dates on both sides of it mean the server's today
+        // is the one the body was built from; a request that straddled midnight proves nothing and is sent again.
+        HttpResponseMessage response;
+        DateOnly before;
+        do
+        {
+            before = DateOnly.FromDateTime(DateTime.UtcNow);
+            var body = windowsJson.Replace(FirstRefusedDay, before.AddDays(731).ToString("yyyy-MM-dd"), StringComparison.Ordinal);
+            response = await client.PostAsync("/api/weather/points", JsonBody(PointBody(body)));
+        }
+        while (DateOnly.FromDateTime(DateTime.UtcNow) != before);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var problem = (await response.Content.ReadFromJsonAsync<ValidationProblemDetails>())!;

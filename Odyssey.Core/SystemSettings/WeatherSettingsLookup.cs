@@ -2,8 +2,8 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Odyssey.Context;
 using Odyssey.Core.Weather;
-using Odyssey.Dtos.Journal;
 using Odyssey.Dtos;
+using Odyssey.Dtos.Weather;
 
 namespace Odyssey.Core.SystemSettings;
 

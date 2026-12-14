@@ -229,7 +229,7 @@ public partial class RecipesPage
             return null;
         }
 
-        Snackbar.Add($"Couldn’t read the recipe: {result.Error}", MudBlazor.Severity.Error);
+        result.Toast(Snackbar, "Couldn’t read the recipe");
         return null;
     }
 }

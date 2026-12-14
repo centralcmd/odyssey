@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Odyssey.Dtos.Weather;
 using Odyssey.Api;
 using Odyssey.Core.Weather;
 using Odyssey.Dtos.Journal;

@@ -8,7 +8,8 @@ using Odyssey.Core.Locations;
 using Odyssey.Core.Pagination;
 using Odyssey.Core.Weather;
 using Odyssey.Dtos;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
+using Odyssey.Dtos.Locations;
 using LocationEntity = Odyssey.Context.Location;
 
 namespace Odyssey.Core.Journal;

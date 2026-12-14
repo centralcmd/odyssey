@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Odyssey.Dtos.Journal;
+namespace Odyssey.Dtos.Weather;
 
 /// <summary>
 /// The shared limits of the hourly measured history (issue #724): one declaration named by the entities, their CHECKs,

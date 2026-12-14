@@ -12,7 +12,7 @@ using Odyssey.Client.Pages;
 using Odyssey.Client.Services;
 using Odyssey.Client.Theme;
 using Odyssey.Dtos.Authorization;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
 using Xunit;
 
 namespace Odyssey.Client.Tests;

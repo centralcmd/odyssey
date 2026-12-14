@@ -3,7 +3,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Odyssey.Context;
 using Odyssey.Core.Preferences;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
 using Expr = System.Linq.Expressions.Expression;
 
 namespace Odyssey.Core.Weather;

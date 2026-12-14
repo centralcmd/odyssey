@@ -4,7 +4,7 @@ using Odyssey.Core.SystemSettings;
 using Odyssey.Dtos.Application;
 using Odyssey.Dtos.Authorization;
 using Odyssey.Dtos;
-using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
 
 namespace Odyssey.Api.SystemSettings;
 

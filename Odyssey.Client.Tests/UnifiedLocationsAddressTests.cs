@@ -14,6 +14,7 @@ using Odyssey.Dtos;
 using Odyssey.Dtos.Authorization;
 using Odyssey.Dtos.Finance;
 using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Locations;
 using Xunit;
 using static Odyssey.Client.Tests.UnifiedLocationsTestKit;
 

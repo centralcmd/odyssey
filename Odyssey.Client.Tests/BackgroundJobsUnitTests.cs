@@ -13,6 +13,7 @@ using Odyssey.Client.Pages.JobRuns;
 using Odyssey.Client.Services;
 using Odyssey.Dtos.Application;
 using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Weather;
 using Xunit;
 
 namespace Odyssey.Client.Tests;

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Odyssey.Dtos.Weather;
 using Odyssey.Core.Jobs;
 using Odyssey.Context;
 using Odyssey.Context.Secrets;
