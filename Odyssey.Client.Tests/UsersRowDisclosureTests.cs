@@ -15,6 +15,7 @@ using Odyssey.Dtos;
 using Odyssey.Dtos.Application;
 using Odyssey.Dtos.Authorization;
 using Xunit;
+using Odyssey.Client.Pages.Admin;
 
 namespace Odyssey.Client.Tests;
 
@@ -48,7 +49,7 @@ public class UsersRowDisclosureTests
     /// is cleared by hand — the one private field touched, because that flag has no seam outside a
     /// browser and the alternative is not rendering the page at all.
     /// </summary>
-    private static (BunitContext Ctx, IRenderedComponent<Users> Cut) RenderUsers()
+    private static (BunitContext Ctx, IRenderedComponent<UsersPage> Cut) RenderUsers()
     {
         var ctx = new BunitContext();
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
@@ -66,19 +67,19 @@ public class UsersRowDisclosureTests
                 new PagedResult<ExistingUser> { Items = People, TotalCount = People.Length, Offset = 0, Limit = 25 }, HttpStatusCode.OK));
         ctx.Services.AddSingleton(users.Object);
 
-        var cut = ctx.Render<Users>();
+        var cut = ctx.Render<UsersPage>();
         var search = cut.FindComponent<OdsSearchField>().Instance;
         cut.InvokeAsync(() => search.OnSearch.InvokeAsync()).GetAwaiter().GetResult();
-        typeof(Users).GetField("_isLoading", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(cut.Instance, false);
+        typeof(UsersPage).GetField("_isLoading", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(cut.Instance, false);
         cut.Render();
         cut.WaitForAssertion(() => Assert.Equal(People.Length, BodyRows(cut).Count));
         return (ctx, cut);
     }
 
-    private static IReadOnlyList<IElement> BodyRows(IRenderedComponent<Users> cut) =>
+    private static IReadOnlyList<IElement> BodyRows(IRenderedComponent<UsersPage> cut) =>
         [.. cut.FindAll("table.usr-tbl > tbody > tr").Where(r => !r.ClassList.Contains("usr-detail-row"))];
 
-    private static IElement Chevron(IRenderedComponent<Users> cut, int row) =>
+    private static IElement Chevron(IRenderedComponent<UsersPage> cut, int row) =>
         BodyRows(cut)[row].QuerySelector("button.usr-expand-btn")!;
 
     [Fact]
@@ -191,7 +192,7 @@ public class UsersRowDisclosureTests
         Assert.Equal(headers.Count.ToString(), cut.Find("td.usr-detail-cell").GetAttribute("colspan"));
 
         // The page-local header rule the plain cells picked up — any `.tbl` selector, not `.tbl-*`.
-        var css = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Users.razor.css"));
+        var css = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Admin", "UsersPage.razor.css"));
         Assert.DoesNotMatch(new Regex(@"\.tbl(?![\w-])"), css);
     }
 

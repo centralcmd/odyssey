@@ -11,6 +11,7 @@ using Odyssey.Client.Pages.Finance;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Journal;
 using Xunit;
+using Odyssey.Client.Pages.Contacts;
 
 namespace Odyssey.Client.Tests;
 
@@ -331,9 +332,9 @@ public class ContactConvertDialogTests : IAsyncLifetime
     [Fact]
     public void TheEditDialogPointsAtTheMenu_AndTheMenuOffersTheConversion()
     {
-        var dialog = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "ContactDialog.razor"));
-        var tiles = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "ContactInfoTiles.razor"));
-        var card = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "ContactsCard.razor.cs"));
+        var dialog = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Contacts", "ContactDialog.razor"));
+        var tiles = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Contacts", "ContactInfoTiles.razor"));
+        var card = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Contacts", "ContactsPage.razor.cs"));
 
         Assert.DoesNotContain("can't be changed after creation", dialog, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("fixed after creation", tiles, StringComparison.OrdinalIgnoreCase);

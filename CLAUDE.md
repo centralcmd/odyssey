@@ -378,9 +378,10 @@ hand-rolled `Snackbar.Add($"Unable to …: {result.Error}", Severity.Error)` (an
 style analyzers it does not see `.razor` `@code` blocks). A failed write passes `requireInteraction: true`, so the
 error stays until dismissed (WCAG 2.2.1, issue #517).
 
-**Placement for new client code:** a routed page is named `*Page` (rename an old `*Card` page when a change
-touches it), and a new account or admin page goes in a folder, not loose in `Pages/`. Move existing files only
-alongside feature work; `MergedProjectNamespaceLayoutTests` must stay green after any namespace move.
+**Placement for client pages:** a routed page is named `*Page` and sits in a feature folder under `Pages/`
+(`Account/`, `Admin/`, `Contacts/`, `Finance/`, …), never loose in the root; `PagePlacementSourceLintTests`
+enforces both. `Components/` stays flat; move files there only alongside feature work.
+`MergedProjectNamespaceLayoutTests` must stay green after any namespace move.
 
 ## Code Style
 

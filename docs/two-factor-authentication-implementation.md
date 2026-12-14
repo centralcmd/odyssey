@@ -73,7 +73,7 @@ Recovery-code logins are never remembered by Identity, so the checkbox is hidden
   over `POST /manage/2fa`.
 - `Odyssey.ApiClient/Contracts/AuthModels.cs` (originally `Odyssey.Client/Models/`) — `LoginRequest` gains `TwoFactorCode` /
   `TwoFactorRecoveryCode`.
-- `Odyssey.Client/Pages/AccountTwoFactorSection.razor[.cs]` — the 2FA wizard (previously a UI-only
+- `Odyssey.Client/Pages/Account/AccountTwoFactorSection.razor[.cs]` — the 2FA wizard (previously a UI-only
   preview) is wired to the API; the placeholder QR is replaced with a real scannable QR
   (PNG data-URI via **QRCoder**) built from the `otpauth://` URI off the live shared key.
   Enabling always regenerates the recovery codes (`resetRecoveryCodes`) so the "save your codes"

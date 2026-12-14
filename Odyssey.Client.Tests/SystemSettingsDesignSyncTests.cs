@@ -12,6 +12,7 @@ using Odyssey.Client.Services;
 using Odyssey.Dtos.Application;
 using Odyssey.Dtos.Authorization;
 using Xunit;
+using Odyssey.Client.Pages.Admin;
 
 namespace Odyssey.Client.Tests;
 
@@ -32,7 +33,7 @@ public class SystemSettingsDesignSyncTests
 
         Assert.Equal(
             design.Select(section => section.Group).ToArray(),
-            Settings.Sections.Select(section => section.Group).ToArray());
+            SettingsPage.Sections.Select(section => section.Group).ToArray());
     }
 
     /// <summary>
@@ -49,15 +50,15 @@ public class SystemSettingsDesignSyncTests
         Assert.NotEmpty(ceilingKeys);
         Assert.Equal(
             ceilingKeys.Order(StringComparer.Ordinal),
-            Settings.AllItems.Where(item => item.LowerOnly).Select(item => item.Key).Order(StringComparer.Ordinal));
+            SettingsPage.AllItems.Where(item => item.LowerOnly).Select(item => item.Key).Order(StringComparer.Ordinal));
     }
 
     /// <summary>Client-side invariant: a lower-only row quotes a published ceiling in its range sentence.</summary>
     [Fact]
     public void Every_lower_only_row_has_a_published_ceiling()
     {
-        Assert.Contains(Settings.AllItems, item => item.LowerOnly);
-        Assert.All(Settings.AllItems.Where(item => item.LowerOnly), item => Assert.NotNull(item.MaxFrom));
+        Assert.Contains(SettingsPage.AllItems, item => item.LowerOnly);
+        Assert.All(SettingsPage.AllItems.Where(item => item.LowerOnly), item => Assert.NotNull(item.MaxFrom));
     }
 
     /// <summary>
@@ -102,11 +103,11 @@ public class SystemSettingsDesignSyncTests
     [InlineData(false, true, "Storage")]
     [InlineData(false, false, "Email")]
     public void The_rollup_label_names_its_most_serious_kind(bool unreadable, bool storage, string expected) =>
-        Assert.Equal(expected, Settings.SetupProblemsLabelFor(unreadable, storage));
+        Assert.Equal(expected, SettingsPage.SetupProblemsLabelFor(unreadable, storage));
 
     [Fact]
     public void The_credential_clear_advisory_points_at_a_card_that_exists() =>
-        Assert.Contains(Settings.Sections, section => section.Group == Settings.RelayCredentialGroup);
+        Assert.Contains(SettingsPage.Sections, section => section.Group == SettingsPage.RelayCredentialGroup);
 
     [Fact]
     public async Task Each_row_carries_its_own_last_changed_stamp()
@@ -122,7 +123,7 @@ public class SystemSettingsDesignSyncTests
         };
 
         await using var ctx = SettingsPageHarness.NewPageContext(SettingsPageHarness.SettingsClient(dto).Object);
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         var changed = page.Find("[data-ss-row=emailFromName] .odc-sfield-stamp").TextContent;
         Assert.StartsWith("Last changed by Marcus Reyes, ", changed, StringComparison.Ordinal);
@@ -143,7 +144,7 @@ public class SystemSettingsDesignSyncTests
                 HttpStatusCode.Forbidden, new ApiProblem { Title = "Forbidden" }));
 
         await using var ctx = SettingsPageHarness.NewPageContext(settings.Object);
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         page.Find("#ss-in-emailFromName").Input("Odyssey Mail");
         page.FindAll("button").Single(button =>
@@ -167,7 +168,7 @@ public class SystemSettingsDesignSyncTests
     [Fact]
     public void Section_headings_are_h2()
     {
-        var markup = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages/Settings.razor"));
+        var markup = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages/Admin/SettingsPage.razor"));
         Assert.Contains("<h2 class=\"ss-sect-t\"", markup, StringComparison.Ordinal);
     }
 
@@ -192,7 +193,7 @@ public class SystemSettingsDesignSyncTests
             }
         }
 
-        foreach (var item in Settings.AllItems)
+        foreach (var item in SettingsPage.AllItems)
         {
             if (item.Field is not { } field || !properties.TryGetValue(field, out var property))
             {

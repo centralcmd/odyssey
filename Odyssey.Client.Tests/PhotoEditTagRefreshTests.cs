@@ -71,7 +71,7 @@ public sealed class PhotoEditTagRefreshTests
         // The detail view is a MudDialog, which renders into the provider rather than the page.
         var dialogs = ctx.Render<MudDialogProvider>();
         ctx.Render<MudPopoverProvider>();
-        var cut = ctx.Render<PhotosCard>();
+        var cut = ctx.Render<PhotosPage>();
         cut.WaitForAssertion(() => Assert.Single(cut.FindComponents<OdsPhotoTile>()));
 
         await cut.InvokeAsync(cut.Instance.OnPhotoSaved);
@@ -108,10 +108,10 @@ public sealed class PhotoEditTagRefreshTests
     }
 
     [Theory]
-    [InlineData("Pages/Journal/JournalCard.razor")]
+    [InlineData("Pages/Journal/JournalPage.razor")]
     [InlineData("Pages/Library/BookRecord.razor")]
     [InlineData("Pages/Attachments/AttachmentLinkFields.razor")]
-    [InlineData("Pages/Photos/PhotosCard.razor")]
+    [InlineData("Pages/Photos/PhotosPage.razor")]
     [InlineData("Pages/Photos/AlbumsPage.razor")]
     public void Every_photo_surface_opens_through_the_shared_viewer(string page)
     {

@@ -11,7 +11,7 @@ namespace Odyssey.Client.Tests;
 [Trait("Category", "SourceLint")]
 public class AccountEmailSectionSourceTests
 {
-    private const string Section = "Pages/AccountEmailSection.razor";
+    private const string Section = "Pages/Account/AccountEmailSection.razor";
 
     [Fact]
     public void TheChange_GoesThroughTheFirstPartyEndpoint()

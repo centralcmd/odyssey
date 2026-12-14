@@ -14,6 +14,7 @@ using Odyssey.Client.Services;
 using Odyssey.Dtos.Authorization;
 using Odyssey.Testing;
 using Xunit;
+using Odyssey.Client.Pages.Admin;
 
 namespace Odyssey.Client.Tests;
 
@@ -25,10 +26,10 @@ namespace Odyssey.Client.Tests;
 public class SecretSettingsSurfaceTests
 {
     private static string PageMarkup() =>
-        File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Settings.razor"));
+        File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Admin", "SettingsPage.razor"));
 
     private static string PageCode() =>
-        ClientSource.CodeBehind("Pages/Settings.razor.cs");
+        ClientSource.CodeBehind("Pages/Admin/SettingsPage.razor.cs");
 
     // ── AC 16 — the persisted payload ───────────────────────────────────────────────────────────
 
@@ -151,7 +152,7 @@ public class SecretSettingsSurfaceTests
     {
         await using var ctx = NewPageContext(secrets: []);
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         Assert.Empty(page.FindComponents<OdsSecretSettingField>());
     }
@@ -165,7 +166,7 @@ public class SecretSettingsSurfaceTests
             new SecretSettingStatusDto { Key = SecretSettingKeys.DiagnosticsSelfTest, State = SecretSettingState.NotSet },
         ]);
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         var rows = page.FindComponents<OdsSecretSettingField>();
         Assert.Single(rows);
@@ -185,7 +186,7 @@ public class SecretSettingsSurfaceTests
             new SecretSettingStatusDto { Key = "SomeFutureCredential", State = SecretSettingState.Set },
         ]);
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         Assert.Empty(page.FindComponents<OdsSecretSettingField>());
     }
@@ -205,7 +206,7 @@ public class SecretSettingsSurfaceTests
             claims: [PermissionClaims.SystemSettingsRead],
             secretClient: secrets.Object);
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         Assert.Empty(page.FindComponents<OdsSecretSettingField>());
         secrets.Verify(client => client.GetAsync(It.IsAny<CancellationToken>()), Times.Never);
@@ -222,9 +223,9 @@ public class SecretSettingsSurfaceTests
     [Fact]
     public void EverySecretNamesASectionThatExists()
     {
-        var groups = Settings.Sections.Select(section => section.Group).ToHashSet(StringComparer.Ordinal);
+        var groups = SettingsPage.Sections.Select(section => section.Group).ToHashSet(StringComparer.Ordinal);
 
-        Assert.All(Settings.SecretCatalogue, item =>
+        Assert.All(SettingsPage.SecretCatalogue, item =>
             Assert.True(groups.Contains(item.Group),
                 $"{item.Key} names section '{item.Group}', which does not exist."));
     }
@@ -246,7 +247,7 @@ public class SecretSettingsSurfaceTests
     [InlineData(SecretSettingKeys.TiingoApiToken, "Instrument prices")]
     public void EachCredential_SitsInItsSubjectCard(string key, string group)
     {
-        Assert.Equal(group, Settings.SecretCatalogue.Single(item => item.Key == key).Group);
+        Assert.Equal(group, SettingsPage.SecretCatalogue.Single(item => item.Key == key).Group);
     }
 
     /// <summary>
@@ -260,7 +261,7 @@ public class SecretSettingsSurfaceTests
             [.. SecretSettingKeys.AllKeys.Select(key =>
                 new SecretSettingStatusDto { Key = key, State = SecretSettingState.NotSet })]);
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         Assert.NotEmpty(page.FindComponents<OdsSecretSettingField>());
         Assert.DoesNotContain("Credentials", page.Markup, StringComparison.Ordinal);
@@ -279,7 +280,7 @@ public class SecretSettingsSurfaceTests
             new SecretSettingStatusDto { Key = SecretSettingKeys.EmailPassword, State = SecretSettingState.NotSet },
         ]);
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         // The page's search box: OdsSearchField wraps MudTextField with InputType.Search, so the
         // rendered control is a native search input rather than a class this test can name.
@@ -309,7 +310,7 @@ public class SecretSettingsSurfaceTests
         await using var ctx = NewPageContext(secrets:
             [.. keys.Select(key => new SecretSettingStatusDto { Key = key, State = SecretSettingState.NotSet })]);
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
         var rows = page.FindComponents<OdsSecretSettingField>();
 
         // Set equality, not sequence: the fields follow their SECTIONS now, so the render order is
@@ -346,7 +347,7 @@ public class SecretSettingsSurfaceTests
     [Fact]
     public async Task TheSectionCountBadge_CountsTheCredentialsInTheCard()
     {
-        var group = Settings.SecretCatalogue
+        var group = SettingsPage.SecretCatalogue
             .Single(item => item.Key == SecretSettingKeys.EmailPassword).Group;
 
         await using var ctx = NewPageContext(secrets:
@@ -355,7 +356,7 @@ public class SecretSettingsSurfaceTests
             new SecretSettingStatusDto { Key = SecretSettingKeys.EmailPassword, State = SecretSettingState.NotSet },
         ]);
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         var card = page.Find($"section.ss-sect[aria-labelledby='ss-grp-{group}']");
 
@@ -390,7 +391,7 @@ public class SecretSettingsSurfaceTests
             },
         ]);
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
         var header = page.FindComponent<PageHeader>();
 
         var problem = Assert.Single(header.Instance.Problems!);
@@ -403,12 +404,12 @@ public class SecretSettingsSurfaceTests
         // broken credential on a page of eleven cards and leaves the reader to hunt for it, and the
         // "Fix" jump is the only way to find the row.
         Assert.Equal(
-            $"In {Settings.SecretCatalogue.Single(item => item.Key == SecretSettingKeys.EmailPassword).Group}.",
+            $"In {SettingsPage.SecretCatalogue.Single(item => item.Key == SecretSettingKeys.EmailPassword).Group}.",
             problem.Where);
 
         // …and it can be jumped to, which needs the row's anchor to actually be in the document.
         Assert.True(problem.OnView.HasDelegate);
-        Assert.NotNull(page.Find("#" + Settings.SecretAnchorId(SecretSettingKeys.EmailPassword)));
+        Assert.NotNull(page.Find("#" + SettingsPage.SecretAnchorId(SecretSettingKeys.EmailPassword)));
     }
 
     /// <summary>A healthy set of rows raises no signal at all — the rollup must not become ambient.</summary>
@@ -421,7 +422,7 @@ public class SecretSettingsSurfaceTests
             new SecretSettingStatusDto { Key = SecretSettingKeys.EmailUsername, State = SecretSettingState.NotSet },
         ]);
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         Assert.Null(page.FindComponent<PageHeader>().Instance.Problems);
     }
@@ -568,9 +569,9 @@ public class SecretSettingsSurfaceTests
     {
         Assert.Equal(
             SecretSettingKeys.AllKeys.OrderBy(key => key, StringComparer.Ordinal),
-            Settings.SecretCatalogue.Select(item => item.Key).OrderBy(key => key, StringComparer.Ordinal));
+            SettingsPage.SecretCatalogue.Select(item => item.Key).OrderBy(key => key, StringComparer.Ordinal));
 
-        Assert.All(Settings.SecretCatalogue, item =>
+        Assert.All(SettingsPage.SecretCatalogue, item =>
         {
             Assert.False(string.IsNullOrWhiteSpace(item.Title));
             Assert.False(string.IsNullOrWhiteSpace(item.Description));

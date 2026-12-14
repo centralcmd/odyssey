@@ -10,6 +10,7 @@ using Odyssey.Dtos.Weather;
 using Odyssey.Dtos.Locations;
 using Xunit;
 using static Odyssey.Client.Tests.UnifiedLocationsTestKit;
+using Odyssey.Client.Pages.Contacts;
 
 namespace Odyssey.Client.Tests;
 
@@ -337,7 +338,7 @@ public class UnifiedLocationsPageTests
         Assert.Null(ContactDetailPanel.SharedLineFor(address, new AddressBlockPermissions(false, false, true)));
         Assert.Null(ContactDetailPanel.SharedLineFor(address with { OtherUses = 0 }, all));
         Assert.Equal("Shared with 1 other record",
-            PropertiesCard.SharedLineFor(new Odyssey.Dtos.Finance.RealEstateDetailsDto { LocationId = HyttaId, OtherUses = 1 }, all));
+            PropertiesPage.SharedLineFor(new Odyssey.Dtos.Finance.RealEstateDetailsDto { LocationId = HyttaId, OtherUses = 1 }, all));
     }
 
     // ── Record deletes (AC 11) ─────────────────────────────────────────────────
@@ -348,8 +349,8 @@ public class UnifiedLocationsPageTests
         const string sentence = "Its address (or place) stays as a saved place on the Locations page.";
 
         Assert.Equal(sentence, LocationVisuals.RecordDeleteSentence);
-        Assert.EndsWith(sentence, ContactsCard.DeleteMessage("Ada"));
-        Assert.EndsWith(sentence, JournalCard.DeleteMessage("Hike"));
+        Assert.EndsWith(sentence, ContactsPage.DeleteMessage("Ada"));
+        Assert.EndsWith(sentence, JournalPage.DeleteMessage("Hike"));
         Assert.EndsWith(sentence, CalendarEventDialog.DeleteMessage("event", "Dinner"));
         Assert.Contains("LocationVisuals.RecordDeleteSentence",
             File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "DeletePropertyDialog.razor")));
@@ -372,8 +373,8 @@ public class UnifiedLocationsPageTests
     [Theory]
     [InlineData("Calendar/ImportCalendarDialog.razor", "PlacesImportLine(_result.PlacesLinked, _result.PlacesCreated)")]
     [InlineData("Journal/ImportJournalEntriesDialog.razor", "PlacesImportLine(Result.PlacesLinked, Result.PlacesCreated)")]
-    [InlineData("Finance/ContactImportDialog.razor", "AddressesImportLine(_result.AddressesLinked, _result.PlacesCreated)")]
-    [InlineData("Finance/ContactImportDialog.razor", "SkippedAddressesLine(_result.SkippedAddressCount)")]
+    [InlineData("Contacts/ContactImportDialog.razor", "AddressesImportLine(_result.AddressesLinked, _result.PlacesCreated)")]
+    [InlineData("Contacts/ContactImportDialog.razor", "SkippedAddressesLine(_result.SkippedAddressCount)")]
     public void Each_import_dialog_shows_its_result_lines(string file, string call)
     {
         Assert.Contains(call, File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", file)));

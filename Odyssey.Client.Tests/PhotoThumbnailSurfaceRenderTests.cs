@@ -89,7 +89,7 @@ public class PhotoThumbnailSurfaceRenderTests
         Clients(ctx);
         ctx.Render<MudPopoverProvider>();
 
-        var cut = ctx.Render<PhotosCard>();
+        var cut = ctx.Render<PhotosPage>();
         cut.WaitForState(() => cut.FindAll("img.odc-phototile-img").Count == 2);
 
         var srcs = cut.FindAll("img.odc-phototile-img").Select(i => i.GetAttribute("src")).ToList();
@@ -103,7 +103,7 @@ public class PhotoThumbnailSurfaceRenderTests
         Clients(ctx);
         ctx.Render<MudPopoverProvider>();
 
-        var cut = ctx.Render<PhotosCard>();
+        var cut = ctx.Render<PhotosPage>();
         cut.WaitForState(() => cut.FindAll("img.odc-phototile-img").Count == 2);
 
         Assert.Empty(cut.FindAll(".odc-phototile-ph"));
@@ -250,14 +250,14 @@ public class PhotoThumbnailSurfaceRenderTests
         var links = new[] { Link(Ready, 0), Link(NotReady, 1) };
 
         // photos.read: the thumbnail where ready, the original always, and the label from the link (issue #428).
-        var gallery = JournalCard.GalleryPhotos(links, new PhotoImageAccess(true), photos.Object);
+        var gallery = JournalPage.GalleryPhotos(links, new PhotoImageAccess(true), photos.Object);
         Assert.Equal(new PhotoImageSource(Thumb(Ready.PhotoId, ThumbnailSize.Small), Original(Ready.PhotoId)), gallery[0].Image);
         Assert.Equal(new PhotoImageSource(null, Original(NotReady.PhotoId)), gallery[1].Image);
         Assert.Equal(Ready.Title, gallery[0].Name);
         Assert.All(gallery, g => Assert.False(g.Unavailable));
 
         // Without it there is no source at all, and the tile says "no access".
-        var none = JournalCard.GalleryPhotos(links, new PhotoImageAccess(false), photos.Object);
+        var none = JournalPage.GalleryPhotos(links, new PhotoImageAccess(false), photos.Object);
         Assert.All(none, g => Assert.True(g.Image.IsEmpty && g.Unavailable));
     }
 }

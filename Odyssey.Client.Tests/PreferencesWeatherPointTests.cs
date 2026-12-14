@@ -14,6 +14,7 @@ using Odyssey.Client.Theme;
 using Odyssey.Dtos.Authorization;
 using Odyssey.Dtos.Weather;
 using Xunit;
+using Odyssey.Client.Pages.Account;
 
 namespace Odyssey.Client.Tests;
 
@@ -35,7 +36,7 @@ public class PreferencesWeatherPointTests
     {
         await using var ctx = Context(stored: Cabin);
 
-        var page = ctx.Render<Preferences>();
+        var page = ctx.Render<PreferencesPage>();
 
         page.WaitForAssertion(() => Assert.Contains("Weather point", page.Markup));
         var select = WeatherSelect(page);
@@ -50,7 +51,7 @@ public class PreferencesWeatherPointTests
         // screen reader must be able to find it by name, like the page's other controls.
         await using var ctx = Context();
 
-        var page = ctx.Render<Preferences>();
+        var page = ctx.Render<PreferencesPage>();
 
         // OdsSwitch names the input through aria-labelledby (a hidden label MudSwitch renders), not aria-label.
         page.WaitForAssertion(() => Assert.Single(page.FindAll("input[type=checkbox][aria-labelledby]"), input =>
@@ -62,7 +63,7 @@ public class PreferencesWeatherPointTests
     {
         await using var ctx = Context(stored: new WeatherPointRef { WeatherPointId = Guid.NewGuid(), Name = "Old flat" });
 
-        var page = ctx.Render<Preferences>();
+        var page = ctx.Render<PreferencesPage>();
 
         page.WaitForAssertion(() => Assert.Equal("", WeatherSelect(page).Instance.Value));
     }
@@ -74,7 +75,7 @@ public class PreferencesWeatherPointTests
     {
         await using var ctx = Context(locations: new[] { Home, Cabin }[..places], canChoose: claim);
 
-        var page = ctx.Render<Preferences>();
+        var page = ctx.Render<PreferencesPage>();
 
         page.WaitForAssertion(() => Assert.Contains("Main currency", page.Markup));
         Assert.DoesNotContain("Weather point", page.Markup);
@@ -86,7 +87,7 @@ public class PreferencesWeatherPointTests
         weather.Setup(w => w.SetPreferenceAsync(Cabin.WeatherPointId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(ApiResult.Success(HttpStatusCode.NoContent));
         await using var ctx = Context();
-        var page = ctx.Render<Preferences>();
+        var page = ctx.Render<PreferencesPage>();
         page.WaitForAssertion(() => WeatherSelect(page));
 
         await page.InvokeAsync(() => WeatherSelect(page).Instance.ValueChanged.InvokeAsync(Cabin.WeatherPointId.ToString("D")));
@@ -102,7 +103,7 @@ public class PreferencesWeatherPointTests
         weather.Setup(w => w.SetPreferenceAsync(null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(ApiResult.Success(HttpStatusCode.NoContent));
         await using var ctx = Context(stored: Cabin);
-        var page = ctx.Render<Preferences>();
+        var page = ctx.Render<PreferencesPage>();
         page.WaitForAssertion(() => WeatherSelect(page));
 
         await page.InvokeAsync(() => WeatherSelect(page).Instance.ValueChanged.InvokeAsync(""));
@@ -117,7 +118,7 @@ public class PreferencesWeatherPointTests
         weather.Setup(w => w.SetPreferenceAsync(Cabin.WeatherPointId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(ApiResult.Failure(HttpStatusCode.BadRequest, new ApiProblem { Status = 400 }));
         await using var ctx = Context();
-        var page = ctx.Render<Preferences>();
+        var page = ctx.Render<PreferencesPage>();
         page.WaitForAssertion(() => WeatherSelect(page));
 
         await page.InvokeAsync(() => WeatherSelect(page).Instance.ValueChanged.InvokeAsync(Cabin.WeatherPointId.ToString("D")));
@@ -133,7 +134,7 @@ public class PreferencesWeatherPointTests
     public async Task A_changed_row_carries_the_dirty_dot_and_its_spoken_unsaved_change()
     {
         await using var ctx = Context();
-        var page = ctx.Render<Preferences>();
+        var page = ctx.Render<PreferencesPage>();
         page.WaitForAssertion(() => WeatherSelect(page));
         Assert.Empty(page.FindAll(".odc-setting-dot"));
 
@@ -151,7 +152,7 @@ public class PreferencesWeatherPointTests
     public async Task A_search_matching_no_row_shows_the_empty_state_naming_the_query()
     {
         await using var ctx = Context();
-        var page = ctx.Render<Preferences>();
+        var page = ctx.Render<PreferencesPage>();
         page.WaitForAssertion(() => WeatherSelect(page));
 
         await page.InvokeAsync(() => page.FindComponent<PageHeader>().Instance.SearchOpenChanged.InvokeAsync(true));
@@ -165,10 +166,10 @@ public class PreferencesWeatherPointTests
 
     // ── Harness ──────────────────────────────────────────────────────────────────────────────────────
 
-    private static IRenderedComponent<OdsSelect> WeatherSelect(IRenderedComponent<Preferences> page) =>
+    private static IRenderedComponent<OdsSelect> WeatherSelect(IRenderedComponent<PreferencesPage> page) =>
         page.FindComponents<OdsSelect>().Single(s => s.Instance.AriaLabel == "Weather point");
 
-    private static AngleSharp.Dom.IElement SaveButton(IRenderedComponent<Preferences> page) =>
+    private static AngleSharp.Dom.IElement SaveButton(IRenderedComponent<PreferencesPage> page) =>
         page.FindAll("button").Single(b => b.TextContent.Contains("Save changes") || b.TextContent.Contains("Saved"));
 
     private BunitContext Context(WeatherPointRef? stored = null, WeatherPointRef[]? locations = null, bool canChoose = true)

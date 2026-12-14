@@ -16,7 +16,7 @@ public class ImportExportSettingsSourceTests
 {
     private static readonly string[] ImportDialogFiles =
     [
-        "Pages/Finance/ContactImportDialog.razor",
+        "Pages/Contacts/ContactImportDialog.razor",
         "Pages/Calendar/ImportCalendarDialog.razor",
         "Pages/Calendar/ImportCalendarDialog.razor.cs",
         "Pages/Journal/ImportTasksDialog.razor",
@@ -141,11 +141,11 @@ public class ImportExportSettingsSourceTests
     [Fact]
     public void Settings_page_OdsSettingField_call_sites_identify_their_label_and_help()
     {
-        var file = Path.Combine(ClientSource.Root, "Pages/Settings.razor");
+        var file = Path.Combine(ClientSource.Root, "Pages/Admin/SettingsPage.razor");
         var text = File.ReadAllText(file);
 
         var tags = Regex.Matches(text, @"<OdsSettingField\b.*?>", RegexOptions.Singleline);
-        Assert.True(tags.Count > 0, "Expected at least one OdsSettingField call site in Settings.razor.");
+        Assert.True(tags.Count > 0, "Expected at least one OdsSettingField call site in SettingsPage.razor.");
 
         var violations = new List<string>();
         foreach (Match tag in tags)
@@ -153,12 +153,12 @@ public class ImportExportSettingsSourceTests
             var line = SourceLint.LineAt(text, tag.Index);
             if (!tag.Value.Contains("LabelId=", StringComparison.Ordinal))
             {
-                violations.Add($"Settings.razor:{line} — missing LabelId");
+                violations.Add($"SettingsPage.razor:{line} — missing LabelId");
             }
 
             if (!tag.Value.Contains("HelpId=", StringComparison.Ordinal))
             {
-                violations.Add($"Settings.razor:{line} — missing HelpId");
+                violations.Add($"SettingsPage.razor:{line} — missing HelpId");
             }
         }
 
@@ -217,14 +217,14 @@ public class ImportExportSettingsSourceTests
     [Fact]
     public void RoundTrip_alert_carries_role_alert_and_a_focusable_tabindex()
     {
-        var text = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages/Settings.razor"));
+        var text = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages/Admin/SettingsPage.razor"));
         // The alert is now the error variant of the section card's own full-width band (the group
         // header/band/grid layout replaced the free-standing .ss-rtalert block), but it is the same
         // element doing the same job: group-level, because the offending export row may itself be
         // disabled and so unfocusable.
         var match = Regex.Match(text, @"<div class=""ss-sect-band error""[^>]*>", RegexOptions.Singleline);
 
-        Assert.True(match.Success, "Expected an .ss-sect-band.error element in Settings.razor.");
+        Assert.True(match.Success, "Expected an .ss-sect-band.error element in SettingsPage.razor.");
         Assert.Contains("role=\"alert\"", match.Value, StringComparison.Ordinal);
         Assert.Contains("tabindex=\"-1\"", match.Value, StringComparison.Ordinal);
     }
@@ -248,10 +248,10 @@ public class ImportExportSettingsSourceTests
     [InlineData("taskIcsMaxExportTasks")]
     public void Every_export_count_SettingItem_omits_a_max_below_the_shared_capacity_ceiling(string key)
     {
-        var text = ClientSource.CodeBehind("Pages/Settings.razor.cs");
+        var text = ClientSource.CodeBehind("Pages/Admin/SettingsPage.razor.cs");
         var match = Regex.Match(text, $@"new\(""{key}"".*?\);", RegexOptions.Singleline);
 
-        Assert.True(match.Success, $"Expected a {key} SettingItem in Settings.razor.cs.");
+        Assert.True(match.Success, $"Expected a {key} SettingItem in SettingsPage.razor.cs.");
         Assert.DoesNotContain("AllowUnlimited", match.Value, StringComparison.Ordinal);
         Assert.Contains("Max: 1_000_000", match.Value, StringComparison.Ordinal);
     }
@@ -269,7 +269,7 @@ public class ImportExportSettingsSourceTests
     [InlineData("journalIcsMaxExportMegabytes")]
     public void Settings_catalog_contains_the_new_export_limit_key(string key)
     {
-        var text = ClientSource.CodeBehind("Pages/Settings.razor.cs");
+        var text = ClientSource.CodeBehind("Pages/Admin/SettingsPage.razor.cs");
         Assert.Contains($"\"{key}\"", text, StringComparison.Ordinal);
     }
 

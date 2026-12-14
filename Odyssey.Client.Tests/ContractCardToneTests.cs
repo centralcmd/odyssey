@@ -79,7 +79,7 @@ public class ContractCardToneTests
     [Fact]
     public void The_card_reads_its_tones_from_the_helper()
     {
-        var markup = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "ContractsCard.razor"));
+        var markup = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "ContractsPage.razor"));
         Assert.Contains("ContractCardTone.Headline(headline.Cls, c.Status)", markup);
         Assert.Contains("FigureTone=\"@figureTone\"", markup);
         Assert.Contains("Tone=\"@ContractCardTone.Signed(detail.Status)\"", markup);
