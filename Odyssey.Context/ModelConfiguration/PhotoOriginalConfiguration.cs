@@ -17,8 +17,7 @@ internal sealed class PhotoOriginalConfiguration : IEntityTypeConfiguration<Phot
         entity.Property(p => p.ContentType).IsUnicode(false);
         entity.Property(p => p.Sha256Hash).IsUnicode(false).IsFixedLength();
 
-        // Every photo owns its original: StoredObjectId and the four original columns are NOT NULL, which replaced
-        // CK_Photos_ExactlyOneSource and CK_Photos_OriginalComplete when the legacy shape was removed.
+        // Every photo owns its original: StoredObjectId and the four original columns are NOT NULL.
     }
 }
 

@@ -6,7 +6,7 @@ namespace Odyssey.Context;
 
 /// <summary>
 /// The one MariaDB registration of <see cref="OdysseyContext"/> for every host (issue #718, DU-7): the API, the worker
-/// and the migration job each used to write their own <c>UseMySql</c> call and their own copy of the version pin.
+/// and the migration job share one <c>UseMySql</c> call and one copy of the version pin.
 /// </summary>
 public static class OdysseyDatabase
 {

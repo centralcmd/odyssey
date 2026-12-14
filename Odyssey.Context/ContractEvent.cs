@@ -10,19 +10,19 @@ namespace Odyssey.Context;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Still not an audit log</b>, even though issue #154 made the server write some of these rows
-/// itself: every event is editable and deletable by any <c>contracts.update</c> holder, system-recorded
+/// <b>Not an audit log</b>, even though the server writes some of these rows itself (issue #154):
+/// every event is editable and deletable by any <c>contracts.update</c> holder, system-recorded
 /// ones included, so a row's presence is evidence that something happened and its absence is evidence
 /// of nothing. The non-editable record lives in the application log
 /// (<c>ContractService.LogStampWrite</c>, <c>LogPartyWrite</c>, <c>TermService.LogTermWrite</c>), which
 /// no endpoint can reach. <see cref="OwnedEvent.Source"/> is what tells the two kinds of row apart, and an event of
 /// type
 /// <see cref="ContractEventType.Terminated"/> does <b>not</b> move the contract's derived
-/// <c>ContractStatus</c> (issue #138 §4.2) — making a free-form log entry authoritative over derived
+/// <c>ContractStatus</c> — making a free-form log entry authoritative over derived
 /// state would let a typo change what the contract is.
 /// </para>
 /// <para>
-/// Since issue #209 the row lives in the shared <c>Events</c> table as one TPH branch of
+/// The row lives in the shared <c>Events</c> table as one TPH branch of
 /// <see cref="OwnedEvent"/>, which holds every column but the owner key and <c>Type</c>.
 /// </para>
 /// <para>

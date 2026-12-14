@@ -78,8 +78,7 @@ public class OdysseyContext : IdentityDbContext<ApplicationUser>
         }
     }
 
-    // The require-admin-approval rule (issue #349) moved from static config (RegistrationOptions,
-    // now removed) into a live read of the SystemSetting row — no cache, since registration volume
+    // The require-admin-approval rule (issue #349) is a live read of the SystemSetting row — no cache, since registration volume
     // is far below the threshold the cached settings lookups exist to protect, and a stale read here
     // would be a security-relevant gap, not a cosmetic one. Split sync/async so the synchronous
     // SaveChanges() override (this repo's own tests call it directly — NewUserApprovalTests,
@@ -313,8 +312,8 @@ public class OdysseyContext : IdentityDbContext<ApplicationUser>
             .HasForeignKey(entry => entry.LocationId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        // A contact address is a link row (ContactId, LocationId, Label, IsPrimary) since issue #380; the
-        // navigation is how the read path projects today's address fields from the linked place.
+        // A contact address is a link row (ContactId, LocationId, Label, IsPrimary, issue #380); the
+        // navigation is how the read path projects the address fields from the linked place.
         modelBuilder.Entity<Address>()
             .HasOne(address => address.Location)
             .WithMany()
@@ -332,9 +331,8 @@ public class OdysseyContext : IdentityDbContext<ApplicationUser>
     private static void ConfigureUserAttribution(ModelBuilder modelBuilder)
     {
         // The columns naming the user who created, updated, applied, attached, uploaded, requested or
-        // reviewed a row; UserAttributionForeignKeyTests (Odyssey.IntegrationTests) holds the full set. They were bare strings for as long as identity lived in its own context, so
-        // deleting a user left every one of them pointing at an account that no longer existed — the
-        // gap UserAdministrationService.DeleteAsync used to record as "data in the other contexts".
+        // reviewed a row; UserAttributionForeignKeyTests (Odyssey.IntegrationTests) holds the full set.
+        // As FKs, a deleted user can never leave one pointing at an account that does not exist.
         //
         // Every one is SET NULL, and the direction is not a default: this data is SHARED, not
         // user-owned. Restrict would make anyone who has ever created a journal entry, uploaded a file
@@ -342,12 +340,12 @@ public class OdysseyContext : IdentityDbContext<ApplicationUser>
         // household's photos, journal and attachments — because one of the people who touched them left.
         // Nulling the attribution keeps the record and drops only the name, which is what the read path
         // already expects: IUserDisplayNameResolver takes a nullable id and answers "Unknown user".
-        // TermsOfServiceVersion.PublishedByUserId is the same shape, and predates this block.
+        // TermsOfServiceVersion.PublishedByUserId is the same shape.
         //
         // Declared without navigations, matching the cross-module keys: the entities keep a plain
         // string and the Mapster projections are unchanged, while the database gets the constraint.
         // The columns are un-annotated for length so EF takes 255 from AspNetUsers.Id; a mismatched
-        // width is refused outright by MariaDB (errno 150), which is why the previous 450 had to go.
+        // width is refused outright by MariaDB (errno 150).
         DeclareUserAttribution<Calendar>(modelBuilder, nameof(Calendar.CreatedByUserId), nameof(Calendar.UpdatedByUserId));
         DeclareUserAttribution<Location>(modelBuilder, nameof(Location.CreatedByUserId), nameof(Location.UpdatedByUserId));
         DeclareUserAttribution<WeatherPoint>(modelBuilder, nameof(WeatherPoint.CreatedByUserId), nameof(WeatherPoint.UpdatedByUserId));

@@ -17,7 +17,7 @@ namespace Odyssey.Context;
 /// </para>
 ///
 /// <para>
-/// <b>The one store for every place and address in the app (issue #380).</b> Calendar events, recurring
+/// <b>The one store for every place and address in the app.</b> Calendar events, recurring
 /// series, journal entries, contact addresses and real-estate properties reference a location by
 /// <c>LocationId</c> (each key <c>RESTRICT</c>) instead of keeping their own copy. The six structured
 /// address fields are optional; <see cref="AddressKey"/> is computed from them by the application
