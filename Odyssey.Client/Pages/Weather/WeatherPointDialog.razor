@@ -207,6 +207,33 @@
                            AriaLabelledBy="@($"{_uid}-hs-l")" AriaDescribedBy="@($"{_uid}-hs-h")" />
             </div>
 
+            @* Hourly history (issue #724), inset under Historical data as Refresh on a schedule is under Forecast. *@
+            @if (_history)
+            {
+                <div class="wx-toggle wx-toggle-sub @(_hourlyError is not null ? "error" : null)" id="@HourlyRowId">
+                    <div class="wx-toggle-text">
+                        <div class="wx-toggle-label" id="@($"{_uid}-hh-l")">Hourly history</div>
+                        <div class="wx-toggle-help" id="@($"{_uid}-hh-h")">
+                            @HourlyHelp
+                            @if (Cap is { } hourlyCap)
+                            {
+                                @(" ")<span class="wx-muted">@(HourlyElsewhere + (_hourly ? 1 : 0)) of @hourlyCap points with hourly history.</span>
+                            }
+                        </div>
+                        @if (_hourlyError is not null)
+                        {
+                            <div class="wx-toggle-error" id="@($"{_uid}-hh-e")" role="alert"><OdsMIcon Name="error_outline" Size="16" />@_hourlyError</div>
+                        }
+                    </div>
+                    <OdsSwitch Checked="_hourly" CheckedChanged="OnHourlyChanged" AriaLabelledBy="@($"{_uid}-hh-l")"
+                               AriaDescribedBy="@(_hourlyError is null ? $"{_uid}-hh-h" : $"{_uid}-hh-h {_uid}-hh-e")" />
+                </div>
+                @if (HourlyCounted && HourlyAtCap && _hourlyError is null)
+                {
+                    <div class="wx-note" role="status"><OdsMIcon Name="info" Size="16" /><span>All @Cap points with hourly history are in use. Saving will be refused unless another point turns it off.</span></div>
+                }
+            }
+
             @* Not rendered while history is off: the stored windows go back exactly as loaded. *@
             @if (_history)
             {

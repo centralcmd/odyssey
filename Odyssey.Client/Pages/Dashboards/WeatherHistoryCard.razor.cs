@@ -53,11 +53,11 @@ public partial class WeatherHistoryCard
 
     /// <summary>
     /// The Resolution group in weather words: a coarser point folds its days by each measure's rule. Hourly comes first
-    /// and offers air quality alone — the only store that keeps hours.
+    /// and offers the two stores that keep hours: air quality, and measured weather where a point has hourly history.
     /// </summary>
     internal static readonly IReadOnlyList<OdsRadioOption> IntervalOptions =
     [
-        new(nameof(OdsChartInterval.Hourly), "Hourly") { Description = "A point per hour · air quality only" },
+        new(nameof(OdsChartInterval.Hourly), "Hourly") { Description = "A point per hour · measured weather and air quality" },
         new(nameof(OdsChartInterval.Daily), "Daily") { Description = "A point per day" },
         new(nameof(OdsChartInterval.Weekly), "Weekly") { Description = "A point per week, folded by each measure’s rule" },
         new(nameof(OdsChartInterval.Monthly), "Monthly") { Description = "A point per month, folded by each measure’s rule" },
@@ -283,7 +283,7 @@ public partial class WeatherHistoryCard
         if (result is { IsSuccess: true, Value: { } history })
         {
             _history = history;
-            _series = WeatherHistoryMeasureVisuals.BuildSeries(history.Periods);
+            _series = WeatherHistoryMeasureVisuals.BuildSeries(history.Periods, _interval == OdsChartInterval.Hourly);
             _state = OdsHistoryChartState.Ready;
             _refetchFailed = false;
             _status = redraw ? "Weather history chart updated" : string.Empty;
@@ -324,17 +324,19 @@ public partial class WeatherHistoryCard
     /// <summary>
     /// What the ⓘ says, one fact a line: the point, resolution and period; at a coarser resolution how each plotted
     /// measure folds its days; one source line per plotted store; the moon's Daily-only times; the observed measures no
-    /// station near the point measures.
+    /// station near the point measures. At Hourly: that hours are never folded, a point that keeps its measured weather
+    /// a value per day, and the station each plotted weather group's hours came from (issue #724).
     /// </summary>
     internal IReadOnlyList<string> AboutLines => _point is null ? [] : AboutLinesFor(
-        _point.Name, _range, _interval, _history, Shown);
+        _point.Name, _range, _interval, _history, Shown, _point.MeasuredFrom);
 
     internal static IReadOnlyList<string> AboutLinesFor(
         string name,
         NetWorthRange range,
         OdsChartInterval interval,
         WeatherHistoryResponse? history,
-        IReadOnlyList<WeatherHistoryMeasure> shown)
+        IReadOnlyList<WeatherHistoryMeasure> shown,
+        DateOnly? measuredFrom = null)
     {
         var step = interval switch
         {
@@ -350,9 +352,16 @@ public partial class WeatherHistoryCard
         var daily = interval == OdsChartInterval.Daily;
         var hourly = interval == OdsChartInterval.Hourly;
         var lines = new List<string> { $"{name} · {step} · {period}" };
+        var periods = history?.Periods ?? [];
         if (hourly)
         {
-            lines.Add("Hourly offers air quality only: weather, sun and moon are stored a value per day");
+            lines.Add("Each hour as stored, never folded. High and low are a day’s, so they are offered at Daily and coarser; sun and moon are a value per day");
+            // No measured hour at all, while the point does measure days: it keeps them a value per day. The card names
+            // no role: who may turn it on is the Weather points page's business.
+            if (measuredFrom is not null && !periods.Any(p => WeatherHistoryMeasureVisuals.Has(p, WeatherHistoryStore.Observed)))
+            {
+                lines.Add($"{name} keeps its measured weather a value per day: hourly history is turned on per weather point, in Weather points");
+            }
         }
         else if (!daily)
         {
@@ -360,14 +369,18 @@ public partial class WeatherHistoryCard
             lines.Add($"Each point folds its days: {(folds.Count > 0 ? string.Join(", ", folds) : "by each measure’s rule")}");
         }
 
-        lines.AddRange(shown.Select(m => m.Store).Distinct().Select(WeatherHistoryMeasureVisuals.SourceLine));
-        var periods = history?.Periods ?? [];
+        lines.AddRange(shown.Select(m => m.Store).Distinct().Select(store => WeatherHistoryMeasureVisuals.SourceLine(store, hourly)));
+        if (hourly)
+        {
+            lines.AddRange(HourlyStationLines(history?.History?.HourlyStations, shown));
+        }
+
         if (!daily && !hourly && periods.Any(p => WeatherHistoryMeasureVisuals.Has(p, WeatherHistoryStore.Moon)))
         {
             lines.Add("Moonrise and moonset are offered at Daily resolution only");
         }
 
-        var observed = periods.Any(p => WeatherHistoryMeasureVisuals.Has(p, WeatherHistoryStore.Observed));
+        var observed = !hourly && periods.Any(p => WeatherHistoryMeasureVisuals.Has(p, WeatherHistoryStore.Observed));
         var noStation = observed
             ? WeatherHistoryMeasureVisuals.All.Count(m => m.Station is { } group
                 && (history?.History?.Stations ?? []).Any(s => s.Group == group && string.IsNullOrEmpty(s.Name)))
@@ -381,6 +394,21 @@ public partial class WeatherHistoryCard
 
         return lines;
     }
+
+    /// <summary>
+    /// Per plotted weather group, in the card's fixed order, where its hours came from — by name and distance, never
+    /// the station id the response leaves out — and whether that is the station the daily values come from.
+    /// </summary>
+    internal static IEnumerable<string> HourlyStationLines(
+        IReadOnlyList<WeatherHourlyStationRef>? stations, IReadOnlyList<WeatherHistoryMeasure> shown) =>
+        WeatherHistoryMeasureVisuals.All
+            .Where(m => m.Station is not null && shown.Contains(m))
+            .Select(m => m.Station!.Value)
+            .Distinct()
+            .SelectMany(group => (stations ?? []).Where(s => s.Group == group))
+            .Select(s => $"Hourly {s.Group.ToString().ToLowerInvariant()}: {(string.IsNullOrEmpty(s.Name) ? "a MET station" : s.Name)}"
+                + (s.DistanceKm is { } km ? $", {km} km away" : "")
+                + (s.SameAsDaily ? " — the same station as the daily values" : " — another station than the daily values"));
 
     private WeatherHistoryPageState Kept => new()
     {

@@ -23,8 +23,9 @@ public enum WeatherHistoryResolution
     Year = 8,
 
     /// <summary>
-    /// One point-local hour. Only the air-quality store holds hours, so every other measure is null at this resolution;
-    /// each stored hour is its own period, stamped with <see cref="WeatherHistoryPeriod.At"/>.
+    /// One UTC hour, shown in the point's local time. The air-quality store and the hourly observation store (issue #724)
+    /// hold hours, so only their measures have a value at this resolution (<see cref="WeatherHistoryMeasureRule.HourRule"/>
+    /// is non-null); each stored hour is its own period, stamped with <see cref="WeatherHistoryPeriod.At"/>.
     /// </summary>
     Hour = 16,
 }
@@ -56,8 +57,10 @@ public enum WeatherHistoryAggregate
 
 /// <summary>
 /// One measure of the history read (issue #710 §8.4): the response field it fills, its basis, how a store's hours
-/// make the day's value (air quality only; null for a store with one row per day), how the period's daily values
-/// fold, and the decimals the result is rounded to — once, at the end, away from zero.
+/// make the hour or day value, how the period's daily values fold, and the decimals the result is rounded to — once,
+/// at the end, away from zero. <see cref="HourRule"/> is non-null exactly for the measures that exist at
+/// <see cref="WeatherHistoryResolution.Hour"/>: air quality, and the measured temperature, precipitation and wind
+/// (issue #724: the hour's own value). The daily observed values never derive from hours.
 /// </summary>
 public sealed record WeatherHistoryMeasureRule(
     string Field,
@@ -104,12 +107,12 @@ public static class WeatherHistoryMeasures
 
     public static IReadOnlyList<WeatherHistoryMeasureRule> All { get; } =
     [
-        new(nameof(WeatherHistoryPeriod.MeanTempC), WeatherHistoryBasis.Observed, null, WeatherHistoryAggregate.Mean, 1),
+        new(nameof(WeatherHistoryPeriod.MeanTempC), WeatherHistoryBasis.Observed, WeatherHistoryAggregate.Mean, WeatherHistoryAggregate.Mean, 1),
         new(nameof(WeatherHistoryPeriod.MaxTempC), WeatherHistoryBasis.Observed, null, WeatherHistoryAggregate.Max, 1),
         new(nameof(WeatherHistoryPeriod.MinTempC), WeatherHistoryBasis.Observed, null, WeatherHistoryAggregate.Min, 1),
-        new(nameof(WeatherHistoryPeriod.PrecipitationMm), WeatherHistoryBasis.Observed, null, WeatherHistoryAggregate.Sum, 1),
-        new(nameof(WeatherHistoryPeriod.MeanWindSpeedMps), WeatherHistoryBasis.Observed, null, WeatherHistoryAggregate.Mean, 1),
-        new(nameof(WeatherHistoryPeriod.MaxWindGustMps), WeatherHistoryBasis.Observed, null, WeatherHistoryAggregate.Max, 1),
+        new(nameof(WeatherHistoryPeriod.PrecipitationMm), WeatherHistoryBasis.Observed, WeatherHistoryAggregate.Sum, WeatherHistoryAggregate.Sum, 1),
+        new(nameof(WeatherHistoryPeriod.MeanWindSpeedMps), WeatherHistoryBasis.Observed, WeatherHistoryAggregate.Mean, WeatherHistoryAggregate.Mean, 1),
+        new(nameof(WeatherHistoryPeriod.MaxWindGustMps), WeatherHistoryBasis.Observed, WeatherHistoryAggregate.Max, WeatherHistoryAggregate.Max, 1),
         new(nameof(WeatherHistoryPeriod.SunriseMinutes), WeatherHistoryBasis.Astronomical, null, WeatherHistoryAggregate.Mean, 0),
         new(nameof(WeatherHistoryPeriod.SunsetMinutes), WeatherHistoryBasis.Astronomical, null, WeatherHistoryAggregate.Mean, 0),
         new(nameof(WeatherHistoryPeriod.SolarNoonMinutes), WeatherHistoryBasis.Astronomical, null, WeatherHistoryAggregate.Mean, 0),
@@ -161,7 +164,7 @@ public sealed class WeatherHistoryQuery : IValidatableObject
 /// period's, clamped at the calendar's ends; <see cref="Partial"/> is true only when the requested range cuts it. A
 /// measure with no value on any of the period's days is null, never 0. Clock times are signed minutes from the local
 /// midnight that starts the stored day, unwrapped (a sunset after 24:00 is ≥ 1440). At
-/// <see cref="WeatherHistoryResolution.Hour"/> a period is one stored air-quality hour: <see cref="Start"/> and
+/// <see cref="WeatherHistoryResolution.Hour"/> a period is one stored hour of either hourly store (air quality, measured hours): <see cref="Start"/> and
 /// <see cref="End"/> are its point-local date and <see cref="At"/> its start.
 /// </summary>
 public sealed record WeatherHistoryPeriod
@@ -178,6 +181,10 @@ public sealed record WeatherHistoryPeriod
     public DateTimeOffset? At { get; set; }
 
     public int ObservedDays { get; set; }
+
+    /// <summary>At <see cref="WeatherHistoryResolution.Hour"/>: 1 when the hour has a measured value; 0 at every other resolution.</summary>
+    public int ObservedHours { get; set; }
+
     public int SunDays { get; set; }
     public int MoonDays { get; set; }
     public int AirQualityDays { get; set; }

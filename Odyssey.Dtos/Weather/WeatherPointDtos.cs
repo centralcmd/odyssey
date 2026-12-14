@@ -30,6 +30,12 @@ public sealed record ExistingWeatherPoint
     /// <summary>The history half: measured days are fetched from MET Norway's Frost service.</summary>
     public bool HistoryEnabled { get; set; }
 
+    /// <summary>Hourly measured history (issue #724): effective only while <see cref="HistoryEnabled"/> is on.</summary>
+    public bool HourlyHistoryEnabled { get; set; }
+
+    /// <summary>Whether any measured hour is stored for the point, whatever its switches say now (issue #724).</summary>
+    public bool HasObservedHours { get; set; }
+
     public bool IsTracked { get; set; }
     public bool TrackingSuspended { get; set; }
     public WeatherTrackingSuspendedReason? TrackingSuspendedReason { get; set; }
@@ -119,6 +125,9 @@ public sealed record NewWeatherPoint : IValidatableObject
     public bool? SunEnabled { get; set; }
     public bool? MoonEnabled { get; set; }
     public bool? AirQualityEnabled { get; set; }
+
+    /// <summary>Hourly measured history (issue #724): null means off; on needs <see cref="HistoryEnabled"/>.</summary>
+    public bool? HourlyHistoryEnabled { get; set; }
 
     /// <summary>
     /// <see langword="null"/>: one ongoing window from the create date − 1 year, stored whatever
@@ -213,6 +222,12 @@ public sealed record UpdateWeatherPoint : IValidatableObject
     public bool? SunEnabled { get; set; }
     public bool? MoonEnabled { get; set; }
     public bool? AirQualityEnabled { get; set; }
+
+    /// <summary>
+    /// Hourly measured history (issue #724). <see langword="null"/> keeps the stored value, like the feed switches.
+    /// Turning it on needs the resulting <see cref="HistoryEnabled"/> and room under the tracked-points cap.
+    /// </summary>
+    public bool? HourlyHistoryEnabled { get; set; }
 
     [Required]
     public Guid? SettingsVersion { get; set; }

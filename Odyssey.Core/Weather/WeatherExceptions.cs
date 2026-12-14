@@ -57,3 +57,25 @@ public sealed class WeatherNotConfiguredException : DomainException
 
     public override string? Code => ErrorCode;
 }
+
+/// <summary>
+/// The hourly-history cap gate could not be taken within its lock wait (issue #724 §5): a <c>503</c> with
+/// <c>Retry-After: 2</c>, so the Admin's save is retried rather than counted against a cap it might pass.
+/// </summary>
+public sealed class WeatherCapGateBusyException : DomainException
+{
+    public const string BusyCode = "cap-gate-busy";
+
+    public const int RetryAfter = 2;
+
+    public WeatherCapGateBusyException(Exception innerException)
+        : base("Another weather point is being switched right now. Try again in a moment.", innerException)
+    {
+    }
+
+    public override int StatusCode => 503;
+
+    public override string? Code => BusyCode;
+
+    public override int? RetryAfterSeconds => RetryAfter;
+}
