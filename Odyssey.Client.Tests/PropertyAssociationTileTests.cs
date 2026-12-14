@@ -28,8 +28,8 @@ public class PropertyAssociationTileTests
         var withLink = Property(new PropertyHomeownerAssociation { ContactId = Guid.NewGuid(), Name = "Storgata Borettslag" });
         var without = Property(null);
 
-        Assert.True(PropertiesCard.HasRealEstateTiles(withLink, withLink.RealEstateDetails!));
-        Assert.False(PropertiesCard.HasRealEstateTiles(without, without.RealEstateDetails!));
+        Assert.True(PropertiesPage.HasRealEstateTiles(withLink, withLink.RealEstateDetails!));
+        Assert.False(PropertiesPage.HasRealEstateTiles(without, without.RealEstateDetails!));
     }
 
     [Fact]
@@ -38,7 +38,7 @@ public class PropertyAssociationTileTests
         var active = new PropertyHomeownerAssociation { ContactId = Guid.NewGuid(), Name = "A" };
         var archived = active with { Archived = new DateTime(2026, 3, 4, 0, 0, 0, DateTimeKind.Utc) };
 
-        Assert.Equal("Organization", PropertiesCard.AssociationFoot(active));
-        Assert.Equal("Archived contact · since Mar 04, 2026", PropertiesCard.AssociationFoot(archived));
+        Assert.Equal("Organization", PropertiesPage.AssociationFoot(active));
+        Assert.Equal("Archived contact · since Mar 04, 2026", PropertiesPage.AssociationFoot(archived));
     }
 }

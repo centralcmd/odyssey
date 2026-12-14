@@ -11,6 +11,7 @@ using Odyssey.Client.Services;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Journal;
 using Xunit;
+using Odyssey.Client.Pages.Contacts;
 
 namespace Odyssey.Client.Tests;
 

@@ -23,7 +23,7 @@ namespace Odyssey.Client.Tests;
 /// received — any call the path should not make fails the test.
 /// </summary>
 /// <remarks>
-/// <c>CalendarPage</c> and <c>JournalCard</c> load nothing outside a browser (<c>OperatingSystem.IsBrowser()</c>),
+/// <c>CalendarPage</c> and <c>JournalPage</c> load nothing outside a browser (<c>OperatingSystem.IsBrowser()</c>),
 /// so the two pieces of state their browser-only initialisers would have set — the update permission and, for
 /// the calendar, the view — are set by name; the events themselves still arrive through the page's own load.
 /// A renamed member fails <see cref="Field"/> loudly rather than letting a test pass vacuously.
@@ -141,7 +141,7 @@ public class UnifiedLocationsWritePathRenderTests
         AttachmentCount = 2,
     };
 
-    private sealed record JournalHarness(BunitContext Ctx, IRenderedComponent<JournalCard> Cut, List<UpdateJournalEntry> Puts);
+    private sealed record JournalHarness(BunitContext Ctx, IRenderedComponent<JournalPage> Cut, List<UpdateJournalEntry> Puts);
 
     private static JournalHarness RenderJournalCard()
     {
@@ -162,7 +162,7 @@ public class UnifiedLocationsWritePathRenderTests
         // one strict client above.
         ctx.Services.AddFallbackServiceProvider(new LooseMocks());
 
-        var cut = ctx.Render<JournalCard>();
+        var cut = ctx.Render<JournalPage>();
         Field(cut.Instance, "_canUpdate").SetValue(cut.Instance, true);
         return new(ctx, cut, puts);
     }
@@ -280,7 +280,7 @@ public class UnifiedLocationsWritePathRenderTests
         .Invoke(component, args)!;
 
     /// <summary>The entry's row menu, built by the card's own menu builder.</summary>
-    private static IReadOnlyList<OdsMenuItem> MenuFor(JournalCard card, JournalEntrySummary entry)
+    private static IReadOnlyList<OdsMenuItem> MenuFor(JournalPage card, JournalEntrySummary entry)
     {
         var builder = card.GetType().GetMethods(BindingFlags.Instance | BindingFlags.NonPublic)
             .Single(m => m.ReturnType.IsAssignableTo(typeof(IEnumerable<OdsMenuItem>))

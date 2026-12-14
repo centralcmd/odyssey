@@ -18,6 +18,7 @@ using Odyssey.Dtos.Application;
 using Odyssey.Dtos.Authorization;
 using Odyssey.Dtos.Journal;
 using Xunit;
+using Odyssey.Client.Pages.Admin;
 
 namespace Odyssey.Client.Tests;
 
@@ -94,14 +95,14 @@ public class BackgroundJobsPageTests
         return fixture;
     }
 
-    private static IRenderedComponent<BackgroundJobs> Render(Fixture f)
+    private static IRenderedComponent<BackgroundJobsPage> Render(Fixture f)
     {
-        var cut = f.Ctx.Render<BackgroundJobs>();
+        var cut = f.Ctx.Render<BackgroundJobsPage>();
         cut.WaitForAssertion(() => f.Api.Verify(a => a.GetOverviewAsync(It.IsAny<CancellationToken>()), Times.AtLeastOnce()));
         return cut;
     }
 
-    private static IReadOnlyList<AngleSharp.Dom.IElement> OpenMenu(Fixture f, IRenderedComponent<BackgroundJobs> cut)
+    private static IReadOnlyList<AngleSharp.Dom.IElement> OpenMenu(Fixture f, IRenderedComponent<BackgroundJobsPage> cut)
     {
         cut.Find("button[aria-label='More actions']").Click();
         f.Popover.WaitForAssertion(() => Assert.Contains("Refresh", f.Popover.Markup));
@@ -109,7 +110,7 @@ public class BackgroundJobsPageTests
     }
 
     /// <summary>The jobs table's rows, one per job, excluding expanded detail rows.</summary>
-    private static int JobRowCount(IRenderedComponent<BackgroundJobs> cut) =>
+    private static int JobRowCount(IRenderedComponent<BackgroundJobsPage> cut) =>
         cut.FindAll("table[aria-label='Jobs'] tbody tr:not(.odc-rec-detail-row) .bgj-job-name").Count;
 
     /// <summary>
@@ -137,7 +138,7 @@ public class BackgroundJobsPageTests
     /// WaitForAssertion re-checks on) and THEN announces, in the same work item, so the announcement is asserted only
     /// once that item has run — not on a render that happened before it.
     /// </summary>
-    private static Task Settled(IRenderedComponent<BackgroundJobs> cut) => cut.InvokeAsync(() => { });
+    private static Task Settled(IRenderedComponent<BackgroundJobsPage> cut) => cut.InvokeAsync(() => { });
 
     private static List<string?> FocusCalls(Fixture f) =>
         [.. f.Ctx.JSInterop.Invocations.Where(i => i.Identifier == "odsFocusById").Select(i => i.Arguments[0] as string)];
@@ -157,7 +158,7 @@ public class BackgroundJobsPageTests
             PointsAttempted = processed,
         }, HttpStatusCode.OK);
 
-    private static async Task<IRenderedComponent<BackgroundJobs>> RenderLoaded(Fixture f, FollowSteps? steps = null, int? rows = null)
+    private static async Task<IRenderedComponent<BackgroundJobsPage>> RenderLoaded(Fixture f, FollowSteps? steps = null, int? rows = null)
     {
         var cut = Render(f);
         cut.WaitForAssertion(() => Assert.Equal(rows ?? BackgroundJobPresentation.Jobs.Count, JobRowCount(cut)));
@@ -183,7 +184,7 @@ public class BackgroundJobsPageTests
         // The Overview is a glance: three tiles, and the totals live on the run history.
         Assert.Equal(["Jobs", "Need attention", "Working"], OverviewTiles(cut).Select(t => t.Label));
         Assert.Equal([$"{BackgroundJobPresentation.Jobs.Count}", "0", "0"], OverviewTiles(cut).Select(t => t.Value));
-        Assert.Equal("-1", cut.Find($"#{BackgroundJobs.JobsHeadingId}").GetAttribute("tabindex"));
+        Assert.Equal("-1", cut.Find($"#{BackgroundJobsPage.JobsHeadingId}").GetAttribute("tabindex"));
         Assert.NotNull(cut.Find("table[aria-label='Jobs']"));
         Assert.Empty(cut.FindAll("table[aria-label='Run history']"));
         Assert.DoesNotContain("Attention", cut.Markup);
@@ -283,15 +284,15 @@ public class BackgroundJobsPageTests
         });
     }
 
-    private static void SortBy(IRenderedComponent<BackgroundJobs> cut, string header) =>
+    private static void SortBy(IRenderedComponent<BackgroundJobsPage> cut, string header) =>
         cut.FindAll("table[aria-label='Jobs'] thead th button").Single(b => b.TextContent.Contains(header, StringComparison.Ordinal)).Click();
 
-    private static List<string> JobNames(IRenderedComponent<BackgroundJobs> cut) =>
+    private static List<string> JobNames(IRenderedComponent<BackgroundJobsPage> cut) =>
         [.. cut.FindAll("table[aria-label='Jobs'] tbody tr:not(.odc-rec-detail-row) .bgj-job-name > span:last-child").Select(n => n.TextContent.Trim())];
 
     // ── Row actions: Run now and Show runs ─────────────────────────────────────────────────────────
 
-    private static IReadOnlyList<AngleSharp.Dom.IElement> OpenRowMenu(Fixture f, IRenderedComponent<BackgroundJobs> cut, string job)
+    private static IReadOnlyList<AngleSharp.Dom.IElement> OpenRowMenu(Fixture f, IRenderedComponent<BackgroundJobsPage> cut, string job)
     {
         var row = cut.FindAll("table[aria-label='Jobs'] tbody tr:not(.odc-rec-detail-row)").Single(r => r.TextContent.Contains(job, StringComparison.Ordinal));
         row.QuerySelector("button[aria-label='Row actions']")!.Click();
@@ -378,7 +379,7 @@ public class BackgroundJobsPageTests
         cut.WaitForAssertion(() => Assert.EndsWith("/background-job-runs?job=Weather", nav.Uri));
     }
 
-    private static List<(string Label, string Value)> OverviewTiles(IRenderedComponent<BackgroundJobs> cut) =>
+    private static List<(string Label, string Value)> OverviewTiles(IRenderedComponent<BackgroundJobsPage> cut) =>
         [.. cut.FindAll("section[aria-label='Overview'] .odc-infotile").Select(t =>
             (t.QuerySelector(".odc-infotile-k")!.TextContent.Trim(), t.QuerySelector(".odc-infotile-v")!.TextContent.Trim()))];
 
@@ -429,7 +430,7 @@ public class BackgroundJobsPageTests
         var cut = await RenderLoaded(f, rows: 2);
 
         Assert.Equal("2", OverviewTiles(cut).Single(t => t.Label == "Need attention").Value);
-        Assert.Equal(2, BackgroundJobs.JobsNeedingAttention(overview));
+        Assert.Equal(2, BackgroundJobsPage.JobsNeedingAttention(overview));
     }
 
     [Fact]
@@ -603,7 +604,7 @@ public class BackgroundJobsPageTests
         f.Ctx.JSInterop.Setup<string?>("odsActiveElementId").SetResult(second);
         cut.Find($"#{second}").Click();
 
-        cut.WaitForAssertion(() => Assert.Equal(BackgroundJobs.JobsHeadingId, FocusCalls(f).LastOrDefault()));
+        cut.WaitForAssertion(() => Assert.Equal(BackgroundJobsPage.JobsHeadingId, FocusCalls(f).LastOrDefault()));
         Assert.Empty(cut.FindAll(".bgj-follow"));
     }
 
@@ -686,7 +687,7 @@ public class BackgroundJobsPageTests
 
     // ── Refresh and retry (AC 16) ───────────────────────────────────────────────────────────────────────
 
-    private static async Task Refresh(Fixture f, IRenderedComponent<BackgroundJobs> cut, int overviewReads)
+    private static async Task Refresh(Fixture f, IRenderedComponent<BackgroundJobsPage> cut, int overviewReads)
     {
         OpenMenu(f, cut).Single(i => i.TextContent.Trim() == "Refresh").Click();
         await Task.Yield();
@@ -706,7 +707,7 @@ public class BackgroundJobsPageTests
         f.Api.Setup(a => a.GetOverviewAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => ApiResult<BackgroundJobsOverview>.Success(current, HttpStatusCode.OK));
         var cut = await RenderLoaded(f);
-        var workerLine = Assert.Single(BackgroundJobs.WorkerHealthLines(failing.WorkerHealth));
+        var workerLine = Assert.Single(BackgroundJobsPage.WorkerHealthLines(failing.WorkerHealth));
 
         current = failing;
         await Refresh(f, cut, 2);
@@ -739,8 +740,8 @@ public class BackgroundJobsPageTests
         cut.Find("#bgj-overview-retry").Click();
 
         cut.WaitForAssertion(() => Assert.Equal(BackgroundJobPresentation.Jobs.Count, JobRowCount(cut)));
-        Assert.Equal(BackgroundJobs.JobsHeadingId, FocusCalls(f).LastOrDefault());
-        Assert.Equal("-1", cut.Find($"#{BackgroundJobs.JobsHeadingId}").GetAttribute("tabindex"));
+        Assert.Equal(BackgroundJobsPage.JobsHeadingId, FocusCalls(f).LastOrDefault());
+        Assert.Equal("-1", cut.Find($"#{BackgroundJobsPage.JobsHeadingId}").GetAttribute("tabindex"));
     }
 
     // ── News (issue #473 §3.6; AC 24, 38, 39) ───────────────────────────────────────────────────────────

@@ -278,24 +278,24 @@ public class PropertyDocumentsSurfaceTests
         }
     }
 
-    // ── PropertiesCard's row menu ───────────────────────────────────────────────
+    // ── PropertiesPage's row menu ───────────────────────────────────────────────
 
-    // PropertiesCard is an @page whose permissions are read only in the browser, so the menu builder is
+    // PropertiesPage is an @page whose permissions are read only in the browser, so the menu builder is
     // driven directly over a constructed instance with its claim flags set — the branch itself, not a
     // lint of its text.
-    private static PropertiesCard CardWith(bool update, bool filesRead)
+    private static PropertiesPage CardWith(bool update, bool filesRead)
     {
-        var card = new PropertiesCard();
+        var card = new PropertiesPage();
         SetField(card, "_canUpdate", update);
         SetField(card, "_canReadFiles", filesRead);
         return card;
     }
 
     private static void SetField(object target, string name, object value) =>
-        typeof(PropertiesCard).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(target, value);
+        typeof(PropertiesPage).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(target, value);
 
-    private static T Call<T>(PropertiesCard card, string method, params object[] args) =>
-        (T)typeof(PropertiesCard).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(card, args)!;
+    private static T Call<T>(PropertiesPage card, string method, params object[] args) =>
+        (T)typeof(PropertiesPage).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(card, args)!;
 
     private static readonly ExistingProperty Row = new()
     {

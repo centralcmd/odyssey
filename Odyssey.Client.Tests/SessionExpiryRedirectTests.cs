@@ -122,8 +122,8 @@ public class SessionExpiryRedirectTests
     /// app-lifetime cache with it.
     /// </summary>
     [Theory]
-    [InlineData("Pages/Account.razor.cs")]
-    [InlineData("Pages/ChangePasswordRequired.razor.cs")]
+    [InlineData("Pages/Account/AccountPage.razor.cs")]
+    [InlineData("Pages/Account/ChangePasswordRequiredPage.razor.cs")]
     public void SignOut_NavigatesWithAFullReload(string relativePath)
     {
         var source = File.ReadAllText(Path.Combine(ClientSource.Root, relativePath));

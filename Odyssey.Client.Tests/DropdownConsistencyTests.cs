@@ -5,6 +5,7 @@ using Odyssey.Client.Components;
 using Odyssey.Client.Pages.Finance;
 using Odyssey.Dtos.Finance;
 using Xunit;
+using Odyssey.Client.Pages.Contacts;
 
 namespace Odyssey.Client.Tests;
 
@@ -251,8 +252,8 @@ public class DropdownConsistencyTests
     {
         var files = FilterBarMultiSelects().Select(x => x.File).Distinct().ToList();
         Assert.True(files.Count >= 15, $"Found filter-bar multi-selects in only {files.Count} files.");
-        Assert.Contains(files, f => f.EndsWith("PhotosCard.razor", StringComparison.Ordinal));
-        Assert.Contains(files, f => f.EndsWith("TransactionsCard.razor", StringComparison.Ordinal));
+        Assert.Contains(files, f => f.EndsWith("PhotosPage.razor", StringComparison.Ordinal));
+        Assert.Contains(files, f => f.EndsWith("TransactionsPage.razor", StringComparison.Ordinal));
     }
 
     /// <summary>Filter-bar triggers carry their name only; the glyphs are on the rows. A trigger
@@ -291,7 +292,7 @@ public class DropdownConsistencyTests
             AccountType = AccountType.CheckingAccount,
         };
 
-        var option = TransactionsCard.AccountOption(account);
+        var option = TransactionsPage.AccountOption(account);
 
         Assert.Equal(AccountTypeVisuals.MaterialIcon(AccountType.CheckingAccount), option.Icon);
         Assert.Equal(AccountTypeVisuals.FgColor(AccountType.CheckingAccount), option.IconColor);
@@ -320,7 +321,7 @@ public class DropdownConsistencyTests
             contact.OrganizationDetails = new() { LegalName = "Acme AS", DissolvedDate = new DateTime(2020, 1, 1) };
         }
 
-        var option = TransactionsCard.MerchantOption(contact);
+        var option = TransactionsPage.MerchantOption(contact);
         var type = OdsTypeRegistries.ContactTypeOf(contact.Type.ToString());
 
         Assert.Equal(expectedLabel, option.Label);
@@ -411,7 +412,7 @@ public class DropdownConsistencyTests
 
     public static TheoryData<string, IReadOnlyList<OdsOption>> HandWrittenGlyphOptions => new()
     {
-        { "Journal attachment", Odyssey.Client.Pages.Journal.JournalCard._mediaOptions },
+        { "Journal attachment", Odyssey.Client.Pages.Journal.JournalPage._mediaOptions },
         { "Location coordinates", Odyssey.Client.Pages.Journal.LocationVisuals.CoordinatesOptions },
         { "Location use", Odyssey.Client.Pages.Journal.LocationVisuals.UseOptions },
     };
@@ -443,11 +444,11 @@ public class DropdownConsistencyTests
     [InlineData("Auditor", "person")]
     public void A_role_row_wears_its_pill_glyph_in_its_avatar_colour(string role, string glyph)
     {
-        var option = Odyssey.Client.Pages.UserDisplay.RoleOption(role);
+        var option = Odyssey.Client.Pages.Admin.UserDisplay.RoleOption(role);
 
         Assert.Equal(role, option.Value);
         Assert.Equal(glyph, option.Icon);
-        Assert.Equal(Odyssey.Client.Pages.UserDisplay.AvatarFg(role), option.IconColor);
+        Assert.Equal(Odyssey.Client.Pages.Admin.UserDisplay.AvatarFg(role), option.IconColor);
     }
 
     /// <summary>The role pill draws an SVG (<c>RoleIcon</c>), the filter row a ligature (<c>RoleGlyph</c>):
@@ -461,9 +462,9 @@ public class DropdownConsistencyTests
     public void The_role_ligature_names_the_same_glyph_as_the_role_pill(string role, string svgName)
     {
         var svg = typeof(MudBlazor.Icons.Material.Filled).GetField(svgName)!.GetValue(null);
-        Assert.Equal(svg, Odyssey.Client.Pages.UserDisplay.RoleIcon(role));
+        Assert.Equal(svg, Odyssey.Client.Pages.Admin.UserDisplay.RoleIcon(role));
 
-        var ligature = Odyssey.Client.Pages.UserDisplay.RoleGlyph(role);
+        var ligature = Odyssey.Client.Pages.Admin.UserDisplay.RoleGlyph(role);
         Assert.Equal(svgName, string.Concat(ligature.Split('_').Select(w => char.ToUpperInvariant(w[0]) + w[1..])));
     }
 
@@ -473,7 +474,7 @@ public class DropdownConsistencyTests
     [InlineData("File", "insert_drive_file")]
     public void A_file_type_row_wears_its_by_type_glyph(string kind, string glyph)
     {
-        var option = Odyssey.Client.Pages.Files.KindOption(kind);
+        var option = Odyssey.Client.Pages.Files.FilesPage.KindOption(kind);
 
         Assert.Equal(kind, option.Value);
         Assert.Equal(glyph, option.Icon);
@@ -527,7 +528,7 @@ public class DropdownConsistencyTests
     {
         var tag = new ExistingTransactionTag { TransactionTagId = Guid.NewGuid(), Name = "Groceries", Archived = null, Color = color };
 
-        var option = TransactionsCard.TagFilterOption(tag);
+        var option = TransactionsPage.TagFilterOption(tag);
 
         Assert.Equal(expected, option.IconColor);
     }
@@ -546,45 +547,45 @@ public class DropdownConsistencyTests
 
     public static TheoryData<string, IReadOnlyList<OdsOption>> FinanceStatusFilters => new()
     {
-        { "Accounts", AccountsCard._statusOptions },
-        { "Budgets", BudgetsCard._statusOptions },
-        { "Contacts", ContactsCard._statusOptions },
-        { "Contracts", ContractsCard._statusOptions },
-        { "Currencies", CurrenciesCard._statusOptions },
-        { "Exchange rates", ExchangeRatesCard._statusOptions },
+        { "Accounts", AccountsPage._statusOptions },
+        { "Budgets", BudgetsPage._statusOptions },
+        { "Contacts", ContactsPage._statusOptions },
+        { "Contracts", ContractsPage._statusOptions },
+        { "Currencies", CurrenciesPage._statusOptions },
+        { "Exchange rates", ExchangeRatesPage._statusOptions },
         { "Properties", PropertyVisuals.StatusOptions },
-        { "Tax statements", TaxStatementsCard._statusOptions },
-        { "Transactions status", TransactionsCard._statusOptions },
-        { "Transactions direction", TransactionsCard._directionOptions },
+        { "Tax statements", TaxStatementsPage._statusOptions },
+        { "Transactions status", TransactionsPage._statusOptions },
+        { "Transactions direction", TransactionsPage._directionOptions },
         { "Transaction tags", OdsTagAdmin<ExistingTransactionTag>._statusOptions },
         { "Journal tags", OdsTagAdmin<Odyssey.Dtos.Journal.ExistingJournalTag>._statusOptions },
         { "Task tags", OdsTagAdmin<Odyssey.Dtos.Journal.ExistingJournalTaskTag>._statusOptions },
         { "Photo tags", OdsTagAdmin<Odyssey.Dtos.Journal.ExistingPhotoTag>._statusOptions },
         { "News tags", OdsTagAdmin<Odyssey.Dtos.Internet.ExistingNewsTag>._statusOptions },
-        { "Users status", Odyssey.Client.Pages.Users._statusOptions },
-        { "File analysis outcome", Odyssey.Client.Pages.AnalysisLog._statusOptions },
+        { "Users status", Odyssey.Client.Pages.Admin.UsersPage._statusOptions },
+        { "File analysis outcome", Odyssey.Client.Pages.Admin.AnalysisLogPage._statusOptions },
     };
 
     /// <summary>The wire values each filter sends — what the list endpoint binds, unchanged by the move
     /// to shared definitions.</summary>
     public static TheoryData<string, IReadOnlyList<OdsOption>, string[]> FinanceFilterWireValues => new()
     {
-        { "Accounts", AccountsCard._statusOptions, ["Open", "Closed", "Archived"] },
-        { "Budgets", BudgetsCard._statusOptions, ["Active", "Archived"] },
-        { "Contacts", ContactsCard._statusOptions, ["active", "archived"] },
-        { "Contracts", ContractsCard._statusOptions, [.. OdsContractStatus.Order.Select(s => s.ToString())] },
-        { "Currencies", CurrenciesCard._statusOptions, [.. OdsTypeRegistries.CurrencyStatuses.Keys.Select(k => k.ToString())] },
-        { "Exchange rates", ExchangeRatesCard._statusOptions, ["Current", "Upcoming", "Historical"] },
-        { "Tax statements", TaxStatementsCard._statusOptions, Enum.GetNames<TaxStatementStatusFilter>() },
+        { "Accounts", AccountsPage._statusOptions, ["Open", "Closed", "Archived"] },
+        { "Budgets", BudgetsPage._statusOptions, ["Active", "Archived"] },
+        { "Contacts", ContactsPage._statusOptions, ["active", "archived"] },
+        { "Contracts", ContractsPage._statusOptions, [.. OdsContractStatus.Order.Select(s => s.ToString())] },
+        { "Currencies", CurrenciesPage._statusOptions, [.. OdsTypeRegistries.CurrencyStatuses.Keys.Select(k => k.ToString())] },
+        { "Exchange rates", ExchangeRatesPage._statusOptions, ["Current", "Upcoming", "Historical"] },
+        { "Tax statements", TaxStatementsPage._statusOptions, Enum.GetNames<TaxStatementStatusFilter>() },
         // Every TransactionStatus member: the filter was once derived from the enum, so a new member must
         // be added to StatusDefs or this fails rather than silently vanishing from the filter.
-        { "Transactions status", TransactionsCard._statusOptions, Enum.GetNames<TransactionStatus>() },
-        { "Transactions direction", TransactionsCard._directionOptions, ["income", "expense"] },
+        { "Transactions status", TransactionsPage._statusOptions, Enum.GetNames<TransactionStatus>() },
+        { "Transactions direction", TransactionsPage._directionOptions, ["income", "expense"] },
         // The tag pages keep their lower-case values: they are the persisted page-state keys.
         { "Tag pages", OdsTagAdmin<ExistingTransactionTag>._statusOptions, ["active", "archived"] },
-        { "Users status", Odyssey.Client.Pages.Users._statusOptions, ["enabled", "disabled"] },
+        { "Users status", Odyssey.Client.Pages.Admin.UsersPage._statusOptions, ["enabled", "disabled"] },
         // FileAnalysisJobStatus names the API binds; Cancelled is listed under Failed, as the rows show it.
-        { "File analysis outcome", Odyssey.Client.Pages.AnalysisLog._statusOptions, ["Completed", "Running", "Failed"] },
+        { "File analysis outcome", Odyssey.Client.Pages.Admin.AnalysisLogPage._statusOptions, ["Completed", "Running", "Failed"] },
     };
 
     [Theory]
@@ -595,7 +596,7 @@ public class DropdownConsistencyTests
 
     [Fact]
     public void The_contracts_filter_wears_the_overview_tiles_glyph_and_dot_colour() =>
-        Assert.All(OdsContractStatus.Order.Zip(ContractsCard._statusOptions), pair =>
+        Assert.All(OdsContractStatus.Order.Zip(ContractsPage._statusOptions), pair =>
         {
             var meta = OdsContractStatus.Meta(pair.First);
             Assert.Equal(meta.Icon, pair.Second.Icon);

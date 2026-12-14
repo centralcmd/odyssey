@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Odyssey.Dtos.Application;
 using Odyssey.Client.Pages;
 using Xunit;
+using Odyssey.Client.Pages.Admin;
 
 namespace Odyssey.Client.Tests;
 
@@ -50,7 +51,7 @@ public class SettingsFaultSurfaceTests
     [Fact]
     public void No_faults_produces_no_announcement()
     {
-        Assert.Null(Settings.FaultAnnouncement(Faults(), Settings.AllItems));
+        Assert.Null(SettingsPage.FaultAnnouncement(Faults(), SettingsPage.AllItems));
     }
 
     /// <summary>
@@ -60,8 +61,8 @@ public class SettingsFaultSurfaceTests
     [Fact]
     public void One_fault_is_announced_in_the_singular()
     {
-        var announcement = Settings.FaultAnnouncement(
-            Faults((Window, SettingFaultKind.Unreadable)), Settings.AllItems);
+        var announcement = SettingsPage.FaultAnnouncement(
+            Faults((Window, SettingFaultKind.Unreadable)), SettingsPage.AllItems);
 
         Assert.Equal(
             "1 setting isn't using its stored value: “Ending soon” window (couldn't be read). "
@@ -78,9 +79,9 @@ public class SettingsFaultSurfaceTests
     [Fact]
     public void Two_faults_are_announced_without_a_conjunction()
     {
-        var announcement = Settings.FaultAnnouncement(
+        var announcement = SettingsPage.FaultAnnouncement(
             Faults((Window, SettingFaultKind.Unreadable), (Fetch, SettingFaultKind.Clamped)),
-            Settings.AllItems);
+            SettingsPage.AllItems);
 
         Assert.Equal(
             "2 settings aren't using their stored value: “Ending soon” window (couldn't be read), "
@@ -92,12 +93,12 @@ public class SettingsFaultSurfaceTests
     [Fact]
     public void Three_faults_are_announced_with_no_remainder_clause()
     {
-        var announcement = Settings.FaultAnnouncement(
+        var announcement = SettingsPage.FaultAnnouncement(
             Faults(
                 (Window, SettingFaultKind.Unreadable),
                 (Charges, SettingFaultKind.Clamped),
                 (Fetch, SettingFaultKind.Clamped)),
-            Settings.AllItems);
+            SettingsPage.AllItems);
 
         Assert.Equal(
             "3 settings aren't using their stored value: “Ending soon” window (couldn't be read), "
@@ -118,14 +119,14 @@ public class SettingsFaultSurfaceTests
     [Fact]
     public void Four_or_more_faults_are_capped_at_three_named_settings()
     {
-        var announcement = Settings.FaultAnnouncement(
+        var announcement = SettingsPage.FaultAnnouncement(
             Faults(
                 (Window, SettingFaultKind.Unreadable),
                 (Charges, SettingFaultKind.Unreadable),
                 (Fetch, SettingFaultKind.Unreadable),
                 (EarlyFirst, SettingFaultKind.Unreadable),
                 (EarlySecond, SettingFaultKind.Unreadable)),
-            Settings.AllItems);
+            SettingsPage.AllItems);
 
         Assert.NotNull(announcement);
         Assert.StartsWith("5 settings aren't using their stored value: ", announcement, StringComparison.Ordinal);
@@ -146,13 +147,13 @@ public class SettingsFaultSurfaceTests
     {
         // The calendar rows come FIRST in the catalogue, so catalogue order alone would name them; the
         // kind has to outrank it.
-        var announcement = Settings.FaultAnnouncement(
+        var announcement = SettingsPage.FaultAnnouncement(
             Faults(
                 (EarlyFirst, SettingFaultKind.Clamped),
                 (EarlySecond, SettingFaultKind.Clamped),
                 (Window, SettingFaultKind.Unreadable),
                 (Fetch, SettingFaultKind.Unreadable)),
-            Settings.AllItems);
+            SettingsPage.AllItems);
 
         Assert.NotNull(announcement);
         Assert.StartsWith(
@@ -170,9 +171,9 @@ public class SettingsFaultSurfaceTests
     [Fact]
     public void The_announcement_takes_no_search_term()
     {
-        var parameters = typeof(Settings)
+        var parameters = typeof(SettingsPage)
             .GetMethod(
-                nameof(Settings.FaultAnnouncement),
+                nameof(SettingsPage.FaultAnnouncement),
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
             .GetParameters();
 
@@ -184,7 +185,7 @@ public class SettingsFaultSurfaceTests
     [Fact]
     public void No_faults_produces_no_summary()
     {
-        Assert.Null(Settings.FaultSummaryText(Faults(), Settings.Sections, string.Empty));
+        Assert.Null(SettingsPage.FaultSummaryText(Faults(), SettingsPage.Sections, string.Empty));
     }
 
     [Fact]
@@ -192,9 +193,9 @@ public class SettingsFaultSurfaceTests
     {
         Assert.Equal(
             "2 settings aren't using their stored value.",
-            Settings.FaultSummaryText(
+            SettingsPage.FaultSummaryText(
                 Faults((Window, SettingFaultKind.Unreadable), (Fetch, SettingFaultKind.Clamped)),
-                Settings.Sections,
+                SettingsPage.Sections,
                 string.Empty));
     }
 
@@ -208,12 +209,12 @@ public class SettingsFaultSurfaceTests
     [Fact]
     public void The_summary_counts_hidden_rows_even_when_one_is_visible()
     {
-        var summary = Settings.FaultSummaryText(
+        var summary = SettingsPage.FaultSummaryText(
             Faults(
                 (Window, SettingFaultKind.Unreadable),
                 (Charges, SettingFaultKind.Clamped),
                 (EarlySecond, SettingFaultKind.Clamped)),
-            Settings.Sections,
+            SettingsPage.Sections,
             // Matches the Contracts group name, so the two contract rows stay visible and the
             // calendar one is hidden.
             "Contracts");
@@ -226,12 +227,12 @@ public class SettingsFaultSurfaceTests
     [Fact]
     public void The_summary_pluralises_the_hidden_count()
     {
-        var summary = Settings.FaultSummaryText(
+        var summary = SettingsPage.FaultSummaryText(
             Faults(
                 (Window, SettingFaultKind.Unreadable),
                 (EarlyFirst, SettingFaultKind.Clamped),
                 (EarlySecond, SettingFaultKind.Clamped)),
-            Settings.Sections,
+            SettingsPage.Sections,
             "Contracts");
 
         Assert.Equal(
@@ -246,9 +247,9 @@ public class SettingsFaultSurfaceTests
     [Fact]
     public void The_summary_survives_a_filter_that_hides_every_faulted_row()
     {
-        var summary = Settings.FaultSummaryText(
+        var summary = SettingsPage.FaultSummaryText(
             Faults((Window, SettingFaultKind.Unreadable), (Fetch, SettingFaultKind.Clamped)),
-            Settings.Sections,
+            SettingsPage.Sections,
             "zzzz-matches-nothing");
 
         Assert.Equal(
@@ -265,13 +266,13 @@ public class SettingsFaultSurfaceTests
     {
         Assert.Equal(
             "1 setting isn't using its stored value.",
-            Settings.FaultSummaryText(
-                Faults((Window, SettingFaultKind.Unreadable)), Settings.Sections, string.Empty));
+            SettingsPage.FaultSummaryText(
+                Faults((Window, SettingFaultKind.Unreadable)), SettingsPage.Sections, string.Empty));
 
         Assert.Equal(
             "1 setting isn't using its stored value. It is hidden by the current search.",
-            Settings.FaultSummaryText(
-                Faults((Window, SettingFaultKind.Unreadable)), Settings.Sections, "zzzz-matches-nothing"));
+            SettingsPage.FaultSummaryText(
+                Faults((Window, SettingFaultKind.Unreadable)), SettingsPage.Sections, "zzzz-matches-nothing"));
     }
 
     /// <summary>
@@ -283,9 +284,9 @@ public class SettingsFaultSurfaceTests
     [Fact]
     public void The_summary_joins_its_clauses_with_a_sentence_break()
     {
-        var summary = Settings.FaultSummaryText(
+        var summary = SettingsPage.FaultSummaryText(
             Faults((Window, SettingFaultKind.Unreadable), (Fetch, SettingFaultKind.Clamped)),
-            Settings.Sections,
+            SettingsPage.Sections,
             "zzzz-matches-nothing")!;
 
         Assert.DoesNotContain('—', summary);
@@ -302,8 +303,8 @@ public class SettingsFaultSurfaceTests
     [Fact]
     public void The_summarys_verb_is_true_of_a_clamped_row_too()
     {
-        var summary = Settings.FaultSummaryText(
-            Faults((Fetch, SettingFaultKind.Clamped)), Settings.Sections, string.Empty)!;
+        var summary = SettingsPage.FaultSummaryText(
+            Faults((Fetch, SettingFaultKind.Clamped)), SettingsPage.Sections, string.Empty)!;
 
         Assert.Equal("1 setting isn't using its stored value.", summary);
         Assert.DoesNotContain("read", summary, StringComparison.OrdinalIgnoreCase);
@@ -332,8 +333,8 @@ public class SettingsFaultSurfaceTests
 
         var faults = Faults((Window, SettingFaultKind.Unreadable), (Fetch, SettingFaultKind.Clamped));
 
-        Assert.Equal(3, Settings.CostAdvisoryCount(warnings, faults));
-        Assert.Equal(2, Settings.FaultSummaryText(faults, Settings.Sections, string.Empty) is not null ? 2 : 0);
+        Assert.Equal(3, SettingsPage.CostAdvisoryCount(warnings, faults));
+        Assert.Equal(2, SettingsPage.FaultSummaryText(faults, SettingsPage.Sections, string.Empty) is not null ? 2 : 0);
     }
 
     [Fact]
@@ -341,16 +342,16 @@ public class SettingsFaultSurfaceTests
     {
         var warnings = new Dictionary<string, string> { ["A"] = "cost", ["B"] = "cost" };
 
-        Assert.Equal(2, Settings.CostAdvisoryCount(warnings, Faults()));
+        Assert.Equal(2, SettingsPage.CostAdvisoryCount(warnings, Faults()));
     }
 
     // ── Source lints: render placement and focus, which a pure function cannot prove ─────────────
 
     private static string Page() =>
-        File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Settings.razor"));
+        File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Admin", "SettingsPage.razor"));
 
     private static string CodeBehind() =>
-        ClientSource.CodeBehind("Pages/Settings.razor.cs");
+        ClientSource.CodeBehind("Pages/Admin/SettingsPage.razor.cs");
 
     /// <summary>
     /// The fault summary must be visible to a caller holding only <c>system-settings.read</c>, and must
@@ -406,7 +407,7 @@ public class SettingsFaultSurfaceTests
         Assert.Contains("<div class=\"ss-faults\"", Page(), StringComparison.Ordinal);
         Assert.Contains(
             ".ss-faults {",
-            File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Settings.razor.css")),
+            File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Admin", "SettingsPage.razor.css")),
             StringComparison.Ordinal);
     }
 

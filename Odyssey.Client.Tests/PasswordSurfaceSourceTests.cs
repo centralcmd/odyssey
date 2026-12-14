@@ -19,13 +19,13 @@ public class PasswordSurfaceSourceTests
     private const string ResetPassword = "Pages/Auth/ResetPassword.razor";
     private const string Login = "Pages/Auth/Login.razor";
     private const string Register = "Pages/Auth/Register.razor";
-    private const string AccountPassword = "Pages/AccountPasswordSection.razor";
+    private const string AccountPassword = "Pages/Account/AccountPasswordSection.razor";
     private const string RulesComponent = "Components/OdsPasswordRules.razor";
 
     // Issue #406's shared triad and the forced-reset gate that consumes it.
     private const string ChangeForm = "Components/OdsPasswordChangeForm.razor";
-    private const string GatePage = "Pages/ChangePasswordRequired.razor";
-    private const string GatePageCode = "Pages/ChangePasswordRequired.razor.cs";
+    private const string GatePage = "Pages/Account/ChangePasswordRequiredPage.razor";
+    private const string GatePageCode = "Pages/Account/ChangePasswordRequiredPage.razor.cs";
 
     private static readonly string[] ResetPages = [ForgotPassword, ResetPassword];
 

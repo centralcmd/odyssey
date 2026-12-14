@@ -36,7 +36,7 @@ public class ListLoaderCardTests
 {
     static ListLoaderCardTests() => BunitContext.DefaultWaitTimeout = TimeSpan.FromSeconds(10);
 
-    // ── CurrenciesCard: a server-paged table ──────────────────────────────────────────────────────
+    // ── CurrenciesPage: a server-paged table ──────────────────────────────────────────────────────
 
     private static ExistingCurrency Currency(string code) =>
         new() { CurrencyCode = code, Name = code + " name", Symbol = "$", MinorUnits = 2 };
@@ -44,7 +44,7 @@ public class ListLoaderCardTests
     private sealed class CurrenciesHarness
     {
         public required BunitContext Context { get; init; }
-        public required IRenderedComponent<CurrenciesCard> Cut { get; init; }
+        public required IRenderedComponent<CurrenciesPage> Cut { get; init; }
         public Dictionary<string, TaskCompletionSource<ApiResult<PagedResult<ExistingCurrency>>>> Pending { get; } = [];
         public Dictionary<string, CancellationToken> Tokens { get; } = [];
 
@@ -84,7 +84,7 @@ public class ListLoaderCardTests
             });
         ctx.Services.AddSingleton(currencies.Object);
 
-        harness = new CurrenciesHarness { Context = ctx, Cut = ctx.Render<CurrenciesCard>() };
+        harness = new CurrenciesHarness { Context = ctx, Cut = ctx.Render<CurrenciesPage>() };
         return harness;
     }
 
@@ -244,7 +244,7 @@ public class ListLoaderCardTests
         Assert.Empty(ctx.Services.GetRequiredService<ISnackbar>().ShownSnackbars);
     }
 
-    // ── PhotosCard: a grid with an append-only "Load more" ───────────────────────────────────────
+    // ── PhotosPage: a grid with an append-only "Load more" ───────────────────────────────────────
 
     private static PhotoSummary Photo(string title) => new()
     {
@@ -257,7 +257,7 @@ public class ListLoaderCardTests
     private sealed record PhotoCall(string? Search, int Page, CancellationToken Token,
         TaskCompletionSource<ApiResult<PagedResult<PhotoSummary>>> Response);
 
-    private static (BunitContext Ctx, IRenderedComponent<PhotosCard> Cut, List<PhotoCall> Calls) RenderPhotos()
+    private static (BunitContext Ctx, IRenderedComponent<PhotosPage> Cut, List<PhotoCall> Calls) RenderPhotos()
     {
         var ctx = NewContext(PermissionClaims.PhotosRead);
         var calls = new List<PhotoCall>();
@@ -281,14 +281,14 @@ public class ListLoaderCardTests
             });
         ctx.Services.AddSingleton(photos.Object);
 
-        return (ctx, ctx.Render<PhotosCard>(), calls);
+        return (ctx, ctx.Render<PhotosPage>(), calls);
     }
 
     private static ApiResult<PagedResult<PhotoSummary>> PhotoPage(int total, params PhotoSummary[] rows) =>
         ApiResult<PagedResult<PhotoSummary>>.Success(
             new PagedResult<PhotoSummary> { Items = rows, TotalCount = total, Offset = 0, Limit = 24 }, HttpStatusCode.OK);
 
-    private static Task SubmitPhotoSearch(IRenderedComponent<PhotosCard> cut, string text)
+    private static Task SubmitPhotoSearch(IRenderedComponent<PhotosPage> cut, string text)
     {
         var field = cut.FindComponent<OdsSearchField>().Instance;
         cut.InvokeAsync(() => field.ValueChanged.InvokeAsync(text)).GetAwaiter().GetResult();
@@ -352,7 +352,7 @@ public class ListLoaderCardTests
         Assert.Empty(ctx.Services.GetRequiredService<ISnackbar>().ShownSnackbars);
     }
 
-    // ── JournalCard: Active + Archived as one concurrent pair ────────────────────────────────────
+    // ── JournalPage: Active + Archived as one concurrent pair ────────────────────────────────────
 
     private static JournalEntrySummary Entry(string title) => new()
     {
@@ -368,7 +368,7 @@ public class ListLoaderCardTests
     private sealed record JournalCall(string? Status, string? Search,
         TaskCompletionSource<ApiResult<List<JournalEntrySummary>>> Response);
 
-    private static (BunitContext Ctx, IRenderedComponent<JournalCard> Cut, List<JournalCall> Calls) RenderJournal()
+    private static (BunitContext Ctx, IRenderedComponent<JournalPage> Cut, List<JournalCall> Calls) RenderJournal()
     {
         var ctx = NewContext(PermissionClaims.JournalRead);
         var calls = new List<JournalCall>();
@@ -385,17 +385,17 @@ public class ListLoaderCardTests
             });
         ctx.Services.AddSingleton(journal.Object);
 
-        return (ctx, ctx.Render<JournalCard>(), calls);
+        return (ctx, ctx.Render<JournalPage>(), calls);
     }
 
-    private static Task ShowActiveAndArchived(IRenderedComponent<JournalCard> cut)
+    private static Task ShowActiveAndArchived(IRenderedComponent<JournalPage> cut)
     {
         var status = cut.FindComponents<OdsMultiSelect>().Single(m => m.Instance.Label == "Status").Instance;
         return cut.InvokeAsync(() => status.ValuesChanged.InvokeAsync(
             [nameof(Odyssey.Dtos.ArchivalStatus.Active), nameof(Odyssey.Dtos.ArchivalStatus.Archived)]));
     }
 
-    private static string? JournalAnnouncement(IRenderedComponent<JournalCard> cut) =>
+    private static string? JournalAnnouncement(IRenderedComponent<JournalPage> cut) =>
         cut.FindComponent<OdsLiveAnnouncer>().Instance.Message;
 
     private static ApiResult<List<JournalEntrySummary>> Entries(params JournalEntrySummary[] rows) =>
