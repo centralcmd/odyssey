@@ -168,67 +168,7 @@ public class ImportExportSettingsSourceTests
             "(issue #343 AC 33):\n" + string.Join('\n', violations));
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    //  AC 34/35 — OdsFieldShell's two-node Help/Error rendering; OdsSettingRow.DescId /
-    //  OdsNumberField.AriaDescribedBy exist as parameters
-    // ─────────────────────────────────────────────────────────────────────────
-
-    [Fact]
-    public void OdsFieldShell_renders_Help_and_Error_as_two_separately_identified_nodes()
-    {
-        var text = File.ReadAllText(Path.Combine(ClientSource.Root, "Components/OdsFieldShell.razor"));
-
-        // Two independent conditional blocks — Help/HelpContent no longer suppressed by Error.
-        Assert.Contains("if (HelpContent is not null)", text, StringComparison.Ordinal);
-        Assert.Contains("if (!string.IsNullOrEmpty(Help))", text, StringComparison.Ordinal);
-        Assert.Contains("if (!string.IsNullOrEmpty(Error))", text, StringComparison.Ordinal);
-        Assert.Contains("id=\"@HelpId\"", text, StringComparison.Ordinal);
-        Assert.Contains("id=\"@ErrorId\"", text, StringComparison.Ordinal);
-
-        // The single-node backward-compatibility guarantee for the ~25 existing consumers: when no
-        // help renders, the error reuses HelpId itself rather than a second, orphaned id.
-        Assert.Contains("HasHelp ?", text, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void OdsSettingRow_exposes_DescId_and_OdsNumberField_exposes_AriaDescribedBy()
-    {
-        var settingRow = File.ReadAllText(Path.Combine(ClientSource.Root, "Components/OdsSettingRow.razor"));
-        Assert.Contains("public string? DescId", settingRow, StringComparison.Ordinal);
-
-        var numberField = File.ReadAllText(Path.Combine(ClientSource.Root, "Components/OdsNumberField.razor"));
-        Assert.Contains("public string? AriaDescribedBy", numberField, StringComparison.Ordinal);
-    }
-
-    // ─────────────────────────────────────────────────────────────────────────
-    //  AC 35c — OdsCapacityField renders literal "No limit" text, not an icon/colour/empty box
-    // ─────────────────────────────────────────────────────────────────────────
-
-    [Fact]
-    public void OdsCapacityField_renders_the_literal_text_No_limit_when_unlimited()
-    {
-        var text = File.ReadAllText(Path.Combine(ClientSource.Root, "Components/OdsCapacityField.razor"));
-        Assert.Contains(">No limit<", text, StringComparison.Ordinal);
-    }
-
-    // ─────────────────────────────────────────────────────────────────────────
-    //  AC 35d — the group-level round-trip alert is a focusable role="alert" region
-    // ─────────────────────────────────────────────────────────────────────────
-
-    [Fact]
-    public void RoundTrip_alert_carries_role_alert_and_a_focusable_tabindex()
-    {
-        var text = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages/Settings.razor"));
-        // The alert is now the error variant of the section card's own full-width band (the group
-        // header/band/grid layout replaced the free-standing .ss-rtalert block), but it is the same
-        // element doing the same job: group-level, because the offending export row may itself be
-        // disabled and so unfocusable.
-        var match = Regex.Match(text, @"<div class=""ss-sect-band error""[^>]*>", RegexOptions.Singleline);
-
-        Assert.True(match.Success, "Expected an .ss-sect-band.error element in Settings.razor.");
-        Assert.Contains("role=\"alert\"", match.Value, StringComparison.Ordinal);
-        Assert.Contains("tabindex=\"-1\"", match.Value, StringComparison.Ordinal);
-    }
+    // AC 34/35, 35c, 35d — the atoms and the round-trip alert are rendered in ImportExportSettingsAtomsTests.
 
     // ─────────────────────────────────────────────────────────────────────────
     //  Follow-up (post-#343): every "number of records" capacity field on the page supports "No
@@ -239,25 +179,14 @@ public class ImportExportSettingsSourceTests
     //  regain a way to hide the switch.
     // ─────────────────────────────────────────────────────────────────────────
 
-    [Fact]
-    public void OdsCapacityField_always_renders_the_No_limit_switch()
-    {
-        var text = File.ReadAllText(Path.Combine(ClientSource.Root, "Components/OdsCapacityField.razor"));
-
-        Assert.DoesNotContain("AllowUnlimited", text, StringComparison.Ordinal);
-    }
-
     [Theory]
     [InlineData("calendarIcsMaxExportEvents")]
     [InlineData("taskIcsMaxExportTasks")]
     public void Every_export_count_SettingItem_omits_a_max_below_the_shared_capacity_ceiling(string key)
     {
-        var text = ClientSource.CodeBehind("Pages/Settings.razor.cs");
-        var match = Regex.Match(text, $@"new\(""{key}"".*?\);", RegexOptions.Singleline);
+        var item = Assert.Single(Odyssey.Client.Pages.Settings.AllItems, i => i.Key == key);
 
-        Assert.True(match.Success, $"Expected a {key} SettingItem in Settings.razor.cs.");
-        Assert.DoesNotContain("AllowUnlimited", match.Value, StringComparison.Ordinal);
-        Assert.Contains("Max: 1_000_000", match.Value, StringComparison.Ordinal);
+        Assert.Equal(1_000_000, item.Max);
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -273,8 +202,7 @@ public class ImportExportSettingsSourceTests
     [InlineData("journalIcsMaxExportMegabytes")]
     public void Settings_catalog_contains_the_new_export_limit_key(string key)
     {
-        var text = ClientSource.CodeBehind("Pages/Settings.razor.cs");
-        Assert.Contains($"\"{key}\"", text, StringComparison.Ordinal);
+        Assert.Single(Odyssey.Client.Pages.Settings.AllItems, i => i.Key == key);
     }
 
     /// <summary>
