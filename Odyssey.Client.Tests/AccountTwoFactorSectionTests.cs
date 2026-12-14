@@ -10,7 +10,8 @@ using Odyssey.Client.Pages;
 using Odyssey.Client.Services;
 using Odyssey.Testing.Http;
 using Xunit;
-using Status = Odyssey.Client.Pages.AccountTwoFactorSection.TwoFactorStatus;
+using Status = Odyssey.Client.Pages.Account.AccountTwoFactorSection.TwoFactorStatus;
+using Odyssey.Client.Pages.Account;
 
 namespace Odyssey.Client.Tests;
 

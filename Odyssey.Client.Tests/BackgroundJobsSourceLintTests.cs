@@ -33,8 +33,7 @@ public class BackgroundJobsSourceLintTests
         var pages = Path.Combine(ClientSource.Root, "Pages");
         return
         [
-            .. Directory.EnumerateFiles(pages, "BackgroundJobs.razor*"),
-            .. Directory.EnumerateFiles(pages, "BackgroundJobRuns.razor*"),
+            .. Directory.EnumerateFiles(Path.Combine(pages, "Admin"), "BackgroundJobsPage.razor*"),
             .. Directory.EnumerateFiles(Path.Combine(pages, "JobRuns")),
         ];
     }
@@ -44,10 +43,10 @@ public class BackgroundJobsSourceLintTests
     {
         var names = ScanSet().Select(Path.GetFileName).ToList();
 
-        Assert.Contains("BackgroundJobs.razor", names);
-        Assert.Contains("BackgroundJobs.razor.cs", names);
-        Assert.Contains("BackgroundJobRuns.razor", names);
-        Assert.Contains("BackgroundJobRuns.razor.cs", names);
+        Assert.Contains("BackgroundJobsPage.razor", names);
+        Assert.Contains("BackgroundJobsPage.razor.cs", names);
+        Assert.Contains("BackgroundJobRunsPage.razor", names);
+        Assert.Contains("BackgroundJobRunsPage.razor.cs", names);
         Assert.Contains("JobRunOutcome.cs", names);
         Assert.Contains("JobRunDetailPanel.razor", names);
         Assert.Contains("BackgroundJobDetail.razor", names);
@@ -82,7 +81,7 @@ public class BackgroundJobsSourceLintTests
 
     /// <summary>
     /// Frontend review on PR #418: the detail panel used page classes (<c>bgj-muted</c>, <c>bgj-inline-alert</c>)
-    /// whose rules live in <c>BackgroundJobs.razor.css</c>, which Blazor scopes to the page, so they never applied.
+    /// whose rules live in <c>BackgroundJobsPage.razor.css</c>, which Blazor scopes to the page, so they never applied.
     /// Every <c>bgj-</c> class the panel and its per-kind bodies use must be defined in the panel's own sheet.
     /// </summary>
     [Fact]

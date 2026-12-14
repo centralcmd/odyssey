@@ -306,7 +306,7 @@ public class SourceConventionTests
 
     /// <summary>
     /// Logic belongs in the code-behind partial, which is the convention the repo already follows
-    /// (<c>AccountsCard</c>, <c>BudgetsCard</c>, <c>JournalCard</c>, <c>TasksPage</c>, …). What is
+    /// (<c>AccountsPage</c>, <c>BudgetsPage</c>, <c>JournalPage</c>, <c>TasksPage</c>, …). What is
     /// allowed to stay in the markup file is what cannot leave it: members whose body contains inline
     /// Razor (<c>@&lt;div&gt;…</c> or a <c>__builder =&gt;</c> fragment), since C# files can't hold
     /// markup. If a block is over the limit even after those, the component itself is doing too much

@@ -81,29 +81,29 @@ public partial class ExchangeRateSyncSurfaceTests
     private (BunitContext Ctx, Mock<IExchangeRateSyncApiClient> Sync, Mock<ICurrenciesApiClient> Currencies) NewCurrenciesContext(
         params ExistingCurrency[] rows) => NewCurrenciesContext(AdminClaims, rows);
 
-    private static IRenderedComponent<CurrenciesCard> RenderCurrencies(BunitContext ctx, string code)
+    private static IRenderedComponent<CurrenciesPage> RenderCurrencies(BunitContext ctx, string code)
     {
-        var cut = ctx.Render<CurrenciesCard>();
+        var cut = ctx.Render<CurrenciesPage>();
         cut.WaitForAssertion(() => Assert.Contains(code + " name", cut.Markup));
         return cut;
     }
 
     /// <summary>The currency's record card — header and, while open, its body.</summary>
-    private static AngleSharp.Dom.IElement RowOf(IRenderedComponent<CurrenciesCard> cut, string code) =>
+    private static AngleSharp.Dom.IElement RowOf(IRenderedComponent<CurrenciesPage> cut, string code) =>
         cut.Find($"#cur-{code}");
 
-    private static AngleSharp.Dom.IElement MenuTrigger(IRenderedComponent<CurrenciesCard> cut, string code) =>
+    private static AngleSharp.Dom.IElement MenuTrigger(IRenderedComponent<CurrenciesPage> cut, string code) =>
         RowOf(cut, code).QuerySelector($"button[aria-label='Actions for {code}']")!;
 
     /// <summary>Expands the currency's card (one is open at a time).</summary>
-    private static void Open(IRenderedComponent<CurrenciesCard> cut, string code)
+    private static void Open(IRenderedComponent<CurrenciesPage> cut, string code)
     {
         RowOf(cut, code).QuerySelector(".odc-record-trigger")!.Click();
         cut.WaitForAssertion(() => Assert.Equal("true", RowOf(cut, code).QuerySelector(".odc-record-trigger")!.GetAttribute("aria-expanded")));
     }
 
     /// <summary>The menu's item labels for a row, read by opening and closing its ⋯ menu.</summary>
-    private string MenuOf(IRenderedComponent<CurrenciesCard> cut, string code)
+    private string MenuOf(IRenderedComponent<CurrenciesPage> cut, string code)
     {
         AngleSharp.Dom.IElement Trigger() => MenuTrigger(cut, code);
         Trigger().Click();
@@ -116,7 +116,7 @@ public partial class ExchangeRateSyncSurfaceTests
     }
 
     /// <summary>Opens a row's ⋯ menu and clicks the item labelled <paramref name="label"/>.</summary>
-    private void ClickRowAction(IRenderedComponent<CurrenciesCard> cut, string code, string label)
+    private void ClickRowAction(IRenderedComponent<CurrenciesPage> cut, string code, string label)
     {
         MenuTrigger(cut, code).Click();
         var popover = _popover!;
@@ -124,10 +124,10 @@ public partial class ExchangeRateSyncSurfaceTests
         popover.FindAll(".mud-menu-item, [role=menuitem]").First(i => i.TextContent.Contains(label)).Click();
     }
 
-    private static string AssertiveText(IRenderedComponent<CurrenciesCard> cut) =>
+    private static string AssertiveText(IRenderedComponent<CurrenciesPage> cut) =>
         cut.Find("[role=alert][aria-live=assertive]").TextContent;
 
-    private static string PoliteText(IRenderedComponent<CurrenciesCard> cut) =>
+    private static string PoliteText(IRenderedComponent<CurrenciesPage> cut) =>
         string.Concat(cut.FindAll("[role=status][aria-live=polite]").Select(e => e.TextContent));
 
     // ── Who sees it ──────────────────────────────────────────────────────────────────────────────
@@ -176,11 +176,11 @@ public partial class ExchangeRateSyncSurfaceTests
     private const string RunNowItem = "Run exchange-rate sync job now";
     private const string RefreshItem = "Refresh exchange-rate sync status";
 
-    private static AngleSharp.Dom.IElement? HeaderMenuTrigger(IRenderedComponent<CurrenciesCard> cut) =>
+    private static AngleSharp.Dom.IElement? HeaderMenuTrigger(IRenderedComponent<CurrenciesPage> cut) =>
         cut.FindAll("button[aria-label='More actions']").SingleOrDefault();
 
     /// <summary>Opens the page header's ⋯ menu and returns its markup.</summary>
-    private string OpenHeaderMenu(IRenderedComponent<CurrenciesCard> cut)
+    private string OpenHeaderMenu(IRenderedComponent<CurrenciesPage> cut)
     {
         HeaderMenuTrigger(cut)!.Click();
         var popover = _popover!;
@@ -188,7 +188,7 @@ public partial class ExchangeRateSyncSurfaceTests
         return popover.Markup;
     }
 
-    private void ClickHeaderItem(IRenderedComponent<CurrenciesCard> cut, string label)
+    private void ClickHeaderItem(IRenderedComponent<CurrenciesPage> cut, string label)
     {
         OpenHeaderMenu(cut);
         _popover!.FindAll(".mud-menu-item, [role=menuitem]").First(i => i.TextContent.Contains(label)).Click();
@@ -278,8 +278,8 @@ public partial class ExchangeRateSyncSurfaceTests
     // ── Background jobs and its run history (the pages themselves: BackgroundJobsPageTests, BackgroundJobRunsPageTests) ──────────────────────────────────────────────────────────
 
     [Theory]
-    [InlineData(typeof(Odyssey.Client.Pages.BackgroundJobs))]
-    [InlineData(typeof(Odyssey.Client.Pages.BackgroundJobRuns))]
+    [InlineData(typeof(Odyssey.Client.Pages.Admin.BackgroundJobsPage))]
+    [InlineData(typeof(Odyssey.Client.Pages.JobRuns.BackgroundJobRunsPage))]
     public void Background_jobs_and_its_run_history_are_read_under_system_settings_read(Type page) =>
         Assert.Equal(PermissionClaims.SystemSettingsRead,
             page.GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), false)

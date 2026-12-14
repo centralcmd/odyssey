@@ -16,6 +16,7 @@ using Odyssey.Dtos.Application;
 using Odyssey.Dtos.Authorization;
 using Odyssey.Dtos.Journal;
 using Xunit;
+using Odyssey.Client.Pages.Admin;
 
 namespace Odyssey.Client.Tests;
 
@@ -433,7 +434,7 @@ public class StorageHealthSurfaceTests
     {
         await using var ctx = NewPageContext([Volume()], out var storage);
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         var card = page.Find("#ss-grp-Storage").Closest("section")!;
         var panel = card.QuerySelector("section.sth");
@@ -450,7 +451,7 @@ public class StorageHealthSurfaceTests
         await using var ctx = NewPageContext([Volume(v => v.State = FileStorageVolumeState.Degraded)], out var storage,
             claims: [PermissionClaims.SystemSettingsRead, PermissionClaims.SystemSettingsUpdate, PermissionClaims.SystemSettingsSecurityUpdate]);
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         Assert.Empty(page.FindAll("section.sth"));
         storage.Verify(client => client.GetVolumesAsync(It.IsAny<CancellationToken>()), Times.Never);
@@ -464,7 +465,7 @@ public class StorageHealthSurfaceTests
             [Volume(v => { v.MaintenanceStale = true; v.ReconciliationHalted = true; v.IntegrityFaultCount = 2; })], out _,
             claims: [PermissionClaims.SystemSettingsRead, PermissionClaims.FileStorageRead]);
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         var problem = Assert.Single(page.FindComponent<PageHeader>().Instance.Problems!);
         Assert.Equal(PageHeaderSeverity.Error, problem.Severity);
@@ -481,7 +482,7 @@ public class StorageHealthSurfaceTests
         await using var ctx = NewPageContext(
             [Volume(), Volume(v => { v.Name = "archive"; v.State = FileStorageVolumeState.NotConfigured; v.Features = []; })], out _);
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         Assert.Null(page.FindComponent<PageHeader>().Instance.Problems);
         Assert.NotEmpty(page.FindAll(".sth-note.info"));
@@ -492,7 +493,7 @@ public class StorageHealthSurfaceTests
     {
         await using var ctx = NewPageContext(null, out var storage);
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         Assert.Contains("Couldn’t load storage health.", page.Find("section.sth").TextContent, StringComparison.Ordinal);
         Assert.NotNull(page.Find("[data-ss-row=fileStorageDeletionGraceHours]"));
@@ -523,7 +524,7 @@ public class StorageHealthSurfaceTests
     public async Task A_failed_refresh_keeps_the_data_and_says_how_old_it_is()
     {
         await using var ctx = NewPageContext([Volume()], out var storage);
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
         storage.Setup(client => client.GetVolumesAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(ApiResult<IReadOnlyList<FileStorageVolumeStatus>>.Failure(new HttpRequestException("down")));
 
@@ -541,7 +542,7 @@ public class StorageHealthSurfaceTests
     public async Task Retry_moves_focus_to_the_panel_once_the_result_is_in()
     {
         await using var ctx = NewPageContext(null, out var storage);
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
         storage.Setup(client => client.GetVolumesAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(ApiResult<IReadOnlyList<FileStorageVolumeStatus>>.Success([Volume()], HttpStatusCode.OK));
 
@@ -564,17 +565,17 @@ public class StorageHealthSurfaceTests
     [Fact]
     public void The_grace_row_is_a_security_claim_hours_field_bounded_by_the_shared_pair()
     {
-        var row = Settings.AllItems.Single(item => item.Key == "fileStorageDeletionGraceHours");
+        var row = SettingsPage.AllItems.Single(item => item.Key == "fileStorageDeletionGraceHours");
 
-        Assert.Equal(Settings.SettingClaim.Security, row.Claim);
-        Assert.Equal(Settings.SettingControl.Number, row.Control);
+        Assert.Equal(SettingsPage.SettingClaim.Security, row.Claim);
+        Assert.Equal(SettingsPage.SettingControl.Number, row.Control);
         Assert.Equal(SystemSettingsBounds.FileStorageDeletionGraceHoursMin, row.Min);
         Assert.Equal(SystemSettingsBounds.FileStorageDeletionGraceHoursMax, row.Max);
         Assert.Equal("hours", row.Unit);
         Assert.Equal("delete_sweep", row.Icon);
         Assert.Equal(nameof(SystemSettingsUpdate.FileStorageDeletionGraceHours), row.Field);
-        Assert.Equal("Storage", Settings.Sections.Single(s => s.Items.Contains(row)).Group);
-        Assert.Equal(Settings.StorageHealthPanelKey, Settings.Sections.Single(s => s.Items.Contains(row)).Panel);
+        Assert.Equal("Storage", SettingsPage.Sections.Single(s => s.Items.Contains(row)).Group);
+        Assert.Equal(SettingsPage.StorageHealthPanelKey, SettingsPage.Sections.Single(s => s.Items.Contains(row)).Panel);
     }
 
     // ── Harness ─────────────────────────────────────────────────────────────────────────────────

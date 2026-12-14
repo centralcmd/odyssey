@@ -3,6 +3,7 @@ using Odyssey.Dtos.Application;
 using Odyssey.Client.Pages;
 using Odyssey.Dtos;
 using Xunit;
+using Odyssey.Client.Pages.Admin;
 
 namespace Odyssey.Client.Tests;
 
@@ -28,8 +29,8 @@ namespace Odyssey.Client.Tests;
 /// </summary>
 public class SettingsBoundsCatalogueTests
 {
-    private static IReadOnlyList<Settings.SettingItem> NumericRows =>
-        Settings.AllItems
+    private static IReadOnlyList<SettingsPage.SettingItem> NumericRows =>
+        SettingsPage.AllItems
             .Where(item => item.Field is not null)
             .Where(item => typeof(SystemSettingsUpdate)
                 .GetProperty(item.Field!, BindingFlags.Public | BindingFlags.Instance)?.PropertyType
@@ -58,7 +59,7 @@ public class SettingsBoundsCatalogueTests
         Assert.Equal(71, NumericRows.Count);
         Assert.Equal(
             8,
-            Settings.AllItems.Count(item => item.Control == Settings.SettingControl.Capacity));
+            SettingsPage.AllItems.Count(item => item.Control == SettingsPage.SettingControl.Capacity));
     }
 
     /// <summary>

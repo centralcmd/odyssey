@@ -166,7 +166,7 @@ public class PropertyContractPartyClientTests
     [InlineData(2, true)]
     public void The_card_counts_carry_contracts_only_when_there_are_some_to_count(int? contractCount, bool shown)
     {
-        var counts = PropertiesCard.CountsFor(Property(contractCount), canReadEstimates: true);
+        var counts = PropertiesPage.CountsFor(Property(contractCount), canReadEstimates: true);
 
         var contracts = counts.SingleOrDefault(c => c.Label == "Contracts");
         Assert.Equal(shown, contracts is not null);
@@ -181,7 +181,7 @@ public class PropertyContractPartyClientTests
     [Fact]
     public void The_card_counts_drop_estimates_without_the_estimates_claim()
     {
-        var counts = PropertiesCard.CountsFor(Property(1), canReadEstimates: false);
+        var counts = PropertiesPage.CountsFor(Property(1), canReadEstimates: false);
 
         Assert.Equal(["Documents", "Smart tags", "Events", "Contracts"], counts.Select(c => c.Label));
     }
@@ -189,7 +189,7 @@ public class PropertyContractPartyClientTests
     [Fact]
     public void The_card_counts_carry_the_document_count_after_estimates()
     {
-        var counts = PropertiesCard.CountsFor(Property(null) with { FileCount = 3 }, canReadEstimates: true);
+        var counts = PropertiesPage.CountsFor(Property(null) with { FileCount = 3 }, canReadEstimates: true);
 
         var documents = counts.Single(c => c.Label == "Documents");
         Assert.Equal("description", documents.Icon);

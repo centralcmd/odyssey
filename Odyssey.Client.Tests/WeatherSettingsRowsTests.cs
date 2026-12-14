@@ -3,6 +3,7 @@ using Odyssey.Client.Pages;
 using Odyssey.Dtos.Application;
 using Xunit;
 using static Odyssey.Client.Tests.SettingsPageHarness;
+using Odyssey.Client.Pages.Admin;
 
 namespace Odyssey.Client.Tests;
 
@@ -17,14 +18,14 @@ public class WeatherSettingsRowsTests
     {
         await using var ctx = NewPageContext(SettingsClient(new SystemSettingsDto { WeatherMaxTrackedPoints = 7 }).Object);
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         Assert.Equal("Points on a schedule", page.Find("#ss-ttl-weatherMaxTrackedPoints").TextContent.Trim());
         Assert.Equal("Household default weather point", page.Find("#ss-ttl-weatherDefaultPointId").TextContent.Trim());
         Assert.Equal("7", page.Find("#ss-in-weatherMaxTrackedPoints").GetAttribute("value"));
         Assert.Equal(
             ["weatherMaxTrackedPoints", "weatherDefaultPointId"],
-            Settings.Sections.Single(s => s.Group == "Weather").Items
+            SettingsPage.Sections.Single(s => s.Group == "Weather").Items
                 .Where(i => i.Title is "Points on a schedule" or "Household default weather point").Select(i => i.Key));
         Assert.DoesNotContain("weather location", page.Markup, StringComparison.OrdinalIgnoreCase);
     }
@@ -35,14 +36,14 @@ public class WeatherSettingsRowsTests
     {
         await using var ctx = NewPageContext(SettingsClient(new SystemSettingsDto { WeatherNearestMaxDistanceKm = 35 }).Object);
 
-        var page = ctx.Render<Settings>();
+        var page = ctx.Render<SettingsPage>();
 
         Assert.Equal("Nearest point within", page.Find("#ss-ttl-weatherNearestMaxDistanceKm").TextContent.Trim());
         Assert.Equal("35", page.Find("#ss-in-weatherNearestMaxDistanceKm").GetAttribute("value"));
-        var item = Settings.Sections.Single(s => s.Group == "Weather").Items.Single(i => i.Key == "weatherNearestMaxDistanceKm");
+        var item = SettingsPage.Sections.Single(s => s.Group == "Weather").Items.Single(i => i.Key == "weatherNearestMaxDistanceKm");
         Assert.Equal("km", item.Unit);
         Assert.Equal(Odyssey.Dtos.SystemSettingsBounds.WeatherNearestMaxDistanceKmMin, item.Min);
         Assert.Equal(Odyssey.Dtos.SystemSettingsBounds.WeatherNearestMaxDistanceKmMax, item.Max);
-        Assert.Equal(Settings.SettingControl.Number, item.Control);
+        Assert.Equal(SettingsPage.SettingControl.Number, item.Control);
     }
 }

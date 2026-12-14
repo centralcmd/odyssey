@@ -23,27 +23,27 @@ public class ListPageContractTests
     /// </summary>
     private static readonly string[] ListPages =
     [
-        "Pages/Files.razor",
-        "Pages/Users.razor",
-        "Pages/AnalysisLog.razor",
-        "Pages/Finance/AccountsCard.razor",
-        "Pages/Finance/BudgetsCard.razor",
-        "Pages/Finance/ContactsCard.razor",
-        "Pages/Finance/ContractsCard.razor",
-        "Pages/Finance/CurrenciesCard.razor",
-        "Pages/Finance/ExchangeRatesCard.razor",
+        "Pages/Files/FilesPage.razor",
+        "Pages/Admin/UsersPage.razor",
+        "Pages/Admin/AnalysisLogPage.razor",
+        "Pages/Finance/AccountsPage.razor",
+        "Pages/Finance/BudgetsPage.razor",
+        "Pages/Contacts/ContactsPage.razor",
+        "Pages/Finance/ContractsPage.razor",
+        "Pages/Finance/CurrenciesPage.razor",
+        "Pages/Finance/ExchangeRatesPage.razor",
         "Pages/Finance/Instruments/InstrumentPricesPage.razor",
         "Pages/Finance/Instruments/InstrumentsPage.razor",
-        "Pages/Finance/PropertiesCard.razor",
-        "Pages/Finance/TaxStatementsCard.razor",
-        "Pages/Finance/TransactionsCard.razor",
-        "Pages/Journal/JournalCard.razor",
+        "Pages/Finance/PropertiesPage.razor",
+        "Pages/Finance/TaxStatementsPage.razor",
+        "Pages/Finance/TransactionsPage.razor",
+        "Pages/Journal/JournalPage.razor",
         "Pages/Journal/TasksPage.razor",
         "Pages/Journal/LocationsPage.razor",
         "Pages/Library/RecipesPage.razor",
         "Components/OdsTagAdmin.razor",
         "Pages/Calendar/CalendarPage.razor",
-        "Pages/Photos/PhotosCard.razor",
+        "Pages/Photos/PhotosPage.razor",
         "Pages/Photos/AlbumsPage.razor",
     ];
 
@@ -225,7 +225,7 @@ public class ListPageContractTests
 
     /// <summary>
     /// A page that filters its list must offer a way back out of an over-filtered one. Nine of the
-    /// nineteen didn't — <c>PhotosCard</c> went as far as telling the user to "try clearing a filter"
+    /// nineteen didn't — <c>PhotosPage</c> went as far as telling the user to "try clearing a filter"
     /// while rendering no control that would. The filtered-empty state only shows its Clear filters
     /// button when <c>OnClearFilters</c> is bound, so the binding is the affordance.
     /// </summary>
@@ -284,7 +284,7 @@ public class ListPageContractTests
 
     /// <summary>
     /// <c>OdsPager</c>'s <c>Page</c> is 1-based, and so is every page's own page counter — except
-    /// <c>Users.razor</c>, which kept a 0-based <c>_page</c> and bridged the gap with
+    /// <c>UsersPage.razor</c>, which kept a 0-based <c>_page</c> and bridged the gap with
     /// <c>Page="_page + 1"</c> going out and <c>page - 1</c> coming back (issue #370). Two numbering
     /// bases in one page is the kind of thing that reads as correct in both directions and still
     /// produces an off-by-one the moment a third site touches the counter — the page's own
@@ -350,8 +350,8 @@ public class ListPageContractTests
         ["Pages/Finance/AccountEstimatesSection.razor"] = "one read per mounted account, on init and after its own writes",
         ["Pages/Finance/AccountTransactionsSection.razor"] = "one read per mounted account, on init and after its own row writes",
         ["Pages/Finance/BudgetTransactionsSection.razor"] = "parameter-driven reloads are gated on !_isLoading, so they never overlap; the other trigger is a write on its own rows",
-        ["Pages/Finance/ContactAliasSection.razor"] = "seeds from the loaded contact; its list read follows its own writes",
-        ["Pages/Finance/ContactDetailPanel.razor"] = "seeds from the loaded contact; its list reads follow its own writes",
+        ["Pages/Contacts/ContactAliasSection.razor"] = "seeds from the loaded contact; its list read follows its own writes",
+        ["Pages/Contacts/ContactDetailPanel.razor"] = "seeds from the loaded contact; its list reads follow its own writes",
         ["Pages/Finance/ContractTermsSection.razor"] = "one read per mounted contract, on init and after its own writes",
         ["Pages/Finance/PropertyContractsSection.razor"] = "one read per mounted property, on init",
         ["Pages/Finance/CreateTransactionDialog.razor"] = "reference data for the pickers, read once with no query input",

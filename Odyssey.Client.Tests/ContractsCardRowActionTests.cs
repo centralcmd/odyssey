@@ -5,7 +5,7 @@ using Xunit;
 namespace Odyssey.Client.Tests;
 
 /// <summary>
-/// <c>ContractsCard</c>'s row action menu: that none of the record's write actions is gated on the
+/// <c>ContractsPage</c>'s row action menu: that none of the record's write actions is gated on the
 /// archive state, and how the New term / New event requests reach the sections that serve them.
 /// </summary>
 /// <remarks>
@@ -18,7 +18,7 @@ namespace Odyssey.Client.Tests;
 /// re-introduces a gate the API does not have.
 /// </para>
 /// <para>
-/// A source lint rather than a render, deliberately and with a cost. <c>ContractsCard</c> is an
+/// A source lint rather than a render, deliberately and with a cost. <c>ContractsPage</c> is an
 /// <c>@page</c> whose rows arrive through <c>OdsInfiniteList</c>, which materialises nothing without
 /// the JS observer bUnit has no real implementation of — a render test here asserts against an empty
 /// list and passes whatever the branch says. <see cref="ContactAvatarSurfaceTests"/> pins the
@@ -37,7 +37,7 @@ public class ContractsCardRowActionTests
     /// </summary>
     private static string CardSource()
     {
-        return SourceLint.StripComments(ClientSource.CodeBehind("Pages/Finance/ContractsCard.razor.cs"));
+        return SourceLint.StripComments(ClientSource.CodeBehind("Pages/Finance/ContractsPage.razor.cs"));
     }
 
     /// <summary>
@@ -83,7 +83,7 @@ public class ContractsCardRowActionTests
         Assert.Contains("_newTermRequest = null;", contracts, StringComparison.Ordinal);
 
         var properties = MethodBody(
-            File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "PropertiesCard.razor.cs")),
+            File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "PropertiesPage.razor.cs")),
             "private void ToggleExpand(Guid id)");
         Assert.Contains("_newEventTokens.Clear();", properties, StringComparison.Ordinal);
         Assert.Contains("_newEstimateTokens.Clear();", properties, StringComparison.Ordinal);
@@ -136,7 +136,7 @@ public class ContractsCardRowActionTests
     [Fact]
     public void Smart_tags_carry_the_smart_tag_glyph()
     {
-        var card = RazorSource("ContractsCard.razor");
+        var card = RazorSource("ContractsPage.razor");
         Assert.Matches(new Regex(@"new OdsRecordCount\(""sell"",\s*c\.SmartTagCount"), card);
 
         var detail = RazorSource("ContractDetailView.razor");
@@ -184,7 +184,7 @@ public class ContractsCardRowActionTests
     /// render has happened in between. Opening through that field put the dialog on the wrong contract
     /// and silently dropped B's click. The token is handed only to the row whose id matches, which
     /// makes the correct section a matter of construction rather than of render timing. A lint because
-    /// <c>ContractsCard</c> is an <c>@page</c> whose rows arrive through <c>OdsInfiniteList</c>, which
+    /// <c>ContractsPage</c> is an <c>@page</c> whose rows arrive through <c>OdsInfiniteList</c>, which
     /// materialises nothing under bUnit; the receiving half IS covered behaviourally, by
     /// <c>ContractTermSurfaceTests</c>' token tests.
     /// </remarks>

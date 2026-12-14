@@ -202,7 +202,7 @@ public class NavModelTests
 
     [Fact]
     public void Contacts_page_is_gated_by_ContactsRead()
-        // Contacts was relocated into the Journal module and gated to mirror ContactsCard's
+        // Contacts was relocated into the Journal module and gated to mirror ContactsPage's
         // [Authorize(Policy = ContactsRead)]. Pin the claim directly (not just via the "Journal is
         // fully gated" invariant) so a future ungating is caught as an explicit intent regression.
         => Assert.Equal(PermissionClaims.ContactsRead, Page("contacts").Claim);

@@ -25,7 +25,7 @@ public class ContactAvatarSurfaceTests
         File.ReadAllText(Path.Combine(ClientSource.Root, "Components", name));
 
     private static string Page(string name) =>
-        File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", name));
+        File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Contacts", name));
 
     /// <summary>
     /// The SHARED crop dialog (issue #94 §5). The six tests below used to read
@@ -122,7 +122,7 @@ public class ContactAvatarSurfaceTests
     [Fact]
     public void The_contacts_card_still_passes_the_type_accent_alongside_the_image()
     {
-        var markup = Page("ContactsCard.razor");
+        var markup = Page("ContactsPage.razor");
 
         // Accent/AccentSoft set --rec/--rec-soft for every icon chip and chart in the card, so they are
         // not the image's to take. Icon is passed too, because it is the fallback.
@@ -261,7 +261,7 @@ public class ContactAvatarSurfaceTests
         foreach (var (surface, expected) in new[]
         {
             (Page("ContactAvatarDialog.razor"), "ContactAvatarLimits.MaxAvatarMegabytes"),
-            (File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "AccountProfileSection.razor")),
+            (File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Account", "AccountProfileSection.razor")),
                 "UserProfileImageLimits.MaxImageMegabytes"),
             (File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Internet", "NewsFeedImageDialog.razor")),
                 "NewsFeedCustomImageLimits.MaxImageMegabytes"),
@@ -276,7 +276,7 @@ public class ContactAvatarSurfaceTests
     [Fact]
     public void Avatar_actions_are_gated_on_contacts_update_and_hidden_on_an_archived_contact()
     {
-        var code = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "ContactsCard.razor.cs"));
+        var code = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Contacts", "ContactsPage.razor.cs"));
         var block = code[code.IndexOf("if (_canUpdate && c.Archived is null)", StringComparison.Ordinal)..];
         block = block[..block.IndexOf("\n        }\n", StringComparison.Ordinal)];
 
@@ -289,7 +289,7 @@ public class ContactAvatarSurfaceTests
     [Fact]
     public void An_archived_contacts_image_still_renders()
     {
-        var code = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "ContactsCard.razor.cs"));
+        var code = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Contacts", "ContactsPage.razor.cs"));
         var mark = code[code.IndexOf("private OdsRecordImage? AvatarImage(", StringComparison.Ordinal)..];
         mark = mark[..mark.IndexOf("\n\n", StringComparison.Ordinal)];
 
@@ -301,7 +301,7 @@ public class ContactAvatarSurfaceTests
     [Fact]
     public void Removing_an_image_is_confirmed_before_it_happens()
     {
-        var markup = Page("ContactsCard.razor");
+        var markup = Page("ContactsPage.razor");
 
         // Removal deletes the FILE, not just the reference — the one contact-image action that is not
         // undone by re-picking the same crop.
@@ -313,7 +313,7 @@ public class ContactAvatarSurfaceTests
     [Fact]
     public void Saving_an_image_invalidates_the_contacts_session_cache()
     {
-        var code = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", "ContactsCard.razor.cs"));
+        var code = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Contacts", "ContactsPage.razor.cs"));
 
         // AC 41: a second open surface showing the same contact has to pick up the new AvatarFileId
         // without a manual reload. AvatarSavedAsync goes through RefreshContactAsync, which invalidates.

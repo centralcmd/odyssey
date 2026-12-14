@@ -304,7 +304,7 @@ public class TransactionTagIconSurfaceTests : IAsyncLifetime
         Assert.True(files.Count > 100, "The scan set is unexpectedly small; the lint would prove nothing.");
 
         // Tax-statement derivation tags are keyed by their own catalogue and are unchanged (DS §4).
-        string[] exempt = ["TaxStatementsCard.razor.cs", "CreateTaxStatementDialog.razor.cs"];
+        string[] exempt = ["TaxStatementsPage.razor.cs", "CreateTaxStatementDialog.razor.cs"];
         var offenders = files
             .Where(f => !exempt.Contains(Path.GetFileName(f)))
             .Where(f => Regex.IsMatch(File.ReadAllText(f), @"new OdsOption\([^)]*TransactionTagId\.ToString\(\)"))
