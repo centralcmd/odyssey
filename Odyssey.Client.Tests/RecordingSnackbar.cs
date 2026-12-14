@@ -11,10 +11,16 @@ internal sealed class RecordingSnackbar : ISnackbar
 {
     public List<(string Message, Severity Severity)> Toasts { get; } = [];
 
+    /// <summary>The options and key each string toast was added with, in the order of <see cref="Toasts"/>.</summary>
+    public List<(SnackbarOptions Options, string? Key)> Settings { get; } = [];
+
     public Snackbar? Add(string message, Severity severity = Severity.Normal,
         Action<SnackbarOptions>? configure = null, string? key = "")
     {
         Toasts.Add((message, severity));
+        var options = new SnackbarOptions(severity, Configuration);
+        configure?.Invoke(options);
+        Settings.Add((options, key));
         return null;
     }
 

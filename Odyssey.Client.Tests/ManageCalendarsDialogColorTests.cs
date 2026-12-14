@@ -146,7 +146,9 @@ public class ManageCalendarsDialogColorTests : IAsyncLifetime
     [InlineData("ImportCalendarDialog.razor", "DefaultIcon=\"@Odyssey.Dtos.CalendarIcons.Default\"")]
     public void Calendar_surfaces_draw_through_CalendarVisuals(string file, string expected)
     {
-        var source = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Calendar", file));
+        var source = file.EndsWith(".razor.cs", StringComparison.Ordinal)
+            ? ClientSource.CodeBehind("Pages/Calendar/" + file)
+            : File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Calendar", file));
 
         Assert.Contains(expected, source, StringComparison.Ordinal);
         Assert.DoesNotContain("new OdsOption(c.CalendarId", source, StringComparison.Ordinal);

@@ -305,8 +305,7 @@ public class ContractSignatureSurfaceTests
             Path.Combine(ClientSource.Root, "Pages", "Finance", "CreateContractDialog.razor.cs"));
         // The service is split across partial files (ContractService.*.cs); a guard message may sit in any of them.
         var server = string.Concat(Directory
-            .EnumerateFiles(SourceTree.File("Odyssey.Core", "Finance"), "ContractService*.cs")
-            .Where(path => Path.GetFileName(path).StartsWith("ContractService.", StringComparison.Ordinal))
+            .EnumerateFiles(SourceTree.File("Odyssey.Core", "Finance"), "ContractService.*cs")
             .Order(StringComparer.Ordinal)
             .Select(File.ReadAllText));
 
