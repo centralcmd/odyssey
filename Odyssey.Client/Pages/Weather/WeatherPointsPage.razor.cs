@@ -40,6 +40,8 @@ public partial class WeatherPointsPage
     private int? _total;
     private int _trackedCount;
     private int? _cap;
+    private int _hourlyCount;
+    private int? _hourlyRequestLimit;
     private ExistingWeatherPoint? _pinned;
     private Guid? _expandedId;
     private Guid? _flashId;
@@ -192,6 +194,7 @@ public partial class WeatherPointsPage
             // What the cap counts is every point, so a search reads the whole set once more.
             var all = search is null ? _points : (await Weather.PointsAsync(1, PagedQuery.SizeAll)).Value?.Items.ToList() ?? _points;
             _trackedCount = all.Count(IsScheduled);
+            _hourlyCount = all.Count(HasHourlyInEffect);
             _total = all.Count;
             _announce = search is not null
                 ? _points.Count == 0 ? "No weather points match your search." : $"{_points.Count} {(_points.Count == 1 ? "weather point" : "weather points")} match."
@@ -207,6 +210,10 @@ public partial class WeatherPointsPage
 
     private static bool IsScheduled(ExistingWeatherPoint p) => p is { ForecastEnabled: true, IsTracked: true, PurgeInProgress: false };
 
+    /// <summary>What the hourly cap counts (issue #724): hourly on while history is on and no purge runs.</summary>
+    internal static bool HasHourlyInEffect(ExistingWeatherPoint p) =>
+        p is { HistoryEnabled: true, HourlyHistoryEnabled: true, PurgeInProgress: false };
+
     private async Task LoadCapAsync()
     {
         if (!_canReadSettings)
@@ -217,6 +224,7 @@ public partial class WeatherPointsPage
         if ((await SystemSettings.GetAsync()).Value is { } settings)
         {
             _cap = settings.WeatherMaxTrackedPoints;
+            _hourlyRequestLimit = settings.WeatherHourlyDailyRequestLimit;
         }
     }
 

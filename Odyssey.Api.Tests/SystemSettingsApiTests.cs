@@ -159,7 +159,7 @@ public class SystemSettingsApiTests(SystemSettingsApiTests.Host host) : SharedAp
 
         var rows = await context.SystemSettings.AsNoTracking().ToListAsync();
         // One seed row per key: a new setting adds its key and raises this count.
-        Assert.Equal(104, rows.Count);
+        Assert.Equal(105, rows.Count);
         Assert.Equal(SystemSettingsKeys.AllKeys.OrderBy(k => k), rows.Select(r => r.Key).OrderBy(k => k));
     }
 

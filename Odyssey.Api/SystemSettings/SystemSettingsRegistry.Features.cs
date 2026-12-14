@@ -336,6 +336,18 @@ internal static partial class SystemSettingsRegistry
             Read = r => r.WeatherFeedBackfillDailyLimit,
             Write = (dto, v) => dto.WeatherFeedBackfillDailyLimit = v,
         },
+        new IntSetting
+        {
+            Key = SystemSettingsKeys.WeatherHourlyDailyRequestLimit,
+            Min = SystemSettingsBounds.WeatherHourlyDailyRequestLimitMin,
+            Max = SystemSettingsBounds.WeatherHourlyDailyRequestLimitMax,
+            FieldName = nameof(SystemSettingsUpdate.WeatherHourlyDailyRequestLimit),
+            RequiredClaim = PermissionClaims.SystemSettingsUpdate,
+            DefaultValue = Int(SystemSettingsDefaults.WeatherHourlyDailyRequestLimit),
+            CacheKeyToEvict = WeatherSettingsLookup.CacheKey,
+            Read = r => r.WeatherHourlyDailyRequestLimit,
+            Write = (dto, v) => dto.WeatherHourlyDailyRequestLimit = v,
+        },
         new StringSetting
         {
             Key = SystemSettingsKeys.WeatherAlertsLanguage,

@@ -106,8 +106,8 @@ public class SystemSettingsSeedIntegrationTests(MariaDbFixture fixture)
         {
             var rows = await context.SystemSettings.AsNoTracking().ToDictionaryAsync(row => row.Key, row => row);
 
-            // One seed row per key: a new setting adds its key and raises this count.
-            Assert.Equal(104, rows.Count);
+            // A literal on purpose: a new key must be seeded by a migration, not only declared in AllKeys.
+            Assert.Equal(105, rows.Count);
             Assert.Equal(SystemSettingsKeys.AllKeys.OrderBy(key => key), rows.Keys.OrderBy(key => key));
 
             foreach (var (key, value) in ExpectedRows)

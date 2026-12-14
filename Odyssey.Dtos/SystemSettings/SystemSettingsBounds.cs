@@ -314,6 +314,14 @@ public static class SystemSettingsBounds
 
     public const int WeatherFeedBackfillDailyLimitMax = 1000;
 
+    /// <summary>
+    /// Hourly Frost requests per point per UTC day (issue #724). The floor is 1, not 0: the re-check counts too, so 0
+    /// would stop hourly history altogether, which is the per-point switch's job. A degraded read resolves to the min.
+    /// </summary>
+    public const int WeatherHourlyDailyRequestLimitMin = 1;
+
+    public const int WeatherHourlyDailyRequestLimitMax = 1000;
+
     /// <summary>One hour to one week (issue #349 §8). Below six hours the advisory says why it buys nothing.</summary>
     public const int ExchangeRateSyncIntervalHoursMin = 1;
 

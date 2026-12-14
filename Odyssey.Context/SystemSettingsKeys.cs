@@ -219,6 +219,9 @@ public static class SystemSettingsKeys
     public const string WeatherAlertsRefreshIntervalMinutes = "WeatherAlertsRefreshIntervalMinutes";
     public const string WeatherAirQualityRefreshIntervalMinutes = "WeatherAirQualityRefreshIntervalMinutes";
     public const string WeatherFeedBackfillDailyLimit = "WeatherFeedBackfillDailyLimit";
+
+    // Hourly measured history (issue #724): hourly Frost requests per point per UTC day.
+    public const string WeatherHourlyDailyRequestLimit = "WeatherHourlyDailyRequestLimit";
     public const string WeatherAlertsLanguage = "WeatherAlertsLanguage";
 
     // ---------------------------------------------------------------------------------------------
@@ -375,6 +378,7 @@ public static class SystemSettingsKeys
         WeatherAlertsRefreshIntervalMinutes,
         WeatherAirQualityRefreshIntervalMinutes,
         WeatherFeedBackfillDailyLimit,
+        WeatherHourlyDailyRequestLimit,
         WeatherAlertsLanguage,
         WeatherDefaultPointId,
         ExchangeRateHistoryStartDate,

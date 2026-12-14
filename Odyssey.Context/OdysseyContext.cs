@@ -537,6 +537,15 @@ public class OdysseyContext : IdentityDbContext<ApplicationUser>
     public DbSet<WeatherAlertReference> WeatherAlertReferences { get; set; }
     public DbSet<WeatherAstronomyDay> WeatherAstronomyDays { get; set; }
     public DbSet<WeatherAirQualityStep> WeatherAirQualitySteps { get; set; }
+
+    // Hourly measured history (issue #724). The hours reference the point with RESTRICT; the stations, candidates and
+    // coverage cascade. The pause and the cap gate are the two weather tables not keyed on a point.
+    public DbSet<WeatherObservationHour> WeatherObservationHours { get; set; }
+    public DbSet<WeatherHourlyStation> WeatherHourlyStations { get; set; }
+    public DbSet<WeatherHourlyStationCandidate> WeatherHourlyStationCandidates { get; set; }
+    public DbSet<WeatherObservationHourCoverage> WeatherObservationHourCoverages { get; set; }
+    public DbSet<WeatherProviderPause> WeatherProviderPauses { get; set; }
+    public DbSet<WeatherCapGate> WeatherCapGates { get; set; }
     public DbSet<CalendarEvent> CalendarEvents { get; set; }
     public DbSet<RecurrencePattern> RecurrencePatterns { get; set; }
     public DbSet<RecurrenceExclusion> RecurrenceExclusions { get; set; }

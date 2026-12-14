@@ -89,12 +89,14 @@
 @if (_dialogKey != Guid.Empty && _dialog == Dialog.Create)
 {
     <WeatherPointDialog @key="_dialogKey" @bind-Open="_dialogOpen" TrackedCount="TrackedCount" Cap="_cap"
+                        HourlyCount="_hourlyCount" HourlyRequestLimit="_hourlyRequestLimit"
                         CanReadLocations="_canReadLocations" CanSearchLocations="_canSearchLocations" ReturnFocusToId="@PageHeader.HeadingId"
                         OnCreated="OnCreatedAsync" OnStatus="OnStatusAsync" />
 }
 @if (_dialogKey != Guid.Empty && _dialog == Dialog.Settings && _target is not null)
 {
     <WeatherPointDialog @key="_dialogKey" @bind-Open="_dialogOpen" Point="_target" TrackedCount="TrackedCount" Cap="_cap"
+                        HourlyCount="_hourlyCount" HourlyRequestLimit="_hourlyRequestLimit"
                         CanReadLocations="_canReadLocations" ReturnFocusToId="@MenuId(_target.WeatherPointId)"
                         OnUpdated="OnUpdatedAsync" OnContinueDeleting="@(() => OpenPurge(_target, WeatherPurgeMode.Full))"
                         OnStatus="OnStatusAsync" />
@@ -116,7 +118,8 @@
                         Open="IsExpanded(p.WeatherPointId)"
                         OnToggle="@(_ => ToggleExpand(p.WeatherPointId))">
             <Chips>
-                <WeatherPointChip ForecastEnabled="p.ForecastEnabled" HistoryEnabled="p.HistoryEnabled" PurgeInProgress="p.PurgeInProgress" Feeds="p.Feeds" />
+                <WeatherPointChip ForecastEnabled="p.ForecastEnabled" HistoryEnabled="p.HistoryEnabled" PurgeInProgress="p.PurgeInProgress"
+                                  HourlyHistoryEnabled="p.HourlyHistoryEnabled" Feeds="p.Feeds" />
             </Chips>
             <Alert>
                 @if (p.PurgeInProgress)
