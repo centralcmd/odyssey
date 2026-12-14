@@ -11,6 +11,7 @@ using Odyssey.Client.Pages;
 using Odyssey.Client.Services;
 using Odyssey.Dtos.Application;
 using Xunit;
+using Odyssey.Client.Pages.Admin;
 
 namespace Odyssey.Client.Tests;
 
@@ -186,7 +187,7 @@ public class LegalDocumentsPageTests
             builder.CloseComponent();
             builder.OpenComponent<MudPopoverProvider>(1);
             builder.CloseComponent();
-            builder.OpenComponent<LegalDocuments>(2);
+            builder.OpenComponent<LegalDocumentsPage>(2);
             builder.CloseComponent();
         }
     }

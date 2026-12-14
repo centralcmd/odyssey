@@ -20,12 +20,12 @@ namespace Odyssey.Client.Tests;
 /// <summary>
 /// The client half of issue #145 — the contract signature lifecycle: the two new status rows, the
 /// run-rate caveat that names what they exclude, the dialog's date pair and its three guards, and
-/// the <c>ContractsCard</c> branches the one-click path is built from.
+/// the <c>ContractsPage</c> branches the one-click path is built from.
 /// </summary>
 /// <remarks>
 /// The registry, the summary and the dialog RENDER, because all three are ordinary components with
 /// ordinary parameters. The page's own branches are source lints, for the reason
-/// <see cref="ContractPauseSurfaceTests"/> already records: <c>ContractsCard</c> is an <c>@page</c>
+/// <see cref="ContractPauseSurfaceTests"/> already records: <c>ContractsPage</c> is an <c>@page</c>
 /// whose rows arrive through <c>OdsInfiniteList</c>, which materialises nothing without a JS
 /// observer bUnit has no real implementation of — so a render test there asserts against an empty
 /// list and passes whatever the branch says. The lint's limit is stated rather than papered over: it
@@ -427,7 +427,7 @@ public class ContractSignatureSurfaceTests
     [Fact]
     public void An_unsigned_row_is_marked_by_a_dashed_edge_not_by_dimming()
     {
-        var markup = Source("ContractsCard.razor");
+        var markup = Source("ContractsPage.razor");
 
         Assert.Matches(new Regex(@"var unsigned = ContractStatusOrder\.IsUnsigned\(c\.Status\);"), markup);
         Assert.Matches(new Regex(@"Class=""@ContractCardTone\.CardClass\(unsigned\)"""), markup);
@@ -449,7 +449,7 @@ public class ContractSignatureSurfaceTests
     [Fact]
     public void Each_stored_signature_stamp_gets_its_own_tile()
     {
-        var markup = Source("ContractsCard.razor");
+        var markup = Source("ContractsPage.razor");
 
         Assert.Matches(
             new Regex(@"@if\s*\(detail\.Ready is \{ \} \w+\)[\s\S]{0,600}?Icon=""draw""[\s\S]{0,400}?Label=""Ready for signature"""),
@@ -568,7 +568,7 @@ public class ContractSignatureSurfaceTests
         ChargeWindowDays = 45,
     };
 
-    private static string CardSource() => Source("ContractsCard.razor.cs");
+    private static string CardSource() => Source("ContractsPage.razor.cs");
 
     /// <summary>
     /// The page source with comments stripped: its own doc comments legitimately DISCUSS these

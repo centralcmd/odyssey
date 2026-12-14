@@ -108,7 +108,7 @@ public class OverviewBreakdownsTests
         // State persisted by a build without the Overview has no OverviewOpen member.
         const string legacy = """{"searchOpen":false,"search":"rent","statusFilter":["Active"]}""";
 
-        var state = JsonSerializer.Deserialize<BudgetsCard.BudgetsPageState>(
+        var state = JsonSerializer.Deserialize<BudgetsPage.BudgetsPageState>(
             legacy, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
 
         Assert.True(state.OverviewOpen);

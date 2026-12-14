@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Odyssey.Client.Authorization;
 using Odyssey.Client.Pages;
+using Odyssey.Client.Pages.Account;
 using Odyssey.Dtos.Application;
 
 namespace Odyssey.Client.Auth;
@@ -70,7 +71,7 @@ public static class FirstRunGateChain
 
         if (profile is { IsComplete: false })
         {
-            return Onboarding.OnboardingPath;
+            return OnboardingPage.OnboardingPath;
         }
 
         return null;

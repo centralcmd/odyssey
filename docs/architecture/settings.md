@@ -54,7 +54,7 @@ Adding one is a single declaration on each side plus a migration:
    (nullable; `null` means "leave unchanged", so never use `[Required]` there).
 5. A migration on `OdysseyContext` inserting the row, seeded with **today's effective value**, plus
    the matching `HasData` entry.
-6. The settings page catalogue (`Odyssey.Client/Pages/Settings.Catalogue.cs`) — one row with `Field`/`Load`/`Write` delegates. Group icons are
+6. The settings page catalogue (`Odyssey.Client/Pages/Admin/SettingsPage.Catalogue.cs`) — one row with `Field`/`Load`/`Write` delegates. Group icons are
    `Icons.Material.Filled.*` constants; row icons are ligature strings.
 7. A lookup for the consuming domain, if it is read on a hot path. The interface lives in the **consuming
    domain project** so that project's tests can fake it.
@@ -145,7 +145,7 @@ Adding one:
    before key resolution, and the descriptor re-checks it for non-HTTP callers — and a guard test
    asserts they agree. Both drift directions fail closed, but a descriptor-only edit yields a surface
    requiring *both* claims.
-4. The settings page's `SecretCatalogue` (`Odyssey.Client/Pages/Settings.Credentials.cs`) — one row with the title, description and icon. These are
+4. The settings page's `SecretCatalogue` (`Odyssey.Client/Pages/Admin/SettingsPage.Credentials.cs`) — one row with the title, description and icon. These are
    **authored client-side**, because the status endpoint deliberately carries no presentation fields.
 5. **No migration, no `HasData`, no `SystemSettingsDefaults` entry.** The table already exists and a
    secret has no shipped default: an absent row means *not configured*, which is a healthy steady

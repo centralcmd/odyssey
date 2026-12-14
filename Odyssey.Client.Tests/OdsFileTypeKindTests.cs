@@ -105,11 +105,11 @@ public sealed class OdsFileTypeKindTests
     /// account vocabulary would compile, render and post a type the server reads as a different member.
     /// </summary>
     [Theory]
-    [InlineData("AccountsCard.razor", "AccountFileTypes")]
+    [InlineData("AccountsPage.razor", "AccountFileTypes")]
     [InlineData("TransactionAttachDialog.razor", "TransactionFileTypes")]
-    [InlineData("TaxStatementsCard.razor", "TaxStatementFileTypes")]
+    [InlineData("TaxStatementsPage.razor", "TaxStatementFileTypes")]
     [InlineData("PropertyDocumentsSection.razor", "PropertyFileTypes")]
-    [InlineData("ContractsCard.razor", "ContractFileTypes")]
+    [InlineData("ContractsPage.razor", "ContractFileTypes")]
     public void Each_attach_documents_host_passes_the_vocabulary_it_attaches_to(string file, string registry)
     {
         var markup = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Finance", file));
@@ -124,11 +124,11 @@ public sealed class OdsFileTypeKindTests
     /// <c>finance-files/</c>. The area is <c>EditorRequired</c>; this pins the value.
     /// </summary>
     [Theory]
-    [InlineData("Finance/AccountsCard.razor", "Finance")]
+    [InlineData("Finance/AccountsPage.razor", "Finance")]
     [InlineData("Finance/TransactionAttachDialog.razor", "Finance")]
-    [InlineData("Finance/TaxStatementsCard.razor", "Finance")]
+    [InlineData("Finance/TaxStatementsPage.razor", "Finance")]
     [InlineData("Finance/PropertyDocumentsSection.razor", "Finance")]
-    [InlineData("Finance/ContractsCard.razor", "Finance")]
+    [InlineData("Finance/ContractsPage.razor", "Finance")]
     public void Each_attach_documents_host_names_its_upload_area(string file, string area)
     {
         var markup = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", file));

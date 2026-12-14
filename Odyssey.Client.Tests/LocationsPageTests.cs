@@ -13,7 +13,7 @@ namespace Odyssey.Client.Tests;
 /// The menu and the empty-state copy are pure functions of the claims, so they are tested directly. The
 /// page's create surfaces are checked by a source lint: the page is an <c>@page</c> whose rows arrive
 /// through <c>OdsInfiniteList</c>, which renders nothing without the JS observer bUnit lacks (the same
-/// trade-off <see cref="ContractsCardRowActionTests"/> records).
+/// trade-off <see cref="ContractsPageRowActionTests"/> records).
 /// </remarks>
 [Trait("Category", "SourceLint")]
 public class LocationsPageTests

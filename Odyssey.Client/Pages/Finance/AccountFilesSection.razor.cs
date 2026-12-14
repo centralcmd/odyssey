@@ -51,7 +51,7 @@ public partial class AccountFilesSection
     private void ToggleOpen() => _isOpen = !_isOpen;
 
     // The flat Files page is not yet account-scoped; until it is, "View all" lands on the
-    // global list. See Files.razor for the scoping follow-up.
+    // global list. See FilesPage.razor for the scoping follow-up.
     private void ViewAllFiles() => Navigation.NavigateTo("/files");
 
     private PreviewState? _preview;

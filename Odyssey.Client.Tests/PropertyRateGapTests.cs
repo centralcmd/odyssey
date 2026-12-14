@@ -34,7 +34,7 @@ public class PropertyRateGapTests
     {
         var summary = Summary(Gap(Cabin, "Cabin", "NOK"), Gap(Boat, "Boat", "EUR"));
 
-        var gaps = PropertiesCard.RateGaps(summary, new HashSet<Guid> { Cabin }).ToList();
+        var gaps = PropertiesPage.RateGaps(summary, new HashSet<Guid> { Cabin }).ToList();
 
         Assert.Equal(["Cabin"], gaps.Select(g => g.Name));
     }
@@ -48,8 +48,8 @@ public class PropertyRateGapTests
     {
         var listed = new HashSet<Guid> { Cabin };
 
-        Assert.Empty(PropertiesCard.RateGaps(new PropertySummary { Value = null }, listed));
-        Assert.Empty(PropertiesCard.RateGaps(null, listed));
+        Assert.Empty(PropertiesPage.RateGaps(new PropertySummary { Value = null }, listed));
+        Assert.Empty(PropertiesPage.RateGaps(null, listed));
     }
 
     /// <summary>
@@ -61,7 +61,7 @@ public class PropertyRateGapTests
     {
         Guid? viewed = null;
 
-        var row = Assert.Single(PropertiesCard.RateGapProblems(
+        var row = Assert.Single(PropertiesPage.RateGapProblems(
             Summary(Gap(Cabin, "Cabin", "NOK")), new HashSet<Guid> { Cabin },
             id => EventCallback.Factory.Create(this, () => viewed = id)));
 
@@ -83,8 +83,8 @@ public class PropertyRateGapTests
     public void The_properties_page_wires_the_missing_rate_signal_chip_and_alert()
     {
         var finance = Path.Combine(ClientSource.Root, "Pages", "Finance");
-        var markup = File.ReadAllText(Path.Combine(finance, "PropertiesCard.razor"));
-        var code = File.ReadAllText(Path.Combine(finance, "PropertiesCard.razor.cs"));
+        var markup = File.ReadAllText(Path.Combine(finance, "PropertiesPage.razor"));
+        var code = File.ReadAllText(Path.Combine(finance, "PropertiesPage.razor.cs"));
 
         Assert.Contains("Problems=\"HeaderProblems\"", markup, StringComparison.Ordinal);
         Assert.Contains("ProblemsLabel=\"Attention\"", markup, StringComparison.Ordinal);
@@ -112,8 +112,8 @@ public class PropertyRateGapTests
 
         Assert.Equal(
             "No NOK → USD rate, so this property is left out of the estimated value total.",
-            PropertiesCard.RateGapSummary(gap, "USD"));
-        var detail = PropertiesCard.RateGapDetail(gap, "USD");
+            PropertiesPage.RateGapSummary(gap, "USD"));
+        var detail = PropertiesPage.RateGapDetail(gap, "USD");
         Assert.Contains("main currency (USD)", detail, StringComparison.Ordinal);
         Assert.Contains("no NOK → USD rate stored", detail, StringComparison.Ordinal);
     }

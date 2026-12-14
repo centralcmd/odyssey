@@ -3,6 +3,7 @@ using Odyssey.Dtos.Application;
 using Odyssey.Client.Pages;
 using Odyssey.Testing;
 using Xunit;
+using Odyssey.Client.Pages.Admin;
 
 namespace Odyssey.Client.Tests;
 
@@ -36,15 +37,15 @@ namespace Odyssey.Client.Tests;
 [Trait("Category", "SourceLint")]
 public class SettingsCatalogueTests
 {
-    private static IReadOnlyList<Settings.SettingItem> AllItems => Settings.AllItems.ToList();
+    private static IReadOnlyList<SettingsPage.SettingItem> AllItems => SettingsPage.AllItems.ToList();
 
     /// <summary>
     /// Rows that are not stored settings — the database-export button, and the exchange-rate sync's
     /// status tile and action rows (issue #351). None has a backing key, so they are exempt from the
     /// accessor rules below.
     /// </summary>
-    private static bool IsStoredSetting(Settings.SettingItem item) =>
-        !Settings.IsTileOnly(item.Control);
+    private static bool IsStoredSetting(SettingsPage.SettingItem item) =>
+        !SettingsPage.IsTileOnly(item.Control);
 
     [Fact]
     public void Every_stored_row_declares_a_field_a_load_and_a_write()
@@ -120,7 +121,7 @@ public class SettingsCatalogueTests
     [Fact]
     public void Group_names_are_unique()
     {
-        var duplicates = Settings.Sections
+        var duplicates = SettingsPage.Sections
             .GroupBy(section => section.Group, StringComparer.Ordinal)
             .Where(group => group.Count() > 1)
             .Select(group => group.Key)
@@ -137,7 +138,7 @@ public class SettingsCatalogueTests
     [Fact]
     public void A_successful_save_invalidates_every_client_side_limit_cache()
     {
-        var codeBehind = ClientSource.CodeBehind("Pages/Settings.razor.cs");
+        var codeBehind = ClientSource.CodeBehind("Pages/Admin/SettingsPage.razor.cs");
 
         Assert.Contains("ImportLimits.Invalidate();", codeBehind, StringComparison.Ordinal);
         Assert.Contains("UploadLimits.Invalidate();", codeBehind, StringComparison.Ordinal);
@@ -167,9 +168,9 @@ public class SettingsCatalogueTests
     public void Numeric_rows_have_a_usable_upper_bound()
     {
         var offenders = AllItems
-            .Where(item => item.Control is Settings.SettingControl.Number
-                                        or Settings.SettingControl.Size
-                                        or Settings.SettingControl.Capacity)
+            .Where(item => item.Control is SettingsPage.SettingControl.Number
+                                        or SettingsPage.SettingControl.Size
+                                        or SettingsPage.SettingControl.Capacity)
             .Where(item => item.Max <= item.Min)
             .Select(item => $"{item.Key} (Min={item.Min}, Max={item.Max})")
             .ToList();
@@ -184,7 +185,7 @@ public class SettingsCatalogueTests
     public void Decimal_rows_have_a_usable_upper_bound()
     {
         var offenders = AllItems
-            .Where(item => item.Control == Settings.SettingControl.Decimal)
+            .Where(item => item.Control == SettingsPage.SettingControl.Decimal)
             .Where(item => item.DecimalMax <= item.DecimalMin)
             .Select(item => $"{item.Key} (Min={item.DecimalMin}, Max={item.DecimalMax})")
             .ToList();
@@ -202,7 +203,7 @@ public class SettingsCatalogueTests
     {
         var offenders = new List<string>();
 
-        foreach (var section in Settings.Sections.Where(s => s.RoundTrip is not null))
+        foreach (var section in SettingsPage.Sections.Where(s => s.RoundTrip is not null))
         {
             var keys = section.Items.Select(item => item.Key).ToHashSet(StringComparer.Ordinal);
             foreach (var key in new[] { section.RoundTrip!.ExportKey, section.RoundTrip.ImportKey })
@@ -256,7 +257,7 @@ public class SettingsCatalogueTests
     [Fact]
     public void Numeric_controls_bind_their_floor_through_MinFor()
     {
-        var file = Path.Combine(ClientSource.Root, "Pages", "Settings.razor");
+        var file = Path.Combine(ClientSource.Root, "Pages", "Admin", "SettingsPage.razor");
         var text = File.ReadAllText(file);
 
         var offenders = new List<string>();
@@ -264,7 +265,7 @@ public class SettingsCatalogueTests
         for (var i = text.IndexOf(needle, StringComparison.Ordinal); i >= 0;
              i = text.IndexOf(needle, i + 1, StringComparison.Ordinal))
         {
-            offenders.Add($"Settings.razor:{SourceLint.LineAt(text, i)}");
+            offenders.Add($"SettingsPage.razor:{SourceLint.LineAt(text, i)}");
         }
 
         Assert.True(offenders.Count == 0,
@@ -273,7 +274,7 @@ public class SettingsCatalogueTests
 
         // And the page's own range check must resolve through MinFor too, or the control and the error
         // message next to it would disagree.
-        var codeBehind = ClientSource.CodeBehind("Pages/Settings.razor.cs");
+        var codeBehind = ClientSource.CodeBehind("Pages/Admin/SettingsPage.razor.cs");
         Assert.DoesNotContain("value < item.Min", codeBehind, StringComparison.Ordinal);
         Assert.DoesNotContain("cap.Value < item.Min", codeBehind, StringComparison.Ordinal);
     }
@@ -316,7 +317,7 @@ public class SettingsCatalogueTests
     [Fact]
     public void The_advisory_slot_is_independent_of_the_footer_slot()
     {
-        var text = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Settings.razor"));
+        var text = File.ReadAllText(Path.Combine(ClientSource.Root, "Pages", "Admin", "SettingsPage.razor"));
 
         Assert.Contains("Advisory=\"@AdvisoryFor(item)\"", text, StringComparison.Ordinal);
         Assert.DoesNotContain("RendersInFooter(item) ? null : AdvisoryFor(item)", text, StringComparison.Ordinal);
@@ -325,13 +326,13 @@ public class SettingsCatalogueTests
         // The row the channel exists for is still a Text row — if that ever stops being true, the
         // reasoning above needs re-checking rather than the test silently going vacuous.
         var processor = Assert.Single(AllItems, item => item.Key == "fileAnalysisProcessor");
-        Assert.Equal(Settings.SettingControl.Text, processor.Control);
+        Assert.Equal(SettingsPage.SettingControl.Text, processor.Control);
     }
 
     [Fact]
     public void Numeric_controls_bind_their_bound_through_MaxFor()
     {
-        var file = Path.Combine(ClientSource.Root, "Pages", "Settings.razor");
+        var file = Path.Combine(ClientSource.Root, "Pages", "Admin", "SettingsPage.razor");
         var text = File.ReadAllText(file);
 
         var offenders = new List<string>();
@@ -339,7 +340,7 @@ public class SettingsCatalogueTests
         for (var i = text.IndexOf(needle, StringComparison.Ordinal); i >= 0;
              i = text.IndexOf(needle, i + 1, StringComparison.Ordinal))
         {
-            offenders.Add($"Settings.razor:{SourceLint.LineAt(text, i)}");
+            offenders.Add($"SettingsPage.razor:{SourceLint.LineAt(text, i)}");
         }
 
         Assert.True(offenders.Count == 0,

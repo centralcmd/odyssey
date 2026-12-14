@@ -58,7 +58,7 @@ public sealed class SavedRecordTagRefreshTests
             ], HttpStatusCode.OK));
         ctx.Services.AddSingleton(journal.Object);
 
-        var cut = ctx.Render<JournalCard>();
+        var cut = ctx.Render<JournalPage>();
         await cut.InvokeAsync(cut.Instance.OnEntryCreated);
 
         cut.WaitForAssertion(() => Assert.Contains(

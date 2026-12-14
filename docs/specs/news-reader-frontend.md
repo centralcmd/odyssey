@@ -599,7 +599,7 @@ The panel renders in the `Ready`, `Degraded` and `Unconfigured` storage states.
 - "Full" is also visible text with a warning icon, so it is not shown by colour alone.
 
 **`/settings` → News group.** The icon is `Icons.Material.Filled.RssFeed`. Each row is an
-`OdsSettingField` in the catalogue (`Settings.razor.cs`), with bounds served by the API (§5.4).
+`OdsSettingField` in the catalogue (`SettingsPage.razor.cs`), with bounds served by the API (§5.4).
 
 - The allow-list row is **not rendered** for a caller without `system-settings.security.update`. For a
   caller who has it:

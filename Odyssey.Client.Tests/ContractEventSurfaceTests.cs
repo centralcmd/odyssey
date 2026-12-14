@@ -346,7 +346,7 @@ public class ContractEventSurfaceTests
     /// is empty, which is exactly wrong for a log someone has been keeping.
     /// </summary>
     /// <remarks>
-    /// A source-lint for the reason <see cref="ContractsCardRowActionTests"/> records: the rows this
+    /// A source-lint for the reason <see cref="ContractsPageRowActionTests"/> records: the rows this
     /// strip renders on arrive through <c>OdsInfiniteList</c>, which materialises nothing in bUnit.
     /// The count is asserted end to end over HTTP in <c>ContractEventsApiTests.List_CarriesTheEventCount</c>
     /// — what is checked here is that the card actually spends it.
@@ -355,7 +355,7 @@ public class ContractEventSurfaceTests
     public void The_collapsed_card_counts_the_event_log()
     {
         var markup = File.ReadAllText(
-            Path.Combine(ClientSource.Root, "Pages", "Finance", "ContractsCard.razor"));
+            Path.Combine(ClientSource.Root, "Pages", "Finance", "ContractsPage.razor"));
 
         var strip = Regex.Match(markup, @"var counts = new\[\]\s*\{[\s\S]*?\};");
         Assert.True(strip.Success, "the counts strip still exists");

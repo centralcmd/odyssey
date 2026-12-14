@@ -17,6 +17,7 @@ using Odyssey.Dtos.Journal;
 using Odyssey.Dtos.Locations;
 using Xunit;
 using static Odyssey.Client.Tests.UnifiedLocationsTestKit;
+using Odyssey.Client.Pages.Contacts;
 
 namespace Odyssey.Client.Tests;
 

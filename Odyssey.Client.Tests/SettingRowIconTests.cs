@@ -39,7 +39,7 @@ public class SettingRowIconTests
     /// </summary>
     private static List<(string Key, string Icon)> CatalogueIcons()
     {
-        var text = ClientSource.CodeBehind("Pages/Settings.razor.cs");
+        var text = ClientSource.CodeBehind("Pages/Admin/SettingsPage.razor.cs");
 
         return Regex.Matches(text, @"new\(""(?<key>[A-Za-z0-9-]+)"",\s*""(?<icon>[a-z0-9_]+)""")
             .Select(match => (match.Groups["key"].Value, match.Groups["icon"].Value))
@@ -164,7 +164,7 @@ public class SettingRowIconTests
     [Fact]
     public void No_settings_row_title_contains_a_comma_or_a_period()
     {
-        var text = ClientSource.CodeBehind("Pages/Settings.razor.cs");
+        var text = ClientSource.CodeBehind("Pages/Admin/SettingsPage.razor.cs");
 
         var titles = Regex.Matches(
                 text, @"new\(""(?<key>[A-Za-z0-9-]+)"",\s*""[a-z0-9_]+"",\s*""(?<title>(?:[^""\\]|\\.)*)""")

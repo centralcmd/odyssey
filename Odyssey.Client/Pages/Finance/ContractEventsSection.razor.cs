@@ -58,7 +58,7 @@ public partial class ContractEventsSection : IAsyncDisposable
     /// <summary>
     /// A sentence for the <b>page's</b> single live region, raised after a delete. The section mounts
     /// no announcer of its own: <c>OdsLiveAnnouncer</c> is mounted once per page in this codebase
-    /// (<c>ContractsCard</c>'s), and two live regions on one page race each other.
+    /// (<c>ContractsPage</c>'s), and two live regions on one page race each other.
     /// </summary>
     [Parameter] public EventCallback<string> OnAnnounce { get; set; }
 
