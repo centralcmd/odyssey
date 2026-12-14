@@ -59,7 +59,7 @@ public class ContractSummaryService
     /// </para>
     ///
     /// <para>
-    /// Since issue #159 each of those rows also says which way its money moves, so the run rate reports
+    /// Each of those rows also says which way its money moves (issue #159), so the run rate reports
     /// the two sides separately plus an explicit net, and the projection emits into two lists. Direction
     /// plays NO part in the status derivation, in <c>CountsByStatus</c>, in <c>CountsByType</c> or in
     /// the "ending soon" slice; it is not a query predicate and not part of the series key, so the query
@@ -425,7 +425,7 @@ public class ContractSummaryService
     ///
     /// <para>
     /// Collapsing on the contract alone would silently discard whichever movement fell later, which is
-    /// why the key is <c>(contract, direction)</c> since issue #159. The cap applies PER LIST, so a
+    /// why the key is <c>(contract, direction)</c>. The cap applies PER LIST, so a
     /// file with many outgoing charges cannot starve the receipts.
     /// </para>
     ///

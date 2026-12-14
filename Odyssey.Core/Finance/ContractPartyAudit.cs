@@ -58,7 +58,7 @@ public static class ContractPartyAudit
             party.ContractPartyId,
             TargetKind(party),
             targetId,
-            // No fabricated "previous role" on an add. Unspecified is gone and substituting Other
+            // No fabricated "previous role" on an add. There is no Unspecified role, and substituting Other
             // would assert a role the party never held, so the slot reads as genuinely absent.
             Safe(previousRole?.ToString() ?? NoRole),
             Safe(roleAfter ?? party.Role.ToString()),

@@ -19,12 +19,11 @@ namespace Odyssey.Core.Finance;
 /// <b>As of now, exclusively (issue #90 G7).</b> Every input is bounded at the same instant:
 /// transactions with <c>TimeStamp &lt; now</c>, the in-force account or property estimate with
 /// <c>EffectiveFrom &lt; now</c>, the rate with the greatest <c>AsOf &lt; now</c>, only accounts with
-/// <c>Opened &lt; now</c>, and only properties held at <c>now</c> (<see cref="PropertyMembership"/>).
-/// Before this the service had no upper time bound at all, so a future-dated transaction, rate or
-/// account already counted towards "today's" figure.
+/// <c>Opened &lt; now</c>, and only properties held at <c>now</c> (<see cref="PropertyMembership"/>),
+/// so a future-dated transaction, rate or account never counts towards "today's" figure.
 /// </para>
 /// <para>
-/// <b>Property inclusion is the caller's decision, stated at every call (issue #214 §7.3).</b>
+/// <b>Property inclusion is the caller's decision, stated at every call.</b>
 /// <c>includeProperties</c> has no default, so no call site obtains property data by omission, and
 /// with it <c>false</c> no query touches <c>Properties</c> or <c>PropertyEstimates</c> at all — which
 /// is what makes "claim-decided, never data-decided" structural rather than merely observed in the
@@ -34,9 +33,9 @@ namespace Odyssey.Core.Finance;
 /// <para>
 /// <b>Membership is the open/closed term, not <c>Archived</c> (issue #99).</b> An account contributes
 /// when <c>Opened &lt; now</c> and (<c>Closed</c> is null or <c>now &lt; Closed</c>).
-/// <c>NetWorthHistoryService</c> evaluates that same rule per point, so the two endpoints now agree at
+/// <c>NetWorthHistoryService</c> evaluates that same rule per point, so the two endpoints agree at
 /// the shared final instant structurally rather than by two predicates being kept in step by hand —
-/// the same argument that produced <see cref="AccountClassification"/>.
+/// the same argument as <see cref="AccountClassification"/>.
 /// </para>
 /// <para>
 /// The bound is <b>exclusive</b> on both sides, and that is load-bearing rather than arbitrary:
@@ -47,9 +46,8 @@ namespace Odyssey.Core.Finance;
 /// <para>
 /// The main currency is validated against the <c>Currencies</c> table, so an unsupported or archived
 /// code is a <c>400</c> rather than a <c>200</c> whose figures are silently unconverted. That also
-/// closes the full-roster oracle: <c>?mainCurrency=ZZZ</c> used to answer <c>200</c> listing every
-/// account with a currency other than <c>ZZZ</c> — which is all of them — in
-/// <c>UnconvertedAccounts</c>.
+/// closes a full-roster oracle: otherwise <c>?mainCurrency=ZZZ</c> would answer <c>200</c> listing
+/// every account — all of them have a currency other than <c>ZZZ</c> — in <c>UnconvertedAccounts</c>.
 /// </para>
 /// </remarks>
 public class AccountTotalsService(OdysseyContext context, CurrencyConversionService conversionService, TimeProvider? injectedTimeProvider = null)

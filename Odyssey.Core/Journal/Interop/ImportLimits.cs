@@ -5,12 +5,10 @@ namespace Odyssey.Core.Journal.Interop;
 /// architect finding F-9), for the two that are genuinely compile-time and the file-URI scheme.
 ///
 /// <para>
-/// What used to live here and no longer does: <c>MaxSamplesPerSkipReason</c> became
-/// <c>ImportMaxSamplesPerSkipReason</c> and <c>MaxLinksPerKind</c> was deleted outright, both in issue
-/// #434. The link cap is the more important of the two — it was a <em>duplicate</em> of the
-/// <c>JournalEntryMaxLinksPerKind</c>/<c>JournalTaskMaxLinksPerKind</c> settings that had been
-/// admin-editable since #421 Wave 3, so an administrator who lowered either one saw it honoured on the
-/// create/update path and silently ignored on the ICS import path (§9-A, defect A).
+/// No samples-per-reason or links-per-kind cap here: both are settings (issue #434 §9-A). A compiled
+/// link cap would duplicate the <c>JournalEntryMaxLinksPerKind</c>/<c>JournalTaskMaxLinksPerKind</c>
+/// settings, so an administrator who lowered either one would see it honoured on the create/update path
+/// and silently ignored on the ICS import path.
 /// </para>
 ///
 /// <para>

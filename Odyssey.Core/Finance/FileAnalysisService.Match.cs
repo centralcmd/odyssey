@@ -18,7 +18,7 @@ namespace Odyssey.Core.Finance;
 public partial class FileAnalysisService
 {
     /// <summary>
-    /// The text of the match prompt a names-only run sends, unchanged from before issue #433; stamped as
+    /// The version of the match prompt a names-only run sends (the pre-issue-#433 text); stamped as
     /// <see cref="FileAnalysisJob.MatchPromptVersion"/> on such a run.
     /// </summary>
     private const string LegacyMatchPromptVersion = "1.0";
@@ -41,7 +41,7 @@ public partial class FileAnalysisService
     /// <summary>
     /// The AI <em>match</em> step (issue #266): resolve each extracted candidate's free-text
     /// merchant/category to existing contacts/tags via a second LLM call, then persist the resolved
-    /// ids/confidences. Since issue #433 the vocabulary carries contact aliases and tag descriptions
+    /// ids/confidences. The vocabulary carries contact aliases and tag descriptions (issue #433)
     /// when the job's consent covers them, every active contact and tag is sent (no count cap), and the
     /// administrator's match guidance is added. Runs only on an extraction-completed job; a provider
     /// failure is recorded on <see cref="FileAnalysisJob.MatchStatus"/> and never blocks importing.
@@ -118,7 +118,7 @@ public partial class FileAnalysisService
         catch (Exception ex)
         {
             // Every failure after the claim ends the run as Failed — including the caller disconnecting,
-            // which used to escape this handler and leave the job Running for good (issue #433). Saved
+            // which would otherwise leave the job Running for good (issue #433). Saved
             // with CancellationToken.None for exactly that case. The reason is CURATED, never the raw
             // provider body: it is surfaced in the review dialog.
             var callerCancelled = ex is OperationCanceledException && cancellationToken.IsCancellationRequested;

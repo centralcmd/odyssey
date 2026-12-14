@@ -82,7 +82,7 @@ public interface IContactReferenceGuard
 
     /// <summary>
     /// Stages removal of exactly the rows <see cref="ReadLinkDetachPlanAsync"/> read, and reports what
-    /// was removed (issue #27 §7 #6, widened by issue #157 §5.4).
+    /// was removed (issue #157 §5.4).
     /// </summary>
     /// <remarks>
     /// <b>Stages onto the caller's context; it does not save.</b> The detach and the contact delete have

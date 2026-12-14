@@ -26,16 +26,16 @@ public interface IEmailSendThrottle
     /// </param>
     /// <param name="recipientHashKey">
     /// The HMAC key for the recipient digests written to the log (issue #445 Wave 3). A parameter for
-    /// the same reason the limits are: it is database-backed now, and the locked region below cannot
+    /// the same reason the limits are: it is database-backed, and the locked region below cannot
     /// await a read of its own. Resolved by <see cref="IEmailRecipientHashKey"/>, which owns the
     /// per-process fallback — so it is never empty, and no caller can accidentally key one send
     /// differently from the next.
     /// </param>
     /// <remarks>
     /// The limits are parameters rather than something this service reads for itself (issue #421
-    /// Wave 2). They now live in the database, and the compare-and-increment below runs inside a
+    /// Wave 2). They live in the database, and the compare-and-increment below runs inside a
     /// <c>lock</c> — where <c>await</c> is a compile error. Passing them in keeps the locked region
-    /// synchronous and unchanged, and means one send cannot observe two different limits across a
+    /// synchronous, and means one send cannot observe two different limits across a
     /// concurrent admin write. The caller reads one snapshot and uses it throughout.
     /// </remarks>
     bool TryAcquire(

@@ -8,8 +8,7 @@ using Odyssey.Context;
 namespace Odyssey.Core.Journal;
 
 /// <summary>
-/// The <see cref="IContactLookup"/> implementation. Contact was moved into <see cref="OdysseyContext"/>
-/// (issue #325 follow-up); this lives in the Journal module and injects <see cref="OdysseyContext"/>.
+/// The <see cref="IContactLookup"/> implementation. It lives in the Journal module, which owns Contact.
 /// The interface stays in <c>Odyssey.Core.Finance</c> so Finance can depend on it without referencing Journal
 /// (DI wires this implementation) — Journal already references Finance.
 /// </summary>

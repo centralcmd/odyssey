@@ -17,8 +17,8 @@ namespace Odyssey.Core.Finance;
 /// </para>
 ///
 /// <para>
-/// <b>This is not the net-worth figure.</b> Net worth includes property value since issue #214 (which
-/// reversed #167 Non-Goal 6), but computes it in <c>AccountTotalsService</c> and
+/// <b>This is not the net-worth figure.</b> Net worth includes property value (issue #214), but
+/// computes it in <c>AccountTotalsService</c> and
 /// <c>NetWorthHistoryService</c> over every property <i>held</i>, archived ones included, with an
 /// exclusive as-of cutoff. This summary covers <i>owned</i> properties and excludes archived ones, so
 /// the two can differ for an archived-but-held property — stated, not reconciled.

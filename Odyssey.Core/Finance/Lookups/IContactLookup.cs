@@ -30,8 +30,8 @@ public interface IContactLookup
 
     /// <summary>
     /// Resolves each existing contact id to a <see cref="ContactRef"/> (display name resolved from the
-    /// Person/Organization details). Batched — replaces the cross-module navigation projections Finance
-    /// read DTOs used to build via <c>.Include(...)</c>. Ids with no matching contact are absent.
+    /// Person/Organization details). Batched, so Finance read DTOs need no cross-module
+    /// <c>.Include(...)</c>. Ids with no matching contact are absent.
     /// </summary>
     Task<IReadOnlyDictionary<Guid, ContactRef>> ResolveRefsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
 
@@ -40,19 +40,19 @@ public interface IContactLookup
     /// read DTOs embed — <c>ExistingTransaction.Contact</c>. Ids with no matching contact are absent.
     ///
     /// <para>
-    /// <b>It used to return the full <see cref="ExistingContact"/>, and that was a cross-claim leak
-    /// waiting to widen</b> (issue #48 §10.2). Its three consumers —
+    /// <b>Not the full <see cref="ExistingContact"/>: that would be a cross-claim leak waiting to
+    /// widen</b> (issue #48 §10.2). Its three consumers —
     /// <c>TransactionService.EnrichContactsAsync</c>, <c>AccountService</c> and
     /// <c>BudgetService</c> — sit behind <c>transactions.read</c>, <c>accounts.read</c> and
-    /// <c>budgets.read</c>, none of which is <c>contacts.read</c>; so every contact field reached a
+    /// <c>budgets.read</c>, none of which is <c>contacts.read</c>; so every contact field would reach a
     /// caller holding no <c>contacts.*</c> claim at all, and the alias list, middle name and
-    /// lifecycle dates would have joined them the moment anyone added
+    /// lifecycle dates would join them the moment anyone added
     /// <c>.Include(c =&gt; c.Aliases)</c> to the query behind it.
     /// </para>
     ///
     /// <para>
     /// The narrowing is structural for the same reason <see cref="ContactRef"/> is: a member-level
-    /// assertion over <see cref="ContactRef"/> alone would have passed green throughout. Widen this
+    /// assertion over <see cref="ContactRef"/> alone would pass green. Widen this
     /// return type and the leak comes back.
     /// </para>
     /// </summary>
@@ -62,7 +62,7 @@ public interface IContactLookup
     /// The ids of contacts whose resolved display name contains <paramref name="term"/> (case-insensitive).
     /// Used by Finance list endpoints that filter/sort by a linked contact's name (e.g. contracts by
     /// insurer) — the caller pre-resolves ids here, then filters its own table by <c>Contains(id)</c>.
-    /// A JOIN would also work now that finance and journal share one context; see the call sites for why
+    /// A JOIN would also work, as finance and journal share one context; see the call sites for why
     /// swapping to one is a separate change.
     /// </summary>
     Task<IReadOnlyList<Guid>> SearchIdsByNameAsync(string term, CancellationToken cancellationToken = default);

@@ -61,7 +61,7 @@ public static class FileAnalysisServiceCollectionExtensions
             // earlier sit further out, so a missing or unreadable credential throws once here rather than
             // being retried and counted against the circuit breaker. A credential fault is not transient.
             .AddHttpMessageHandler<FileAnalysisApiKeyHandler>()
-            // A transient 429/503 from the provider used to surface as a hard failure (issue #382).
+            // A transient 429/503 from the provider is retried rather than a hard failure (issue #382).
             // Retries are safe: both call sites treat a failure as a recorded job/match failure, not a
             // partial write. Up to 3 HTTP attempts per run (MaxRetryAttempts = 2), each only after a
             // transient failure — "at most once" in issue #444 applies to RUNS, not to attempts.

@@ -5,8 +5,7 @@ namespace Odyssey.Core.Journal.Interop;
 
 /// <summary>
 /// Shared upload-reading and content-type validation for the ICS/vCard import pipelines
-/// (Calendar/JournalEntry/Task/Contact, architect finding F-9). Previously reimplemented
-/// byte-for-byte in each of the four services.
+/// (Calendar/JournalEntry/Task/Contact, architect finding F-9).
 /// </summary>
 internal static class ImportFileReader
 {

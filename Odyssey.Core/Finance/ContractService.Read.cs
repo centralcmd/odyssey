@@ -76,7 +76,7 @@ public partial class ContractService
                 // fifth correlated subquery in the one list query, never a second grouped read.
                 SmartTagCount = c.SmartTags.Count,
                 // Contact id of the first institution party (issue #325); its display name is resolved
-                // after materialisation via the contact lookup (Contact now lives in OdysseyContext).
+                // after materialisation via the contact lookup.
                 InstitutionContactId = c.Parties
                     .Where(p => p.ContactId != null)
                     .OrderBy(p => p.ContractPartyId)

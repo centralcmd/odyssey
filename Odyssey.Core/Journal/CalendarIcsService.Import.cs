@@ -225,7 +225,7 @@ public partial class CalendarIcsService
     /// </param>
     /// <param name="allowRemovals">
     /// Whether the import may remove what a cancelled component matches, and apply a series change that removes a stored
-    /// row or discards a stored exception (issue #519 §5.7, the renamed and broadened opt-in).
+    /// row or discards a stored exception (issue #519 §5.7).
     /// </param>
     /// <param name="canDelete">
     /// Whether the importer holds <c>calendar.delete</c>, evaluated once from the request principal. With

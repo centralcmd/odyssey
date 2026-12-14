@@ -42,7 +42,7 @@ public enum ProfileImageRemoval
 /// </para>
 ///
 /// <para>
-/// <b>The write endpoints take no user id in route or body at all</b> (issue #94 §10.1). Unlike the
+/// <b>The write endpoints take no user id in route or body at all</b>. Unlike the
 /// finance domain — a shared workspace with no per-row owner — a profile picture is per-user owned
 /// data and a genuine IDOR surface, so the mitigation is structural rather than a check: there is no
 /// id to tamper with and no authorization comparison to forget.
