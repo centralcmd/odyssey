@@ -76,3 +76,7 @@ next one going ahead, runs never overlapping. Rules:
   MET pauses every feed (`WeatherFeedProviderState`, at most 24 h). The run log carries the feed counters
   (`FeedRequestsAttempted`, `FeedRequestsFailed`, `FeedBackfillRequests`, `AlertsStored`, `AstronomyDaysStored`,
   `AirQualityStepsStored`).
+- **The observation pass also runs the hourly measured weather step** (issue #724), in the same call as the daily step
+  and only when that sent no request, so a call still sends at most one Frost request. A Frost `429` on any call raises
+  the persisted, instance-wide `WeatherFrostPause`; while it holds, the observation pass and the catalogue fill are
+  skipped. See [locations-and-weather.md](locations-and-weather.md).

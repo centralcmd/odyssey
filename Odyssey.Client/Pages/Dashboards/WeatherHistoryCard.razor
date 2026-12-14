@@ -6,7 +6,8 @@
     WeatherHistoryChartCard; docs/components-weather.md "Dashboard — weather history card"). The exchange-rate card
     with weather in it: the same OdsHistoryChartCard, ranges and resolutions, charting one weather point's stored
     history from GET /api/weather/history (issue #710), which folds every period on the server. Hourly asks for
-    resolution Hour and charts air quality hour by hour, each point at its local time (the only store kept hourly).
+    resolution Hour and charts the two stores kept hour by hour, each point at its local time: air quality, and measured
+    weather for a point with hourly history on (issue #724: Temperature, Precipitation, Wind and Gusts; no high or low).
 
     The picker offers the measures the point has values for in the period (observed temperature, precipitation and
     wind; sun and moon times, daylight and moon illumination; the air-quality index and concentrations — a forecast,

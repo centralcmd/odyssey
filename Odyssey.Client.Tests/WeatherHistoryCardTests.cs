@@ -277,10 +277,12 @@ public class WeatherHistoryCardTests
 
         var about = cut.Find("[id^='hcc-about-']").TextContent;
         Assert.StartsWith("Oslo · hourly · last 12 months.", about);
-        Assert.Contains("Hourly offers air quality only: weather, sun and moon are stored a value per day.", about);
+        Assert.Contains("Each hour as stored, never folded. High and low are a day’s, so they are offered at Daily and coarser; sun and moon are a value per day.", about);
         Assert.DoesNotContain("folds its days", about);
+        // Oslo measures nothing (no MeasuredFrom), so there is no "a value per day" line to add.
+        Assert.DoesNotContain("keeps its measured weather a value per day", about);
 
-        // Mean temperature, not offered at Hourly, is still kept behind the new pick.
+        // Mean temperature, with no measured hour in this answer, is still kept behind the new pick.
         var mean = WeatherHistoryMeasures.All[WeatherHistoryMeasures.MeanTempC].Field;
         Mock.Get(h.Ctx.Services.GetRequiredService<IPageStateService>()).Verify(ps => ps.QueueSave(
             "journal-dashboard-weather-history-page",
@@ -305,7 +307,7 @@ public class WeatherHistoryCardTests
         var cut = h.Ctx.Render<WeatherHistoryCard>();
         cut.WaitForAssertion(() => Assert.Contains("Mean temperature", cut.Find(".odc-sc-leg").TextContent));
 
-        // Hourly offers air quality only: mean temperature, the default pick, is not drawn and nothing replaces it.
+        // No measured hour in the answer: mean temperature, the default pick, is not drawn and nothing replaces it.
         HistoryAnswers(h, Ok(HourResponse(Hour(new DateTimeOffset(2026, 11, 9, 9, 0, 0, TimeSpan.FromHours(1)), 1.4m))));
         await ApplyAsync(cut, Settings(Oslo, interval: OdsChartInterval.Hourly));
         cut.WaitForAssertion(() => Assert.Contains("Choose one or more measures", cut.Markup));
@@ -315,6 +317,82 @@ public class WeatherHistoryCardTests
         HistoryAnswers(h, Ok(Response(Period(Today, 1m))));
         await ApplyAsync(cut, Settings(Oslo, interval: OdsChartInterval.Weekly));
         cut.WaitForAssertion(() => Assert.Contains("Mean temperature", cut.Find(".odc-sc-leg").TextContent));
+    }
+
+    private static WeatherHistoryPeriod MeasuredHour(DateTimeOffset at, decimal temperature, decimal precipitation, decimal wind, decimal gust) => new()
+    {
+        Start = DateOnly.FromDateTime(at.DateTime),
+        End = DateOnly.FromDateTime(at.DateTime),
+        At = at,
+        ObservedHours = 1,
+        MeanTempC = temperature,
+        PrecipitationMm = precipitation,
+        MeanWindSpeedMps = wind,
+        MaxWindGustMps = gust,
+    };
+
+    [Fact]
+    public async Task Hourly_offers_the_measured_hours_relabelled_and_names_where_each_plotted_group_came_from()
+    {
+        var offset = TimeSpan.FromHours(1);
+        var response = HourResponse(
+            MeasuredHour(new DateTimeOffset(2026, 11, 9, 9, 0, 0, offset), 4.2m, 0.4m, 6.1m, 11.3m),
+            MeasuredHour(new DateTimeOffset(2026, 11, 9, 10, 0, 0, offset), 4.6m, 0m, 5.8m, 10.9m));
+        response.History!.HourlyStations =
+        [
+            new WeatherHourlyStationRef { Group = WeatherMeasureGroup.Temperature, Name = "Oslo - Blindern", DistanceKm = 3, SameAsDaily = true },
+            new WeatherHourlyStationRef { Group = WeatherMeasureGroup.Precipitation, Name = "Oslo - Bygdøy", DistanceKm = 5, SameAsDaily = false },
+            new WeatherHourlyStationRef { Group = WeatherMeasureGroup.Wind, Name = null, DistanceKm = 9, SameAsDaily = false },
+        ];
+        var h = NewContext(Options(), Response(Period(Today, 1m)), preferred: Oslo);
+        await using var _ = h.Ctx;
+        var cut = h.Ctx.Render<WeatherHistoryCard>();
+        cut.WaitForAssertion(() => Assert.Contains("Mean temperature", cut.Find(".odc-sc-leg").TextContent));
+        HistoryAnswers(h, Ok(response));
+
+        await ApplyAsync(cut, Settings(Oslo, OdsChartView.Both, OdsChartInterval.Hourly));
+
+        // The kept Mean temperature pick is the hour's own value now, under its hourly label; High and Low are a day's.
+        cut.WaitForAssertion(() => Assert.Contains("Temperature", cut.Find(".odc-sc-leg").TextContent));
+        Assert.DoesNotContain("Mean temperature", cut.Find(".odc-sc-leg").TextContent);
+        var offered = cut.FindComponent<OdsTermHistoryChart>().Instance.Series.Select(x => (x.Key, x.Label)).ToList();
+        Assert.Equal(
+            [("MeanTempC", "Temperature"), ("PrecipitationMm", "Precipitation"), ("MeanWindSpeedMps", "Wind"), ("MaxWindGustMps", "Gusts")],
+            offered);
+        Assert.Contains("Temperature (°C)", cut.Find(".odc-thc-scroll thead").TextContent);
+
+        var about = cut.Find("[id^='hcc-about-']").TextContent;
+        Assert.Contains("Weather: measured by MET Norway (Frost) · each hour, in the point’s local time.", about);
+        Assert.DoesNotContain("UTC days", about);
+        // Only the plotted group's station, without any station id.
+        Assert.Contains("Hourly temperature: Oslo - Blindern, 3 km away — the same station as the daily values.", about);
+        Assert.DoesNotContain("Hourly precipitation", about);
+
+        var wind = WeatherHistoryMeasures.All[WeatherHistoryMeasures.MeanWindSpeedMps].Field;
+        var precipitation = WeatherHistoryMeasures.All[WeatherHistoryMeasures.PrecipitationMm].Field;
+        await cut.InvokeAsync(() => cut.FindComponent<OdsTermHistoryChart>().Instance.SelectedChanged.InvokeAsync([wind, precipitation]));
+        cut.WaitForAssertion(() => Assert.Contains(
+            "Hourly precipitation: Oslo - Bygdøy, 5 km away — another station than the daily values.", cut.Find("[id^='hcc-about-']").TextContent));
+        Assert.Contains("Hourly wind: a MET station, 9 km away — another station than the daily values.", cut.Find("[id^='hcc-about-']").TextContent);
+    }
+
+    [Fact]
+    public void A_point_that_measures_days_but_has_no_hours_says_hourly_history_is_turned_on_per_point()
+    {
+        var response = HourResponse(Hour(new DateTimeOffset(2026, 11, 9, 9, 0, 0, TimeSpan.FromHours(1)), 1.4m));
+        var aqi = WeatherHistoryMeasureVisuals.All.Single(m => m.Index == WeatherHistoryMeasures.Aqi);
+
+        var measuring = WeatherHistoryCard.AboutLinesFor("Oslo", WeatherHistoryCard.DefaultRange, OdsChartInterval.Hourly,
+            response, [aqi], measuredFrom: new DateOnly(2024, 1, 1));
+        var notMeasuring = WeatherHistoryCard.AboutLinesFor("Oslo", WeatherHistoryCard.DefaultRange, OdsChartInterval.Hourly,
+            response, [aqi], measuredFrom: null);
+
+        const string Line = "Oslo keeps its measured weather a value per day: hourly history is turned on per weather point, in Weather points";
+        Assert.Contains(Line, measuring);
+        Assert.DoesNotContain(Line, notMeasuring);
+        // Never at a daily resolution, which always has the daily values.
+        Assert.DoesNotContain(Line, WeatherHistoryCard.AboutLinesFor("Oslo", WeatherHistoryCard.DefaultRange, OdsChartInterval.Daily,
+            response, [aqi], measuredFrom: new DateOnly(2024, 1, 1)));
     }
 
     [Fact]

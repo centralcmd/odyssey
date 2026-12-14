@@ -40,7 +40,8 @@ public partial class SettingsPage
                 Unit: "min"),
             new("weatherMaxTrackedPoints", "format_list_numbered", "Points on a schedule",
                 "How many weather points may refresh their forecast in the background. Others are fetched only "
-                + "when someone looks. Lowering it pauses the most recently enabled ones first.",
+                + "when someone looks. Lowering it pauses the most recently enabled ones first. The same number "
+                + "limits how many points may keep hourly history.",
                 SettingClaim.Count, SettingControl.Number,
                 Min: SystemSettingsBounds.WeatherMaxTrackedPointsMin, Max: SystemSettingsBounds.WeatherMaxTrackedPointsMax,
                 Field: nameof(SystemSettingsUpdate.WeatherMaxTrackedPoints),
@@ -92,6 +93,14 @@ public partial class SettingsPage
                 Field: nameof(SystemSettingsUpdate.WeatherFeedBackfillDailyLimit),
                 Load: (p, dto) => p.SetIntLoaded("weatherFeedBackfillDailyLimit", dto.WeatherFeedBackfillDailyLimit),
                 Write: (p, req) => req.WeatherFeedBackfillDailyLimit = p.IntRequest("weatherFeedBackfillDailyLimit")),
+            new("weatherHourlyDailyRequestLimit", "schedule", "Daily hourly-history requests",
+                "How many hourly requests one weather point with Hourly history on may send to MET Norway's Frost "
+                + "service each day: station lookups, the re-check of the last week and filling older hours.",
+                SettingClaim.Count, SettingControl.Number,
+                Min: SystemSettingsBounds.WeatherHourlyDailyRequestLimitMin, Max: SystemSettingsBounds.WeatherHourlyDailyRequestLimitMax,
+                Field: nameof(SystemSettingsUpdate.WeatherHourlyDailyRequestLimit),
+                Load: (p, dto) => p.SetIntLoaded("weatherHourlyDailyRequestLimit", dto.WeatherHourlyDailyRequestLimit),
+                Write: (p, req) => req.WeatherHourlyDailyRequestLimit = p.IntRequest("weatherHourlyDailyRequestLimit")),
             new("weatherAlertsLanguage", "translate", "Warning language",
                 "The language MET Norway's warning text is fetched in: en (English) or no (Norwegian). Warnings "
                 + "already stored keep their language.",

@@ -7417,6 +7417,12 @@ namespace Odyssey.Context.Migrations
                         },
                         new
                         {
+                            Key = "WeatherHourlyDailyRequestLimit",
+                            UpdatedAt = new DateTime(2000, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = "48"
+                        },
+                        new
+                        {
                             Key = "WeatherAlertsLanguage",
                             UpdatedAt = new DateTime(2000, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Value = "en"
@@ -8544,6 +8550,17 @@ namespace Odyssey.Context.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Odyssey.Context.WeatherCapGate", b =>
+                {
+                    b.Property<string>("Name")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.HasKey("Name");
+
+                    b.ToTable("WeatherCapGates");
+                });
+
             modelBuilder.Entity("Odyssey.Context.WeatherDay", b =>
                 {
                     b.Property<Guid>("WeatherPointId")
@@ -8864,6 +8881,74 @@ namespace Odyssey.Context.Migrations
                     b.ToTable("WeatherForecastSteps");
                 });
 
+            modelBuilder.Entity("Odyssey.Context.WeatherHourlyStation", b =>
+                {
+                    b.Property<Guid>("WeatherPointId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("Group")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("AltitudeMeters")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("DistanceKm")
+                        .HasPrecision(5, 1)
+                        .HasColumnType("decimal(5,1)");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<DateTime>("ResolvedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("SameAsDaily")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("StationId")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.HasKey("WeatherPointId", "Group");
+
+                    b.ToTable("WeatherHourlyStations", t =>
+                        {
+                            t.HasCheckConstraint("CK_WeatherHourlyStations_GroupKnown", "`Group` IN (0, 1, 2)");
+                        });
+                });
+
+            modelBuilder.Entity("Odyssey.Context.WeatherHourlyStationCandidate", b =>
+                {
+                    b.Property<Guid>("WeatherPointId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("Group")
+                        .HasColumnType("int");
+
+                    b.Property<string>("StationId")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<int?>("AltitudeMeters")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("DistanceKm")
+                        .HasPrecision(5, 1)
+                        .HasColumnType("decimal(5,1)");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.HasKey("WeatherPointId", "Group", "StationId");
+
+                    b.ToTable("WeatherHourlyStationCandidates", t =>
+                        {
+                            t.HasCheckConstraint("CK_WeatherHourlyStationCandidates_GroupKnown", "`Group` IN (0, 1, 2)");
+                        });
+                });
+
             modelBuilder.Entity("Odyssey.Context.WeatherObservation", b =>
                 {
                     b.Property<Guid>("WeatherObservationId")
@@ -8958,6 +9043,86 @@ namespace Odyssey.Context.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Odyssey.Context.WeatherObservationHour", b =>
+                {
+                    b.Property<Guid>("WeatherPointId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("HourUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("SiteVersion")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("AirTemperatureC")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("decimal(4,1)");
+
+                    b.Property<DateTime>("FetchedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<decimal?>("MaxWindGustMps")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("decimal(4,1)");
+
+                    b.Property<decimal?>("PrecipitationMm")
+                        .HasPrecision(5, 1)
+                        .HasColumnType("decimal(5,1)");
+
+                    b.Property<string>("PrecipitationStationId")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("TemperatureStationId")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<decimal?>("WindSpeedMps")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("decimal(4,1)");
+
+                    b.Property<string>("WindStationId")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.HasKey("WeatherPointId", "HourUtc", "SiteVersion");
+
+                    b.ToTable("WeatherObservationHours", t =>
+                        {
+                            t.HasCheckConstraint("CK_WeatherObservationHours_Gust", "`MaxWindGustMps` IS NULL OR `MaxWindGustMps` BETWEEN 0 AND 120");
+
+                            t.HasCheckConstraint("CK_WeatherObservationHours_OnTheHour", "MINUTE(`HourUtc`) = 0 AND SECOND(`HourUtc`) = 0");
+
+                            t.HasCheckConstraint("CK_WeatherObservationHours_Precipitation", "`PrecipitationMm` IS NULL OR `PrecipitationMm` BETWEEN 0 AND 500");
+
+                            t.HasCheckConstraint("CK_WeatherObservationHours_Temperature", "`AirTemperatureC` IS NULL OR `AirTemperatureC` BETWEEN -90 AND 60");
+
+                            t.HasCheckConstraint("CK_WeatherObservationHours_WindSpeed", "`WindSpeedMps` IS NULL OR `WindSpeedMps` BETWEEN 0 AND 120");
+                        });
+                });
+
+            modelBuilder.Entity("Odyssey.Context.WeatherObservationHourCoverage", b =>
+                {
+                    b.Property<Guid>("WeatherPointId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("SiteVersion")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("FromDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("ToDate")
+                        .HasColumnType("date");
+
+                    b.HasKey("WeatherPointId", "SiteVersion", "FromDate");
+
+                    b.ToTable("WeatherObservationHourCoverages", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_WeatherObservationHourCoverages_Order", "`ToDate` >= `FromDate`");
+                        });
+                });
+
             modelBuilder.Entity("Odyssey.Context.WeatherObservationStation", b =>
                 {
                     b.Property<string>("StationId")
@@ -9030,6 +9195,12 @@ namespace Odyssey.Context.Migrations
 
                     b.Property<bool>("HistoryEnabled")
                         .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("HourlyHistoryEnabled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<DateTime?>("HourlyHistoryEnabledAt")
+                        .HasColumnType("datetime(6)");
 
                     b.Property<bool>("IsTracked")
                         .HasColumnType("tinyint(1)");
@@ -9125,6 +9296,29 @@ namespace Odyssey.Context.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("varchar(64)");
 
+                    b.Property<DateOnly?>("HourlyBudgetDateUtc")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("HourlyCheckedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("HourlyChunkCeilingDays")
+                        .HasColumnType("int");
+
+                    b.Property<int>("HourlyChunkDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(7);
+
+                    b.Property<int>("HourlyConsecutiveFailures")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("HourlyFailureKind")
+                        .HasColumnType("int");
+
+                    b.Property<int>("HourlyRequestsUsed")
+                        .HasColumnType("int");
+
                     b.Property<DateTime?>("LastForecastSuccessUtc")
                         .HasColumnType("datetime(6)");
 
@@ -9135,6 +9329,9 @@ namespace Odyssey.Context.Migrations
                         .HasColumnType("datetime(6)");
 
                     b.Property<DateTime?>("NextForecastFetchAfterUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("NextHourlyFetchAfterUtc")
                         .HasColumnType("datetime(6)");
 
                     b.Property<DateTime?>("NextObservationFetchAfterUtc")
@@ -9155,7 +9352,10 @@ namespace Odyssey.Context.Migrations
 
                     b.HasKey("WeatherPointId");
 
-                    b.ToTable("WeatherPointSchedules");
+                    b.ToTable("WeatherPointSchedules", t =>
+                        {
+                            t.HasCheckConstraint("CK_WeatherPointSchedules_HourlyChunk", "`HourlyChunkDays` BETWEEN 1 AND 31 AND `HourlyRequestsUsed` >= 0 AND `HourlyConsecutiveFailures` >= 0");
+                        });
                 });
 
             modelBuilder.Entity("Odyssey.Context.WeatherPointSite", b =>
@@ -9195,6 +9395,26 @@ namespace Odyssey.Context.Migrations
                     b.ToTable("WeatherPointSites", t =>
                         {
                             t.HasCheckConstraint("CK_WeatherPointSites_VersionPositive", "`SiteVersion` >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("Odyssey.Context.WeatherProviderPause", b =>
+                {
+                    b.Property<string>("Provider")
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<DateTime>("PausedUntilUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("Reason")
+                        .HasColumnType("int");
+
+                    b.HasKey("Provider");
+
+                    b.ToTable("WeatherProviderPauses", t =>
+                        {
+                            t.HasCheckConstraint("CK_WeatherProviderPauses_Reason", "`Reason` = 3");
                         });
                 });
 
@@ -11729,6 +11949,24 @@ namespace Odyssey.Context.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Odyssey.Context.WeatherHourlyStation", b =>
+                {
+                    b.HasOne("Odyssey.Context.WeatherPoint", null)
+                        .WithMany()
+                        .HasForeignKey("WeatherPointId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Odyssey.Context.WeatherHourlyStationCandidate", b =>
+                {
+                    b.HasOne("Odyssey.Context.WeatherPoint", null)
+                        .WithMany()
+                        .HasForeignKey("WeatherPointId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Odyssey.Context.WeatherObservation", b =>
                 {
                     b.HasOne("Odyssey.Context.WeatherPoint", null)
@@ -11739,6 +11977,24 @@ namespace Odyssey.Context.Migrations
                 });
 
             modelBuilder.Entity("Odyssey.Context.WeatherObservationCoverage", b =>
+                {
+                    b.HasOne("Odyssey.Context.WeatherPoint", null)
+                        .WithMany()
+                        .HasForeignKey("WeatherPointId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Odyssey.Context.WeatherObservationHour", b =>
+                {
+                    b.HasOne("Odyssey.Context.WeatherPoint", null)
+                        .WithMany()
+                        .HasForeignKey("WeatherPointId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Odyssey.Context.WeatherObservationHourCoverage", b =>
                 {
                     b.HasOne("Odyssey.Context.WeatherPoint", null)
                         .WithMany()

@@ -409,7 +409,7 @@ public partial class WeatherPointsUiTests
         Assert.DoesNotContain("More from MET Norway", cut.Markup);
         Assert.Empty(cut.FindAll("[role=group].wx-feeds-group"));
         var toggles = cut.FindAll(".wx-toggle .wx-toggle-label").Select(l => l.TextContent.Trim()).ToList();
-        Assert.Equal(["Forecast", "Refresh on a schedule", "Air quality", "Weather warnings", "Sun", "Moon", "Historical data"], toggles);
+        Assert.Equal(["Forecast", "Refresh on a schedule", "Air quality", "Weather warnings", "Sun", "Moon", "Historical data", "Hourly history"], toggles);
     }
 
     // ── AC 20: the purge dialog's copy ───────────────────────────────────────────────────────────────

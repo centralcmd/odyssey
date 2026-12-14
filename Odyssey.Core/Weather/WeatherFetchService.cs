@@ -90,6 +90,7 @@ public sealed class WeatherFetchService
     private readonly TimeProvider time;
     private readonly ILogger<WeatherFetchService> logger;
     private readonly IWeatherStationCatalogue? catalogue;
+    private readonly IWeatherFrostPause? pause;
 
     public WeatherFetchService(
         OdysseyContext context,
@@ -99,9 +100,11 @@ public sealed class WeatherFetchService
         ISecretSettingsReader secrets,
         TimeProvider? time = null,
         ILogger<WeatherFetchService>? logger = null,
-        IWeatherStationCatalogue? catalogue = null)
+        IWeatherStationCatalogue? catalogue = null,
+        IWeatherFrostPause? pause = null)
     {
         this.catalogue = catalogue;
+        this.pause = pause;
         this.context = context;
         this.forecasts = forecasts;
         this.observations = observations;
@@ -440,6 +443,7 @@ public sealed class WeatherFetchService
             {
                 tally?.Fail(lookup.FailureKind ?? WeatherFetchFailureKind.ProviderError);
                 RecordObservationFailure(schedule, lookup.FailureKind ?? WeatherFetchFailureKind.ProviderError, lookup.RetryAfter, now);
+                await RaisePauseAsync(lookup.FailureKind, lookup.RetryAfter, now, cancellationToken);
                 await FencedSaveAsync(schedule, site.SiteVersion, WeatherHalf.History, cancellationToken);
                 return secret.State;
             }
@@ -471,6 +475,27 @@ public sealed class WeatherFetchService
 
             // A group that gained a station measures every window again: its days so far are empty. Only the current
             // site's coverage goes, in this same fenced save (issue #436 §3.3 step 2).
+            // The hourly match prefers the daily station, so a new daily station re-runs the group's hourly match
+            // (issue #724 §9). A group that had an hourly station may get another one: the current site's hourly
+            // coverage goes in this same save, so every window is measured again under the merge rule's re-fetch.
+            if (changed)
+            {
+                var hourly = await context.WeatherHourlyStations
+                    .Where(h => h.WeatherPointId == pointId && h.Group == group)
+                    .ToListAsync(cancellationToken);
+                context.WeatherHourlyStations.RemoveRange(hourly);
+                context.WeatherHourlyStationCandidates.RemoveRange(await context.WeatherHourlyStationCandidates
+                    .Where(h => h.WeatherPointId == pointId && h.Group == group)
+                    .ToListAsync(cancellationToken));
+                if (hourly.Any(h => h.StationId is not null))
+                {
+                    context.WeatherObservationHourCoverages.RemoveRange(await context.WeatherObservationHourCoverages
+                        .Where(c => c.WeatherPointId == pointId && c.SiteVersion == site.SiteVersion)
+                        .ToListAsync(cancellationToken));
+                    schedule.HourlyChunkCeilingDays = null;
+                }
+            }
+
             if (changed && found is not null && schedule.ObservationsCheckedThroughDate is not null)
             {
                 context.WeatherObservationCoverages.RemoveRange(coverage);
@@ -513,6 +538,7 @@ public sealed class WeatherFetchService
         {
             tally?.Fail(fetched.FailureKind ?? WeatherFetchFailureKind.ProviderError);
             RecordObservationFailure(schedule, fetched.FailureKind ?? WeatherFetchFailureKind.ProviderError, fetched.RetryAfter, now);
+            await RaisePauseAsync(fetched.FailureKind, fetched.RetryAfter, now, cancellationToken);
             await FencedSaveAsync(schedule, site.SiteVersion, WeatherHalf.History, cancellationToken);
             return secret.State;
         }
@@ -754,6 +780,15 @@ public sealed class WeatherFetchService
         return inserted;
     }
 
+    /// <summary>A rate limit on any Frost call pauses every Frost call of the instance (issue #724 §3.1).</summary>
+    private async Task RaisePauseAsync(WeatherFetchFailureKind? kind, TimeSpan? retryAfter, DateTime now, CancellationToken cancellationToken)
+    {
+        if (kind == WeatherFetchFailureKind.RateLimited && pause is not null)
+        {
+            await pause.RaiseAsync(retryAfter, now, cancellationToken);
+        }
+    }
+
     private static void RecordObservationFailure(
         WeatherPointSchedule schedule, WeatherFetchFailureKind kind, TimeSpan? retryAfter, DateTime now)
     {
@@ -982,6 +1017,9 @@ public sealed class WeatherObservationTally
     public int DaysStored { get; private set; }
 
     public WeatherFetchFailureKind? FailureKind { get; private set; }
+
+    /// <summary>A Frost answer was a 429: the tick's Frost pass stops, as the shared pause now holds.</summary>
+    public bool RateLimited => FailureKind == WeatherFetchFailureKind.RateLimited;
 
     internal void Attempt() => Attempted++;
 
