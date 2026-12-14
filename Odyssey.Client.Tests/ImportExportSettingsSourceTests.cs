@@ -32,7 +32,7 @@ public class ImportExportSettingsSourceTests
 
     /// <summary>
     /// The four import dialogs must read the effective limit from <c>IImportLimitsCache</c>, never a
-    /// compile-time <c>XxxApiClient.MaxImportBytes</c> constant directly — that fallback now lives in
+    /// compile-time <c>XxxApiClient.MaxImportBytes</c> constant directly — that fallback lives in
     /// exactly one place, <c>ImportLimitsCache.Fallback</c> (issue #343 fe C3/C4).
     /// </summary>
     [Fact]

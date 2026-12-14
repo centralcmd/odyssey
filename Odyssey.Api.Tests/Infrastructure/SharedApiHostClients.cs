@@ -8,7 +8,7 @@ namespace Odyssey.Api.Tests.Infrastructure;
 ///
 /// <para>
 /// <b>Why.</b> Booting a host (DI, EF InMemory <c>EnsureCreated</c>, file-storage verification) costs far more than
-/// a test body, and the caller's claims used to be fixed per factory, so nearly every test built its own. Now the
+/// a test body, and claims fixed per factory would make nearly every test build its own. So the
 /// factory's default caller can be changed per test (<see cref="ForCaller{T}"/>), and a client from
 /// <see cref="ClientFor"/> sends <see cref="TestAuthHandler.PermissionsOverrideHeader"/> (and optionally
 /// <see cref="TestAuthHandler.ActorOverrideHeader"/>) on every request. Either way <see cref="TestAuthHandler"/>

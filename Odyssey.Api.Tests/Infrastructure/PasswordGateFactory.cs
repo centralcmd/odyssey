@@ -121,8 +121,8 @@ public class PasswordGateFactory : WebApplicationFactory<Program>
         // roles that seed carries are what a principal's permission claims hang off.
         await context.Database.EnsureCreatedAsync();
 
-        // Claims themselves are no longer part of the model seed — they are reconciled at runtime by the
-        // migrations job, because a positional HasData seed made every claim addition a hand-written
+        // Claims themselves are not part of the model seed — they are reconciled at runtime by the
+        // migrations job, because a positional HasData seed would make every claim addition a hand-written
         // migration. These fixtures sign in for real rather than through TestAuthHandler, so without
         // this the principal carries a role and no permissions, and every gated endpoint answers 403.
         await new RoleClaimSeeder(Services, NullLogger<RoleClaimSeeder>.Instance)

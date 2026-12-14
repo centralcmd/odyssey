@@ -122,9 +122,9 @@ public class EstimateEffectiveDatingTests
         new(@"OrderByDescending\(\s*(\w+)\s*=>\s*\1\.EffectiveFrom\b", RegexOptions.Compiled);
 
     /// <summary>
-    /// The same supersession order restated ascending (issue #214 D10). The net-worth history used to
-    /// write <c>OrderBy(row =&gt; row.EffectiveFrom).ThenBy(row =&gt; row.CreatedAtUtc)</c> over its
-    /// materialized rows, which the descending pattern alone never caught; its sanctioned home is now
+    /// The same supersession order restated ascending (issue #214 D10), as in
+    /// <c>OrderBy(row =&gt; row.EffectiveFrom).ThenBy(row =&gt; row.CreatedAtUtc)</c> over materialized
+    /// rows, which the descending pattern alone never catches; its sanctioned home is
     /// <c>EffectiveDatedExtensions.OrderByEffectiveAscending</c>.
     /// </summary>
     private static readonly Regex AscendingSupersessionOrdering =

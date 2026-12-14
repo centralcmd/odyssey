@@ -24,8 +24,8 @@ namespace Odyssey.Client.Tests;
 public class OdsLineChartTests
 {
     // The plot geometry OdsLineChart declares. A marker outside [yTop, yBot] is off the plot; a
-    // marker past ViewBoxHeight is off the drawing surface entirely, which is what a negative value
-    // used to do (issue #90's second blocking observation).
+    // marker past ViewBoxHeight is off the drawing surface entirely, where an unclamped negative value
+    // lands (issue #90's second blocking observation).
     private const double YTop = 28, YBot = 212, ViewBoxHeight = 252;
 
     private static BunitContext NewContext()

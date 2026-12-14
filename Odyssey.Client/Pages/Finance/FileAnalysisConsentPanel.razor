@@ -117,8 +117,7 @@
 @code {
     /// <summary>
     /// The processor disclosure to render. Supplied by the DIALOG, not fetched here: this panel is
-    /// deliberately presentational — parameters only, no injection, no lifecycle — since it was split
-    /// out of FileAnalysisDialog in #373 for exactly that reason.
+    /// deliberately presentational — parameters only, no injection, no lifecycle (issue #373).
     /// </summary>
     [Parameter, EditorRequired] public FileAnalysisDisclosureDto Disclosure { get; set; } = default!;
 

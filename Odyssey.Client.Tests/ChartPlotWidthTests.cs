@@ -202,8 +202,8 @@ public class ChartPlotWidthTests
     }
 
     /// <summary>
-    /// The hover readout is positioned as a percentage of the plot width. It used to be <c>Sx / 10</c>,
-    /// which assumed a 1000-unit width; at 300 the last point would have read 26.8% instead of 89.3%.
+    /// The hover readout is positioned as a percentage of the plot width, never <c>Sx / 10</c>, which
+    /// assumes a 1000-unit width; at 300 the last point would read 26.8% instead of 89.3%.
     /// </summary>
     [Fact]
     public async Task The_readout_is_placed_as_a_share_of_the_measured_width()

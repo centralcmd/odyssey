@@ -11,9 +11,8 @@ namespace Odyssey.IntegrationTests;
 /// </summary>
 /// <remarks>
 /// <para>
-/// These columns were bare strings for as long as identity lived in its own context, so deleting a
-/// user left every one of them naming an account that no longer existed. Folding the contexts together
-/// made them declarable, and each one is <c>SET NULL</c>: the rows are SHARED data — a household's
+/// As bare strings these columns would keep naming an account after its user is deleted. One context
+/// makes them declarable as foreign keys, and each one is <c>SET NULL</c>: the rows are SHARED data — a household's
 /// photos, journal and attachments — so they must survive the departure of whoever touched them, with
 /// the attribution dropped rather than the record. <c>RESTRICT</c> would instead make anyone who has
 /// ever created something undeletable, and <c>CASCADE</c> would destroy the shared record.

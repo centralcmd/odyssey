@@ -76,7 +76,7 @@ public class ExchangeRateHistoryCardTests
     private static ApiResult<ExchangeRateHistory> Ok(ExchangeRateHistory history) =>
         ApiResult<ExchangeRateHistory>.Success(history, HttpStatusCode.OK);
 
-    /// <summary>What the info button says, as its description: the text the foot used to carry.</summary>
+    /// <summary>What the info button says, as its description.</summary>
     private static string About<T>(IRenderedComponent<T> cut) where T : Microsoft.AspNetCore.Components.IComponent =>
         cut.Find("[id^='hcc-about-']").TextContent;
 

@@ -16,8 +16,8 @@ using Odyssey.Client.Pages.Contacts;
 namespace Odyssey.Client.Tests;
 
 /// <summary>
-/// <c>ContactDraft.Notes</c> still round-trips after <c>RelationshipType</c> was removed from the
-/// draft beside it (issue #52 AC #8, Non-Goal 3).
+/// <c>ContactDraft.Notes</c> round-trips with no <c>RelationshipType</c> beside it in the draft
+/// (issue #52 AC #8, Non-Goal 3).
 /// </summary>
 /// <remarks>
 /// <para>

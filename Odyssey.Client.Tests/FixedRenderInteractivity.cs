@@ -7,7 +7,7 @@ namespace Odyssey.Client.Tests;
 
 /// <summary>
 /// A fixed answer to <see cref="IRenderInteractivity"/>. Registered per bUnit context, so a class that
-/// renders non-interactively no longer shares state with one that renders interactively and neither
+/// renders non-interactively shares no state with one that renders interactively and neither
 /// has to be serialised against the other.
 /// </summary>
 internal sealed class FixedRenderInteractivity(bool isInteractive) : IRenderInteractivity

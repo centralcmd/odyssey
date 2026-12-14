@@ -144,7 +144,7 @@ public class ContractTermSurfaceTests
     /// the final rent or the closing fee is exactly what gets recorded after an agreement has ended.
     ///
     /// <para>
-    /// The section no longer takes an archive flag at all, so this renders an archived contract and
+    /// The section takes no archive flag at all, so this renders an archived contract and
     /// asserts it is indistinguishable from a live one. The per-contract cap is the only thing that
     /// refuses a term write, and it is enforced server-side.
     /// </para>

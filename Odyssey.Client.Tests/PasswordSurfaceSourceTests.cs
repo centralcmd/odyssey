@@ -54,7 +54,7 @@ public class PasswordSurfaceSourceTests
         // guards is a mirror of a server setting, so checking the client half alone would let a
         // future server-side change desynchronise the displayed rules with the test still green.
         // The server half lives in Odyssey.Context, shared by the API and the migrations
-        // job's bootstrap-admin seeder (issue #290) — it is no longer inline in Odyssey.Api/Program.cs.
+        // job's bootstrap-admin seeder (issue #290).
         var policy = File.ReadAllText(
             SourceTree.File(Path.Combine("Odyssey.Context", "PasswordPolicy.cs")));
         var configured = Regex.Match(policy, @"RequiredLength\s*=\s*(\d+)\s*;");

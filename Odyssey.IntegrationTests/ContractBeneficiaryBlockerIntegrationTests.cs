@@ -224,10 +224,10 @@ public class ContractBeneficiaryBlockerIntegrationTests(MariaDbFixture fixture)
     /// </summary>
     /// <remarks>
     /// That second half is the regression this test exists for, and it is an ORDINARY success path
-    /// rather than a race: <c>ClearAndCascadeReferencesAsync</c> used to delete every contract-party
-    /// row unconditionally, so on the detach path the same row was hit by a set-based DELETE and a
-    /// tracked <c>RemoveRange</c> inside one <c>SaveChangesAsync</c>, which EF answers by throwing.
-    /// Excluding <c>Beneficiary</c> from the cascade is what fixes it.
+    /// rather than a race: if <c>ClearAndCascadeReferencesAsync</c> deleted every contract-party row
+    /// unconditionally, the detach path would hit the same row with a set-based DELETE and a tracked
+    /// <c>RemoveRange</c> inside one <c>SaveChangesAsync</c>, which EF answers by throwing. Excluding
+    /// <c>Beneficiary</c> from the cascade is what prevents it.
     /// </remarks>
     [SkippableFact]
     public async Task The_detach_valve_removes_the_beneficiary_row_and_the_contact_in_one_transaction()

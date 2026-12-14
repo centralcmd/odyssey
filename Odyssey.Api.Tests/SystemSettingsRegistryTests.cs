@@ -149,10 +149,10 @@ public class SystemSettingsRegistryTests
     ///
     /// <para>
     /// <strong>It asserts the OUTCOME, not the absence of an exception</strong> (issue #437 AC 33).
-    /// This test used to be <c>Assert.Null(Record.Exception(() =&gt; descriptor.Project(...)))</c>, and
-    /// once <c>Project</c> became non-throwing that assertion could never fail again — reporting green
-    /// while the property it names stopped being checked. Asserting <see cref="ProjectionOutcome.Ok"/>
-    /// restores it and strengthens it: <c>Ok</c> also means each descriptor's <c>DefaultValue</c> lies
+    /// <c>Project</c> does not throw, so <c>Assert.Null(Record.Exception(() =&gt; descriptor.Project(...)))</c>
+    /// could never fail — reporting green while the property it names goes unchecked. Asserting
+    /// <see cref="ProjectionOutcome.Ok"/> checks it, and more: <c>Ok</c> also means each descriptor's
+    /// <c>DefaultValue</c> lies
     /// <em>within its own bound pair</em>, so a default that a future edit puts outside its
     /// <c>[Range]</c> is caught at the seam rather than silently clamped on every read.
     /// </para>

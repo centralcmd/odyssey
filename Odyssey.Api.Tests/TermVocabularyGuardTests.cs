@@ -28,10 +28,10 @@ public class TermVocabularyGuardTests
     /// AC 1 / AC 20 — the cadence enum pinned by LITERAL ordinal, in both directions.
     /// </summary>
     /// <remarks>
-    /// <c>Odyssey.Dtos.Finance</c> held a second cadence enum until the standalone subscriptions
-    /// feature was removed, and the two overlapped by member name while no ordinal did. A mistaken
-    /// cast or a copy-pasted literal changes meaning silently rather than failing to compile, so the
-    /// numbers stay pinned here: a later edit that renumbers one fails the build instead.
+    /// The cadence is stored by ordinal and declared twice — the DTO enum and the context enum, kept in
+    /// lockstep — so a renumbering, a mistaken cast or a copy-pasted literal changes what stored rows mean
+    /// silently rather than failing to compile. The numbers stay pinned here as literals, so an edit that
+    /// renumbers either copy fails this test instead.
     /// </remarks>
     [Fact]
     public void TheCadenceEnum_KeepsItsOrdinals()

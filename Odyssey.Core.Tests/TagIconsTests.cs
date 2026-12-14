@@ -324,9 +324,9 @@ public class TagIconsTests
     }
 
     /// <summary>
-    /// Issue #345 AC 13: the catalogue was renamed from its transaction-only name when four tag types
-    /// came to share it. No type, reference or comment under the old names survives in shipped code —
-    /// a second catalogue under the old name is exactly the drift the rename exists to prevent.
+    /// Issue #345 AC 13: four tag types share one catalogue under a shared name. No type, reference or
+    /// comment under the transaction-only name appears in shipped code — a second catalogue under that
+    /// name is exactly the drift one shared catalogue exists to prevent.
     /// (Applied migrations and their tests are history and keep the names they were written with.)
     /// </summary>
     [Fact]

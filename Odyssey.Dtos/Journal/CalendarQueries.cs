@@ -23,7 +23,7 @@ public sealed class CalendarEventsQueryParams : QueryParams<CalendarEventSortBy>
 
     /// <summary>
     /// The viewer's zone (issue #519 v3 §A): a floating row is matched and ordered by its wall-clock in this zone.
-    /// Defaults to <c>UTC</c>, which is exactly the behaviour before #519.
+    /// Defaults to <c>UTC</c>, so a caller that sends no zone reads floating rows as UTC wall-clocks.
     /// </summary>
     [StringLength(IanaTimeZones.MaxLength)]
     [IanaTimeZone]

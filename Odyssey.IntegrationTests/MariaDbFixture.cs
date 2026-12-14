@@ -229,8 +229,8 @@ public sealed class MariaDbFixture : IAsyncLifetime
         catch (Exception ex)
         {
             // Docker IS reachable and something else went wrong — an image pull, the container start, the
-            // readiness wait, provisioning. That used to become a skip too, so CI went green having run
-            // none of this tier (issue #257). It always fails now.
+            // readiness wait, provisioning. That always fails rather than skipping, or CI would go green
+            // having run none of this tier (issue #257).
             throw TestTierGate.Fault(
                 TestTierGate.Integration, $"MariaDB Testcontainer failed to start or provision: {ex.Message}", ex);
         }

@@ -6,10 +6,9 @@ using Xunit;
 namespace Odyssey.Api.Tests;
 
 /// <summary>
-/// The rate-limit defaults have one source, the options classes (issue #718, DU-12). Before, they were stated twice —
-/// in each constructor and again in <c>appsettings.json</c> — and five sections bound in code had no entry there, so an
-/// operator reading the file saw an incomplete list. The complete list now lives in <c>docs/deployment.md</c>, checked
-/// here against the code.
+/// The rate-limit defaults have one source, the options classes (issue #718, DU-12): a second copy in
+/// <c>appsettings.json</c> would drift from the constructors and show an operator an incomplete list. The complete
+/// list lives in <c>docs/deployment.md</c>, checked here against the code.
 /// </summary>
 [Trait("Category", "SourceLint")]
 public class RateLimitingConfigurationTests

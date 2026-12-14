@@ -485,8 +485,8 @@ public class ContactVCardServiceTests
     [Fact]
     public async Task ManyFoldedContinuationLines_UnfoldInLinearTime()
     {
-        // Regression guard for a quadratic-time bug (issue #338 review): Unfold used to rebuild a
-        // folded line via `result[^1] += raw[1..]`, which reallocates and copies the WHOLE line-so-far
+        // Regression guard for a quadratic-time bug (issue #338 review): rebuilding a folded line
+        // via `result[^1] += raw[1..]` in Unfold reallocates and copies the WHOLE line-so-far
         // on every continuation — O(N^2) for one property folded across N physical lines. RFC 6350
         // §3.2 lets any producer fold anywhere, so a well-formed (if unusual) file could reach this,
         // not just a malicious one. Uses an unrecognized property (never read/length-checked by any

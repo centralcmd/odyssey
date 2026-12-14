@@ -814,7 +814,7 @@ public class OdsSecretSettingFieldTests
     }
 
     /// <summary>
-    /// AC 14 — the combination that matters most and was previously untested. Clearing an
+    /// AC 14 — the combination that matters most. Clearing an
     /// <c>Unreadable</c> DERIVATION key is the point of no return, reached through the button the UI
     /// otherwise presents as the remedy: the ciphertext is still recoverable if the original key ring
     /// can be restored, and Clear deletes it permanently. Both warnings have to be on screen together.

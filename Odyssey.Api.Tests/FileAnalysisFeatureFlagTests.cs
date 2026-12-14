@@ -11,8 +11,8 @@ namespace Odyssey.Api.Tests;
 
 /// <summary>
 /// End-to-end (over HTTP, through the real middleware pipeline) coverage of the file-analysis
-/// feature-disabled path. The controllers no longer catch <c>FileAnalysisDisabledException</c>; the
-/// service throw now bubbles to <c>GlobalExceptionHandler</c>, which depends on the
+/// feature-disabled path. The controllers do not catch <c>FileAnalysisDisabledException</c>; the
+/// service throw bubbles to <c>GlobalExceptionHandler</c>, which depends on the
 /// <c>FeatureDisabledException</c> arm being ordered before the generic <c>DomainException</c> arm. A
 /// controller-only test would bypass that pipeline, so these tests boot the API and assert the wire
 /// contract (503 + <c>application/problem+json</c> + <c>code=feature_disabled</c>) — the regression

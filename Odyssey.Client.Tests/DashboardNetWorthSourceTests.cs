@@ -25,9 +25,9 @@ public class DashboardNetWorthSourceTests
 
     // ── AC1 — the fabricated series is gone, and cannot come back ──────────────────────────────
     //
-    // The chart used to resample an 11-element constant across the user's account span and scale it
-    // so the last point landed on today's real figure. Every point but the last was invented and the
-    // curve was monotonic, so it rose for everyone (issue #88). These name the residue by the exact
+    // A chart that resamples an 11-element constant across the user's account span, scaled so the
+    // last point lands on today's real figure, invents every point but the last, and the monotonic
+    // curve rises for everyone (issue #88). These name the residue by the exact
     // identifiers it went by, because a half-removal — the constant deleted but the caption kept, or
     // the reverse — reads as intentional.
 
@@ -51,8 +51,8 @@ public class DashboardNetWorthSourceTests
 
     /// <summary>
     /// The currency's decimals are resolved before the accounts load fans out, so a totals failure cannot leave
-    /// the chart rendering in the wrong precision. Since issue #452 it is resolved once in OnInitializedAsync,
-    /// ahead of the accounts load, because the Watchlist card prices in the same currency.
+    /// the chart rendering in the wrong precision. It is resolved once in OnInitializedAsync, ahead of the
+    /// accounts load, because the Watchlist card prices in the same currency (issue #452).
     /// </summary>
     [Fact]
     public void The_currency_is_resolved_before_the_initialiser_fans_out()

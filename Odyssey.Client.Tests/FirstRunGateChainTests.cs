@@ -20,14 +20,14 @@ namespace Odyssey.Client.Tests;
 /// interstitial the server will not serve.
 /// </para>
 /// <para>
-/// The regression these pin: the chain used to be three predicates each returning "did I navigate?",
-/// and <c>RedirectToGate</c> returned <see langword="false"/> when the browser was already on the gate —
+/// The regression these pin: in a chain of predicates each returning "did I navigate?", a
+/// <c>RedirectToGate</c> that returns <see langword="false"/> when the browser is already on the gate is
 /// indistinguishable from "this gate does not apply". A freshly bootstrapped administrator (issue #290)
-/// owes all three at once, so once it was parked on <c>/change-password-required</c> the chain fell
-/// through and pulled it onto <c>/accept-terms</c>, which then dead-ended on a 403. It was not a race:
+/// owes all three at once, so once parked on <c>/change-password-required</c> such a chain falls
+/// through and pulls it onto <c>/accept-terms</c>, which then dead-ends on a 403. It is not a race:
 /// <c>AuthorizeRouteView</c> renders <c>DefaultLayout</c> (<c>MainLayout</c>) for the whole async
 /// authorizing phase, so the layout initialises on a cold load of every <c>[Authorize]</c> gate page,
-/// and a direct visit to the password form bounced off it every time.
+/// and a direct visit to the password form would bounce off it every time.
 /// </para>
 /// <para>
 /// The property that closes it is that <see cref="FirstRunGateChain.Owed"/> takes no current route:

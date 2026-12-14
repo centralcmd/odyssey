@@ -19,13 +19,11 @@ namespace Odyssey.Client.Tests;
 /// </para>
 ///
 /// <para>
-/// <strong>This used to be a deny-list, and that was the wrong shape.</strong> A list of names already
-/// observed failing can only ever catch a repeat of a known mistake, and it left a growing surface —
-/// issue #434 alone adds sixteen rows — resting on reviewer discipline. The objection recorded at the
-/// time was that an allow-list could not be written honestly, because "appears in .razor markup" is a
-/// bad proxy for "exists in the font": it rejects six icons that have shipped on this very page since
-/// #349/#343 purely because the settings catalogue is their only consumer. That objection was right
-/// about the proxy and wrong about the alternative — the ligature list is extractable from the woff2's
+/// <strong>This is an allow-list, not a deny-list.</strong> A list of names already observed failing
+/// can only ever catch a repeat of a known mistake, and it leaves a growing surface resting on reviewer
+/// discipline. "Appears in .razor markup" is a bad proxy for "exists in the font" — it rejects icons
+/// whose only consumer is the settings catalogue — so the allow-list is the font itself: the ligature list is
+/// extractable from the woff2's
 /// own GSUB table, so <c>MaterialIconsLigatures.txt</c> is checked in and asserted against the
 /// <em>actual font</em> rather than against inference. Its header carries the regeneration recipe.
 /// </para>

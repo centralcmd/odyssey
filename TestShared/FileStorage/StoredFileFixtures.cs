@@ -10,8 +10,7 @@ namespace Odyssey.Testing.FileStorage;
 
 /// <summary>
 /// Files and photos as production writes them: the bytes on the object store, the row naming them. Every file has its
-/// bytes on the store since the legacy database copy was removed, so a fixture can no longer stage a bare row with a
-/// blob beside it.
+/// bytes on the store and none in the database, so a fixture cannot stage a bare row with a blob beside it.
 /// </summary>
 public static class StoredFileFixtures
 {

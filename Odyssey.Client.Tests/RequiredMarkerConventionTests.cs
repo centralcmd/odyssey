@@ -11,8 +11,8 @@ namespace Odyssey.Client.Tests;
 /// its footer legend.
 /// </summary>
 /// <remarks>
-/// The <c>Optional</c> parameter was removed from every <c>Ods*</c> field rather than kept as a no-op,
-/// which is why the first lint matters more than it looks: most of those components capture unmatched
+/// No <c>Ods*</c> field has an <c>Optional</c> parameter, not even as a no-op, which is why the first
+/// lint matters more than it looks: most of those components capture unmatched
 /// attributes, so a leftover <c>Optional="true"</c> still compiles — and then either splats a stray
 /// attribute onto the DOM or throws when the component is first rendered.
 /// </remarks>

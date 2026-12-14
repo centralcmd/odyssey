@@ -552,9 +552,9 @@ public class FileAnalysisRuntimeSettingsApiTests(FileAnalysisRuntimeSettingsApiT
     }
 
     /// <summary>
-    /// AC 46 — <c>AdvisoryContext</c> no longer carries the base-URL host, and
-    /// <c>SystemSettingsService</c> no longer injects <c>IOptions&lt;FileAnalysisOptions&gt;</c> to build
-    /// it. The base URL is a setting now, so the correspondence advisory reads it off the DTO like every
+    /// AC 46 — <c>AdvisoryContext</c> does not carry the base-URL host, and
+    /// <c>SystemSettingsService</c> does not inject <c>IOptions&lt;FileAnalysisOptions&gt;</c> to build
+    /// it. The base URL is a setting, so the correspondence advisory reads it off the DTO like every
     /// other value; leaving the configuration dependency in place would let the two sources drift with
     /// nothing failing.
     /// </summary>

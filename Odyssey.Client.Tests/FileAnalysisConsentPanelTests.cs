@@ -13,9 +13,9 @@ using Xunit;
 namespace Odyssey.Client.Tests;
 
 /// <summary>
-/// The analyze-file consent gate's disclosure (issue #421 Wave 1). The four processor facts used to be client constants
-/// that drifted from the server until the gate named a model the server did not use; these render the panel with a
-/// disclosure that names none of the shipped defaults and check every fact on screen comes from it.
+/// The analyze-file consent gate's disclosure (issue #421 Wave 1). Client constants for the processor facts would drift
+/// from the server until the gate named a model the server does not use; these render the panel with a disclosure that
+/// names none of the shipped defaults and check every fact on screen comes from it.
 /// </summary>
 public class FileAnalysisConsentPanelTests
 {
@@ -30,8 +30,7 @@ public class FileAnalysisConsentPanelTests
 
     /// <summary>
     /// The panel stays presentational: it renders from its parameters alone, in a context that registers no Odyssey
-    /// service. It was split out of the dialog in #373 for that reason, and injecting an API client here is how a
-    /// fetch would creep back in.
+    /// service (issue #373), and injecting an API client here is how a fetch would creep in.
     /// </summary>
     [Fact]
     public async Task The_panel_renders_from_its_parameters_alone()

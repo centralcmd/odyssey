@@ -399,7 +399,7 @@ public class OdsTypeRegistriesTests
             Assert.Equal(ds.Soft, entry.Soft);
 
             // The ordinal is the wire contract, and the DS carries it explicitly precisely because
-            // reading order no longer implies it.
+            // reading order does not imply it.
             Assert.Equal(ds.Ordinal, (int)Enum.Parse<ContractEventType>(entry.Key));
         }
     }

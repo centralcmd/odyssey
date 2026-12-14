@@ -22,8 +22,8 @@ public class FileAnalysisResilienceTests
     private const string ResilienceOptionsName = $"{ClientName}-standard";
 
     /// <summary>
-    /// An ABSOLUTE request URI, because the typed client no longer has a <c>BaseAddress</c> (issue
-    /// #439): the destination is admin-editable, so the provider resolves it per call from the settings
+    /// An ABSOLUTE request URI, because the typed client has no <c>BaseAddress</c> (issue #439): the destination
+    /// is admin-editable, so the provider resolves it per call from the settings
     /// snapshot. These tests exercise the resilience pipeline, not the destination, so any absolute
     /// address does.
     /// </summary>

@@ -233,9 +233,8 @@ public class CalendarEventsIcsApiTests(CalendarEventsIcsApiTests.Host host) : Sh
         await ctx.SaveChangesAsync();
     }
 
-    // Both aggregate paths abort at the byte cap (issue #516 Goal 2): the filtered one used to truncate below the
-    // promised row count and the unfiltered one to refuse late with a 400. The client sees a failed transfer, never a
-    // complete 200 body.
+    // Both aggregate paths abort at the byte cap (issue #516 Goal 2), so neither truncates below the promised row
+    // count nor refuses late with a 400. The client sees a failed transfer, never a complete 200 body.
     [Theory]
     [InlineData("?search=Bulky")]
     [InlineData("")]

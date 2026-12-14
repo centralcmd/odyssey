@@ -442,7 +442,7 @@ public class CalendarIcsStreamingServiceTests : IcsServiceTestBase
     [Fact]
     public async Task A_uid_over_255_characters_skips_its_event_and_the_batch_still_commits()
     {
-        // Architect finding 4: under strict mode it used to fail the whole batch's save, so the file never completed.
+        // Architect finding 4: under strict mode it must not fail the whole batch's save, or the file never completes.
         var calendar = await CreateCalendarAsync("Long uid");
 
         var result = await ImportAsync(calendar, Vcalendar(

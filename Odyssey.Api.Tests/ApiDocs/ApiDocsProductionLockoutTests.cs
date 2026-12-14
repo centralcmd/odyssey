@@ -18,10 +18,10 @@ namespace Odyssey.Api.Tests.ApiDocs;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The config half of the gate used to be the whole story, and the container stack defaulted the flag to
-/// <c>true</c>, so any deployment that did not explicitly pass the variable served the API's full surface through
-/// the client's nginx proxy. The environment check is the half a hand-written env file, a <c>docker run</c> or a
-/// Kubernetes manifest cannot bypass, and it is what these tests lock.
+/// The config half of the gate alone is not enough: a deployment whose flag defaults to <c>true</c>, or that does
+/// not pass the variable explicitly, would serve the API's full surface through the client's nginx proxy. The
+/// environment check is the half a hand-written env file, a <c>docker run</c> or a Kubernetes manifest cannot
+/// bypass, and it is what these tests lock.
 /// </para>
 /// <para>
 /// Every Production case sets <c>ApiDocs:Enabled=true</c> deliberately — the point is that the environment wins

@@ -629,8 +629,8 @@ public class JournalEntriesApiTests(JournalEntriesApiTests.Host host) : SharedAp
         Assert.NotEqual(userName, name);
     }
 
-    // When the author id resolves to no user, the name degrades to "Unknown user" (never null → the
-    // client no longer falls back to a raw GUID, closing #314).
+    // When the author id resolves to no user, the name degrades to "Unknown user" (never null, so the
+    // client never falls back to a raw GUID; issue #314).
     [Fact]
     public async Task Author_DisplayName_IsUnknownUser_When_The_User_Is_Unresolvable()
     {
@@ -935,8 +935,8 @@ public class JournalEntriesApiTests(JournalEntriesApiTests.Host host) : SharedAp
     }
 
     /// <summary>
-    /// The journal link cap is no longer a <c>private const</c> — it is an admin setting (issue #421
-    /// Wave 3). Two tag links are far under the shipped 50, so a rejection here can only come from the
+    /// The journal link cap is an admin setting, not a <c>private const</c> (issue #421 Wave 3). Two tag links are
+    /// far under the shipped 50, so a rejection here can only come from the
     /// seeded row, which is what proves a lowered cap binds without a restart.
     /// </summary>
     [Fact]

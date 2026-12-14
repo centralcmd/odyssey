@@ -243,7 +243,7 @@ public class NavModelTests
     /// <summary>
     /// The dashboards carry no claim (the design: a dashboard drops the widgets the reader lacks the claim for and still
     /// shows its header), so a reader holding no claim at all still sees Finance, Journal and Library; Journal and
-    /// Library then hold their dashboard alone. The old rule that a module with no readable page disappears no longer hides a content module.
+    /// Library then hold their dashboard alone. A content module never disappears for want of a readable page.
     /// </summary>
     [Fact]
     public void VisibleModules_with_no_claim_keeps_each_content_module_with_its_dashboard_alone()

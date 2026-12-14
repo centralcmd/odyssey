@@ -13,10 +13,10 @@ using Xunit;
 namespace Odyssey.Api.Tests;
 
 /// <summary>
-/// Issue #239 — a <c>PUT</c> against an unknown id used to call <c>Post</c> as a plain method, which
-/// skips the filter pipeline: <c>Post</c>'s <c>*.create</c> policy never ran, so an update-only caller
-/// could create rows, and the row got a server-generated id, so a retry after a lost <c>201</c>
-/// duplicated it. Six routes now answer <c>404</c> and create nothing; <c>PUT /api/accounts/{id}</c>
+/// Issue #239 — a <c>PUT</c> against an unknown id must not call <c>Post</c> as a plain method, which
+/// skips the filter pipeline: <c>Post</c>'s <c>*.create</c> policy would never run, so an update-only
+/// caller could create rows, and the row would get a server-generated id, so a retry after a lost
+/// <c>201</c> would duplicate it. The non-upsert routes answer <c>404</c> and create nothing; <c>PUT /api/accounts/{id}</c>
 /// keeps its documented upsert but authorizes <c>accounts.create</c> explicitly and creates under the
 /// route id. (The controller-level <c>TransactionTagControllerTests</c> folded into this class, issue #727.)
 /// </summary>
@@ -37,7 +37,7 @@ public class PutUnknownIdApiTests(PutUnknownIdApiTests.Host host) : SharedApiHos
     /// <summary>
     /// The unknown-id <c>PUT</c> is a <c>404</c> that writes nothing — both for a caller holding only
     /// the update claim (the privilege-escalation case) and for one that also holds create (proving it
-    /// is no longer an upsert at all, rather than an upsert that now checks the claim).
+    /// is not an upsert at all, rather than an upsert that checks the claim).
     /// </summary>
     [Theory]
     [MemberData(nameof(NonUpsertRoutes))]

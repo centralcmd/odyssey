@@ -11,17 +11,16 @@ namespace Odyssey.MigrationService.Tests;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Determinism used to hold only when nothing else was building at the same time. Three generators
-/// seeded Bogus through <c>Randomizer.Seed</c> — a <b>static</b> <see cref="Random"/> shared
-/// process-wide — so two concurrent builds reseeded each other mid-generation and interleaved their
-/// draws, and the Bogus-driven filler rows came out different. Under xUnit's parallel collections
-/// that is routine: a seeder run in one test races another test's own <c>Build()</c>.
+/// Determinism has to hold while other builds run at the same time. A generator that seeds Bogus
+/// through <c>Randomizer.Seed</c> — a <b>static</b> <see cref="Random"/> shared process-wide — lets two
+/// concurrent builds reseed each other mid-generation and interleave their draws, and the Bogus-driven
+/// filler rows come out different. Under xUnit's parallel collections that is routine: a seeder run in
+/// one test races another test's own <c>Build()</c>.
 /// </para>
 /// <para>
-/// It surfaced as <c>Seeds_journal_module_dataset</c> failing in CI ("Expected: 19, Actual: 21" on
-/// <c>JournalEntryTags</c>) while passing on every developer machine — a scheduling-dependent flake
-/// that is invisible to a serial run. Each generator now owns a local <c>Randomizer</c> seeded with
-/// the same constant, so the values are unchanged and no build can disturb another.
+/// The symptom is a scheduling-dependent flake (a tag count off by a few in CI) that is invisible to a
+/// serial run. Each generator owns a local <c>Randomizer</c> seeded with the same constant, so no build
+/// can disturb another.
 /// </para>
 /// <para>
 /// This asserts the property directly rather than re-running the seeder tests and hoping, because

@@ -460,9 +460,9 @@ public class NetWorthHistoryServiceTests
 
         var history = await Service(context).ComputeAsync(Query(from: D(2026, 1, 1), to: D(2026, 2, 28)), includeProperties: false);
 
-        // Archiving is a filing action, not a valuation event. Before issue #99 the whole line —
-        // including months the account was demonstrably open and funded — dropped to 100 the moment
-        // someone archived it.
+        // Archiving is a filing action, not a valuation event (issue #99): the whole line — including
+        // months the account was demonstrably open and funded — must not drop the moment someone
+        // archives it.
         Assert.All(history.Points, point => Assert.Equal(1000m, point.NetWorth));
         Assert.All(history.Points, point => Assert.Equal(2, point.ContributingAccountCount));
     }

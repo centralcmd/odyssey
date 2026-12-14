@@ -217,9 +217,9 @@ public class MigrationDriftExceptionTests
 
     /// <summary>
     /// Two different situations produce this exception and the guard cannot tell them apart, so the
-    /// message has to name both. It used to assert an interrupted run as the cause, which sent anyone
-    /// hitting the other one — a database built by a migration set that was later squashed — looking for
-    /// an interruption that never happened.
+    /// message has to name both. Asserting an interrupted run as the cause would send anyone hitting the
+    /// other one — a database built by a migration set that was later squashed — looking for an
+    /// interruption that never happened.
     /// </summary>
     [Fact]
     public void TheMessage_NamesBothCauses_NotOnlyTheInterruptedRun()

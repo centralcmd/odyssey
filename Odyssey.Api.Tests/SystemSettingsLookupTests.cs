@@ -180,8 +180,8 @@ public class SystemSettingsLookupTests
     }
 
     /// <summary>
-    /// AC 27. The live <c>500</c> a throwing <c>int.Parse</c> used to cause: a corrupt
-    /// <c>ContractEndingWindowDays</c> row must yield a usable value, not an exception.
+    /// AC 27. A corrupt <c>ContractEndingWindowDays</c> row must yield a usable value, not the
+    /// <c>500</c> a throwing <c>int.Parse</c> would cause.
     /// </summary>
     [Fact]
     public async Task ACorruptWindowRow_YieldsAUsableValue_RatherThanThrowing()

@@ -76,8 +76,8 @@ public class RegistrationGrantsNoPrivilegeTests
             .Options;
 
         var context = new OdysseyContext(options);
-        // EnsureCreated applies the HasData seeds, including the roles the deleted branch used to link
-        // to and RegistrationRequireAdminApproval="true".
+        // EnsureCreated applies the HasData seeds, including RegistrationRequireAdminApproval="true" and
+        // the roles, so a registration that linked the new user to one would have a real role to link.
         context.Database.EnsureCreated();
         if (!requireApproval)
         {

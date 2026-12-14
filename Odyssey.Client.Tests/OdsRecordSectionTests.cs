@@ -11,7 +11,7 @@ namespace Odyssey.Client.Tests;
 /// (Odyssey Design System · components/RecordSection).
 /// </summary>
 /// <remarks>
-/// The two behaviours worth pinning are the ones a call site no longer re-decides: that
+/// The two behaviours worth pinning are the ones a call site does not re-decide: that
 /// <c>Empty</c> swaps the view for the line rather than rendering both, and that the notice's tone
 /// drives both its class and its default icon. The tone matters beyond styling — <c>Warning</c> is
 /// for a REVERSIBLE state the reader can undo, neutral for a standing limit like a cap — so a tone

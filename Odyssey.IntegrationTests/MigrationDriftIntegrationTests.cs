@@ -88,7 +88,7 @@ public class MigrationDriftIntegrationTests(MariaDbFixture fixture)
     /// both causes.
     /// </summary>
     /// <remarks>
-    /// The squash shape this test used to model — InitialCreate's own row renamed — no longer reaches the drift guard:
+    /// A squash shape — InitialCreate's own row renamed — never reaches the drift guard:
     /// a history lacking the baseline id is the cut-point guard's to refuse, which
     /// <c>MigrationBaselineGuardIntegrationTests</c> covers.
     /// </remarks>

@@ -18,7 +18,7 @@ namespace Odyssey.IntegrationTests;
 /// sort key (<c>StartDateTime</c>+<c>CalendarEventId</c>, vs. Contacts' single <c>ContactId</c>) and a
 /// calendar-name lookup per chunk that Contacts doesn't have, so structural similarity to Contacts'
 /// proven fix isn't itself proof this surface's fix actually runs against a real retrying engine.
-/// The filtered aggregate export originally held one explicit
+/// The filtered aggregate export must not hold one explicit
 /// <c>RepeatableRead</c> transaction across the whole chunked fetch, which throws
 /// <c>InvalidOperationException</c> against any <c>OdysseyContext</c> configured with
 /// <c>EnableRetryOnFailure()</c> — exactly how production is configured

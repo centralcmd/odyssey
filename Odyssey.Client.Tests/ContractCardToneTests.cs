@@ -58,8 +58,8 @@ public class ContractCardToneTests
     [Fact]
     public void The_header_mark_takes_no_status_tint()
     {
-        // The design system dropped the rule that repainted the mark with the figure's tone; a returning
-        // con-tone rule would silently override the type accent the mark now reads.
+        // The design system does not repaint the mark with the figure's tone; a con-tone rule would
+        // silently override the type accent the mark reads.
         var css = File.ReadAllText(Path.Combine(ClientSource.Root, "wwwroot", "css", "odyssey-components.css"));
         Assert.DoesNotContain("con-tone", css, StringComparison.Ordinal);
     }

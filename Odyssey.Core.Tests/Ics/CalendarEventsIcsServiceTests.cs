@@ -81,10 +81,10 @@ public class CalendarEventsIcsServiceTests : IcsServiceTestBase
         Assert.DoesNotContain("RRULE:", body);
     }
 
-    // Security review (PR #345 F1): a degenerate rule whose requested day never exists (Feb 30 every year) used to make
-    // GenerateRfcLiteral's strict-RFC projection climb years without ever hitting its own step guard, eventually
-    // throwing out of CanExportAsRule — and because the unfiltered aggregate export runs it over every pattern in every
-    // calendar, one such rule anywhere broke the export for every caller. The pattern is buildable through the service
+    // Security review (PR #345 F1): a degenerate rule whose requested day never exists (Feb 30 every year) must not make
+    // GenerateRfcLiteral's strict-RFC projection climb years without ever hitting its own step guard and throw out of
+    // CanExportAsRule — because the unfiltered aggregate export runs it over every pattern in every calendar, one such
+    // rule anywhere would break the export for every caller. The pattern is buildable through the service
     // (no DayOfMonth/MonthOfYear existence cross-check), so this needs no direct DB manipulation.
     [Fact]
     public async Task A_degenerate_yearly_rule_flattens_in_the_aggregate_and_the_series_export_instead_of_throwing()

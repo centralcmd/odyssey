@@ -95,7 +95,7 @@ public class ContactMethodLabelTests
     /// <summary>
     /// Driven through <c>ContactDetailPanel</c>'s own open-new action rather than by constructing the
     /// dialog directly — that is what makes this catch a missing <c>Default…Label</c> call site, which
-    /// is the whole reason the draft no longer carries a default of its own.
+    /// is the whole reason the draft carries no default of its own.
     /// </summary>
     [Fact]
     public void Adding_a_phone_on_an_organization_offers_the_nine_organization_labels()

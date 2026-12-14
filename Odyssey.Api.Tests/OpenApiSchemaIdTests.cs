@@ -42,9 +42,9 @@ public class OpenApiSchemaIdTests(OpenApiSchemaIdTests.Host host) : SharedApiHos
 
     /// <summary>
     /// A Dtos enum that merely shares its name with the entity copy in <c>Odyssey.Context</c>
-    /// is not ambiguous on the OpenAPI surface — only the Dtos copy is a contract. Before issue #392
-    /// the export document bound to the entity enums, both copies reached the generator, and these
-    /// were pushed to module-qualified ids they never needed.
+    /// is not ambiguous on the OpenAPI surface — only the Dtos copy is a contract. Were the entity
+    /// enums to reach the generator too, these would be pushed to module-qualified ids they never need
+    /// (issue #392).
     /// </summary>
     [Theory]
     [InlineData("AccountType")]

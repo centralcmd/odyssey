@@ -5,9 +5,9 @@ namespace Odyssey.Client.Tests;
 
 /// <summary>
 /// <see cref="LocalReturnUrl"/> is a security control — it decides where an authenticated user's
-/// browser goes after a gate completes, from a value an attacker can put in a link. It shipped
-/// originally as an untested private method inside the page and was wrong (PR #407 security review,
-/// CWE-601): it rejected <c>//evil.com</c> but not <c>/\evil.com</c>.
+/// browser goes after a gate completes, from a value an attacker can put in a link, so it is tested
+/// on its own (PR #407 security review, CWE-601): rejecting <c>//evil.com</c> but not
+/// <c>/\evil.com</c> is the open redirect it must not have.
 /// </summary>
 public class LocalReturnUrlTests
 {

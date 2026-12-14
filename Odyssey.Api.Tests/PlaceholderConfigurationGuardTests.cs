@@ -138,9 +138,9 @@ public class PlaceholderConfigurationGuardTests
             });
     }
 
-    // The gate the guard exists behind. It used to be an `if (builder.Environment.IsProduction())` at
-    // each call site, where inverting or deleting it would fail nothing; moving it into the guard is
-    // what makes these three cases reachable at all.
+    // The gate the guard exists behind. It lives in the guard rather than as an
+    // `if (builder.Environment.IsProduction())` at each call site, where inverting or deleting it would
+    // fail nothing; that is what makes these three cases reachable at all.
     [Theory]
     [InlineData("Development")]
     [InlineData("Staging")]

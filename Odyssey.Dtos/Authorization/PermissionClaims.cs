@@ -192,8 +192,8 @@ public static class PermissionClaims
     public const string LocationsUpdate = "locations.update";
 
     // Deleting a location (issue #380 decision 4): explicit, one at a time, and only while nothing uses it
-    // — the erasure path. Owner, User and Admin hold it; Guest does not. Before #380 there was
-    // deliberately no delete claim and a location could only be archived.
+    // — the erasure path; archiving remains the everyday way to retire one. Owner, User and Admin
+    // hold it; Guest does not.
     public const string LocationsDelete = "locations.delete";
 
     // Weather (issue #348; weather points, issue #387). Reading weather and choosing one's own weather

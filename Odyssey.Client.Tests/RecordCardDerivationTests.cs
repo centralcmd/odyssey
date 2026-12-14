@@ -7,8 +7,8 @@ namespace Odyssey.Client.Tests;
 
 /// <summary>
 /// Covers the pure derivations behind the record cards' headers — the pieces that decide what a
-/// collapsed row actually says. They were extracted out of the cards precisely so they could be
-/// asserted here: each was previously a private method whose only check was reading the rendered page.
+/// collapsed row actually says. They live outside the cards precisely so they can be asserted here,
+/// rather than checked only by reading the rendered page.
 /// </summary>
 public class RecordCardDerivationTests
 {

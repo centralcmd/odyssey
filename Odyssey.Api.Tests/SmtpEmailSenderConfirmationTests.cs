@@ -15,17 +15,14 @@ namespace Odyssey.Api.Tests;
 /// <see cref="SmtpEmailSender.SendConfirmationLinkAsync"/> (issue #349).
 ///
 /// <para>
-/// <strong>Carried over from the deleted <c>EmailOptionsBindingTests</c>.</strong> That file went
-/// when issue #8 removed <c>EmailOptions</c>, and two of its three tests went with it legitimately —
-/// they asserted the binding behaviour of a class that no longer exists. This one did not: it is the
-/// only place the REAL sender is driven through the confirmation-disabled path.
+/// This is the only place the REAL sender is driven through the confirmation-disabled path.
 /// <c>EmailConfirmationTests</c> covers the same outcome, but through a fake
 /// <c>IEmailSender&lt;ApplicationUser&gt;</c>, so it would still pass if this branch were deleted.
 /// </para>
 ///
 /// <para>
-/// The branch matters more after issue #8 than before it. It returns before the transport is read at
-/// all, which is what keeps a deployment with confirmation switched off from logging "mail is not
+/// The branch returns before the transport is read at all, which is what keeps a deployment with confirmation
+/// switched off from logging "mail is not
 /// configured" on every registration — noise that would train an operator to ignore the one signal
 /// that says their relay is broken.
 /// </para>

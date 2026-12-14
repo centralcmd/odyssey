@@ -9,12 +9,10 @@ namespace Odyssey.Client.Tests;
 /// Source-lints for the upload cap (issue #421 Wave 4).
 ///
 /// <para>
-/// Nine upload surfaces used to hold the cap as a <c>private const</c> <em>and</em> interpolate the
-/// literal number into their own user-visible text. That combination made the setting useless in both
-/// directions: lowering it meant the user uploaded the whole file before the server rejected it, and
-/// raising it was unusable because the local pre-check still refused at the old number. Three of them
-/// said 25 MB while the server was configured for 64, so the client and the server already disagreed
-/// before any of this became editable.
+/// An upload surface that holds the cap as a <c>private const</c> <em>and</em> interpolates the literal
+/// number into its own user-visible text makes the setting useless in both directions: lowering it
+/// means the user uploads the whole file before the server rejects it, and raising it is unusable
+/// because the local pre-check still refuses at the old number.
 /// </para>
 ///
 /// <para>

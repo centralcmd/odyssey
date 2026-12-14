@@ -561,10 +561,10 @@ public class AccountTotalsServiceTests
     /// never both.
     ///
     /// <para>
-    /// <c>AccountTotalsService</c> and <c>NetWorthHistoryService</c> used to declare the same two range
-    /// checks independently, and AC2 requires the two endpoints to agree to the cent. Two copies is the
-    /// one place a new <c>AccountType</c> could break that silently: extend one range, miss the other,
-    /// and both compile and both answer, disagreeing only for the new type. They now share
+    /// AC2 requires <c>AccountTotalsService</c> and <c>NetWorthHistoryService</c> to agree to the cent.
+    /// Two copies of the range checks is the one place a new <c>AccountType</c> could break that
+    /// silently: extend one range, miss the other, and both compile and both answer, disagreeing only
+    /// for the new type. They share
     /// <see cref="AccountClassification"/>; this pins that a new member lands somewhere sane rather
     /// than in both buckets or, worse, quietly in neither when it belongs in one.
     /// </para>

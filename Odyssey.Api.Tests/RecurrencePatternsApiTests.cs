@@ -172,9 +172,9 @@ public class RecurrencePatternsApiTests(RecurrencePatternsApiTests.Host host) : 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
-    // 128 has no defined day bit, so the weekly generator could never find an occurrence and used to
-    // step until DateTime overflowed (a 500 after ~450 ms); 129 carried Monday plus an undefined bit and
-    // was stored as-is. Both are a 400 now, and nothing is written (issue #243).
+    // 128 has no defined day bit, so the weekly generator could never find an occurrence and would
+    // step until DateTime overflowed (a 500); 129 carries Monday plus an undefined bit. Both are a 400,
+    // and nothing is written (issue #243).
     [Theory]
     [InlineData(128)]
     [InlineData(129)]

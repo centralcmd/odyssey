@@ -182,7 +182,7 @@ public class ExchangeRateSyncTests
     [InlineData("0.0000000000000000000000000001", "1")]
     [InlineData("0.0000000000000000000000000001", "6")]
     // issue #472 AC 32: the published rate is in range, but its reciprocal rounds to zero. Only the fromHub
-    // bound catches this one, and the sync no longer stores fromHub, so this case is what keeps that check.
+    // bound catches this one, and the sync does not store fromHub, so this case is what keeps that check.
     [InlineData("5000000000", "0")]
     public void Normalise_rejects_a_structurally_unusable_observation(string? value, string? unitMult)
     {

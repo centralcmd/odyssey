@@ -409,7 +409,7 @@ public class CalendarEventService
     /// because binding has already converted it to the server's local time and the wall-clock it named is gone (PR #528
     /// review A3). With none sent, a <c>PUT</c> keeps <paramref name="storedZoneId"/>, where an unspecified time is its
     /// wall-clock and a <c>Z</c> or offset time an instant (v4 §5). With no zone at all the time is normalized to UTC
-    /// and stored floating, exactly as before #519.
+    /// and stored floating.
     /// </summary>
     internal static (DateTime Start, DateTime End, string? ZoneId) ResolveWriteTimes(
         DateTime start, DateTime end, bool isAllDay, string? requestedZoneId, string? storedZoneId)

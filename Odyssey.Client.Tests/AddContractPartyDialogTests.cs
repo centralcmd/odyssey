@@ -116,7 +116,7 @@ public class AddContractPartyDialogTests
 
     /// <summary>
     /// The (kind, role) filter, once a role is picked. Per issue #157, the dialog opens with NO
-    /// role — there is no longer a member meaning "nobody has said" to start on — so the filter has
+    /// role — there is no member meaning "nobody has said" to start on — so the filter has
     /// nothing to filter by until the user chooses, which is why this picks one first.
     /// </summary>
     [Fact]

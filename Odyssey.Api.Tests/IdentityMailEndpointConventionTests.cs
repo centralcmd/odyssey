@@ -13,10 +13,10 @@ namespace Odyssey.Api.Tests;
 /// rename, so a startup validator reports one — these tests pin both the tagging and the report.
 ///
 /// <para>
-/// The report is asserted against <em>built</em> endpoints, which is the point: it used to run from an
-/// <c>IEndpointConventionBuilder.Finally</c> convention that was believed to fire once per group and
-/// in fact fires once per endpoint, so it reported both routes missing on every boot while tagging
-/// them correctly. <c>IdentityStartupGuardTests</c> pins the same properties against a real
+/// The report is asserted against <em>built</em> endpoints, which is the point: an
+/// <c>IEndpointConventionBuilder.Finally</c> convention looks as if it fires once per group and in fact
+/// fires once per endpoint, so a report run from one says both routes are missing on every boot while
+/// they are tagged correctly. <c>IdentityStartupGuardTests</c> pins the same properties against a real
 /// <c>MapIdentityApi</c>, because a stand-in builder is what hid that.
 /// </para>
 /// </summary>

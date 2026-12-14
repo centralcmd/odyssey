@@ -18,21 +18,20 @@ namespace Odyssey.Api.Tests;
 /// </para>
 ///
 /// <para>
-/// <strong>AC 25 was narrowed, and these tests now assert the narrowing.</strong> The ring was
-/// originally given to the migrations job as well, so a config-adoption step could protect a secret
-/// under keys the API could read. That step has been removed, the job protects nothing, and a second
-/// holder of the ring is pure exposure — any container that mounts it can decrypt every stored
-/// credential. The assertions below therefore count holders, not occurrences of a string: the base
+/// <strong>These tests assert AC 25 as narrowed: holders of the ring are counted.</strong> The
+/// migrations job protects nothing, so giving it the ring would be pure exposure — any container that
+/// mounts it can decrypt every stored credential. The assertions below therefore count holders, not occurrences of
+/// a string: the base
 /// file declares and mounts the ring exactly once, and the production overlay — which is always
 /// layered on top of it — adds nothing at all. A re-added mount has to come back with a step that
 /// needs it, and changing these numbers is how that gets noticed.
 /// </para>
 ///
 /// <para>
-/// <strong>The numbers changed once, for issue #348.</strong> The background-job host,
+/// <strong>The worker is the one other holder (issue #348).</strong> The background-job host,
 /// <c>Odyssey.Worker</c>, reads the encrypted secret store, so it holds the ring too — <em>read-only</em>,
 /// with automatic key generation off (a product decision recorded in docs/deployment.md, "Two containers
-/// hold the key ring"). So the counts are now one read-write holder (the API), one read-only holder (the
+/// hold the key ring"). So the counts are one read-write holder (the API), one read-only holder (the
 /// worker), and none anywhere else, the migrations job included.
 /// </para>
 ///
@@ -84,10 +83,9 @@ public class SecretSettingsInfrastructureTests
     /// merged <c>api</c> service inherits both.
     ///
     /// <para>
-    /// This assertion is the inverse of what it once was, and the inversion is the point. The overlay
-    /// used to repeat <c>DataProtection__KeysPath</c>, which put the path in two files that had to
-    /// agree while the mount it has to agree with lived in only one — so an edit to one copy would
-    /// have pointed the ring at an unmounted directory and made production silently ephemeral, with
+    /// The overlay must not repeat <c>DataProtection__KeysPath</c>: that puts the path in two files
+    /// that have to agree while the mount it has to agree with lives in only one — so an edit to one
+    /// copy would point the ring at an unmounted directory and make production silently ephemeral, with
     /// Data Protection meeting that by falling back to an in-memory ring. Re-adding it here restores
     /// that hazard; adding it to a SECOND service is the worse form, since any container that mounts
     /// the ring can decrypt every stored credential.
@@ -223,19 +221,17 @@ public class SecretSettingsInfrastructureTests
     }
 
     /// <summary>
-    /// The inverse of the test above, and it now asserts the opposite of what it once did.
+    /// The inverse of the test above: the transport around the credential is not in configuration either.
     ///
     /// <para>
-    /// It used to require that the transport around the credential <em>stayed</em> in configuration
-    /// (issue #421 Non-Goal 2, #445 Non-Goal 2), on the argument that the sender connects to the host
-    /// and THEN authenticates — so an admin-editable host harvests the relay credential and every
-    /// password-reset token. That argument was right, and issue #8 answered it a different way:
-    /// changing the host, or turning STARTTLS off, CLEARS the stored credential in the same
-    /// transaction. There is nothing left to hand to the new host, so the value became safe to move.
+    /// The sender connects to the host and THEN authenticates, so an admin-editable host could harvest the
+    /// relay credential and every password-reset token. What makes the host safe to edit is that changing
+    /// it, or turning STARTTLS off, CLEARS the stored credential in the same transaction (issue #8): there
+    /// is nothing left to hand to the new host.
     /// </para>
     ///
     /// <para>
-    /// So the assertion is inverted rather than deleted. Re-adding any of these to compose would be a
+    /// Re-adding any of these to compose would be a
     /// silent fallback path into a store whose whole point is that configuration cannot reach it —
     /// which is the same defect the retired-keys test above guards, one layer up.
     /// </para>

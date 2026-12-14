@@ -18,10 +18,10 @@ namespace Odyssey.Api.Tests;
 ///
 /// <para>
 /// <c>ExistingTransaction.Contact</c> is reached through <c>transactions.read</c>, which is <b>not</b>
-/// <c>contacts.read</c>. It used to carry the whole <see cref="ExistingContact"/>, so every contact
-/// field already reached a caller holding no <c>contacts.*</c> claim at all — and the alias list, the
-/// middle name and the three lifecycle dates would have joined them with zero further code change the
-/// moment anyone added an <c>Include</c> to the query behind the lookup.
+/// <c>contacts.read</c>. Carrying the whole <see cref="ExistingContact"/> there would hand every contact
+/// field to a caller holding no <c>contacts.*</c> claim at all — and the alias list, the middle name and
+/// the three lifecycle dates would join them with zero further code change the moment anyone added an
+/// <c>Include</c> to the query behind the lookup.
 /// </para>
 ///
 /// <para>

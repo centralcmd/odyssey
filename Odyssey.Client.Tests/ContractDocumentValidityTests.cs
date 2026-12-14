@@ -263,8 +263,8 @@ public class ContractDocumentValidityTests
     /// Edit and Detach are offered on one exactly as they are on any other contract.
     ///
     /// <para>
-    /// The table no longer takes an archive flag at all, which is what makes this structural rather
-    /// than a check that could be re-introduced: there is nothing here left to gate on. The
+    /// The table takes no archive flag at all, which is what makes this structural rather than a
+    /// check that could be re-introduced: there is nothing here left to gate on. The
     /// assertion is that the ordinary menu is complete, and the permission flags are what decide it.
     /// </para>
     /// </summary>

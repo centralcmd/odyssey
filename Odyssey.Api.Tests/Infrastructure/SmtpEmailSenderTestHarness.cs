@@ -14,9 +14,8 @@ namespace Odyssey.Api.Tests.Infrastructure;
 ///
 /// <para>
 /// Per issue #8, the transport is <em>seeded as settings rows</em>, not passed as options: the sender
-/// takes no <c>EmailOptions</c> because that class no longer exists, and every value it reads comes
-/// from <c>SystemSettings</c> on the context it opens a scope against. The parameters below are
-/// unchanged in meaning, so the calling tests read the same; only the plumbing behind them moved.
+/// takes no options class, and every value it reads comes from <c>SystemSettings</c> on the context it
+/// opens a scope against.
 /// </para>
 /// </summary>
 public static class SmtpEmailSenderTestHarness

@@ -8,7 +8,7 @@ using Xunit;
 namespace Odyssey.ApiClient.Tests;
 
 /// <summary>
-/// Covers the query-string assembly the pages used to hand-build, and the <c>201</c>/<c>Location</c>
+/// Covers the query-string assembly the pages rely on rather than hand-building, and the <c>201</c>/<c>Location</c>
 /// handling the create flows depend on.
 /// </summary>
 public class TransactionsApiClientTests

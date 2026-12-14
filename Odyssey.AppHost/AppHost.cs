@@ -52,15 +52,14 @@ var mariadb = builder
     .WithEndpoint(targetPort: mariadbContainerPort, port: mariadbHostPort, name: "tcp", isProxied: false)
     .WithHealthCheck("mariadb-ready");
 
-// The Data Protection key ring for the local Aspire stack (issue #444). Aspire had none at all
-// before this, so a secret written through `dotnet run --project Odyssey.AppHost` would have been
-// refused by the write-path durability check with nowhere to point the operator.
+// The Data Protection key ring for the local Aspire stack (issue #444). Without one, a secret written
+// through `dotnet run --project Odyssey.AppHost` would be refused by the write-path durability check
+// with nowhere to point the operator.
 //
 // The API writes it; the worker reads it (issue #348), so a job can read the encrypted secret store —
 // a deliberate second holder of the ring, read-only by configuration (WorkerHost turns automatic key
 // generation off; a host directory cannot be mounted read-only here the way Compose mounts the volume).
-// The migrations job had it too, for a config-adoption step that no longer exists; it protects nothing
-// now, and holding the ring there would be a cost with no return.
+// The migrations job protects nothing, so holding the ring there would be a cost with no return.
 var dataProtectionKeysPath = Path.GetFullPath(
     Path.Combine(builder.AppHostDirectory, "..", ".aspire", "dataprotection-keys"));
 Directory.CreateDirectory(dataProtectionKeysPath);

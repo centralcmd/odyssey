@@ -193,9 +193,7 @@ public class AccountCustodianServiceTests
         Assert.NotNull(single.Custodian.Archived);
     }
 
-    // (Removed Adapt_DoesNotAutoPopulateCustodianOntoDto: it guarded a Mapster Ignore pin for the
-    // Account.Custodian navigation, which no longer exists after the Contact move — Account carries only
-    // the scalar CustodianId, so Adapt can't populate the DTO's Custodian regardless, and the test could
-    // no longer fail. The service still resolves Custodian explicitly via IContactLookup; that behaviour
-    // is covered by the resolve/projection tests above.)
+    // No Mapster test for Custodian: Account carries only the scalar CustodianId, so Adapt cannot
+    // populate the DTO's Custodian and such a test could never fail. The service resolves Custodian
+    // explicitly via IContactLookup; the resolve/projection tests above cover that.
 }

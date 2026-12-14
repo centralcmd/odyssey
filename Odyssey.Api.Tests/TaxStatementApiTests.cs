@@ -358,7 +358,7 @@ public class TaxStatementApiTests(TaxStatementApiTests.Host host) : SharedApiHos
         var delete = await client.DeleteAsync($"{Path}/{id}");
         Assert.Equal(HttpStatusCode.NoContent, delete.StatusCode);
 
-        // Regression: "Archived" is a valid status filter (previously 400 — no Archived enum member)
+        // Regression: "Archived" is a valid status filter (never a 400 for a missing enum member)
         // and it surfaces the archived statement the default view hides.
         var response = await client.GetAsync($"{Path}?statuses=Archived");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
