@@ -13,7 +13,7 @@ namespace Odyssey.Api.Tests.Infrastructure;
 /// what it logs, what it composes — rather than through a host.
 ///
 /// <para>
-/// Since issue #8 the transport is <em>seeded as settings rows</em>, not passed as options: the sender
+/// Per issue #8, the transport is <em>seeded as settings rows</em>, not passed as options: the sender
 /// takes no <c>EmailOptions</c> because that class no longer exists, and every value it reads comes
 /// from <c>SystemSettings</c> on the context it opens a scope against. The parameters below are
 /// unchanged in meaning, so the calling tests read the same; only the plumbing behind them moved.
@@ -42,7 +42,7 @@ public static class SmtpEmailSenderTestHarness
     {
         // Its own container: the sender opens scopes against this for the live
         // EmailRequireConfirmation read (see its class remarks), for the SMTP credential pair since
-        // issue #445, and for the transport since #8. The stub reader defaults every key to NotSet,
+        // issue #445, and for the transport (issue #8). The stub reader defaults every key to NotSet,
         // which is the unauthenticated relay every existing test in this harness already assumed.
         //
         // The database name is computed ONCE, outside the configuration delegate: AddDbContext

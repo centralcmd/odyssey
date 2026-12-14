@@ -530,12 +530,8 @@ public class TuningSystemSettingsApiTests(TuningSystemSettingsApiTests.Host host
     /// projects including the WebAssembly client, which is what lets both halves of the stack name the
     /// same constant.
     ///
-    /// This is the whole of AC 15 now that the four DTO projects are one. It used to be a pair: the
-    /// second half checked that <c>Odyssey.Application.Dtos</c> referenced only <c>Odyssey.Dtos</c>,
-    /// because <c>Odyssey.Context</c> referenced it in turn and so the edge the
-    /// <c>[Range]</c> pins would otherwise need was a reference CYCLE rather than merely a missing one.
-    /// After the merge the constants and the attribute share one assembly, so the cycle is not
-    /// reachable and the leaf property below is what keeps the pin possible.
+    /// The constants and the <c>[Range]</c> attributes that pin them share one assembly, so no
+    /// reference cycle is reachable, and the leaf property below is what keeps the pin possible.
     /// </summary>
     [Fact]
     public void SharedDtos_HasNoProjectReferences()
@@ -870,7 +866,7 @@ public class TuningSystemSettingsApiTests(TuningSystemSettingsApiTests.Host host
     ///
     /// <para>
     /// It was a <em>duplicate</em>, not merely a hardcoded number: the same limit had been admin-editable
-    /// as <c>JournalEntryMaxLinksPerKind</c>/<c>JournalTaskMaxLinksPerKind</c> since #421 Wave 3, so an
+    /// as <c>JournalEntryMaxLinksPerKind</c>/<c>JournalTaskMaxLinksPerKind</c> (issue #421 Wave 3), so an
     /// administrator who lowered either one saw it honoured on create/update and silently ignored on ICS
     /// import. A reintroduced constant compiles, passes every behavioural test that does not lower the
     /// setting, and quietly restores the divergence.

@@ -330,7 +330,7 @@ public class PasswordResetApiTests(PasswordResetApiTests.SharedHost sharedHost, 
         // A host of its own: the per-recipient limit it lowers is a store-wide setting.
         await using var factory = new ApiFactory(smtpHost: "127.0.0.1", smtpPort: 1);
 
-        // The per-recipient limit moved into the settings store (issue #421 Wave 2), so setting it in
+        // The per-recipient limit is a settings row (issue #421), so setting it in
         // configuration would assert against a key nothing reads — and this test would pass three
         // sends while claiming to prove the throttle stops at one.
         await SystemSettingsSeed.SetAsync(factory.Services, SystemSettingsKeys.EmailPerRecipientLimit, "1");
@@ -398,7 +398,7 @@ public class PasswordResetApiTests(PasswordResetApiTests.SharedHost sharedHost, 
 
         var login = await client.PostAsJsonAsync("/login?useCookies=true", new { email = registered, password = Password });
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
-        // GET, since issue #246 closed the POST (it answers 405 before any handler runs).
+        // GET, because issue #246 closed the POST (it answers 405 before any handler runs).
         var manage = await client.GetAsync("/manage/info");
         Assert.Equal(HttpStatusCode.OK, manage.StatusCode);
         var register = await client.PostAsJsonAsync(
@@ -476,7 +476,7 @@ public class PasswordResetApiTests(PasswordResetApiTests.SharedHost sharedHost, 
         Assert.True(result.Succeeded, string.Join(", ", result.Errors.Select(error => error.Description)));
 
         // The require-admin-approval gate disables every newly added account, with no first-user
-        // exemption since issue #290, so a fixture user is created unable to sign in unless the lockout
+        // exemption (issue #290), so a fixture user is created unable to sign in unless the lockout
         // is cleared here — never what these tests are trying to express.
         user.LockoutEnd = null;
         await users.UpdateAsync(user);
@@ -548,17 +548,6 @@ public class PasswordResetApiTests(PasswordResetApiTests.SharedHost sharedHost, 
         }
     }
 
-    /// <summary>
-    /// The mail TRANSPORT is seeded as settings rows now, not passed as configuration (issue #8), so
-    /// what used to be two dictionary entries is two constructor parameters instead.
-    ///
-    /// <para>
-    /// The defaults preserve exactly what this suite has always relied on: <strong>no SMTP host</strong>,
-    /// under which the Testing host logs the composed link rather than delivering it — which is how
-    /// every test here reads the reset code back — and a client base URL, because the link's shape is
-    /// what most of them assert on.
-    /// </para>
-    /// </summary>
     /// <summary>The class's host with the real sender: no relay, so the composed link is logged.</summary>
     public sealed class SharedHost() : ApiFactory();
 
@@ -620,7 +609,7 @@ public class PasswordResetApiTests(PasswordResetApiTests.SharedHost sharedHost, 
                 var settings = new Dictionary<string, string?>
                 {
                     ["UseInMemoryDatabase"] = "true",
-                    // The transport is not configuration any more (issue #8) — see CreateHost.
+                    // The transport is a settings row, not configuration (issue #8) — see CreateHost.
                     ["Email:FromAddress"] = "no-reply@odyssey.test",
                     // Generous per-IP limits — the rate limiter has its own tests, and every request
                     // here shares one partition key.

@@ -531,7 +531,7 @@ public class AdminPasswordResetApiTests(AdminPasswordResetApiTests.Host host)
         Assert.True(result.Succeeded, string.Join(", ", result.Errors.Select(error => error.Description)));
 
         // The require-admin-approval gate disables every newly added account, with no first-user
-        // exemption since issue #290, so a fixture user is created unable to sign in unless the lockout
+        // exemption (issue #290), so a fixture user is created unable to sign in unless the lockout
         // is cleared here — never what these tests are trying to express.
         user.LockoutEnd = null;
         await users.UpdateAsync(user);
@@ -630,7 +630,7 @@ public class AdminPasswordResetApiTests(AdminPasswordResetApiTests.Host host)
         {
             var settings = new Dictionary<string, string?>
             {
-                // The transport is not configuration any more (issue #8) — see CreateHost. The default
+                // The transport is a settings row, not configuration (issue #8) — see CreateHost. The default
                 // is NO SMTP host, under which the Testing host logs the composed link instead of
                 // delivering it, which is how these tests read the code back.
                 ["Email:FromAddress"] = "no-reply@odyssey.test",

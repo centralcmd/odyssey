@@ -102,7 +102,7 @@ public class PasswordResetMailTests
     [InlineData("Production")]
     public async Task WithNoSmtpHost_TheLinkIsNeverLoggedElsewhere(string environmentName)
     {
-        // A reset token is a direct account-takeover primitive. Since issue #8 startup no longer
+        // A reset token is a direct account-takeover primitive. Per issue #8, startup no longer
         // requires an SMTP host (EmailTransportStartupTests), so an unconfigured relay does reach this
         // branch — and this gate is the only thing standing between that and a token in the log.
         var logger = new RecordingLogger<SmtpEmailSender>();

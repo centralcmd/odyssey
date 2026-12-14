@@ -214,16 +214,10 @@ public class SystemSettingsRegistryTests
     }
 
     /// <summary>
-    /// <c>TouchOnPresenceOnly</c> is the asymmetry issue #349 shipped and issue #343 depends on: the
-    /// original perimeter keys bump <c>UpdatedAt</c> on presence, every key added since only on an
-    /// actual change. <c>ImportExportSettingsApiTests</c>' GET→PUT no-op assertion excludes exactly
-    /// those, so a new descriptor setting this flag would break it — from a different file,
-    /// confusingly.
-    ///
-    /// <para>
-    /// It was five keys until the standalone insurance-policy feature was removed; its two cosmetic
-    /// knobs carried the flag, and the three authentication-perimeter toggles are what remain.
-    /// </para>
+    /// <c>TouchOnPresenceOnly</c> is an asymmetry (issue #349): the three authentication-perimeter
+    /// toggles bump <c>UpdatedAt</c> on presence, every other key only on an actual change.
+    /// <c>ImportExportSettingsApiTests</c>' GET→PUT no-op assertion excludes exactly those, so a new
+    /// descriptor setting this flag would break it — from a different file, confusingly.
     /// </summary>
     [Fact]
     public void Only_the_original_perimeter_keys_touch_on_presence()
@@ -242,40 +236,32 @@ public class SystemSettingsRegistryTests
     }
 
     /// <summary>
-    /// Documents the audit set the derived <c>AuditChanges</c> rule produces, so the widening from three
-    /// fields to eleven (issue #421 §5 / architect round-2 R2-2) is asserted rather than discovered: the
-    /// three perimeter booleans plus the eight import/export megabyte caps, which already carried the
-    /// security claim before this rule existed.
+    /// Documents the audit set the derived <c>AuditChanges</c> rule produces (issue #421 §5), so a change
+    /// to it is asserted rather than discovered.
     /// </summary>
     [Fact]
     public void Audited_fields_are_exactly_the_security_claim_fields()
     {
         var audited = SystemSettingsRegistry.All.Where(d => d.AuditChanges).Select(d => d.Key).ToList();
 
-        // 3 perimeter booleans + 8 import/export megabyte caps + 4 file-analysis disclosure strings
-        // (Wave 1, legal disclosure shown at the point of consent) + 4 email settings (Wave 2: the
-        // sender identity recipients see, and a throttle that is a security control on the anonymous
-        // mail path). All carry system-settings.security.update, so all are audited by construction.
-        // Unchanged by Wave 3: all nine per-request caps take the ORDINARY write claim (issue #421
-        // §10.10), so none of them is audited. If this set moves when caps are added, the claim
-        // split has drifted.
-        //
-        // +1 in Wave 4 for the upload cap, which does NOT follow the Wave 3 caps: it bounds a real
-        // abuse surface (unauthenticated-adjacent bulk storage consumption), so it takes the security
-        // claim and is audited (§10.10).
-        //
-        // +3 in issue #434, and each one is on the security claim BECAUSE AuditChanges is derived from
-        // it — that is the deciding argument in all three cases, not an afterthought:
+        // Every key below carries system-settings.security.update, so it is audited by construction;
+        // why each is on that claim:
+        //   * The three perimeter booleans and the import/export megabyte caps.
+        //   * The four file-analysis disclosure strings — legal disclosure shown at the point of consent.
+        //   * The sender identity recipients see, and the mail throttle — a security control on the
+        //     anonymous mail path.
+        //   * The upload cap — unlike the nine per-request caps, which take the ORDINARY write claim and
+        //     are not audited (issue #421 §10.10), it bounds a real abuse surface (unauthenticated-adjacent
+        //     bulk storage consumption). If this set moves when caps are added, the claim split has drifted.
+        // Each of the next three is on the security claim BECAUSE AuditChanges is derived from it:
         //   * FileAnalysisMaxTokens — a direct third-party spend lever; an unaudited spend lever is
         //     worse than an over-classified one.
         //   * PhotoMetadataReadMegabytes — on the ordinary claim it would be the only unaudited
         //     megabyte cap in a ten-row set, and all nine existing ones are also resource bounds, so
         //     "resource bound, not abuse control" does not distinguish it from its neighbours.
-        //   * EmailMaxTrackedRecipients — an authentication-adjacent abuse control, matching how the
-        //     Wave 2 mail-throttle keys were classified.
-        // The other twelve #434 keys take the ordinary write claim and are not audited.
-        //
-        // +3 in issue #439, and all three are on the security claim for the same derived-audit reason:
+        //   * EmailMaxTrackedRecipients — an authentication-adjacent abuse control, matching the
+        //     mail-throttle keys.
+        // The file-analysis switch, model and base URL, for the same derived-audit reason:
         //   * FileAnalysisEnabled — the switch that authorises transferring personal data to a third
         //     party. An unaudited change to it is an unaudited change to whether the deployment
         //     exports documents at all.
@@ -286,7 +272,7 @@ public class SystemSettingsRegistryTests
         //     AuditProjection, which reduces both the old and the new value to their host before the
         //     line is written.
         //
-        // +4 in issue #8 — the whole mail transport, and the security claim is not a judgement call on
+        // The whole mail transport (issue #8), where the security claim is not a judgement call on
         // any of them:
         //   * EmailSmtpHost — the relay the credential is presented to, and every message body with
         //     it. It carries an AuditProjection for the same reason FileAnalysisBaseUrl does: the OLD
@@ -302,22 +288,22 @@ public class SystemSettingsRegistryTests
         //     splitting the port off onto the ordinary claim would let a caller move the transport to
         //     a port the relay serves in the clear without the change being recorded.
         //
-        // +1 in issue #346: FileStorageDeletionGraceHours, the retention period for deleted personal data
+        // FileStorageDeletionGraceHours, the retention period for deleted personal data
         // on the file volumes. Shortening it can outrun a backup; lengthening it keeps erased data on disk.
         //
-        // +1 in issue #470: NewsPrivateHostAllowList, which decides which private addresses the worker may fetch
+        // NewsPrivateHostAllowList, which decides which private addresses the worker may fetch
         // from — an egress control, so every change is recorded.
         //
-        // +1 in issue #508: NewsOpmlMaxImportMegabytes, an import size cap like the eight megabyte caps above, through
+        // NewsOpmlMaxImportMegabytes, an import size cap like the eight megabyte caps above, through
         // the same Megabytes helper (amendment v5). The entry cap beside it is a count cap on the ordinary claim.
         //
-        // +1 in the design-system sync of November 2026: NewsImageMaxSizeKb, the largest image the worker
+        // NewsImageMaxSizeKb, the largest image the worker
         // downloads and keeps from an untrusted feed host — a decoding-surface bound, not a plain count.
         //
-        // +1 in issue #602: RecipeImportEnabled, the on/off switch for sending recipe sources to an outside processor,
+        // RecipeImportEnabled, the on/off switch for sending recipe sources to an outside processor,
         // on the security claim like FileAnalysisEnabled.
         //
-        // +1 in issue #605 Phase 2: NewsAiExtractionEnabled, the on/off switch for sending article pages to an outside
+        // NewsAiExtractionEnabled, the on/off switch for sending article pages to an outside
         // processor, on the security claim like the other two AI switches.
         SortedSnapshot.AssertMatches(audited, "Odyssey.Api.Tests", "Snapshots", "system-settings-audited-keys.txt");
         Assert.All(SystemSettingsRegistry.All, descriptor =>
@@ -333,12 +319,10 @@ public class SystemSettingsRegistryTests
     /// registry and memoized (issue #437 AC 32).
     ///
     /// <para>
-    /// <strong>An ordinal-derived sentinel does not work, and never really did.</strong> The old
-    /// comment claimed the value was "inside every field's data-annotation range"; that was already
-    /// false in both directions — three keys have a <c>[Range]</c> minimum above 1, and
-    /// <c>PhotoMetadataReadMegabytes</c> is <c>[Range(1, 16)]</c> at ordinal 45. The test passed only
-    /// because <c>Project</c> did not clamp. Now that the descriptors carry a bound pair and
-    /// <c>Project</c> clamps into it, the round-trip assertion fails on exactly those keys.
+    /// <strong>An ordinal-derived sentinel does not work.</strong> It is not inside every field's
+    /// data-annotation range — three keys have a <c>[Range]</c> minimum above 1, and
+    /// <c>PhotoMetadataReadMegabytes</c> is <c>[Range(1, 16)]</c> at ordinal 45 — and because
+    /// <c>Project</c> clamps into the descriptor's bound pair, the round-trip assertion fails on exactly those keys.
     /// </para>
     ///
     /// <para>
@@ -350,8 +334,7 @@ public class SystemSettingsRegistryTests
     ///
     /// <para>
     /// So it <strong>allocates</strong>: for each key, the first value in its own range not already
-    /// taken. In-range by construction, distinct by construction, deterministic — which makes true the
-    /// property the old comment only claimed. The order is <em>earliest-deadline-first</em> —
+    /// taken. In-range by construction, distinct by construction, deterministic. The order is <em>earliest-deadline-first</em> —
     /// <c>Max</c> ascending, then <c>Min</c>, then <c>Key</c> — which is provably optimal for this
     /// problem, unlike narrowest-pair-first, which is a heuristic that can starve on a feasible set
     /// (<c>[2,3], [1,2], [1,2]</c> are all width 1, and in that tie order it takes 2, then 1, then

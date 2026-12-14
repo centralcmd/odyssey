@@ -310,7 +310,7 @@ public class ContractPartyRoleGuardTests
     /// carries exactly one; the rest carry two.
     /// </summary>
     /// <remarks>
-    /// This REPLACES the retired "exactly two except Insurance and Other" invariant (issue #169 §4.4).
+    /// This REPLACES the retired "exactly two except Insurance and Other" invariant.
     /// The count is re-pinned at a new shape rather than loosened: a rule that merely asserted "at
     /// least one" would let a column quietly grow a fourth suggestion and bury its own vocabulary.
     /// </remarks>

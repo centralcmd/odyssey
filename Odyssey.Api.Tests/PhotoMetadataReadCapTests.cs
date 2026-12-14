@@ -10,7 +10,7 @@ namespace Odyssey.Api.Tests;
 /// The photo metadata read cap (issue #434 key 4) and its fail-soft path.
 ///
 /// <para>
-/// Since issue #428 the prefix is read from the upload stream before the photo is stored, not back out of
+/// Per issue #428, the prefix is read from the upload stream before the photo is stored, not back out of
 /// the database. The 16 MB maximum bounds the full <c>byte[]</c> extraction materialises per upload.
 /// </para>
 ///

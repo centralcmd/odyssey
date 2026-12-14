@@ -24,7 +24,7 @@ public class CalendarEventsIcsApiTests(CalendarEventsIcsApiTests.Host host) : Sh
     private const string CalendarEventsPath = "/api/calendar-events";
     private const string RecurrencePatternsPath = "/api/recurrence-patterns";
 
-    // The event cap these tests set through /api/system-settings: it ships unlimited since issue #516.
+    // The event cap these tests set through /api/system-settings: it ships unlimited (issue #516).
     private const int TestMaxExportEvents = 5;
 
     private static readonly string[] ReadWrite =

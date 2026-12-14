@@ -25,7 +25,7 @@ namespace Odyssey.Api.Tests;
 /// </summary>
 public class ResumableAnalysisApiTests
 {
-    // The kill switch is a SETTINGS ROW since issue #439, not configuration — so enabling it means
+    // The kill switch is a SETTINGS ROW (issue #439), not configuration — so enabling it means
     // writing that row rather than passing a config key. It ships false, hence the explicit flip.
     private static async Task<OdysseyApiFactory> EnabledFactoryAsync(params string[] permissions)
     {

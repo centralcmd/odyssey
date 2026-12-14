@@ -26,7 +26,7 @@ public class ContactApiTests(ContactApiTests.Host host) : SharedApiHostTests<Con
     [
         PermissionClaims.ContactsRead, PermissionClaims.ContactsCreate,
         PermissionClaims.ContactsUpdate, PermissionClaims.ContactsDelete,
-        // An address is a link to a place since issue #380; entering one needs locations.create.
+        // An address is a link to a place (issue #380); entering one needs locations.create.
         PermissionClaims.LocationsRead, PermissionClaims.LocationsCreate, PermissionClaims.LocationsUpdate,
     ];
 

@@ -246,7 +246,7 @@ public class ContactMethodLabelScopeApiTests(ContactMethodLabelScopeApiTests.Hos
     /// <summary>
     /// A positive allow-list over the write DTOs' property <i>types</i>, not a request-body test: these
     /// DTOs expose no navigation property, so a nested-object over-post test could never fail and would
-    /// be the decorative-ceiling pattern CLAUDE.md warns about. This fails the moment someone adds an
+    /// be the decorative-ceiling pattern docs/architecture/settings.md warns about. This fails the moment someone adds an
     /// entity reference or a collection to one of them.
     /// </summary>
     [Theory]
