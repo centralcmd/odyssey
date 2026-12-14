@@ -175,7 +175,7 @@ public class WeatherHistoryWindowFetchTests
         await ReplaceWindowsAsync(h, id, h.NewContext(), W("2026-02-10", "2026-02-18"));
         Assert.Equal(failed.NextObservationFetchAfterUtc, (await ScheduleAsync(h)).NextObservationFetchAfterUtc);
 
-        h.Time.Now = new DateTimeOffset(failed.NextObservationFetchAfterUtc!.Value, TimeSpan.Zero).AddSeconds(1);
+        h.Time.AdjustTime(new DateTimeOffset(failed.NextObservationFetchAfterUtc!.Value, TimeSpan.Zero).AddSeconds(1));
         await RunAsync(h, id);
 
         Assert.Equal(2, h.Observations.DailyCalls.Count);
@@ -349,7 +349,7 @@ public class WeatherHistoryWindowFetchTests
         h.Context.ChangeTracker.Clear();
         Assert.Equal(2, (await h.NewContext().WeatherPoints.SingleAsync()).CurrentSiteVersion);
 
-        h.Time.Now = Morning;
+        h.Time.AdjustTime(Morning);
         var old = Morning.UtcDateTime.AddDays(-2);
         await using (var context = h.NewContext())
         {

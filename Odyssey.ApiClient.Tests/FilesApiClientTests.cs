@@ -73,7 +73,7 @@ public class FilesApiClientTests
     [Fact]
     public async Task UpdateMetadataAsync_TurnsANetworkFailureIntoAFailureResult()
     {
-        var api = new OdysseyApi(new HttpClient(new ThrowingHandler()) { BaseAddress = new Uri("http://localhost/") });
+        var api = new OdysseyApi(new HttpClient(new RecordingHttpHandler(_ => throw new HttpRequestException("the API is unreachable"))) { BaseAddress = new Uri("http://localhost/") });
         var client = new FilesApiClient(api);
 
         var result = await client.UpdateMetadataAsync(FileId, null, "deed.pdf");
@@ -81,11 +81,5 @@ public class FilesApiClientTests
         Assert.False(result.IsSuccess);
         Assert.Null(result.Value);
         Assert.Contains("the API is unreachable", result.Error, StringComparison.Ordinal);
-    }
-
-    private sealed class ThrowingHandler : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
-            throw new HttpRequestException("the API is unreachable");
     }
 }

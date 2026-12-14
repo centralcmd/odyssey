@@ -465,11 +465,11 @@ public class WeatherServiceTests
         Assert.Equal(new DateTime(2026, 10, 23, 6, 0, 0), schedule.NextObservationFetchAfterUtc);
 
         // Nothing more before then: a place that has been fetched keeps to the morning rhythm.
-        h.Time.Now = new DateTimeOffset(2026, 10, 23, 3, 0, 0, TimeSpan.Zero);
+        h.Time.AdjustTime(new DateTimeOffset(2026, 10, 23, 3, 0, 0, TimeSpan.Zero));
         await h.Fetch(h.NewContext()).FetchObservationsAsync(location.Id, CancellationToken.None);
         Assert.Single(h.Observations.DailyCalls);
 
-        h.Time.Now = new DateTimeOffset(2026, 10, 23, 6, 30, 0, TimeSpan.Zero);
+        h.Time.AdjustTime(new DateTimeOffset(2026, 10, 23, 6, 30, 0, TimeSpan.Zero));
         await h.Fetch(h.NewContext()).FetchObservationsAsync(location.Id, CancellationToken.None);
         Assert.Equal(new DateOnly(2026, 10, 22), h.Observations.DailyCalls[^1].To);
     }

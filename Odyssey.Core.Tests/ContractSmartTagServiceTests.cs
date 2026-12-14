@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using Odyssey.Core;
 using Odyssey.Context;
 using Xunit;
@@ -17,14 +18,6 @@ public class ContractSmartTagServiceTests
     /// default would pass equally well against a service that read a constant instead of the setting.
     /// </summary>
     private const int SmartTagCap = 3;
-
-    /// <summary>A movable clock, so a test can stamp links out of insertion order.</summary>
-    private sealed class MovableTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        public DateTimeOffset Now { get; set; } = now;
-
-        public override DateTimeOffset GetUtcNow() => Now;
-    }
 
     private static async Task<Guid> SeedContract(OdysseyContext context, string name = "Broadband")
     {
@@ -142,7 +135,7 @@ public class ContractSmartTagServiceTests
     public async Task GetSmartTags_OrdersByAddedAt_NotInsertionOrder()
     {
         await using var context = TestContextFactory.Create();
-        var clock = new MovableTimeProvider(new DateTimeOffset(2026, 1, 3, 0, 0, 0, TimeSpan.Zero));
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 1, 3, 0, 0, 0, TimeSpan.Zero));
         var service = new ContractSmartTagService(context, new FakeContractLimitsLookup(), clock);
         var contractId = await SeedContract(context);
 
@@ -151,9 +144,9 @@ public class ContractSmartTagServiceTests
         var first = await SeedTag(context, "first");
 
         await service.AddSmartTag(contractId, third);
-        clock.Now = new DateTimeOffset(2026, 1, 2, 0, 0, 0, TimeSpan.Zero);
+        clock.AdjustTime(new DateTimeOffset(2026, 1, 2, 0, 0, 0, TimeSpan.Zero));
         await service.AddSmartTag(contractId, second);
-        clock.Now = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        clock.AdjustTime(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
         await service.AddSmartTag(contractId, first);
 
         var names = (await service.GetSmartTags(contractId))!.Select(t => t.Name).ToList();

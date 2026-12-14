@@ -130,7 +130,7 @@ public class ScopedWriteRouteTests
     [Fact]
     public async Task Photos_UploadAsync_sends_multipart_and_returns_the_created_photo()
     {
-        var handler = new RecordingHandlerWithBody("""
+        var handler = new RecordingHttpHandler("""
             {"photoId":"44444444-4444-4444-4444-444444444444",
              "createdByUserId":"u1","createdAt":"2030-01-01T00:00:00Z","updatedAt":"2030-01-01T00:00:00Z"}
             """, HttpStatusCode.Created);
@@ -145,19 +145,19 @@ public class ScopedWriteRouteTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(Guid.Parse("44444444-4444-4444-4444-444444444444"), result.Value!.PhotoId);
-        Assert.Equal(HttpMethod.Post, handler.Method);
-        Assert.Equal("/api/photos", handler.Path);
-        Assert.Contains("name=title", handler.Body);
-        Assert.Equal(2, CountOf(handler.Body!, "name=albumIds\r\n") + CountOf(handler.Body!, "name=albumIds\n"));
-        Assert.DoesNotContain("albumIds[]", handler.Body);
-        Assert.Contains("filename=p.jpg", handler.Body);
+        Assert.Equal(HttpMethod.Post, handler.LastMethod);
+        Assert.Equal("/api/photos", handler.LastPath);
+        Assert.Contains("name=title", handler.LastBody);
+        Assert.Equal(2, CountOf(handler.LastBody!, "name=albumIds\r\n") + CountOf(handler.LastBody!, "name=albumIds\n"));
+        Assert.DoesNotContain("albumIds[]", handler.LastBody);
+        Assert.Contains("filename=p.jpg", handler.LastBody);
     }
 
     /// <summary>A <c>409</c> (the bytes are already a photo) stays on the result with its status, not a generic failure.</summary>
     [Fact]
     public async Task Photos_UploadAsync_keeps_Conflict_distinguishable()
     {
-        var handler = new RecordingHandlerWithBody("""{"detail":"This photo is already in the library."}""", HttpStatusCode.Conflict);
+        var handler = new RecordingHttpHandler("""{"detail":"This photo is already in the library."}""", HttpStatusCode.Conflict);
         var client = new PhotosApiClient(new OdysseyApi(
             new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") }));
 
@@ -176,25 +176,5 @@ public class ScopedWriteRouteTests
         }
 
         return count;
-    }
-
-    private sealed class RecordingHandlerWithBody(string body, HttpStatusCode status) : HttpMessageHandler
-    {
-        public HttpMethod? Method { get; private set; }
-
-        public string? Path { get; private set; }
-
-        public string? Body { get; private set; }
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
-        {
-            Method = request.Method;
-            Path = request.RequestUri?.AbsolutePath;
-            Body = request.Content is null ? null : await request.Content.ReadAsStringAsync(ct);
-            return new HttpResponseMessage(status)
-            {
-                Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json"),
-            };
-        }
     }
 }

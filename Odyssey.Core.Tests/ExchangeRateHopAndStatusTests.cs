@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Time.Testing;
 using Odyssey.Context;
 using Odyssey.Core.Finance;
 using Odyssey.Dtos.Finance;
@@ -18,7 +19,7 @@ public class ExchangeRateHopAndStatusTests
     private static readonly DateTime Now = new(2026, 10, 23, 10, 0, 0, DateTimeKind.Utc);
 
     // Per test (xUnit builds one instance per test), so no test can move another's clock.
-    private readonly ExchangeRateSyncTests.MutableClock Clock = new(Now);
+    private readonly FakeTimeProvider Clock = new(new DateTimeOffset(Now, TimeSpan.Zero));
 
     private static OdysseyContext Create()
     {

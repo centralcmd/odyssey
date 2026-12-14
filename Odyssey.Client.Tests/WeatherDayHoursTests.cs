@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Bunit;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 using MudBlazor.Services;
 using Odyssey.ApiClient;
@@ -44,13 +45,6 @@ public partial class WeatherDayHoursTests : IDisposable
     }
 
     // ── Fixtures ──────────────────────────────────────────────────────────────────────────────────
-
-    private sealed class FakeTime(DateTimeOffset now) : TimeProvider
-    {
-        public DateTimeOffset Now { get; set; } = now;
-
-        public override DateTimeOffset GetUtcNow() => Now;
-    }
 
     private static ApiResult<T> Ok<T>(T value) => ApiResult<T>.Success(value, HttpStatusCode.OK);
 
@@ -133,7 +127,7 @@ public partial class WeatherDayHoursTests : IDisposable
         using var _ = ctx;
         Setup(weather, Today.AddDays(1), Ok(FullDay(Today.AddDays(1))));
         Setup(weather, Today.AddDays(2), Ok(FullDay(Today.AddDays(2))));
-        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTime(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
+        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTimeProvider(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
 
         var host = body.Find(".wx-hours-host");
         Assert.True(host.HasAttribute("hidden"));
@@ -160,7 +154,7 @@ public partial class WeatherDayHoursTests : IDisposable
     {
         var (ctx, weather) = Context();
         using var _ = ctx;
-        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTime(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
+        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTimeProvider(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
 
         var tomorrow = Cards(body)[1];
         Assert.Contains("Saturday 24 Oct", tomorrow.TextContent);
@@ -176,7 +170,7 @@ public partial class WeatherDayHoursTests : IDisposable
         var (ctx, weather) = Context();
         using var _ = ctx;
         Setup(weather, Today, Ok(FullDay(Today, isToday: true)));
-        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTime(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
+        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTimeProvider(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
 
         body.InvokeAsync(() => Cards(body)[0].Click());
         body.WaitForAssertion(() => Assert.NotEmpty(body.FindAll(".wx-hours-table tbody tr")));
@@ -203,7 +197,7 @@ public partial class WeatherDayHoursTests : IDisposable
         // Hourly from 01:00 to 11:00, a run-join gap 11–12, blocks 12–18, then the horizon stops at 18:00.
         var steps = Enumerable.Range(1, 10).Select(h => Step(start.AddHours(h))).Append(Step(start.AddHours(12), 6));
         Setup(weather, date, Ok(Hours(date, steps)));
-        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTime(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
+        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTimeProvider(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
 
         body.InvokeAsync(() => Cards(body)[2].Click());
         body.WaitForAssertion(() => Assert.NotEmpty(body.FindAll(".wx-hours-gap")));
@@ -231,7 +225,7 @@ public partial class WeatherDayHoursTests : IDisposable
         // the last one runs past the next midnight.
         var steps = new[] { -4, 2, 8, 14, 20 }.Select(h => Step(start.AddHours(h), period: 6));
         Setup(weather, date, Ok(Hours(date, steps)));
-        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTime(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
+        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTimeProvider(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
 
         body.InvokeAsync(() => Cards(body)[3].Click());
         body.WaitForAssertion(() => Assert.Equal(5, body.FindAll(".wx-hours-scroll tbody tr").Count));
@@ -261,7 +255,7 @@ public partial class WeatherDayHoursTests : IDisposable
         using var _ = ctx;
         var date = Today.AddDays(1);
         Setup(weather, date, Ok(Hours(date, [Step(DayStartUtc(date), temperature: null)])));
-        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTime(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
+        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTimeProvider(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
 
         body.InvokeAsync(() => Cards(body)[1].Click());
         body.WaitForAssertion(() => Assert.NotEmpty(body.FindAll(".wx-hours-table tbody tr")));
@@ -279,7 +273,7 @@ public partial class WeatherDayHoursTests : IDisposable
         using var _ = ctx;
         var date = Today.AddDays(1);
         Setup(weather, date, Ok(FullDay(date)));
-        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTime(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
+        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTimeProvider(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
 
         body.InvokeAsync(() => Cards(body)[1].Click());
         body.WaitForAssertion(() => Assert.NotEmpty(body.FindAll(".wx-hours-table tbody tr")));
@@ -304,7 +298,7 @@ public partial class WeatherDayHoursTests : IDisposable
         using var _ = ctx;
         var date = Today.AddDays(1);
         Setup(weather, date, ApiResult<WeatherHourlyResponse>.Failure(status, new ApiProblem()));
-        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTime(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
+        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTimeProvider(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
 
         body.InvokeAsync(() => Cards(body)[1].Click());
 
@@ -330,7 +324,7 @@ public partial class WeatherDayHoursTests : IDisposable
         weather.SetupSequence(w => w.HourlyForDayAsync(date, PointId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(ApiResult<WeatherHourlyResponse>.Failure(HttpStatusCode.InternalServerError, new ApiProblem()))
             .ReturnsAsync(Ok(FullDay(date)));
-        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTime(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
+        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTimeProvider(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
 
         body.InvokeAsync(() => Cards(body)[1].Click());
         body.WaitForAssertion(() => Assert.NotNull(body.Find(".wx-hours-msg button")));
@@ -352,7 +346,7 @@ public partial class WeatherDayHoursTests : IDisposable
         var slow = new TaskCompletionSource<ApiResult<WeatherHourlyResponse>>();
         weather.Setup(w => w.HourlyForDayAsync(saturday, PointId, It.IsAny<CancellationToken>())).Returns(slow.Task);
         Setup(weather, sunday, Ok(FullDay(sunday)));
-        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTime(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
+        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTimeProvider(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
 
         // The click's task is the handler's: it completes only once Saturday's load has run to its end.
         var saturdayLoad = Task.CompletedTask;
@@ -394,7 +388,7 @@ public partial class WeatherDayHoursTests : IDisposable
         using var _ = ctx;
         var date = Today.AddDays(3);
         Setup(weather, date, Ok(FullDay(date)));
-        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTime(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
+        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTimeProvider(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
 
         body.InvokeAsync(() => Cards(body)[3].Click());
         body.WaitForAssertion(() => Assert.NotEmpty(body.FindAll(".wx-hours-table tbody tr")));
@@ -410,7 +404,7 @@ public partial class WeatherDayHoursTests : IDisposable
     {
         var (ctx, weather) = Context();
         using var _ = ctx;
-        var reads = new WeatherPointReads(weather.Object, new FakeTime(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero)));
+        var reads = new WeatherPointReads(weather.Object, new FakeTimeProvider(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero)));
         Setup(weather, Today.AddDays(1), Ok(FullDay(Today.AddDays(1))));
         var first = Body(ctx, reads);
         var second = Body(ctx, reads);
@@ -433,7 +427,7 @@ public partial class WeatherDayHoursTests : IDisposable
         module.Mode = JSRuntimeMode.Loose;
         var date = Today.AddDays(1);
         Setup(weather, date, Ok(FullDay(date)));
-        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTime(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
+        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTimeProvider(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
 
         await body.InvokeAsync(() => Cards(body)[1].Click());
         body.WaitForAssertion(() => Assert.NotEmpty(body.FindAll(".wx-hours-scroll")));
@@ -460,7 +454,7 @@ public partial class WeatherDayHoursTests : IDisposable
         weather.SetupSequence(w => w.HourlyForDayAsync(date, PointId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(ApiResult<WeatherHourlyResponse>.Failure(HttpStatusCode.InternalServerError, new ApiProblem()))
             .Returns(second.Task);
-        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTime(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
+        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTimeProvider(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
 
         await body.InvokeAsync(() => Cards(body)[1].Click());
         body.WaitForAssertion(() => Assert.NotNull(body.Find(".wx-hours-msg button")));
@@ -484,7 +478,7 @@ public partial class WeatherDayHoursTests : IDisposable
         module.Setup<bool>("containsFocus", _ => true).SetResult(true);
         var date = Today.AddDays(3);
         Setup(weather, date, Ok(FullDay(date)));
-        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTime(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
+        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTimeProvider(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
 
         await body.InvokeAsync(() => Cards(body)[3].Click());
         body.WaitForAssertion(() => Assert.NotEmpty(body.FindAll(".wx-hours-scroll")));
@@ -505,7 +499,7 @@ public partial class WeatherDayHoursTests : IDisposable
         using var _ = ctx;
         var date = Today.AddDays(1);
         Setup(weather, date, ApiResult<WeatherHourlyResponse>.Failure(HttpStatusCode.InternalServerError, new ApiProblem()));
-        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTime(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
+        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTimeProvider(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
 
         // The click's task completes once the whole load has run, announcement included (LoadAsync awaits it), so
         // nothing it could still say is pending when the region is read.
@@ -525,7 +519,7 @@ public partial class WeatherDayHoursTests : IDisposable
         using var _ = ctx;
         var date = Today.AddDays(1);
         Setup(weather, date, ApiResult<WeatherHourlyResponse>.Failure(HttpStatusCode.TooManyRequests, new ApiProblem()));
-        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTime(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
+        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTimeProvider(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
 
         await body.InvokeAsync(() => Cards(body)[1].Click());
         body.WaitForAssertion(() => Assert.Equal("true", body.Find(".wx-hours-msg button").GetAttribute("aria-disabled")));
@@ -548,7 +542,7 @@ public partial class WeatherDayHoursTests : IDisposable
         var other = Today.AddDays(2);
         Setup(weather, limited, ApiResult<WeatherHourlyResponse>.Failure(HttpStatusCode.TooManyRequests, new ApiProblem()));
         Setup(weather, other, ApiResult<WeatherHourlyResponse>.Failure(HttpStatusCode.InternalServerError, new ApiProblem()));
-        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTime(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
+        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTimeProvider(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
 
         await body.InvokeAsync(() => Cards(body)[1].Click());
         body.WaitForAssertion(() => Assert.Equal("true", body.Find(".wx-hours-msg button").GetAttribute("aria-disabled")));
@@ -566,7 +560,7 @@ public partial class WeatherDayHoursTests : IDisposable
         using var _ = ctx;
         var day = Today.AddDays(1);
         Setup(weather, day, ApiResult<WeatherHourlyResponse>.Failure(HttpStatusCode.InternalServerError, new ApiProblem()));
-        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTime(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
+        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTimeProvider(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
 
         await body.InvokeAsync(() => Cards(body)[1].Click());
 
@@ -581,7 +575,7 @@ public partial class WeatherDayHoursTests : IDisposable
         var body = ctx.Render<WeatherForecastBody>(p => p
             .Add(b => b.Current, Current() with { Stale = true })
             .Add(b => b.Days, Days())
-            .Add(b => b.Reads, new WeatherPointReads(weather.Object, new FakeTime(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero)))));
+            .Add(b => b.Reads, new WeatherPointReads(weather.Object, new FakeTimeProvider(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero)))));
 
         var note = body.Find(".wx-foot .wx-stale");
         Assert.Equal("status", note.GetAttribute("role"));
@@ -600,7 +594,7 @@ public partial class WeatherDayHoursTests : IDisposable
             .Add(b => b.Current, Current())
             .Add(b => b.Days, [yesterday, .. Days()])
             .Add(b => b.ShowMeasured, showMeasured)
-            .Add(b => b.Reads, new WeatherPointReads(weather.Object, new FakeTime(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero)))));
+            .Add(b => b.Reads, new WeatherPointReads(weather.Object, new FakeTimeProvider(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero)))));
 
         // The dashboard card drops the line and its UTC note; a place's Weather section keeps both.
         Assert.Equal(showMeasured ? 1 : 0, body.FindAll(".wx-measured").Count);
@@ -657,7 +651,7 @@ public partial class WeatherDayHoursTests : IDisposable
             .ReturnsAsync(Ok(new WeatherDailyResponse { Point = Point, Status = WeatherStatus.Ok, Days = Days() }));
         var date = Today.AddDays(1);
         Setup(weather, date, Ok(FullDay(date)));
-        var reads = new WeatherPointReads(weather.Object, new FakeTime(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero)));
+        var reads = new WeatherPointReads(weather.Object, new FakeTimeProvider(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero)));
 
         var section = ctx.Render<WeatherForecastSection>(p => p
             .Add(s => s.WeatherPointId, PointId).Add(s => s.PointName, "Oslo").Add(s => s.Reads, reads));
@@ -680,7 +674,7 @@ public partial class WeatherDayHoursTests : IDisposable
         using var _ = ctx;
         var date = Today.AddDays(1);
         Setup(weather, date, Ok(FullDay(date)));
-        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTime(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
+        var body = Body(ctx, new WeatherPointReads(weather.Object, new FakeTimeProvider(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero))));
         var announcer = body.FindComponent<OdsLiveAnnouncer>();
 
         await body.InvokeAsync(() => Cards(body)[1].Click());
@@ -730,7 +724,7 @@ public partial class WeatherDayHoursTests : IDisposable
         Setup(weather, tomorrow, Ok(FullDay(tomorrow)));
         Setup(weather, Today, Ok(FullDay(Today, isToday: true)));
         // 23:50 Oslo on the 23rd.
-        var time = new FakeTime(new DateTimeOffset(2026, 10, 23, 21, 50, 0, TimeSpan.Zero));
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 10, 23, 21, 50, 0, TimeSpan.Zero));
         var reads = new WeatherPointReads(weather.Object, time);
 
         await reads.HourlyForDayAsync(PointId, tomorrow);
@@ -738,17 +732,18 @@ public partial class WeatherDayHoursTests : IDisposable
         weather.Verify(w => w.HourlyForDayAsync(tomorrow, PointId, It.IsAny<CancellationToken>()), Times.Once);
 
         // 00:05 Oslo: "tomorrow" is now today, and the answer fetched before midnight is not reused.
-        time.Now = new DateTimeOffset(2026, 10, 23, 22, 5, 0, TimeSpan.Zero);
+        time.SetUtcNow(new DateTimeOffset(2026, 10, 23, 22, 5, 0, TimeSpan.Zero));
         await reads.HourlyForDayAsync(PointId, tomorrow);
         weather.Verify(w => w.HourlyForDayAsync(tomorrow, PointId, It.IsAny<CancellationToken>()), Times.Exactly(2));
 
-        // Today, inside its first row (12:00–13:00 Oslo is 10:00–11:00Z), so only the ten minutes bind.
-        time.Now = new DateTimeOffset(2026, 10, 23, 10, 5, 0, TimeSpan.Zero);
+        // Today, inside its first row (12:00–13:00 Oslo is 10:00–11:00Z), so only the ten minutes bind. The clock goes
+        // back here, which only AdjustTime allows.
+        time.AdjustTime(new DateTimeOffset(2026, 10, 23, 10, 5, 0, TimeSpan.Zero));
         await reads.HourlyForDayAsync(PointId, Today);
-        time.Now += TimeSpan.FromMinutes(9);
+        time.Advance(TimeSpan.FromMinutes(9));
         await reads.HourlyForDayAsync(PointId, Today);
         weather.Verify(w => w.HourlyForDayAsync(Today, PointId, It.IsAny<CancellationToken>()), Times.Once);
-        time.Now += TimeSpan.FromMinutes(2);
+        time.Advance(TimeSpan.FromMinutes(2));
         await reads.HourlyForDayAsync(PointId, Today);
         weather.Verify(w => w.HourlyForDayAsync(Today, PointId, It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
@@ -759,11 +754,11 @@ public partial class WeatherDayHoursTests : IDisposable
         var weather = new Mock<IWeatherApiClient>();
         var later = Today.AddDays(5);
         Setup(weather, later, Ok(FullDay(later)));
-        var time = new FakeTime(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero));
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero));
         var reads = new WeatherPointReads(weather.Object, time);
 
         await reads.HourlyForDayAsync(PointId, later);
-        time.Now += TimeSpan.FromMinutes(61);
+        time.Advance(TimeSpan.FromMinutes(61));
         await reads.HourlyForDayAsync(PointId, later);
 
         weather.Verify(w => w.HourlyForDayAsync(later, PointId, It.IsAny<CancellationToken>()), Times.Exactly(2));
@@ -789,7 +784,7 @@ public partial class WeatherDayHoursTests : IDisposable
             "empty" => Ok(Hours(date, [])),
             _ => Ok(FullDay(date.AddDays(1))),
         });
-        var reads = new WeatherPointReads(weather.Object, new FakeTime(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero)));
+        var reads = new WeatherPointReads(weather.Object, new FakeTimeProvider(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero)));
 
         await reads.HourlyForDayAsync(PointId, date);
         await reads.HourlyForDayAsync(PointId, date);
@@ -803,11 +798,11 @@ public partial class WeatherDayHoursTests : IDisposable
         var weather = new Mock<IWeatherApiClient>();
         // Today's first row runs 12:00–13:00 Oslo (10:00–11:00Z); the answer arrives at 10:55Z.
         Setup(weather, Today, Ok(FullDay(Today, isToday: true)));
-        var time = new FakeTime(new DateTimeOffset(2026, 10, 23, 10, 55, 0, TimeSpan.Zero));
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 10, 23, 10, 55, 0, TimeSpan.Zero));
         var reads = new WeatherPointReads(weather.Object, time);
 
         await reads.HourlyForDayAsync(PointId, Today);
-        time.Now = new DateTimeOffset(2026, 10, 23, 11, 1, 0, TimeSpan.Zero);
+        time.SetUtcNow(new DateTimeOffset(2026, 10, 23, 11, 1, 0, TimeSpan.Zero));
         await reads.HourlyForDayAsync(PointId, Today);
 
         weather.Verify(w => w.HourlyForDayAsync(Today, PointId, It.IsAny<CancellationToken>()), Times.Exactly(2));
@@ -821,7 +816,7 @@ public partial class WeatherDayHoursTests : IDisposable
         var b = Today.AddDays(2);
         Setup(weather, a, Ok(FullDay(a)));
         Setup(weather, b, Ok(FullDay(b)));
-        var reads = new WeatherPointReads(weather.Object, new FakeTime(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero)));
+        var reads = new WeatherPointReads(weather.Object, new FakeTimeProvider(new DateTimeOffset(2026, 10, 23, 8, 0, 0, TimeSpan.Zero)));
         await reads.HourlyForDayAsync(PointId, a);
         await reads.HourlyForDayAsync(PointId, b);
 

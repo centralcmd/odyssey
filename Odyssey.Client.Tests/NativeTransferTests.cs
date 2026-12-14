@@ -5,6 +5,7 @@ using Microsoft.JSInterop;
 using Odyssey.ApiClient.Auth;
 using Odyssey.Client.Services;
 using Odyssey.Dtos.Journal;
+using Odyssey.Testing.Http;
 using Xunit;
 
 namespace Odyssey.Client.Tests;
@@ -81,20 +82,11 @@ public class NativeTransferTests
 
     // ── The calendar import's upload (issue #517 §3 step 4, AC 7) ──────────────
 
-    private sealed class TokenHandler : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent("""{"token":"xsrf"}""", System.Text.Encoding.UTF8, "application/json"),
-            });
-    }
-
     private static (BunitContext Ctx, NativeTransfer Transfer) Native()
     {
         var ctx = new BunitContext();
         var services = new ServiceCollection()
-            .AddSingleton(new HttpClient(new TokenHandler()) { BaseAddress = new Uri("http://api.test/") })
+            .AddSingleton(new HttpClient(new RecordingHttpHandler("""{"token":"xsrf"}""")) { BaseAddress = new Uri("http://api.test/") })
             .BuildServiceProvider();
         ctx.JSInterop.Setup<bool>("odysseyNativeTransfer.has", _ => true).SetResult(true);
         return (ctx, new NativeTransfer(ctx.JSInterop.JSRuntime, new AntiforgeryTokenStore(services)));

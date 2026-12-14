@@ -92,6 +92,27 @@ public class AccountEmailSectionTests
     }
 
     /// <summary>
+    /// A refusal is attributed to the password field, keeps the address the user typed, and moves focus to the
+    /// outcome as a success does.
+    /// </summary>
+    [Fact]
+    public void A_refusal_marks_the_password_field_keeps_the_new_address_and_takes_focus()
+    {
+        var (ctx, cut, _) = Render(_ => Problem(HttpStatusCode.BadRequest, "Incorrect password."));
+        using (ctx)
+        {
+            var outcomeRef = ElementRef(cut.FindAll(".acc-outcome")[0]);
+
+            Submit(cut, "new@example.com", "wrong");
+
+            cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".mud-alert")));
+            Assert.Contains("Re-enter your current password.", cut.Markup, StringComparison.Ordinal);
+            Assert.Equal("new@example.com", cut.Find("form input[type=email]").GetAttribute("value"));
+            Assert.Equal(outcomeRef, FocusedRef(ctx));
+        }
+    }
+
+    /// <summary>
     /// WCAG 2.4.3: the submit is disabled while saving and the cleared password keeps it disabled, so focus is moved
     /// to the outcome rather than left to fall to <c>&lt;body&gt;</c>.
     /// </summary>

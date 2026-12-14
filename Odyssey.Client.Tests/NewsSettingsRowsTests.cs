@@ -83,7 +83,7 @@ public class NewsSettingsRowsTests
     [Fact]
     public async Task The_full_article_page_size_cap_loads_and_saves_its_own_field()
     {
-        var dto = Valid();
+        var dto = ValidDto();
         dto.NewsExtractionMaxPageMegabytes = 7;
         await using var ctx = NewPageContext(SettingsClient(dto).Object);
 
@@ -99,7 +99,7 @@ public class NewsSettingsRowsTests
     [Fact]
     public async Task An_administrator_sees_fifteen_rows()
     {
-        await using var ctx = NewPageContext(SettingsClient(Valid()).Object);
+        await using var ctx = NewPageContext(SettingsClient(ValidDto()).Object);
 
         var page = ctx.Render<SettingsPage>();
 
@@ -109,7 +109,7 @@ public class NewsSettingsRowsTests
     [Fact]
     public async Task Without_the_security_claim_the_allow_list_row_is_not_rendered()
     {
-        await using var ctx = NewPageContext(SettingsClient(Valid()).Object,
+        await using var ctx = NewPageContext(SettingsClient(ValidDto()).Object,
             claims: [PermissionClaims.SystemSettingsRead, PermissionClaims.SystemSettingsUpdate]);
 
         var page = ctx.Render<SettingsPage>();
@@ -121,7 +121,7 @@ public class NewsSettingsRowsTests
     [Fact]
     public async Task The_image_size_maximum_is_the_lower_of_the_range_and_the_published_ceiling()
     {
-        var dto = Valid();
+        var dto = ValidDto();
         dto.NewsImageMaxSizeKbCeiling = 2048;
         await using var ctx = NewPageContext(SettingsClient(dto).Object);
 
@@ -135,7 +135,7 @@ public class NewsSettingsRowsTests
     [Fact]
     public async Task A_ceiling_above_the_range_does_not_widen_it()
     {
-        var dto = Valid();
+        var dto = ValidDto();
         dto.NewsImageMaxSizeKbCeiling = SystemSettingsBounds.NewsImageMaxSizeKbMax * 4;
         await using var ctx = NewPageContext(SettingsClient(dto).Object);
 
@@ -149,7 +149,7 @@ public class NewsSettingsRowsTests
     [Fact]
     public async Task The_allow_list_row_carries_its_standing_advisory()
     {
-        await using var ctx = NewPageContext(SettingsClient(Valid()).Object);
+        await using var ctx = NewPageContext(SettingsClient(ValidDto()).Object);
 
         var page = ctx.Render<SettingsPage>();
 
@@ -159,11 +159,11 @@ public class NewsSettingsRowsTests
     [Fact]
     public async Task Saving_a_changed_allow_list_confirms_first_and_sends_nothing_until_confirmed()
     {
-        var settings = SettingsClient(Valid());
+        var settings = SettingsClient(ValidDto());
         SystemSettingsUpdate? sent = null;
         settings.Setup(client => client.UpdateAsync(It.IsAny<SystemSettingsUpdate>(), It.IsAny<CancellationToken>()))
             .Callback((SystemSettingsUpdate update, CancellationToken _) => sent = update)
-            .ReturnsAsync(ApiResult<SystemSettingsDto>.Success(Valid(), HttpStatusCode.OK));
+            .ReturnsAsync(ApiResult<SystemSettingsDto>.Success(ValidDto(), HttpStatusCode.OK));
         await using var ctx = NewPageContext(settings.Object);
         var page = ctx.Render<SettingsPage>();
 
@@ -184,7 +184,7 @@ public class NewsSettingsRowsTests
     [Fact]
     public async Task Cancelling_the_confirmation_keeps_the_edit_and_sends_nothing()
     {
-        var settings = SettingsClient(Valid());
+        var settings = SettingsClient(ValidDto());
         await using var ctx = NewPageContext(settings.Object);
         var page = ctx.Render<SettingsPage>();
 
@@ -201,9 +201,9 @@ public class NewsSettingsRowsTests
     [Fact]
     public async Task A_save_that_leaves_the_allow_list_alone_is_not_gated()
     {
-        var settings = SettingsClient(Valid());
+        var settings = SettingsClient(ValidDto());
         settings.Setup(client => client.UpdateAsync(It.IsAny<SystemSettingsUpdate>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(ApiResult<SystemSettingsDto>.Success(Valid(), HttpStatusCode.OK));
+            .ReturnsAsync(ApiResult<SystemSettingsDto>.Success(ValidDto(), HttpStatusCode.OK));
         await using var ctx = NewPageContext(settings.Object);
         var page = ctx.Render<SettingsPage>();
 
@@ -233,50 +233,4 @@ public class NewsSettingsRowsTests
 
     private static IRenderedComponent<OdsFormDialog> AllowListDialog(IRenderedComponent<SettingsPage> page) =>
         page.FindComponents<OdsFormDialog>().Single(d => d.Instance.Title == "Change the private hosts news may reach?");
-
-    /// <summary>A DTO every row accepts as loaded (the EmailTransportSurfaceTests helper's shape).</summary>
-    private static SystemSettingsDto Valid()
-    {
-        var dto = new SystemSettingsDto();
-        var properties = typeof(SystemSettingsDto).GetProperties().ToDictionary(p => p.Name, StringComparer.Ordinal);
-        foreach (var property in properties.Values.Where(p => p.PropertyType == typeof(int)))
-        {
-            if (property.Name.EndsWith("Ceiling", StringComparison.Ordinal))
-            {
-                property.SetValue(dto, 1_000_000);
-            }
-            else if (property.Name.EndsWith("Floor", StringComparison.Ordinal))
-            {
-                property.SetValue(dto, 1);
-            }
-        }
-
-        foreach (var item in SettingsPage.AllItems)
-        {
-            if (item.Field is not { } field || !properties.TryGetValue(field, out var property))
-            {
-                continue;
-            }
-
-            if (property.PropertyType == typeof(int))
-            {
-                property.SetValue(dto, Math.Max(item.Min, 1));
-            }
-            else if (property.PropertyType == typeof(decimal))
-            {
-                property.SetValue(dto, item.DecimalMin);
-            }
-            else if (property.PropertyType == typeof(string) && !item.AllowEmpty)
-            {
-                property.SetValue(dto, "x");
-            }
-        }
-
-        dto.EmailSmtpHost = "smtp.old.test";
-        dto.EmailSmtpPort = 587;
-        dto.EmailUseStartTls = true;
-        // A rule-checked text row (issue #696): "x" is not a language MET answers in.
-        dto.WeatherAlertsLanguage = "en";
-        return dto;
-    }
 }

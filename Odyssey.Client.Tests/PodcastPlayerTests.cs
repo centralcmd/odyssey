@@ -10,6 +10,7 @@ using Odyssey.ApiClient.Resources;
 using Odyssey.Client.Components;
 using Odyssey.Client.Pages.Internet;
 using Odyssey.Dtos.Internet;
+using Odyssey.Testing.Http;
 using Xunit;
 
 namespace Odyssey.Client.Tests;
@@ -106,14 +107,8 @@ public class PodcastPlayerTests : IAsyncDisposable
             });
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 24, 12, 0, 0, TimeSpan.Zero));
         var host = new Host();
-        var tokens = new AntiforgeryTokenStore(new ServiceCollection().AddSingleton(new HttpClient(new StubHandler()) { BaseAddress = new Uri("http://localhost/") }).BuildServiceProvider());
+        var tokens = new AntiforgeryTokenStore(new ServiceCollection().AddSingleton(new HttpClient(new RecordingHttpHandler("""{"token":"t"}""")) { BaseAddress = new Uri("http://localhost/") }).BuildServiceProvider());
         return (new PodcastPlaybackSession(ctx.JSInterop.JSRuntime, api.Object, tokens, clock, host), host, saves, clock, api);
-    }
-
-    private sealed class StubHandler : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"token":"t"}""", System.Text.Encoding.UTF8, "application/json") });
     }
 
     private static PodcastEpisodeSummary Episode(int? position = 754) => new()

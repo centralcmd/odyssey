@@ -46,16 +46,6 @@ internal static class WeatherPointServiceTestExtensions
         };
 }
 
-/// <summary>A clock the weather tests move by hand.</summary>
-internal sealed class ManualTime(DateTimeOffset now) : TimeProvider
-{
-    public DateTimeOffset Now { get; set; } = now;
-
-    public override DateTimeOffset GetUtcNow() => Now;
-
-    public void Advance(TimeSpan by) => Now += by;
-}
-
 internal sealed class FakeWeatherSettings : IWeatherSettingsLookup
 {
     public WeatherSettings Value { get; set; } = new("ops@example.org", 60, 5, null, false);
@@ -239,11 +229,11 @@ internal sealed class WeatherTestHarness : IDisposable
 
     public WeatherTestHarness(DateTimeOffset? now = null)
     {
-        Time = new ManualTime(now ?? new DateTimeOffset(2026, 10, 23, 12, 0, 0, TimeSpan.Zero));
+        Time = new SystemTimerClock(now ?? new DateTimeOffset(2026, 10, 23, 12, 0, 0, TimeSpan.Zero));
         Context = NewContext();
     }
 
-    public ManualTime Time { get; }
+    public SystemTimerClock Time { get; }
 
     public OdysseyContext Context { get; }
 

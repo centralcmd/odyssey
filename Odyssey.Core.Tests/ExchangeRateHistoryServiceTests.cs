@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using Odyssey.Context;
 using Odyssey.Core;
 using Odyssey.Core.Finance;
@@ -17,7 +18,7 @@ public class ExchangeRateHistoryServiceTests
     private static readonly DateTime Now = new(2026, 10, 21, 15, 0, 0, DateTimeKind.Utc);
     private static readonly DateOnly Today = DateOnly.FromDateTime(Now);
 
-    private readonly ExchangeRateSyncTests.MutableClock clock = new(Now);
+    private readonly FakeTimeProvider clock = new(new DateTimeOffset(Now, TimeSpan.Zero));
 
     private static DateTime At(int year, int month, int day) => new(year, month, day, 14, 0, 0, DateTimeKind.Utc);
 

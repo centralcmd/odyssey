@@ -97,6 +97,20 @@ public class PasswordSurfaceTests
         Assert.Equal(2, FocusCalls(ctx).Count);
     }
 
+    /// <summary>A throttled request is a failure the user must hear: it stays on the form with an assertive alert.</summary>
+    [Fact]
+    public async Task A_rate_limited_request_stays_on_the_form_with_an_assertive_error()
+    {
+        await using var ctx = NewContext(new RecordingHttpHandler(HttpStatusCode.TooManyRequests));
+        var page = ctx.Render<ForgotPassword>();
+
+        page.Find("input[type=email]").Input("someone@example.com");
+        ButtonNamed(page, "Send reset link").Click();
+
+        page.WaitForAssertion(() => Assert.Equal("alert", page.Find(".mud-alert").GetAttribute("role")));
+        Assert.Equal("Reset your password", page.Find("h1").TextContent.Trim());
+    }
+
     /// <summary>
     /// A link without a code opens on its dead-end panel, which has no live region announcing it: the heading taking
     /// focus on the very first render is the only signal, and the panel is an error, so it is assertive.
@@ -240,6 +254,25 @@ public class PasswordSurfaceTests
         var alert = form.Find(".mud-alert");
         Assert.Equal("alert", alert.GetAttribute("role"));
         Assert.Contains("Incorrect password.", alert.TextContent, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// /account hands the server's refusal to the shared triad, which announces it assertively; it once showed it in a
+    /// polite role="status" banner of its own.
+    /// </summary>
+    [Fact]
+    public async Task The_account_section_shows_a_server_refusal_in_the_triads_assertive_alert()
+    {
+        var handler = new RecordingHttpHandler(_ => RecordingHttpHandler.Problem(
+            """{"title":"Refused","status":400,"detail":"Incorrect password."}""", HttpStatusCode.BadRequest));
+        await using var ctx = NewContext(handler);
+        var section = ctx.Render<AccountPasswordSection>();
+
+        FillTriad(section.FindComponent<OdsPasswordChangeForm>(), "an-old-password", StrongPassword);
+        section.Find("form").Submit();
+
+        section.WaitForAssertion(() => Assert.Contains("Incorrect password.", section.Find("[role=alert]").TextContent, StringComparison.Ordinal));
+        Assert.DoesNotContain(section.FindAll("[role=status]"), status => status.TextContent.Contains("Incorrect password.", StringComparison.Ordinal));
     }
 
     /// <summary>

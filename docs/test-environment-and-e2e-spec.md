@@ -514,6 +514,26 @@ Three classification details:
 - A single source of generators shared by seeder, unit tests, and E2E.
 - E2E owns its DB lifecycle; never assert against mutable shared state.
 
+### 5.1 Writing a new test file (issue #727)
+
+These apply to new files; existing files keep their names until they are rewritten for another reason.
+
+- **Test methods are named as a sentence in `Sentence_case_words`** that states the behaviour, e.g.
+  `A_removed_account_route_is_not_found_even_with_every_claim`. Not `Method_Condition_Result`: about two
+  thirds of the suite already reads as sentences, and a sentence survives a rename of the method it tests.
+- **A test class is named after what it covers, ending in `Tests`**: the component, service or controller
+  (`RecordBodyTests`, `ExchangeRateSyncTests`), or the rule it guards (`RetiredClaimTests`). A class that only
+  scans source text for a cross-cutting rule ends in `SourceLintTests`.
+- **A component's behaviour is tested by rendering it with bUnit**, never by matching its `.razor` text. A
+  source lint is for a rule that spans the client (every call site, every stylesheet, a vendored file), where
+  no single render can see the defect. A page that returns early off the browser sets the state its
+  initialiser would have left by name and renders the rest, as `FinanceDashboardHarness` does.
+- **Time comes from `FakeTimeProvider`** (`Microsoft.Extensions.TimeProvider.Testing`); don't write a
+  `TimeProvider` subclass by hand. Its timers fire only on `Advance`; a test that needs real timers uses the
+  shared clocks in `Odyssey.Core.Tests/TestClocks.cs`.
+- **An HTTP stub is `RecordingHttpHandler`** (`TestShared/Http/`) unless the test needs a scripted sequence
+  or a stream it can read only once.
+
 ## 6. Decisions
 
 1. **E2E tooling** — **Playwright for .NET.** Browser tests live in the .NET solution

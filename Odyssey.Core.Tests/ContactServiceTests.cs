@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using Odyssey.Core.Locations;
 using Odyssey.Core;
 using Odyssey.Core.Finance;
@@ -343,7 +344,7 @@ public class ContactServiceTests
     [Fact]
     public async Task ChildMutation_BumpsParentUpdatedAt_StrictlyForward()
     {
-        var clock = new MutableTimeProvider(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
         await using var context = TestContextFactory.CreateJournal();
         var service = new ContactService(context, new NoopContactReferenceGuard(), clock);
         var cp = await service.Create(Org("Landlord LLC"));
@@ -512,13 +513,5 @@ public class ContactServiceTests
 
         Assert.Equal(created.ContactId, await service.FindIdByExternalUid(ownUid));
         Assert.Null(await service.FindIdByExternalUid("urn:uuid:00000000-0000-0000-0000-000000000000"));
-    }
-
-    // A monotonic, advanceable clock so timestamp bumps can be asserted strictly (not via wall time).
-    private sealed class MutableTimeProvider(DateTimeOffset start) : TimeProvider
-    {
-        private DateTimeOffset now = start;
-        public override DateTimeOffset GetUtcNow() => now;
-        public void Advance(TimeSpan by) => now = now.Add(by);
     }
 }

@@ -1,6 +1,7 @@
 using Odyssey.Core.Locations;
 using Mapster;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Time.Testing;
 using Odyssey.Context;
 using Odyssey.Core.FileStorage;
 using Odyssey.Testing.FileStorage;
@@ -24,15 +25,8 @@ public class PropertyFileServiceTests
     private const string TestUserId = "test-user";
     private static readonly DateTimeOffset Start = new(2026, 6, 15, 12, 0, 0, TimeSpan.Zero);
 
-    private sealed class MovableTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        public DateTimeOffset Now { get; set; } = now;
-
-        public override DateTimeOffset GetUtcNow() => Now;
-    }
-
     private static PropertyFileService Service(OdysseyContext context, TimeProvider? clock = null) =>
-        new(context, TestContextFactory.ContactLookup(context), clock ?? new MovableTimeProvider(Start));
+        new(context, TestContextFactory.ContactLookup(context), clock ?? new FakeTimeProvider(Start));
 
     private static async Task<Guid> SeedProperty(OdysseyContext context, string name = "Storgata 14") =>
         (await new PropertyService(context, TestContextFactory.ContactLookup(context)).Create(PropertyTestData.House(name), userId: null, claims: LocationClaims.Trusted)).PropertyId;
@@ -257,7 +251,7 @@ public class PropertyFileServiceTests
     public async Task GetFiles_IsOldestAttachmentFirst_AndScopedToTheProperty()
     {
         await using var context = TestContextFactory.Create();
-        var clock = new MovableTimeProvider(Start);
+        var clock = new FakeTimeProvider(Start);
         var service = Service(context, clock);
         var propertyId = await SeedProperty(context, "Mine");
         var otherId = await SeedProperty(context, "Other");
@@ -266,9 +260,9 @@ public class PropertyFileServiceTests
         var elsewhere = await SeedFile(context, "elsewhere.pdf");
 
         await service.AttachFile(propertyId, new AttachPropertyFileRequest { FileMetadataId = later }, TestUserId);
-        clock.Now = Start.AddDays(-1);
+        clock.AdjustTime(Start.AddDays(-1));
         await service.AttachFile(propertyId, new AttachPropertyFileRequest { FileMetadataId = earlier }, TestUserId);
-        clock.Now = Start.AddDays(-2);
+        clock.AdjustTime(Start.AddDays(-2));
         await service.AttachFile(otherId, new AttachPropertyFileRequest { FileMetadataId = elsewhere }, TestUserId);
 
         var files = await service.GetFiles(propertyId);
