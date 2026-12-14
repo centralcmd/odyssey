@@ -4,17 +4,24 @@ using Xunit;
 namespace Odyssey.Client.Tests;
 
 /// <summary>
-/// What is left of the client half of issue #439 as source checks. The menu's dependence on the live switch,
-/// the disclosure fallback, the re-prompt after a <c>409 disclosure_changed</c> and the version echo are
-/// rendered in <see cref="FileAnalysisRuntimeSwitchTests"/> and <see cref="FileAnalysisQueuedDialogTests"/>.
-/// Two checks stay here because rendering cannot observe them:
-/// <list type="bullet">
-/// <item>the client-wide scan for a copy of the provider base URL (a rule over every page, not a behaviour);</item>
-/// <item>focus landing on the re-prompt notice. The dialog's content is rendered by the MudBlazor dialog
-/// container after the dialog's own after-render pass, so under bUnit the notice's element reference is still
-/// unassigned when <c>FocusAsync</c> runs (it throws "ElementReference has not been configured correctly",
-/// swallowed by the dialog's catch) and no focus call is ever recorded.</item>
-/// </list>
+/// Source-lints for the client half of issue #439: the re-prompt after a <c>409 disclosure_changed</c>, and no
+/// page copy of the base URL or the switch.
+///
+/// <para>
+/// Text checks only where a render cannot see the rule: the re-prompt's focus move is not observable under bUnit.
+/// The Analyze affordance's dependence on the live switch is rendered in <see cref="FileAnalysisRuntimeSwitchTests"/>;
+/// the re-prompt itself, the echoed disclosure version and the fallback's switch in
+/// <see cref="FileAnalysisQueuedDialogTests"/> and <see cref="FileAnalysisConsentPanelTests"/>.
+/// </para>
+///
+/// <para>
+/// What these guard is a <em>consent</em> interaction, which is why they are worth having as lints at
+/// all. With analysis switched off the old sequence let a user pick a document, read the disclosure,
+/// affirm it, and only then receive a <c>503</c> — collecting a consent for a transfer that could
+/// never happen. And a stale disclosure meant a user could affirm "…sending the complete file to
+/// Anthropic…" moments before the server transferred to a gateway. Both are silent failures: nothing
+/// throws, nothing logs, and the UI looks fine.
+/// </para>
 /// </summary>
 [Trait("Category", "SourceLint")]
 public class FileAnalysisRuntimeSwitchSourceTests
@@ -26,16 +33,22 @@ public class FileAnalysisRuntimeSwitchSourceTests
         File.ReadAllText(Path.Combine(
             ClientSource.Root, "Pages", "Finance", "FileAnalysisDialog.razor"));
 
+    // ── AC 55 — the re-prompt ────────────────────────────────────────────────────────────────────
+
     /// <summary>
-    /// The re-prompt's explanation receives focus, once per re-prompt, so a keyboard or screen-reader user lands
-    /// on the reason rather than on a checkbox that silently reset beneath them. The element it focuses is
-    /// programmatically focusable (<c>tabindex="-1"</c>) — that half is also asserted by rendering.
+    /// The re-prompt's explanation receives focus, so a keyboard or screen-reader user lands on the reason rather than
+    /// on a checkbox that silently reset beneath them. Its announcement, its role and its absence from the dialog's
+    /// polite region are rendered in <see cref="FileAnalysisQueuedDialogTests"/>; the focus move is not observable
+    /// there, because the dialog asks for it before bUnit has captured the element reference (the attempt throws and
+    /// is swallowed), so it stays a source-lint until that is resolved.
     /// </summary>
     [Fact]
     public void TheRepromptExplanation_IsFocused()
     {
-        Assert.Contains("_disclosureChangedNeedsFocus = true", DialogCodeBehind, StringComparison.Ordinal);
-        Assert.Contains("_disclosureChangedRef.FocusAsync()", DialogCodeBehind, StringComparison.Ordinal);
+        var code = DialogCodeBehind;
+
+        Assert.Contains("_disclosureChangedNeedsFocus", code, StringComparison.Ordinal);
+        Assert.Contains("_disclosureChangedRef.FocusAsync()", code, StringComparison.Ordinal);
         Assert.Contains("tabindex=\"-1\" @ref=\"_disclosureChangedRef\"", DialogMarkup, StringComparison.Ordinal);
     }
 

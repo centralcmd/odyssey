@@ -6,9 +6,8 @@ using Xunit;
 namespace Odyssey.Client.Tests;
 
 /// <summary>
-/// The client-wide password rules (issue #405), which no render of one surface can see: the rule labels and the
-/// minimum length are declared in <see cref="PasswordPolicy"/> alone, and that minimum tracks the server's. The
-/// surfaces themselves are rendered in <see cref="PasswordSurfaceTests"/>.
+/// Source-lints over the password surfaces (issue #405): the password policy has one client copy, and it tracks the
+/// server's. What each surface renders is pinned in <see cref="PasswordSurfaceTests"/>.
 /// </summary>
 [Trait("Category", "SourceLint")]
 public class PasswordSurfaceSourceTests

@@ -19,7 +19,7 @@ namespace Odyssey.Client.Tests;
 /// receive a <c>503</c> — collecting a consent for a transfer that could never happen. So the menu item is
 /// withheld entirely unless the disclosure resolved AND says the switch is on; an unresolved fetch is never a
 /// green light. (The re-prompt after a <c>409 disclosure_changed</c> is rendered in
-/// <see cref="FileAnalysisQueuedDialogTests"/>.)
+/// <see cref="FileAnalysisQueuedDialogTests"/>, and the cache's fallback in <see cref="FileAnalysisConsentPanelTests"/>.)
 /// </summary>
 public sealed class FileAnalysisRuntimeSwitchTests : IAsyncDisposable
 {
@@ -115,25 +115,5 @@ public sealed class FileAnalysisRuntimeSwitchTests : IAsyncDisposable
         var labels = await MenuLabelsAsync(resolved: false, enabled: true);
 
         Assert.DoesNotContain("Analyze", labels);
-    }
-
-    /// <summary>
-    /// <c>Fallback</c> is the last resort for a failed fetch and supplies display text only. Extending it with
-    /// <c>Enabled = true</c> would turn a failed fetch into a green light — a change that would look like a
-    /// harmless completeness fix.
-    /// </summary>
-    [Fact]
-    public async Task AFailedFetch_ServesTheFallback_WhichIsNeverOn()
-    {
-        var api = new Mock<IFileAnalysisDisclosureApiClient>();
-        api.Setup(a => a.GetAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(ApiResult<FileAnalysisDisclosureDto>.Failure(new HttpRequestException("offline")));
-        var cache = new FileAnalysisDisclosureCache(api.Object);
-
-        var served = await cache.GetAsync();
-
-        Assert.Same(FileAnalysisDisclosureCache.Fallback, served);
-        Assert.False(served.Enabled);
-        Assert.False(cache.IsResolved);
     }
 }

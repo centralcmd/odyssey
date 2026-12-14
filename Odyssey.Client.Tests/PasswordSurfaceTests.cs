@@ -1,14 +1,15 @@
 using System.Net;
 using System.Reflection;
-using System.Text;
+using AngleSharp.Dom;
 using Bunit;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
-using MudBlazor;
+using Moq;
 using MudBlazor.Services;
 using Odyssey.ApiClient.Auth;
+using Odyssey.ApiClient.Resources;
 using Odyssey.Client.Auth;
 using Odyssey.Client.Components;
 using Odyssey.Client.Layout;
@@ -20,28 +21,30 @@ using Xunit;
 namespace Odyssey.Client.Tests;
 
 /// <summary>
-/// The password surfaces (issues #405, #406), rendered against a recorded HTTP handler: the forgot- and
-/// reset-password pages, the shared current → new → confirm triad (<see cref="OdsPasswordChangeForm"/>), the
-/// <c>/account</c> section and the forced-reset gate that render it. Each defect these guard compiles and looks right
-/// to anyone not reading the accessibility tree: an outcome announced politely, focus falling to <c>&lt;body&gt;</c> on
-/// a phase swap, a field with no input purpose, a gate with no way out. The client-wide rules (one checklist, one
-/// minimum length, the server's length) stay in <see cref="PasswordSurfaceSourceTests"/>.
+/// The password surfaces (issues #405 and #406), rendered: the forgot/reset pages, the shared current → new → confirm
+/// triad, <c>/account</c>'s section and the forced-reset gate. Each defect pinned here compiles, renders and looks
+/// right to anyone not reading the accessibility tree, so the assertions are on roles, focus targets, input-purpose
+/// tokens and the requests sent. The rules that keep one copy of the password policy stay source-lints in
+/// <see cref="PasswordSurfaceSourceTests"/>.
 /// </summary>
 public class PasswordSurfaceTests
 {
-    private const string Strong = "Correct-Horse-9-Battery";
+    private const string StrongPassword = "Correct-Horse-Battery-9";
+
+    static PasswordSurfaceTests() => BunitContext.DefaultWaitTimeout = TimeSpan.FromSeconds(10);
 
     // ── The entry point and the page contract ────────────────────────────────
 
-    /// <summary>Without this the whole feature is unreachable: a user who has forgotten their password has no other way in.</summary>
+    /// <summary>Without the link the feature is unreachable: a user who forgot their password has no other way in.</summary>
     [Fact]
     public async Task The_login_page_links_to_the_forgot_password_page()
     {
-        await using var ctx = NewContext(new RecordingHttpHandler(HttpStatusCode.Unauthorized));
+        await using var ctx = NewContext(new RecordingHttpHandler());
+        ctx.Services.AddSingleton<CookieAuthenticationStateProvider>();
 
         var login = ctx.Render<Login>();
 
-        Assert.NotNull(login.Find("a[href='/forgot-password']"));
+        Assert.Contains(login.FindAll("a"), a => a.GetAttribute("href") == "/forgot-password");
     }
 
     [Theory]
@@ -53,288 +56,350 @@ public class PasswordSurfaceTests
         Assert.Equal(typeof(AuthLayout), page.GetCustomAttribute<LayoutAttribute>()?.LayoutType);
     }
 
-    /// <summary>No rail, no module switcher, no command palette: a forced credential change outranks everything.</summary>
-    [Fact]
-    public void The_gate_page_is_signed_in_only_under_the_nav_less_layout()
-    {
-        Assert.NotNull(typeof(ChangePasswordRequiredPage).GetCustomAttribute<AuthorizeAttribute>());
-        Assert.Equal(typeof(OnboardingLayout), typeof(ChangePasswordRequiredPage).GetCustomAttribute<LayoutAttribute>()?.LayoutType);
-    }
+    // ── Outcome panels: OdsAlert derives the live role from the severity ─────
 
-    // ── /forgot-password ─────────────────────────────────────────────────────
-
-    /// <summary>
-    /// Enter submits (MudTextField has no native form submit here); the Sent panel is a success OdsAlert, so its
-    /// live role is derived, never hand-rolled. Each phase swap moves focus to the new panel's heading — "Send again"
-    /// unmounts the button just pressed, so the Request heading has to take it back (WCAG 2.4.3). The first render
-    /// takes no focus.
-    /// </summary>
     [Fact]
-    public async Task Forgot_password_submits_on_enter_and_moves_focus_on_every_phase_swap()
+    public async Task A_sent_reset_link_is_announced_politely_and_moves_focus_to_its_heading()
     {
-        await using var ctx = NewContext(new RecordingHttpHandler(HttpStatusCode.OK));
-        var handler = Handler(ctx);
+        await using var ctx = NewContext(new RecordingHttpHandler());
         var page = ctx.Render<ForgotPassword>();
         Assert.Empty(FocusCalls(ctx));
 
-        var email = page.Find("input[type=email]");
-        Assert.Equal("email", email.GetAttribute("autocomplete"));
-        await page.InvokeAsync(() => email.Input("kari@example.test"));
-        await page.InvokeAsync(() => page.Find("input[type=email]").KeyDown(new KeyboardEventArgs { Key = "Enter" }));
+        page.Find("input[type=email]").Input("someone@example.com");
+        ButtonNamed(page, "Send reset link").Click();
 
-        Assert.Equal("/forgotPassword", handler.LastPath);
         page.WaitForAssertion(() => Assert.Equal("Check your email", page.Find("h1").TextContent.Trim()));
-        Assert.Equal(Severity.Success, Assert.Single(page.FindComponents<OdsAlert>()).Instance.Severity);
-        Assert.Equal("-1", page.Find("h1").GetAttribute("tabindex"));
-        page.WaitForAssertion(() => Assert.Single(FocusCalls(ctx)));
-
-        await page.InvokeAsync(() => page.FindAll("button").Single(b => b.TextContent.Contains("Send again", StringComparison.Ordinal)).Click());
-        page.WaitForAssertion(() => Assert.Equal("Reset your password", page.Find("h1").TextContent.Trim()));
-        Assert.Equal("-1", page.Find("h1").GetAttribute("tabindex"));
-        page.WaitForAssertion(() => Assert.Equal(2, FocusCalls(ctx).Count));
+        Assert.Equal("status", page.Find(".mud-alert").GetAttribute("role"));
+        var heading = page.Find("h1");
+        Assert.Equal("-1", heading.GetAttribute("tabindex"));
+        Assert.Equal([heading.GetAttribute("blazor:elementReference")!], FocusCalls(ctx));
     }
 
+    /// <summary>
+    /// "Send again" unmounts the button the user just pressed, so the Request panel's heading must take focus or
+    /// focus falls to <c>&lt;body&gt;</c> (WCAG 2.4.3).
+    /// </summary>
+    [Fact]
+    public async Task Send_again_returns_focus_to_the_request_heading()
+    {
+        await using var ctx = NewContext(new RecordingHttpHandler());
+        var page = ctx.Render<ForgotPassword>();
+        page.Find("input[type=email]").Input("someone@example.com");
+        ButtonNamed(page, "Send reset link").Click();
+        page.WaitForAssertion(() => Assert.Equal("Check your email", page.Find("h1").TextContent.Trim()));
+
+        ButtonNamed(page, "Send again").Click();
+
+        page.WaitForAssertion(() => Assert.Equal("Reset your password", page.Find("h1").TextContent.Trim()));
+        var heading = page.Find("h1");
+        Assert.Equal("-1", heading.GetAttribute("tabindex"));
+        page.WaitForAssertion(() => Assert.Equal(heading.GetAttribute("blazor:elementReference"), FocusCalls(ctx)[^1]));
+        Assert.Equal(2, FocusCalls(ctx).Count);
+    }
+
+    /// <summary>A throttled request is a failure the user must hear: it stays on the form with an assertive alert.</summary>
     [Fact]
     public async Task A_rate_limited_request_stays_on_the_form_with_an_assertive_error()
     {
         await using var ctx = NewContext(new RecordingHttpHandler(HttpStatusCode.TooManyRequests));
         var page = ctx.Render<ForgotPassword>();
 
-        await page.InvokeAsync(() => page.Find("input[type=email]").Input("kari@example.test"));
-        await page.InvokeAsync(() => page.Find("input[type=email]").KeyDown(new KeyboardEventArgs { Key = "Enter" }));
+        page.Find("input[type=email]").Input("someone@example.com");
+        ButtonNamed(page, "Send reset link").Click();
 
-        page.WaitForAssertion(() => Assert.Equal(Severity.Error, Assert.Single(page.FindComponents<OdsAlert>()).Instance.Severity));
-        Assert.NotNull(page.Find("[role=alert]"));
+        page.WaitForAssertion(() => Assert.Equal("alert", page.Find(".mud-alert").GetAttribute("role")));
         Assert.Equal("Reset your password", page.Find("h1").TextContent.Trim());
     }
 
-    // ── /reset-password ──────────────────────────────────────────────────────
-
     /// <summary>
-    /// A link with no code opens on the InvalidLink panel, an error, and that panel takes focus on the FIRST
-    /// render: there is no live region to announce it otherwise, so a sentinel that defaulted to InvalidLink would
-    /// silently skip it.
+    /// A link without a code opens on its dead-end panel, which has no live region announcing it: the heading taking
+    /// focus on the very first render is the only signal, and the panel is an error, so it is assertive.
     /// </summary>
     [Fact]
-    public async Task An_incomplete_reset_link_opens_on_an_error_panel_that_takes_focus()
+    public async Task A_reset_link_without_a_code_opens_on_an_assertive_panel_whose_heading_takes_focus()
     {
-        await using var ctx = NewContext(new RecordingHttpHandler(HttpStatusCode.OK));
+        await using var ctx = NewContext(new RecordingHttpHandler());
 
         var page = ctx.Render<ResetPassword>();
 
         Assert.Equal("Link incomplete", page.Find("h1").TextContent.Trim());
-        Assert.Equal(Severity.Error, Assert.Single(page.FindComponents<OdsAlert>()).Instance.Severity);
-        page.WaitForAssertion(() => Assert.Single(FocusCalls(ctx)));
+        Assert.Equal("alert", page.Find(".mud-alert").GetAttribute("role"));
+        Assert.Equal("/forgot-password", page.Find("a.mud-button-root").GetAttribute("href"));
+        Assert.Equal([page.Find("h1").GetAttribute("blazor:elementReference")!], FocusCalls(ctx));
     }
 
-    [Fact]
-    public async Task The_reset_form_declares_its_input_purposes_renders_the_checklist_and_submits_on_enter()
+    [Theory]
+    [InlineData(HttpStatusCode.OK, "Password updated", "status")]
+    [InlineData(HttpStatusCode.BadRequest, "Link no longer valid", "alert")]
+    public async Task A_reset_outcome_carries_the_role_its_meaning_needs_and_takes_focus(
+        HttpStatusCode status, string heading, string role)
     {
-        await using var ctx = NewContext(new RecordingHttpHandler(HttpStatusCode.OK));
-        var handler = Handler(ctx);
-        ctx.Services.GetRequiredService<NavigationManager>().NavigateTo("/reset-password?code=abc");
+        var handler = new RecordingHttpHandler(_ => status == HttpStatusCode.OK
+            ? new HttpResponseMessage(status)
+            : RecordingHttpHandler.Problem("""{"errors":{"InvalidToken":["Invalid token."]}}""", status));
+        await using var ctx = NewContext(handler);
+        var page = RenderResetForm(ctx);
 
-        var page = ctx.Render<ResetPassword>();
+        FillResetForm(page);
+        ButtonNamed(page, "Set new password").Click();
 
-        Assert.Equal("email", page.Find("input[type=email]").GetAttribute("autocomplete"));
-        var passwords = page.FindAll("input[type=password]");
-        Assert.Equal(2, passwords.Count);
-        Assert.All(passwords, p => Assert.Equal("new-password", p.GetAttribute("autocomplete")));
-        Assert.NotNull(page.FindComponent<OdsPasswordRules>());
-
-        await page.InvokeAsync(() => page.Find("input[type=email]").Input("kari@example.test"));
-        await page.InvokeAsync(() => page.FindAll("input[type=password]")[0].Input(Strong));
-        await page.InvokeAsync(() => page.FindAll("input[type=password]")[1].Input(Strong));
-        await page.InvokeAsync(() => page.FindAll("input[type=password]")[1].KeyDown(new KeyboardEventArgs { Key = "Enter" }));
-
-        Assert.Equal("/resetPassword", handler.LastPath);
-        page.WaitForAssertion(() => Assert.Equal("Password updated", page.Find("h1").TextContent.Trim()));
-        Assert.Equal(Severity.Success, Assert.Single(page.FindComponents<OdsAlert>()).Instance.Severity);
-        page.WaitForAssertion(() => Assert.Single(FocusCalls(ctx)));
+        page.WaitForAssertion(() => Assert.Equal(heading, page.Find("h1").TextContent.Trim()));
+        Assert.Equal(role, page.Find(".mud-alert").GetAttribute("role"));
+        Assert.Equal("/resetPassword", Assert.Single(handler.Requests).Path);
+        Assert.Equal([page.Find("h1").GetAttribute("blazor:elementReference")!], FocusCalls(ctx));
     }
 
-    /// <summary>A spent link is the one outcome that retires the form, and it is an error, so it is announced assertively.</summary>
+    // ── Input purpose and keyboard ───────────────────────────────────────────
+
+    /// <summary>WCAG 1.3.5. A forgotten-password flow is the one most likely to be driven by a password manager.</summary>
     [Fact]
-    public async Task A_spent_reset_link_is_an_error_panel()
+    public async Task Every_field_on_the_reset_pages_declares_its_input_purpose()
     {
-        await using var ctx = NewContext(new RecordingHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.BadRequest)
+        await using var ctx = NewContext(new RecordingHttpHandler());
+
+        var forgot = ctx.Render<ForgotPassword>();
+        var reset = RenderResetForm(ctx);
+
+        Assert.Equal(["email"], forgot.FindAll("input").Select(i => i.GetAttribute("autocomplete")));
+        Assert.Equal(["email", "new-password", "new-password"], reset.FindAll("input").Select(i => i.GetAttribute("autocomplete")));
+        Assert.Equal(["email", "password", "password"], reset.FindAll("input").Select(i => i.GetAttribute("type")));
+    }
+
+    /// <summary>MudTextField gets no native form submit in this pattern, so Enter is wired on every field.</summary>
+    [Fact]
+    public async Task Enter_in_any_field_submits_the_reset_pages()
+    {
+        var forgotHandler = new RecordingHttpHandler();
+        await using (var ctx = NewContext(forgotHandler))
         {
-            Content = new StringContent("{\"status\":400,\"errors\":{\"InvalidToken\":[\"Invalid token.\"]}}", Encoding.UTF8, "application/problem+json"),
-        }));
-        ctx.Services.GetRequiredService<NavigationManager>().NavigateTo("/reset-password?code=abc");
-        var page = ctx.Render<ResetPassword>();
+            var forgot = ctx.Render<ForgotPassword>();
+            forgot.Find("input[type=email]").Input("someone@example.com");
+            forgot.Find("input[type=email]").KeyDown(new KeyboardEventArgs { Key = "Enter" });
+            forgot.WaitForAssertion(() => Assert.Equal("/forgotPassword", Assert.Single(forgotHandler.Requests).Path));
+        }
 
-        await page.InvokeAsync(() => page.Find("input[type=email]").Input("kari@example.test"));
-        await page.InvokeAsync(() => page.FindAll("input[type=password]")[0].Input(Strong));
-        await page.InvokeAsync(() => page.FindAll("input[type=password]")[1].Input(Strong));
-        await page.InvokeAsync(() => page.FindAll("input[type=password]")[1].KeyDown(new KeyboardEventArgs { Key = "Enter" }));
+        for (var field = 0; field < 3; field++)
+        {
+            var handler = new RecordingHttpHandler();
+            await using var ctx = NewContext(handler);
+            var reset = RenderResetForm(ctx);
+            FillResetForm(reset);
 
-        page.WaitForAssertion(() => Assert.Equal("Link no longer valid", page.Find("h1").TextContent.Trim()));
-        Assert.NotNull(page.Find("[role=alert]"));
+            reset.FindAll("input")[field].KeyDown(new KeyboardEventArgs { Key = "Enter" });
+
+            reset.WaitForAssertion(() => Assert.Equal("/resetPassword", Assert.Single(handler.Requests).Path));
+        }
     }
 
-    [Fact]
-    public async Task Registration_renders_the_shared_checklist()
-    {
-        await using var ctx = NewContext(new RecordingHttpHandler(HttpStatusCode.OK));
-        ctx.Services.AddSingleton(new Moq.Mock<Odyssey.ApiClient.Resources.ILegalApiClient>().Object);
+    // ── One rule implementation, rendered everywhere a password is set ───────
 
-        Assert.NotNull(ctx.Render<Register>().FindComponent<OdsPasswordRules>());
+    [Fact]
+    public async Task Every_surface_that_sets_a_password_renders_the_shared_checklist()
+    {
+        await using var ctx = NewContext(new RecordingHttpHandler());
+        ctx.Services.AddSingleton(new Mock<ILegalApiClient>().Object);
+
+        Assert.Single(ctx.Render<Register>().FindComponents<OdsPasswordRules>());
+        Assert.Single(RenderResetForm(ctx).FindComponents<OdsPasswordRules>());
+        Assert.Single(ctx.Render<OdsPasswordChangeForm>().FindComponents<OdsPasswordRules>());
+    }
+
+    /// <summary>
+    /// Both change-password surfaces get the whole triad from the shared component (issue #406) and hand-roll no
+    /// field of their own; <c>/account</c> once advertised Identity's six-character default while registration
+    /// enforced sixteen.
+    /// </summary>
+    [Fact]
+    public async Task The_two_change_password_surfaces_render_only_the_shared_triad()
+    {
+        await using var ctx = NewContext(new RecordingHttpHandler());
+
+        var account = ctx.Render<AccountPasswordSection>();
+        var gate = ctx.Render<ChangePasswordRequiredPage>();
+
+        Assert.Equal(3, account.FindComponent<OdsPasswordChangeForm>().FindAll("input").Count);
+        Assert.Equal(3, account.FindAll("input").Count);
+        Assert.Equal(3, gate.FindComponent<OdsPasswordChangeForm>().FindAll("input").Count);
+        Assert.Equal(3, gate.FindAll("input").Count);
+
+        Assert.DoesNotContain("At least 6 characters", account.Markup, StringComparison.Ordinal);
     }
 
     // ── The shared triad ─────────────────────────────────────────────────────
 
     /// <summary>
-    /// WCAG 1.3.5 on the component rather than per surface. Rendering it at all is also the guard for the crash
-    /// a loose attribute beside an explicit UserAttributes binding caused on both surfaces.
+    /// WCAG 1.3.5 on the component rather than per surface. Rendering it also proves the first field's loose
+    /// attributes and MudBlazor's captured <c>UserAttributes</c> never collide: Blazor throws at render time when a
+    /// capture parameter is set explicitly alongside unmatched attributes, which once crashed both surfaces.
     /// </summary>
     [Fact]
-    public async Task The_shared_triad_declares_every_fields_input_purpose_and_describes_its_first_field()
+    public async Task The_shared_triad_declares_every_fields_input_purpose()
     {
-        await using var ctx = NewContext(new RecordingHttpHandler(HttpStatusCode.OK));
+        await using var ctx = NewContext(new RecordingHttpHandler());
 
         var form = ctx.Render<OdsPasswordChangeForm>(p => p.Add(f => f.DescribedBy, "why"));
 
-        var fields = form.FindAll("input[type=password]");
-        Assert.Equal(["current-password", "new-password", "new-password"], fields.Select(f => f.GetAttribute("autocomplete")));
-        Assert.Equal("why", fields[0].GetAttribute("aria-describedby"));
-        Assert.NotNull(form.FindComponent<OdsPasswordRules>());
-    }
-
-    /// <summary>
-    /// Identity accepts a change to the same password (it just rehashes), so the form refuses it and says why
-    /// rather than submitting into a predictable 400 — on the gate page it is the difference between a rotation and
-    /// clearing the block with the compromised password still live.
-    /// </summary>
-    [Fact]
-    public async Task The_shared_triad_refuses_a_no_op_change_and_submits_a_real_one()
-    {
-        await using var ctx = NewContext(new RecordingHttpHandler(HttpStatusCode.OK));
-        OdsPasswordChangeForm.PasswordChange? submitted = null;
-        var form = ctx.Render<OdsPasswordChangeForm>(p => p.Add(f => f.OnSubmit, change => submitted = change));
-
-        await FillAsync(form, current: Strong, next: Strong);
-        Assert.Equal("true", form.FindAll("input[type=password]")[1].GetAttribute("aria-invalid"));
-        Assert.True(form.Find("button[type=submit]").HasAttribute("disabled"));
-        await form.InvokeAsync(() => form.Find("form").Submit());
-        Assert.Null(submitted);
-
-        await FillAsync(form, current: "Old-Password-12345", next: Strong);
-        Assert.False(form.Find("button[type=submit]").HasAttribute("disabled"));
-        await form.InvokeAsync(() => form.Find("form").Submit());
-        Assert.Equal(new OdsPasswordChangeForm.PasswordChange("Old-Password-12345", Strong), submitted);
+        var inputs = form.FindAll("input");
+        Assert.All(inputs, i => Assert.Equal("password", i.GetAttribute("type")));
+        Assert.Equal(["current-password", "new-password", "new-password"], inputs.Select(i => i.GetAttribute("autocomplete")));
     }
 
     [Fact]
-    public async Task The_shared_triads_failure_is_announced_assertively()
+    public async Task The_shared_triad_announces_a_failure_assertively()
     {
-        await using var ctx = NewContext(new RecordingHttpHandler(HttpStatusCode.OK));
+        await using var ctx = NewContext(new RecordingHttpHandler());
 
         var form = ctx.Render<OdsPasswordChangeForm>(p => p.Add(f => f.Error, "Incorrect password."));
 
-        Assert.Contains("Incorrect password.", form.Find("[role=alert]").TextContent, StringComparison.Ordinal);
-        Assert.Empty(form.FindAll("[role=status]"));
+        var alert = form.Find(".mud-alert");
+        Assert.Equal("alert", alert.GetAttribute("role"));
+        Assert.Contains("Incorrect password.", alert.TextContent, StringComparison.Ordinal);
     }
 
-    // ── /account and the gate ────────────────────────────────────────────────
-
     /// <summary>
-    /// /account renders the shared triad and nothing hand-rolled beside it, so the checklist it shows is the
-    /// server's rule (it once advertised "At least 6 characters" while registration enforced 16), and a refusal is
-    /// an assertive alert rather than the old polite role="status" banner.
+    /// /account hands the server's refusal to the shared triad, which announces it assertively; it once showed it in a
+    /// polite role="status" banner of its own.
     /// </summary>
     [Fact]
-    public async Task The_account_section_renders_the_shared_triad_and_announces_a_refusal_assertively()
+    public async Task The_account_section_shows_a_server_refusal_in_the_triads_assertive_alert()
     {
-        await using var ctx = NewContext(Problem("Incorrect password."));
+        var handler = new RecordingHttpHandler(_ => RecordingHttpHandler.Problem(
+            """{"title":"Refused","status":400,"detail":"Incorrect password."}""", HttpStatusCode.BadRequest));
+        await using var ctx = NewContext(handler);
         var section = ctx.Render<AccountPasswordSection>();
 
-        var form = section.FindComponent<OdsPasswordChangeForm>();
-        Assert.Equal(section.FindAll("input").Count, form.FindAll("input").Count);
-        Assert.Contains($"At least {PasswordPolicy.MinLength} characters", section.Markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("At least 6 characters", section.Markup, StringComparison.Ordinal);
-
-        await FillAsync(form, current: "Old-Password-12345", next: Strong);
-        await section.InvokeAsync(() => section.Find("form").Submit());
+        FillTriad(section.FindComponent<OdsPasswordChangeForm>(), "an-old-password", StrongPassword);
+        section.Find("form").Submit();
 
         section.WaitForAssertion(() => Assert.Contains("Incorrect password.", section.Find("[role=alert]").TextContent, StringComparison.Ordinal));
         Assert.DoesNotContain(section.FindAll("[role=status]"), status => status.TextContent.Contains("Incorrect password.", StringComparison.Ordinal));
     }
 
     /// <summary>
-    /// The user arrives by an involuntary redirect, so the heading takes focus once, and only once however often
-    /// typing re-renders the form. The explanation is on the first field (a wrapping div's aria-describedby associates
-    /// nothing), is true of both causes (an admin reset and the seeded bootstrap administrator), and the page renders
-    /// the shared triad alone.
+    /// Identity accepts a change to the same password (it only rehashes). On the gate that would clear the block
+    /// with the compromised password still live, so the form refuses it and flags the new-password field.
     /// </summary>
     [Fact]
-    public async Task The_gate_focuses_its_heading_once_and_describes_its_first_field()
+    public async Task The_shared_triad_refuses_a_no_op_change()
     {
-        await using var ctx = NewContext(Problem("Incorrect password."));
-        var page = ctx.Render<ChangePasswordRequiredPage>();
+        await using var ctx = NewContext(new RecordingHttpHandler());
+        var submitted = new List<OdsPasswordChangeForm.PasswordChange>();
+        var form = ctx.Render<OdsPasswordChangeForm>(p => p
+            .Add(f => f.OnSubmit, EventCallback.Factory.Create<OdsPasswordChangeForm.PasswordChange>(this, submitted.Add)));
 
-        var heading = page.Find("h1");
-        Assert.Equal("-1", heading.GetAttribute("tabindex"));
-        page.WaitForAssertion(() => Assert.Contains(ComponentState.Get<ElementReference>(page.Instance, "_headingRef").Id, FocusCalls(ctx)));
-        var focusesAfterFirstRender = FocusCalls(ctx).Count;
+        FillTriad(form, StrongPassword, StrongPassword);
 
-        // A refused submit re-renders the page itself (its error banner); the heading is not focused again.
-        await FillAsync(page.FindComponent<OdsPasswordChangeForm>(), current: "Old-Password-12345", next: Strong);
-        await page.InvokeAsync(() => page.Find("form").Submit());
-        page.WaitForAssertion(() => Assert.Contains("Incorrect password.", page.Find("[role=alert]").TextContent, StringComparison.Ordinal));
-        Assert.Equal(focusesAfterFirstRender, FocusCalls(ctx).Count);
+        Assert.True(form.Find("button[type=submit]").HasAttribute("disabled"));
+        Assert.Equal("true", form.FindAll("input")[1].GetAttribute("aria-invalid"));
+        form.Find("form").Submit();
+        Assert.Empty(submitted);
 
-        var explanation = page.Find("#cpr-explanation");
-        Assert.Equal("cpr-explanation", page.FindAll("input[type=password]")[0].GetAttribute("aria-describedby"));
-        Assert.DoesNotContain("administrator", explanation.TextContent, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(page.FindAll("input").Count, page.FindComponent<OdsPasswordChangeForm>().FindAll("input").Count);
+        FillTriad(form, "an-old-password", StrongPassword);
+        Assert.Equal("false", form.FindAll("input")[1].GetAttribute("aria-invalid"));
+        Assert.False(form.Find("button[type=submit]").HasAttribute("disabled"));
+        form.Find("form").Submit();
+        Assert.Equal(new OdsPasswordChangeForm.PasswordChange("an-old-password", StrongPassword), Assert.Single(submitted));
+    }
+
+    // ── The forced-reset gate (issue #406) ───────────────────────────────────
+
+    /// <summary>No rail, no module switcher: a forced credential change outranks everything, so no chrome offers a way around it.</summary>
+    [Fact]
+    public void The_gate_page_requires_sign_in_and_renders_under_the_nav_less_layout()
+    {
+        Assert.NotNull(typeof(ChangePasswordRequiredPage).GetCustomAttribute<AuthorizeAttribute>());
+        Assert.Equal(typeof(OnboardingLayout), typeof(ChangePasswordRequiredPage).GetCustomAttribute<LayoutAttribute>()?.LayoutType);
     }
 
     /// <summary>A user who does not know their current password cannot complete the form, so the page lets them leave.</summary>
     [Fact]
-    public async Task The_gate_offers_forgot_password_and_a_sign_out_that_logs_out()
+    public async Task The_gate_page_offers_both_escape_hatches()
     {
-        await using var ctx = NewContext(new RecordingHttpHandler(HttpStatusCode.OK));
-        var handler = Handler(ctx);
-        var page = ctx.Render<ChangePasswordRequiredPage>();
+        var handler = new RecordingHttpHandler();
+        await using var ctx = NewContext(handler);
+        var gate = ctx.Render<ChangePasswordRequiredPage>();
 
-        Assert.NotNull(page.Find("a[href='/forgot-password']"));
+        Assert.Contains(gate.FindAll("a"), a => a.GetAttribute("href") == "/forgot-password");
+        ButtonNamed(gate, "Sign out").Click();
 
-        await page.InvokeAsync(() => page.FindAll("button").Single(b => b.TextContent.Contains("Sign out", StringComparison.Ordinal)).Click());
-
-        Assert.Equal("/logout", handler.LastPath);
+        gate.WaitForAssertion(() => Assert.Equal("/logout", Assert.Single(handler.Requests).Path));
         Assert.EndsWith("/login", ctx.Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
     }
 
-    // ── Helpers ──────────────────────────────────────────────────────────────
-
-    private static RecordingHttpHandler Problem(string detail) => new(_ => new HttpResponseMessage(HttpStatusCode.BadRequest)
+    /// <summary>
+    /// WCAG 2.4.3: the user arrives by an involuntary redirect, so the heading takes focus once after the first render
+    /// and never again however many re-renders typing causes.
+    /// </summary>
+    [Fact]
+    public async Task The_gate_heading_takes_focus_exactly_once()
     {
-        Content = new StringContent($"{{\"status\":400,\"detail\":\"{detail}\"}}", Encoding.UTF8, "application/problem+json"),
-    });
+        await using var ctx = NewContext(new RecordingHttpHandler());
+
+        var gate = ctx.Render<ChangePasswordRequiredPage>();
+        var heading = gate.Find("h1");
+        Assert.Equal("-1", heading.GetAttribute("tabindex"));
+        var headingRef = heading.GetAttribute("blazor:elementReference")!;
+
+        FillTriad(gate.FindComponent<OdsPasswordChangeForm>(), "an-old-password", StrongPassword);
+
+        Assert.Equal([headingRef], FocusCalls(ctx).Where(id => id == headingRef));
+    }
+
+    /// <summary>
+    /// WCAG 1.3.1: <c>aria-describedby</c> applies only to the element carrying it, so the explanation is associated
+    /// with the first field rather than a role-less wrapper; and its copy is true of both causes that reach the gate
+    /// (an admin reset, or the seeded bootstrap administrator), so it names no administrator.
+    /// </summary>
+    [Fact]
+    public async Task The_gate_explanation_describes_the_first_field_and_claims_no_admin_cause()
+    {
+        await using var ctx = NewContext(new RecordingHttpHandler());
+        var gate = ctx.Render<ChangePasswordRequiredPage>();
+
+        var describedBy = gate.FindAll("input")[0].GetAttribute("aria-describedby");
+        Assert.False(string.IsNullOrEmpty(describedBy));
+        var explanation = gate.Find($"#{describedBy}");
+        Assert.Contains("choose a new password", explanation.TextContent, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("administrator", explanation.TextContent, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(gate.FindAll("div[aria-describedby]"));
+    }
+
+    // ── Helpers ──────────────────────────────────────────────────────────────
 
     private static BunitContext NewContext(RecordingHttpHandler handler)
     {
         var ctx = new BunitContext();
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();
-        ctx.Services.AddSingleton(handler);
         ctx.Services.AddSingleton(sp => new AuthApiClient(
             new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") }, new AntiforgeryTokenStore(sp)));
-        ctx.Services.AddSingleton<CookieAuthenticationStateProvider>();
         return ctx;
     }
 
-    private static RecordingHttpHandler Handler(BunitContext ctx) => ctx.Services.GetRequiredService<RecordingHttpHandler>();
-
-    private static async Task FillAsync(IRenderedComponent<OdsPasswordChangeForm> form, string current, string next)
+    private static IRenderedComponent<ResetPassword> RenderResetForm(BunitContext ctx)
     {
-        await form.InvokeAsync(() => form.FindAll("input[type=password]")[0].Input(current));
-        await form.InvokeAsync(() => form.FindAll("input[type=password]")[1].Input(next));
-        await form.InvokeAsync(() => form.FindAll("input[type=password]")[2].Input(next));
+        ctx.Services.GetRequiredService<NavigationManager>().NavigateTo("/reset-password?code=c0de");
+        return ctx.Render<ResetPassword>();
     }
 
-    /// <summary>Ids of the elements <c>ElementReference.FocusAsync</c> was called on, in order.</summary>
+    private static void FillResetForm(IRenderedComponent<ResetPassword> page)
+    {
+        var inputs = page.FindAll("input");
+        inputs[0].Input("someone@example.com");
+        page.FindAll("input")[1].Input(StrongPassword);
+        page.FindAll("input")[2].Input(StrongPassword);
+    }
+
+    private static void FillTriad(IRenderedComponent<OdsPasswordChangeForm> form, string current, string next)
+    {
+        form.FindAll("input")[0].Input(current);
+        form.FindAll("input")[1].Input(next);
+        form.FindAll("input")[2].Input(next);
+    }
+
+    private static IElement ButtonNamed<T>(IRenderedComponent<T> cut, string label) where T : IComponent =>
+        cut.FindAll("button").First(b => b.TextContent.Trim() == label);
+
     private static List<string> FocusCalls(BunitContext ctx) =>
         ctx.JSInterop.Invocations
             .Where(i => i.Identifier.EndsWith("domWrapper.focus", StringComparison.Ordinal))

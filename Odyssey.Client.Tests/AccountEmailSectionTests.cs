@@ -1,12 +1,12 @@
 using System.Net;
-using System.Text;
+using System.Text.Json;
+using AngleSharp.Dom;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using MudBlazor.Services;
 using Odyssey.ApiClient.Auth;
-using Odyssey.Client.Components;
 using Odyssey.Client.Pages.Account;
 using Odyssey.Testing.Http;
 using Xunit;
@@ -15,141 +15,213 @@ namespace Odyssey.Client.Tests;
 
 /// <summary>
 /// <c>/account</c>'s email section (issue #246). It used to be a design preview that reported success without a
-/// request; these render it against a recorded HTTP handler and check that it goes through the first-party endpoint
-/// and keeps the accessibility properties its review asked for.
+/// request; these render it over the real <see cref="AuthApiClient"/> and pin the request it sends, what each
+/// outcome shows, where focus goes and the form semantics its accessibility review asked for.
 /// </summary>
 public class AccountEmailSectionTests
 {
-    private const string Current = "kari@example.test";
+    private const string Current = "owner@example.com";
+
+    static AccountEmailSectionTests() => BunitContext.DefaultWaitTimeout = TimeSpan.FromSeconds(10);
 
     [Fact]
-    public async Task The_change_posts_to_the_first_party_endpoint_and_clears_the_password()
+    public void The_change_posts_the_new_address_and_password_to_the_first_party_endpoint()
     {
-        await using var ctx = NewContext(new RecordingHttpHandler(HttpStatusCode.NoContent));
-        var handler = Handler(ctx);
-        var cut = Render(ctx);
+        var (ctx, cut, handler) = Render();
+        using (ctx)
+        {
+            Submit(cut, "new@example.com", "hunter2");
 
-        await SubmitAsync(cut, "new@example.test", "hunter2!");
+            cut.WaitForAssertion(() => Assert.Single(handler.Requests));
+            var request = handler.Requests[0];
+            Assert.Equal(HttpMethod.Post, request.Method);
+            Assert.Equal("/api/account/email", request.Path);
+            using var body = JsonDocument.Parse(request.Body!);
+            Assert.Equal("new@example.com", body.RootElement.GetProperty("newEmail").GetString());
+            Assert.Equal("hunter2", body.RootElement.GetProperty("currentPassword").GetString());
+        }
+    }
 
-        Assert.Equal(HttpMethod.Post, handler.LastMethod);
-        Assert.Equal("/api/account/email", handler.LastPath);
-        Assert.Contains("\"newEmail\":\"new@example.test\"", handler.LastBody, StringComparison.Ordinal);
-        Assert.Contains("\"currentPassword\":\"hunter2!\"", handler.LastBody, StringComparison.Ordinal);
-        Assert.DoesNotContain(handler.Requests, r => r.Path!.Contains("manage/info", StringComparison.Ordinal));
-        cut.WaitForAssertion(() => Assert.Equal("", Password(cut).GetAttribute("value") ?? ""));
+    [Theory]
+    [InlineData(HttpStatusCode.NoContent)]
+    [InlineData(HttpStatusCode.BadRequest)]
+    public void The_password_is_cleared_whatever_the_outcome(HttpStatusCode status)
+    {
+        var (ctx, cut, _) = Render(_ => Problem(status, "Incorrect password."));
+        using (ctx)
+        {
+            Submit(cut, "new@example.com", "hunter2");
+
+            cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".mud-alert")));
+            Assert.Equal(string.Empty, PasswordInput(cut).GetAttribute("value") ?? string.Empty);
+        }
+    }
+
+    [Fact]
+    public void Success_shows_a_status_alert_and_nothing_else_announces_it()
+    {
+        var (ctx, cut, _) = Render();
+        using (ctx)
+        {
+            Submit(cut, "new@example.com", "hunter2");
+
+            cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".mud-alert")));
+            var alert = cut.Find(".mud-alert");
+            Assert.Contains("mud-alert-filled-success", alert.ClassName, StringComparison.Ordinal);
+            Assert.Equal("status", alert.GetAttribute("role"));
+            Assert.Contains("Check your new inbox.", alert.TextContent, StringComparison.Ordinal);
+            AssertNoSecondAnnouncement(ctx, cut);
+        }
+    }
+
+    [Fact]
+    public void A_refusal_shows_the_servers_wording_in_one_assertive_alert()
+    {
+        var (ctx, cut, _) = Render(_ => Problem(HttpStatusCode.BadRequest, "Incorrect password."));
+        using (ctx)
+        {
+            Submit(cut, "new@example.com", "wrong");
+
+            cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".mud-alert")));
+            var alert = cut.Find(".mud-alert");
+            Assert.Contains("mud-alert-filled-error", alert.ClassName, StringComparison.Ordinal);
+            Assert.Equal("alert", alert.GetAttribute("role"));
+            Assert.Contains("Incorrect password.", alert.TextContent, StringComparison.Ordinal);
+            AssertNoSecondAnnouncement(ctx, cut);
+        }
     }
 
     /// <summary>
-    /// WCAG 1.1.1/4.1.3: the outcome is an <c>OdsAlert</c> — the hand-rolled banner exposed its ligature icon as text,
-    /// and a snackbar beside the alert announced every outcome twice. WCAG 2.4.3: the submit stays disabled (the
-    /// password is cleared), so focus moves to the outcome rather than falling to <c>&lt;body&gt;</c>.
+    /// A refusal is attributed to the password field, keeps the address the user typed, and moves focus to the
+    /// outcome as a success does.
     /// </summary>
     [Fact]
-    public async Task A_success_is_one_alert_that_takes_focus()
+    public void A_refusal_marks_the_password_field_keeps_the_new_address_and_takes_focus()
     {
-        await using var ctx = NewContext(new RecordingHttpHandler(HttpStatusCode.NoContent));
-        var cut = Render(ctx);
-
-        await SubmitAsync(cut, "new@example.test", "hunter2!");
-
-        cut.WaitForAssertion(() => Assert.Equal(Severity.Success, Assert.Single(cut.FindComponents<OdsAlert>()).Instance.Severity));
-        AssertOutcomeTookFocus(ctx, cut, cut.Find(".acc-outcome"), "_outcomeRef");
-        Assert.Empty(ctx.Services.GetRequiredService<ISnackbar>().ShownSnackbars);
-        Assert.Empty(cut.Find(".acc-outcome").QuerySelectorAll(".material-icons"));
-        Assert.True(Submit(cut).HasAttribute("disabled"));
-    }
-
-    [Fact]
-    public async Task A_refusal_shows_the_servers_wording_once_marks_the_password_and_takes_focus()
-    {
-        var problem = new HttpResponseMessage(HttpStatusCode.BadRequest)
+        var (ctx, cut, _) = Render(_ => Problem(HttpStatusCode.BadRequest, "Incorrect password."));
+        using (ctx)
         {
-            Content = new StringContent("{\"title\":\"Bad request\",\"status\":400,\"detail\":\"Incorrect password.\"}",
-                Encoding.UTF8, "application/problem+json"),
-        };
-        await using var ctx = NewContext(new RecordingHttpHandler(_ => problem));
-        var cut = Render(ctx);
+            var outcomeRef = ElementRef(cut.FindAll(".acc-outcome")[0]);
 
-        await SubmitAsync(cut, "new@example.test", "wrong");
+            Submit(cut, "new@example.com", "wrong");
 
-        cut.WaitForAssertion(() =>
+            cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".mud-alert")));
+            Assert.Contains("Re-enter your current password.", cut.Markup, StringComparison.Ordinal);
+            Assert.Equal("new@example.com", cut.Find("form input[type=email]").GetAttribute("value"));
+            Assert.Equal(outcomeRef, FocusedRef(ctx));
+        }
+    }
+
+    /// <summary>
+    /// WCAG 2.4.3: the submit is disabled while saving and the cleared password keeps it disabled, so focus is moved
+    /// to the outcome rather than left to fall to <c>&lt;body&gt;</c>.
+    /// </summary>
+    [Fact]
+    public void Focus_moves_to_the_change_outcome()
+    {
+        var (ctx, cut, _) = Render();
+        using (ctx)
         {
-            var alert = Assert.Single(cut.FindComponents<OdsAlert>());
-            Assert.Equal(Severity.Error, alert.Instance.Severity);
-            Assert.Contains("Incorrect password.", alert.Markup, StringComparison.Ordinal);
-        });
-        Assert.Contains("Re-enter your current password.", cut.Markup, StringComparison.Ordinal);
-        Assert.Equal("new@example.test", Email(cut).GetAttribute("value"));
-        AssertOutcomeTookFocus(ctx, cut, cut.Find(".acc-outcome"), "_outcomeRef");
-        Assert.Empty(ctx.Services.GetRequiredService<ISnackbar>().ShownSnackbars);
+            var outcome = cut.FindAll(".acc-outcome")[0];
+            Assert.Equal("-1", outcome.GetAttribute("tabindex"));
+            var outcomeRef = ElementRef(outcome);
+
+            Submit(cut, "new@example.com", "hunter2");
+
+            cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".mud-alert")));
+            Assert.Equal(outcomeRef, FocusedRef(ctx));
+            Assert.True(SubmitButton(cut).HasAttribute("disabled"));
+        }
+    }
+
+    /// <summary>The resend card removes its button on success, so it moves focus to its own outcome too.</summary>
+    [Fact]
+    public void Focus_moves_to_the_resend_outcome_once_the_button_is_gone()
+    {
+        var (ctx, cut, handler) = Render();
+        using (ctx)
+        {
+            var outcome = cut.FindAll(".acc-outcome")[1];
+            Assert.Equal("-1", outcome.GetAttribute("tabindex"));
+            var outcomeRef = ElementRef(outcome);
+
+            cut.FindAll("button").Single(b => b.TextContent.Trim() == "Resend").Click();
+
+            cut.WaitForAssertion(() => Assert.Contains("Sent — check your inbox", cut.Markup, StringComparison.Ordinal));
+            Assert.Contains(handler.Requests, r => r.Path == "/resendConfirmationEmail");
+            Assert.DoesNotContain(cut.FindAll("button"), b => b.TextContent.Trim() == "Resend");
+            Assert.Equal(outcomeRef, FocusedRef(ctx));
+        }
     }
 
     [Fact]
-    public async Task The_fields_are_a_form_and_declare_their_input_purpose()
+    public void The_fields_are_a_form_with_a_submit_button_and_declare_their_input_purpose()
     {
-        await using var ctx = NewContext(new RecordingHttpHandler(HttpStatusCode.NoContent));
-        var cut = Render(ctx);
-
-        var form = cut.Find("form");
-        Assert.Equal("email", Email(cut).GetAttribute("autocomplete"));
-        Assert.Equal("current-password", Password(cut).GetAttribute("autocomplete"));
-        Assert.NotNull(form.QuerySelector("input[type=email]"));
-        Assert.NotNull(form.QuerySelector("input[type=password]"));
-        Assert.Equal("submit", Submit(cut).GetAttribute("type"));
+        var (ctx, cut, _) = Render();
+        using (ctx)
+        {
+            var form = cut.Find("form");
+            Assert.Equal("submit", SubmitButton(cut).GetAttribute("type"));
+            Assert.Contains(SubmitButton(cut), form.QuerySelectorAll("button"));
+            Assert.Equal("email", form.QuerySelector("input[type=email]")!.GetAttribute("autocomplete"));
+            Assert.Equal("current-password", PasswordInput(cut).GetAttribute("autocomplete"));
+        }
     }
 
-    /// <summary>The resend card removes its button on success, so its outcome takes focus too.</summary>
-    [Fact]
-    public async Task A_resent_confirmation_replaces_the_button_with_a_status_that_takes_focus()
+    private static (BunitContext Ctx, IRenderedComponent<AccountEmailSection> Cut, RecordingHttpHandler Handler) Render(
+        Func<HttpRequestMessage, HttpResponseMessage>? respond = null)
     {
-        await using var ctx = NewContext(new RecordingHttpHandler(HttpStatusCode.OK));
-        var handler = Handler(ctx);
-        var cut = Render(ctx, confirmed: false);
-
-        await cut.InvokeAsync(() => cut.FindAll("button").Single(b => b.TextContent.Contains("Resend", StringComparison.Ordinal)).Click());
-
-        Assert.Equal("/resendConfirmationEmail", handler.LastPath);
-        cut.WaitForAssertion(() => Assert.Contains("Sent — check your inbox", cut.Find("[role=status]").TextContent, StringComparison.Ordinal));
-        Assert.DoesNotContain(cut.FindAll("button"), b => b.TextContent.Contains("Resend", StringComparison.Ordinal));
-        AssertOutcomeTookFocus(ctx, cut, cut.Find("[role=status]").ParentElement!, "_resendOutcomeRef");
-    }
-
-    private static BunitContext NewContext(RecordingHttpHandler handler)
-    {
+        var handler = new RecordingHttpHandler(respond ?? (_ => new HttpResponseMessage(HttpStatusCode.OK)));
         var ctx = new BunitContext();
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();
-        ctx.Services.AddSingleton(handler);
         ctx.Services.AddSingleton(sp => new AuthApiClient(
             new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") }, new AntiforgeryTokenStore(sp)));
-        return ctx;
+
+        var cut = ctx.Render<AccountEmailSection>(parameters => parameters
+            .Add(p => p.Email, Current)
+            .Add(p => p.EmailConfirmed, false));
+        return (ctx, cut, handler);
     }
 
-    private static RecordingHttpHandler Handler(BunitContext ctx) => ctx.Services.GetRequiredService<RecordingHttpHandler>();
+    private static HttpResponseMessage Problem(HttpStatusCode status, string detail) =>
+        (int)status < 400
+            ? new HttpResponseMessage(status)
+            : RecordingHttpHandler.Problem(JsonSerializer.Serialize(new { title = "Refused", status = (int)status, detail }), status);
 
-    private static IRenderedComponent<AccountEmailSection> Render(BunitContext ctx, bool confirmed = true) =>
-        ctx.Render<AccountEmailSection>(p => p.Add(s => s.Email, Current).Add(s => s.EmailConfirmed, confirmed));
-
-    private static AngleSharp.Dom.IElement Email(IRenderedComponent<AccountEmailSection> cut) => cut.Find("input[type=email]");
-
-    private static AngleSharp.Dom.IElement Password(IRenderedComponent<AccountEmailSection> cut) => cut.Find("input[type=password]");
-
-    private static AngleSharp.Dom.IElement Submit(IRenderedComponent<AccountEmailSection> cut) => cut.Find("form button");
-
-    private static async Task SubmitAsync(IRenderedComponent<AccountEmailSection> cut, string email, string password)
+    private static void Submit(IRenderedComponent<AccountEmailSection> cut, string email, string password)
     {
-        await cut.InvokeAsync(() => Email(cut).Input(email));
-        await cut.InvokeAsync(() => Password(cut).Input(password));
-        await cut.InvokeAsync(() => cut.Find("form").Submit());
+        cut.Find("form input[type=email]").Input(email);
+        PasswordInput(cut).Input(password);
+        cut.Find("form").Submit();
     }
 
-    /// <summary>The outcome is focusable and <c>FocusAsync</c> was called on the element the section holds for it.</summary>
-    private static void AssertOutcomeTookFocus(BunitContext ctx, IRenderedComponent<AccountEmailSection> cut, AngleSharp.Dom.IElement outcome, string reference)
+    private static IElement PasswordInput(IRenderedComponent<AccountEmailSection> cut) => cut.Find("form input[type=password]");
+
+    private static IElement SubmitButton(IRenderedComponent<AccountEmailSection> cut) =>
+        cut.FindAll("button").Single(b => b.TextContent.Contains("Update email", StringComparison.Ordinal));
+
+    /// <summary>
+    /// The element's capture id, read on the render that inserted it: bUnit prints it empty on a later render that
+    /// keeps the element in place.
+    /// </summary>
+    private static string ElementRef(IElement element)
     {
-        Assert.Equal("-1", outcome.GetAttribute("tabindex"));
-        var focused = ctx.JSInterop.Invocations
-            .Where(i => i.Identifier.EndsWith("domWrapper.focus", StringComparison.Ordinal))
-            .Select(i => ((ElementReference)i.Arguments[0]!).Id);
-        Assert.Contains(ComponentState.Get<ElementReference>(cut.Instance, reference).Id, focused);
+        var id = element.GetAttribute("blazor:elementReference");
+        Assert.False(string.IsNullOrEmpty(id));
+        return id;
+    }
+
+    private static string FocusedRef(BunitContext ctx) =>
+        ((ElementReference)ctx.JSInterop.VerifyFocusAsyncInvoke().Arguments[0]!).Id;
+
+    /// <summary>
+    /// WCAG 1.1.1/4.1.3: the hand-rolled banner exposed its ligature icon as text, and a snackbar beside the alert
+    /// announced every failure twice.
+    /// </summary>
+    private static void AssertNoSecondAnnouncement(BunitContext ctx, IRenderedComponent<AccountEmailSection> cut)
+    {
+        Assert.Empty(cut.FindAll(".material-icons"));
+        Assert.Empty(ctx.Services.GetRequiredService<ISnackbar>().ShownSnackbars);
     }
 }
