@@ -20,7 +20,7 @@ namespace Odyssey.Client.Tests;
 /// The user profile picture's surfaces (issue #94 §3), rendered: the <c>/users</c> mark, the overlay field,
 /// the <c>/account</c> control and the page header. The defects these catch render plausibly — a page-level
 /// failed flag blanks every row only once one image 404s, a decorative image with a descriptive alt reads twice
-/// — so each test drives the state that exposes them. The tint and CSS-rule checks stay source lints in
+/// — so each test drives the state that exposes them. The scoped-CSS checks and the URL scan stay source lints in
 /// <see cref="UserProfilePictureSurfaceTests"/> (bUnit evaluates no stylesheet).
 /// </summary>
 public sealed class UserProfilePictureTests : IAsyncDisposable
@@ -123,6 +123,29 @@ public sealed class UserProfilePictureTests : IAsyncDisposable
         Assert.Equal("Kari Nordmann", panel.Find(".usr-detail-identity img").GetAttribute("alt"));
     }
 
+    /// <summary>
+    /// A <c>/users</c> row's mark is decorative: the name cell beside it identifies the person, so a named mark
+    /// would announce them twice. The page is rendered with its rows through the same harness as
+    /// <see cref="UsersRowDisclosureTests"/>.
+    /// </summary>
+    [Fact]
+    public async Task A_users_row_mark_is_decorative()
+    {
+        var (users, page) = UsersRowDisclosureTests.RenderUsers();
+        await using var _ = users;
+
+        var marks = page.FindComponents<UserProfileMark>();
+        Assert.Equal(UsersRowDisclosureTests.People.Length, marks.Count);
+        Assert.All(marks, mark =>
+        {
+            Assert.Equal(string.Empty, mark.Instance.Alt);
+            var avatar = mark.Find(".odc-avatar");
+            Assert.Equal("true", avatar.GetAttribute("aria-hidden"));
+            Assert.Null(avatar.GetAttribute("aria-label"));
+            Assert.Null(avatar.GetAttribute("role"));
+        });
+    }
+
     // ── The overlay field ──────────────────────────────────────────────────────────────────────────
 
     private IRenderedComponent<OdsProfilePictureField> Field(bool disabled, string? reason, Guid? version = null) =>
@@ -203,6 +226,24 @@ public sealed class UserProfilePictureTests : IAsyncDisposable
         var section = Section(canRead: true, Guid.NewGuid());
 
         Assert.Equal("Your profile picture", section.Find(".acc-profile-preview img").GetAttribute("alt"));
+    }
+
+    /// <summary>
+    /// The account monogram keeps the page's <i>soft</i> tint, not the avatar's solid primary fill. It travels into
+    /// the field as values: the page's scoped CSS does not cross the component boundary, so a class would render
+    /// the default and change the monogram's 4.5:1 pairing with nothing failing.
+    /// </summary>
+    [Fact]
+    public void The_account_monogram_carries_the_pages_soft_tint_as_values()
+    {
+        var section = Section(canRead: true, version: null);
+
+        var avatar = section.FindComponent<OdsProfilePictureField>().FindComponent<OdsAvatar>();
+        Assert.Equal("color-mix(in srgb, var(--mud-palette-primary) 14%, transparent)", avatar.Instance.Bg);
+        Assert.Equal("var(--mud-palette-primary)", avatar.Instance.Fg);
+        Assert.Contains(
+            "background:color-mix(in srgb, var(--mud-palette-primary) 14%, transparent);",
+            avatar.Find(".odc-avatar").GetAttribute("style"), StringComparison.Ordinal);
     }
 
     /// <summary>

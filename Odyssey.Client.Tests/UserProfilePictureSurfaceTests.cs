@@ -5,18 +5,10 @@ using Xunit;
 namespace Odyssey.Client.Tests;
 
 /// <summary>
-/// What stays a source check of the four client surfaces the user profile picture touches (issue #94
-/// §3): the scoped-CSS rules and the tints they carried (bUnit evaluates no stylesheet), the <c>/users</c>
-/// row alt (rows load only in a browser), and the client-wide URL scan. The alt text, the token, the failed
-/// state, the pre-claim window, the overlay field, removal and the page-owned token are rendered in
-/// <see cref="UserProfilePictureTests"/>.
-///
-/// <para>
-/// These are source lints because the defects they catch <b>render perfectly</b>. A picture passed a
-/// tint as a <c>Class</c> instead of <c>Bg</c>/<c>Fg</c> shows a plausible neutral monogram; a
-/// page-level failed flag blanks every row only once an image actually 404s; a decorative image given
-/// a descriptive alt reads twice to a screen reader and looks identical to everyone else.
-/// </para>
+/// What stays a source check of the four client surfaces the user profile picture touches (issue #94 §3): the
+/// scoped-CSS rules, which bUnit does not apply, and the client-wide URL scan. Everything the surfaces render
+/// (the alt text, the tints as values, the token, the failed state, the pre-claim window, removal and the
+/// page-owned token) is asserted in <see cref="UserProfilePictureTests"/>.
 /// </summary>
 [Trait("Category", "SourceLint")]
 public class UserProfilePictureSurfaceTests
@@ -24,107 +16,39 @@ public class UserProfilePictureSurfaceTests
     private static string Read(params string[] parts) =>
         File.ReadAllText(Path.Combine([ClientSource.Root, .. parts]));
 
-    // ── AC 33: alt text follows what the image IS ─────────────────────────────────────────────────
-
     /// <summary>
-    /// AC 33, the list-row half: a <c>/users</c> row image is decorative because the adjacent cell names the
-    /// person. The rows are loaded by the page's browser-gated initialiser, so bUnit never renders one; the
-    /// <c>/account</c>, header and detail-panel halves are rendered in <see cref="UserProfilePictureTests"/>.
+    /// AC 38. The header circle keeps its <i>soft</i> <c>color-mix</c> tint rather than the avatar component's
+    /// solid primary fill, which would change the monogram's look and its 4.5:1 pairing with nothing failing; and
+    /// the picture fills the same circle, so the mark keeps its size and shape in both states. That the picture
+    /// renders inside <c>.ph-avatar</c> is asserted in <see cref="UserProfilePictureTests"/>.
     /// </summary>
     [Fact]
-    public void The_users_row_image_is_decorative()
+    public void The_account_header_circle_keeps_its_soft_tint_and_the_picture_fills_it()
     {
-        var rows = SourceLint.StripComments(Read("Pages", "Admin", "UsersPage.razor"));
-
-        Assert.Contains("<UserProfileMark User=\"user\" CanReadProfileImages=\"_canReadProfileImages\" Alt=\"\" />", rows, StringComparison.Ordinal);
-    }
-
-    // ── AC 38: the tint survives the move ─────────────────────────────────────────────────────────
-
-    /// <summary>
-    /// AC 38. The header monogram keeps its <c>.ph-avatar</c> tone, and <c>AccountPage.razor.css</c>
-    /// retains no dead rule.
-    ///
-    /// <para>
-    /// The tone matters because it is a <i>soft</i> <c>color-mix</c> tint, not the avatar component's
-    /// solid primary fill — taking the default would silently change the monogram's appearance and its
-    /// 4.5:1 pairing, with nothing failing. The design system's Account kit keeps the existing
-    /// <c>.ph-avatar</c> span and renders the picture <b>inside</b> it, which preserves the tone by
-    /// construction and leaves the rule live rather than dead.
-    /// </para>
-    /// </summary>
-    [Fact]
-    public void The_account_header_keeps_its_own_tone_and_its_rule_stays_live()
-    {
-        var markup = SourceLint.StripComments(Read("Pages", "Account", "AccountPage.razor"));
         var css = Read("Pages", "Account", "AccountPage.razor.css");
 
-        // The rule is still USED — so it is not dead, and the tint it carries is still the one in force.
-        Assert.Contains("class=\"ph-avatar\"", markup, StringComparison.Ordinal);
-        Assert.Contains(".ph-avatar {", css, StringComparison.Ordinal);
-        Assert.Contains("color-mix(in srgb, var(--mud-palette-primary) 14%, transparent)", css, StringComparison.Ordinal);
-
-        // ...and the picture fills the same circle, so the mark does not change size or shape between
-        // its two states.
-        Assert.Contains(".ph-avatar img {", css, StringComparison.Ordinal);
-        Assert.Contains("object-fit: cover;", css, StringComparison.Ordinal);
+        Assert.Contains("color-mix(in srgb, var(--mud-palette-primary) 14%, transparent)", Rule(css, ".ph-avatar"), StringComparison.Ordinal);
+        Assert.Contains("object-fit: cover;", Rule(css, ".ph-avatar img"), StringComparison.Ordinal);
     }
 
     /// <summary>
-    /// The profile card's 64px monogram span is <b>gone</b>, not merely unused. Its replacement is the
-    /// design-system field, whose avatar is the <c>lg</c> step written as an inline style — so a
-    /// leftover rule would be dead and unreachable, and the tint it carried has to travel as the
-    /// field's <c>Bg</c>/<c>Fg</c> pair instead.
+    /// The scoped rules the avatar tints used to come from are gone, not merely unused. The marks are separate
+    /// components now, so a surviving rule could never match and would still read as the source of truth; the
+    /// tints travel as <c>Bg</c>/<c>Fg</c> values instead.
     /// </summary>
-    [Fact]
-    public void The_profile_cards_old_monogram_rule_is_removed_and_its_tint_travels_as_a_value()
+    [Theory]
+    [InlineData("Account/AccountProfileSection.razor.css", ".acc-avatar-xl {")]
+    [InlineData("Admin/UsersPage.razor.css", ".usr-av-owner")]
+    [InlineData("Admin/UsersPage.razor.css", ".avatar {")]
+    public void The_retired_avatar_rules_stay_deleted(string file, string selector)
     {
-        var css = Read("Pages", "Account", "AccountProfileSection.razor.css");
-        var markup = Read("Pages", "Account", "AccountProfileSection.razor");
-
-        Assert.DoesNotContain(".acc-avatar-xl {", css, StringComparison.Ordinal);
-        Assert.DoesNotContain("acc-avatar-xl", markup, StringComparison.Ordinal);
-
-        // Scoped CSS does not cross a component boundary, so the tint is a VALUE, not a class.
-        Assert.Contains(
-            "Bg=\"color-mix(in srgb, var(--mud-palette-primary) 14%, transparent)\"",
-            markup, StringComparison.Ordinal);
-        Assert.Contains("Fg=\"var(--mud-palette-primary)\"", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain(selector, Read(["Pages", .. file.Split('/')]), StringComparison.Ordinal);
     }
 
     /// <summary>
-    /// AC 36's automatable half. The <c>/users</c> role tint has to survive the move to
-    /// <c>OdsAvatar</c>'s <c>Bg</c>/<c>Fg</c>: the <c>usr-av-*</c> rules are scoped to the page, and a
-    /// <c>Class</c> would compile, render, and silently produce the default neutral tint on every row.
-    /// </summary>
-    [Fact]
-    public void The_users_row_tint_travels_as_values_and_the_dead_rules_are_removed()
-    {
-        var mark = SourceLint.StripComments(Read("Pages", "Admin", "UserProfileMark.razor"));
-        var css = Read("Pages", "Admin", "UsersPage.razor.css");
-
-        Assert.Contains("Bg=\"@UserDisplay.AvatarBg(User.Role)\"", mark, StringComparison.Ordinal);
-        Assert.Contains("Fg=\"@UserDisplay.AvatarFg(User.Role)\"", mark, StringComparison.Ordinal);
-
-        // The scoped rules the tints came from are GONE, not merely unused: the mark is a separate
-        // component now, so a surviving `.usr-av-*` would be dead and unreachable while still reading
-        // as the source of truth. Same rule as `.acc-avatar-xl` above.
-        Assert.DoesNotContain(".usr-av-owner", css, StringComparison.Ordinal);
-        Assert.DoesNotContain(".avatar {", css, StringComparison.Ordinal);
-
-        // Comments stripped: the doc comment on the replacement legitimately NAMES the removed helper
-        // to say why it is gone, and a lint a doc comment can fail is a lint that gets the doc deleted.
-        Assert.DoesNotContain(
-            "AvatarClass", SourceLint.StripComments(Read("Pages", "Admin", "UserDisplay.cs")), StringComparison.Ordinal);
-    }
-
-    // ── The URL is never hand-built ───────────────────────────────────────────────────────────────
-
-    /// <summary>
-    /// The <c>?v=</c> key is what makes the browser re-request after a replace — without it the
-    /// <c>src</c> string is unchanged, Blazor emits no DOM update, and the read path's
-    /// <c>no-cache</c>/<c>ETag</c> machinery never comes into play — so the URL belongs to the typed
-    /// client.
+    /// The <c>?v=</c> key is what makes the browser re-request after a replace: without it the <c>src</c> string
+    /// is unchanged, Blazor emits no DOM update, and the read path's <c>no-cache</c>/<c>ETag</c> machinery never
+    /// comes into play. So the URL belongs to the typed client.
     /// </summary>
     [Fact]
     public void No_surface_hand_builds_a_profile_image_url()
@@ -136,5 +60,13 @@ public class UserProfilePictureSurfaceTests
 
         Assert.True(offenders.Count == 0,
             "Profile-image URLs must come from IProfileApiClient.ImageUrl: " + string.Join(", ", offenders));
+    }
+
+    /// <summary>The body of the rule whose selector is exactly <paramref name="selector"/>.</summary>
+    private static string Rule(string css, string selector)
+    {
+        var match = Regex.Match(css, $@"(?m)^{Regex.Escape(selector)}\s*\{{(?<body>[^}}]*)\}}");
+        Assert.True(match.Success, $"AccountPage.razor.css has no '{selector}' rule.");
+        return match.Groups["body"].Value;
     }
 }
