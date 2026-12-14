@@ -97,7 +97,7 @@ public class FileAnalysisServiceTests
                 (_, _, _, _) => Task.FromException<List<MatchedCandidate>>(ex));
     }
 
-    // Contact moved to OdysseyContext; one journal per test backs both the seeded contacts and the
+    // One journal per test backs both the seeded contacts and the
     // IContactLookup the service resolves through (xUnit creates a fresh test-class instance per test).
     private readonly OdysseyContext journal = TestContextFactory.CreateJournal();
 
@@ -109,7 +109,7 @@ public class FileAnalysisServiceTests
     // Mutate settingsLookup.Settings in a test that needs a non-default value.
     private readonly FakeFileAnalysisSettingsLookup settingsLookup = new();
 
-    // The prompt template is embedded since issue #444; the harness supplies a fixed test one.
+    // The prompt template is embedded (issue #444); the harness supplies a fixed test one.
     private static FileAnalysisOptions EnabledOptions() => new()
     {
         Enabled = true,
@@ -188,7 +188,7 @@ public class FileAnalysisServiceTests
     public async Task AnalyzeAsync_WhenDisabled_ThrowsDisabledException()
     {
         await using var context = TestContextFactory.Create();
-        // The switch is a live SETTINGS read since issue #439, not an options flag — so disabling means
+        // The switch is a live SETTINGS read (issue #439), not an options flag — so disabling means
         // flipping the lookup, and FileAnalysisOptions.Enabled is now inert documentation of record.
         settingsLookup.Enabled = false;
         var service = CreateService(context, FakeProvider.Returning(), EnabledOptions());
@@ -248,7 +248,7 @@ public class FileAnalysisServiceTests
     [Fact]
     public async Task AnalyzeAsync_ProviderThrows_MarksJobFailedWithProviderCode()
     {
-        // Since issue #444 the provider is called by the worker, so its failure is recorded on the job, never
+        // Per issue #444, the provider is called by the worker, so its failure is recorded on the job, never
         // thrown back to the (long gone) request.
         await using var context = TestContextFactory.Create();
         var (accountId, fileId) = await SeedStatementAsync(context);
@@ -1198,8 +1198,8 @@ public class FileAnalysisServiceTests
 
     /// <summary>
     /// Enabled options for the match tests. <c>Match.TimeoutSeconds</c> is set here only to prove it is
-    /// IGNORED: it moved into the system-settings store in issue #434 and is read through
-    /// <see cref="settingsLookup"/> now. Leaving it deliberately WRONG is what makes a regression to the
+    /// IGNORED: it is a system setting (issue #434), read through
+    /// <see cref="settingsLookup"/>. Leaving it deliberately WRONG is what makes a regression to the
     /// options class fail rather than pass quietly.
     /// </summary>
     private static FileAnalysisOptions MatchOptions(double threshold = 0.60)

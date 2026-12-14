@@ -18,7 +18,7 @@ namespace Odyssey.Core.Tests;
 /// rather than a mixture. The model and the host were the point of the exercise; the processor and the
 /// region joined them because the processor survived only <em>incidentally</em> (interpolated into the
 /// composed consent sentence) and the region — the fact that decides whether a transfer fell under GDPR
-/// Art. 44-49 — survived nowhere at all, despite being admin-editable since issue #421.
+/// Art. 44-49 — survived nowhere at all, despite being admin-editable (issue #421).
 /// </para>
 /// </summary>
 public class FileAnalysisTransferProvenanceTests
