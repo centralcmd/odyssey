@@ -116,6 +116,12 @@ public sealed partial class WeatherPointService
             await EnsureFeedCapacityAsync(kind, null, configured, cancellationToken);
         }
 
+        var hourly = request.HourlyHistoryEnabled ?? false;
+        if (hourly && !history)
+        {
+            throw HourlyNeedsHistory();
+        }
+
         var now = Now;
         var point = new WeatherPoint
         {
@@ -128,6 +134,8 @@ public sealed partial class WeatherPointService
             SunEnabled = feeds.Sun,
             MoonEnabled = feeds.Moon,
             AirQualityEnabled = feeds.AirQuality,
+            HourlyHistoryEnabled = hourly,
+            HourlyHistoryEnabledAt = hourly ? now : null,
             EnabledAt = now,
             CurrentSiteVersion = 1,
             SettingsVersion = Guid.NewGuid(),
@@ -137,20 +145,38 @@ public sealed partial class WeatherPointService
             UpdatedAt = now,
         };
 
-        // The point and its current site go in one save: the invariant the missing key cannot hold.
-        context.WeatherPoints.Add(point);
-        context.WeatherPointSites.Add(NewSite(point.WeatherPointId, 1, latitude, longitude, altitude, zone, now, userId));
-        context.WeatherPointSchedules.Add(new WeatherPointSchedule { WeatherPointId = point.WeatherPointId, Version = Guid.NewGuid() });
-        // A feed's schedule is created the first time its switch turns on, in the same save (issue #696 AC 1).
-        foreach (var kind in feeds.On)
-        {
-            context.WeatherFeedSchedules.Add(NewFeedSchedule(point.WeatherPointId, kind));
-        }
-
         // The windows are stored whatever HistoryEnabled says, so turning history on later behaves as today (#436 §5.3).
         var windows = request.HistoryWindows is { } sent ? Desired(sent) : [DefaultWindow(now)];
-        context.WeatherPointHistoryWindows.AddRange(windows.Select(w => NewWindow(point.WeatherPointId, w)));
-        await SaveNamedAsync(cancellationToken);
+        async Task<bool> AddAsync()
+        {
+            // The point and its current site go in one save: the invariant the missing key cannot hold.
+            context.WeatherPoints.Add(point);
+            context.WeatherPointSites.Add(NewSite(point.WeatherPointId, 1, latitude, longitude, altitude, zone, now, userId));
+            context.WeatherPointSchedules.Add(new WeatherPointSchedule { WeatherPointId = point.WeatherPointId, Version = Guid.NewGuid() });
+            // A feed's schedule is created the first time its switch turns on, in the same save (issue #696 AC 1).
+            foreach (var kind in feeds.On)
+            {
+                context.WeatherFeedSchedules.Add(NewFeedSchedule(point.WeatherPointId, kind));
+            }
+
+            context.WeatherPointHistoryWindows.AddRange(windows.Select(w => NewWindow(point.WeatherPointId, w)));
+            await SaveNamedAsync(cancellationToken);
+            return true;
+        }
+
+        if (hourly)
+        {
+            // The cap is counted under the gate, in the transaction that writes the switch (issue #724 §5).
+            await InTransactionAsync(async () =>
+            {
+                await EnsureHourlyCapacityAsync(null, configured, cancellationToken);
+                return await AddAsync();
+            }, cancellationToken);
+        }
+        else
+        {
+            await AddAsync();
+        }
 
         // Counts only: a window's dates are travel dates (#436 §7.6).
         logger.LogInformation(
@@ -238,6 +264,27 @@ public sealed partial class WeatherPointService
 
             changes.AddRange(feedsSwitched.Select(k => k + "Enabled"));
 
+            // The hourly switch (issue #724 §5): null keeps the stored value, like the feed switches. The cap is checked
+            // when hourly history comes INTO EFFECT — the switch turned on, or measured history turned back on under a
+            // kept switch — so a point over a lowered cap keeps its switch until it is turned off.
+            var hourly = request.HourlyHistoryEnabled ?? point.HourlyHistoryEnabled;
+            if (hourly && !point.HourlyHistoryEnabled && !history)
+            {
+                throw HourlyNeedsHistory();
+            }
+
+            var hourlyTurnedOn = hourly && !point.HourlyHistoryEnabled;
+            var hourlyComesIntoEffect = hourly && history && !(point.HourlyHistoryEnabled && point.HistoryEnabled);
+            if (hourlyComesIntoEffect)
+            {
+                await EnsureHourlyCapacityAsync(pointId, configured, cancellationToken);
+            }
+
+            if (hourly != point.HourlyHistoryEnabled)
+            {
+                changes.Add(nameof(WeatherPoint.HourlyHistoryEnabled));
+            }
+
             if (point.ForecastEnabled != forecast)
             {
                 changes.Add(nameof(WeatherPoint.ForecastEnabled));
@@ -280,6 +327,12 @@ public sealed partial class WeatherPointService
             point.HistoryEnabled = history;
             point.IsTracked = tracked;
             feeds.ApplyTo(point);
+            point.HourlyHistoryEnabled = hourly;
+            // Back of the hourly queue whenever it comes into effect, so it never displaces a point already served.
+            if (hourlyComesIntoEffect)
+            {
+                point.HourlyHistoryEnabledAt = now;
+            }
 
             var site = await context.WeatherPointSites.AsNoTracking()
                 .FirstAsync(s => s.WeatherPointId == pointId && s.SiteVersion == point.CurrentSiteVersion, cancellationToken);
@@ -288,7 +341,8 @@ public sealed partial class WeatherPointService
 
             // Turning either half off fences off a fetch in flight (§3 Write fencing); turning one on makes that half
             // due now; a move rotates it too, so a fetch for the old site cannot store.
-            var switched = changes.Contains(nameof(WeatherPoint.ForecastEnabled)) || changes.Contains(nameof(WeatherPoint.HistoryEnabled));
+            var switched = changes.Contains(nameof(WeatherPoint.ForecastEnabled)) || changes.Contains(nameof(WeatherPoint.HistoryEnabled))
+                || changes.Contains(nameof(WeatherPoint.HourlyHistoryEnabled));
             // A window edit rotates the fetch fence too, so an observation fetch that read the old windows cannot save
             // its plan over the new one (#436 §3.5, architect A1).
             if (switched || moved || windowsChanged)
@@ -311,6 +365,13 @@ public sealed partial class WeatherPointService
                     schedule.NextObservationFetchAfterUtc = now;
                 }
 
+                // Switching hourly on starts the hourly step from a clean state; the day's request budget is kept, so
+                // switching off and on again cannot reset it (issue #724 §5).
+                if (hourlyTurnedOn)
+                {
+                    ResetHourly(schedule);
+                }
+
                 if (moved)
                 {
                     fromVersion = site.SiteVersion;
@@ -324,6 +385,12 @@ public sealed partial class WeatherPointService
                     context.WeatherStations.RemoveRange(
                         await context.WeatherStations.Where(st => st.WeatherPointId == pointId).ToListAsync(cancellationToken));
                     point.StationResolvedAtUtc = null;
+                    // The hourly match was chosen for the old position too; its rows stay with the old site.
+                    context.WeatherHourlyStations.RemoveRange(
+                        await context.WeatherHourlyStations.Where(st => st.WeatherPointId == pointId).ToListAsync(cancellationToken));
+                    context.WeatherHourlyStationCandidates.RemoveRange(
+                        await context.WeatherHourlyStationCandidates.Where(c => c.WeatherPointId == pointId).ToListAsync(cancellationToken));
+                    ResetHourly(schedule);
 
                     schedule.ForecastLastModified = null;
                     schedule.ForecastExpiresAtUtc = null;

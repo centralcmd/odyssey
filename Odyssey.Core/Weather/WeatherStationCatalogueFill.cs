@@ -132,7 +132,9 @@ public sealed class WeatherStationCatalogueFill(TimeProvider time, ILogger logge
             await context.Database.ExecuteSqlAsync(
                 $"""
                 INSERT IGNORE INTO `WeatherObservationStations` (`StationId`)
-                SELECT DISTINCT s.`StationId` FROM `WeatherStations` s
+                SELECT DISTINCT s.`StationId` FROM (
+                    SELECT `StationId` FROM `WeatherStations`
+                    UNION SELECT `StationId` FROM `WeatherHourlyStations`) s
                 WHERE s.`StationId` IS NOT NULL AND s.`StationId` REGEXP BINARY {WeatherRules.StationIdPattern}
                   AND NOT EXISTS (SELECT 1 FROM `WeatherObservationStations` c WHERE c.`StationId` = s.`StationId`)
                 """,
@@ -140,13 +142,16 @@ public sealed class WeatherStationCatalogueFill(TimeProvider time, ILogger logge
             return;
         }
 
-        var missing = (await context.WeatherStations.AsNoTracking()
-                .Where(s => s.StationId != null && !context.WeatherObservationStations.Any(c => c.StationId == s.StationId))
-                .Select(s => s.StationId!)
-                .Distinct()
-                .ToListAsync(cancellationToken))
-            .Where(WeatherRules.IsStationId)
-            .ToList();
+        // The daily stations and, since issue #724, the hourly ones: a station chosen only for its hours is described too.
+        var daily = await context.WeatherStations.AsNoTracking()
+            .Where(s => s.StationId != null && !context.WeatherObservationStations.Any(c => c.StationId == s.StationId))
+            .Select(s => s.StationId!)
+            .ToListAsync(cancellationToken);
+        var hourly = await context.WeatherHourlyStations.AsNoTracking()
+            .Where(s => s.StationId != null && !context.WeatherObservationStations.Any(c => c.StationId == s.StationId))
+            .Select(s => s.StationId!)
+            .ToListAsync(cancellationToken);
+        var missing = daily.Concat(hourly).Distinct(StringComparer.Ordinal).Where(WeatherRules.IsStationId).ToList();
         if (missing.Count == 0)
         {
             return;

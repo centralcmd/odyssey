@@ -338,6 +338,12 @@ public static class SystemSettingsDefaults
     /// <summary>Backfill requests per (point, feed) per UTC day; a 1950-wide window finishes in about 111 days.</summary>
     public const int WeatherFeedBackfillDailyLimit = 250;
 
+    /// <summary>
+    /// Hourly Frost requests (station lookup, re-check, backfill) per weather point per UTC day (issue #724): at 7 days a
+    /// request, about ten months of hours a day.
+    /// </summary>
+    public const int WeatherHourlyDailyRequestLimit = 48;
+
     /// <summary>Alert text in English.</summary>
     public const string WeatherAlertsLanguage = "en";
 

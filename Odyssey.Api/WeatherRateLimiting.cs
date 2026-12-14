@@ -1,3 +1,10 @@
+using System.Security.Claims;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
+using Odyssey.Dtos.Weather;
+using Odyssey.Dtos.Journal;
+
 namespace Odyssey.Api;
 
 /// <summary>
@@ -16,6 +23,13 @@ public static class WeatherRateLimiting
     /// </summary>
     public const string BatchPolicy = "weather-read-batch";
 
+    /// <summary>
+    /// <c>GET /api/weather/history</c> (issue #724 §5): the read window for every resolution, and at most one
+    /// <c>resolution=Hour</c> read in flight per user, because an uncapped hourly read streams for as long as the
+    /// stored hours last.
+    /// </summary>
+    public const string HistoryPolicy = "weather-history";
+
     public static IServiceCollection AddWeatherRateLimiter(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddPerUserFixedWindowOptions<WeatherReadRateLimitOptions>(configuration, WeatherReadRateLimitOptions.SectionName);
@@ -27,10 +41,39 @@ public static class WeatherRateLimiting
         services.AddRateLimiter(options => options
             .AddPerUserFixedWindowPolicy<WeatherReadRateLimitOptions>(ReadPolicy)
             .AddPerUserFixedWindowPolicy<WeatherRefreshRateLimitOptions>(RefreshPolicy)
-            .AddPerUserFixedWindowPolicy<WeatherReadBatchRateLimitOptions>(BatchPolicy));
+            .AddPerUserFixedWindowPolicy<WeatherReadBatchRateLimitOptions>(BatchPolicy)
+            .AddPolicy(HistoryPolicy, HistoryPartition));
 
         return services;
     }
+
+    private static RateLimitPartition<string> HistoryPartition(HttpContext context)
+    {
+        var limits = context.RequestServices.GetRequiredService<IOptions<WeatherReadRateLimitOptions>>().Value;
+        var window = new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = limits.PermitLimit,
+            Window = TimeSpan.FromSeconds(limits.WindowSeconds),
+            QueueLimit = 0,
+        };
+        var user = context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "unknown";
+        return IsExempt(context.Request.Query["resolution"])
+            ? RateLimitPartition.GetFixedWindowLimiter($"{HistoryPolicy}:{user}", _ => window)
+            : RateLimitPartition.Get($"{HistoryPolicy}:hour:{user}", _ => new WeatherHourReadLimiter(window));
+    }
+
+    /// <summary>
+    /// Fail closed (issue #724 §5): a request escapes the hourly limit only with exactly one <c>resolution</c> that
+    /// names, case-insensitively as the model binder reads it, a known resolution other than <c>Hour</c>. A numeric
+    /// value, a duplicate key, an unknown name or <c>Hour</c> in any case is limited.
+    /// </summary>
+    internal static bool IsExempt(Microsoft.Extensions.Primitives.StringValues values) =>
+        values.Count == 1
+        && values[0] is { Length: > 0 } value
+        && !char.IsDigit(value[0]) && value[0] is not ('-' or '+') && !char.IsWhiteSpace(value[0])
+        && Enum.TryParse<WeatherHistoryResolution>(value, ignoreCase: true, out var resolution)
+        && Enum.IsDefined(resolution)
+        && resolution != WeatherHistoryResolution.Hour;
 }
 
 /// <summary>Bound from <c>RateLimiting:WeatherRead</c>: 120 reads per user per minute.</summary>

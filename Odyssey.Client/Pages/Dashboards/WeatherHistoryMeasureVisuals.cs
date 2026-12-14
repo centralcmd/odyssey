@@ -38,10 +38,14 @@ public sealed record WeatherHistoryMeasure(
     WeatherHistoryStore Store,
     WeatherMeasureGroup? Station,
     string? Rule,
-    Func<WeatherHistoryPeriod, decimal?> Value)
+    Func<WeatherHistoryPeriod, decimal?> Value,
+    string? HourLabel = null)
 {
     /// <summary>The series key: the response field, so a kept pick names the server's own declaration.</summary>
     public string Key => WeatherHistoryMeasures.All[Index].Field;
+
+    /// <summary>The label at a resolution: at Hourly a measured mean is the hour's own value (issue #724), so it drops "Mean".</summary>
+    public string LabelAt(bool hourly) => hourly && HourLabel is { } hour ? hour : Label;
 }
 
 /// <summary>The weather-history card's measures and their formats (DS Dashboard.jsx WXH_MEASURES; docs/components-weather.md).</summary>
@@ -87,11 +91,11 @@ public static class WeatherHistoryMeasureVisuals
     /// <summary>Every measure, in the card's fixed order: temperature, precipitation, wind, sun, moon, air quality.</summary>
     public static readonly IReadOnlyList<WeatherHistoryMeasure> All =
     [
-        new(WeatherHistoryMeasures.MeanTempC, "Mean temperature", Celsius, WeatherHistoryStore.Observed, WeatherMeasureGroup.Temperature, "mean", p => p.MeanTempC),
+        new(WeatherHistoryMeasures.MeanTempC, "Mean temperature", Celsius, WeatherHistoryStore.Observed, WeatherMeasureGroup.Temperature, "mean", p => p.MeanTempC, "Temperature"),
         new(WeatherHistoryMeasures.MaxTempC, "High", Celsius, WeatherHistoryStore.Observed, WeatherMeasureGroup.Temperature, "highest", p => p.MaxTempC),
         new(WeatherHistoryMeasures.MinTempC, "Low", Celsius, WeatherHistoryStore.Observed, WeatherMeasureGroup.Temperature, "lowest", p => p.MinTempC),
         new(WeatherHistoryMeasures.PrecipitationMm, "Precipitation", Millimetres, WeatherHistoryStore.Observed, WeatherMeasureGroup.Precipitation, "total", p => p.PrecipitationMm),
-        new(WeatherHistoryMeasures.MeanWindSpeedMps, "Mean wind", MetresPerSecond, WeatherHistoryStore.Observed, WeatherMeasureGroup.Wind, "mean", p => p.MeanWindSpeedMps),
+        new(WeatherHistoryMeasures.MeanWindSpeedMps, "Mean wind", MetresPerSecond, WeatherHistoryStore.Observed, WeatherMeasureGroup.Wind, "mean", p => p.MeanWindSpeedMps, "Wind"),
         new(WeatherHistoryMeasures.MaxWindGustMps, "Gusts", MetresPerSecond, WeatherHistoryStore.Observed, WeatherMeasureGroup.Wind, "strongest", p => p.MaxWindGustMps),
         new(WeatherHistoryMeasures.SunriseMinutes, "Sunrise", ClockTime, WeatherHistoryStore.Sun, null, "mean time", p => InHours(p.SunriseMinutes)),
         new(WeatherHistoryMeasures.SunsetMinutes, "Sunset", ClockTime, WeatherHistoryStore.Sun, null, "mean time", p => InHours(p.SunsetMinutes)),
@@ -111,19 +115,20 @@ public static class WeatherHistoryMeasureVisuals
         new(WeatherHistoryMeasures.O3UgM3, "O₃", Concentration, WeatherHistoryStore.AirQuality, null, "mean", p => p.O3UgM3),
     ];
 
-    /// <summary>One source line per store, as the ⓘ states it.</summary>
-    public static string SourceLine(WeatherHistoryStore store) => store switch
+    /// <summary>One source line per store, as the ⓘ states it; at Hourly measured weather is each stored hour.</summary>
+    public static string SourceLine(WeatherHistoryStore store, bool hourly = false) => store switch
     {
+        WeatherHistoryStore.Observed when hourly => "Weather: measured by MET Norway (Frost) · each hour, in the point’s local time",
         WeatherHistoryStore.Observed => "Weather: measured by MET Norway (Frost) · UTC days",
         WeatherHistoryStore.Sun => "Sun: MET Norway (Sunrise) · times in the point’s local time",
         WeatherHistoryStore.Moon => "Moon: MET Norway (Sunrise) · times in the point’s local time",
         _ => "Air quality: MET Norway’s air-quality forecast, the last one issued for each hour — not measured",
     };
 
-    /// <summary>Whether a period carries any day of <paramref name="store"/>.</summary>
+    /// <summary>Whether a period carries any day (or, at Hourly, hour) of <paramref name="store"/>.</summary>
     public static bool Has(WeatherHistoryPeriod period, WeatherHistoryStore store) => store switch
     {
-        WeatherHistoryStore.Observed => period.ObservedDays > 0,
+        WeatherHistoryStore.Observed => period.ObservedDays > 0 || period.ObservedHours > 0,
         WeatherHistoryStore.Sun => period.SunDays > 0,
         WeatherHistoryStore.Moon => period.MoonDays > 0,
         _ => period.AirQualityDays > 0,
@@ -131,9 +136,10 @@ public static class WeatherHistoryMeasureVisuals
 
     /// <summary>
     /// One series per measure the periods hold a value for, in the fixed order; a period with no value is not drawn,
-    /// never read as zero. Moonrise and moonset carry values at Daily only (the server folds them to null above it).
+    /// never read as zero. Moonrise and moonset carry values at Daily only (the server folds them to null above it); at
+    /// Hourly the server sends no high or low, so they are not offered, and the measured means take their hour labels.
     /// </summary>
-    public static List<OdsTermHistorySeries> BuildSeries(IReadOnlyList<WeatherHistoryPeriod> periods) =>
+    public static List<OdsTermHistorySeries> BuildSeries(IReadOnlyList<WeatherHistoryPeriod> periods, bool hourly = false) =>
         All.Select(m =>
             {
                 var points = periods
@@ -143,7 +149,7 @@ public static class WeatherHistoryMeasureVisuals
                 return new OdsTermHistorySeries
                 {
                     Key = m.Key,
-                    Label = m.Label,
+                    Label = m.LabelAt(hourly),
                     Value = points.Count > 0 && points[^1].Value is { } last ? m.Group.Format(last) : null,
                     Group = m.Group.Key,
                     Format = m.Group.Format,

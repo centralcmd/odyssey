@@ -274,6 +274,9 @@ public sealed record SystemSettingsDto
     /// <summary>Backfill requests per weather point and feed per day; 0 pauses backfill (issue #696).</summary>
     public int WeatherFeedBackfillDailyLimit { get; set; }
 
+    /// <summary>Hourly Frost requests per weather point per day (issue #724).</summary>
+    public int WeatherHourlyDailyRequestLimit { get; set; }
+
     /// <summary>The language alert text is fetched in: <c>en</c> or <c>no</c> (issue #696).</summary>
     public string WeatherAlertsLanguage { get; set; } = string.Empty;
 

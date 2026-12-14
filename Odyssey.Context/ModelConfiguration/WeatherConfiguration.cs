@@ -50,6 +50,12 @@ internal sealed class WeatherPointScheduleConfiguration : IEntityTypeConfigurati
 
         entity.Property(schedule => schedule.ForecastFailureKind).HasConversion<int?>();
         entity.Property(schedule => schedule.ObservationFailureKind).HasConversion<int?>();
+        entity.Property(schedule => schedule.HourlyFailureKind).HasConversion<int?>();
+        entity.Property(schedule => schedule.HourlyChunkDays).HasDefaultValue(Odyssey.Dtos.Weather.WeatherHourlyRules.DefaultChunkDays);
+
+        // Issue #724: the chunk stays inside 1…31 days, so a halving or doubling bug cannot ask Frost for nothing or a year.
+        entity.ToTable(tb => tb.HasCheckConstraint("CK_WeatherPointSchedules_HourlyChunk",
+            "`HourlyChunkDays` BETWEEN 1 AND 31 AND `HourlyRequestsUsed` >= 0 AND `HourlyConsecutiveFailures` >= 0"));
     }
 }
 
@@ -252,5 +258,87 @@ internal sealed class WeatherAirQualityStepConfiguration : IEntityTypeConfigurat
             .WithMany()
             .HasForeignKey(step => step.WeatherPointId)
             .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+// Hourly measured history (issue #724 §4). The hours are bulk and reference the point with RESTRICT, so a point delete
+// goes through the batched purger; the hourly stations, candidates and coverage are settings-shaped and cascade. The
+// provider pause and the cap gate are keyed on neither a point nor anything else.
+
+internal sealed class WeatherObservationHourConfiguration : IEntityTypeConfiguration<WeatherObservationHour>
+{
+    public void Configure(EntityTypeBuilder<WeatherObservationHour> entity)
+    {
+        entity.HasOne<WeatherPoint>()
+            .WithMany()
+            .HasForeignKey(hour => hour.WeatherPointId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // The IS NULL terms matter less here than in the catalogue (a CHECK on a NULL is unknown, which passes), but
+        // they say what is meant: a missing value is allowed, an out-of-range one never.
+        entity.ToTable(tb =>
+        {
+            tb.HasCheckConstraint("CK_WeatherObservationHours_OnTheHour", "MINUTE(`HourUtc`) = 0 AND SECOND(`HourUtc`) = 0");
+            tb.HasCheckConstraint("CK_WeatherObservationHours_Temperature",
+                "`AirTemperatureC` IS NULL OR `AirTemperatureC` BETWEEN -90 AND 60");
+            tb.HasCheckConstraint("CK_WeatherObservationHours_Precipitation",
+                "`PrecipitationMm` IS NULL OR `PrecipitationMm` BETWEEN 0 AND 500");
+            tb.HasCheckConstraint("CK_WeatherObservationHours_WindSpeed",
+                "`WindSpeedMps` IS NULL OR `WindSpeedMps` BETWEEN 0 AND 120");
+            tb.HasCheckConstraint("CK_WeatherObservationHours_Gust",
+                "`MaxWindGustMps` IS NULL OR `MaxWindGustMps` BETWEEN 0 AND 120");
+        });
+    }
+}
+
+internal sealed class WeatherHourlyStationConfiguration : IEntityTypeConfiguration<WeatherHourlyStation>
+{
+    public void Configure(EntityTypeBuilder<WeatherHourlyStation> entity)
+    {
+        entity.HasOne<WeatherPoint>()
+            .WithMany()
+            .HasForeignKey(station => station.WeatherPointId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        entity.Property(station => station.Group).HasConversion<int>();
+        entity.ToTable(tb => tb.HasCheckConstraint("CK_WeatherHourlyStations_GroupKnown", "`Group` IN (0, 1, 2)"));
+    }
+}
+
+internal sealed class WeatherHourlyStationCandidateConfiguration : IEntityTypeConfiguration<WeatherHourlyStationCandidate>
+{
+    public void Configure(EntityTypeBuilder<WeatherHourlyStationCandidate> entity)
+    {
+        entity.HasOne<WeatherPoint>()
+            .WithMany()
+            .HasForeignKey(candidate => candidate.WeatherPointId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        entity.Property(candidate => candidate.Group).HasConversion<int>();
+        entity.ToTable(tb => tb.HasCheckConstraint("CK_WeatherHourlyStationCandidates_GroupKnown", "`Group` IN (0, 1, 2)"));
+    }
+}
+
+internal sealed class WeatherObservationHourCoverageConfiguration : IEntityTypeConfiguration<WeatherObservationHourCoverage>
+{
+    public void Configure(EntityTypeBuilder<WeatherObservationHourCoverage> entity)
+    {
+        entity.ToTable("WeatherObservationHourCoverages", tb => tb.HasCheckConstraint(
+            "CK_WeatherObservationHourCoverages_Order", "`ToDate` >= `FromDate`"));
+
+        entity.HasOne<WeatherPoint>()
+            .WithMany()
+            .HasForeignKey(coverage => coverage.WeatherPointId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class WeatherProviderPauseConfiguration : IEntityTypeConfiguration<WeatherProviderPause>
+{
+    public void Configure(EntityTypeBuilder<WeatherProviderPause> entity)
+    {
+        entity.Property(pause => pause.Reason).HasConversion<int>();
+        entity.ToTable(tb => tb.HasCheckConstraint(
+            "CK_WeatherProviderPauses_Reason", $"`Reason` = {(int)Odyssey.Dtos.Weather.WeatherFetchFailureKind.RateLimited}"));
     }
 }

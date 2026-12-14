@@ -72,8 +72,14 @@ public sealed class WeatherScheduleJob(
 
         var tally = new WeatherTickTally();
         await FetchForecastsAsync(context, settings.MaxTrackedPoints, WeatherFetchMode.Scheduled, tally, cancellationToken);
-        await FetchObservationsAsync(context, tally, cancellationToken);
-        await FillStationCatalogueAsync(services, settings, tally, cancellationToken);
+        // One shared Frost pause (issue #724 §3.1): a 429 on any Frost call holds observations, the hourly step and
+        // the catalogue fill alike until it ends. Read once per tick; a 429 inside the tick stops the pass below.
+        if (await WeatherFrostPause.UntilAsync(context, time.GetUtcNow().UtcDateTime, cancellationToken) is null)
+        {
+            await FetchObservationsAsync(context, settings.MaxTrackedPoints, tally, cancellationToken);
+            await FillStationCatalogueAsync(services, settings, tally, cancellationToken);
+        }
+
         await FetchFeedsAsync(services, settings, tally, cancellationToken);
 
         if (tally.Attempted > 0 || tally.FeedRequestsAttempted > 0)
@@ -147,8 +153,9 @@ public sealed class WeatherScheduleJob(
         }
     }
 
-    private async Task FetchObservationsAsync(OdysseyContext context, WeatherTickTally tally, CancellationToken cancellationToken)
+    private async Task FetchObservationsAsync(OdysseyContext context, int maxTrackedPoints, WeatherTickTally tally, CancellationToken cancellationToken)
     {
+        var hourly = (await WeatherHourlyQueue.ServedAsync(context, maxTrackedPoints, cancellationToken)).ToHashSet();
         var enabled = await (
                 from weather in context.WeatherPoints.AsNoTracking()
                 join schedule in context.WeatherPointSchedules.AsNoTracking() on weather.WeatherPointId equals schedule.WeatherPointId
@@ -158,6 +165,7 @@ public sealed class WeatherScheduleJob(
                 {
                     weather.WeatherPointId,
                     schedule.NextObservationFetchAfterUtc,
+                    schedule.NextHourlyFetchAfterUtc,
                     // WeatherFetchService.FirstLookupPending, spelled out so the query translates to SQL.
                     FirstLookupPending = weather.StationResolvedAtUtc == null
                         && schedule.ObservationsCheckedThroughDate == null
@@ -165,7 +173,10 @@ public sealed class WeatherScheduleJob(
                 })
             .ToListAsync(cancellationToken);
         var now = time.GetUtcNow().UtcDateTime;
-        foreach (var row in enabled.Where(r => r.FirstLookupPending || r.NextObservationFetchAfterUtc is null || r.NextObservationFetchAfterUtc <= now))
+        // A point is due when its daily step or its hourly step is (issue #724 §3.1): the hourly step runs in the same
+        // call, and only when the daily step sent no request, so a call still sends at most one.
+        foreach (var row in enabled.Where(r => r.FirstLookupPending || r.NextObservationFetchAfterUtc is null || r.NextObservationFetchAfterUtc <= now
+                     || (hourly.Contains(r.WeatherPointId) && (r.NextHourlyFetchAfterUtc is null || r.NextHourlyFetchAfterUtc <= now))))
         {
             await using var inner = scopes.CreateAsyncScope();
             SecretReadState state;
@@ -174,6 +185,11 @@ public sealed class WeatherScheduleJob(
             {
                 state = await inner.ServiceProvider.GetRequiredService<WeatherFetchService>()
                     .FetchObservationsAsync(row.WeatherPointId, cancellationToken, observations);
+                if (state == SecretReadState.Found && observations.Attempted == 0 && hourly.Contains(row.WeatherPointId))
+                {
+                    await inner.ServiceProvider.GetRequiredService<WeatherHourlyFetchService>()
+                        .FetchHourlyAsync(row.WeatherPointId, cancellationToken, observations);
+                }
             }
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
@@ -185,6 +201,11 @@ public sealed class WeatherScheduleJob(
             }
 
             tally.Observations(observations, failedUnexpectedly: false);
+            if (observations.RateLimited)
+            {
+                break;
+            }
+
             if (state == SecretReadState.Unreadable)
             {
                 LogUnreadable();
@@ -227,6 +248,11 @@ public sealed class WeatherScheduleJob(
                 inner.ServiceProvider.GetRequiredService<IWeatherObservationSource>(),
                 contact, clientId, cancellationToken);
             tally.CatalogueFill(sent, failure);
+            if (failure == WeatherFetchFailureKind.RateLimited)
+            {
+                await inner.ServiceProvider.GetRequiredService<IWeatherFrostPause>()
+                    .RaiseAsync(retryAfter: null, time.GetUtcNow().UtcDateTime, cancellationToken);
+            }
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {

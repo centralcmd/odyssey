@@ -116,6 +116,11 @@ public class MoneyBoundsTests(MoneyBoundsTests.Host host) : SharedApiHostTests<M
         // from MET responses; never from a request body.
         ..WeatherValueColumns(typeof(Context.WeatherAstronomyDay)),
         ..WeatherValueColumns(typeof(Context.WeatherAirQualityStep)),
+        // Hourly measured weather (issue #724): Frost's hourly values, range-checked by the parser and the table's
+        // CHECKs, and the hourly stations' distances from Frost's lookup; never from a request body.
+        ..WeatherValueColumns(typeof(Context.WeatherObservationHour)),
+        (typeof(Context.WeatherHourlyStation), nameof(Context.WeatherHourlyStation.DistanceKm)),
+        (typeof(Context.WeatherHourlyStationCandidate), nameof(Context.WeatherHourlyStationCandidate.DistanceKm)),
     ];
 
     /// <summary>Every decimal property of a weather value table — all provider measurements, none money.</summary>

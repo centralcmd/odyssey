@@ -92,22 +92,27 @@ public class WeatherHistoryRelationalTests(MariaDbFixture fixture, ITestOutputHe
     }
 
     [SkippableFact]
-    public async Task Hour_reads_the_air_quality_store_alone_in_one_query_and_matches_the_stored_range()
+    public async Task Hour_merges_the_two_hourly_stores_in_one_query_each_and_matches_the_stored_range()
     {
         Skip.IfNot(fixture.Available, fixture.SkipReason);
         await MigratedAsync();
         var pointId = await PointAsync("Hourly", "Europe/Oslo");
         await SeedAsync(pointId, new DateOnly(2026, 11, 20), days: 20, airQualityDays: 20, moveAt: new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc));
+        // Measured hours for the last 30 days, so some hours have both stores and some (before air quality) only one.
+        await SeedObservedHoursAsync(pointId, days: 30);
 
         var counter = new CommandCounter();
         await using var context = NewContext(counter);
         var all = await Service(context).HistoryAsync(Query(pointId, DateOnly.MinValue, DateOnly.MaxValue, WeatherHistoryResolution.Hour), UserId, CancellationToken.None);
-        var stored = await HistoryAsync(pointId, new DateOnly(2026, 11, 20), new DateOnly(2026, 12, 12), WeatherHistoryResolution.Hour);
+        var stored = await HistoryAsync(pointId, new DateOnly(2026, 11, 1), new DateOnly(2026, 12, 12), WeatherHistoryResolution.Hour);
 
         Assert.Equal(WeatherStatus.Ok, all.Status);
-        Assert.Equal((0, 0, 1), (counter.Observed, counter.Astronomy, counter.AirQuality));
+        Assert.Equal((0, 0, 1, 1), (counter.Observed, counter.Astronomy, counter.AirQuality, counter.Hours));
         Assert.Equal(Comparable(stored.Periods), Comparable(all.Periods));
-        Assert.All(all.Periods, p => Assert.Equal((1, 0, 0), (p.AirQualityHours, p.ObservedDays, p.SunDays)));
+        Assert.Contains(all.Periods, p => p.ObservedHours == 1 && p.AirQualityHours == 1);
+        Assert.Contains(all.Periods, p => p.ObservedHours == 1 && p.AirQualityHours == 0);
+        Assert.All(all.Periods, p => Assert.Equal((0, p.ObservedHours), (p.SunDays, p.ObservedDays)));
+        Assert.All(all.Periods, p => Assert.Null(p.MinTempC ?? p.MaxTempC));
         Assert.Equal(all.Periods.Count, all.Periods.Select(p => p.At!.Value.UtcDateTime).Distinct().Count());
         Assert.True(all.Periods.Zip(all.Periods.Skip(1)).All(x => x.First.At < x.Second.At));
     }
@@ -343,6 +348,21 @@ public class WeatherHistoryRelationalTests(MariaDbFixture fixture, ITestOutputHe
         }
     }
 
+    /// <summary>Measured hours up to now, every hour, owned by the site that owned each instant (site 2 after the move).</summary>
+    private async Task SeedObservedHoursAsync(Guid pointId, int days)
+    {
+        await using var context = NewContext();
+        var hours = days * 24;
+        var start = Now.UtcDateTime.AddHours(-hours).ToString("yyyy-MM-dd HH:00:00");
+        await context.Database.ExecuteSqlRawAsync($"""
+            INSERT INTO `WeatherObservationHours` (`WeatherPointId`, `HourUtc`, `SiteVersion`, `TemperatureStationId`, `AirTemperatureC`,
+                `PrecipitationMm`, `WindSpeedMps`, `MaxWindGustMps`, `FetchedAtUtc`)
+            SELECT '{pointId}', t, COALESCE((SELECT MAX(`SiteVersion`) FROM `WeatherPointSites` WHERE `WeatherPointId` = '{pointId}' AND `AppliedAt` <= t), 1),
+                'SN18700', -3 + MOD(seq, 9) * 0.5, NULL, 2.5, NULL, '2026-12-12 06:00:00'
+            FROM (SELECT seq, DATE_ADD('{start}', INTERVAL seq HOUR) AS t FROM seq_0_to_{hours - 1}) s
+            """);
+    }
+
     /// <summary>Sun and moon for <paramref name="days"/> days from <paramref name="first"/>, all owned by site 1.</summary>
     private async Task SeedAstronomyAsync(Guid pointId, DateOnly first, int days)
     {
@@ -407,6 +427,8 @@ public class WeatherHistoryRelationalTests(MariaDbFixture fixture, ITestOutputHe
 
         public int AirQuality { get; private set; }
 
+        public int Hours { get; private set; }
+
         public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
             DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
         {
@@ -452,6 +474,11 @@ public class WeatherHistoryRelationalTests(MariaDbFixture fixture, ITestOutputHe
             {
                 Astronomy++;
                 store = Store.Astronomy;
+            }
+
+            if (sql.Contains("`AirTemperatureC`", StringComparison.Ordinal))
+            {
+                Hours++;
             }
 
             if (sql.Contains("`AqiNo2`", StringComparison.Ordinal))

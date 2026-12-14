@@ -156,6 +156,13 @@ public sealed record WeatherHistoryBounds
     public IReadOnlyList<WeatherStationRef> Stations { get; set; } = [];
 
     /// <summary>
+    /// Only on a <c>resolution=Hour</c> history read (issue #724 §5): the station each group's returned hours came from,
+    /// one entry per distinct (group, station, site). Omitted everywhere else.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<WeatherHourlyStationRef>? HourlyStations { get; set; }
+
+    /// <summary>
     /// Whether measured history can be fetched at all: a MET contact address and a Frost client ID are both
     /// set. Lets the client say why nothing is measured instead of promising it will arrive.
     /// </summary>
