@@ -152,7 +152,7 @@ public class PutUnknownIdApiTests(PutUnknownIdApiTests.Host host) : SharedApiHos
     /// update-only caller, and never adds a second tag.
     /// </summary>
     [Fact]
-    public async Task PutTransactionTag_ExistingId_UpdatesInPlace_Is204()
+    public async Task A_put_to_an_existing_transaction_tag_updates_it_in_place_with_204()
     {
         var factory = Factory.ForCaller([PermissionClaims.TransactionTagsUpdate]);
         await EnsureCreatedAsync(factory);

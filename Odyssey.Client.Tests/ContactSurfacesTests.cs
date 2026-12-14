@@ -210,7 +210,7 @@ public sealed class ContactSurfacesTests : IAsyncDisposable
         var second = page.FindComponent<OdsLiveAnnouncer>().Instance.Message;
 
         Assert.NotEqual(first, second);
-        Assert.Equal("Alias added", first!.Trim('​'));
-        Assert.Equal("Alias added", second!.Trim('​'));
+        Assert.Equal("Alias added", first!.Trim('\u200B'));
+        Assert.Equal("Alias added", second!.Trim('\u200B'));
     }
 }

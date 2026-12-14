@@ -173,7 +173,7 @@ public class DashboardNetWorthTests
     /// RESULT is a different thing: it comes back with a cause, and the copy names it.
     /// </summary>
     [Fact]
-    public void AFailedHistoryCall_YieldsNoSeriesAndItsOwnCopy()
+    public void A_failed_history_call_yields_no_series_and_its_own_copy()
     {
         Assert.Empty(DashboardFigures.BuildSeries(null));
 
@@ -187,7 +187,7 @@ public class DashboardNetWorthTests
     /// re-scaled or smoothed.
     /// </summary>
     [Fact]
-    public void TheSeries_IsTheResponsesPointsUnaltered()
+    public void The_series_is_the_responses_points_unaltered()
     {
         var history = new NetWorthHistory
         {
@@ -216,7 +216,7 @@ public class DashboardNetWorthTests
     /// last point, so the delta would silently span a shorter window than its own suffix claims.
     /// </summary>
     [Fact]
-    public void AnUnderstatedPoint_IsKeptInTheSeries()
+    public void An_understated_point_is_kept_in_the_series()
     {
         var history = new NetWorthHistory
         {
@@ -243,7 +243,7 @@ public class DashboardNetWorthTests
     /// the weaker one would let an understated endpoint keep a delta it cannot support.
     /// </summary>
     [Fact]
-    public void APointThatIsBoth_ReportsTheStrongerCaveat()
+    public void A_point_that_is_both_understated_and_revalued_reports_the_stronger_caveat()
     {
         Assert.Equal(
             OdsLinePointKind.Partial,
@@ -256,7 +256,7 @@ public class DashboardNetWorthTests
     /// generic "$" this used to fall back to asserted USD about a NOK balance.
     /// </summary>
     [Fact]
-    public void TheResolvedFigure_NeverFallsBackToAGenericDollar()
+    public void The_resolved_figure_never_falls_back_to_a_generic_dollar()
     {
         var known = OdsMoney.Format(48260m, "NOK",
             new ExistingCurrency { CurrencyCode = "NOK", Name = "Norwegian Krone", Symbol = "kr", MinorUnits = 2 });

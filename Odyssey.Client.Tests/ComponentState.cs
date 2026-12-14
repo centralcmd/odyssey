@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.ExceptionServices;
 
 namespace Odyssey.Client.Tests;
 
@@ -16,9 +17,23 @@ internal static class ComponentState
 
     public static T Get<T>(object component, string name) => (T)Field(component, name).GetValue(component)!;
 
-    /// <summary>Calls a private method; an async one's task is returned to await.</summary>
-    public static object? Invoke(object component, string name, params object?[] args) =>
-        Method(component, name).Invoke(component, args);
+    /// <summary>
+    /// Calls a private method; an async one's task is returned to await. An exception the method throws surfaces
+    /// as itself, not wrapped in a <see cref="TargetInvocationException"/>.
+    /// </summary>
+    public static object? Invoke(object component, string name, params object?[] args)
+    {
+        var method = Method(component, name, args);
+        try
+        {
+            return method.Invoke(component, args);
+        }
+        catch (TargetInvocationException ex) when (ex.InnerException is not null)
+        {
+            ExceptionDispatchInfo.Capture(ex.InnerException).Throw();
+            throw;
+        }
+    }
 
     public static Task Call(object component, string name, params object?[] args) =>
         (Task)Invoke(component, name, args)!;
@@ -41,8 +56,38 @@ internal static class ComponentState
         throw Renamed(component, name);
     }
 
-    private static MethodInfo Method(object component, string name) =>
-        component.GetType().GetMethod(name, Instance) ?? throw Renamed(component, name);
+    /// <summary>
+    /// The one method of that name whose parameters accept <paramref name="args"/>. Overloads are told apart by
+    /// arity and argument type; two that both fit fail with a message, never an <see cref="AmbiguousMatchException"/>.
+    /// </summary>
+    private static MethodInfo Method(object component, string name, object?[] args)
+    {
+        var named = component.GetType().GetMethods(Instance).Where(m => m.Name == name).ToList();
+        if (named.Count == 0)
+        {
+            throw Renamed(component, name);
+        }
+
+        var fitting = named.Where(m => Accepts(m.GetParameters(), args)).ToList();
+        return fitting.Count switch
+        {
+            1 => fitting[0],
+            0 => throw new InvalidOperationException(
+                $"{component.GetType().Name}.{name} takes no ({Describe(args)}); its signature changed, update this test."),
+            _ => throw new InvalidOperationException(
+                $"{component.GetType().Name}.{name} has {fitting.Count} overloads that accept ({Describe(args)}); "
+                + "pass arguments that pick one, or update this test."),
+        };
+    }
+
+    private static bool Accepts(ParameterInfo[] parameters, object?[] args) =>
+        parameters.Length == args.Length
+        && parameters.Zip(args).All(p => p.Second is null
+            ? !p.First.ParameterType.IsValueType || Nullable.GetUnderlyingType(p.First.ParameterType) is not null
+            : p.First.ParameterType.IsInstanceOfType(p.Second));
+
+    private static string Describe(object?[] args) =>
+        string.Join(", ", args.Select(a => a?.GetType().Name ?? "null"));
 
     private static InvalidOperationException Renamed(object component, string name) =>
         new($"{component.GetType().Name}.{name} was renamed; update this test.");

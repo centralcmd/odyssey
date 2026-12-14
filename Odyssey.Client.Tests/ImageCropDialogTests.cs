@@ -107,7 +107,7 @@ public sealed class ImageCropDialogTests : IAsyncDisposable
     {
         var (first, _) = Render();
         var firstIds = first.FindAll(".odc-crop-body [id]").Select(e => e.Id!).ToList();
-        var second = ctx.Render<OdsImageCropDialog>(p => p
+        _ = ctx.Render<OdsImageCropDialog>(p => p
             .Add(d => d.Open, true)
             .Add(d => d.Note, "n")
             .Add(d => d.SurfaceMegabytes, SurfaceMegabytes));
@@ -117,7 +117,6 @@ public sealed class ImageCropDialogTests : IAsyncDisposable
         Assert.Equal(2 * firstIds.Count, all.Count);
         Assert.Equal(all.Count, all.Distinct(StringComparer.Ordinal).Count());
         Assert.DoesNotContain(all, id => id.StartsWith("cav-", StringComparison.Ordinal));
-        Assert.NotNull(second);
     }
 
     [Fact]
