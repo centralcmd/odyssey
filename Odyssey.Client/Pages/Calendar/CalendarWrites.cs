@@ -13,8 +13,8 @@ namespace Odyssey.Client.Pages.Calendar;
 /// <remarks>
 /// Times are WALL-CLOCK plus zone (issue #520 §2 goal 3, #519 §8.1): the server derives the instant. A zoned time is
 /// sent unlabelled (<c>Kind = Unspecified</c>, no <c>Z</c> and never an offset, which the server refuses); a floating
-/// or all-day time keeps its UTC label and no zone, exactly as before #519, so a floating event saved unchanged stays
-/// floating (AC 2).
+/// or all-day time keeps its UTC label and no zone, the floating shape older clients also send, so a floating event saved
+/// unchanged stays floating (AC 2).
 /// </remarks>
 public static class CalendarWrites
 {
@@ -88,7 +88,7 @@ public static class CalendarWrites
     // An all-day event carries no zone (the server stores it floating).
     private static string? Zone(bool isAllDay, string? timeZoneId) => isAllDay ? null : timeZoneId;
 
-    // A zoned time is its wall-clock, unlabelled; a floating or all-day one is labelled UTC as before #519.
+    // A zoned time is its wall-clock, unlabelled; a floating or all-day one is labelled UTC (the floating shape).
     private static DateTime Wire(DateTime value, string? zone) =>
         DateTime.SpecifyKind(value, zone is null ? DateTimeKind.Utc : DateTimeKind.Unspecified);
 }

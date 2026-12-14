@@ -121,7 +121,7 @@ public partial class ContractDetailView : IAsyncDisposable
 
     /// <summary>
     /// Every contract input the smart-tag match depends on besides its tags: the contact parties and
-    /// the smart-tag scope (issue #308 — the term no longer takes part). When a party is added or the
+    /// the smart-tag scope (issue #308 — the term takes no part). When a party is added or the
     /// scope edited, the host re-fetches the contract, this key changes, and the section re-reads.
     /// </summary>
     private string SmartTagScopeKey => string.Join('|',
