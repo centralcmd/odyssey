@@ -169,8 +169,8 @@ public static class OpenApiDocumentRegistration
         document.Components ??= new OpenApiComponents();
         document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>(StringComparer.Ordinal);
 
-        // The Identity application cookie, the only scheme the API accepts since issue #245 removed the bearer
-        // handler. Advertising a bearer scheme here would promise a token login that /login now refuses.
+        // The Identity application cookie, the only scheme the API accepts (no bearer handler, issue #245).
+        // Advertising a bearer scheme here would promise a token login that /login refuses.
         document.Components.SecuritySchemes[CookieScheme] = new OpenApiSecurityScheme
         {
             Type = SecuritySchemeType.ApiKey,

@@ -69,12 +69,11 @@ public static class PasswordResetLogging
     /// </summary>
     /// <remarks>
     /// Read against the <em>built</em> endpoints, like
-    /// <see cref="PasswordChangeExemptRoutes.ValidateExemptEndpoints"/>. This check previously lived in
-    /// an <c>IEndpointConventionBuilder.Finally</c> convention on the assumption that <c>Finally</c>
-    /// runs after the whole group has been walked. It does not: <c>RouteEndpointDataSource</c> applies
-    /// group conventions and then group finally conventions <em>per endpoint</em>, so the report fired
-    /// on the first endpoint built — before <c>/resetPassword</c> was reached — and logged this error
-    /// on every boot even though the filter was attached correctly. See the same note on
+    /// <see cref="PasswordChangeExemptRoutes.ValidateExemptEndpoints"/>, not in an
+    /// <c>IEndpointConventionBuilder.Finally</c> convention: <c>RouteEndpointDataSource</c> applies
+    /// group conventions and then group finally conventions <em>per endpoint</em>, so a <c>Finally</c>
+    /// report would fire on the first endpoint built — before <c>/resetPassword</c> is reached — and log
+    /// this error on every boot. See the same note on
     /// <see cref="IdentityRateLimiting.ValidateMailEndpointRateLimiting"/>.
     /// </remarks>
     public static void ValidatePasswordResetLogging(IEnumerable<Endpoint> endpoints, ILogger logger)

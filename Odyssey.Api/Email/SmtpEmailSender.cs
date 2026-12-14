@@ -151,9 +151,8 @@ public sealed class SmtpEmailSender(
     /// One snapshot, not a read per field. <c>SendAsync</c> tests the host before the permit check and
     /// <c>DeliverAsync</c> tests it again, so per-field live reads would let a single send observe two
     /// different values across a concurrent admin write — consuming a recipient's permit and then
-    /// dropping the message it was consumed for. Since issue #8 the SMTP transport fields are read in
-    /// the same scope and the same method: <c>EmailOptions</c> is gone, and there is no configuration
-    /// left for any of them to come from.
+    /// dropping the message it was consumed for. The SMTP transport fields are read in the same scope
+    /// and the same method; there is no configuration for any of them to come from (issue #8).
     ///
     /// <para>
     /// <strong>No credential is a member of this record.</strong> A record prints its members, and a
@@ -448,10 +447,9 @@ public sealed class SmtpEmailSender(
             // which is what keeps it on this side of the line. The recipient is hashed even here, so a
             // development log shipped somewhere does not pair a live token with an address.
             //
-            // Production DOES reach this branch now (issue #8 §11.3). The startup ValidateOnStart gate
-            // on Email:SmtpHost could not survive the move: a value entered through the UI cannot be a
-            // precondition for the UI coming up. The failure moved from startup to the first send —
-            // the identical trade issue #445 made for Legal:PseudonymizationSecret. The consequence
+            // Production DOES reach this branch (issue #8 §11.3): there is no startup gate on the SMTP
+            // host, because a value entered through the UI cannot be a precondition for the UI coming
+            // up, so the failure surfaces at the first send. The consequence
             // for a fresh deployment (no self-service recovery until mail is configured) is in
             // docs/deployment.md, and the settings page says so in its own header.
             if (actionLink is not null && IsLinkLoggingEnvironment)

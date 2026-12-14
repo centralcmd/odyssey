@@ -145,8 +145,8 @@ truncated response reports itself rather than returning a silently short documen
     [Authorize(Policy = PermissionClaims.ContactsUpdate)]
     [Consumes("multipart/form-data")]
     // The transport-level cap is applied by ImportSizeLimitMiddleware from the configured, admin-
-    // editable limit (issue #343 §5) — [RequestSizeLimit] is gone because it only raised the Kestrel
-    // body limit, never the global multipart limit, so it never actually worked (§1, §5).
+    // editable limit (issue #343 §5). Not [RequestSizeLimit]: it raises only the Kestrel body limit,
+    // never the global multipart limit, so it would not take effect.
     [ImportSizeLimit(ImportSurface.Contacts)]
     [EnableRateLimiting(ImportExportRateLimiting.ImportConcurrencyPolicy)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(VCardImportResult))]

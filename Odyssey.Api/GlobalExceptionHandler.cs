@@ -10,7 +10,7 @@ using Odyssey.Core.Finance;
 namespace Odyssey.Api;
 
 /// <summary>
-/// Single place where unhandled exceptions become HTTP responses. Controllers no longer wrap their
+/// Single place where unhandled exceptions become HTTP responses. Controllers do not wrap their
 /// actions in try/catch; they let exceptions bubble to here so the exception-to-status mapping and
 /// the logging happen once, consistently. Every response is an RFC 7807 <see cref="ProblemDetails"/>
 /// body (<c>application/problem+json</c>), matching the handled errors that controllers return:
@@ -22,8 +22,8 @@ namespace Odyssey.Api;
 /// line, because the socket is already gone and a disconnect is not an incident. A cancellation from
 /// any other source (a server-side timeout, say) still takes the 500 arm.</item>
 /// <item>A unique-constraint violation (a <see cref="DbUpdateException"/> wrapping a duplicate-key
-/// <see cref="MySqlException"/> — the async save path EF wraps these in, which the old per-controller
-/// <c>catch (MySqlException)</c> blocks never actually caught) → <c>409 Conflict</c> with a generic
+/// <see cref="MySqlException"/> — the async save path EF wraps these in, which a bare
+/// <c>catch (MySqlException)</c> would not catch) → <c>409 Conflict</c> with a generic
 /// message, so the raw driver text is not leaked.</item>
 /// <item>anything else → <c>500</c> with a correlation id (logged alongside the exception and exposed
 /// as an <c>errorId</c> problem extension) so a reported id can be traced back to the stack trace.</item>

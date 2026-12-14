@@ -23,9 +23,8 @@ namespace Odyssey.Api.Legal;
 /// private than the plaintext it replaced.
 /// </para>
 /// <para>
-/// <strong>The key is never read from configuration</strong> (issue #445 Wave 4).
-/// <c>Legal:PseudonymizationSecret</c> was retired in the same change, so an <c>Unreadable</c> row has
-/// nothing to silently fall back to. That matters more here than anywhere else in the migration: a
+/// <strong>The key is never read from configuration</strong> (issue #445), so an <c>Unreadable</c> row
+/// has nothing to silently fall back to. That matters more here than for any other secret: a
 /// pseudonym written under the wrong key is indistinguishable from a correct one and can never be
 /// re-derived, so a fallback would corrupt the record rather than merely fail.
 /// </para>

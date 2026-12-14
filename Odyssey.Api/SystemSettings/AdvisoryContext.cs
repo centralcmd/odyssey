@@ -4,12 +4,10 @@ namespace Odyssey.Api.SystemSettings;
 /// Everything an advisory delegate is allowed to read (issue #434 §5 item 3).
 ///
 /// <para>
-/// Deliberately tiny — and, since issue #439, deliberately <em>empty</em>. It used to carry the
-/// pre-parsed host of the configured <c>FileAnalysis:BaseUrl</c>, because that value lived in
-/// <c>IOptions&lt;FileAnalysisOptions&gt;</c> and an advisory has no way to reach configuration. The
-/// base URL is a setting now, so <c>ProcessorMatchesBaseUrl</c> reads it off
+/// Deliberately tiny — and deliberately <em>empty</em> (issue #439). Every value an advisory reads,
+/// the file-analysis base URL included, is a setting, so <c>ProcessorMatchesBaseUrl</c> reads it off
 /// <see cref="Odyssey.Dtos.Application.SystemSettingsDto"/> like every other value and parses the host
-/// itself, under the same host-only rule.
+/// itself, under the host-only rule.
 /// </para>
 ///
 /// <para>

@@ -7,11 +7,10 @@ using Odyssey.Dtos;
 namespace Odyssey.Api.SystemSettings;
 
 /// <summary>
-/// The single declaration of every admin-configurable setting (issue #421 Wave 0). One entry per key,
-/// replacing the five parallel per-field blocks <see cref="SystemSettingsService"/> used to carry.
+/// The single declaration of every admin-configurable setting (issue #421 Wave 0). One entry per key.
 ///
 /// <para>
-/// The claim split is the one issue #349/#343 established, unchanged: policy and cosmetic values take
+/// The claim split: policy and cosmetic values take
 /// <see cref="PermissionClaims.SystemSettingsUpdate"/>; the authentication perimeter, and the
 /// availability knob that import/export <em>size</em> caps represent, take the stricter
 /// <see cref="PermissionClaims.SystemSettingsSecurityUpdate"/>. Note the count caps and the size caps

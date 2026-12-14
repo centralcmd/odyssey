@@ -195,22 +195,18 @@ public static class IdentityRateLimiting
     /// <remarks>
     /// <para>
     /// Read against the <em>built</em> endpoints, the same way
-    /// <see cref="Identity.PasswordChangeExemptRoutes.ValidateExemptEndpoints"/> is, and for a reason
-    /// worth keeping: this check used to live in an <c>IEndpointConventionBuilder.Finally</c>
-    /// convention accumulating matches as the group's endpoints went by. That assumed <c>Finally</c>
-    /// runs once the whole group has been walked. It does not — <c>RouteEndpointDataSource</c> applies
-    /// a group's conventions and then its finally conventions <em>per endpoint</em>, so the report ran
-    /// against the first endpoint built (<c>/register</c>), saw an empty match set, and logged this
-    /// error on <b>every</b> boot while the metadata was in fact being applied correctly to both
-    /// routes moments later. A guard that cries wolf every time is worse than no guard: the real
-    /// rename becomes indistinguishable from the noise operators have learned to skip.
+    /// <see cref="Identity.PasswordChangeExemptRoutes.ValidateExemptEndpoints"/> is, not in an
+    /// <c>IEndpointConventionBuilder.Finally</c> convention: <c>RouteEndpointDataSource</c> applies a
+    /// group's conventions and then its finally conventions <em>per endpoint</em>, so a <c>Finally</c>
+    /// report would run against the first endpoint built (<c>/register</c>), see an empty match set, and
+    /// log this error on <b>every</b> boot. A guard that cries wolf every time is worse than no guard:
+    /// the real rename becomes indistinguishable from the noise operators have learned to skip.
     /// </para>
     /// <para>
-    /// Log-and-degrade rather than fail-fast, unchanged: a missed mail window is a degradation (the
-    /// group limit and the per-recipient <c>IEmailSendThrottle</c> both still apply), not a hole.
-    /// Asserting on the metadata rather than on route text is also what makes the property testable
-    /// against a real <c>MapIdentityApi</c> instead of a stand-in convention builder — which is the
-    /// blind spot that let the broken version ship.
+    /// Log-and-degrade rather than fail-fast: a missed mail window is a degradation (the group limit
+    /// and the per-recipient <c>IEmailSendThrottle</c> both still apply), not a hole. Asserting on the
+    /// metadata rather than on route text is also what makes the property testable against a real
+    /// <c>MapIdentityApi</c> instead of a stand-in convention builder.
     /// </para>
     /// </remarks>
     public static void ValidateMailEndpointRateLimiting(IEnumerable<Endpoint> endpoints, ILogger logger)

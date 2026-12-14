@@ -102,7 +102,7 @@ internal static partial class SystemSettingsRegistry
         // All three declare FileAnalysisSettingsLookup.CacheKey. FileAnalysisEnabled is read LIVE and
         // is not on the cached snapshot at all, so its eviction is a no-op — declared anyway because a
         // null here reads as "this key is cached nowhere", which becomes false the moment somebody adds
-        // it to a snapshot. TouchOnPresenceOnly stays false, matching every key added since #343.
+        // it to a snapshot. TouchOnPresenceOnly stays false, as for the other plain keys.
         new BoolSetting
         {
             Key = SystemSettingsKeys.FileAnalysisEnabled,
