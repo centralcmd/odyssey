@@ -48,6 +48,12 @@ internal static class CalendarEventCopy
             ? "The latest version couldn't be loaded."
             : $"The latest version couldn't be loaded: {error}";
 
+    /// <summary>The series could not be read when its dialog opened (not a 404): nothing to edit, so Save stays off.</summary>
+    public static string SeriesReadFailed(string? error) =>
+        string.IsNullOrWhiteSpace(error)
+            ? "This series couldn't be loaded. Close the dialog and try again."
+            : $"This series couldn't be loaded. Close the dialog and try again. ({error})";
+
     public const string DetachedEdit = "This occurrence had become a separate event; your change was saved to that event.";
 
     public const string DetachedDelete = "This occurrence had become a separate event; it was deleted on its own.";

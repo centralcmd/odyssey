@@ -224,7 +224,10 @@ public partial class CalendarEventDialog
     private bool _forbidden;
     private bool _previewing;
 
-    private bool SaveUnavailable => _isSaving || _previewing || _forbidden || _conflictVersion is not null;
+    // The series could not be read at open (not a 404): the form holds no series, so nothing may be saved over it.
+    private bool _seriesReadFailed;
+
+    private bool SaveUnavailable => _isSaving || _previewing || _forbidden || _seriesReadFailed || _conflictVersion is not null;
 
     private bool _focusConfirm;
     private bool _focusSave;
@@ -261,6 +264,7 @@ public partial class CalendarEventDialog
         _conflictReadError = null;
         _formAlert = null;
         _forbidden = false;
+        _seriesReadFailed = false;
         _lastHintKey = string.Empty;
         _announcerWaits = 0;
         _linksLoading = Mode != CalendarEventDialogMode.Create;
@@ -276,7 +280,7 @@ public partial class CalendarEventDialog
                 _loadedWeatherInputs = CurrentWeatherInputs;
                 break;
             case CalendarEventDialogMode.Series when PatternId is { } patternId:
-                await LoadPatternAsync(patternId);
+                await LoadSeriesForOpenAsync(patternId);
                 break;
             default:
                 _draft = CalendarEventDraft.ForCreate(DefaultDate, DefaultTime, Calendars.FirstOrDefault()?.CalendarId, DefaultZone);
@@ -293,16 +297,44 @@ public partial class CalendarEventDialog
         StateHasChanged();
     }
 
-    private async Task LoadPatternAsync(Guid patternId)
+    /// <summary>
+    /// Opens Series mode on the series as stored. Only a <c>404</c> closes the dialog as gone; any other failed read (a
+    /// <c>5xx</c>, a <c>403</c>, a lost connection) keeps it open with the read error and Save unavailable, since an
+    /// empty form is not the series (issue #532).
+    /// </summary>
+    private async Task LoadSeriesForOpenAsync(Guid patternId)
     {
-        var pattern = await CalendarApi.GetPatternAsync(patternId);
+        var result = await CalendarApi.GetPatternResultAsync(patternId);
+        if (result.IsSuccess && result.Value is { } pattern)
+        {
+            ApplyPattern(pattern);
+            return;
+        }
+
+        _sourcePattern = null;
+        _seriesTitle = null;
+        _draft = new CalendarEventDraft();
+        _loadedVersion = Guid.Empty;
+        if (result.Status == HttpStatusCode.NotFound)
+        {
+            await CloseGoneAsync();
+            return;
+        }
+
+        _seriesReadFailed = true;
+        ShowAlert(Severity.Error, CalendarEventCopy.SeriesReadFailed(result.Error));
+    }
+
+    private void ApplyPattern(ExistingRecurrencePattern pattern)
+    {
         _sourcePattern = pattern;
-        _seriesTitle = pattern?.Title;
-        _draft = pattern is not null ? CalendarEventDraft.FromPattern(pattern, DefaultZone) : new CalendarEventDraft();
-        _storedZone = pattern is { IsAllDay: false } loaded ? loaded.TimeZoneId : null;
-        _loadedVersion = pattern?.Version ?? Guid.Empty;
+        _seriesTitle = pattern.Title;
+        _draft = CalendarEventDraft.FromPattern(pattern, DefaultZone);
+        _storedZone = pattern is { IsAllDay: false } ? pattern.TimeZoneId : null;
+        _loadedVersion = pattern.Version;
         _zoneOptions = null;
         _zoneChanged = false;
+        _seriesReadFailed = false;
     }
 
     private static string UnitFor(RecurrenceFrequency frequency) => frequency switch

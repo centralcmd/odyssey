@@ -295,7 +295,7 @@ public class CalendarExportSurfaceTests
     private static IRenderedComponent<Bunit.Rendering.ContainerFragment> SeriesDialog(CalendarIcsTestContext context, bool busy, List<string?> exported)
     {
         var patternId = Guid.NewGuid();
-        context.Calendar.Setup(c => c.GetPatternAsync(patternId, It.IsAny<CancellationToken>())).ReturnsAsync(new ExistingRecurrencePattern
+        context.Calendar.Setup(c => c.GetPatternResultAsync(patternId, It.IsAny<CancellationToken>())).ReturnsPattern(new ExistingRecurrencePattern
         {
             RecurrencePatternId = patternId,
             CalendarId = CalendarId,

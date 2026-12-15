@@ -24,32 +24,29 @@ public class CalendarApiClientTests
         new(new OdysseyApi(new HttpClient(new RecordingHttpHandler()) { BaseAddress = new Uri("http://localhost/") }));
 
     private static string AggregateQuery(DateTime? from, DateTime? to, IReadOnlyCollection<Guid>? calendarIds, string? search) =>
-        new Uri(CreateClient().ExportAggregateUrl(from, to, calendarIds, search)).Query;
+        new Uri(CreateClient().ExportAggregateUrl(from, to, calendarIds, search, null)).Query;
 
     [Fact]
     public void ExportAggregateUrl_NoFilters_OmitsQueryString()
     {
-        var url = new Uri(CreateClient().ExportAggregateUrl(null, null, null, null));
+        var url = new Uri(CreateClient().ExportAggregateUrl(null, null, null, null, null));
 
         Assert.Equal("/api/calendar-events/ics", url.PathAndQuery);
     }
 
-    // Pins the exact wire format ExportCalendarEventsDialog actually sends: its date fields bind
-    // DateTime? values from OdsDatePicker, which come back DateTimeKind.Unspecified (a calendar date,
-    // not an instant) — "o" formats an Unspecified DateTime WITHOUT a trailing Z or offset. Every
-    // server-side API test uses DateTimeKind.Utc, which DOES emit Z, so no other tier covers this
-    // exact string (test-coverage review, PR #345).
+    // A window bound is an instant (issue #519 v3 §A): an unlabelled value is taken as UTC, so the URL never carries a
+    // bare wall-clock the server would have to guess a zone for (issue #532 removed the overload that sent one).
     [Fact]
-    public void ExportAggregateUrl_UnspecifiedKindDates_FormatWithoutTrailingZ()
+    public void ExportAggregateUrl_UnspecifiedKindDates_AreSentAsUtcWithAZ()
     {
         var from = new DateTime(2030, 1, 1, 0, 0, 0, DateTimeKind.Unspecified);
         var to = new DateTime(2030, 1, 15, 0, 0, 0, DateTimeKind.Unspecified);
 
         var query = AggregateQuery(from, to, null, null);
 
-        Assert.Contains("from=2030-01-01T00%3A00%3A00.0000000", query);
-        Assert.Contains("to=2030-01-15T00%3A00%3A00.0000000", query);
-        Assert.DoesNotContain("Z", query);
+        Assert.Contains("from=2030-01-01T00%3A00%3A00.0000000Z", query);
+        Assert.Contains("to=2030-01-15T00%3A00%3A00.0000000Z", query);
+        Assert.DoesNotContain("viewTimeZoneId", query);
     }
 
     [Fact]
@@ -94,7 +91,7 @@ public class CalendarApiClientTests
         var client = CreateClient(handler);
         var upload = new ApiUpload("mine.ics", "application/octet-stream", 3, () => new MemoryStream([1, 2, 3]));
 
-        await client.ImportAsync(Guid.NewGuid(), upload);
+        await client.ImportAsync(Guid.NewGuid(), upload, allowRemovals: false, defaultTimeZoneId: null);
 
         Assert.Equal(HttpMethod.Post, handler.LastRequest!.Method);
         Assert.Equal("text/calendar", Assert.Single(handler.LastPartMediaTypes));
@@ -117,7 +114,7 @@ public class CalendarApiClientTests
             (c => c.SummarizeExportAsync(id), $"/api/calendars/{id}/ics/summary"),
             (c => c.SummarizeEventExportAsync(id), $"/api/calendar-events/{id}/ics/summary"),
             (c => c.SummarizePatternExportAsync(id), $"/api/recurrence-patterns/{id}/ics/summary"),
-            (c => c.SummarizeAggregateExportAsync(null, null, null, null), "/api/calendar-events/ics/summary"),
+            (c => c.SummarizeAggregateExportAsync(null, null, null, null, null), "/api/calendar-events/ics/summary"),
         };
 
         foreach (var (call, path) in cases)
@@ -137,9 +134,9 @@ public class CalendarApiClientTests
         var handler = SummaryHandler();
         var client = CreateClient(handler);
         var from = new DateTime(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-        await client.SummarizeAggregateExportAsync(from, from.AddDays(3), [id], "dentist");
+        await client.SummarizeAggregateExportAsync(from, from.AddDays(3), [id], "dentist", "Europe/Oslo");
 
-        var aggregate = new Uri(client.ExportAggregateUrl(from, from.AddDays(3), [id], "dentist"));
+        var aggregate = new Uri(client.ExportAggregateUrl(from, from.AddDays(3), [id], "dentist", "Europe/Oslo"));
 
         Assert.Equal("http://localhost/api/calendar-events/ics", aggregate.GetLeftPart(UriPartial.Path));
         Assert.Equal(handler.LastRequest!.RequestUri!.Query, aggregate.Query);
@@ -186,7 +183,7 @@ public class CalendarApiClientTests
         var client = new CalendarApiClient(new OdysseyApi(new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") }));
         var upload = new ApiUpload("mine.ics", "text/calendar", 3, () => new MemoryStream([1, 2, 3]));
 
-        await client.ImportAsync(Guid.NewGuid(), upload, allowRemovals);
+        await client.ImportAsync(Guid.NewGuid(), upload, allowRemovals, defaultTimeZoneId: null);
 
         Assert.Equal(allowRemovals, handler.LastBody!.Contains("name=allowRemovals", StringComparison.Ordinal));
     }

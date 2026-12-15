@@ -204,7 +204,7 @@ public class UnifiedLocationsWritePathRenderTests
         await using var _ = ctx;
         var puts = new List<NewRecurrencePattern>();
         var calendar = new Mock<ICalendarApiClient>(MockBehavior.Strict);
-        calendar.Setup(c => c.GetPatternAsync(PatternId, It.IsAny<CancellationToken>())).ReturnsAsync(new ExistingRecurrencePattern
+        calendar.Setup(c => c.GetPatternResultAsync(PatternId, It.IsAny<CancellationToken>())).ReturnsPattern(new ExistingRecurrencePattern
         {
             RecurrencePatternId = PatternId,
             CalendarId = CalendarId,

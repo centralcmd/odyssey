@@ -210,7 +210,7 @@ public class CalendarAttachmentDialogTests
 
         public Harness OpenSeries(ExistingRecurrencePattern source)
         {
-            Calendar.Setup(c => c.GetPatternAsync(PatternId, It.IsAny<CancellationToken>())).ReturnsAsync(source);
+            Calendar.Setup(c => c.GetPatternResultAsync(PatternId, It.IsAny<CancellationToken>())).ReturnsPattern(source);
             return Open(CalendarEventDialogMode.Series);
         }
 
@@ -352,7 +352,7 @@ public class CalendarAttachmentDialogTests
         h.Cut.WaitForAssertion(() => Assert.Single(h.SeriesWrites));
         Assert.Equal([minutes.FileId], h.SeriesWrites[0].AttachmentFileIds!);
         Assert.Null(h.SeriesWrites[0].PhotoIds);
-        h.Context.Calendar.Verify(c => c.GetPatternAsync(PatternId, It.IsAny<CancellationToken>()), Times.Once);
+        h.Context.Calendar.Verify(c => c.GetPatternResultAsync(PatternId, It.IsAny<CancellationToken>()), Times.Once);
         // B5: the rows come from the hydrated read, with no per-file metadata call.
         Mock.Get((IFilesApiClient)h.Context.Ctx.Services.GetService(typeof(IFilesApiClient))!)
             .Verify(f => f.GetMetadataAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);

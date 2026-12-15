@@ -93,7 +93,7 @@ public class ClientMethodRouteTests
         ["CalendarApiClient.UpdateEventAsync"] = ("PUT", $"/api/calendar-events/{A}", c => new CalendarApiClient(c.Api).UpdateEventAsync(A, Body<NewCalendarEvent>())),
         ["CalendarApiClient.DeleteEventAsync"] = ("DELETE", $"/api/calendar-events/{A}", c => new CalendarApiClient(c.Api).DeleteEventAsync(A)),
         ["CalendarApiClient.CreatePatternAsync"] = ("POST", "/api/recurrence-patterns", c => new CalendarApiClient(c.Api).CreatePatternAsync(Body<NewRecurrencePattern>())),
-        ["CalendarApiClient.GetPatternAsync"] = ("GET", $"/api/recurrence-patterns/{A}", c => new CalendarApiClient(c.Api).GetPatternAsync(A)),
+        ["CalendarApiClient.GetPatternResultAsync"] = ("GET", $"/api/recurrence-patterns/{A}", c => new CalendarApiClient(c.Api).GetPatternResultAsync(A)),
         ["CalendarApiClient.UpdatePatternAsync"] = ("PUT", $"/api/recurrence-patterns/{A}", c => new CalendarApiClient(c.Api).UpdatePatternAsync(A, Body<NewRecurrencePattern>())),
         ["CalendarApiClient.DeletePatternAsync"] = ("DELETE", $"/api/recurrence-patterns/{A}", c => new CalendarApiClient(c.Api).DeletePatternAsync(A)),
 
