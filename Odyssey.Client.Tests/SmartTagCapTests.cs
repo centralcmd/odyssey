@@ -121,6 +121,8 @@ public class SmartTagCapTests
     private static (IRenderedComponent<AccountSmartTagsSection> Cut, Mock<IAccountLimitsCache> Limits) RenderAccountSection(
         BunitContext ctx, int liveCap)
     {
+        // The section's first load stays off; its public reload is the retry path the tests drive.
+        ctx.UseInteractivity(false);
         ExistingTransactionTag[] watched =
         [
             new() { TransactionTagId = RentTagId, Name = "Rent", Archived = null },
@@ -147,7 +149,7 @@ public class SmartTagCapTests
             .Add(s => s.CanWrite, true)
             .Add(s => s.FormatMoney, (decimal v, string? _) => v.ToString(System.Globalization.CultureInfo.InvariantCulture)));
 
-        // OnInitializedAsync early-returns outside the browser; the section's public reload is its own retry path.
+        // OnInitializedAsync early-returns in a non-interactive render; the section's public reload is its own retry path.
         cut.InvokeAsync(() => cut.Instance.ReloadAsync()).GetAwaiter().GetResult();
         return (cut, limits);
     }

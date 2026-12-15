@@ -369,6 +369,7 @@ public class PasswordSurfaceTests
     private static BunitContext NewContext(RecordingHttpHandler handler)
     {
         var ctx = new BunitContext();
+        ctx.UseInteractivity(false);
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();
         ctx.Services.AddSingleton(sp => new AuthApiClient(

@@ -52,6 +52,7 @@ public class UsersRowDisclosureTests
     internal static (BunitContext Ctx, IRenderedComponent<UsersPage> Cut) RenderUsers()
     {
         var ctx = new BunitContext();
+        ctx.UseInteractivity(false);
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();
         ctx.Services.AddSingleton(Mock.Of<IClipboardService>());

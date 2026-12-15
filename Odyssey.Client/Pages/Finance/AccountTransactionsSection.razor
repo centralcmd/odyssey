@@ -2,6 +2,7 @@
 @inject ISnackbar Snackbar
 @inject NavigationManager NavigationManager
 @inject ITransactionsApiClient Transactions
+@inject IRenderInteractivity Interactivity
 
 <OdsCollapsible Chrome="Chrome" Open="_isOpen" OnToggle="@(_ => ToggleOpen())" Lead="receipt_long">
     <Title>Transactions</Title>
@@ -54,7 +55,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

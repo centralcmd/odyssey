@@ -183,6 +183,7 @@ public class PhotoThumbnailSurfaceRenderTests
     public async Task The_album_form_lists_its_members_at_small()
     {
         await using var ctx = PageTestContext.Create(BothClaims);
+        ctx.UseInteractivity(false);
         var (_, _, client) = Clients(ctx);
         var albumId = Guid.NewGuid();
         client.Setup(a => a.GetAsync(albumId, It.IsAny<CancellationToken>())).ReturnsAsync(new ExistingPhotoAlbum

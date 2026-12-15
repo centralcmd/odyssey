@@ -56,10 +56,11 @@ internal static class UnifiedLocationsTestKit
         Source = LocationSource.ContactAddress,
     };
 
-    /// <summary>A context with MudBlazor, loose JS, a principal holding <paramref name="permissions"/>.</summary>
+    /// <summary>A non-interactive context with MudBlazor, loose JS, a principal holding <paramref name="permissions"/>.</summary>
     public static BunitContext Context(params string[] permissions)
     {
         var ctx = new BunitContext();
+        ctx.UseInteractivity(false);
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();
         ctx.Services.AddSingleton<AuthenticationStateProvider>(new SignedInWith(permissions));

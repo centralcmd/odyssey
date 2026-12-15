@@ -26,6 +26,7 @@ public partial class DashboardBudgetCard
     [Inject] private IPageStateService PageState { get; set; } = default!;
     [Inject] private IReferenceDataCache ReferenceData { get; set; } = default!;
     [Inject] private NavigationManager Navigation { get; set; } = default!;
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
 
     /// <summary>"Today" for the default budget; a test seam.</summary>
     [Parameter] public DateTime? Today { get; set; }
@@ -66,7 +67,7 @@ public partial class DashboardBudgetCard
 
     protected override async Task OnInitializedAsync()
     {
-        if (!OperatingSystem.IsBrowser() && Today is null)
+        if (!Interactivity.IsInteractive && Today is null)
         {
             return;
         }

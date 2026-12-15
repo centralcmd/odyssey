@@ -25,6 +25,7 @@ public class CreateBudgetDialogNameFieldTests
     public async Task An_empty_name_is_refused_with_the_fields_error_and_a_typed_one_clears_it()
     {
         await using var ctx = new BunitContext();
+        ctx.UseInteractivity(false);
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();
         var budgets = new Mock<IBudgetsApiClient>();

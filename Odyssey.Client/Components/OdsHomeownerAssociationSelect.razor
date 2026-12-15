@@ -1,6 +1,7 @@
 @using Odyssey.Dtos
 @using Odyssey.Dtos.Journal
 @inject IJSRuntime JS
+@inject IRenderInteractivity Interactivity
 
 @*
     OdsHomeownerAssociationSelect — the optional picker that links a real-estate property to the
@@ -175,7 +176,7 @@
     // input by id (the OdsCustodianSelect wiring).
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

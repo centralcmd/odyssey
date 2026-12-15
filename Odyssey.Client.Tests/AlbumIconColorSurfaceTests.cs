@@ -33,6 +33,8 @@ public class AlbumIconColorSurfaceTests
 
     private static Mock<IAlbumsApiClient> Clients(BunitContext ctx, out Mock<IPhotosApiClient> photosMock)
     {
+        // Nothing here needs an interactive render, so the icon picker's keyboard module stays unattached.
+        ctx.UseInteractivity(false);
         var photos = new Mock<IPhotosApiClient> { DefaultValueProvider = new PageTestContext.EmptySuccess() };
         photosMock = photos;
         ctx.Services.AddSingleton(new Mock<IPhotoTagsApiClient> { DefaultValueProvider = new PageTestContext.EmptySuccess() }.Object);
@@ -349,6 +351,7 @@ public class AlbumIconColorSurfaceTests
     public void A_tag_picker_keeps_the_tag_default_cell()
     {
         using var ctx = new BunitContext();
+        ctx.UseInteractivity(false);
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         var cut = ctx.Render<OdsTagIconPicker>();
 
@@ -362,6 +365,7 @@ public class AlbumIconColorSurfaceTests
     public void A_tag_pickers_markup_is_unchanged_by_the_new_parameters()
     {
         using var ctx = new BunitContext();
+        ctx.UseInteractivity(false);
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         var implicitDefaults = ctx.Render<OdsTagIconPicker>(p => p.Add(x => x.Id, "tag-icon"));
         var explicitTagStrings = ctx.Render<OdsTagIconPicker>(p => p

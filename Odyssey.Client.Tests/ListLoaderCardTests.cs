@@ -199,6 +199,8 @@ public class ListLoaderCardTests
     public async Task TagAdmin_resolves_out_of_order_search_responses_to_the_latest()
     {
         await using var ctx = NewContext();
+        // The admin's first load stays off, so only the two searches the test races are in flight.
+        ctx.UseInteractivity(false);
         var pending = new Dictionary<string, TaskCompletionSource<ApiResult<PagedResult<ExistingJournalTag>>>>
         {
             ["gro"] = new(),
@@ -371,6 +373,8 @@ public class ListLoaderCardTests
     private static (BunitContext Ctx, IRenderedComponent<JournalPage> Cut, List<JournalCall> Calls) RenderJournal()
     {
         var ctx = NewContext(PermissionClaims.JournalRead);
+        // The page's first load stays off, so each test starts the fetches it asserts on itself.
+        ctx.UseInteractivity(false);
         var calls = new List<JournalCall>();
         var journal = new Mock<IJournalApiClient> { DefaultValueProvider = new PageTestContext.EmptySuccess() };
         journal.Setup(j => j.ListAsync(It.IsAny<string?>(), It.IsAny<IReadOnlyCollection<string>?>(), It.IsAny<IReadOnlyCollection<string>?>(),

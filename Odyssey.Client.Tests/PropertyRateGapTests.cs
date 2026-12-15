@@ -88,6 +88,8 @@ public class PropertyRateGapTests
     public async Task The_properties_page_wires_the_missing_rate_signal_chip_and_alert()
     {
         await using var ctx = PageTestContext.Create(PermissionClaims.PropertiesEstimatesRead);
+        // The page's own load stays off: the test sets the state that load would have produced.
+        ctx.UseInteractivity(false);
         var scroll = new Mock<IScrollManager>();
         ctx.Services.AddSingleton(scroll.Object);
         var pageState = new Mock<IPageStateService>();

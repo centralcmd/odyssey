@@ -7,7 +7,7 @@ namespace Odyssey.Client.Tests;
 /// <summary>
 /// Source-lints over the client surfaces a contact image touches (issue #86 §3, §5.7) where a render cannot see the
 /// rule: a cap or URL typed as a literal, a component that must not come back, and the contacts card, which loads only
-/// in a browser (<c>OperatingSystem.IsBrowser()</c>). The avatar's and the record card's image, and the crop dialog's
+/// when interactive (<c>IRenderInteractivity</c>). The avatar's and the record card's image, and the crop dialog's
 /// accessibility contract, are rendered in <see cref="RecordImageMarkTests"/>, <see cref="ImageCropDialogTests"/> and
 /// <see cref="ImageCropDialogInteractionTests"/>.
 /// </summary>

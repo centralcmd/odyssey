@@ -588,6 +588,7 @@ public class ContractTermSurfaceTests
     private static BunitContext NewContext()
     {
         var ctx = new BunitContext();
+        ctx.UseInteractivity(false);
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         // MudBlazor's own registrations supply ISnackbar and IDialogService; substituting a mock for
         // either breaks the providers the modal renders through.

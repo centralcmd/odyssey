@@ -25,6 +25,7 @@ public class TransactionTagIconSurfaceTests : IAsyncLifetime
 
     public TransactionTagIconSurfaceTests()
     {
+        ctx.UseInteractivity(false);
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();
     }

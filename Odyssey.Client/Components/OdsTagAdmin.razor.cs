@@ -14,6 +14,8 @@ namespace Odyssey.Client.Components;
 
 public partial class OdsTagAdmin<TRow>
 {
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
+
     // ── Configuration (supplied by the route pages) ─────────────────────────────
     [Parameter, EditorRequired] public string Title { get; set; } = "Tags";
     [Parameter, EditorRequired] public string Noun { get; set; } = "tags";
@@ -124,7 +126,7 @@ public partial class OdsTagAdmin<TRow>
 
     protected override async Task OnInitializedAsync()
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

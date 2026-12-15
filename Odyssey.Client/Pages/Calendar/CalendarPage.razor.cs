@@ -35,6 +35,7 @@ public partial class CalendarPage
     private HashSet<Guid> _visibleCalendarIds = [];
 
     [Inject] private IServiceProvider Services { get; set; } = default!;
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
 
     // The viewer's zone (issue #520 §2): zoned events are drawn in it, and the window is read in it.
     private ViewerTimeZone? _viewerZone;
@@ -204,7 +205,7 @@ public partial class CalendarPage
 
     protected override async Task OnInitializedAsync()
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

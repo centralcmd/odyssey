@@ -4,8 +4,8 @@ using System.Runtime.ExceptionServices;
 namespace Odyssey.Client.Tests;
 
 /// <summary>
-/// Reaches a component's private state by name. A page that returns early off the browser
-/// (<c>OperatingSystem.IsBrowser()</c>) loads nothing under bUnit, so a render test sets what its initialiser would
+/// Reaches a component's private state by name. A page that returns early from a non-interactive render
+/// (<c>IRenderInteractivity</c>) loads nothing, so a render test sets what its initialiser would
 /// have left behind and calls the loads it would have started, then drives everything else through the rendered
 /// markup. A renamed member fails with its name, never as a silent null.
 /// </summary>

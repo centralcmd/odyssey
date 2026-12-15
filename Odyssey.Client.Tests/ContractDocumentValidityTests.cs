@@ -60,6 +60,7 @@ public class ContractDocumentValidityTests
     private static BunitContext NewContext()
     {
         var ctx = new BunitContext();
+        ctx.UseInteractivity(false);
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();
         return ctx;

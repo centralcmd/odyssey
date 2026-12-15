@@ -107,6 +107,7 @@ public class PropertyDocumentsSectionTests
         bool load = true)
     {
         var ctx = new BunitContext();
+        ctx.UseInteractivity(false);
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();
 

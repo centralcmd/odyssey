@@ -79,6 +79,7 @@ public class ContractDocumentsSectionTests
     private static IRenderedComponent<DetailHost> Render(List<ExistingContractFile> files)
     {
         var ctx = new BunitContext();
+        ctx.UseInteractivity(false);
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();
         ctx.Services.AddSingleton(Mock.Of<IClipboardService>());

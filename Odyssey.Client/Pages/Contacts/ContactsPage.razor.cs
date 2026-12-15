@@ -14,6 +14,8 @@ namespace Odyssey.Client.Pages.Contacts;
 
 public partial class ContactsPage
 {
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
+
     private OdsConfirm _confirm = default!;
 
     private List<ExistingContact> _contacts = new();
@@ -100,7 +102,7 @@ public partial class ContactsPage
 
     protected override async Task OnInitializedAsync()
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

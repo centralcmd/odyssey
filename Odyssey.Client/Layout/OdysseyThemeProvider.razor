@@ -2,6 +2,7 @@
 @implements IDisposable
 @inject IUserPreferenceService UserPreferences
 @inject IJSRuntime JS
+@inject IRenderInteractivity Interactivity
 
 <MudThemeProvider @ref="@_mudThemeProvider" @bind-IsDarkMode="@_isDarkMode" Theme="OdysseyTheme.Theme"/>
 
@@ -16,13 +17,15 @@
     // In the browser the root attribute already holds the viewer's last applied theme (index.html
     // restores it pre-boot), while the first render only knows the dark-first default. Writing that
     // default before the saved preference resolves would flash dark tokens at a light-mode user, so
-    // the attribute is left alone until then. Outside the browser there is no load to wait for.
-    private bool _preferenceResolved = !OperatingSystem.IsBrowser();
+    // the attribute is left alone until then. Outside the browser there is no load to wait for. Set in
+    // OnInitialized, not a field initializer, because the injected Interactivity is not assigned yet then.
+    private bool _preferenceResolved;
 
     // Paint the last-known theme synchronously (after injection, before first render)
     // so there's no flash before the async reload in OnAfterRenderAsync.
     protected override void OnInitialized()
     {
+        _preferenceResolved = !Interactivity.IsInteractive;
         _isDarkMode = UserPreferences.Current.DarkModeEnabled;
         UserPreferences.DarkModeChanged += OnDarkModeChanged;
     }
@@ -31,7 +34,7 @@
     {
         await ApplyThemeAttributeAsync();
 
-        if (!firstRender || !OperatingSystem.IsBrowser())
+        if (!firstRender || !Interactivity.IsInteractive)
         {
             return;
         }

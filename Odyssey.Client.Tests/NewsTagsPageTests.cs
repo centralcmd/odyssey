@@ -37,6 +37,7 @@ public class NewsTagsPageTests
     private static (BunitContext Ctx, Mock<ITagsApiClient<ExistingNewsTag>> Tags, Mock<INewsCatalogueCache> Catalogue) Create(params ExistingNewsTag[] tags)
     {
         var ctx = PageTestContext.Create(AllTagClaims);
+        ctx.UseInteractivity(false);
         var api = new Mock<ITagsApiClient<ExistingNewsTag>>();
         api.Setup(t => t.ListAllAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(ApiResult<List<ExistingNewsTag>>.Success([.. tags], HttpStatusCode.OK));
@@ -50,8 +51,9 @@ public class NewsTagsPageTests
         return (ctx, api, catalogue);
     }
 
-    // OdsTagAdmin loads only in a browser (OperatingSystem.IsBrowser), so — as for the other four tag pages — what is
-    // pinned here is the wiring the page hands it; the admin's own behaviour is covered where the component is.
+    // OdsTagAdmin loads only when interactive (IRenderInteractivity), and these contexts are not, so — as for the
+    // other four tag pages — what is pinned here is the wiring the page hands it; the admin's own behaviour is
+    // covered where the component is.
 
     [Fact]
     public async Task The_page_is_the_shared_tag_admin_with_the_news_claims_and_copy()

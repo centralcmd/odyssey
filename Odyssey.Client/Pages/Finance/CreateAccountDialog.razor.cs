@@ -12,6 +12,8 @@ namespace Odyssey.Client.Pages.Finance;
 
 public partial class CreateAccountDialog
 {
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
+
     /// <summary>Controls visibility. Bindable via @bind-Open.</summary>
     [Parameter] public bool Open { get; set; }
 
@@ -50,7 +52,7 @@ public partial class CreateAccountDialog
 
     protected override async Task OnInitializedAsync()
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

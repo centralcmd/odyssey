@@ -7,11 +7,14 @@ using Odyssey.Dtos.Authorization;
 using Odyssey.Client.Auth;
 using Odyssey.Client.Authorization;
 using Odyssey.Client.Pages;
+using Odyssey.Client.Services;
 
 namespace Odyssey.Client.Layout;
 
 public partial class MainLayout
 {
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
+
     private string _current = "";
     private bool _switcherOpen;
     private bool _paletteOpen;
@@ -47,7 +50,7 @@ public partial class MainLayout
         // whatever call fails first and raises this instead (issue #406 §7).
         PasswordChangeRequired.PasswordChangeRequired += OnPasswordChangeRequired;
 
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             // No profile fetch off-browser (prerender): don't hold the shell hostage to a call we can't make.
             _gateChecked = true;
@@ -145,7 +148,7 @@ public partial class MainLayout
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

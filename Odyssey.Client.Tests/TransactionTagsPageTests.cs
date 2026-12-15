@@ -119,6 +119,7 @@ public class TransactionTagsPageTests
     public async Task The_page_passes_the_transaction_tag_clauses_to_the_shared_admin()
     {
         await using var ctx = PageTestContext.Create(AllTagClaims);
+        ctx.UseInteractivity(false);
         var api = new Mock<ITagsApiClient<ExistingTransactionTag>>();
         api.Setup(t => t.ListAllAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(ApiResult<List<ExistingTransactionTag>>.Success([Groceries], HttpStatusCode.OK));

@@ -28,6 +28,7 @@ public class ManageCalendarsDialogColorTests : IAsyncLifetime
 
     public ManageCalendarsDialogColorTests()
     {
+        ctx.UseInteractivity(false);
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();
         calendars.Setup(c => c.CreateCalendarAsync(It.IsAny<NewCalendar>(), It.IsAny<CancellationToken>()))

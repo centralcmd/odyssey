@@ -29,6 +29,7 @@ public partial class PropertyEventsSection : IAsyncDisposable
     public const int PageSize = 25;
 
     [Inject] private IJSRuntime JS { get; set; } = default!;
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
 
     private IJSObjectReference? _focusJs;
 
@@ -100,7 +101,7 @@ public partial class PropertyEventsSection : IAsyncDisposable
 
     protected override async Task OnParametersSetAsync()
     {
-        if (OperatingSystem.IsBrowser()
+        if (Interactivity.IsInteractive
             && (_loadedPropertyId != Property.PropertyId || _loadedUpdatedAt != Property.UpdatedAt))
         {
             // A different record means a different log, read from its first page; the same record

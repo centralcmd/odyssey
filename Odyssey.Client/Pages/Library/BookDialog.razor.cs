@@ -35,6 +35,7 @@ public partial class BookDialog
     [Parameter] public EventCallback<ExistingBook> OnSaved { get; set; }
 
     [Inject] private IJSRuntime Js { get; set; } = default!;
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
 
     /// <summary>The conflict alert's Reload link: it takes focus when the alert appears, and the confirm returns there.</summary>
     internal const string ReloadId = "bk-dlg-reload";
@@ -98,7 +99,7 @@ public partial class BookDialog
     {
         TagCreator.OnCreateFailed = OnTagCreateFailed;
         Seed(Book);
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

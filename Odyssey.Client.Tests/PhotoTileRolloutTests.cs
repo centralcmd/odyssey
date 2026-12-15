@@ -219,6 +219,7 @@ public sealed class PhotoTileRolloutTests
     public async Task A_books_record_lists_the_cover_first_and_opens_the_shared_viewer_over_its_images()
     {
         await using var ctx = PageTestContext.Create(PermissionClaims.BooksRead, PermissionClaims.PhotosRead);
+        ctx.UseInteractivity(false);
         ctx.Render<MudDialogProvider>();
         var first = BookImage("First");
         var cover = BookImage("Cover photo", cover: true);

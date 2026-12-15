@@ -21,6 +21,8 @@ namespace Odyssey.Client.Pages.Finance;
 
 public partial class AccountsPage
 {
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
+
     private OdsConfirm _confirm = default!;
 
     // ── Data ───────────────────────────────────────────────────────────────
@@ -114,7 +116,7 @@ public partial class AccountsPage
     // ── Lifecycle ─────────────────────────────────────────────────────────────
     protected override async Task OnInitializedAsync()
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

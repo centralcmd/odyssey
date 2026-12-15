@@ -19,6 +19,8 @@ namespace Odyssey.Client.Pages.Finance;
 
 public partial class BudgetsPage
 {
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
+
     private OdsConfirm _confirm = default!;
 
     private List<ExistingBudget> _budgets = [];
@@ -99,7 +101,7 @@ public partial class BudgetsPage
 
     protected override async Task OnInitializedAsync()
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }
