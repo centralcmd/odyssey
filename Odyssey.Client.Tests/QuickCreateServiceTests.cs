@@ -295,6 +295,17 @@ public class QuickCreateServiceTests
     }
 
     [Fact]
+    public async Task A_host_with_no_listener_leaves_the_created_ids_untaken()
+    {
+        var (creator, _) = TagCreator(_ => Ok());
+        creator.Begin("Made");
+
+        await creator.ReportCreatedAsync(default);
+
+        Assert.Equal([CreatedId], creator.TakeCreatedIds());
+    }
+
+    [Fact]
     public async Task Nothing_is_reported_when_no_create_succeeded()
     {
         var (creator, _) = TagCreator(_ => Fail(HttpStatusCode.Conflict, "taken"));

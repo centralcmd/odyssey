@@ -182,7 +182,29 @@ public static class TagQuickCreateHost
         }
     }
 
+    /// <summary>
+    /// A host dialog's <c>OpenChanged</c>: passes the change on, and on a close — Save, Cancel, Esc, the scrim or the
+    /// close button alike — reports the tags created here with <see cref="ReportCreatedAsync{TTag}"/>. Route every
+    /// close through it; a second close signal reports nothing more, since the ids are taken once.
+    /// </summary>
+    public static async Task OpenChangedAsync<TTag>(this ITagQuickCreate<TTag> creator, bool open,
+        EventCallback<bool> openChanged, EventCallback<IReadOnlyCollection<Guid>> onTagsCreated)
+    {
+        await openChanged.InvokeAsync(open);
+        if (!open)
+        {
+            await creator.ReportCreatedAsync(onTagsCreated);
+        }
+    }
+
     /// <summary>True when a saved record carries a tag id the page's list does not hold — a tag created inline.</summary>
     public static bool NeedsTagReload<TValue>(IEnumerable<Guid> savedTagIds, IReadOnlyDictionary<Guid, TValue> known) =>
         savedTagIds.Any(id => !known.ContainsKey(id));
+
+    /// <summary>The same test against a page that holds its tags as a list.</summary>
+    public static bool NeedsTagReload<TTag>(IEnumerable<Guid> savedTagIds, IEnumerable<TTag> known, Func<TTag, Guid> idOf)
+    {
+        var ids = known.Select(idOf).ToHashSet();
+        return savedTagIds.Any(id => !ids.Contains(id));
+    }
 }

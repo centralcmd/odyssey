@@ -528,7 +528,7 @@ public partial class PodcastsPage : IDisposable
     // overview and the next dialog need it. A failed re-read keeps the list the page has.
     internal async Task OnTagsCreatedAsync(IReadOnlyCollection<Guid> ids)
     {
-        if (ids.All(id => _tags.Any(t => t.NewsTagId == id)))
+        if (!TagQuickCreateHost.NeedsTagReload(ids, _tags, t => t.NewsTagId))
         {
             return;
         }

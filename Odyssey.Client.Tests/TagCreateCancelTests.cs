@@ -32,6 +32,7 @@ public sealed class TagCreateCancelTests
     {
         { typeof(CreateTransactionDialog), typeof(ExistingTransactionTag) },
         { typeof(CreateTaxStatementDialog), typeof(ExistingTransactionTag) },
+        { typeof(CreateBudgetItemDialog), typeof(ExistingTransactionTag) },
         { typeof(NewsFeedDialog), typeof(ExistingNewsTag) },
         { typeof(CreateJournalEntryDialog), typeof(ExistingJournalTag) },
         { typeof(CreateTaskDialog), typeof(ExistingJournalTaskTag) },
@@ -55,6 +56,47 @@ public sealed class TagCreateCancelTests
         await cut.InvokeAsync(() => cut.FindAll("button").First(b => b.TextContent.Trim() == "Cancel").Click());
 
         cut.WaitForAssertion(() => Assert.Equal([created], Assert.Single(reports)));
+    }
+
+    /// <summary>
+    /// Esc, the scrim and the close button: MudBlazor hides the dialog itself, and OdsModal raises both
+    /// <c>OpenChanged</c> and <c>OnClose</c>. The tags are reported once.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Hosts))]
+    public async Task Escape_reports_the_tags_created_inline_once(Type dialog, Type tagType)
+    {
+        await using var ctx = PageTestContext.Create(PermissionClaims.RecipeTagsRead, PermissionClaims.BookTagsRead);
+        var created = Guid.NewGuid();
+        RegisterCreator(ctx, tagType, [created]);
+        var reports = new List<IReadOnlyCollection<Guid>>();
+
+        var cut = ctx.Render<Host>(p => p
+            .Add(h => h.Dialog, dialog)
+            .Add(h => h.OnTagsCreated, ids => reports.Add(ids)));
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindComponents<MudDialog>()));
+        // The inline MudDialog OdsModal declares (the provider renders its own copy, with no VisibleChanged); the
+        // host's own modal comes first, ahead of any discard or reload confirm.
+        var modal = cut.FindComponents<MudDialog>().First(d => d.Instance.VisibleChanged.HasDelegate);
+        await cut.InvokeAsync(() => modal.Instance.VisibleChanged.InvokeAsync(false));
+
+        cut.WaitForAssertion(() => Assert.Equal([created], Assert.Single(reports)));
+    }
+
+    /// <summary>Every component that can mint a tag inline lets its page hear of it (the News page is its own host).</summary>
+    [Fact]
+    public void Every_tag_create_host_declares_on_tags_created()
+    {
+        var hosts = typeof(TagQuickCreate<>).Assembly.GetTypes()
+            .Where(t => typeof(IComponent).IsAssignableFrom(t) && !t.IsAbstract)
+            .Where(t => t.GetProperties(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)
+                .Any(p => p.PropertyType.IsGenericType && p.PropertyType.GetGenericTypeDefinition() == typeof(ITagQuickCreate<>)))
+            .Where(t => t != typeof(NewsPage))
+            .ToList();
+
+        Assert.NotEmpty(hosts);
+        Assert.All(hosts, h => Assert.Equal(typeof(EventCallback<IReadOnlyCollection<Guid>>), h.GetProperty("OnTagsCreated")?.PropertyType));
+        Assert.Equal(Hosts.Count, hosts.Count);
     }
 
     [Theory]

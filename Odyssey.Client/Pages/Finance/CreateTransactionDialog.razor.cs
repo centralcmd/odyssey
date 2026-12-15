@@ -364,14 +364,7 @@ public partial class CreateTransactionDialog
     // ── Submit ───────────────────────────────────────────────────────────────────
     private Task CancelClicked() => OnOpenChangedAsync(false);
 
-    private async Task OnOpenChangedAsync(bool open)
-    {
-        await OpenChanged.InvokeAsync(open);
-        if (!open)
-        {
-            await TagCreator.ReportCreatedAsync(OnTagsCreated);
-        }
-    }
+    private Task OnOpenChangedAsync(bool open) => TagCreator.OpenChangedAsync(open, OpenChanged, OnTagsCreated);
 
     private NewTransaction BuildPayload(decimal magnitude)
     {

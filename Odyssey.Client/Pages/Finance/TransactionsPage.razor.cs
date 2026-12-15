@@ -342,7 +342,7 @@ public partial class TransactionsPage
     // keeps the list the page has.
     internal async Task OnTagsCreatedAsync(IReadOnlyCollection<Guid> ids)
     {
-        if (ids.All(id => _tags.Any(t => t.TransactionTagId == id)))
+        if (!TagQuickCreateHost.NeedsTagReload(ids, _tags, t => t.TransactionTagId))
         {
             return;
         }

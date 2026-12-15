@@ -68,14 +68,7 @@ public partial class NewsFeedDialog
     /// <summary>Raised on close, Save or Cancel, with the tags created inline here (issue #613).</summary>
     [Parameter] public EventCallback<IReadOnlyCollection<Guid>> OnTagsCreated { get; set; }
 
-    private async Task OnOpenChangedAsync(bool open)
-    {
-        await OpenChanged.InvokeAsync(open);
-        if (!open)
-        {
-            await TagCreator.ReportCreatedAsync(OnTagsCreated);
-        }
-    }
+    private Task OnOpenChangedAsync(bool open) => TagCreator.OpenChangedAsync(open, OpenChanged, OnTagsCreated);
 
     /// <summary>"Go to feed" on a duplicate: the existing feed’s id.</summary>
     [Parameter] public EventCallback<Guid> GoToFeed { get; set; }

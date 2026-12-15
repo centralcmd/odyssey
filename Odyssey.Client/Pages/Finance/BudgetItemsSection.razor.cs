@@ -26,6 +26,9 @@ public partial class BudgetItemsSection
 
     /// <summary>Re-fetch the tag list after a failed load.</summary>
     [Parameter] public EventCallback OnRetryTags { get; set; }
+
+    /// <summary>The item dialog created tags inline — kept on Save or Cancel (issue #613).</summary>
+    [Parameter] public EventCallback<IReadOnlyCollection<Guid>> OnTagsCreated { get; set; }
     /// <summary>Formats a figure in its currency — supplied by the host, which holds the currency
     /// table. The fallback writes the amount with its code trailing and the default two decimals.</summary>
     [Parameter] public Func<decimal, string?, string> Format { get; set; } = (value, code) => OdsMoney.Format(value, code);

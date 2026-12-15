@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Odyssey.ApiClient.Resources;
 using Odyssey.Client.Authorization;
 using Odyssey.Client.Components;
+using Odyssey.Client.Services;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Authorization;
 using Odyssey.Dtos.Recipes;
@@ -149,7 +150,7 @@ public partial class RecipeImportsPage
     // the list the page has.
     internal async Task OnTagsCreatedAsync(IReadOnlyCollection<Guid> ids)
     {
-        if (!_canTags || ids.All(id => _tags.Any(t => t.RecipeTagId == id)))
+        if (!_canTags || !TagQuickCreateHost.NeedsTagReload(ids, _tags, t => t.RecipeTagId))
         {
             return;
         }

@@ -21,7 +21,7 @@
 @inject ITagQuickCreate<ExistingTransactionTag> TagCreator
 @inject AuthenticationStateProvider AuthenticationStateProvider
 
-<OdsFormDialog Open="Open" OpenChanged="OpenChanged" OnSaved="OnSaved"
+<OdsFormDialog Open="Open" OpenChanged="OnOpenChangedAsync" OnSaved="OnSaved"
                Icon="@(IsEdit ? "edit" : "playlist_add")"
                Title="@(IsEdit ? "Edit budget item" : "New budget item")"
                SubmitIcon="@(IsEdit ? "check" : "add")"

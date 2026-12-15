@@ -150,10 +150,20 @@ public sealed class TagCreateCancelPageTests
         var cut = ctx.Render<TaxStatementsPage>();
         cut.WaitForAssertion(() => Xunit.Assert.Equal(1, reads()));
 
-        await cut.InvokeAsync(() => cut.Instance.OnTagsCreatedAsync([KnownId]));
-        Xunit.Assert.Equal(1, reads());
-        await cut.InvokeAsync(() => cut.Instance.OnTagsCreatedAsync([MintedId]));
-        Xunit.Assert.Equal(2, reads());
+        await HeldAfterReread(cut, reads, outcome, () => cut.Instance.OnTagsCreatedAsync);
+    }
+
+    [Theory]
+    [InlineData(Outcome.Read)]
+    [InlineData(Outcome.Failed)]
+    public async Task Budgets(Outcome outcome)
+    {
+        await using var ctx = PageTestContext.Create(AllClaims);
+        var reads = TransactionTags(ctx, outcome);
+        var cut = ctx.Render<BudgetsPage>();
+        cut.WaitForAssertion(() => Xunit.Assert.Equal(1, reads()));
+
+        await HeldAfterReread(cut, reads, outcome, () => cut.Instance.OnTagsCreatedAsync);
     }
 
     [Theory]
@@ -166,10 +176,30 @@ public sealed class TagCreateCancelPageTests
         var cut = ctx.Render<RecipeImportsPage>();
         cut.WaitForAssertion(() => Xunit.Assert.Equal(1, reads()));
 
-        await cut.InvokeAsync(() => cut.Instance.OnTagsCreatedAsync([KnownId]));
+        await HeldAfterReread(cut, reads, outcome, () => cut.Instance.OnTagsCreatedAsync);
+    }
+
+    /// <summary>
+    /// For a page whose list shows only in a dialog: the fetches tell what it holds. A known id costs none; after a
+    /// good re-read the minted id costs none either, and after a failed one the known id still costs none — the
+    /// page kept its list rather than blanking it.
+    /// </summary>
+    private static async Task HeldAfterReread<TPage>(IRenderedComponent<TPage> cut, Func<int> reads, Outcome outcome,
+        Func<Func<IReadOnlyCollection<Guid>, Task>> handler)
+        where TPage : class, IComponent
+    {
+        await cut.InvokeAsync(() => handler()([KnownId]));
         Xunit.Assert.Equal(1, reads());
-        await cut.InvokeAsync(() => cut.Instance.OnTagsCreatedAsync([MintedId]));
+        await cut.InvokeAsync(() => handler()([MintedId]));
         Xunit.Assert.Equal(2, reads());
+
+        await cut.InvokeAsync(() => handler()([KnownId]));
+        Xunit.Assert.Equal(2, reads());
+        if (outcome == Outcome.Read)
+        {
+            await cut.InvokeAsync(() => handler()([MintedId]));
+            Xunit.Assert.Equal(2, reads());
+        }
     }
 
     private static async Task Assert<TPage>(IRenderedComponent<TPage> cut, Func<int> reads, Outcome outcome,

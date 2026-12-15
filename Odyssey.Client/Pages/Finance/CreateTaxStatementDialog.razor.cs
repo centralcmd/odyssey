@@ -23,14 +23,7 @@ public partial class CreateTaxStatementDialog
     /// <summary>Raised on close, Save or Cancel, with the tags created inline here (issue #613).</summary>
     [Parameter] public EventCallback<IReadOnlyCollection<Guid>> OnTagsCreated { get; set; }
 
-    private async Task OnOpenChangedAsync(bool open)
-    {
-        await OpenChanged.InvokeAsync(open);
-        if (!open)
-        {
-            await TagCreator.ReportCreatedAsync(OnTagsCreated);
-        }
-    }
+    private Task OnOpenChangedAsync(bool open) => TagCreator.OpenChangedAsync(open, OpenChanged, OnTagsCreated);
 
     /// <summary>When set, the dialog edits this statement. Null = create mode.</summary>
     [Parameter] public ExistingTaxStatement? Statement { get; set; }

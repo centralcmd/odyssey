@@ -19,6 +19,11 @@ public partial class CreateBudgetItemDialog
     /// <summary>Raised after a successful add/edit so the host can refresh.</summary>
     [Parameter] public EventCallback OnSaved { get; set; }
 
+    /// <summary>Raised on close, Save or Cancel, with the tags created inline here (issue #613).</summary>
+    [Parameter] public EventCallback<IReadOnlyCollection<Guid>> OnTagsCreated { get; set; }
+
+    private Task OnOpenChangedAsync(bool open) => TagCreator.OpenChangedAsync(open, OpenChanged, OnTagsCreated);
+
     [Parameter] public Guid BudgetId { get; set; }
 
     [Parameter] public string? BudgetName { get; set; }

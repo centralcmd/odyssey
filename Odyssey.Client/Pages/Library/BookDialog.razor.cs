@@ -37,14 +37,7 @@ public partial class BookDialog
     /// <summary>Raised on close, Save or Cancel, with the tags created inline here (issue #613).</summary>
     [Parameter] public EventCallback<IReadOnlyCollection<Guid>> OnTagsCreated { get; set; }
 
-    private async Task OnOpenChangedAsync(bool open)
-    {
-        await OpenChanged.InvokeAsync(open);
-        if (!open)
-        {
-            await TagCreator.ReportCreatedAsync(OnTagsCreated);
-        }
-    }
+    private Task OnOpenChangedAsync(bool open) => TagCreator.OpenChangedAsync(open, OpenChanged, OnTagsCreated);
 
     [Inject] private IJSRuntime Js { get; set; } = default!;
     [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
