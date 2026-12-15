@@ -44,14 +44,17 @@ public sealed class PageStateService : IPageStateService
     private readonly TimeSpan debounceDelay;
     private readonly TimeProvider timeProvider;
 
-    /// <summary>The debounce window runs on <paramref name="timeProvider"/>, the app's one clock registration.</summary>
-    public PageStateService(IUserPreferencesApiClient preferences, TimeProvider timeProvider)
-        : this(preferences, OperatingSystem.IsBrowser(), DefaultDebounceDelay, timeProvider)
+    /// <summary>
+    /// Enabled only when <paramref name="interactivity"/> says the app renders interactively; the debounce
+    /// window runs on <paramref name="timeProvider"/>, the app's one clock registration.
+    /// </summary>
+    public PageStateService(IUserPreferencesApiClient preferences, IRenderInteractivity interactivity, TimeProvider timeProvider)
+        : this(preferences, interactivity.IsInteractive, DefaultDebounceDelay, timeProvider)
     {
     }
 
     /// <summary>
-    /// Test seam. <paramref name="enabled"/> stands in for the browser check (page state is a
+    /// Test seam. <paramref name="enabled"/> stands in for the interactivity check (page state is a
     /// browser-session concern; prerendering must not write it), and <paramref name="debounceDelay"/> and
     /// <paramref name="timeProvider"/> let a test drive the coalescing window on a fake clock instead of
     /// waiting for it in real time.
