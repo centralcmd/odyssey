@@ -398,7 +398,7 @@
 .odc-sparkline { display: block; }
 
 /* ---------- Delta (variance · directional · signed change) ---------- */
-.odc-delta { display: inline-flex; align-items: center; gap: 5px; font: var(--fw-medium) var(--fs-caption)/1 var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.odc-delta { position: relative; display: inline-flex; align-items: center; gap: 5px; font: var(--fw-medium) var(--fs-caption)/1 var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .odc-delta .material-icons { font-size: var(--icon-sm); }
 .odc-delta-suffix { color: var(--mud-palette-text-secondary); font-family: var(--font-sans); }
 .odc-delta.reconciled { color: var(--finance-income); }
@@ -434,6 +434,9 @@
 /* LineChart — the axis'd trend card (vs. the axis-less sparkline). Head =
    title/sub + figure/delta; body = an auto-width SVG line+area plot. */
 .odc-lc {
+  /* No intrinsic minimum, so a narrow grid cell or a phone never pushes the
+     card (and the page) wider than it is (issue #481). */
+  min-width: 0;
   background: var(--mud-palette-surface);
   border: 1px solid var(--mud-palette-divider);
   border-radius: var(--radius-md);
