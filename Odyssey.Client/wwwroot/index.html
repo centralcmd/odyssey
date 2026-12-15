@@ -408,11 +408,16 @@
         // A dialog opened from a row's ⋯ menu would capture the menu ITEM, which unmounts with its
         // popover, so the close edge had nothing to return to (WCAG 2.4.3). The open menu's trigger is
         // remembered the moment one of its items is activated, and captured in the item's place.
+        // The trigger is the one whose aria-controls names the item's own menu (MudMenu's activator and
+        // OdsPopupMenu both set it while open): with two popups open, the first expanded one in DOM
+        // order may be another control (issue #544). That query is only the fallback.
         window.odsMenuTrigger = null;
         const odsRememberMenuTrigger = function (e) {
             if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
             if (!(e.target instanceof Element) || !e.target.closest('[role^="menuitem"]')) return;
-            const trigger = document.querySelector('[aria-haspopup][aria-expanded="true"]');
+            const menu = e.target.closest('[role="menu"]');
+            const exact = menu && menu.id && document.querySelector('[aria-controls="' + CSS.escape(menu.id) + '"]');
+            const trigger = exact || document.querySelector('[aria-haspopup][aria-expanded="true"]');
             window.odsMenuTrigger = trigger ? { el: trigger, at: Date.now() } : null;
         };
         document.addEventListener('pointerdown', odsRememberMenuTrigger, true);
