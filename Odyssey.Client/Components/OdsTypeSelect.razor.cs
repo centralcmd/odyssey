@@ -73,22 +73,9 @@ public partial class OdsTypeSelect
 
     private string RequiredId => $"{FieldId}-req";
 
-    private string? DescribedBy
-    {
-        get
-        {
-            var hasHelp = !string.IsNullOrEmpty(Help);
-            var hasError = !string.IsNullOrEmpty(Error);
-            // OdsFieldShell gives the error its own id only when a help node renders alongside it.
-            var ids = string.Join(' ', new[]
-            {
-                hasHelp || hasError ? $"{FieldId}-help" : null,
-                hasHelp && hasError ? $"{FieldId}-help-error" : null,
-                Required ? RequiredId : null,
-            }.Where(id => id is not null));
-            return ids.Length == 0 ? null : ids;
-        }
-    }
+    private string? DescribedBy => OdsFieldShell.DescribedBy(FieldId,
+        hasHelp: !string.IsNullOrEmpty(Help), hasError: !string.IsNullOrEmpty(Error),
+        after: [Required ? RequiredId : null]);
 
     private string OptionId(string key) => $"{FieldId}-opt-{key}";
 

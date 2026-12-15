@@ -91,17 +91,67 @@
     [Parameter(CaptureUnmatchedValues = true)]
     public Dictionary<string, object>? UserAttributes { get; set; }
 
-    private string? HelpId => HtmlFor is null ? null : $"{HtmlFor}-help";
+    private string? HelpId => HtmlFor is null ? null : HelpIdFor(HtmlFor);
 
     private bool HasHelp => HelpContent is not null || !string.IsNullOrEmpty(Help);
 
+    /// <summary>The error node's id — see <see cref="ErrorIdFor"/>.</summary>
+    private string? ErrorId => HtmlFor is null ? null : ErrorIdFor(HtmlFor, HasHelp);
+
+    /// <summary>The id the shell gives the help node of the control <paramref name="fieldId"/>.</summary>
+    public static string HelpIdFor(string fieldId) => $"{fieldId}-help";
+
     /// <summary>
-    /// The error node's id. When a help/help-content node is ALSO rendered, the error gets its own
-    /// distinct id (<c>{HelpId}-error</c>) so a control can point <c>aria-describedby</c> at both.
-    /// When no help node renders, the error reuses <see cref="HelpId"/> itself — the same id this
-    /// component has always exposed — so the ~25 existing single-message consumers are unaffected.
+    /// The id the shell gives the error node of the control <paramref name="fieldId"/>. When a help node
+    /// (<see cref="Help"/> or <see cref="HelpContent"/>) ALSO renders, the error gets its own id,
+    /// <c>{fieldId}-help-error</c>, so the control can point <c>aria-describedby</c> at both. Otherwise it
+    /// reuses <see cref="HelpIdFor"/>, so a single-message consumer keeps the one id it always had.
     /// </summary>
-    private string? ErrorId => HtmlFor is null ? null : (HasHelp ? $"{HelpId}-error" : HelpId);
+    public static string ErrorIdFor(string fieldId, bool hasHelp) =>
+        hasHelp ? $"{HelpIdFor(fieldId)}-error" : HelpIdFor(fieldId);
+
+    /// <summary>
+    /// The <c>aria-describedby</c> value for a control this shell wraps: <paramref name="before"/>, then the
+    /// help id (when <paramref name="hasHelp"/>) and the error id (when <paramref name="hasError"/>) exactly as
+    /// the shell renders them, then <paramref name="after"/>. Every wrapper that owns its input builds the value
+    /// here, so a change to the id rule reaches them all — a stale copy keeps the error on screen but out of what
+    /// a screen reader announces (issue #330). Extra entries may hold several space-separated ids; empty ones are
+    /// skipped and repeats dropped. Null when nothing describes the control, so no attribute renders.
+    /// </summary>
+    /// <param name="fieldId">The control's id, as passed to <see cref="HtmlFor"/>.</param>
+    /// <param name="hasHelp">Whether the shell renders a help node: <see cref="Help"/> non-empty or <see cref="HelpContent"/> set.</param>
+    /// <param name="hasError">Whether the shell renders an error node: <see cref="Error"/> non-empty.</param>
+    /// <param name="before">Ids announced ahead of the shell's own, e.g. an external description or a unit.</param>
+    /// <param name="after">Ids announced after the shell's own, e.g. a counter or a required marker.</param>
+    public static string? DescribedBy(string fieldId, bool hasHelp, bool hasError,
+        IEnumerable<string?>? before = null, IEnumerable<string?>? after = null)
+    {
+        var ids = new List<string>();
+        AddIds(ids, before);
+        if (hasHelp)
+        {
+            ids.Add(HelpIdFor(fieldId));
+        }
+
+        if (hasError)
+        {
+            ids.Add(ErrorIdFor(fieldId, hasHelp));
+        }
+
+        AddIds(ids, after);
+        return ids.Count == 0 ? null : string.Join(' ', ids.Distinct(StringComparer.Ordinal));
+    }
+
+    private static void AddIds(List<string> ids, IEnumerable<string?>? extra)
+    {
+        foreach (var entry in extra ?? [])
+        {
+            if (!string.IsNullOrWhiteSpace(entry))
+            {
+                ids.AddRange(entry.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+            }
+        }
+    }
 
     private string WrapperClass =>
         string.Join(' ', new[] { "odc-field", string.IsNullOrEmpty(Error) ? null : "error", Class }

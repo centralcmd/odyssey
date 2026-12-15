@@ -185,25 +185,10 @@ public partial class OdsLocationSelect
         }
     }
 
-    private string? DescribedBy
-    {
-        get
-        {
-            // OdsFieldShell's ids: the help line is `‹id›-help`; the error is `‹id›-help-error` beside a
-            // help line, else `‹id›-help`.
-            var hasHelp = !string.IsNullOrEmpty(Help);
-            var helpId = hasHelp ? $"{_inputId}-help" : null;
-            var errorId = string.IsNullOrEmpty(Error) ? null : hasHelp ? $"{_inputId}-help-error" : $"{_inputId}-help";
-            if (Bare)
-            {
-                helpId = errorId = null;
-            }
-
-            var ids = new[] { helpId, errorId, AddressSearchOn ? DisclosureId : null, DescribedById }
-                .Where(v => !string.IsNullOrEmpty(v)).ToArray();
-            return ids.Length == 0 ? null : string.Join(' ', ids);
-        }
-    }
+    // A bare select renders no shell, so it names no help or error id.
+    private string? DescribedBy => OdsFieldShell.DescribedBy(_inputId,
+        hasHelp: !Bare && !string.IsNullOrEmpty(Help), hasError: !Bare && !string.IsNullOrEmpty(Error),
+        after: [AddressSearchOn ? DisclosureId : null, DescribedById]);
 
     private string EffectiveEmptyText => EmptyText ?? (EffectiveFilter switch
     {

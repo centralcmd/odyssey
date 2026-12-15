@@ -116,40 +116,12 @@
 
     private string UnitId => $"{FieldId}-unit";
 
-    // Mirrors OdsFieldShell's Help/Error id split: the plain help node (when present) keeps
-    // "{FieldId}-help"; the error node gets its own id only when a help node also renders,
-    // otherwise it reuses the same id — see OdsFieldShell.ErrorId. An external AriaDescribedBy
-    // (e.g. a settings row's own hint) is appended, never replacing either internal id.
-    private string? DescribedBy
-    {
-        get
-        {
-            var hasHelp = !string.IsNullOrEmpty(Help);
-            var parts = new List<string>(4);
-            if (!string.IsNullOrEmpty(AriaDescribedBy))
-            {
-                parts.Add(AriaDescribedBy);
-            }
-
-            // The unit is announced too — it is part of what the number means, not decoration.
-            if (!string.IsNullOrEmpty(Unit))
-            {
-                parts.Add(UnitId);
-            }
-
-            if (hasHelp)
-            {
-                parts.Add($"{FieldId}-help");
-            }
-
-            if (!string.IsNullOrEmpty(Error))
-            {
-                parts.Add(hasHelp ? $"{FieldId}-help-error" : $"{FieldId}-help");
-            }
-
-            return parts.Count == 0 ? null : string.Join(' ', parts);
-        }
-    }
+    // An external AriaDescribedBy (e.g. a settings row's own hint) is listed ahead of the shell's
+    // help/error ids and never replaces them. The unit is announced too — it is part of what the number
+    // means, not decoration.
+    private string? DescribedBy => OdsFieldShell.DescribedBy(FieldId,
+        hasHelp: !string.IsNullOrEmpty(Help), hasError: !string.IsNullOrEmpty(Error),
+        before: [AriaDescribedBy, string.IsNullOrEmpty(Unit) ? null : UnitId]);
 
     private Task OnInput(ChangeEventArgs e)
     {

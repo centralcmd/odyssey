@@ -19,7 +19,7 @@ public class FieldHelpAndErrorDescriptionTests
     private const string HelpText = "Help text";
     private const string ErrorText = "Error text";
 
-    public static TheoryData<string> Fields() => ["amount", "note", "type", "reference"];
+    public static TheoryData<string> Fields() => ["text", "number", "money", "amount", "note", "type", "reference", "stepper"];
 
     [Theory]
     [MemberData(nameof(Fields))]
@@ -59,6 +59,101 @@ public class FieldHelpAndErrorDescriptionTests
 
         Assert.Equal([HelpText, ErrorText], Lines(cut));
         Assert.Equal([HelpText, ErrorText], Described(cut));
+    }
+
+    /// <summary>
+    /// <c>OdsMoneyField</c> counts a <c>HelpContent</c> fragment as help, as <c>OdsAmountField</c> does.
+    /// </summary>
+    [Fact]
+    public async Task A_money_help_fragment_and_error_both_render_and_both_describe_the_control()
+    {
+        await using var ctx = NewContext();
+        var cut = As(ctx.Render<OdsMoneyField>(p => p
+            .Add(c => c.Label, "Money")
+            .Add(c => c.Currency, "NOK")
+            .Add(c => c.HelpContent, HelpText)
+            .Add(c => c.Error, ErrorText)));
+
+        Assert.Equal([HelpText, ErrorText], Lines(cut));
+        Assert.Equal([HelpText, ErrorText], Described(cut));
+    }
+
+    /// <summary>
+    /// A field's own extra ids keep their place around the shell's help and error ids: an external
+    /// description and a unit ahead of them, a character counter and a required marker after them.
+    /// </summary>
+    [Fact]
+    public async Task A_text_input_lists_an_external_description_ahead_of_its_help_and_error()
+    {
+        await using var ctx = NewContext();
+        var cut = ctx.Render<OdsTextInputField>(p => p
+            .Add(c => c.Id, "f").Add(c => c.AriaDescribedBy, "row-hint")
+            .Add(c => c.Help, HelpText).Add(c => c.Error, ErrorText));
+
+        Assert.Equal("row-hint f-help f-help-error", cut.Find("input").GetAttribute("aria-describedby"));
+    }
+
+    [Fact]
+    public async Task A_number_field_lists_an_external_description_and_its_unit_ahead_of_its_error()
+    {
+        await using var ctx = NewContext();
+        var cut = ctx.Render<OdsNumberField>(p => p
+            .Add(c => c.Id, "f").Add(c => c.AriaDescribedBy, "row-hint").Add(c => c.Unit, "%")
+            .Add(c => c.Error, ErrorText));
+
+        Assert.Equal("row-hint f-unit f-help", cut.Find("input").GetAttribute("aria-describedby"));
+    }
+
+    [Fact]
+    public async Task A_note_field_lists_its_counter_after_its_help_and_error()
+    {
+        await using var ctx = NewContext();
+        var cut = ctx.Render<OdsNoteField>(p => p
+            .Add(c => c.Id, "f").Add(c => c.AriaDescribedBy, "a b a").Add(c => c.MaxLength, 10)
+            .Add(c => c.Help, HelpText).Add(c => c.Error, ErrorText));
+
+        Assert.Equal("a b f-help f-help-error f-count", cut.Find("textarea").GetAttribute("aria-describedby"));
+    }
+
+    [Fact]
+    public async Task A_required_type_select_lists_its_required_marker_after_its_help()
+    {
+        await using var ctx = NewContext();
+        var cut = ctx.Render<OdsTypeSelect>(p => p
+            .Add(c => c.Id, "f").Add(c => c.Required, true)
+            .Add(c => c.Types, [new OdsTypeOption { Key = "A", Label = "A", Icon = "label", Color = "#888888", Soft = "#88888833" }])
+            .Add(c => c.Help, HelpText));
+
+        Assert.Equal("f-help f-req", cut.Find("[aria-describedby]").GetAttribute("aria-describedby"));
+    }
+
+    /// <summary>
+    /// The shared helper names exactly the ids the shell renders, for every help/error combination.
+    /// </summary>
+    [Theory]
+    [InlineData(false, false, null)]
+    [InlineData(true, false, "f-help")]
+    [InlineData(false, true, "f-help")]
+    [InlineData(true, true, "f-help f-help-error")]
+    public async Task The_shared_helper_names_the_ids_the_shell_renders(bool hasHelp, bool hasError, string? expected)
+    {
+        Assert.Equal(expected, OdsFieldShell.DescribedBy("f", hasHelp, hasError));
+
+        await using var ctx = NewContext();
+        var shell = ctx.Render<OdsFieldShell>(p => p
+            .Add(c => c.HtmlFor, "f")
+            .Add(c => c.Help, hasHelp ? HelpText : null)
+            .Add(c => c.Error, hasError ? ErrorText : null));
+        var rendered = shell.FindAll(".odc-field-help").Select(line => line.Id).ToList();
+        Assert.Equal(expected?.Split(' ') ?? [], rendered);
+    }
+
+    [Fact]
+    public void The_shared_helper_skips_empty_extras_and_drops_repeats()
+    {
+        Assert.Equal("x f-help y", OdsFieldShell.DescribedBy("f", hasHelp: false, hasError: true,
+            before: [null, "", " x ", "f-help"], after: ["y", "x"]));
+        Assert.Null(OdsFieldShell.DescribedBy("f", hasHelp: false, hasError: false, before: [null, " "]));
     }
 
     /// <summary>
@@ -121,6 +216,9 @@ public class FieldHelpAndErrorDescriptionTests
     private static IRenderedComponent<IComponent> Render(BunitContext ctx, string field, string? help, string error) =>
         field switch
         {
+            "text" => As(ctx.Render<OdsTextInputField>(p => p.Add(c => c.Label, "Text").Add(c => c.Help, help).Add(c => c.Error, error))),
+            "number" => As(ctx.Render<OdsNumberField>(p => p.Add(c => c.Label, "Number").Add(c => c.Help, help).Add(c => c.Error, error))),
+            "money" => As(ctx.Render<OdsMoneyField>(p => p.Add(c => c.Label, "Money").Add(c => c.Currency, "NOK").Add(c => c.Help, help).Add(c => c.Error, error))),
             "amount" => As(ctx.Render<OdsAmountField>(p => p.Add(c => c.Label, "Amount").Add(c => c.Help, help).Add(c => c.Error, error))),
             "note" => As(ctx.Render<OdsNoteField>(p => p.Add(c => c.Label, "Note").Add(c => c.Help, help).Add(c => c.Error, error))),
             "type" => As(ctx.Render<OdsTypeSelect>(p => p
@@ -128,6 +226,7 @@ public class FieldHelpAndErrorDescriptionTests
                 .Add(c => c.Types, [new OdsTypeOption { Key = "A", Label = "A", Icon = "label", Color = "#888888", Soft = "#88888833" }])
                 .Add(c => c.Help, help).Add(c => c.Error, error))),
             "reference" => As(ctx.Render<OdsReferenceNumberField>(p => p.Add(c => c.Label, "Reference").Add(c => c.Help, help ?? HelpText).Add(c => c.Error, error))),
+            "stepper" => As(ctx.Render<OdsStepperField>(p => p.Add(c => c.Label, "Stepper").Add(c => c.Help, help).Add(c => c.Error, error))),
             _ => throw new ArgumentOutOfRangeException(nameof(field)),
         };
 
