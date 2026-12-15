@@ -82,7 +82,8 @@
     <RecipeDialog @key="_reviewKey" Open="_reviewOpen" OpenChanged="OnReviewOpenChanged"
                   ImportReview="review" CanReadTags="_canTags" CanCreateTags="_canCreateTags" Tags="_tags"
                   ReturnFocusToId="@MenuId(review.ImportId)"
-                  OnImportSaved="OnDraftSavedAsync" OnImportAccepted="OnDraftAcceptedAsync" />
+                  OnImportSaved="OnDraftSavedAsync" OnImportAccepted="OnDraftAcceptedAsync"
+                  OnTagsCreated="OnTagsCreatedAsync" />
 }
 
 @if (_confirm is { } confirm)

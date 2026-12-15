@@ -53,22 +53,33 @@ public partial class NewsFeedsPage
 
     private void OnDialogOpenChanged(bool open) => _dialogOpen = open;
 
+    /// <summary>
+    /// A tag created inline in the dialog — on a save, or on a Cancel, since the create POSTs at once (issue #613): the
+    /// page's filter, chips and next dialog need it. A failed re-read keeps the list the page has rather than blanking
+    /// every chip.
+    /// </summary>
+    internal async Task OnTagsCreatedAsync(IEnumerable<Guid> ids)
+    {
+        if (!TagQuickCreateHost.NeedsTagReload(ids, _tagsById))
+        {
+            return;
+        }
+
+        var tags = await Catalogue.GetTagsAsync();
+        if (tags.IsSuccess)
+        {
+            SetTags(tags.Value ?? []);
+            StateHasChanged();
+        }
+    }
+
     private async Task OnFeedSavedAsync(ExistingNewsFeed saved)
     {
         var created = _dialogFeed is null;
         _dialogOpen = false;
         Replace(saved);
         Catalogue.Invalidate();
-        if (TagQuickCreateHost.NeedsTagReload(saved.TagIds, _tagsById))
-        {
-            // A tag created inline in the dialog: the page's filter, chips and next dialog need it. A failed
-            // re-read keeps the list the page has rather than blanking every chip.
-            var tags = await Catalogue.GetTagsAsync();
-            if (tags.IsSuccess)
-            {
-                SetTags(tags.Value ?? []);
-            }
-        }
+        await OnTagsCreatedAsync(saved.TagIds);
 
         if (created)
         {

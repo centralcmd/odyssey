@@ -34,6 +34,18 @@ public partial class BookDialog
     /// <summary>Raised with the saved book (created or updated).</summary>
     [Parameter] public EventCallback<ExistingBook> OnSaved { get; set; }
 
+    /// <summary>Raised on close, Save or Cancel, with the tags created inline here (issue #613).</summary>
+    [Parameter] public EventCallback<IReadOnlyCollection<Guid>> OnTagsCreated { get; set; }
+
+    private async Task OnOpenChangedAsync(bool open)
+    {
+        await OpenChanged.InvokeAsync(open);
+        if (!open)
+        {
+            await TagCreator.ReportCreatedAsync(OnTagsCreated);
+        }
+    }
+
     [Inject] private IJSRuntime Js { get; set; } = default!;
     [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
 
@@ -390,7 +402,7 @@ public partial class BookDialog
         {
             if (await SaveAsync())
             {
-                await OpenChanged.InvokeAsync(false);
+                await OnOpenChangedAsync(false);
             }
         }
         finally
@@ -479,7 +491,7 @@ public partial class BookDialog
             return;
         }
 
-        await OpenChanged.InvokeAsync(false);
+        await OnOpenChangedAsync(false);
     }
 
     private void OnDiscardOpenChanged(bool open)
@@ -496,7 +508,7 @@ public partial class BookDialog
     {
         _discardOpen = false;
         Seed(Book);
-        await OpenChanged.InvokeAsync(false);
+        await OnOpenChangedAsync(false);
         return true;
     }
 

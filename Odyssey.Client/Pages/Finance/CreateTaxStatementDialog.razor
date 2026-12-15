@@ -13,7 +13,7 @@
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject ITagQuickCreate<ExistingTransactionTag> TagCreator
 
-<OdsFormDialog Open="Open" OpenChanged="OpenChanged" OnSaved="OnSaved"
+<OdsFormDialog Open="Open" OpenChanged="OnOpenChangedAsync" OnSaved="OnSaved"
                Icon="request_quote" Title="@(IsEdit ? "Edit tax statement" : "New tax statement")"
                Subtitle="@(IsEdit
                    ? "Update the fiscal year, declared figures, derivation tags and lifecycle dates."

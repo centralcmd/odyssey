@@ -159,6 +159,17 @@ public partial class BooksPage
     /// <summary>A failed tag re-read keeps a list the page already has; a failed first read leaves it empty.</summary>
     internal static bool KeepsTagsOnFailedRead(bool readSucceeded, int heldCount) => !readSucceeded && heldCount > 0;
 
+    // A dialog's inline tag create POSTs at once, so the tag exists even when the dialog is cancelled (issue #613):
+    // the filter, the By tag tile and the next dialog need it.
+    internal async Task OnTagsCreatedAsync(IReadOnlyCollection<Guid> ids)
+    {
+        if (_canReadTags && TagQuickCreateHost.NeedsTagReload(ids, _tagById))
+        {
+            await LoadTagsAsync();
+            StateHasChanged();
+        }
+    }
+
     private async Task LoadTagsAsync()
     {
         if (!_canReadTags)

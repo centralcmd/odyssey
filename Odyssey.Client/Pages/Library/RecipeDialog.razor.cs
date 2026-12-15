@@ -44,6 +44,18 @@ public partial class RecipeDialog
     /// <summary>The saved recipe, as the server returned it (its new version).</summary>
     [Parameter] public EventCallback<ExistingRecipe> OnSaved { get; set; }
 
+    /// <summary>Raised on close, Save or Cancel, with the tags created inline here (issue #613).</summary>
+    [Parameter] public EventCallback<IReadOnlyCollection<Guid>> OnTagsCreated { get; set; }
+
+    private async Task OnOpenChangedAsync(bool open)
+    {
+        await OpenChanged.InvokeAsync(open);
+        if (!open)
+        {
+            await TagCreator.ReportCreatedAsync(OnTagsCreated);
+        }
+    }
+
     private RecipeDraft _draft = RecipeDraft.New();
     private string _baseline = string.Empty;
     private ExistingRecipe? _read;

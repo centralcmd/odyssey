@@ -84,7 +84,7 @@ public partial class RecipeDialog
                 _closing = true;
                 _modalOpen = false;
                 await OnImportSaved.InvokeAsync(saved);
-                await OpenChanged.InvokeAsync(false);
+                await OnOpenChangedAsync(false);
                 return;
             }
 
@@ -132,7 +132,7 @@ public partial class RecipeDialog
                 _closing = true;
                 _modalOpen = false;
                 await OnImportAccepted.InvokeAsync(new RecipeImportAccepted(accepted, recipe.Title, attach));
-                await OpenChanged.InvokeAsync(false);
+                await OnOpenChangedAsync(false);
                 return;
             }
 

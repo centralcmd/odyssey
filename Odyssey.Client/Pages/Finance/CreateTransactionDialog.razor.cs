@@ -22,6 +22,9 @@ public partial class CreateTransactionDialog
     /// <summary>Raised after a successful create/update so the host can refresh.</summary>
     [Parameter] public EventCallback OnSaved { get; set; }
 
+    /// <summary>Raised on close, Save or Cancel, with the tags created inline here (issue #613).</summary>
+    [Parameter] public EventCallback<IReadOnlyCollection<Guid>> OnTagsCreated { get; set; }
+
     [Parameter] public Guid? DefaultAccountId { get; set; }
     [Parameter] public bool LockAccount { get; set; }
 
@@ -359,7 +362,16 @@ public partial class CreateTransactionDialog
         Guid.TryParse(ContactCreator.Resolve(_contactId), out var parsed) ? parsed : null;
 
     // ── Submit ───────────────────────────────────────────────────────────────────
-    private Task CancelClicked() => OpenChanged.InvokeAsync(false);
+    private Task CancelClicked() => OnOpenChangedAsync(false);
+
+    private async Task OnOpenChangedAsync(bool open)
+    {
+        await OpenChanged.InvokeAsync(open);
+        if (!open)
+        {
+            await TagCreator.ReportCreatedAsync(OnTagsCreated);
+        }
+    }
 
     private NewTransaction BuildPayload(decimal magnitude)
     {
@@ -425,7 +437,7 @@ public partial class CreateTransactionDialog
 
                 Snackbar.Add("Transaction updated.", Severity.Success);
                 await OnSaved.InvokeAsync();
-                await OpenChanged.InvokeAsync(false);
+                await OnOpenChangedAsync(false);
                 return;
             }
 
@@ -439,7 +451,7 @@ public partial class CreateTransactionDialog
 
             Snackbar.Add("Transaction added.", Severity.Success);
             await OnSaved.InvokeAsync();
-            await OpenChanged.InvokeAsync(false);
+            await OnOpenChangedAsync(false);
         }
         catch (Exception ex)
         {

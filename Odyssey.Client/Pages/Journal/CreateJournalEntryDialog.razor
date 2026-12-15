@@ -20,7 +20,7 @@
     picked by the fields' own pickers before save, so the entry write stores only scalar ids.
 *@
 
-<OdsFormDialog Open="Open" OpenChanged="OpenChanged" OnSaved="OnSaved"
+<OdsFormDialog Open="Open" OpenChanged="OnOpenChangedAsync" OnSaved="OnSaved"
                Icon="menu_book" Title="@(IsEdit ? "Edit entry" : "New entry")" Wide="true"
                Subtitle="Title, content, an entry date, and any photos, files, tags, or contacts."
                SubmitLabel="@(IsEdit ? "Save changes" : "Create entry")"

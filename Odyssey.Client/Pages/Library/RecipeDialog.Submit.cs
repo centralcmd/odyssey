@@ -144,7 +144,7 @@ public partial class RecipeDialog
                 _baseline = _draft.Fingerprint();
                 _modalOpen = false;
                 await OnSaved.InvokeAsync(saved);
-                await OpenChanged.InvokeAsync(false);
+                await OnOpenChangedAsync(false);
                 return;
             }
 
@@ -239,7 +239,7 @@ public partial class RecipeDialog
         }
 
         _modalOpen = false;
-        await OpenChanged.InvokeAsync(false);
+        await OnOpenChangedAsync(false);
     }
 
     private void OnModalOpenChanged(bool open) => _modalOpen = open;
@@ -259,7 +259,7 @@ public partial class RecipeDialog
             return;
         }
 
-        await OpenChanged.InvokeAsync(false);
+        await OnOpenChangedAsync(false);
     }
 
     private void OnDiscardOpenChanged(bool open)
@@ -276,7 +276,7 @@ public partial class RecipeDialog
     {
         _closing = true;
         _modalOpen = false;
-        await OpenChanged.InvokeAsync(false);
+        await OnOpenChangedAsync(false);
         return true;
     }
 }

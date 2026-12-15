@@ -230,6 +230,41 @@ public class NewsPageHeaderAndDialogsTests
         cut.WaitForAssertion(() => Assert.Contains("Climate", cut.Find($"#nwa-{article.Id} .odc-record-namerow").TextContent, StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// Issue #613: the create POSTs at once, so Cancel still leaves the tag on the server. The page re-reads its
+    /// tags on close, and the next Tags dialog offers the tag by its real id rather than a create the server would
+    /// refuse with a 409.
+    /// </summary>
+    [Fact]
+    public async Task A_tag_created_inline_then_cancelled_is_offered_by_the_next_tags_dialog()
+    {
+        var tagId = Guid.NewGuid();
+        var article = Article("Story");
+        await using var context = Context([article]);
+        var lists = 0;
+        context.NewsTags.Setup(n => n.ListAllAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => ++lists == 1 ? Ok(new List<ExistingNewsTag>()) : Ok(new List<ExistingNewsTag> { new() { NewsTagId = tagId, Name = "Climate" } }));
+        context.NewsTags.Setup(t => t.CreateAsync(It.IsAny<TagWrite>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResult.Success(HttpStatusCode.Created, new Uri($"http://localhost/api/news-tags/{tagId}")));
+        var cut = Rendered(context);
+        ClickMenu(cut, article, "Tags…");
+        cut.WaitForAssertion(() => Assert.Single(cut.FindComponents<OdsTagMultiSelect>()));
+
+        cut.FindComponent<OdsTagMultiSelect>().Find("button.odc-tagms-trigger").Click();
+        cut.WaitForElement(".odc-tagms-search input").Input("Climate");
+        cut.WaitForElement("button.odc-tagms-create");
+        await cut.InvokeAsync(() => cut.Find("button.odc-tagms-create").Click());
+        await cut.InvokeAsync(() => cut.FindAll(".ods-modal button").Single(b => b.TextContent.Trim() == "Cancel").Click());
+
+        cut.WaitForAssertion(() => Assert.Equal(2, lists));
+        context.News.Verify(n => n.SetArticleTagsAsync(It.IsAny<Guid>(), It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()), Times.Never);
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindComponents<OdsTagMultiSelect>()));
+        ClickMenu(cut, article, "Tags…");
+        cut.WaitForAssertion(() => Assert.Contains(cut.FindComponent<OdsTagMultiSelect>().Instance.Options,
+            o => o.Value == tagId.ToString() && o.Label == "Climate"));
+        Assert.Contains(cut.FindComponents<OdsMultiSelect>().Single(c => c.Instance.Label == "Tag").Instance.Options, o => o.Label == "Climate");
+    }
+
     [Fact]
     public async Task A_failed_inline_create_in_the_tags_dialog_is_rolled_back_and_saves_no_phantom_id()
     {

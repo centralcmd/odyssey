@@ -144,6 +144,24 @@ public partial class RecipeImportsPage
         await ApplyDeepLinkAsync();
     }
 
+    // A review's inline tag create POSTs at once, so the tag exists whether the review saved or was cancelled
+    // (issue #613): the next review must offer it rather than a create the server refuses. A failed re-read keeps
+    // the list the page has.
+    internal async Task OnTagsCreatedAsync(IReadOnlyCollection<Guid> ids)
+    {
+        if (!_canTags || ids.All(id => _tags.Any(t => t.RecipeTagId == id)))
+        {
+            return;
+        }
+
+        var result = await RecipeTags.ListAllAsync();
+        if (result.IsSuccess)
+        {
+            _tags = result.Value ?? [];
+            StateHasChanged();
+        }
+    }
+
     /// <summary>A link to this page while it is already open (the Recipes signal) changes only the query.</summary>
     protected override async Task OnParametersSetAsync()
     {

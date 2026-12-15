@@ -15,7 +15,7 @@
 @inject IAccountsApiClient Accounts
 
 
-<OdsModal Open="Open" OpenChanged="OpenChanged" OnClose="CancelClicked" Icon="receipt_long"
+<OdsModal Open="Open" OpenChanged="OnOpenChangedAsync" OnClose="CancelClicked" Icon="receipt_long"
           Wide="true" Class="atm-dialog">
     <Title>@(IsEdit ? "Edit transaction" : "New transaction")</Title>
     <Subtitle>@(IsEdit ? "Update this transaction's details or tags." : "Record money moving in or out of an account.")</Subtitle>

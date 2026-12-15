@@ -231,11 +231,29 @@ public partial class TaxStatementsPage
         _currencies = [.. await ReferenceData.ActiveCurrenciesAsync()];
     }
 
-    private async Task LoadTags()
+    private async Task LoadTags() => SetTags(await ReferenceData.TransactionTagsAsync());
+
+    private void SetTags(IReadOnlyList<ExistingTransactionTag> tags)
     {
-        var tags = await ReferenceData.TransactionTagsAsync();
         _tags = tags.Where(t => t.Archived is null).OrderBy(t => t.Name, StringComparer.CurrentCulture).ToList();
         _tagById = tags.ToDictionary(t => t.TransactionTagId);
+    }
+
+    // A dialog's inline tag create POSTs at once, so the tag exists even when the dialog is cancelled (issue #613).
+    // The creator dropped the session cache, so this re-read is fresh; a failed one keeps the list the page has.
+    internal async Task OnTagsCreatedAsync(IReadOnlyCollection<Guid> ids)
+    {
+        if (!TagQuickCreateHost.NeedsTagReload(ids, _tagById))
+        {
+            return;
+        }
+
+        var load = await ReferenceData.TransactionTagsLoadAsync();
+        if (!load.Failed)
+        {
+            SetTags(load.Items);
+            StateHasChanged();
+        }
     }
 
     // Per-statement reconciliation reports (derived figures + variances). Fetched in

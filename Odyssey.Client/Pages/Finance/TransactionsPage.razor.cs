@@ -337,6 +337,24 @@ public partial class TransactionsPage
         StateHasChanged();
     }
 
+    // A dialog's inline tag create POSTs at once, so the tag exists even when the dialog is cancelled (issue #613):
+    // the Tag filter needs it now. The creator dropped the session cache, so this re-read is fresh; a failed one
+    // keeps the list the page has.
+    internal async Task OnTagsCreatedAsync(IReadOnlyCollection<Guid> ids)
+    {
+        if (ids.All(id => _tags.Any(t => t.TransactionTagId == id)))
+        {
+            return;
+        }
+
+        var load = await ReferenceData.TransactionTagsLoadAsync();
+        if (!load.Failed)
+        {
+            _tags = [.. load.Items.OrderBy(t => t.Name)];
+            StateHasChanged();
+        }
+    }
+
     private async Task ClearFilters()
     {
         _search = string.Empty;
