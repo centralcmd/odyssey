@@ -20,8 +20,8 @@ namespace Odyssey.E2ETests;
 [Collection(StackCollection.Name)]
 public sealed class PhoneWidthOverflowTests(StackFixture fixture) : IAsyncLifetime
 {
-    /// <summary>WCAG 1.4.10's reference width, a common phone, and the width the first defects were found at.</summary>
-    private static readonly int[] PhoneWidths = [320, 390, 420];
+    /// <summary>WCAG 1.4.10's reference width, the design system's narrow-phone check (issue #481), a common phone, and the width the first defects were found at.</summary>
+    private static readonly int[] PhoneWidths = [320, 360, 390, 420];
 
     /// <summary>Every signed-in page route.</summary>
     private static readonly string[] Routes =
