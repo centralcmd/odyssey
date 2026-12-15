@@ -46,14 +46,13 @@ public class ChartAxisGeometryTests
 
     /// <summary>
     /// Each informational selector with the design-system file that owns its width, relative to the
-    /// artifact's <c>project/</c> folder. The zero baseline is a design-system component; the two "now"
-    /// markers belong to their pages' web kits.
+    /// artifact's <c>project/</c> folder. The zero baseline is a design-system component; the estimates "now"
+    /// marker belongs to its page's web kit.
     /// </summary>
     public static TheoryData<string, string> InformationalRules() =>
         new()
         {
             { ".odc-lc-zero", Path.Combine("components", "bundle.css") },
-            { ".trm-chart .nowline", Path.Combine("ui_kits", "web", "account-terms.css") },
             { ".est-chart .nowline", Path.Combine("ui_kits", "web", "account-estimates.css") },
         };
 

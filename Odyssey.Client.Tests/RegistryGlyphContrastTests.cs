@@ -154,14 +154,12 @@ public sealed class RegistryGlyphContrastTests
         { ".trm-scheduled", true, null, false },
         { ".est-scheduled", true, null, false },
         { ".trm-inforce", true, ".trm-inforce", false },
-        { ".trm-delta.up", true, ".trm-delta.up", false },
-        { ".trm-delta.down", true, ".trm-delta.down", false },
         { ".odc-recordsection-notice.warning .material-icons", false, ".odc-recordsection-notice.warning", true },
     };
 
     /// <summary>
     /// The authored-colour foregrounds CSS paints outside the registries — the "Scheduled" / "In force"
-    /// labels, the delta pills and the warning notice glyph — measured on light after the cap they
+    /// labels and the warning notice glyph — measured on light after the cap they
     /// declare, against the ground they actually sit on.
     /// </summary>
     [Theory]

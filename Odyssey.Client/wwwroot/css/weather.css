@@ -337,11 +337,9 @@
 .wx-nearby-skel { display: flex; flex-direction: column; gap: 10px; padding: 6px 2px; }
 /* "Open Oslo in Weather points" — a text link under the tiles, at least a 24 px target. */
 .wx-open-link { display: inline-flex; align-items: center; min-height: 24px; font: var(--fw-medium) var(--fs-caption)/1.4 var(--font-sans); }
-.wx-advisories { margin: 0; padding-left: 18px; }
 /* The stale alert and its Reload button side by side; Reload wraps under it on a narrow dialog. */
 .wx-alert-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .wx-alert-row > :first-child { flex: 1 1 280px; }
-.wx-nopoints { display: flex; flex-direction: column; gap: 6px; }
 /* Weather points page header at phone width: the title takes the whole first row and the actions wrap onto
    the next, so the full "New weather point" label stays visible and the page never scrolls sideways. */
 @media (max-width: 640px) {
