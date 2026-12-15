@@ -142,7 +142,9 @@ public sealed class CalendarTimeZoneReflowTests(StackFixture fixture) : IAsyncLi
         var created = await page.RunAndWaitForResponseAsync(
             () => page.Locator("#cal-ev-save").ClickAsync(),
             r => r.Request.Method == "POST" && r.Url.Contains("/api/recurrence-patterns", StringComparison.Ordinal));
-        apiBase = created.Url[..created.Url.IndexOf("/api/", StringComparison.Ordinal)];
+        // Up to the LAST "/api/": behind NGINX the client calls <origin>/api/api/…, and NGINX strips the first segment.
+        var path = new Uri(created.Url).GetLeftPart(UriPartial.Path);
+        apiBase = path[..path.LastIndexOf("/api/", StringComparison.Ordinal)];
         seriesId = (await created.JsonAsync())?.GetProperty("recurrencePatternId").GetString();
         await page.Locator(".mud-dialog").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Detached });
 
@@ -186,7 +188,9 @@ public sealed class CalendarTimeZoneReflowTests(StackFixture fixture) : IAsyncLi
     private async Task OpenConfirmStepAsync(IPage page)
     {
         await (await LastAgendaRowAsync(page, OverrideTitle)).ClickAsync();
-        await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Edit series…" }).ClickAsync();
+        // The series hint's control: the "From the series" links section carries a second "Edit series…" (issue #522).
+        await page.Locator(".cal-series-hint")
+            .GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Edit series…" }).ClickAsync();
         await page.Locator(".cal-rule").WaitForAsync();
         var count = page.Locator(".cal-ends-opt").Nth(1).Locator("input[type=number]");
         await count.FillAsync("1");

@@ -38,7 +38,9 @@ public class CalendarIcsExportAbortTests(ApiStackFixture fixture)
             (await client.PutAsJsonAsync("/api/system-settings", new SystemSettingsUpdate { CalendarIcsMaxExportMegabytes = 1 }))
                 .EnsureSuccessStatusCode();
 
-            // 600 occurrences carrying a 2,000-character description, flattened by one edited occurrence: ~1.3 MB.
+            // 600 occurrences carrying a 2,000-character description, ~1.3 MB once flat. The aggregate export (below)
+            // writes a series with an exception flat; the series' own file would collapse it to one master and one
+            // RECURRENCE-ID (issue #519), far under the cap.
             var start = new DateTime(2031, 1, 1, 9, 0, 0, DateTimeKind.Utc);
             var series = (await (await fixture.PostWithAntiforgeryAsync(client, "/api/recurrence-patterns", new NewRecurrencePattern
             {
@@ -61,18 +63,23 @@ public class CalendarIcsExportAbortTests(ApiStackFixture fixture)
                 EndDateTime = first.EndDateTime,
             })).EnsureSuccessStatusCode();
 
-            var summary = await client.GetAsync($"/api/recurrence-patterns/{series.RecurrencePatternId}/ics/summary");
+            var export = $"/api/calendar-events/ics?calendarIds={calendar.CalendarId}";
+            var summary = await client.GetAsync($"/api/calendar-events/ics/summary?calendarIds={calendar.CalendarId}");
             Assert.Equal(HttpStatusCode.OK, summary.StatusCode);
 
             // The headers must arrive as a 200 with the planned rows, so only the body read may fail: a 400, 429 or 500
             // must fail this test rather than satisfy it (tester finding 1).
-            using var response = await client.GetAsync(
-                $"/api/recurrence-patterns/{series.RecurrencePatternId}/ics", HttpCompletionOption.ResponseHeadersRead);
+            using var response = await client.GetAsync(export, HttpCompletionOption.ResponseHeadersRead);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             Assert.True(response.Headers.TryGetValues("X-Odyssey-Export-Rows", out var rows));
             Assert.Equal("600", Assert.Single(rows));
 
-            await Assert.ThrowsAnyAsync<IOException>(() => response.Content.ReadAsByteArrayAsync());
+            // Buffering the content wraps the transport's premature end (HttpIOException, an IOException) in an
+            // HttpRequestException; the incomplete transfer is the inner exception, whichever way it arrives.
+            var failure = await Assert.ThrowsAnyAsync<Exception>(() => response.Content.ReadAsByteArrayAsync());
+            Assert.True(
+                failure is IOException || failure.InnerException is IOException,
+                $"Expected an incomplete transfer, got {failure.GetType().Name}: {failure.Message}");
         }
         finally
         {

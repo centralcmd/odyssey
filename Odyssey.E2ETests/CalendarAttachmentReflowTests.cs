@@ -244,6 +244,16 @@ public sealed class CalendarAttachmentReflowTests(StackFixture fixture) : IAsync
                 await SendAsync(api, "DELETE", $"/api/recurrence-patterns/{s}");
             }
 
+            // A series' delete detaches the occurrences already past (after 18:00 UTC, today's) instead of removing
+            // them, and a calendar that still holds an event refuses its delete: sweep this run's own calendar first.
+            var from = DateTime.UtcNow.Date.AddDays(-1).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'");
+            var to = DateTime.UtcNow.Date.AddDays(7).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'");
+            var left = await SendAsync(api, "GET", $"/api/calendar-events?calendarIds={calendarId}&from={from}&to={to}&limit=200");
+            foreach (var leftId in left.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("calendarEventId").GetGuid()))
+            {
+                await SendAsync(api, "DELETE", $"/api/calendar-events/{leftId}");
+            }
+
             await SendAsync(api, "DELETE", $"/api/calendars/{calendarId}");
         }
     }
