@@ -61,8 +61,9 @@ internal static class PageTestContext
     }
 
     /// <summary>
-    /// A Moq default that answers every <c>Task&lt;ApiResult&lt;T&gt;&gt;</c> with an empty success, rather
-    /// than Moq's <c>null</c> result, which the pages' unwrapping would dereference.
+    /// A Moq default that answers every <c>Task&lt;ApiResult&lt;T&gt;&gt;</c> with an empty success, and every
+    /// read-only list with an empty one, rather than Moq's <c>null</c> result, which the pages' unwrapping would
+    /// dereference.
     /// </summary>
     public sealed class EmptySuccess : DefaultValueProvider
     {
@@ -89,6 +90,13 @@ internal static class PageTestContext
                 var t = type.GetGenericArguments()[0];
                 var value = t.IsGenericType && t.GetGenericTypeDefinition() == typeof(List<>) ? Activator.CreateInstance(t) : null;
                 return type.GetMethod(nameof(ApiResult<int>.Success))!.Invoke(null, [value, HttpStatusCode.OK, null]);
+            }
+
+            // A reference-data read (the session caches) hands back a bare read-only list: empty, not null.
+            if (type.IsGenericType && type.GetGenericTypeDefinition() is var open
+                && (open == typeof(IReadOnlyList<>) || open == typeof(IReadOnlyCollection<>) || open == typeof(IEnumerable<>)))
+            {
+                return Array.CreateInstance(type.GetGenericArguments()[0], 0);
             }
 
             return type.IsValueType ? Activator.CreateInstance(type) : null;

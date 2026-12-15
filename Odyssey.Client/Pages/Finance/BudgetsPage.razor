@@ -217,6 +217,7 @@
                                                 TransactionTags="@_transactionTags"
                                                 TagsLoadFailed="@_tagsLoadFailed"
                                                 OnRetryTags="@LoadTransactionTags"
+                                                OnTagsCreated="@OnTagsCreatedAsync"
                                                 Format="@FormatMoney"
                                                 CurrencyCode="@budget.BaseCurrencyCode"
                                                 Chrome="false"
@@ -290,6 +291,7 @@
                             UsedTransactionTagIds="_itemUsedTagIds"
                             TagsLoadFailed="_tagsLoadFailed"
                             OnRetryTags="LoadTransactionTags"
+                            OnTagsCreated="OnTagsCreatedAsync"
                             OnSaved="OnItemSaved" />
 }
 

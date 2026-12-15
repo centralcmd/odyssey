@@ -162,7 +162,8 @@
 
 @if (_dialogKey != Guid.Empty)
 {
-    <BookDialog @key="_dialogKey" @bind-Open="_dialogOpen" Book="_editBook" Tags="_tags" OnSaved="OnBookSaved" />
+    <BookDialog @key="_dialogKey" @bind-Open="_dialogOpen" Book="_editBook" Tags="_tags" OnSaved="OnBookSaved"
+               OnTagsCreated="OnTagsCreatedAsync" />
 }
 
 @if (_deleteBook is not null)

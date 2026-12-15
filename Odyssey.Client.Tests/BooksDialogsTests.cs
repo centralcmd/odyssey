@@ -139,6 +139,44 @@ public class BooksDialogsTests
         tags.Verify(t => t.CreateAsync(It.Is<TagWrite>(w => w.Name == "Signed copy"), It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    /// <summary>
+    /// Issue #613, through the real creator: the save's close reports the minted tag once, so the page's
+    /// <c>NeedsTagReload</c> test sees it (and, having re-read on the save, fetches nothing more).
+    /// </summary>
+    [Fact]
+    public void A_save_reports_the_tag_created_inline_once()
+    {
+        var book = Existing();
+        book.TagIds = [];
+        var (cut, _, _) = RenderWithTags(book, canReadTags: true, canCreateTags: true, tags: []);
+
+        OpenTags(cut, "Signed copy");
+        cut.Find("button.odc-tagms-create").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Signed copy", cut.FindComponent<OdsTagMultiSelect>().Markup, StringComparison.Ordinal));
+        Submit(cut, "Save");
+
+        cut.WaitForAssertion(() => Assert.Equal([CreatedTagId], Assert.Single(cut.Instance.TagReports)));
+    }
+
+    [Fact]
+    public void A_cancel_after_an_inline_create_reports_the_tag_the_server_kept()
+    {
+        var book = Existing();
+        book.TagIds = [];
+        var (cut, books, _) = RenderWithTags(book, canReadTags: true, canCreateTags: true, tags: []);
+
+        OpenTags(cut, "Signed copy");
+        cut.Find("button.odc-tagms-create").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Signed copy", cut.FindComponent<OdsTagMultiSelect>().Markup, StringComparison.Ordinal));
+        // The tag changed the draft, so Cancel asks first; Discard closes.
+        cut.FindAll("button").First(b => b.TextContent.Trim() == "Cancel").Click();
+        cut.WaitForAssertion(() => Assert.Contains(cut.FindAll("button"), b => b.TextContent.Trim().EndsWith("Discard changes", StringComparison.Ordinal)));
+        Submit(cut, "Discard changes");
+
+        cut.WaitForAssertion(() => Assert.Equal([CreatedTagId], Assert.Single(cut.Instance.TagReports)));
+        books.Verify(b => b.UpdateAsync(It.IsAny<Guid>(), It.IsAny<UpdateBook>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     [Fact]
     public void A_failed_inline_create_drops_the_chip_and_the_save_sends_no_phantom_id()
     {
@@ -660,6 +698,9 @@ public class BooksDialogsTests
 
         [Parameter] public IReadOnlyList<ExistingBookTag> Tags { get; set; } = [];
 
+        /// <summary>Every <see cref="BookDialog.OnTagsCreated"/> the dialog raised.</summary>
+        public List<IReadOnlyCollection<Guid>> TagReports { get; } = [];
+
         protected override void BuildRenderTree(RenderTreeBuilder builder)
         {
             builder.OpenComponent<MudDialogProvider>(0);
@@ -670,6 +711,8 @@ public class BooksDialogsTests
             builder.AddComponentParameter(3, nameof(BookDialog.Open), true);
             builder.AddComponentParameter(4, nameof(BookDialog.Book), Book);
             builder.AddComponentParameter(5, nameof(BookDialog.Tags), Tags);
+            builder.AddComponentParameter(6, nameof(BookDialog.OnTagsCreated),
+                EventCallback.Factory.Create<IReadOnlyCollection<Guid>>(this, TagReports.Add));
             builder.CloseComponent();
         }
     }

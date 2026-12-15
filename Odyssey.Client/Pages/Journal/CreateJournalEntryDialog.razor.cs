@@ -26,6 +26,11 @@ public partial class CreateJournalEntryDialog
     /// <summary>Raised after a successful create/update so the host can refresh.</summary>
     [Parameter] public EventCallback OnSaved { get; set; }
 
+    /// <summary>Raised on close, Save or Cancel, with the tags created inline here (issue #613).</summary>
+    [Parameter] public EventCallback<IReadOnlyCollection<Guid>> OnTagsCreated { get; set; }
+
+    private Task OnOpenChangedAsync(bool open) => TagCreator.OpenChangedAsync(open, OpenChanged, OnTagsCreated);
+
     /// <summary>When set, the dialog edits this entry. Null = create mode.</summary>
     [Parameter] public ExistingJournalEntry? Entry { get; set; }
 

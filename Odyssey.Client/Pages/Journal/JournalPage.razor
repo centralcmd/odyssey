@@ -146,7 +146,8 @@
                               TagOptions="_tagOptions"
                               ArchivedTagNames="_archivedTagNames"
                               ContactOptions="_contactOptions"
-                              OnSaved="OnEntryCreated" />
+                              OnSaved="OnEntryCreated"
+                              OnTagsCreated="OnTagsCreatedAsync" />
 }
 
 @if (_editEntry is not null)
@@ -157,7 +158,8 @@
                               TagOptions="_tagOptions"
                               ArchivedTagNames="_archivedTagNames"
                               ContactOptions="_contactOptions"
-                              OnSaved="OnEntryEdited" />
+                              OnSaved="OnEntryEdited"
+                              OnTagsCreated="OnTagsCreatedAsync" />
 }
 
 @* VJOURNAL import (issue #339) — gated on journal.create AND journal.update; self-resets on close, so

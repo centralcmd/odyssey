@@ -92,12 +92,34 @@ public partial class NewsPage
         _tagsOpen = true;
     }
 
-    private void OnTagsOpenChanged(bool open)
+    private async Task OnTagsOpenChanged(bool open)
     {
         _tagsOpen = open;
         if (!open)
         {
             _tagsArticle = null;
+
+            // An inline create POSTs at once, so a cancelled dialog still leaves its tags on the server (issue #613).
+            await TagCreator.ReportCreatedAsync(EventCallback.Factory.Create<IReadOnlyCollection<Guid>>(this, OnTagsCreatedAsync));
+        }
+    }
+
+    /// <summary>
+    /// A tag created inline: the chips, the Tag filter and the next dialog need it. A failed re-read keeps the list
+    /// the page has rather than blanking every chip.
+    /// </summary>
+    internal async Task OnTagsCreatedAsync(IReadOnlyCollection<Guid> ids)
+    {
+        if (!TagQuickCreateHost.NeedsTagReload(ids, _tagsById))
+        {
+            return;
+        }
+
+        var tags = await Catalogue.GetTagsAsync();
+        if (tags.IsSuccess)
+        {
+            SetTags(tags.Value ?? []);
+            StateHasChanged();
         }
     }
 
@@ -127,16 +149,7 @@ public partial class NewsPage
         var result = await News.SetArticleTagsAsync(article.Id, ids);
         if (result.IsSuccess)
         {
-            if (TagQuickCreateHost.NeedsTagReload(ids, _tagsById))
-            {
-                // A tag created inline: the chips, the Tag filter and the next dialog need it. A failed re-read
-                // keeps the list the page has rather than blanking every chip.
-                var tags = await Catalogue.GetTagsAsync();
-                if (tags.IsSuccess)
-                {
-                    SetTags(tags.Value ?? []);
-                }
-            }
+            await OnTagsCreatedAsync(ids);
 
             article.TagIds = ids;
             Say($"Tags saved for {NewsArticleCard.TitleOf(article)}");

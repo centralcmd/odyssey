@@ -294,6 +294,40 @@ public class PodcastsPageTests
         Assert.Equal(canCreateTags, cut.FindComponent<NewsFeedDialog>().Instance.CanCreateTags);
     }
 
+    /// <summary>
+    /// Issue #613: a tag created inline in the New podcast dialog exists even when the dialog is cancelled, so the
+    /// page re-reads its tags on close and the next dialog offers it; a failed re-read keeps the list it had.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_tag_created_in_a_cancelled_dialog_is_offered_by_the_next_one(bool readSucceeds)
+    {
+        var known = new ExistingNewsTag { NewsTagId = Guid.NewGuid(), Name = "Known" };
+        var minted = new ExistingNewsTag { NewsTagId = Guid.NewGuid(), Name = "Minted" };
+        await using var page = new Harness([], []);
+        var lists = 0;
+        page.Context.NewsTags.Setup(n => n.ListAllAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => ++lists == 1 ? Ok(new List<ExistingNewsTag> { known })
+                : readSucceeds ? Ok(new List<ExistingNewsTag> { known, minted })
+                : ApiResult<List<ExistingNewsTag>>.Failure(HttpStatusCode.InternalServerError, new ApiProblem { Status = 500 }));
+        var cut = page.Render();
+
+        cut.FindAll("button").First(b => b.TextContent.Contains("New podcast", StringComparison.Ordinal)).Click();
+        var dialog = cut.FindComponent<NewsFeedDialog>();
+        await cut.InvokeAsync(() => dialog.Instance.OnTagsCreated.InvokeAsync([known.NewsTagId]));
+        Assert.Equal(1, lists);
+        // The real create drops the catalogue's cached tags (TagQuickCreate.InvalidateCachedTags).
+        page.Context.Ctx.Services.GetRequiredService<Odyssey.Client.Services.INewsCatalogueCache>().InvalidateTags();
+        await cut.InvokeAsync(() => dialog.Instance.OnTagsCreated.InvokeAsync([minted.NewsTagId]));
+        await cut.InvokeAsync(() => dialog.Instance.OpenChanged.InvokeAsync(false));
+
+        cut.WaitForAssertion(() => Assert.Equal(2, lists));
+        cut.FindAll("button").First(b => b.TextContent.Contains("New podcast", StringComparison.Ordinal)).Click();
+        var offered = cut.FindComponent<NewsFeedDialog>().Instance.Tags.Select(t => t.Name).ToList();
+        Assert.Equal(readSucceeds ? ["Known", "Minted"] : ["Known"], offered);
+    }
+
     // ── Cards ──────────────────────────────────────────────────────────────────────────────────────
 
     [Fact]

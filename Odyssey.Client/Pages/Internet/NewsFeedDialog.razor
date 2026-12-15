@@ -25,7 +25,7 @@
     alike — there is no separate Tags dialog; on edit they travel in the same PUT as the settings.
 *@
 
-<OdsFormDialog Open="Open" OpenChanged="OpenChanged"
+<OdsFormDialog Open="Open" OpenChanged="OnOpenChangedAsync"
                Icon="@(IsPodcast ? "podcasts" : "rss_feed")"
                Title="@DialogTitle"
                Subtitle="@(IsEdit ? "Change how Odyssey reads this feed." : InitialKind == NewsFeedKind.Podcast ? "Subscribe to a podcast’s RSS feed." : "Subscribe to a site’s RSS, Atom or JSON feed.")"

@@ -261,6 +261,25 @@ public partial class BudgetsPage
         StateHasChanged();
     }
 
+    // An item dialog's inline tag create POSTs at once, so the tag exists even when the dialog is cancelled (issue #613):
+    // the next item dialog must offer it. The creator dropped the session cache, so this re-read is fresh; a failed one
+    // keeps the list the page has.
+    internal async Task OnTagsCreatedAsync(IReadOnlyCollection<Guid> ids)
+    {
+        if (!_canReadTags || !TagQuickCreateHost.NeedsTagReload(ids, _transactionTags, t => t.TransactionTagId))
+        {
+            return;
+        }
+
+        var load = await ReferenceData.TransactionTagsLoadAsync();
+        if (!load.Failed)
+        {
+            _transactionTags = [.. load.Items];
+            _tagsLoadFailed = false;
+            StateHasChanged();
+        }
+    }
+
     private async Task ToggleExpand(Guid budgetId)
     {
         // Batch editing only makes sense while the record is open, and only one card is open at a

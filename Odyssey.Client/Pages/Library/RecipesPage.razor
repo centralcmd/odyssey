@@ -113,7 +113,7 @@
     <RecipeDialog @key="_dialogKey" Open="_dialogOpen" OpenChanged="OnDialogOpenChanged" Recipe="_dialogRecipe"
                   CanReadTags="_canTags" CanCreateTags="_canCreateTags" Tags="_tags"
                   ReturnFocusToId="@(_dialogRecipe is { } d ? MenuId(d.RecipeId) : null)"
-                  OnSaved="OnRecipeSaved" />
+                  OnSaved="OnRecipeSaved" OnTagsCreated="OnTagsCreatedAsync" />
 }
 
 @if (_importKey != Guid.Empty)

@@ -149,9 +149,29 @@ public partial class TasksPage
         _canUploadFiles = user.HasPermission(PermissionClaims.FilesCreate);
     }
 
-    private async Task LoadTags()
+    private async Task LoadTags() => SetTags((await TaskTags.ListAllAsync()).ItemsOrToast(Snackbar, "task tags"));
+
+    // A dialog's inline tag create POSTs at once, so the tag exists even when the dialog is cancelled (issue #613):
+    // the page's filter, overview and next dialog need it. A failed re-read keeps the list the page has.
+    internal async Task OnTagsCreatedAsync(IReadOnlyCollection<Guid> ids)
     {
-        _tags = (await TaskTags.ListAllAsync()).ItemsOrToast(Snackbar, "task tags");
+        if (!TagQuickCreateHost.NeedsTagReload(ids, _tagById))
+        {
+            return;
+        }
+
+        var result = await TaskTags.ListAllAsync();
+        var tags = result.ItemsOrToast(Snackbar, "task tags");
+        if (result.IsSuccess)
+        {
+            SetTags(tags);
+            StateHasChanged();
+        }
+    }
+
+    private void SetTags(List<ExistingJournalTaskTag> tags)
+    {
+        _tags = tags;
         _tagById = _tags.ToDictionary(t => t.JournalTaskTagId);
         RefreshOverview();
         _archivedTagNames = [.. _tags.Where(t => t.Archived is not null).Select(t => t.Name)];

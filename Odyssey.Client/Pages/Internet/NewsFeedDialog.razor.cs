@@ -65,6 +65,11 @@ public partial class NewsFeedDialog
     /// <summary>Raised with the server's feed after a create or a save — the row shows the server's <c>url</c>.</summary>
     [Parameter] public EventCallback<ExistingNewsFeed> Saved { get; set; }
 
+    /// <summary>Raised on close, Save or Cancel, with the tags created inline here (issue #613).</summary>
+    [Parameter] public EventCallback<IReadOnlyCollection<Guid>> OnTagsCreated { get; set; }
+
+    private Task OnOpenChangedAsync(bool open) => TagCreator.OpenChangedAsync(open, OpenChanged, OnTagsCreated);
+
     /// <summary>"Go to feed" on a duplicate: the existing feed’s id.</summary>
     [Parameter] public EventCallback<Guid> GoToFeed { get; set; }
 
@@ -446,7 +451,7 @@ public partial class NewsFeedDialog
         _switchBackSaved = await SaveAsync();
         if (_switchBackSaved)
         {
-            await OpenChanged.InvokeAsync(false);
+            await OnOpenChangedAsync(false);
         }
         else
         {

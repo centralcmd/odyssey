@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Odyssey.ApiClient.Resources;
 using Odyssey.Client.Authorization;
 using Odyssey.Client.Components;
+using Odyssey.Client.Services;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Authorization;
 using Odyssey.Dtos.Recipes;
@@ -142,6 +143,24 @@ public partial class RecipeImportsPage
 
         _initialized = true;
         await ApplyDeepLinkAsync();
+    }
+
+    // A review's inline tag create POSTs at once, so the tag exists whether the review saved or was cancelled
+    // (issue #613): the next review must offer it rather than a create the server refuses. A failed re-read keeps
+    // the list the page has.
+    internal async Task OnTagsCreatedAsync(IReadOnlyCollection<Guid> ids)
+    {
+        if (!_canTags || !TagQuickCreateHost.NeedsTagReload(ids, _tags, t => t.RecipeTagId))
+        {
+            return;
+        }
+
+        var result = await RecipeTags.ListAllAsync();
+        if (result.IsSuccess)
+        {
+            _tags = result.Value ?? [];
+            StateHasChanged();
+        }
     }
 
     /// <summary>A link to this page while it is already open (the Recipes signal) changes only the query.</summary>

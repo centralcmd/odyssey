@@ -353,7 +353,8 @@
 {
     <CreateTaxStatementDialog @key="_createKey"
                               @bind-Open="_createOpen"
-                              OnSaved="OnStatementCreated" />
+                              OnSaved="OnStatementCreated"
+                              OnTagsCreated="OnTagsCreatedAsync" />
 }
 
 @if (_editStatement is not null)
@@ -361,7 +362,8 @@
     <CreateTaxStatementDialog @key="_editStatementKey"
                               @bind-Open="_editStatementOpen"
                               Statement="_editStatement"
-                              OnSaved="OnStatementEdited" />
+                              OnSaved="OnStatementEdited"
+                              OnTagsCreated="OnTagsCreatedAsync" />
 }
 
 @if (_uploadStatement is not null)

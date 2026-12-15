@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Components;
 using MudBlazor;
 using Odyssey.ApiClient.Resources;
 using Odyssey.Client.Components;
@@ -47,6 +48,15 @@ public interface ITagQuickCreate<TTag>
     /// every host to unsubscribe in <c>Dispose</c> — ceremony for a multiplicity that cannot arise.
     /// </remarks>
     Action<string>? OnCreateFailed { get; set; }
+
+    /// <summary>
+    /// The real ids of the tags created here since the last call, then forgets them. The tags exist on the server
+    /// whatever the dialog does next, so a host reports them on close — Save or Cancel — for its page to re-read
+    /// its tags (issue #613; <see cref="TagQuickCreateHost.ReportCreatedAsync{TTag}"/>). Taking rather than reading
+    /// makes a second close signal (an <c>OdsModal</c> Esc raises both <c>OpenChanged</c> and <c>OnClose</c>)
+    /// report nothing.
+    /// </summary>
+    IReadOnlyList<Guid> TakeCreatedIds();
 }
 
 public sealed class TagQuickCreate<TTag>(
@@ -61,7 +71,16 @@ public sealed class TagQuickCreate<TTag>(
     // refusal) has fired OnCreateFailed for an option the host has not added yet, so Begin must not hand it out.
     private readonly HashSet<string> failed = new(StringComparer.Ordinal);
 
+    private readonly List<Guid> created = [];
+
     public Action<string>? OnCreateFailed { get; set; }
+
+    public IReadOnlyList<Guid> TakeCreatedIds()
+    {
+        List<Guid> taken = [.. created];
+        created.Clear();
+        return taken;
+    }
 
     public OdsOption? Begin(string name)
     {
@@ -86,6 +105,7 @@ public sealed class TagQuickCreate<TTag>(
             if (result.IsSuccess && result.CreatedId is { } id)
             {
                 ledger.Complete(tempId, id);
+                created.Add(id);
                 InvalidateCachedTags();
                 return;
             }
@@ -138,7 +158,53 @@ public static class TagQuickCreateHost
     public static List<OdsOption> ResolveCreated<TTag>(this ITagQuickCreate<TTag> creator, IEnumerable<OdsOption> created) =>
         [.. created.Select(o => creator.Resolve(o.Value) is { } id ? o with { Value = id } : null).OfType<OdsOption>()];
 
+    /// <summary>
+    /// Raises <paramref name="onTagsCreated"/> with the tags <paramref name="creator"/> minted, once every staged
+    /// create has settled. A host calls it when it closes, on Save or Cancel alike: an inline create POSTs at once,
+    /// so a cancelled dialog still leaves its tags on the server, and the page's list must learn of them or its
+    /// filter leaves them out and its next dialog offers to create the same name again (a <c>409</c>, issue #613).
+    /// </summary>
+    /// <remarks>
+    /// The page tests the ids with <see cref="NeedsTagReload{TValue}"/>, so a save that already re-read the tags
+    /// costs no second fetch. Call it after the close itself: an in-flight create must not hold the dialog open.
+    /// </remarks>
+    public static async Task ReportCreatedAsync<TTag>(this ITagQuickCreate<TTag> creator, EventCallback<IReadOnlyCollection<Guid>> onTagsCreated)
+    {
+        if (!onTagsCreated.HasDelegate)
+        {
+            return;
+        }
+
+        await creator.WhenSettledAsync();
+        if (creator.TakeCreatedIds() is { Count: > 0 } ids)
+        {
+            await onTagsCreated.InvokeAsync(ids);
+        }
+    }
+
+    /// <summary>
+    /// A host dialog's <c>OpenChanged</c>: passes the change on, and on a close — Save, Cancel, Esc, the scrim or the
+    /// close button alike — reports the tags created here with <see cref="ReportCreatedAsync{TTag}"/>. Route every
+    /// close through it; a second close signal reports nothing more, since the ids are taken once.
+    /// </summary>
+    public static async Task OpenChangedAsync<TTag>(this ITagQuickCreate<TTag> creator, bool open,
+        EventCallback<bool> openChanged, EventCallback<IReadOnlyCollection<Guid>> onTagsCreated)
+    {
+        await openChanged.InvokeAsync(open);
+        if (!open)
+        {
+            await creator.ReportCreatedAsync(onTagsCreated);
+        }
+    }
+
     /// <summary>True when a saved record carries a tag id the page's list does not hold — a tag created inline.</summary>
     public static bool NeedsTagReload<TValue>(IEnumerable<Guid> savedTagIds, IReadOnlyDictionary<Guid, TValue> known) =>
         savedTagIds.Any(id => !known.ContainsKey(id));
+
+    /// <summary>The same test against a page that holds its tags as a list.</summary>
+    public static bool NeedsTagReload<TTag>(IEnumerable<Guid> savedTagIds, IEnumerable<TTag> known, Func<TTag, Guid> idOf)
+    {
+        var ids = known.Select(idOf).ToHashSet();
+        return savedTagIds.Any(id => !ids.Contains(id));
+    }
 }

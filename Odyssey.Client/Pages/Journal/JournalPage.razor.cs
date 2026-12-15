@@ -190,9 +190,29 @@ public partial class JournalPage
         WeatherLoader.Reset(user.HasPermission(PermissionClaims.WeatherRead));
     }
 
-    private async Task LoadTags()
+    private async Task LoadTags() => SetTags((await JournalTags.ListAllAsync()).ItemsOrToast(Snackbar, "journal tags"));
+
+    // A dialog's inline tag create POSTs at once, so the tag exists even when the dialog is cancelled (issue #613):
+    // the page's filter, overview and next dialog need it. A failed re-read keeps the list the page has.
+    internal async Task OnTagsCreatedAsync(IReadOnlyCollection<Guid> ids)
     {
-        _tags = (await JournalTags.ListAllAsync()).ItemsOrToast(Snackbar, "journal tags");
+        if (!TagQuickCreateHost.NeedsTagReload(ids, _tagById))
+        {
+            return;
+        }
+
+        var result = await JournalTags.ListAllAsync();
+        var tags = result.ItemsOrToast(Snackbar, "journal tags");
+        if (result.IsSuccess)
+        {
+            SetTags(tags);
+            StateHasChanged();
+        }
+    }
+
+    private void SetTags(List<ExistingJournalTag> tags)
+    {
+        _tags = tags;
         _tagById = _tags.ToDictionary(t => t.JournalTagId);
         _archivedTagNames = [.. _tags.Where(t => t.Archived is not null).Select(t => t.Name)];
         _tagOptions =

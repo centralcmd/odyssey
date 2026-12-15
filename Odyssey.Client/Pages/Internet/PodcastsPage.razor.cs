@@ -524,6 +524,23 @@ public partial class PodcastsPage : IDisposable
         await LoadAsync();
     }
 
+    // A tag created inline in the podcast dialog exists even when the dialog is cancelled (issue #613): the By tags
+    // overview and the next dialog need it. A failed re-read keeps the list the page has.
+    internal async Task OnTagsCreatedAsync(IReadOnlyCollection<Guid> ids)
+    {
+        if (!TagQuickCreateHost.NeedsTagReload(ids, _tags, t => t.NewsTagId))
+        {
+            return;
+        }
+
+        var tags = await Catalogue.GetTagsAsync();
+        if (tags.IsSuccess)
+        {
+            _tags = tags.Value ?? [];
+            StateHasChanged();
+        }
+    }
+
     // ── Helpers ────────────────────────────────────────────────────────────────────────────────────
 
     private readonly List<string> _unsaid = [];

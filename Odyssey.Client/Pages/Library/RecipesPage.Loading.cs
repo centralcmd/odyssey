@@ -131,9 +131,25 @@ public partial class RecipesPage
         }
 
         var result = await RecipeTags.ListAllAsync();
+        if (!result.IsSuccess && _tags.Count > 0)
+        {
+            // A failed re-read after an inline create keeps the list the page has rather than blanking every chip.
+            return;
+        }
+
         _tags = result.IsSuccess ? result.Value ?? [] : [];
         _tagsById = _tags.GroupBy(t => t.RecipeTagId).ToDictionary(g => g.Key, g => g.First());
         StateHasChanged();
+    }
+
+    // A dialog's inline tag create POSTs at once, so the tag exists whether the dialog saved or was cancelled
+    // (issue #613): the Tags filter, the overview and the next dialog need it.
+    internal async Task OnTagsCreatedAsync(IReadOnlyCollection<Guid> ids)
+    {
+        if (TagQuickCreateHost.NeedsTagReload(ids, _tagsById))
+        {
+            await LoadTagsAsync();
+        }
     }
 
     // ── One card's read ──

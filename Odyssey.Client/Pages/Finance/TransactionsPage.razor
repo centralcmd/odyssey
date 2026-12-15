@@ -87,7 +87,8 @@
 {
     <CreateTransactionDialog @key="_createKey"
                              @bind-Open="_createOpen"
-                             OnSaved="RefreshAsync" />
+                             OnSaved="RefreshAsync"
+                             OnTagsCreated="OnTagsCreatedAsync" />
 }
 
 @if (_editTransaction is not null)
@@ -95,7 +96,8 @@
     <CreateTransactionDialog @key="_editTransactionKey"
                              @bind-Open="_editTransactionOpen"
                              Transaction="_editTransaction"
-                             OnSaved="RefreshAsync" />
+                             OnSaved="RefreshAsync"
+                             OnTagsCreated="OnTagsCreatedAsync" />
 }
 
 @if (_attachTransaction is not null)

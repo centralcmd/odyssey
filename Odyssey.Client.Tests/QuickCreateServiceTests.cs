@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Components;
 using Moq;
 using MudBlazor;
 using Odyssey.ApiClient;
@@ -257,6 +258,64 @@ public class QuickCreateServiceTests
 
         Assert.Null(creator.Begin("Groceries"));
         Assert.Single(dropped);
+    }
+
+    /// <summary>
+    /// Issue #613: an inline create POSTs at once, so a cancelled dialog still leaves its tag on the server. The
+    /// host reports what it minted on close; a second close signal (Esc raises OpenChanged and OnClose) reports
+    /// nothing more, and a failed create is never reported.
+    /// </summary>
+    [Fact]
+    public async Task Created_ids_are_taken_once_and_leave_out_a_failed_create()
+    {
+        var (creator, gate) = GatedTagCreator(w => w.Name == "Made" ? Ok() : Fail(HttpStatusCode.BadRequest, "no"));
+        creator.Begin("Made");
+        creator.Begin("Failed");
+        gate.SetResult();
+        await creator.WhenSettledAsync();
+
+        Assert.Equal([CreatedId], creator.TakeCreatedIds());
+        Assert.Empty(creator.TakeCreatedIds());
+    }
+
+    [Fact]
+    public async Task Reporting_on_close_waits_for_a_create_still_in_flight()
+    {
+        var (creator, gate) = GatedTagCreator(_ => Ok());
+        creator.Begin("Made");
+        IReadOnlyCollection<Guid>? reported = null;
+        var callback = EventCallback.Factory.Create<IReadOnlyCollection<Guid>>(new object(), ids => reported = ids);
+
+        var report = creator.ReportCreatedAsync(callback);
+        Assert.Null(reported);
+        gate.SetResult();
+        await report;
+
+        Assert.Equal([CreatedId], reported);
+    }
+
+    [Fact]
+    public async Task A_host_with_no_listener_leaves_the_created_ids_untaken()
+    {
+        var (creator, _) = TagCreator(_ => Ok());
+        creator.Begin("Made");
+
+        await creator.ReportCreatedAsync(default);
+
+        Assert.Equal([CreatedId], creator.TakeCreatedIds());
+    }
+
+    [Fact]
+    public async Task Nothing_is_reported_when_no_create_succeeded()
+    {
+        var (creator, _) = TagCreator(_ => Fail(HttpStatusCode.Conflict, "taken"));
+        var calls = 0;
+        var callback = EventCallback.Factory.Create<IReadOnlyCollection<Guid>>(new object(), () => calls++);
+
+        creator.Begin("Taken");
+        await creator.ReportCreatedAsync(callback);
+
+        Assert.Equal(0, calls);
     }
 
     [Fact]
