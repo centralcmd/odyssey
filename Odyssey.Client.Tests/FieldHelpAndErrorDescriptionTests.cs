@@ -19,7 +19,7 @@ public class FieldHelpAndErrorDescriptionTests
     private const string HelpText = "Help text";
     private const string ErrorText = "Error text";
 
-    public static TheoryData<string> Fields() => ["text", "number", "money", "amount", "note", "type", "reference"];
+    public static TheoryData<string> Fields() => ["text", "number", "money", "amount", "note", "type", "reference", "stepper"];
 
     [Theory]
     [MemberData(nameof(Fields))]
@@ -226,6 +226,7 @@ public class FieldHelpAndErrorDescriptionTests
                 .Add(c => c.Types, [new OdsTypeOption { Key = "A", Label = "A", Icon = "label", Color = "#888888", Soft = "#88888833" }])
                 .Add(c => c.Help, help).Add(c => c.Error, error))),
             "reference" => As(ctx.Render<OdsReferenceNumberField>(p => p.Add(c => c.Label, "Reference").Add(c => c.Help, help ?? HelpText).Add(c => c.Error, error))),
+            "stepper" => As(ctx.Render<OdsStepperField>(p => p.Add(c => c.Label, "Stepper").Add(c => c.Help, help).Add(c => c.Error, error))),
             _ => throw new ArgumentOutOfRangeException(nameof(field)),
         };
 
