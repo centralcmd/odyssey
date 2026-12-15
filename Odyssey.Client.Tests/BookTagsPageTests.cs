@@ -46,6 +46,7 @@ public class BookTagsPageTests
     private static BunitContext Create()
     {
         var ctx = PageTestContext.Create(AllTagClaims);
+        ctx.UseInteractivity(false);
         var api = new Mock<ITagsApiClient<ExistingBookTag>>();
         api.Setup(t => t.ListAllAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(ApiResult<List<ExistingBookTag>>.Success([Attic], HttpStatusCode.OK));
@@ -58,8 +59,8 @@ public class BookTagsPageTests
         return ctx;
     }
 
-    // OdsTagAdmin loads only in a browser (OperatingSystem.IsBrowser), so the delete flow is pinned in its parts: the
-    // decision (BlockedClausesOf), the page's reader, and the dialog it opens.
+    // OdsTagAdmin loads only when interactive (IRenderInteractivity), and these contexts are not, so the delete
+    // flow is pinned in its parts: the decision (BlockedClausesOf), the page's reader, and the dialog it opens.
 
     [Fact]
     public void A_book_tag_in_use_conflict_becomes_the_count_clause()

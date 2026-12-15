@@ -2,11 +2,14 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using MudBlazor;
 using Odyssey.Dtos.Journal;
+using Odyssey.Client.Services;
 
 namespace Odyssey.Client.Components;
 
 public partial class OdsCustodianSelect
 {
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
+
     /// <summary>Selected contact id (string), or empty/null when there is no custodian.
     /// Bindable via @bind-Value.</summary>
     [Parameter] public string? Value { get; set; }
@@ -148,7 +151,7 @@ public partial class OdsCustodianSelect
     // directly on the input by id instead. The id pair is constant, so this is idempotent.
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

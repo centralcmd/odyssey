@@ -198,9 +198,9 @@ public class NotAuthorizedFallbackTests
     });
 
     /// <summary>
-    /// The shell's re-run after a recovered session (issue #278) sits behind <c>OperatingSystem.IsBrowser()</c>,
-    /// which bUnit cannot satisfy, so the ordering that keeps the app body from rendering behind a gate is
-    /// pinned in source: the gate branch must reset <c>_gateChecked</c> before redirecting, because the
+    /// The shell's re-run after a recovered session (issue #278) sits behind the interactive check
+    /// (<c>IRenderInteractivity</c>), which these renders leave off, so the ordering that keeps the app body from
+    /// rendering behind a gate is pinned in source: the gate branch must reset <c>_gateChecked</c> before redirecting, because the
     /// unavailable pass already set it true.
     /// </summary>
     [Fact]
@@ -226,6 +226,7 @@ public class NotAuthorizedFallbackTests
     private static BunitContext NewContext(SessionApi api, Action<IServiceCollection>? services = null)
     {
         var ctx = new BunitContext();
+        ctx.UseInteractivity(false);
         services?.Invoke(ctx.Services);
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();

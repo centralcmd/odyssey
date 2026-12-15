@@ -30,6 +30,7 @@ public class RecipeTagsPageTests
     private static BunitContext Create()
     {
         var ctx = PageTestContext.Create(AllTagClaims);
+        ctx.UseInteractivity(false);
         var api = new Mock<ITagsApiClient<ExistingRecipeTag>>();
         api.Setup(t => t.ListAllAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(ApiResult<List<ExistingRecipeTag>>.Success([], HttpStatusCode.OK));

@@ -21,9 +21,9 @@ namespace Odyssey.Client.Tests;
 /// tests parse the CSS text and stay green either way — this is the test that pins the wiring.
 /// </para>
 /// <para>
-/// <b>What this tier does not reach:</b> <c>OperatingSystem.IsBrowser()</c> is false under bUnit, so
-/// the browser-only preference load in <c>OnAfterRenderAsync</c> (and the wait for it before the first
-/// write) never runs here. That path is covered by <c>Odyssey.E2ETests.DarkThemeAttributeTests</c>
+/// <b>What this tier does not reach:</b> these contexts register a non-interactive
+/// <c>IRenderInteractivity</c>, so the browser-only preference load in <c>OnAfterRenderAsync</c> (and the
+/// wait for it before the first write) never runs here. That path is covered by <c>Odyssey.E2ETests.DarkThemeAttributeTests</c>
 /// against a real stack. What runs here is the value seeded from <c>Current</c>, every
 /// <c>DarkModeChanged</c>, the de-duplication, disposal and the JS-failure tolerance.
 /// </para>
@@ -36,6 +36,7 @@ public class OdysseyThemeProviderTests
     private static BunitContext NewContext(FakePreferences preferences)
     {
         var ctx = new BunitContext();
+        ctx.UseInteractivity(false);
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();
         ctx.Services.AddSingleton<IUserPreferenceService>(preferences);

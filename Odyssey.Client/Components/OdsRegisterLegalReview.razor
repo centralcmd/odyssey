@@ -1,6 +1,7 @@
 @using Odyssey.ApiClient.Resources
 @using Odyssey.Dtos.Application
 @inject ILegalApiClient Legal
+@inject IRenderInteractivity Interactivity
 
 @*
     OdsRegisterLegalReview — the informational License / Terms of Service review on /register
@@ -100,7 +101,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

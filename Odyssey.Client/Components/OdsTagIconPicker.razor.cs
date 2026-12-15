@@ -3,12 +3,14 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Finance;
+using Odyssey.Client.Services;
 
 namespace Odyssey.Client.Components;
 
 public partial class OdsTagIconPicker : IAsyncDisposable
 {
     [Inject] private IJSRuntime JS { get; set; } = default!;
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
 
     /// <summary>The selected catalogue key, or <c>null</c> for Default. Bindable via @bind-Value.</summary>
     [Parameter] public string? Value { get; set; }
@@ -130,7 +132,7 @@ public partial class OdsTagIconPicker : IAsyncDisposable
             await FocusCellAsync(Math.Max(0, SelectedIndex));
         }
 
-        if (!firstRender || !OperatingSystem.IsBrowser())
+        if (!firstRender || !Interactivity.IsInteractive)
         {
             return;
         }

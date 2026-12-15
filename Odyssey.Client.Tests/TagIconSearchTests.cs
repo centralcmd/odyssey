@@ -15,6 +15,7 @@ public class TagIconSearchTests : IAsyncLifetime
 
     public TagIconSearchTests()
     {
+        ctx.UseInteractivity(false);
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();
     }

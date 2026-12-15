@@ -57,6 +57,7 @@ public class OdsHomeownerAssociationSelectTests
         string? value = null, string? stored = null, string? error = null, string? storedName = null)
     {
         var ctx = new BunitContext();
+        ctx.UseInteractivity(false);
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();
         return ctx.Render<Host>(p => p
