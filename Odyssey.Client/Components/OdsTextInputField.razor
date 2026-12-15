@@ -132,33 +132,9 @@
                      aria-hidden="true">@(Value?.Length ?? 0)/@limit</span>
             : null;
 
-    // Copied deliberately from OdsNumberField rather than reimplemented: the append-never-replace
-    // rule for an external AriaDescribedBy, and the help/error id split, are both non-obvious and
-    // already solved there. Restating them differently is how the two drift.
-    private string? DescribedBy
-    {
-        get
-        {
-            var hasHelp = !string.IsNullOrEmpty(Help);
-            var parts = new List<string>(3);
-            if (!string.IsNullOrEmpty(AriaDescribedBy))
-            {
-                parts.Add(AriaDescribedBy);
-            }
-
-            if (hasHelp)
-            {
-                parts.Add($"{FieldId}-help");
-            }
-
-            if (!string.IsNullOrEmpty(Error))
-            {
-                parts.Add(hasHelp ? $"{FieldId}-help-error" : $"{FieldId}-help");
-            }
-
-            return parts.Count == 0 ? null : string.Join(' ', parts);
-        }
-    }
+    // An external AriaDescribedBy is listed ahead of the shell's help/error ids and never replaces them.
+    private string? DescribedBy => OdsFieldShell.DescribedBy(FieldId,
+        hasHelp: !string.IsNullOrEmpty(Help), hasError: !string.IsNullOrEmpty(Error), before: [AriaDescribedBy]);
 
     private Task OnInput(ChangeEventArgs e)
     {

@@ -80,21 +80,9 @@
 
     private string? ShownError => !string.IsNullOrEmpty(Error) ? Error : Live?.Message;
 
-    // The help stays visible beside an error (Odyssey Design System · ReferenceNumberField), and
-    // OdsFieldShell gives the error its own id only when a help node renders alongside it.
-    private string? DescribedBy
-    {
-        get
-        {
-            var hasHelp = !string.IsNullOrEmpty(Help);
-            var hasError = !string.IsNullOrEmpty(ShownError);
-            if (!hasHelp && !hasError)
-            {
-                return null;
-            }
-            return hasHelp && hasError ? $"{FieldId}-help {FieldId}-help-error" : $"{FieldId}-help";
-        }
-    }
+    // The help stays visible beside an error (Odyssey Design System · ReferenceNumberField).
+    private string? DescribedBy => OdsFieldShell.DescribedBy(FieldId,
+        hasHelp: !string.IsNullOrEmpty(Help), hasError: !string.IsNullOrEmpty(ShownError));
 
     private int Length => (Value ?? string.Empty).Trim().Length;
 

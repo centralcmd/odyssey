@@ -118,35 +118,9 @@
 
     private string CountId => $"{FieldId}-count";
 
-    private string? DescribedBy
-    {
-        get
-        {
-            var ids = new List<string>();
-            if (!string.IsNullOrWhiteSpace(AriaDescribedBy))
-            {
-                ids.AddRange(AriaDescribedBy.Split(' ', StringSplitOptions.RemoveEmptyEntries));
-            }
-
-            var hasHelp = !string.IsNullOrEmpty(Help);
-            var hasError = !string.IsNullOrEmpty(Error);
-            if (hasHelp)
-            {
-                ids.Add($"{FieldId}-help");
-            }
-            // OdsFieldShell gives the error its own id only when a help node renders alongside it.
-            if (hasError)
-            {
-                ids.Add(hasHelp ? $"{FieldId}-help-error" : $"{FieldId}-help");
-            }
-            if (Counted)
-            {
-                ids.Add(CountId);
-            }
-
-            return ids.Count == 0 ? null : string.Join(' ', ids.Distinct(StringComparer.Ordinal));
-        }
-    }
+    private string? DescribedBy => OdsFieldShell.DescribedBy(FieldId,
+        hasHelp: !string.IsNullOrEmpty(Help), hasError: !string.IsNullOrEmpty(Error),
+        before: [AriaDescribedBy], after: [Counted ? CountId : null]);
 
     private RenderFragment? Counter => Counted
         ? @<span class="odc-field-count @(Length >= Max ? "over" : null)">

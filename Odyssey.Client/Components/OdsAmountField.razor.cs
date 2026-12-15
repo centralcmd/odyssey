@@ -140,20 +140,8 @@ public partial class OdsAmountField
     // would override it with a second, competing name.
     private string? EffectiveAriaLabel => string.IsNullOrEmpty(Label) ? AriaLabel : null;
 
-    private string? DescribedBy
-    {
-        get
-        {
-            var hasHelp = HelpContent is not null || !string.IsNullOrEmpty(Help);
-            var hasError = !string.IsNullOrEmpty(Error);
-            if (!hasHelp && !hasError)
-            {
-                return null;
-            }
-            // OdsFieldShell gives the error its own id only when a help node renders alongside it.
-            return hasHelp && hasError ? $"{FieldId}-help {FieldId}-help-error" : $"{FieldId}-help";
-        }
-    }
+    private string? DescribedBy => OdsFieldShell.DescribedBy(FieldId,
+        hasHelp: HelpContent is not null || !string.IsNullOrEmpty(Help), hasError: !string.IsNullOrEmpty(Error));
 
     private Task OnInput(ChangeEventArgs e)
     {
