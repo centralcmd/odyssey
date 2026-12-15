@@ -1,14 +1,13 @@
 using Microsoft.AspNetCore.Components;
 using MudBlazor;
 using Odyssey.Client.Components;
+using Odyssey.Client.Services;
 using Odyssey.Dtos.Journal;
 
 namespace Odyssey.Client.Pages.Calendar;
 
 public partial class ExportCalendarEventsDialog
 {
-    private const int MaxSpanDays = 92;
-
     [Parameter] public bool Open { get; set; }
     [Parameter] public EventCallback<bool> OpenChanged { get; set; }
     [Parameter] public IReadOnlyList<ExistingCalendar> Calendars { get; set; } = [];
@@ -24,6 +23,8 @@ public partial class ExportCalendarEventsDialog
     [Parameter] public string? InitialSearch { get; set; }
 
     [Inject] private IServiceProvider Services { get; set; } = default!;
+
+    [Inject] private IImportLimitsCache ImportLimits { get; set; } = default!;
 
     private static readonly IReadOnlyList<OdsSegmentedOption> _scopeOptions =
     [
@@ -42,6 +43,10 @@ public partial class ExportCalendarEventsDialog
     private bool _focusErrorPending;
     private ElementReference _errorAlert;
     private OdsLiveAnnouncer? _announcer;
+
+    // The administrator's window (issue #518), read through the cache, which answers the shipped default when the load
+    // fails. Submit reads it again, so a range chosen before the load finished is still checked against the live value.
+    private int _maxSpanDays = ImportLimitsCache.Fallback.CalendarIcsMaxAggregateExportWindowDays;
 
     private IReadOnlyCollection<string> _calendarValues => [.. _calendarIds.Select(id => id.ToString())];
 
@@ -63,6 +68,14 @@ public partial class ExportCalendarEventsDialog
         }
 
         _wasOpen = Open;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Open)
+        {
+            _maxSpanDays = (await ImportLimits.GetAsync()).CalendarIcsMaxAggregateExportWindowDays;
+        }
     }
 
     private void OnScopeChanged(string value)
@@ -107,9 +120,10 @@ public partial class ExportCalendarEventsDialog
                     return;
                 }
 
-                if ((t - f).TotalDays > MaxSpanDays)
+                _maxSpanDays = (await ImportLimits.GetAsync()).CalendarIcsMaxAggregateExportWindowDays;
+                if ((t - f).TotalDays > _maxSpanDays)
                 {
-                    SetError($"That date range spans more than {MaxSpanDays} days. Choose a shorter range.");
+                    SetError($"That date range spans more than {_maxSpanDays} days. Choose a shorter range.");
                     return;
                 }
             }

@@ -6,8 +6,8 @@
     but the user can then diverge freely):
       • All events — every event across every calendar the caller can read, bounded by the server's
         MaxVEvents cap.
-      • Filtered   — an explicit From/To window (both required together, span <= 92 days), a Calendars
-        selection, and a search term.
+      • Filtered   — an explicit From/To window (both required together, no longer than the administrator's
+        export window, issue #518), a Calendars selection, and a search term.
     States: Idle · Submitting (button -> "Exporting…", disabled, re-entrant submits blocked) · Error
     (inline OdsAlert, dialog stays open so the user can narrow and retry) · Success (browser downloads,
     dialog closes).
@@ -40,7 +40,7 @@
             else
             {
                 <div class="cal-exp-filters">
-                    <OdsFieldShell Label="Date range" HtmlFor="cal-exp-daterange" Help="@($"Both dates together · up to {MaxSpanDays} days")">
+                    <OdsFieldShell Label="Date range" HtmlFor="cal-exp-daterange" Help="@($"Both dates together · up to {_maxSpanDays} days")">
                         <div class="cal-exp-range">
                             <OdsDateField AriaLabel="From date" DescribedBy="cal-exp-daterange-help" Value="_from" ValueChanged="@(v => { _from = v; _error = null; })" />
                             <span class="cal-exp-range-sep" aria-hidden="true">→</span>
