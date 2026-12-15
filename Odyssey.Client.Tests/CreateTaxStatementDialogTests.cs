@@ -62,30 +62,30 @@ public sealed class CreateTaxStatementDialogTests : IAsyncLifetime
     public async Task DisposeAsync() => await ctx.DisposeAsync();
 
     [Fact]
-    public void An_emptied_name_is_refused_with_the_fields_error_and_calls_no_api()
+    public async Task An_emptied_name_is_refused_with_the_fields_error_and_calls_no_api()
     {
         var cut = Render();
 
-        Field(cut, "Statement name").Find("input").Input(string.Empty);
-        Submit(cut);
+        await TypeAsync(cut, "Statement name", "input", string.Empty);
+        await SubmitAsync(cut);
 
         cut.WaitForAssertion(() => Assert.Contains(NameError, cut.Markup, StringComparison.Ordinal));
         taxStatements.Verify(t => t.CreateAsync(It.IsAny<NewTaxStatement>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
-    public void A_typed_name_clears_the_error()
+    public async Task A_typed_name_clears_the_error()
     {
         // Not interactive: no base currency, so the second save stops at that check and the dialog
         // stays open, which is what lets the cleared error be observed rather than a closed dialog.
         ctx.UseInteractivity(false);
         var cut = Render();
-        Field(cut, "Statement name").Find("input").Input(string.Empty);
-        Submit(cut);
+        await TypeAsync(cut, "Statement name", "input", string.Empty);
+        await SubmitAsync(cut);
         cut.WaitForAssertion(() => Assert.Contains(NameError, cut.Markup, StringComparison.Ordinal));
 
-        Field(cut, "Statement name").Find("input").Input("Tax year 2025 (amended)");
-        Submit(cut);
+        await TypeAsync(cut, "Statement name", "input", "Tax year 2025 (amended)");
+        await SubmitAsync(cut);
 
         cut.WaitForAssertion(() => Assert.DoesNotContain(NameError, cut.Markup, StringComparison.Ordinal));
         Assert.NotEmpty(cut.FindAll(".ods-modal"));
@@ -103,13 +103,13 @@ public sealed class CreateTaxStatementDialogTests : IAsyncLifetime
     }
 
     [Fact]
-    public void The_entered_name_and_notes_reach_the_create_call()
+    public async Task The_entered_name_and_notes_reach_the_create_call()
     {
         var cut = Render();
 
-        Field(cut, "Statement name").Find("input").Input("  Tax year 2025 (amended)  ");
-        Field(cut, "Notes").Find("textarea").Input("  Line one\nLine two  ");
-        Submit(cut);
+        await TypeAsync(cut, "Statement name", "input", "  Tax year 2025 (amended)  ");
+        await TypeAsync(cut, "Notes", "textarea", "  Line one\nLine two  ");
+        await SubmitAsync(cut);
 
         cut.WaitForAssertion(() => taxStatements.Verify(t => t.CreateAsync(
             It.Is<NewTaxStatement>(n => n.Name == "Tax year 2025 (amended)"
@@ -128,8 +128,15 @@ public sealed class CreateTaxStatementDialogTests : IAsyncLifetime
     private static IRenderedComponent<OdsField> Field(IRenderedComponent<Host> cut, string label) =>
         cut.FindComponents<OdsField>().Single(f => f.Instance.Label == label);
 
-    private static void Submit(IRenderedComponent<Host> cut) =>
-        cut.FindAll(".ods-modal button").Single(b => b.TextContent.Trim().EndsWith("Create statement", StringComparison.Ordinal)).Click();
+    // Every find-then-act below runs on the renderer's dispatcher, so no render can land between the
+    // find and the event and leave it dispatching to a re-issued handler id (bUnit
+    // UnknownEventHandlerIdException), the pattern TableSaveOutcomeTests documents.
+    private static Task TypeAsync(IRenderedComponent<Host> cut, string label, string element, string text) =>
+        cut.InvokeAsync(() => Field(cut, label).Find(element).Input(text));
+
+    private static Task SubmitAsync(IRenderedComponent<Host> cut) =>
+        cut.InvokeAsync(() => cut.FindAll(".ods-modal button")
+            .Single(b => b.TextContent.Trim().EndsWith("Create statement", StringComparison.Ordinal)).Click());
 
     private sealed class SignedOut : AuthenticationStateProvider
     {

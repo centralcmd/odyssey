@@ -26,6 +26,7 @@ namespace Odyssey.Client.Tests;
 public sealed class CreateAccountDialogTests : IAsyncLifetime
 {
     private const string NameError = "Give the account a name.";
+    private const string TypeError = "Pick an account type.";
 
     private readonly BunitContext ctx = new();
     private readonly Mock<IAccountsApiClient> accounts = new();
@@ -63,27 +64,32 @@ public sealed class CreateAccountDialogTests : IAsyncLifetime
     public async Task DisposeAsync() => await ctx.DisposeAsync();
 
     [Fact]
-    public void An_empty_name_is_refused_with_the_fields_error_and_calls_no_api()
+    public async Task An_empty_name_is_refused_with_the_fields_error_and_calls_no_api()
     {
         var cut = Render();
 
-        Submit(cut);
+        await SubmitAsync(cut);
 
         cut.WaitForAssertion(() => Assert.Contains(NameError, cut.Markup, StringComparison.Ordinal));
         accounts.Verify(a => a.CreateAsync(It.IsAny<NewAccount>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
-    public void A_typed_name_clears_the_error()
+    public async Task A_typed_name_clears_the_error()
     {
         var cut = Render();
-        Submit(cut);
+        await SubmitAsync(cut);
         cut.WaitForAssertion(() => Assert.Contains(NameError, cut.Markup, StringComparison.Ordinal));
 
-        Input(cut, "Account name").Input("Everyday Checking");
-        Submit(cut);
+        await TypeAsync(cut, "Account name", "Everyday Checking");
+        await SubmitAsync(cut);
 
-        cut.WaitForAssertion(() => Assert.DoesNotContain(NameError, cut.Markup, StringComparison.Ordinal));
+        // No type is picked, so this save stops at the type check and the dialog stays open: the name
+        // error is gone from an open dialog, not from a closed one.
+        cut.WaitForAssertion(() => Assert.Contains(TypeError, cut.Markup, StringComparison.Ordinal));
+        Assert.DoesNotContain(NameError, cut.Markup, StringComparison.Ordinal);
+        Assert.NotEmpty(cut.FindAll(".ods-modal"));
+        accounts.Verify(a => a.CreateAsync(It.IsAny<NewAccount>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -95,14 +101,23 @@ public sealed class CreateAccountDialogTests : IAsyncLifetime
     }
 
     [Fact]
-    public void The_entered_values_reach_the_create_call()
+    public void The_description_keeps_its_256_character_cap()
     {
         var cut = Render();
 
-        Input(cut, "Account name").Input("  Everyday Checking  ");
-        Input(cut, "Account number").Input("1234.56.78901");
-        PickType(cut, "Checking");
-        Submit(cut);
+        var description = cut.FindComponents<OdsNoteField>().Single(f => f.Instance.Label == "Description");
+        Assert.Equal("256", description.Find("textarea").GetAttribute("maxlength"));
+    }
+
+    [Fact]
+    public async Task The_entered_values_reach_the_create_call()
+    {
+        var cut = Render();
+
+        await TypeAsync(cut, "Account name", "  Everyday Checking  ");
+        await TypeAsync(cut, "Account number", "1234.56.78901");
+        await PickTypeAsync(cut, "Checking");
+        await SubmitAsync(cut);
 
         cut.WaitForAssertion(() => accounts.Verify(a => a.CreateAsync(
             It.Is<NewAccount>(n => n.Name == "Everyday Checking"
@@ -122,15 +137,25 @@ public sealed class CreateAccountDialogTests : IAsyncLifetime
     private static AngleSharp.Dom.IElement Input(IRenderedComponent<Host> cut, string label) =>
         cut.FindComponents<OdsField>().Single(f => f.Instance.Label == label).Find("input");
 
-    private static void PickType(IRenderedComponent<Host> cut, string label)
+    // Every find-then-act below runs on the renderer's dispatcher, so no render can land between the
+    // find and the event and leave it dispatching to a re-issued handler id (bUnit
+    // UnknownEventHandlerIdException), the pattern TableSaveOutcomeTests documents.
+    private static Task TypeAsync(IRenderedComponent<Host> cut, string label, string text) =>
+        cut.InvokeAsync(() => Input(cut, label).Input(text));
+
+    private static async Task PickTypeAsync(IRenderedComponent<Host> cut, string label)
     {
-        cut.FindComponent<OdsAccountTypeSelect>().Find("button[aria-haspopup]").Click();
-        cut.WaitForAssertion(() => cut.FindAll("[role=menuitemradio]")
-            .Single(o => o.QuerySelector(".odc-typesel-lab")?.TextContent == label).Click());
+        await cut.InvokeAsync(() => cut.FindComponent<OdsAccountTypeSelect>().Find("button[aria-haspopup]").Click());
+        cut.WaitForAssertion(() => Assert.Contains(cut.FindAll("[role=menuitemradio]"), o => OptionLabel(o) == label));
+        await cut.InvokeAsync(() => cut.FindAll("[role=menuitemradio]").Single(o => OptionLabel(o) == label).Click());
     }
 
-    private static void Submit(IRenderedComponent<Host> cut) =>
-        cut.FindAll(".ods-modal button").Single(b => b.TextContent.Trim().EndsWith("Create account", StringComparison.Ordinal)).Click();
+    private static string? OptionLabel(AngleSharp.Dom.IElement option) =>
+        option.QuerySelector(".odc-typesel-lab")?.TextContent;
+
+    private static Task SubmitAsync(IRenderedComponent<Host> cut) =>
+        cut.InvokeAsync(() => cut.FindAll(".ods-modal button")
+            .Single(b => b.TextContent.Trim().EndsWith("Create account", StringComparison.Ordinal)).Click());
 
     private sealed class SignedOut : AuthenticationStateProvider
     {
