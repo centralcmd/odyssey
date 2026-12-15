@@ -84,6 +84,20 @@ public class IdentityStartupGuardTests
         Assert.Equal([PasswordResetLogging.ResetRoute], marked);
     }
 
+    /// <summary>The 2FA session refresh lands on <c>/manage/2fa</c> and on nothing else, on the real group.</summary>
+    [Fact]
+    public void OnlyTheTwoFactorRoute_IsMarkedForTheSessionRefresh()
+    {
+        using var factory = new ApiFactory();
+
+        var marked = RouteEndpoints(factory)
+            .Where(endpoint => endpoint.Metadata.GetMetadata<TwoFactorSessionRefreshMetadata>() is not null)
+            .Select(endpoint => endpoint.RoutePattern.RawText ?? string.Empty)
+            .ToArray();
+
+        Assert.Equal([TwoFactorSessionRefresh.TwoFactorRoute], marked);
+    }
+
     private static IEnumerable<RouteEndpoint> RouteEndpoints(ApiFactory factory) =>
         factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>();
 
@@ -91,7 +105,8 @@ public class IdentityStartupGuardTests
         factory.Logs.Entries.Where(entry =>
             entry.Level >= LogLevel.Error
             && (entry.Category == typeof(IdentityRateLimiting).FullName
-                || entry.Category == typeof(PasswordResetLogging).FullName));
+                || entry.Category == typeof(PasswordResetLogging).FullName
+                || entry.Category == typeof(TwoFactorSessionRefresh).FullName));
 
     private sealed class ApiFactory : WebApplicationFactory<Program>
     {
