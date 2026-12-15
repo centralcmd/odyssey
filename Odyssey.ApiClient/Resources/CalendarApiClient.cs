@@ -20,9 +20,6 @@ public interface ICalendarApiClient
     /// picker, and Manage Calendars).</summary>
     Task<ApiResult<List<ExistingCalendar>>> ListCalendarsAsync(CancellationToken ct = default);
 
-    /// <summary>Lists events overlapping the [from, to) window (max 92 days, enforced server-side).</summary>
-    Task<ApiResult<List<ExistingCalendarEvent>>> ListEventsAsync(DateTime from, DateTime to, CancellationToken ct = default);
-
     /// <summary>
     /// Lists the events overlapping the <c>[from, to)</c> instants, matching and ordering floating events by their
     /// wall-clock in <paramref name="viewTimeZoneId"/> (issue #519 v3 §A); null is <c>UTC</c>.
@@ -33,12 +30,9 @@ public interface ICalendarApiClient
     /// <summary>Loads one event. Null on failure.</summary>
     Task<ExistingCalendarEvent?> GetEventAsync(Guid id, CancellationToken ct = default);
 
-    /// <summary>Loads one recurrence pattern (the series template/rule). Null on failure.</summary>
-    Task<ExistingRecurrencePattern?> GetPatternAsync(Guid id, CancellationToken ct = default);
-
     /// <summary>
-    /// Loads one series and says how the read went: unlike <see cref="GetPatternAsync"/>, a <c>404</c> (gone) is told
-    /// apart from a <c>5xx</c>, a <c>403</c> or a lost connection (PR #528 frontend review).
+    /// Loads one series and says how the read went: a <c>404</c> (gone) is told apart from a <c>5xx</c>, a <c>403</c>
+    /// or a lost connection, so a caller never mistakes a failed read for a deleted series (issue #532).
     /// </summary>
     Task<ApiResult<ExistingRecurrencePattern>> GetPatternResultAsync(Guid id, CancellationToken ct = default);
 
@@ -47,12 +41,6 @@ public interface ICalendarApiClient
 
     /// <summary>The absolute URL of the calendar export, for the browser to download itself.</summary>
     string ExportUrl(Guid calendarId);
-
-    /// <summary>Imports an <c>.ics</c> file into an existing calendar (multipart). With
-    /// <paramref name="allowRemovals"/> an event or series the file marks cancelled is removed, which needs
-    /// <c>calendar.delete</c> (issue #516 §8.4).</summary>
-    Task<ApiResult<IcsImportResult>> ImportAsync(
-        Guid calendarId, ApiUpload file, bool allowRemovals = false, CancellationToken ct = default);
 
     /// <summary>
     /// Imports an <c>.ics</c> file, reading its floating times in <paramref name="defaultTimeZoneId"/> when one is sent
@@ -112,14 +100,6 @@ public interface ICalendarApiClient
     /// <summary>The absolute URL of the aggregate export with the window read in <paramref name="viewTimeZoneId"/>.</summary>
     string ExportAggregateUrl(
         DateTime? from, DateTime? to, IReadOnlyCollection<Guid>? calendarIds, string? search, string? viewTimeZoneId);
-
-    /// <summary>Runs the aggregate export's checks for the same query and reports its counts (issue #516 §5).</summary>
-    Task<ApiResult<CalendarIcsExportSummary>> SummarizeAggregateExportAsync(
-        DateTime? from, DateTime? to, IReadOnlyCollection<Guid>? calendarIds, string? search,
-        CancellationToken ct = default);
-
-    /// <summary>The absolute URL of the aggregate export for the same query.</summary>
-    string ExportAggregateUrl(DateTime? from, DateTime? to, IReadOnlyCollection<Guid>? calendarIds, string? search);
 
     Task<ApiResult> CreateCalendarAsync(NewCalendar calendar, CancellationToken ct = default);
 
@@ -198,10 +178,6 @@ public sealed class CalendarApiClient(IOdysseyApi api) : ICalendarApiClient
     public Task<ApiResult<List<ExistingCalendar>>> ListCalendarsAsync(CancellationToken ct = default) =>
         api.GetAllAsync<ExistingCalendar>(PagedQuery.For(CalendarsBase).Build(), ct);
 
-    public Task<ApiResult<List<ExistingCalendarEvent>>> ListEventsAsync(DateTime from, DateTime to, CancellationToken ct = default) =>
-        api.GetAllAsync<ExistingCalendarEvent>(
-            PagedQuery.For(EventsBase).Add("from", from).Add("to", to).Build(), ct);
-
     public Task<ApiResult<List<ExistingCalendarEvent>>> ListEventsAsync(
         DateTime from, DateTime to, string? viewTimeZoneId, CancellationToken ct = default)
     {
@@ -222,22 +198,10 @@ public sealed class CalendarApiClient(IOdysseyApi api) : ICalendarApiClient
     public Task<ApiResult<ExistingRecurrencePattern>> GetPatternResultAsync(Guid id, CancellationToken ct = default) =>
         api.GetAsync<ExistingRecurrencePattern>($"{PatternsBase}/{id}", ct);
 
-    public async Task<ExistingRecurrencePattern?> GetPatternAsync(Guid id, CancellationToken ct = default) =>
-        (await api.GetAsync<ExistingRecurrencePattern>($"{PatternsBase}/{id}", ct)).Value;
-
     public Task<ApiResult<CalendarIcsExportSummary>> SummarizeExportAsync(Guid calendarId, CancellationToken ct = default) =>
         api.GetAsync<CalendarIcsExportSummary>($"{CalendarsBase}/{calendarId}/ics/summary", ct);
 
     public string ExportUrl(Guid calendarId) => Absolute($"{CalendarsBase}/{calendarId}/ics");
-
-    public Task<ApiResult<IcsImportResult>> ImportAsync(
-        Guid calendarId, ApiUpload file, bool allowRemovals = false, CancellationToken ct = default) =>
-        api.UploadAsync<IcsImportResult>(
-            $"{CalendarsBase}/{calendarId}/ics",
-            string.IsNullOrWhiteSpace(file.FileName) ? file with { FileName = "calendar.ics" } : file,
-            contentTypeOverride: "text/calendar",
-            ct: ct,
-            fields: allowRemovals ? [new KeyValuePair<string, string>("allowRemovals", "true")] : null);
 
     public Task<ApiResult<IcsImportResult>> ImportAsync(
         Guid calendarId, ApiUpload file, bool allowRemovals, string? defaultTimeZoneId, CancellationToken ct = default)
@@ -298,14 +262,6 @@ public sealed class CalendarApiClient(IOdysseyApi api) : ICalendarApiClient
         Absolute($"{PatternsBase}/{patternId}/ics{AttachmentsQuery(attachments)}");
 
     public Task<ApiResult<CalendarIcsExportSummary>> SummarizeAggregateExportAsync(
-        DateTime? from, DateTime? to, IReadOnlyCollection<Guid>? calendarIds, string? search,
-        CancellationToken ct = default) =>
-        api.GetAsync<CalendarIcsExportSummary>(AggregateQuery("ics/summary", from, to, calendarIds, search), ct);
-
-    public string ExportAggregateUrl(DateTime? from, DateTime? to, IReadOnlyCollection<Guid>? calendarIds, string? search) =>
-        Absolute(AggregateQuery("ics", from, to, calendarIds, search));
-
-    public Task<ApiResult<CalendarIcsExportSummary>> SummarizeAggregateExportAsync(
         DateTime? from, DateTime? to, IReadOnlyCollection<Guid>? calendarIds, string? search, string? viewTimeZoneId,
         CancellationToken ct = default) =>
         api.GetAsync<CalendarIcsExportSummary>(
@@ -330,7 +286,7 @@ public sealed class CalendarApiClient(IOdysseyApi api) : ICalendarApiClient
     // append.
     private static string AggregateQuery(
         string path, DateTime? from, DateTime? to, IReadOnlyCollection<Guid>? calendarIds, string? search,
-        string? viewTimeZoneId = null)
+        string? viewTimeZoneId)
     {
         var parts = new List<string>();
         if (!string.IsNullOrWhiteSpace(viewTimeZoneId))

@@ -203,7 +203,23 @@ public partial class CalendarEventDialog
             return;
         }
 
-        await LoadPatternAsync(patternId);
+        // The draft is discarded only for a series that was read: a 404 closes as gone, and any other failure keeps the
+        // draft and the conflict alert, which says the read failed (issue #532).
+        var result = await CalendarApi.GetPatternResultAsync(patternId);
+        if (result.Status == HttpStatusCode.NotFound)
+        {
+            await CloseGoneAsync();
+            return;
+        }
+
+        if (!result.IsSuccess || result.Value is not { } pattern)
+        {
+            _conflictReadError = CalendarEventCopy.ConflictReadFailed(result.Error);
+            _focusAlert = true;
+            return;
+        }
+
+        ApplyPattern(pattern);
         _conflictVersion = null;
         _conflictReadError = null;
         _focusSave = true;

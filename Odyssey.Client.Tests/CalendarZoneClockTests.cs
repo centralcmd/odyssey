@@ -207,7 +207,7 @@ public class CalendarZoneClockTests
         await using var ctx = PageTestContext.Create();
         ctx.Services.AddMudServices(config => SnackbarDefaults.Configure(config.SnackbarConfiguration));
         var calendar = new Mock<Odyssey.ApiClient.Resources.ICalendarApiClient> { DefaultValueProvider = new PageTestContext.EmptySuccess() };
-        calendar.Setup(c => c.GetPatternAsync(PatternId, It.IsAny<CancellationToken>())).ReturnsAsync(Series(new DateTime(2026, 6, 1, 18, 0, 0), "Europe/Oslo"));
+        calendar.Setup(c => c.GetPatternResultAsync(PatternId, It.IsAny<CancellationToken>())).ReturnsPattern(Series(new DateTime(2026, 6, 1, 18, 0, 0), "Europe/Oslo"));
         calendar.Setup(c => c.PreviewPatternAsync(PatternId, It.IsAny<NewRecurrencePattern>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Ok(new RecurrencePatternPreview { Version = LoadedVersion }));
         calendar.Setup(c => c.UpdatePatternWithResultAsync(PatternId, It.IsAny<NewRecurrencePattern>(), It.IsAny<CancellationToken>()))

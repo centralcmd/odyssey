@@ -217,8 +217,8 @@ public class CalendarTimeZoneDialogTests
     private static Harness OpenSeries(ExistingRecurrencePattern? pattern = null, string viewer = "Europe/Oslo", bool canUpdate = true)
     {
         var h = new Harness(viewer, canUpdate);
-        h.Calendar.Setup(c => c.GetPatternAsync(PatternId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(pattern ?? Series(new DateTime(2026, 6, 1, 18, 0, 0), "Europe/Oslo"));
+        h.Calendar.Setup(c => c.GetPatternResultAsync(PatternId, It.IsAny<CancellationToken>()))
+            .ReturnsPattern(pattern ?? Series(new DateTime(2026, 6, 1, 18, 0, 0), "Europe/Oslo"));
         return h.Open(CalendarEventDialogMode.Series);
     }
 
@@ -806,6 +806,92 @@ public class CalendarTimeZoneDialogTests
         Assert.Equal(LoadedVersion, h.SeriesWrites[1].ExpectedVersion);
     }
 
+    // ── Issue #532: the series read at open keeps its status ─────────────────
+
+    private static ApiResult<ExistingRecurrencePattern> FailedRead(HttpStatusCode status) =>
+        status == 0
+            ? ApiResult<ExistingRecurrencePattern>.Failure(new HttpRequestException("Network down."))
+            : Fail<ExistingRecurrencePattern>(status, "Read failed.");
+
+    [Fact] // Issue #532: a series deleted before its dialog opens closes as gone, with the persistent not-found toast
+    public async Task Opening_a_deleted_series_closes_with_the_not_found_toast()
+    {
+        await using var h = new Harness("Europe/Oslo");
+        h.Calendar.Setup(c => c.GetPatternResultAsync(PatternId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(FailedRead(HttpStatusCode.NotFound));
+
+        h.Open(CalendarEventDialogMode.Series);
+
+        h.Cut.WaitForAssertion(() => Assert.Equal([false], h.OpenChanges));
+        var toast = Assert.Single(h.Context.Toasts);
+        Assert.Equal((CalendarEventCopy.NotFound, true), (toast.Message, toast.RequireInteraction));
+    }
+
+    [Theory] // Issue #532: any other failed read keeps the dialog open, says the read failed and never saves an empty form
+    [InlineData(HttpStatusCode.InternalServerError)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    [InlineData((HttpStatusCode)0)]
+    public async Task Opening_a_series_whose_read_fails_keeps_the_dialog_open_with_save_unavailable(HttpStatusCode status)
+    {
+        await using var h = new Harness("Europe/Oslo");
+        h.Calendar.Setup(c => c.GetPatternResultAsync(PatternId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(FailedRead(status));
+        h.PreviewReturns(0, 0);
+        h.PutReturns(Updated());
+
+        h.Open(CalendarEventDialogMode.Series);
+
+        var alert = h.Cut.WaitForElement("#" + CalendarEventDialog.AlertId);
+        Assert.Contains("This series couldn't be loaded", alert.TextContent, StringComparison.Ordinal);
+        Assert.Equal("alert", alert.GetAttribute("role"));
+        Assert.Empty(h.OpenChanges);
+        Assert.Empty(h.Context.Toasts);
+        Assert.Equal("true", h.Button("Save series").GetAttribute("aria-disabled"));
+
+        h.Save();
+
+        Assert.Empty(h.Previews);
+        Assert.Empty(h.SeriesWrites);
+    }
+
+    [Theory] // Issue #532: Reload series after a conflict discards the draft only for a series it could read
+    [InlineData(HttpStatusCode.InternalServerError)]
+    [InlineData((HttpStatusCode)0)]
+    public async Task Reload_series_whose_read_fails_keeps_the_draft_and_the_conflict_alert(HttpStatusCode status)
+    {
+        await using var h = OpenSeries();
+        h.PreviewReturns(0, 0, version: OtherVersion);
+        await h.SetTitle("Choir (moved)");
+        h.Save();
+        h.Cut.WaitForElement("#" + CalendarEventDialog.AlertId);
+        h.Calendar.Setup(c => c.GetPatternResultAsync(PatternId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(FailedRead(status));
+
+        h.Button("Reload series").Click();
+
+        h.Cut.WaitForAssertion(() => Assert.Contains("The latest version couldn't be loaded",
+            h.Cut.Find("#" + CalendarEventDialog.AlertId).TextContent, StringComparison.Ordinal));
+        Assert.Contains(CalendarEventCopy.Conflict, h.Cut.Find("#" + CalendarEventDialog.AlertId).TextContent, StringComparison.Ordinal);
+        Assert.Equal("Choir (moved)", h.Title);
+        Assert.Empty(h.OpenChanges);
+    }
+
+    [Fact] // Issue #532: Reload series on a series deleted meanwhile closes as gone
+    public async Task Reload_series_on_a_deleted_series_closes_with_the_not_found_toast()
+    {
+        await using var h = OpenSeries();
+        h.PreviewReturns(0, 0, version: OtherVersion);
+        h.Save();
+        h.Cut.WaitForElement("#" + CalendarEventDialog.AlertId);
+        h.Calendar.Setup(c => c.GetPatternResultAsync(PatternId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(FailedRead(HttpStatusCode.NotFound));
+
+        h.Button("Reload series").Click();
+
+        h.Cut.WaitForAssertion(() => Assert.Equal([false], h.OpenChanges));
+        Assert.Equal(CalendarEventCopy.NotFound, Assert.Single(h.Context.Toasts).Message);
+    }
+
     [Fact] // PR #528 accessibility (WCAG 4.1.3): the unmatched-zone error is announced once as it appears on blur
     public async Task The_unmatched_zone_error_is_announced_once_when_it_appears()
     {
@@ -833,8 +919,8 @@ public class CalendarTimeZoneDialogTests
         await using var context = new CalendarIcsTestContext { ViewerZone = "Europe/Oslo" };
         context.Calendar.Setup(c => c.GetEventAsync(EventId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Zoned(new DateTime(2026, 6, 8, 18, 0, 0), "Europe/Oslo", e => { e.Title = "Choir — concert"; e.RecurrencePatternId = PatternId; }));
-        context.Calendar.Setup(c => c.GetPatternAsync(PatternId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Series(new DateTime(2026, 6, 1, 18, 0, 0), "Europe/Oslo"));
+        context.Calendar.Setup(c => c.GetPatternResultAsync(PatternId, It.IsAny<CancellationToken>()))
+            .ReturnsPattern(Series(new DateTime(2026, 6, 1, 18, 0, 0), "Europe/Oslo"));
         context.Calendar.Setup(c => c.PreviewPatternAsync(PatternId, It.IsAny<NewRecurrencePattern>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Ok(new RecurrencePatternPreview { Version = LoadedVersion, DroppedOverrideCount = 1 }));
         var mode = CalendarEventDialogMode.Edit;

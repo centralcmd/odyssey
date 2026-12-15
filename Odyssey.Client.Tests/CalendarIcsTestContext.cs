@@ -41,8 +41,6 @@ internal sealed class CalendarIcsTestContext : IAsyncDisposable
         Calendar.Setup(c => c.ExportUrl(It.IsAny<Guid>())).Returns((Guid id) => $"http://api.test/api/calendars/{id}/ics");
         Calendar.Setup(c => c.ExportEventUrl(It.IsAny<Guid>())).Returns((Guid id) => $"http://api.test/api/calendar-events/{id}/ics");
         Calendar.Setup(c => c.ExportPatternUrl(It.IsAny<Guid>())).Returns((Guid id) => $"http://api.test/api/recurrence-patterns/{id}/ics");
-        Calendar.Setup(c => c.ExportAggregateUrl(It.IsAny<DateTime?>(), It.IsAny<DateTime?>(), It.IsAny<IReadOnlyCollection<Guid>?>(), It.IsAny<string?>()))
-            .Returns("http://api.test/api/calendar-events/ics");
         Calendar.Setup(c => c.ExportAggregateUrl(It.IsAny<DateTime?>(), It.IsAny<DateTime?>(), It.IsAny<IReadOnlyCollection<Guid>?>(), It.IsAny<string?>(), It.IsAny<string?>()))
             .Returns("http://api.test/api/calendar-events/ics");
         Calendar.Setup(c => c.ImportUrl(It.IsAny<Guid>())).Returns((Guid id) => $"http://api.test/api/calendars/{id}/ics");
