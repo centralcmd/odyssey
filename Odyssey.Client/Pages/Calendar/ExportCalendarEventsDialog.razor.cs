@@ -123,7 +123,7 @@ public partial class ExportCalendarEventsDialog
                 _maxSpanDays = (await ImportLimits.GetAsync()).CalendarIcsMaxAggregateExportWindowDays;
                 if ((t - f).TotalDays > _maxSpanDays)
                 {
-                    SetError($"That date range spans more than {_maxSpanDays} days. Choose a shorter range.");
+                    SetError($"That date range spans more than {Days(_maxSpanDays)}. Choose a shorter range.");
                     return;
                 }
             }
@@ -160,6 +160,8 @@ public partial class ExportCalendarEventsDialog
             _busy = false;
         }
     }
+
+    private static string Days(int count) => count == 1 ? "1 day" : $"{count} days";
 
     private void SetError(string message)
     {

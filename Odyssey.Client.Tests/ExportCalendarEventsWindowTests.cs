@@ -86,6 +86,41 @@ public class ExportCalendarEventsWindowTests
         VerifySummarized(context, Times.Never());
     }
 
+    [Theory] // The boundary matches the server's (to - from).TotalDays > window: exactly the window passes, one more is refused
+    [InlineData(30, true)]
+    [InlineData(31, false)]
+    public async Task A_range_of_exactly_the_window_is_accepted_and_one_day_more_is_refused(int spanDays, bool accepted)
+    {
+        await using var context = new CalendarIcsTestContext { CurrentLimits = ImportLimitsCache.Fallback with { CalendarIcsMaxAggregateExportWindowDays = 30 } };
+        context.Calendar.Setup(c => c.SummarizeAggregateExportAsync(It.IsAny<DateTime?>(), It.IsAny<DateTime?>(),
+                It.IsAny<IReadOnlyCollection<Guid>?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Ok(Counts(1)));
+        var cut = Dialog(context, spanDays);
+
+        Export(cut).Click();
+
+        if (accepted)
+        {
+            cut.WaitForAssertion(() => Assert.Single(context.Transfer.Downloads));
+        }
+        else
+        {
+            cut.WaitForAssertion(() => Assert.Contains("more than 30 days", cut.Find(".cal-exp-form .mud-alert").TextContent, StringComparison.Ordinal));
+            VerifySummarized(context, Times.Never());
+        }
+    }
+
+    [Fact] // A one-day window reads in the singular
+    public async Task A_one_day_window_reads_in_the_singular()
+    {
+        await using var context = new CalendarIcsTestContext { CurrentLimits = ImportLimitsCache.Fallback with { CalendarIcsMaxAggregateExportWindowDays = 1 } };
+        var cut = Dialog(context, 2);
+
+        cut.WaitForAssertion(() => Assert.EndsWith("up to 1 day", cut.Find("#cal-exp-daterange-help").TextContent.Trim(), StringComparison.Ordinal));
+        Export(cut).Click();
+        cut.WaitForAssertion(() => Assert.Contains("more than 1 day.", cut.Find(".cal-exp-form .mud-alert").TextContent, StringComparison.Ordinal));
+    }
+
     [Fact] // The field's help names the live window, not the shipped default
     public async Task The_date_range_help_names_the_live_window()
     {

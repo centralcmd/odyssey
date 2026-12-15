@@ -40,7 +40,7 @@
             else
             {
                 <div class="cal-exp-filters">
-                    <OdsFieldShell Label="Date range" HtmlFor="cal-exp-daterange" Help="@($"Both dates together · up to {_maxSpanDays} days")">
+                    <OdsFieldShell Label="Date range" HtmlFor="cal-exp-daterange" Help="@($"Both dates together · up to {Days(_maxSpanDays)}")">
                         <div class="cal-exp-range">
                             <OdsDateField AriaLabel="From date" DescribedBy="cal-exp-daterange-help" Value="_from" ValueChanged="@(v => { _from = v; _error = null; })" />
                             <span class="cal-exp-range-sep" aria-hidden="true">→</span>
