@@ -28,6 +28,9 @@ public static class ScalarLockdown
 {
     public const string Title = "Odyssey API";
 
+    /// <summary>The one "try it" server: relative, so it resolves under the docs page's own origin and base path.</summary>
+    internal const string RelativeServerUrl = "/";
+
     internal const string PoweredByLinkCss = "a[href^=\"https://scalar.com/\"] { display: none !important; }";
 
     public static void Apply(ScalarOptions options)
@@ -40,8 +43,12 @@ public static class ScalarLockdown
         options.AddDocument(OpenApiDocumentRegistration.DocumentName);
 
         // "Try it" goes to the page's own origin and base path; the document carries no servers (see
-        // OpenApiDocumentRegistration), so nothing reflected from a Host header can redirect it.
+        // OpenApiDocumentRegistration), so nothing reflected from a Host header can redirect it. Scalar prefixes the
+        // dynamic base (origin + base path) only to a RELATIVE server: with none it falls back to the bare origin, so
+        // behind nginx's /api/ prefix every "try it" request missed the API and was answered 404 by the SPA. One
+        // constant relative server, the same "/" OpenAPI 3.1 implies for a document without servers, fixes that.
         options.DynamicBaseServerUrl = true;
+        options.AddServer(RelativeServerUrl);
         options.ProxyUrl = null;
 
         options.DisableDefaultFonts();

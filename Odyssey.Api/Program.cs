@@ -647,6 +647,10 @@ identityApi.LogPasswordResetCompletion(
 // /api/account. Whether the block landed is checked, fail-fast, at the bottom of this file.
 identityApi.BlockManageInfoWrites();
 
+// POST /manage/2fa rotates the security stamp (a first key, a key reset, 2FA on or off) without re-issuing the
+// caller's cookie, which signed the user out a minute after first opening the Account page. Checked below.
+identityApi.RefreshSessionAfterTwoFactorChange();
+
 // API documentation (issue #569): the OpenAPI document at /openapi/v1.json and the Scalar reference at
 // /scalar/v1. On by default in Development, elsewhere only when ApiDocs:Enabled says so — and NEVER in
 // Production (issue #451 §1.3): the environment check is the half that cannot be forgotten in an env file.
@@ -775,7 +779,7 @@ else
 // has been applied — and materialized once, because enumerating a data source rebuilds its endpoints
 // and re-runs every convention on them.
 //
-// All three are read from the BUILT endpoints rather than from an IEndpointConventionBuilder.Finally
+// They are all read from the BUILT endpoints rather than from an IEndpointConventionBuilder.Finally
 // convention: RouteEndpointDataSource applies group conventions and then group finally conventions per
 // endpoint, so a Finally-based report would fire against the first endpoint built and log a false
 // "route not found" on every boot. See IdentityRateLimiting.ValidateMailEndpointRateLimiting.
@@ -792,6 +796,8 @@ PasswordResetLogging.ValidatePasswordResetLogging(
     builtEndpoints, startupCheckLoggers.CreateLogger(typeof(PasswordResetLogging)));
 CookieOnlyIdentityEndpoints.ValidateCookieOnlyIdentity(
     builtEndpoints, startupCheckLoggers.CreateLogger(typeof(CookieOnlyIdentityEndpoints)));
+TwoFactorSessionRefresh.ValidateTwoFactorSessionRefresh(
+    builtEndpoints, startupCheckLoggers.CreateLogger(typeof(TwoFactorSessionRefresh)));
 
 // Fail fast rather than boot into an unrecoverable lockout (issue #406 §5.6): a removed
 // [PasswordChangeExempt], or a renamed route on one of the five endpoints that let a gated user out of

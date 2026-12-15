@@ -47,6 +47,16 @@ public sealed class LocationMapRenderTests(StackFixture fixture) : IAsyncLifetim
         },
     };
 
+    /// <summary>
+    /// The pin's offset inside the map frame, read in-page: the baseline and every check use the same coordinates,
+    /// and a page scroll (a click scrolls its target into view) cannot pass for, or cancel, a pan.
+    /// </summary>
+    private const string PinInFrame = @"() => {
+            const p = document.querySelector('.loc-map-pin').getBoundingClientRect();
+            const f = document.querySelector('.loc-map-frame').getBoundingClientRect();
+            return [p.x - f.x, p.y - f.y];
+        }";
+
     private static readonly string[] ControlNames =
         ["Pan north", "Pan west", "Re-centre on pin", "Pan east", "Pan south", "Zoom in", "Zoom out"];
 
@@ -168,15 +178,28 @@ public sealed class LocationMapRenderTests(StackFixture fixture) : IAsyncLifetim
         var page = await OpenMapAsync();
         var pin = page.Locator(".loc-map-pin");
 
-        var before = await pin.BoundingBoxAsync();
+        // Measured inside the frame once the map has settled: a pan eases over several frames, and the click that
+        // starts it may scroll the page, which moves a viewport bounding box without the map moving at all.
+        await page.Locator(".loc-map-frame").ScrollIntoViewIfNeededAsync();
+        await WaitForMapToSettleAsync(page);
+        var before = await page.EvaluateAsync<double[]>(PinInFrame);
         await Control(page, "Pan north").ClickAsync();
-        var afterNorth = await pin.BoundingBoxAsync();
-        Assert.True(afterNorth!.Y > before!.Y + 20, "Pan north should move the pin down the frame.");
+        try
+        {
+            await page.WaitForFunctionAsync(
+                $"([y]) => ({PinInFrame})()[1] > y + 20", new object[] { before[1] }, new() { Timeout = 10_000 });
+        }
+        catch (TimeoutException)
+        {
+            var after = await page.EvaluateAsync<double[]>(PinInFrame);
+            Assert.Fail($"Pan north should move the pin down the frame: it went from y {before[1]} to y {after[1]}.");
+        }
 
         await Control(page, "Re-centre on pin").ClickAsync();
         await Expect(pin).ToHaveCountAsync(1);
-        var centred = await pin.BoundingBoxAsync();
-        Assert.InRange(centred!.Y, before.Y - 2, before.Y + 2);
+        await WaitForMapToSettleAsync(page);
+        var centred = await page.EvaluateAsync<double[]>(PinInFrame);
+        Assert.InRange(centred[1], before[1] - 2, before[1] + 2);
 
         // From the start zoom of 14 to MapLibre's ceiling of 24: ten steps, and only the tenth disables it.
         // Each step is awaited: a step is rounded from the CURRENT zoom, so a click mid-animation lands short.
@@ -335,14 +358,6 @@ public sealed class LocationMapRenderTests(StackFixture fixture) : IAsyncLifetim
         var host = page.Locator(".loc-map-host");
         await page.Locator(".loc-map-frame").ScrollIntoViewIfNeededAsync();
         await Expect(host).ToHaveAttributeAsync("data-zoom", "14.00");
-
-        // The pin's offset inside the map frame, read in-page: the baseline and every check use the same coordinates,
-        // and a page scroll (a click scrolls its target into view) cannot pass for, or cancel, a pan.
-        const string PinInFrame = @"() => {
-            const p = document.querySelector('.loc-map-pin').getBoundingClientRect();
-            const f = document.querySelector('.loc-map-frame').getBoundingClientRect();
-            return [p.x - f.x, p.y - f.y];
-        }";
 
         async Task AssertMovesAsync(Func<Task> act, string what, int dx, int dy)
         {
