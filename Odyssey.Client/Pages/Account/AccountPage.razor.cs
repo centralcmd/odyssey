@@ -13,6 +13,8 @@ namespace Odyssey.Client.Pages.Account;
 
 public partial class AccountPage
 {
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
+
     // ── Identity (loaded from manage/info + cookie claims) ──
     private bool _isLoading = true;
     private string _email = string.Empty;
@@ -174,7 +176,7 @@ public partial class AccountPage
 
     protected override async Task OnInitializedAsync()
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

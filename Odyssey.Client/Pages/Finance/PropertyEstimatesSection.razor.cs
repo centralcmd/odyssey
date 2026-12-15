@@ -10,6 +10,8 @@ namespace Odyssey.Client.Pages.Finance;
 
 public partial class PropertyEstimatesSection
 {
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
+
     private OdsConfirm _confirm = default!;
 
     [Parameter, EditorRequired] public ExistingProperty Property { get; set; } = default!;
@@ -55,7 +57,7 @@ public partial class PropertyEstimatesSection
 
     protected override async Task OnInitializedAsync()
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

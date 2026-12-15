@@ -2,6 +2,7 @@
 @using Odyssey.Dtos.Books
 @using Odyssey.Dtos.Journal
 @inject IReferenceDataCache ReferenceData
+@inject IRenderInteractivity Interactivity
 
 @*
     BookContributorDialog — New / Edit contributor (design system · Books.jsx AddBookContributorModal; the contract
@@ -59,7 +60,7 @@
     {
         _contactId = Current?.Contact.ContactId.ToString();
         _role = Current?.Role;
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

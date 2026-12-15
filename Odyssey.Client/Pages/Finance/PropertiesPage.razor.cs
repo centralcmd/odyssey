@@ -12,6 +12,8 @@ namespace Odyssey.Client.Pages.Finance;
 
 public partial class PropertiesPage
 {
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
+
     // ── Data ────────────────────────────────────────────────────────────────
     private List<ExistingProperty> _properties = [];
     private PropertySummary? _summary;
@@ -123,7 +125,7 @@ public partial class PropertiesPage
     // ── Lifecycle ────────────────────────────────────────────────────────────────
     protected override async Task OnInitializedAsync()
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

@@ -84,6 +84,7 @@ public class BooksDialogsTests
                 return createTagResult ?? ApiResult.Success(HttpStatusCode.Created, new Uri($"http://localhost/api/book-tags/{CreatedTagId}"));
             });
         var ctx = new BunitContext();
+        ctx.UseInteractivity(false);
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();
         var books = new Mock<IBooksApiClient>();
@@ -457,6 +458,8 @@ public class BooksDialogsTests
     private static async Task<(IRenderedComponent<BookRecord> Cut, Mock<IBooksApiClient> Books, ExistingBook Book)> RenderRecord(
         BunitContext ctx, ExistingBook book, Func<UpdateBook, ExistingBook>? saved = null)
     {
+        // The record's own fetch stays off: UseBook hands it the book below.
+        ctx.UseInteractivity(false);
         var books = new Mock<IBooksApiClient>();
         books.Setup(b => b.UpdateAsync(It.IsAny<Guid>(), It.IsAny<UpdateBook>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((Guid _, UpdateBook u, CancellationToken _) => ApiResult<ExistingBook>.Success(saved?.Invoke(u) ?? book, HttpStatusCode.OK));
@@ -677,6 +680,7 @@ public class BooksDialogsTests
         ContactBookCreditBlockers? books, bool unreadable = false, int contractLinks = 0, bool detachRefused = false)
     {
         var ctx = new BunitContext();
+        ctx.UseInteractivity(false);
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();
         return ctx.Render<BlockersHost>(p => p

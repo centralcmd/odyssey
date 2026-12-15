@@ -103,6 +103,7 @@ public class PropertyClientTests
     public async Task The_smart_tag_section_reads_the_property_endpoints_and_the_property_cap()
     {
         var ctx = new BunitContext();
+        ctx.UseInteractivity(false);
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();
         var propertyId = Guid.NewGuid();

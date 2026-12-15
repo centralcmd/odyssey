@@ -4,11 +4,14 @@ using MudBlazor;
 using Odyssey.Dtos.Application;
 using Odyssey.Client.Auth;
 using Odyssey.Client.Models;
+using Odyssey.Client.Services;
 
 namespace Odyssey.Client.Pages.Account;
 
 public partial class OnboardingPage
 {
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
+
     /// <summary>This gate's own route, which is never a valid return target.</summary>
     internal const string OnboardingPath = "/onboarding";
 
@@ -47,7 +50,7 @@ public partial class OnboardingPage
     {
         _returnUrl = ReadReturnUrl(NavigationManager.Uri);
 
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }
@@ -70,7 +73,7 @@ public partial class OnboardingPage
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender && OperatingSystem.IsBrowser())
+        if (firstRender && Interactivity.IsInteractive)
         {
             _js = await JS.InvokeAsync<IJSObjectReference>("import", "./js/profile-gate.js");
         }

@@ -235,7 +235,7 @@ public partial class AccountFilesSection
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Web;
 using MudBlazor;
@@ -12,6 +13,8 @@ namespace Odyssey.Client.Pages.Admin;
 
 public partial class UsersPage
 {
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
+
     private const string EnabledValue = "enabled";
     private const string DisabledValue = "disabled";
 
@@ -87,7 +90,7 @@ public partial class UsersPage
 
     protected override async Task OnInitializedAsync()
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

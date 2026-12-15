@@ -36,6 +36,8 @@ internal sealed class CalendarIcsTestContext : IAsyncDisposable
     public CalendarIcsTestContext(params string[] claims)
     {
         Ctx = PageTestContext.Create(claims.Length == 0 ? AllCalendarClaims : claims);
+        // CalendarPage's first load stays off: each test drives the loads and dialogs it asserts on.
+        Ctx.UseInteractivity(false);
         Calendar.Setup(c => c.ExportUrl(It.IsAny<Guid>())).Returns((Guid id) => $"http://api.test/api/calendars/{id}/ics");
         Calendar.Setup(c => c.ExportEventUrl(It.IsAny<Guid>())).Returns((Guid id) => $"http://api.test/api/calendar-events/{id}/ics");
         Calendar.Setup(c => c.ExportPatternUrl(It.IsAny<Guid>())).Returns((Guid id) => $"http://api.test/api/recurrence-patterns/{id}/ics");

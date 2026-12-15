@@ -26,6 +26,8 @@ public enum SmartTagHost
 
 public partial class AccountSmartTagsSection
 {
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
+
     /// <summary>The record the watchlist hangs off.</summary>
     [Parameter] public SmartTagHost Host { get; set; } = SmartTagHost.Account;
 
@@ -314,7 +316,7 @@ public partial class AccountSmartTagsSection
 
     protected override async Task OnInitializedAsync()
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

@@ -16,6 +16,7 @@ using Odyssey.Client.Services;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Authorization;
 using Odyssey.Dtos.Finance;
+using Odyssey.Dtos.Journal;
 using Xunit;
 using Odyssey.Client.Pages.Files;
 
@@ -47,7 +48,10 @@ internal static class FileHostSaveHarness
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();
         ctx.Services.AddSingleton(Mock.Of<IClipboardService>());
-        ctx.Services.AddSingleton(Mock.Of<IReferenceDataCache>());
+        // An interactive files section loads its issuer contacts on init; none is needed here.
+        var referenceData = new Mock<IReferenceDataCache>();
+        referenceData.Setup(r => r.ContactsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(Array.Empty<ExistingContact>());
+        ctx.Services.AddSingleton(referenceData.Object);
         ctx.Services.AddSingleton(Mock.Of<IContactQuickCreate>());
         return ctx;
     }
@@ -350,6 +354,7 @@ public sealed class ContractFilesSaveOutcomeTests : IAsyncDisposable
 
     public ContractFilesSaveOutcomeTests()
     {
+        ctx.UseInteractivity(false);
         ctx.Services.AddSingleton(contracts.Object);
         ctx.Services.AddSingleton(files.Object);
         ctx.Services.AddSingleton(FileHostSaveHarness.SignedInWith());

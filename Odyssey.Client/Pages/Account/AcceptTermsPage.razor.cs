@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using Odyssey.Dtos.Application;
 using Odyssey.Client.Auth;
+using Odyssey.Client.Services;
 
 namespace Odyssey.Client.Pages.Account;
 
@@ -11,6 +12,8 @@ namespace Odyssey.Client.Pages.Account;
 /// </summary>
 public partial class AcceptTermsPage : IAsyncDisposable
 {
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
+
     private enum Phase { Loading, Ready, Error }
 
     private enum Outcome { Accepted, Declined }
@@ -101,7 +104,7 @@ public partial class AcceptTermsPage : IAsyncDisposable
         // MainLayout and the API pipeline both use.
         PasswordChangeRequired.PasswordChangeRequired += OnPasswordChangeRequired;
 
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }
@@ -186,7 +189,7 @@ public partial class AcceptTermsPage : IAsyncDisposable
     /// </summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

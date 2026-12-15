@@ -11,6 +11,8 @@ namespace Odyssey.Client.Pages.Finance;
 
 public partial class AddContractPartyDialog
 {
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
+
     [Parameter] public bool Open { get; set; }
     [Parameter] public EventCallback<bool> OpenChanged { get; set; }
 
@@ -95,7 +97,7 @@ public partial class AddContractPartyDialog
     protected override async Task OnInitializedAsync()
     {
         ContactCreator.OnCreateFailed = OnContactCreateFailed;
-        if (OperatingSystem.IsBrowser())
+        if (Interactivity.IsInteractive)
         {
             var user = await AuthenticationStateProvider.GetUserAsync();
             _canCreateContact = user.HasPermission(PermissionClaims.ContactsCreate);

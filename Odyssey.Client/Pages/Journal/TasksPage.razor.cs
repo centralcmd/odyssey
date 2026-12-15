@@ -16,6 +16,8 @@ namespace Odyssey.Client.Pages.Journal;
 
 public partial class TasksPage
 {
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
+
     private OdsConfirm _confirm = default!;
 
     // ── Data (the whole shared list; filtering/partitioning happen client-side so the board can show
@@ -126,7 +128,7 @@ public partial class TasksPage
     // ── Lifecycle ────────────────────────────────────────────────────────────────
     protected override async Task OnInitializedAsync()
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

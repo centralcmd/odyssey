@@ -13,6 +13,8 @@ namespace Odyssey.Client.Pages.Finance;
 /// </summary>
 public partial class AddTermDialog
 {
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
+
     /// <summary>The owning contract.</summary>
     [Parameter] public ExistingContract? Contract { get; set; }
 
@@ -148,7 +150,7 @@ public partial class AddTermDialog
 
     protected override async Task OnInitializedAsync()
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

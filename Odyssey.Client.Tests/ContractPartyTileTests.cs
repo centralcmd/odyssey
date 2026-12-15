@@ -74,6 +74,7 @@ public class ContractPartyTileTests
         bool? canViewAccounts = null, bool? canViewContacts = null, bool canViewProperties = false)
     {
         var ctx = new BunitContext();
+        ctx.UseInteractivity(false);
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();
         ctx.Services.AddSingleton(Mock.Of<IClipboardService>());
@@ -98,6 +99,7 @@ public class ContractPartyTileTests
     private static IRenderedComponent<DetailHost> RenderMany(List<ExistingContractParty> parties)
     {
         var ctx = new BunitContext();
+        ctx.UseInteractivity(false);
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();
         ctx.Services.AddSingleton(Mock.Of<IClipboardService>());

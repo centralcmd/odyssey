@@ -30,6 +30,8 @@ namespace Odyssey.Client.Pages.Finance;
 /// </remarks>
 public partial class ContractTermsSection
 {
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
+
     private OdsConfirm _confirm = default!;
 
     [Parameter, EditorRequired] public ExistingContract Contract { get; set; } = default!;
@@ -109,7 +111,7 @@ public partial class ContractTermsSection
 
     protected override async Task OnInitializedAsync()
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

@@ -48,6 +48,7 @@ public class PropertyEstimatesSectionTests
         List<ExistingPropertyEstimate> estimates, bool canWrite = true, Guid? token = null)
     {
         var ctx = new BunitContext();
+        ctx.UseInteractivity(false);
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();
         var properties = new Mock<IPropertiesApiClient>();

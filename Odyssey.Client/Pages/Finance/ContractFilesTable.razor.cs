@@ -12,6 +12,8 @@ namespace Odyssey.Client.Pages.Finance;
 
 public partial class ContractFilesTable
 {
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
+
     private OdsConfirm _confirm = default!;
 
     /// <summary>The owning contract id (the download/update/detach route's <c>{id}</c>).</summary>
@@ -41,7 +43,7 @@ public partial class ContractFilesTable
 
     protected override async Task OnInitializedAsync()
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

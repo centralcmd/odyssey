@@ -16,6 +16,8 @@ namespace Odyssey.Client.Pages.Finance;
 /// </summary>
 public partial class PropertyDialog
 {
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
+
     [Parameter] public bool Open { get; set; }
     [Parameter] public EventCallback<bool> OpenChanged { get; set; }
 
@@ -217,7 +219,7 @@ public partial class PropertyDialog
 
     private async Task LoadContactsAsync()
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

@@ -47,6 +47,7 @@ public partial class ContractEventsSection : IAsyncDisposable
     private const string HeadingId = "con-events-heading";
 
     [Inject] private IJSRuntime JS { get; set; } = default!;
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
 
     private IJSObjectReference? _focusJs;
 
@@ -114,7 +115,7 @@ public partial class ContractEventsSection : IAsyncDisposable
 
     protected override async Task OnParametersSetAsync()
     {
-        if (OperatingSystem.IsBrowser() && _loadedContractId != Contract.ContractId)
+        if (Interactivity.IsInteractive && _loadedContractId != Contract.ContractId)
         {
             _loadedContractId = Contract.ContractId;
             // A different record means a different log, so nothing about the old one carries over —
@@ -246,7 +247,7 @@ public partial class ContractEventsSection : IAsyncDisposable
         {
             // Focus is an enhancement on an operation that already succeeded, so a failed import or a
             // host that cannot take an interop call must never surface as a failed delete. Deliberately
-            // NOT guarded by an OperatingSystem.IsBrowser() early return: this path runs only from a
+            // NOT guarded by an IRenderInteractivity.IsInteractive early return: this path runs only from a
             // user's click, which is always interactive, and the guard would make the call unassertable
             // on the tier that tests it.
         }

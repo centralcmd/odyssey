@@ -278,6 +278,8 @@ public sealed class UserProfilePictureTests : IAsyncDisposable
     [Fact]
     public async Task The_page_header_mark_is_decorative_and_follows_the_token_the_section_raises()
     {
+        // The page's own load stays off: the test sets the state that load would have produced.
+        ctx.UseInteractivity(false);
         var page = ctx.Render<AccountPage>();
         ComponentState.Set(page.Instance, "_isLoading", false);
         ComponentState.Set(page.Instance, "_userId", "u-1");

@@ -18,8 +18,8 @@ namespace Odyssey.Client.Tests;
 /// that reloads the rows but not the tags shows the new record without the new tag until a refresh.
 /// </summary>
 /// <remarks>
-/// The pages return early from <c>OnInitializedAsync</c> outside a browser, so the tag list starts
-/// empty here and the save handler's own reload is the only way the tag can become nameable.
+/// The pages render non-interactively here, so <c>OnInitializedAsync</c> returns early, the tag list starts
+/// empty and the save handler's own reload is the only way the tag can become nameable.
 /// </remarks>
 public sealed class SavedRecordTagRefreshTests
 {
@@ -31,6 +31,7 @@ public sealed class SavedRecordTagRefreshTests
     public async Task Journal_a_created_entry_shows_a_tag_minted_with_it()
     {
         await using var ctx = PageTestContext.Create(PermissionClaims.JournalRead);
+        ctx.UseInteractivity(false);
 
         var tags = new Mock<ITagsApiClient<ExistingJournalTag>>();
         tags.Setup(t => t.ListAllAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
@@ -69,6 +70,7 @@ public sealed class SavedRecordTagRefreshTests
     public async Task Tasks_a_saved_task_shows_a_tag_minted_with_it()
     {
         await using var ctx = PageTestContext.Create(PermissionClaims.TasksRead);
+        ctx.UseInteractivity(false);
 
         var tags = new Mock<ITagsApiClient<ExistingJournalTaskTag>>();
         tags.Setup(t => t.ListAllAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
@@ -108,6 +110,7 @@ public sealed class SavedRecordTagRefreshTests
     public async Task Tasks_the_board_card_shows_tag_icons_on_capped_chips_not_beside_the_title()
     {
         await using var ctx = PageTestContext.Create(PermissionClaims.TasksRead);
+        ctx.UseInteractivity(false);
 
         var ids = Enumerable.Range(0, 5).Select(_ => Guid.NewGuid()).ToList();
         var tags = new Mock<ITagsApiClient<ExistingJournalTaskTag>>();

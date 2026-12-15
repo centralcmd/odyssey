@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using MudBlazor;
 using Odyssey.Client.Authorization;
@@ -12,6 +13,8 @@ namespace Odyssey.Client.Pages.Finance;
 
 public partial class ContractsPage
 {
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
+
     private OdsConfirm _confirm = default!;
 
     // ── Data ────────────────────────────────────────────────────────────────
@@ -118,7 +121,7 @@ public partial class ContractsPage
     // ── Lifecycle ────────────────────────────────────────────────────────────────
     protected override async Task OnInitializedAsync()
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

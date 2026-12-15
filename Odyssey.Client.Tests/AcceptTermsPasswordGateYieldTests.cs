@@ -97,9 +97,10 @@ public class AcceptTermsPasswordGateYieldTests
     private static BunitContext NewContext()
     {
         var ctx = new BunitContext();
+        ctx.UseInteractivity(false);
 
-        // Loose: the page's own interop (the end-of-document IntersectionObserver) is behind an
-        // OperatingSystem.IsBrowser() guard and never runs here; what remains is MudBlazor's own
+        // Loose: the page's own interop (the end-of-document IntersectionObserver) is behind the
+        // interactive check, off above, and never runs here; what remains is MudBlazor's own
         // initialisation, which no assertion reads.
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();

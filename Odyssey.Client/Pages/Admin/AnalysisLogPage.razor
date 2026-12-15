@@ -9,6 +9,7 @@
 @inject IFileAnalysisApiClient FileAnalysis
 @inject IFileAnalysisDisclosureCache Disclosures
 @inject ISnackbar Snackbar
+@inject IRenderInteractivity Interactivity
 
 <PageTitle>Analysis log</PageTitle>
 
@@ -219,7 +220,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

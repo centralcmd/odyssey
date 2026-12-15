@@ -23,8 +23,8 @@ namespace Odyssey.Client.Tests;
 /// received — any call the path should not make fails the test.
 /// </summary>
 /// <remarks>
-/// <c>CalendarPage</c> and <c>JournalPage</c> load nothing outside a browser (<c>OperatingSystem.IsBrowser()</c>),
-/// so the two pieces of state their browser-only initialisers would have set — the update permission and, for
+/// <c>CalendarPage</c> and <c>JournalPage</c> load nothing in these non-interactive contexts (<c>IRenderInteractivity</c>),
+/// so the two pieces of state their interactive initialisers would have set — the update permission and, for
 /// the calendar, the view — are set by name; the events themselves still arrive through the page's own load.
 /// A renamed member fails <see cref="Field"/> loudly rather than letting a test pass vacuously.
 /// </remarks>

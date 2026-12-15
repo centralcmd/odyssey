@@ -6,9 +6,8 @@ namespace Odyssey.Client.Tests;
 
 /// <summary>
 /// The value-history series both estimate sections draw (<see cref="EstimateVisuals.HistorySeries"/>)
-/// and its axis tick. The sections themselves cannot render in a test — both load through the API
-/// behind an <c>OperatingSystem.IsBrowser()</c> guard — so the shared builder is where the chart's
-/// contract is pinned.
+/// and its axis tick. The sections load through the API behind an interactive check
+/// (<c>IRenderInteractivity</c>), so the shared builder is where the chart's contract is pinned.
 /// </summary>
 public class EstimateHistorySeriesTests
 {

@@ -12,6 +12,8 @@ namespace Odyssey.Client.Pages.Finance;
 
 public partial class TransactionsPage
 {
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
+
     private List<ExistingTransaction> _transactions = new();
     // Server-computed rollup backing the overview breakdown + header count/totals (issue #372). It
     // covers the whole ledger — unlike the display list, which the server filters — so the page never
@@ -148,7 +150,7 @@ public partial class TransactionsPage
 
     protected override async Task OnInitializedAsync()
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

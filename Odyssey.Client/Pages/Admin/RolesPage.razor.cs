@@ -1,10 +1,14 @@
+using Microsoft.AspNetCore.Components;
 using MudBlazor;
 using Odyssey.Dtos.Application;
+using Odyssey.Client.Services;
 
 namespace Odyssey.Client.Pages.Admin;
 
 public partial class RolesPage
 {
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
+
     private bool _isLoading = true;
     private bool _loadError;
     private string? _loadErrorDetail;
@@ -14,7 +18,7 @@ public partial class RolesPage
 
     protected override async Task OnInitializedAsync()
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

@@ -27,6 +27,7 @@ public partial class PropertyDocumentsSection
     [Inject] private IReferenceDataCache ReferenceData { get; set; } = default!;
     [Inject] private IContactQuickCreate ContactCreator { get; set; } = default!;
     [Inject] private AuthenticationStateProvider AuthenticationState { get; set; } = default!;
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
 
     [Parameter, EditorRequired] public ExistingProperty Property { get; set; } = default!;
 
@@ -84,7 +85,7 @@ public partial class PropertyDocumentsSection
 
     protected override async Task OnInitializedAsync()
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

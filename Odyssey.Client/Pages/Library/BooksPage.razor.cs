@@ -23,6 +23,7 @@ public partial class BooksPage
     [Inject] private AuthenticationStateProvider AuthenticationStateProvider { get; set; } = default!;
     [Inject] private IPageStateService PageState { get; set; } = default!;
     [Inject] private IReferenceDataCache ReferenceData { get; set; } = default!;
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
 
     // ── Data ────────────────────────────────────────────────────────────────────────────────
     private List<BookSummary> _books = [];
@@ -132,7 +133,7 @@ public partial class BooksPage
     // ── Lifecycle ───────────────────────────────────────────────────────────────────────────
     protected override async Task OnInitializedAsync()
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

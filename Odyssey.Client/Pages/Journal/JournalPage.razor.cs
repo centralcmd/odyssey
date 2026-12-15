@@ -20,6 +20,8 @@ namespace Odyssey.Client.Pages.Journal;
 
 public partial class JournalPage
 {
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
+
     private OdsConfirm _confirm = default!;
 
     // ── Data ────────────────────────────────────────────────────────────────
@@ -161,7 +163,7 @@ public partial class JournalPage
 
     protected override async Task OnInitializedAsync()
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

@@ -11,8 +11,8 @@ namespace Odyssey.Client.Tests;
 /// the fabricated growth curve's identifiers anywhere in the client, and a point cap copied into the page instead
 /// of named from <c>NetWorthHistoryQuery</c> (the root CLAUDE.md rule on client copies of server caps). One
 /// ordering rule stays here too: the currency is resolved before <c>OnInitializedAsync</c> fans out, and that
-/// method returns before this code off the browser (<c>OperatingSystem.IsBrowser()</c>), so bUnit never runs the
-/// ordering it pins. The page's behaviour is rendered in <see cref="DashboardNetWorthTests"/>.
+/// method returns before this code in a non-interactive render (<c>IRenderInteractivity</c>), so the dashboard's
+/// render tests never run the ordering it pins. The page's behaviour is rendered in <see cref="DashboardNetWorthTests"/>.
 /// </summary>
 [Trait("Category", "SourceLint")]
 public class DashboardNetWorthSourceTests

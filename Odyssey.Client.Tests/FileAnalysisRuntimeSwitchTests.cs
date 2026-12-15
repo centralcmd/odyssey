@@ -63,7 +63,7 @@ public sealed class FileAnalysisRuntimeSwitchTests : IAsyncDisposable
         },
     };
 
-    /// <summary>Renders the section, runs its (browser-gated) availability load, and opens the row's menu.</summary>
+    /// <summary>Renders the section (interactive, so its init loads the availability), runs that load once more, and opens the row's menu.</summary>
     private async Task<List<string>> MenuLabelsAsync(bool resolved, bool enabled)
     {
         disclosures.SetupGet(d => d.IsResolved).Returns(resolved);

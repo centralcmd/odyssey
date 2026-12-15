@@ -199,6 +199,7 @@ public sealed class ContactSurfacesTests : IAsyncDisposable
     [Fact]
     public async Task The_page_has_one_live_region_and_an_identical_message_announces_twice()
     {
+        ctx.UseInteractivity(false);
         var page = ctx.Render<ContactsPage>();
 
         Assert.Single(page.FindComponents<OdsLiveAnnouncer>());

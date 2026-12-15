@@ -9,6 +9,8 @@ namespace Odyssey.Client.Pages.Finance;
 
 public partial class AddEstimateDialog
 {
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
+
     // One dialog, two owners (the design system's AddEstimateModal takes `ownerNoun` for the same
     // reason): an account or a property. Exactly one of Account / Property is set by the host; the
     // estimate rules are the same on both, so a second dialog would only be a second place for the
@@ -83,7 +85,7 @@ public partial class AddEstimateDialog
 
     protected override async Task OnInitializedAsync()
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

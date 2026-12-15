@@ -11,6 +11,8 @@ namespace Odyssey.Client.Pages.Finance;
 
 public partial class CreateTaxStatementDialog
 {
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
+
     [Parameter] public bool Open { get; set; }
 
     [Parameter] public EventCallback<bool> OpenChanged { get; set; }
@@ -92,7 +94,7 @@ public partial class CreateTaxStatementDialog
     protected override async Task OnInitializedAsync()
     {
         TagCreator.OnCreateFailed = OnTagCreateFailed;
-        if (OperatingSystem.IsBrowser())
+        if (Interactivity.IsInteractive)
         {
             var user = await AuthenticationStateProvider.GetUserAsync();
             _canCreateTag = user.HasPermission(PermissionClaims.TransactionTagsCreate);
@@ -129,7 +131,7 @@ public partial class CreateTaxStatementDialog
             _endDate = new DateTime(_fiscalYear, 12, 31);
         }
 
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

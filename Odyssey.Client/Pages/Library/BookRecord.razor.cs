@@ -26,6 +26,7 @@ public partial class BookRecord : IAsyncDisposable
     [Inject] private ISnackbar Snackbar { get; set; } = default!;
     [Inject] private IClipboardService Clipboard { get; set; } = default!;
     [Inject] private IJSRuntime JsRuntime { get; set; } = default!;
+    [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
 
     [Parameter, EditorRequired] public Guid BookId { get; set; }
 
@@ -83,7 +84,7 @@ public partial class BookRecord : IAsyncDisposable
     protected override async Task OnInitializedAsync()
     {
         _canUpdatePhotos = (await Auth.GetUserAsync()).HasPermission(PermissionClaims.PhotosUpdate);
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

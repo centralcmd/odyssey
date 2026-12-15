@@ -7,6 +7,7 @@
 @inject IUserPreferenceService UserPreferences
 @inject IReferenceDataCache ReferenceData
 @inject IBudgetsApiClient Budgets
+@inject IRenderInteractivity Interactivity
 
 <OdsFormDialog Open="Open" OpenChanged="OpenChanged" OnSaved="OnSaved"
                Icon="pie_chart" Title="@(IsEdit ? "Edit budget" : "New budget")"
@@ -79,7 +80,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        if (!OperatingSystem.IsBrowser())
+        if (!Interactivity.IsInteractive)
         {
             return;
         }

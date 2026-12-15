@@ -78,6 +78,7 @@ public class AddContractPartyDialogTests
         List<string>? announcements = null)
     {
         var ctx = new BunitContext();
+        ctx.UseInteractivity(false);
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();
         var contracts = new Mock<IContractsApiClient>();
