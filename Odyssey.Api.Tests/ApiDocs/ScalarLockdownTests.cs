@@ -35,7 +35,11 @@ public class ScalarLockdownTests
         Assert.Null(options.HeadContent);
         Assert.Null(options.HeaderContent);
         Assert.True(options.PluginUrls is null || !options.PluginUrls.Any());
-        Assert.True(options.Servers is null || !options.Servers.Any());
+        // One relative server and nothing else: an absolute one would send "try it", session cookie included, elsewhere.
+        var server = Assert.Single(options.Servers!);
+        Assert.Equal(ScalarLockdown.RelativeServerUrl, server.Url);
+        Assert.True(server.Url.StartsWith('/') && !server.Url.StartsWith("//", StringComparison.Ordinal),
+            "The \"try it\" server must be a root-relative path (not absolute, not protocol-relative).");
         Assert.True(options.DynamicNonce);
         Assert.True(options.DynamicBaseServerUrl);
         Assert.Null(options.Nonce);
