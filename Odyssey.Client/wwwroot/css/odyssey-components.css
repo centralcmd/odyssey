@@ -2291,28 +2291,11 @@ tr:focus-within > .odc-rowactions.reveal,
 .trm-kind-ic.md { width: 34px; height: 34px; }
 .trm-kind-ic.lg { width: 42px; height: 42px; }
 
-/* ---- HERO — the interest-rate step chart ---- */
-.trm-delta { display: inline-flex; align-items: center; gap: 3px; font: 500 11.5px/1 var(--font-sans); font-variant-numeric: tabular-nums; padding: 3px 8px 3px 5px; border-radius: 999px; }
-.trm-delta .material-icons { font-size: 14px; }
-.trm-delta.up   { color: oklch(from oklch(0.80 0.15 150) var(--glyph-text-l, l) c h); background: oklch(0.80 0.15 150 / 0.13); }
-.trm-delta.down { color: oklch(from oklch(0.74 0.16 22) var(--glyph-text-l, l) c h); background: oklch(0.74 0.16 22 / 0.13); }
-.trm-delta.flat { color: var(--mud-palette-text-secondary); background: var(--mud-palette-action-default-hover); }
-
 /* The DS TermHistoryChart above a contract's history table. The chart card
    sits directly above the table inside a contract record's section, so the
    block owns the gap between them. */
 .trm-seriesplot { margin-bottom: 14px; }
 .con-section .odc-lc { margin-bottom: 0; }
-.trm-chart { display: block; width: 100%; height: auto; overflow: visible; }
-.trm-chart .grid { stroke: var(--chart-grid); stroke-width: 1; }
-.trm-chart .axis { font: 400 10px/1 var(--font-mono); fill: var(--mud-palette-text-secondary); }
-.trm-chart .step { fill: none; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
-.trm-chart .future { stroke-dasharray: 2 5; }
-.trm-chart .dot-halo { fill: var(--mud-palette-surface); }
-/* Informational marker: 2px in device space (non-scaling-stroke) so the 3:1 of
-   --chart-axis-strong survives the scaled viewBox. See .odc-lc-zero. */
-.trm-chart .nowline { stroke: var(--chart-axis-strong); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-dasharray: 2 4; }
-.trm-chart .nowlabel { font: 500 9.5px/1 var(--font-sans); letter-spacing: 0.04em; text-transform: uppercase; fill: var(--mud-palette-text-secondary); }
 
 /* ---- CURRENT TERMS — summary tiles (the /terms/current view) ---- */
 /* A term is NAMED by its label, as text, so no meaning rides on the glyph or its hue
@@ -4810,7 +4793,7 @@ tr:focus-within > .odc-rowactions.reveal,
 .odc-record-body .est-hero-value {
     font: var(--fw-medium) var(--fs-h6)/1 var(--font-mono); letter-spacing: normal;
 }
-.odc-record-body .trm-delta, .odc-record-body .est-delta {
+.odc-record-body .est-delta {
     font: var(--fw-medium) var(--fs-caption)/1 var(--font-mono);
 }
 

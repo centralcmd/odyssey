@@ -10,7 +10,7 @@ namespace Odyssey.Client.Tests;
 /// The informational chart axis (issue #97). <c>OdsLineChart</c>'s zero baseline is drawn only when
 /// the value domain straddles zero — it is the line separating positive net worth from negative, so
 /// it is a graphical object under WCAG 2.2 SC 1.4.11 and owes 3:1 against the surface it sits on.
-/// The two <c>.nowline</c> rules carry the same meaning.
+/// The <c>.est-chart .nowline</c> rule carries the same meaning.
 ///
 /// <para>
 /// These assert the <b>ratio</b>, computed from the token as authored and the MudTheme surface as
@@ -44,7 +44,6 @@ public class ChartAxisContrastTests
     [
         ".odc-lc-zero",      // OdsLineChart's zero baseline
         ".odc-sc-now",       // OdsStepChart's today marker
-        ".trm-chart .nowline",
         ".est-chart .nowline",
     ];
 

@@ -67,7 +67,7 @@ public sealed class RegistryGlyphInkSourceTests
 
     /// <summary>CSS rules that paint a colour as TEXT and so must take the text cap.</summary>
     private static readonly string[] CssTextRules =
-        [".trm-scheduled", ".est-scheduled", ".trm-inforce", ".trm-delta.up", ".trm-delta.down"];
+        [".trm-scheduled", ".est-scheduled", ".trm-inforce"];
 
     /// <summary>The custom properties a registry / authored foreground colour is published through.</summary>
     private const string PublishedColourVars = "rec|odc-infotile-accent|odc-er-node-fg|odc-cardsel-accent|ods-amber|acct-[a-z-]+";

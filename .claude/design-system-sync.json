@@ -1,7 +1,7 @@
 {
  "artifact": "https://claude.ai/artifact/VkrcragM9HGn1cXKkANizr",
- "version": "1797207858-dcc1",
- "syncedOn": "2026-12-14",
+ "version": "1797366237-a0e1",
+ "syncedOn": "2026-12-15",
  "files": {
   "project/README.md": "c7a901421252f07be80baa93dc1dca7526681da0572d1eb90c1c68e83fa32ecb",
   "project/_ds_manifest.json": "48ae10b5be2f1962b577f19ec7ade4ab0d689925a101a3f071331f386544b6f2",
@@ -840,9 +840,9 @@
   "project/components/WizardSteps/preview.html": "c835796b0bfec506e619ca633fc1a194da873fb217b59136a68e232e21788601",
   "project/components/WizardSteps.jsx": "4c6a7d9eccab616cdcb7209ab7aa325b28939f37d81c21b8ef570b84e0844a8f",
   "project/components/bundle.css": "b348e7b5b1e31acd54d0aecd062ba334f106fe44810680b9a7da066e34b58548",
-  "project/components/bundle.js": "750477bc6c7deccc5b8a14be15be5937b318f7c6c959d870b62a39413ef1bb12",
+  "project/components/bundle.js": "55960d603e0543992d303ec4613bce8ce194f3ea448ad9a4f6d173a032a86dc5",
   "project/components/index.d.ts": "39b545ea6196fb0363227df330d5a016305f6e08d74c20281c2c8848f2c1eac7",
-  "project/design-system.json": "18888f31723d88800c009edf5d6896ab9918afa4077d02380f1a36ab7f8327d2",
+  "project/design-system.json": "c15d896bc0aa7ee3f57f29f4696ec87492e1fe3148fa62d74699fc8a4b4e3be6",
   "project/docs/components-accounts.md": "6b2ab5a641f91c11b07e326b2c4c295a1fc4149411d89fe4589560f7919c7a4f",
   "project/docs/components-authentication-and-users.md": "01e8be88396dc9b379a4b32265ed1e642a0d7c4f746fa72c938e21900358a5d5",
   "project/docs/components-background-jobs.md": "e3da0d306ebd938b59bd86ef3a617e231c0cb002f3810eb64e7f9118f3ac8a0f",
@@ -972,8 +972,8 @@
   "project/tokens.json": "a41590f25b9fdbb3d7aa8e57c43293153ece90db48958fed1240d05a933f573f",
   "project/ui_kits/web/AcceptTerms.jsx": "3636c02acec1d2df973ce28ee4da1f7189329d0345ef7a1cf77665d546c502e2",
   "project/ui_kits/web/Account.jsx": "ae4664340137a7c4b2425bf39a193f6193e4e82fc57a88ffe5c6aa1d511e8002",
-  "project/ui_kits/web/AccountEstimates.jsx": "74490c489fc0f21d6c2671ea5ddc1f2a6b387412339858bf19096239234979e8",
-  "project/ui_kits/web/AccountTerms.jsx": "0221944e11644a11266b7000e27babdafb23d849ffa73943013f5b212b7b1ea9",
+  "project/ui_kits/web/AccountEstimates.jsx": "b9790f79588feaf164dfcd8a711f5789c466f6e9766c971d0c79d16f0f88ce9f",
+  "project/ui_kits/web/AccountTerms.jsx": "3153a38c891834c1ecea99d63533dbe0216132156a6e304ca3e87fc85dc4b28e",
   "project/ui_kits/web/AccountTwoFactor.jsx": "cd5217f52555dbe7778a2b4759e311987046a9bdacc0bfb7a6d355e67e5df182",
   "project/ui_kits/web/Accounts.jsx": "29967b740913737a6cc7054359b1697c3dc3b8403a11472bcee23feca75c240b",
   "project/ui_kits/web/AddAccountModal.jsx": "23140d4ffe01087ee122dc136a5ac2abeb93da4a77e348825eac2e7fefcb8c41",
@@ -1062,7 +1062,7 @@
   "project/ui_kits/web/WeatherPoints.jsx": "453071c6b203a1d430ff017cb6443e99808457bed0a8e3255b562764ae2e2d41",
   "project/ui_kits/web/account-estimates.css": "63dbdb5953ccc7f269a8087eb0bb73853ff99dc1d3dc6d0353bb74bfe7a25cce",
   "project/ui_kits/web/account-signals.css": "975793a24dc2ddad2e9c1e2c4e1b461c008b08920d19a19dc14c6de1212090ce",
-  "project/ui_kits/web/account-terms.css": "12318fffbaf657e46c4b91ec92528b2bfb3b24063a3026536dd170e319da8361",
+  "project/ui_kits/web/account-terms.css": "1bc394b7fdbd43c273203e06206f49ecabdb5d95e2978905dc516aa44f056770",
   "project/ui_kits/web/account.css": "c9f988517e2246950adbdb9424e772966e5946ee458bd0c7a355bbc63f62b384",
   "project/ui_kits/web/admin.css": "0659a7a4ec567a86953ee5032a07ff64fdaa868a7ff690f8ec391c17996f28de",
   "project/ui_kits/web/background-jobs-data.js": "db8a8e2af5df821fccc10d8710ab4fe847f69bc7b768e4d5c625a577c1314526",
@@ -1085,7 +1085,7 @@
   "project/ui_kits/web/instruments.css": "63b0d2067074391d8507727e2764f621dd050f85ffb33f0e5e59af6afa74d7a2",
   "project/ui_kits/web/journal-data.js": "ba31b245526815614e9fc589a9c286d3a3d6cc0dc03ed0f25a025e463a472c08",
   "project/ui_kits/web/journal.css": "7220d1e0721573629567430da034392be9a5a0be84a58bdd1e53702494a3db3e",
-  "project/ui_kits/web/kit.css": "27815b0b22c7f9c7164dce2855344c156497f44a9ce6940570e668ecb51c08c1",
+  "project/ui_kits/web/kit.css": "63689111b764cbbe4b769a277dadf058586826f6ad3beada8b409c4ffbb3f872",
   "project/ui_kits/web/legal-data.js": "f2a7bdd92b8a092403c0398fe1b9108a7e781adfa94f47bbfc3363fcaa203ede",
   "project/ui_kits/web/legal.css": "4b0768c47ab79718e64ccdaaa59c5129cbc3ed4e196eada1ddaa4d00b40acb00",
   "project/ui_kits/web/locations-data.js": "7e3c51e027d4b48f748c6d4dde72905f428e92a6e3639f5bd1c0aeb60fa39bea",
@@ -1195,6 +1195,6 @@
   "project/ui_kits/web/weather-symbols/snowshowersandthunder_day.svg": "31c1e96a86ce84007259b9bfce4b01ecba829fd09e116db2f2e32710b21fcd95",
   "project/ui_kits/web/weather-symbols/snowshowersandthunder_night.svg": "837d309e0a8abac0100086e6ca36e7ed59b3f39713bb1c1a6421ac01d7ae7f1a",
   "project/ui_kits/web/weather-symbols/snowshowersandthunder_polartwilight.svg": "8970b3890c097d061d2b6e3936f6aa3d1ab5454297509aa9a271945b5bfe3aa6",
-  "project/ui_kits/web/weather.css": "b6cf9994f0b2de43f2d40db40d3c08442e2052dff55a7ab03677622060fc03d2"
+  "project/ui_kits/web/weather.css": "eef5710d4ff56a6481e02dde621d0aa211c27c612fbeb766247fbdf69b42b740"
  }
 }
