@@ -70,14 +70,22 @@ public class ChartAxisTickTests
     [Fact]
     public void A_straddling_domain_finer_than_the_format_keeps_its_zero()
     {
-        // ±400 under a format that resolves thousands: every tick but zero reads "0k" or "1k".
-        static string Thousands(double v) => $"{Math.Round(v / 1000):0}k";
+        // ±400 under a format that resolves thousands: every tick reads "0k", so one tick survives,
+        // and it is zero rather than whichever end comes first.
+        static string Thousands(double v) => $"{Math.Abs(Math.Round(v / 1000)):0}k";
         var sets = OdsLineChart.GridSets(-400, 400, straddles: true);
 
-        var ticks = OdsLineChart.DistinctTicks(sets, Thousands);
+        Assert.Equal([0d], OdsLineChart.DistinctTicks(sets, Thousands));
+    }
 
-        Assert.Contains(0d, ticks);
-        Assert.Equal(ticks.Length, ticks.Select(Thousands).Distinct().Count());
+    [Fact]
+    public void A_domain_finer_than_the_format_at_both_ends_keeps_one_tick()
+    {
+        // 1.6M–1.6003M padded: both ends read "1.6M NOK", so only the top tick is kept.
+        double yMin = 1_599_946, yMax = 1_600_354;
+        var sets = OdsLineChart.GridSets(yMin, yMax, straddles: false);
+
+        Assert.Equal([yMax], OdsLineChart.DistinctTicks(sets, Compact));
     }
 
     // ── The rendered charts ──────────────────────────────────────────────────────────────────────
@@ -112,6 +120,19 @@ public class ChartAxisTickTests
 
         Assert.Equal(4, labels.Count);
         Assert.Equal(4, labels.Distinct().Count());
+    }
+
+    [Fact]
+    public void A_line_chart_finer_than_its_format_renders_one_y_label()
+    {
+        using var ctx = NewContext();
+        var cut = ctx.Render<OdsLineChart>(p => p
+            .Add(c => c.Title, "Net worth")
+            .Add(c => c.Series, [new OdsLinePoint("2025", 1_600_000m), new OdsLinePoint("2026", 1_600_300m)])
+            .Add(c => c.Format, n => OdsMoney.Format(n, "NOK"))
+            .Add(c => c.AxisFormat, n => OdsMoney.Compact(n, "NOK")));
+
+        Assert.Single(YLabels(cut.Markup));
     }
 
     [Fact]
