@@ -464,7 +464,7 @@ public partial class OdsStepChart : IAsyncDisposable
         // padded into a negative region the value could never occupy.
         _yMin = lo >= 0 ? Math.Max(0, lo - pad) : lo - pad;
         _yMax = hi + pad;
-        _gridVals = [_yMax, _yMin + (_yMax - _yMin) * 2 / 3, _yMin + (_yMax - _yMin) / 3, _yMin];
+        _gridVals = OdsLineChart.DistinctTicks(OdsLineChart.GridSets(_yMin, _yMax, straddles: false), Tick);
         // Before any Sx call: the paths below are laid out against this edge.
         _x0 = OdsLineChart.AxisGutter(_gridVals.Select(Tick));
 

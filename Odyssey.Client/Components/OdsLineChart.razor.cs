@@ -357,6 +357,51 @@ public partial class OdsLineChart : IAsyncDisposable
         return Math.Max(DefaultX0, Math.Ceiling(AxisLabelMargin + longest * AxisCharWidth + AxisLabelGap));
     }
 
+    /// <summary>
+    /// The candidate gridline sets for a y domain, densest first: four even values (five when the domain
+    /// straddles zero, zero being a gridline of its own), then three, then the two ends. Each set keeps
+    /// its ticks evenly spaced, so a sparser one only widens the step.
+    /// </summary>
+    internal static double[][] GridSets(double yMin, double yMax, bool straddles) => straddles
+        ? [[yMax, yMax / 2, 0, yMin / 2, yMin], [yMax, 0, yMin]]
+        : [
+            [yMax, yMin + (yMax - yMin) * 2 / 3, yMin + (yMax - yMin) / 3, yMin],
+            [yMax, (yMin + yMax) / 2, yMin],
+            [yMax, yMin],
+        ];
+
+    /// <summary>
+    /// The first set whose ticks all render different text. A compact axis format has a fixed resolution
+    /// (<c>1.25M NOK</c>, <c>52k NOK</c>), and a narrow domain puts the step under it, which printed the
+    /// same label on two gridlines (issue #482). Dropping to a sparser set widens the step instead of
+    /// asking every consumer's formatter for more precision. Past the last set, one tick per label is
+    /// kept, zero first, so a domain finer than the format still shows its origin. Shared with
+    /// <see cref="OdsStepChart"/>, which draws the same card.
+    /// </summary>
+    internal static double[] DistinctTicks(IReadOnlyList<double[]> sets, Func<double, string> label)
+    {
+        foreach (var set in sets)
+        {
+            if (set.Select(label).Distinct(StringComparer.Ordinal).Count() == set.Length)
+            {
+                return set;
+            }
+        }
+
+        var last = sets[^1];
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var kept = new HashSet<int>();
+        foreach (var i in Enumerable.Range(0, last.Length).OrderBy(i => last[i] == 0 ? 0 : 1))
+        {
+            if (seen.Add(label(last[i])))
+            {
+                kept.Add(i);
+            }
+        }
+
+        return [.. Enumerable.Range(0, last.Length).Where(kept.Contains).Select(i => last[i])];
+    }
+
     private readonly List<(string Label, double Value, OdsLinePointKind Kind)> _pts = [];
     private bool _single;
     private bool _straddles;
@@ -419,10 +464,8 @@ public partial class OdsLineChart : IAsyncDisposable
         // Four evenly-spaced values, as before — unless the domain straddles zero, in which case zero
         // is a gridline of its own and each half is halved. The four even values generally would NOT
         // include zero, and an unlabelled origin on a chart that crosses it is the one label a reader
-        // needs most.
-        _gridVals = _straddles
-            ? [_yMax, _yMax / 2, 0, _yMin / 2, _yMin]
-            : [_yMax, _yMin + (_yMax - _yMin) * 2 / 3, _yMin + (_yMax - _yMin) / 3, _yMin];
+        // needs most. A sparser set replaces them when two would print the same label.
+        _gridVals = DistinctTicks(GridSets(_yMin, _yMax, _straddles), YLabel);
 
         _x0 = AxisGutter(_gridVals.Select(YLabel));
         _xLabelWidth = _pts.Count == 0 ? 0 : _pts.Max(p => p.Label.Length) * AxisCharWidth;
