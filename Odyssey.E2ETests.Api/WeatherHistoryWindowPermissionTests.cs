@@ -130,17 +130,25 @@ public class WeatherHistoryWindowPermissionTests(ApiStackFixture fixture)
     {
         Skip.IfNot(fixture.Available, fixture.SkipReason);
         var padding = new string(' ', (4 * 1024 * 1024) + 1);
-        StringContent Oversized() => new($"{{\"name\":\"Oslo\"{padding}}}", Encoding.UTF8, "application/json");
+
+        // Both refusals answer before the body is read and then close the connection. Sent straight away, the 4 MB
+        // body races that close and the client can fail with a broken pipe instead of returning the status, so the
+        // request asks for 100-continue: Kestrel answers it with the refusal and the body is never sent.
+        HttpRequestMessage Oversized() => new(HttpMethod.Post, "/api/weather/points")
+        {
+            Content = new StringContent($"{{\"name\":\"Oslo\"{padding}}}", Encoding.UTF8, "application/json"),
+            Headers = { ExpectContinue = true },
+        };
 
         var admin = UserIn("Admin");
         var adminClient = await fixture.CreateAuthenticatedClientAsync(admin.Email, admin.Password);
-        var refused = await fixture.PostContentWithAntiforgeryAsync(adminClient, "/api/weather/points", Oversized());
+        var refused = await adminClient.SendAsync(Oversized());
         Assert.Equal(HttpStatusCode.RequestEntityTooLarge, refused.StatusCode);
         Assert.DoesNotContain("Exception", await refused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
 
         var guest = UserIn("Guest");
         var guestClient = await fixture.CreateAuthenticatedClientAsync(guest.Email, guest.Password);
-        var forbidden = await fixture.PostContentWithAntiforgeryAsync(guestClient, "/api/weather/points", Oversized());
+        var forbidden = await guestClient.SendAsync(Oversized());
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
     }
 }
