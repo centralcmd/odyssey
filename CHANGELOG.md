@@ -8,6 +8,46 @@ automatically by [release-please](https://github.com/googleapis/release-please) 
 Entries start at 0.16.0; releases before it are recorded only in the
 [GitHub tags](https://github.com/centralcmd/odyssey/tags).
 
+## [0.60.0](https://github.com/centralcmd/odyssey/compare/v0.59.0...v0.60.0) (2026-12-15)
+
+
+### Features
+
+* add met alerts, sun, moon and air-quality feeds to weather points ([#701](https://github.com/centralcmd/odyssey/issues/701)) ([946144f](https://github.com/centralcmd/odyssey/commit/946144fbbdf37eb2043a074599b84dc628ae7d94))
+* add the aggregated weather history read and its dashboard card ([#713](https://github.com/centralcmd/odyssey/issues/713)) ([3be5e59](https://github.com/centralcmd/odyssey/commit/3be5e5919c1b0a8dfda67ddc455be852eeecec5c))
+* **client:** show each weather warning as its own alert ([#714](https://github.com/centralcmd/odyssey/issues/714)) ([a364498](https://github.com/centralcmd/odyssey/commit/a3644985f59d23e5ab54ba3d295bfdb6df7114ea))
+* **dtos:** raise the exchange-rate history code cap to 32 ([#711](https://github.com/centralcmd/odyssey/issues/711)) ([73560d6](https://github.com/centralcmd/odyssey/commit/73560d687260f97b41b591213628919263a23679))
+* **dtos:** raise the instrument-price history cap to 32 ([#712](https://github.com/centralcmd/odyssey/issues/712)) ([7cab360](https://github.com/centralcmd/odyssey/commit/7cab3603097798db992edb2c24de3942ca2bc959))
+* hourly air quality in the weather history card ([#720](https://github.com/centralcmd/odyssey/issues/720)) ([c92cf0e](https://github.com/centralcmd/odyssey/commit/c92cf0ea39abc512842a632afe86a307dea5f739))
+* hourly measured weather from Frost ([#736](https://github.com/centralcmd/odyssey/issues/736)) ([6e66be5](https://github.com/centralcmd/odyssey/commit/6e66be51af3edfa8b04672a525a185c8bc109b66))
+
+
+### Bug Fixes
+
+* **client:** clear the task import announcement after a failure ([#730](https://github.com/centralcmd/odyssey/issues/730)) ([bb40ec4](https://github.com/centralcmd/odyssey/commit/bb40ec470c6003738d52c44db69e650edbcdb353))
+* **client:** keep every chart y-axis tick label distinct ([#749](https://github.com/centralcmd/odyssey/issues/749)) ([2bff8ee](https://github.com/centralcmd/odyssey/commit/2bff8ee4127795273141f5e7f0e93e445e288719))
+* **client:** re-read a page's tags when a dialog with inline-created tags closes ([#754](https://github.com/centralcmd/odyssey/issues/754)) ([de20295](https://github.com/centralcmd/odyssey/commit/de20295a1ad7760bdcc4c6c597fcabe5eb62e858))
+* **client:** read the calendar export window from the import limits ([#752](https://github.com/centralcmd/odyssey/issues/752)) ([4cfd724](https://github.com/centralcmd/odyssey/commit/4cfd724b0d3a6f9dfeafa4c2d34f5d3b1db68180))
+* **client:** return focus to the activated menu's own trigger ([#750](https://github.com/centralcmd/odyssey/issues/750)) ([5995ca4](https://github.com/centralcmd/odyssey/commit/5995ca468486998759199141ee98e257ba85f375)), closes [#544](https://github.com/centralcmd/odyssey/issues/544)
+* **client:** sync chart card and delta overflow rules from the design system ([#746](https://github.com/centralcmd/odyssey/issues/746)) ([32fbdda](https://github.com/centralcmd/odyssey/commit/32fbddadb9e2b7f8fc05aedf634fa7f7ba0fe13c)), closes [#481](https://github.com/centralcmd/odyssey/issues/481)
+* make the e2e tier pass on the release pr ([#744](https://github.com/centralcmd/odyssey/issues/744)) ([c21f49c](https://github.com/centralcmd/odyssey/commit/c21f49c1b4cfbd0cc068af99cec6da92f7f98035))
+
+
+### Refactoring
+
+* address the [#730](https://github.com/centralcmd/odyssey/issues/730) review nits ([#731](https://github.com/centralcmd/odyssey/issues/731)) ([00234af](https://github.com/centralcmd/odyssey/commit/00234af9811be7cfd9533808d2a6140a875bf65e)), closes [#718](https://github.com/centralcmd/odyssey/issues/718)
+* **client:** group loose pages into folders and name every routed page *Page ([#737](https://github.com/centralcmd/odyssey/issues/737)) ([e328ec7](https://github.com/centralcmd/odyssey/commit/e328ec78360ec15ff0e503dbcf8de5db5938f840))
+* **client:** read render interactivity instead of calling OperatingSystem.IsBrowser() ([#743](https://github.com/centralcmd/odyssey/issues/743)) ([64da206](https://github.com/centralcmd/odyssey/commit/64da206e6e0a97288fb47971012291d2b0e4339d))
+* **client:** remove unused term-chart, delta and weather css rules ([#745](https://github.com/centralcmd/odyssey/issues/745)) ([412dada](https://github.com/centralcmd/odyssey/commit/412dadaff783b01ddf0bdb408c04c45a71d319e3))
+* **client:** share the help/error aria-describedby rule across ods fields ([#747](https://github.com/centralcmd/odyssey/issues/747)) ([cc7fea8](https://github.com/centralcmd/odyssey/commit/cc7fea89dd4d7e1965343fbd0ad999dfb88908b0))
+* consolidate duplicated code into reusable components ([#723](https://github.com/centralcmd/odyssey/issues/723)) ([ae3946b](https://github.com/centralcmd/odyssey/commit/ae3946bc8e69ddfc1ff4fffebec462a8647e4a9e))
+* **dtos:** drop the calendar client's zone-less overloads and status-losing series read ([#753](https://github.com/centralcmd/odyssey/issues/753)) ([3b07c2b](https://github.com/centralcmd/odyssey/commit/3b07c2bda7e7c1244e1e6fd245dee172424a155b)), closes [#532](https://github.com/centralcmd/odyssey/issues/532)
+* finish the high-value items of the code-quality audit ([#735](https://github.com/centralcmd/odyssey/issues/735)) ([205feaa](https://github.com/centralcmd/odyssey/commit/205feaab8d8e9dceddd4b5519437406b942a293f))
+* pay down maintainability quick wins from the static review ([#721](https://github.com/centralcmd/odyssey/issues/721)) ([f0cd33d](https://github.com/centralcmd/odyssey/commit/f0cd33d7bc88083f4ab6992dddb70a51501e65a8))
+* remove dead and test-only code ([#722](https://github.com/centralcmd/odyssey/issues/722)) ([6fc13f2](https://github.com/centralcmd/odyssey/commit/6fc13f2eebe56193261359a559c0fe18c59dd9b7))
+* state the remaining history comments as current rationale ([#741](https://github.com/centralcmd/odyssey/issues/741)) ([c517296](https://github.com/centralcmd/odyssey/commit/c51729684b4ce2562af4a708716a8b1ffb170c2e))
+* trim changelog comments to the current rationale ([#738](https://github.com/centralcmd/odyssey/issues/738)) ([b598835](https://github.com/centralcmd/odyssey/commit/b598835de8f1e5b6307afa3ce861836c58f007fc))
+
 ## [0.59.0](https://github.com/centralcmd/odyssey/compare/v0.58.0...v0.59.0) (2026-12-11)
 
 
