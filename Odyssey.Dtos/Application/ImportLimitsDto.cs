@@ -57,4 +57,10 @@ public sealed record ImportLimitsDto
     /// journal limits read is degraded, and in the client's fallback, so no dialog pre-checks against an invented cap.
     /// </summary>
     public int? CalendarEventMaxLinksPerKind { get; set; }
+
+    /// <summary>
+    /// The most days the From/To window of one filtered calendar export may span (issue #518), so the export dialog
+    /// pre-checks against the administrator's value rather than a copy of the shipped default.
+    /// </summary>
+    public int CalendarIcsMaxAggregateExportWindowDays { get; set; }
 }

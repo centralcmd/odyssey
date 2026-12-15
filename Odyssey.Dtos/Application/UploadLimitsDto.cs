@@ -6,8 +6,8 @@ namespace Odyssey.Dtos.Application;
 /// (issue #421 Wave 4).
 ///
 /// <para>
-/// A sibling of <see cref="ImportLimitsDto"/> rather than another field on it: that DTO is pinned to
-/// exactly sixteen properties by a test asserting the import contract, and the upload cap is a
+/// A sibling of <see cref="ImportLimitsDto"/> rather than another field on it: that DTO's properties are
+/// pinned by a test asserting the import contract, and the upload cap is a
 /// different surface with a different consumer set.
 /// </para>
 /// </summary>

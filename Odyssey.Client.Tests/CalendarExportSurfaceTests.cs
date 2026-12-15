@@ -19,7 +19,8 @@ namespace Odyssey.Client.Tests;
 /// <summary>
 /// The export surfaces' own halves of issue #517 — the filtered-export dialog (E2), Manage calendars (E3), the
 /// occurrence-or-series prompt (E4), the event dialog's Export (E5) and <see cref="OdsIconButton"/>'s busy state —
-/// plus the source-lint that keeps byte-returning exports out of the calendar pages (AC 1).
+/// plus the source-lints that keep byte-returning exports (AC 1) and copied server caps (issue #518) out of the calendar
+/// pages.
 /// </summary>
 [Trait("Category", "SourceLint")]
 public class CalendarExportSurfaceTests
@@ -62,6 +63,49 @@ public class CalendarExportSurfaceTests
 
         Assert.DoesNotMatch(ByteReturningExport, "CalendarApi.SummarizeExportAsync(id)");
         Assert.DoesNotMatch(ByteReturningExport, "CalendarApi.ExportUrl(id)");
+    }
+
+    // ── Issue #518: no calendar page copies a server window or cap ──────────
+
+    // A constant named for a window or cap (MaxSpanDays, WindowDays, MaxExportEvents, …), or a shipped default or bound
+    // named directly: the effective value comes from IImportLimitsCache, whose fallback is the one place a default lives.
+    // FallbackMax* constants are browser-side heap limits, not server caps (issue #517 §8), and are allowed.
+    private static readonly Regex ServerCapCopy = new(
+        @"\bconst\s+(int|long|double)\s+(?!FallbackMax)\w*(Days|Window|Span|Max\w*(Events|Rows|Entries|Occurrences|Megabytes|Bytes))\b|\bSystemSettings(Defaults|Bounds)\.",
+        RegexOptions.Compiled);
+
+    [Fact] // Issue #518
+    public void No_calendar_page_declares_a_window_or_cap_constant()
+    {
+        var folder = Path.Combine(ClientSource.Root, "Pages", "Calendar");
+        var offenders = Directory.EnumerateFiles(folder, "*.*", SearchOption.AllDirectories)
+            .Where(path => path.EndsWith(".razor", StringComparison.Ordinal) || path.EndsWith(".cs", StringComparison.Ordinal))
+            .SelectMany(path =>
+            {
+                var text = File.ReadAllText(path);
+                return ServerCapCopy.Matches(text).Select(m => $"{ClientSource.Relative(path)}:{SourceLint.LineAt(text, m.Index)} — {m.Value}");
+            })
+            .ToList();
+
+        Assert.True(offenders.Count == 0,
+            "A calendar page copies a server window or cap instead of reading IImportLimitsCache (issue #518):\n" + string.Join('\n', offenders));
+    }
+
+    [Fact] // Issue #518: the lint's pattern matches what it exists to catch, and spares the browser heap limit
+    public void The_window_lint_pattern_catches_a_copied_cap()
+    {
+        foreach (var line in new[]
+                 {
+                     "private const int MaxSpanDays = 92;", "const int ExportWindow = 30;", "internal const int MaxExportEvents = 5000;",
+                     "var days = SystemSettingsDefaults.CalendarIcsMaxAggregateExportWindowDays;", "Max: SystemSettingsBounds.Foo",
+                 })
+        {
+            Assert.Matches(ServerCapCopy, line);
+        }
+
+        Assert.DoesNotMatch(ServerCapCopy, "internal const int FallbackMaxMegabytes = 512;");
+        Assert.DoesNotMatch(ServerCapCopy, "public const int PersistentToastLength = 120;");
+        Assert.DoesNotMatch(ServerCapCopy, "private int _maxSpanDays = ImportLimitsCache.Fallback.CalendarIcsMaxAggregateExportWindowDays;");
     }
 
     // ── AC 19: OdsIconButton.Busy ───────────────────────────────────────────

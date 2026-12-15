@@ -10,7 +10,7 @@ namespace Odyssey.Api.Controllers;
 /// The effective import/export volume caps (issue #343 §7 item 3), for any authenticated caller — no
 /// permission claim, so the four import dialogs can pre-validate against the real limit regardless of
 /// which claims the signed-in user holds. Deliberately narrower than <c>SystemSettingsController</c>'s
-/// admin-gated <c>SystemSettingsDto</c> (§10 item 2): sixteen plain integers, no audit metadata, no
+/// admin-gated <c>SystemSettingsDto</c> (§10 item 2): plain integers, no audit metadata, no
 /// administrator identity.
 /// </summary>
 [ApiController]
@@ -75,6 +75,7 @@ public sealed class ImportLimitsController : ControllerBase
             NewsOpmlMaxImportEntries = news.IsDegraded ? null : news.OpmlMaxImportEntries,
             NewsOpmlMaxImportMegabytes = (int)(limits.NewsOpmlMaxImportBytes / (1024 * 1024)),
             CalendarEventMaxLinksPerKind = journal.IsDegraded ? null : journal.CalendarEventMaxLinksPerKind,
+            CalendarIcsMaxAggregateExportWindowDays = limits.CalendarIcsMaxAggregateExportWindowDays,
         });
     }
 }

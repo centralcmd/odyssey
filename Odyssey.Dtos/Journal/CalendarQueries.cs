@@ -43,7 +43,8 @@ public sealed class RecurrencePatternsQueryParams : QueryParams<RecurrencePatter
 // no meaning here and are omitted rather than accepted-and-ignored.
 public sealed class CalendarEventsIcsExportQueryParams
 {
-    // Nullable at the binding layer; both-or-neither, span <= 92 days, and To >= From are enforced by
+    // Nullable at the binding layer; both-or-neither, span <= the CalendarIcsMaxAggregateExportWindowDays
+    // setting, and To >= From are enforced by
     // CalendarIcsService (400 DomainValidationException otherwise). Omitting both is valid and means
     // "no date bound" — a deliberate deviation from CalendarEventsQueryParams' both-required rule.
     public DateTime? From { get; set; } // UTC

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Odyssey.Api.Tests.Infrastructure;
 using Odyssey.Context;
+using Odyssey.Dtos;
 using Odyssey.Dtos.Application;
 using Odyssey.Dtos.Authorization;
 using Microsoft.EntityFrameworkCore;
@@ -561,7 +562,7 @@ public class ImportExportSettingsApiTests(ImportExportSettingsApiTests.Host host
     }
 
     [Fact]
-    public async Task ImportLimits_BodyContainsExactlyTheSixteenDocumentedProperties()
+    public async Task ImportLimits_BodyContainsTheDocumentedProperties()
     {
         var factory = Factory.ForCaller([]);
         using var client = factory.CreateClient();
@@ -576,7 +577,7 @@ public class ImportExportSettingsApiTests(ImportExportSettingsApiTests.Host host
             "calendarIcsMaxExportMegabytes",
             "taskIcsMaxExportTasks", "taskIcsMaxImportTasks", "taskIcsMaxImportMegabytes", "taskIcsMaxExportMegabytes",
             "journalIcsMaxExportRows", "journalIcsMaxImportEntries", "journalIcsMaxImportMegabytes",
-            "journalIcsMaxExportMegabytes",
+            "journalIcsMaxExportMegabytes", "calendarIcsMaxAggregateExportWindowDays",
         ];
         foreach (var property in expected)
         {
@@ -623,6 +624,29 @@ public class ImportExportSettingsApiTests(ImportExportSettingsApiTests.Host host
         Assert.Null(dto.JournalIcsMaxImportEntries);
         Assert.Equal(10240, dto.JournalIcsMaxImportMegabytes);
         Assert.Equal(10240, dto.JournalIcsMaxExportMegabytes);
+        Assert.Equal(SystemSettingsDefaults.CalendarIcsMaxAggregateExportWindowDays, dto.CalendarIcsMaxAggregateExportWindowDays);
+    }
+
+    [Fact] // Issue #518: the export dialog's window follows the administrator's setting, read claim-free
+    public async Task ImportLimits_ServesTheSavedAggregateExportWindow()
+    {
+        using var admin = Factory.ClientFor(FullAccess);
+        using var reader = Factory.ClientFor([]);
+        try
+        {
+            (await admin.PutAsJsonAsync(SettingsPath, new SystemSettingsUpdate { CalendarIcsMaxAggregateExportWindowDays = 30 })).EnsureSuccessStatusCode();
+
+            var dto = await (await reader.GetAsync(LimitsPath)).Content.ReadFromJsonAsync<ImportLimitsDto>();
+
+            Assert.Equal(30, dto!.CalendarIcsMaxAggregateExportWindowDays);
+        }
+        finally
+        {
+            (await admin.PutAsJsonAsync(SettingsPath, new SystemSettingsUpdate
+            {
+                CalendarIcsMaxAggregateExportWindowDays = SystemSettingsDefaults.CalendarIcsMaxAggregateExportWindowDays,
+            })).EnsureSuccessStatusCode();
+        }
     }
 
     // No photo volume: these tests read the settings table as EF InMemory leaves it without EnsureCreated (no seeded
