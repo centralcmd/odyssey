@@ -105,18 +105,18 @@ public partial class WeatherWidget
     // The card's reads carry no point and no dates: the server resolves the same point the forecast did, and uses
     // the point's own today.
     private Task<FeedRead> ReadAlertsAsync() =>
-        ReadFeedAsync(() => Weather.AlertsAsync(), (load, value) => (_alertsLoad, _alerts) = (load, value));
+        ReadFeedAsync(() => Weather.AlertsAsync(FixedPoint?.WeatherPointId), (load, value) => (_alertsLoad, _alerts) = (load, value));
 
     // Sun and moon for every tile's day, in one read: the point's today to its last tile, within the server's own
     // forward bound.
     private Task<FeedRead> ReadAstroAsync() =>
-        ReadFeedAsync(() => Weather.AstronomyAsync(null, PointToday, PointToday.AddDays(Math.Min(DaysShown - 1, WeatherRules.AstronomyForwardDays))),
+        ReadFeedAsync(() => Weather.AstronomyAsync(FixedPoint?.WeatherPointId, PointToday, PointToday.AddDays(Math.Min(DaysShown - 1, WeatherRules.AstronomyForwardDays))),
             (load, value) => (_astroLoad, _astro) = (load, value));
 
     // Air quality for today and tomorrow (MET's horizon). The point's zone is not known before the answer, so the read
     // spans every zone's two days (UTC ± 14 h) and the answer is grouped by the point's own day, keeping only those two.
     private Task<FeedRead> ReadAirAsync() =>
-        ReadFeedAsync(() => Weather.AirQualityAsync(null, AirFromUtc(PointToday), AirToUtc(PointToday)),
+        ReadFeedAsync(() => Weather.AirQualityAsync(FixedPoint?.WeatherPointId, AirFromUtc(PointToday), AirToUtc(PointToday)),
             (load, value) => (_airLoad, _air) = (load, value));
 
     internal static DateTime AirFromUtc(DateOnly today) => today.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddHours(-14);

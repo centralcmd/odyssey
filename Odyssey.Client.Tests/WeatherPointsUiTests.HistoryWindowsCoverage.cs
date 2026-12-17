@@ -220,10 +220,10 @@ public partial class WeatherPointsUiTests
         await using var ctx = PageContext(Weather(point), AdminClaims);
         var section = ctx.Render<WeatherHistoryWindowsSection>(p => p.Add(x => x.Row, point));
 
-        section.WaitForAssertion(() => Assert.Equal(2, section.FindAll(".wx-hws-list li").Count));
+        section.WaitForAssertion(() => Assert.Equal(2, section.FindAll(".wx-hws-tiles .odc-infotile").Count));
         var lines = section.FindAll(".wx-hws-paused");
         Assert.Contains(expected, Assert.Single(lines).TextContent);
-        Assert.All(section.FindAll(".wx-hws-list li .odc-chip"), c => Assert.Contains("Paused", c.TextContent));
+        Assert.All(section.FindAll(".wx-hws-tiles .odc-infotile .odc-infotile-k"), c => Assert.Contains("Paused", c.TextContent));
         // A paused window claims no progress.
         Assert.DoesNotContain("days checked", section.Markup);
     }
@@ -235,7 +235,7 @@ public partial class WeatherPointsUiTests
         await using var ctx = PageContext(Weather(point), AdminClaims);
         var section = ctx.Render<WeatherHistoryWindowsSection>(p => p.Add(x => x.Row, point));
 
-        section.WaitForAssertion(() => Assert.Single(section.FindAll(".wx-hws-list li")));
+        section.WaitForAssertion(() => Assert.Single(section.FindAll(".wx-hws-tiles .odc-infotile")));
         Assert.Empty(section.FindAll(".wx-hws-paused"));
         Assert.Contains("Backfilling", section.Markup);
     }
@@ -250,8 +250,8 @@ public partial class WeatherPointsUiTests
 
         page.Find(".odc-record-trigger").Click();
 
-        page.WaitForAssertion(() => Assert.Single(page.FindAll(".wx-hws-list li")));
-        Assert.Contains("Paused", page.Find(".wx-hws-list li .odc-chip").TextContent);
+        page.WaitForAssertion(() => Assert.Single(page.FindAll(".wx-hws-tiles .odc-infotile")));
+        Assert.Contains("Paused", page.Find(".wx-hws-tiles .odc-infotile .odc-infotile-k").TextContent);
     }
 
     // ── AC 13 / 22: the error summary's links ────────────────────────────────────────────────────────
@@ -498,7 +498,7 @@ public partial class WeatherPointsUiTests
         second.SetResult(Ok(point));
         await pending;
 
-        section.WaitForAssertion(() => Assert.Single(section.FindAll(".wx-hws-list li")));
+        section.WaitForAssertion(() => Assert.Single(section.FindAll(".wx-hws-tiles .odc-infotile")));
         var host = $"wx-hws-{OsloId:N}";
         Assert.NotNull(section.Find($"#{host}"));
         section.WaitForAssertion(() => Assert.True(Focused(ctx, "odsFocusSectionHeading", host)));
@@ -516,16 +516,16 @@ public partial class WeatherPointsUiTests
         await using var ctx = PageContext(Weather(point), AdminClaims);
         var section = ctx.Render<WeatherHistoryWindowsSection>(p => p.Add(x => x.Row, point));
 
-        section.WaitForAssertion(() => Assert.Equal(20, section.FindAll(".wx-hws-list li").Count));
+        section.WaitForAssertion(() => Assert.Equal(20, section.FindAll(".wx-hws-tiles .odc-infotile").Count));
         Assert.Contains("21 windows", section.Markup);
         // The oldest is the one held back.
-        Assert.DoesNotContain(WeatherHistoryWindows.Range(windows[0].From, windows[0].To), section.Find(".wx-hws-list").TextContent);
+        Assert.DoesNotContain(WeatherHistoryWindows.Range(windows[0].From, windows[0].To), section.Find(".wx-hws-tiles").TextContent);
         var button = section.FindAll("button").Single(b => b.TextContent.Contains("Show all 21", StringComparison.Ordinal));
         Assert.False(button.HasAttribute("aria-expanded"));
 
         await section.InvokeAsync(() => button.Click());
 
-        Assert.Equal(21, section.FindAll(".wx-hws-list li").Count);
+        Assert.Equal(21, section.FindAll(".wx-hws-tiles .odc-infotile").Count);
         var less = section.FindAll("button").Single(b => b.TextContent.Contains("Show the newest 20", StringComparison.Ordinal));
         Assert.False(less.HasAttribute("aria-expanded"));
     }
@@ -536,7 +536,7 @@ public partial class WeatherPointsUiTests
         var one = WithWindows(Point("Cabin", OsloId), Win("2026-07-04", "2026-07-18"));
         await using var ctx = PageContext(Weather(one), AdminClaims);
         var section = ctx.Render<WeatherHistoryWindowsSection>(p => p.Add(x => x.Row, one));
-        section.WaitForAssertion(() => Assert.Single(section.FindAll(".wx-hws-list li")));
+        section.WaitForAssertion(() => Assert.Single(section.FindAll(".wx-hws-tiles .odc-infotile")));
         Assert.Contains("1 window", section.Markup);
         Assert.DoesNotContain("1 windows", section.Markup);
 

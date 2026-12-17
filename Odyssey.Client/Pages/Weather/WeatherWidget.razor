@@ -19,6 +19,9 @@
     card's currency picker) when the caller can choose between points, plain text otherwise — and an ⓘ on the
     right carrying the issue time and MET Norway's attribution, which the body's foot no longer shows (a stale
     warning stays in the card). A hidden h2 "Weather" keeps the card in a screen reader's heading list.
+
+    FixedPoint pins the card to one point (a weather point's own record on /weather-points): every read names it, the
+    picker shows it disabled, and the ⚙ settings are kept for that page (Dashboard WeatherPoints).
 *@
 
 <OdsCard Class="ods-outline wx-card" aria-busy="@(_phase == Phase.Loading || _saving ? "true" : null)">
@@ -34,7 +37,8 @@
                     <div class="wx-picker">
                         @* Never disabled during a save: disabling the focused control drops focus to <body> (WCAG 2.4.3).
                            ChooseAsync ignores a change while one is saving; aria-busy and the announcement carry the state. *@
-                        <OdsInlineSelect Quiet="true" Label="Weather point" Value="@PickerValue" ValueChanged="ChooseAsync" Options="PickerOptions" />
+                        <OdsInlineSelect Quiet="true" Label="Weather point" Value="@PickerValue" ValueChanged="ChooseAsync" Options="PickerOptions"
+                                         Disabled="@(FixedPoint is not null)" />
                     </div>
                 }
                 else

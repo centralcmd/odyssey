@@ -59,6 +59,12 @@ public partial class OdsLocationMap
     /// <summary>The words for the secondary pins in the Re-centre label and the announcements.</summary>
     [Parameter] public OdsMapMarkerNoun MarkerNoun { get; set; } = OdsMapMarkerNoun.Pins;
 
+    /// <summary>
+    /// The basemap credit under the frame. Off where the section heading carries it instead, as an info icon
+    /// (<see cref="OdsLocationMapCredit"/>, the weather point record).
+    /// </summary>
+    [Parameter] public bool Caption { get; set; } = true;
+
     /// <summary>The most secondary pins the map draws: one per weather measure group (temperature, precipitation, wind,
     /// cloud cover) when each has its own station.</summary>
     public const int MaxMarkers = 4;
@@ -112,7 +118,7 @@ public partial class OdsLocationMap
 
     private bool ShowsFrame => _state is OdsLocationMapState.Loading or OdsLocationMapState.Ready or OdsLocationMapState.Degraded;
 
-    private bool ShowsCaption => _state is OdsLocationMapState.Ready or OdsLocationMapState.Degraded;
+    private bool ShowsCaption => Caption && _state is OdsLocationMapState.Ready or OdsLocationMapState.Degraded;
 
     private bool CanRetry => _state is OdsLocationMapState.TilesFailed or OdsLocationMapState.ConfigUnavailable;
 

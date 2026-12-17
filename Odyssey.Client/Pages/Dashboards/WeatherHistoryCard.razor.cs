@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Odyssey.ApiClient;
 using Odyssey.ApiClient.Resources;
 using Odyssey.Client.Components;
 using Odyssey.Client.Pages.Finance;
@@ -39,10 +40,27 @@ public partial class WeatherHistoryCard
     /// <summary>The dashboard this card sits on: its settings are kept per dashboard (<see cref="DashboardPageState"/>).</summary>
     [Parameter] public DashboardKind Dashboard { get; set; } = DashboardKind.Journal;
 
+    /// <summary>
+    /// The weather point the card always shows (a weather point's own record), or null for the reader's choice. Fixed,
+    /// the settings dialog shows the point disabled, and the card never keeps a point of its own.
+    /// </summary>
+    [Parameter] public Guid? FixedPointId { get; set; }
+
+    /// <summary>
+    /// Which of several cards on one surface this is (a weather point's record shows five, 0–4). Slot 0 keeps the plain
+    /// key; slot n keeps its own (<c>weather-history-2</c>, …), so each card is configured on its own.
+    /// </summary>
+    [Parameter] public int Slot { get; set; }
+
+    /// <summary>The card's name: its region, its ⚙ button and its dialog are named from it.</summary>
+    [Parameter] public string Title { get; set; } = "Weather history";
+
     /// <summary>The widget's name in its page-state key.</summary>
     internal const string Widget = "weather-history";
 
-    internal string PageStateKey => DashboardPageState.Key(Dashboard, Widget);
+    internal string SlotWidget => Slot > 0 ? $"{Widget}-{Slot + 1}" : Widget;
+
+    internal string PageStateKey => DashboardPageState.Key(Dashboard, SlotWidget);
 
     /// <summary>The design's defaults: the last 12 months, a point per week, Mean temperature picked.</summary>
     internal static readonly NetWorthRange DefaultRange = new(NetWorthRangePreset.TwelveMonths);
@@ -50,6 +68,19 @@ public partial class WeatherHistoryCard
     internal const OdsChartInterval DefaultInterval = OdsChartInterval.Weekly;
 
     internal static readonly IReadOnlyList<string> DefaultMeasures = [WeatherHistoryMeasures.All[WeatherHistoryMeasures.MeanTempC].Field];
+
+    /// <summary>
+    /// A slot's first-visit measures, so five cards start on different things: mean temperature; precipitation; mean
+    /// wind and gusts; daylight; the air-quality index. A measure the point does not store is simply not offered.
+    /// </summary>
+    internal static IReadOnlyList<string> DefaultMeasuresFor(int slot) => slot switch
+    {
+        1 => [WeatherHistoryMeasures.All[WeatherHistoryMeasures.PrecipitationMm].Field],
+        2 => [WeatherHistoryMeasures.All[WeatherHistoryMeasures.MeanWindSpeedMps].Field, WeatherHistoryMeasures.All[WeatherHistoryMeasures.MaxWindGustMps].Field],
+        3 => [WeatherHistoryMeasures.All[WeatherHistoryMeasures.DaylightMinutes].Field],
+        4 => [WeatherHistoryMeasures.All[WeatherHistoryMeasures.Aqi].Field],
+        _ => DefaultMeasures,
+    };
 
     /// <summary>
     /// The Resolution group in weather words: a coarser point folds its days by each measure's rule. Hourly comes first
@@ -117,7 +148,8 @@ public partial class WeatherHistoryCard
 
     protected override async Task OnInitializedAsync()
     {
-        if (await PageState.LoadWidgetAsync<WeatherHistoryPageState>(Dashboard, Widget) is { } kept)
+        _selection = [.. DefaultMeasuresFor(Slot)];
+        if (await PageState.LoadWidgetAsync<WeatherHistoryPageState>(Dashboard, SlotWidget) is { } kept)
         {
             if (kept.Measures is { } measures)
             {
@@ -139,10 +171,10 @@ public partial class WeatherHistoryCard
                 _view = view;
             }
 
-            _pointKept = kept.WeatherPointId;
+            _pointKept = FixedPointId is null ? kept.WeatherPointId : null;
         }
 
-        _status = "Loading weather history";
+        _status = LoadingStatus;
         await LoadAsync();
     }
 
@@ -152,9 +184,10 @@ public partial class WeatherHistoryCard
         if (!_optionsLoaded)
         {
             var options = OptionsCache.GetAsync();
-            var preferences = Weather.PreferencesAsync();
+            // A fixed card never follows the reader's own point, so it does not ask for it.
+            Task<ApiResult<WeatherPreferences>>? preferences = FixedPointId is null ? Weather.PreferencesAsync() : null;
             var optionsResult = await options;
-            var preferencesResult = await preferences;
+            ApiResult<WeatherPreferences>? preferencesResult = preferences is null ? null : await preferences;
             if (optionsResult is not { IsSuccess: true, Value: { } list })
             {
                 _state = OdsHistoryChartState.Error;
@@ -163,7 +196,7 @@ public partial class WeatherHistoryCard
             }
 
             _optionsLoaded = true;
-            ResolvePoints(list, preferencesResult.Value);
+            ResolvePoints(list, preferencesResult?.Value);
         }
 
         await FetchAsync();
@@ -175,6 +208,16 @@ public partial class WeatherHistoryCard
     /// </summary>
     private void ResolvePoints(WeatherPointOptions options, WeatherPreferences? preferences)
     {
+        if (FixedPointId is { } fixedId)
+        {
+            // The record's own point, stored history or not: the card says so rather than showing another point.
+            _measured = [.. options.Points.Where(p => p.WeatherPointId == fixedId)];
+            _pointOptions = _measured.Select(p => new OdsOption(p.WeatherPointId.ToString(), p.Name)).ToList();
+            _fallback = _measured.FirstOrDefault();
+            ResolvePoint();
+            return;
+        }
+
         _measured = options.Points
             .Where(p => p.HistoryFrom is not null)
             .OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
@@ -199,7 +242,7 @@ public partial class WeatherHistoryCard
         }
 
         _busy = true;
-        _status = "Loading weather history";
+        _status = LoadingStatus;
         await LoadAsync();
         _busy = false;
         if (_state == OdsHistoryChartState.Ready && !_refetchFailed)
@@ -286,7 +329,7 @@ public partial class WeatherHistoryCard
             _series = WeatherHistoryMeasureVisuals.BuildSeries(history.Periods, _interval == OdsChartInterval.Hourly);
             _state = OdsHistoryChartState.Ready;
             _refetchFailed = false;
-            _status = redraw ? "Weather history chart updated" : string.Empty;
+            _status = redraw ? UpdatedStatus : string.Empty;
         }
         else if (redraw)
         {
@@ -312,14 +355,22 @@ public partial class WeatherHistoryCard
     private string AxisUnit => Shown.Count > 0 ? Shown[0].Group.AxisUnit : WeatherHistoryMeasureVisuals.Celsius.AxisUnit;
 
     private string EmptyLabel => _point is null
-        ? "No weather point has history yet. Turn on Historical data, Sun, Moon or Air quality for a weather point in Weather points."
+        ? FixedPointId is null
+            ? "No weather point has history yet. Turn on Historical data, Sun, Moon or Air quality for a weather point in Weather points."
+            : "Nothing is stored for this weather point yet."
         : _series.Count > 0
             ? $"Choose one or more measures to see how {PointName} has been over time."
-            : $"Nothing is stored for {PointName} in this period. Choose another period or weather point in the chart settings.";
+            : $"Nothing is stored for {PointName} in this period. Choose another period{(FixedPointId is null ? " or weather point" : "")} in the chart settings.";
 
-    private string SubjectHelp => _fallback is null
-        ? "Points with stored history."
-        : $"Points with stored history. Default: your weather point, {_fallback.Name}.";
+    private string SubjectHelp => FixedPointId is not null
+        ? "This chart always shows the weather point it belongs to."
+        : _fallback is null
+            ? "Points with stored history."
+            : $"Points with stored history. Default: your weather point, {_fallback.Name}.";
+
+    private string LoadingStatus => $"Loading {Title.ToLowerInvariant()}";
+
+    private string UpdatedStatus => $"{Title} chart updated";
 
     /// <summary>
     /// What the ⓘ says, one fact a line: the point, resolution and period; at a coarser resolution how each plotted
@@ -328,7 +379,7 @@ public partial class WeatherHistoryCard
     /// a value per day, and the station each plotted weather group's hours came from (issue #724).
     /// </summary>
     internal IReadOnlyList<string> AboutLines => _point is null ? [] : AboutLinesFor(
-        _point.Name, _range, _interval, _history, Shown, _point.MeasuredFrom);
+        _point.Name, _range, _interval, _history, Shown, _point.MeasuredFrom, fixedPoint: FixedPointId is not null);
 
     internal static IReadOnlyList<string> AboutLinesFor(
         string name,
@@ -336,7 +387,8 @@ public partial class WeatherHistoryCard
         OdsChartInterval interval,
         WeatherHistoryResponse? history,
         IReadOnlyList<WeatherHistoryMeasure> shown,
-        DateOnly? measuredFrom = null)
+        DateOnly? measuredFrom = null,
+        bool fixedPoint = false)
     {
         var step = interval switch
         {
@@ -360,7 +412,7 @@ public partial class WeatherHistoryCard
             // no role: who may turn it on is the Weather points page's business.
             if (measuredFrom is not null && !periods.Any(p => WeatherHistoryMeasureVisuals.Has(p, WeatherHistoryStore.Observed)))
             {
-                lines.Add($"{name} keeps its measured weather a value per day: hourly history is turned on per weather point, in Weather points");
+                lines.Add($"{name} keeps its measured weather a value per day: hourly history is turned on per weather point, {(fixedPoint ? "in its Weather settings" : "in Weather points")}");
             }
         }
         else if (!daily)
@@ -441,7 +493,8 @@ public partial class WeatherHistoryCard
     {
         var picked = Guid.TryParse(settings.Subject, out var id) ? _measured.FirstOrDefault(p => p.WeatherPointId == id) : null;
         var before = _point?.WeatherPointId;
-        _pointKept = picked is null || picked.WeatherPointId == _fallback?.WeatherPointId ? null : picked.WeatherPointId;
+        // A fixed card keeps its point whatever the dialog hands back.
+        _pointKept = FixedPointId is not null || picked is null || picked.WeatherPointId == _fallback?.WeatherPointId ? null : picked.WeatherPointId;
         ResolvePoint();
         var sameWindow = settings.Range == _range && settings.Interval == _interval && before == _point?.WeatherPointId
             && !_refetchFailed && _history is not null;
@@ -451,11 +504,11 @@ public partial class WeatherHistoryCard
         PageState.QueueSave(PageStateKey, Kept);
         if (sameWindow)
         {
-            _status = "Weather history chart updated";
+            _status = UpdatedStatus;
             return;
         }
 
-        _status = "Loading weather history";
+        _status = LoadingStatus;
         await FetchAsync();
     }
 }

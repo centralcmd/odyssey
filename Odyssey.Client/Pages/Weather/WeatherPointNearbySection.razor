@@ -7,7 +7,10 @@
     WeatherPointNearbySection): the places whose nearest forecast or history point within the cutoff is this one,
     computed by the server (issue #665 §5.4). Loaded when the record opens — this section mounts with it — once per
     expand, and once more, silently, after a write to the point (ReloadToken). Names, whole-km distances and which
-    kinds it serves only, never an address; each name opens the place on Locations by id. Needs locations.read as well
+    kinds it serves only, never an address; each name opens the place on Locations by id. One OdsInfoTile per place in
+    an OdsInfoTileGrid, the tile a contract's party gets: what the point serves it for as the overline (Forecast ·
+    History · Forecast and history, short so it stays on one line), the name as the value, a link, and "3 km away",
+    plus "· archived" on a muted tile, as the caption. Needs locations.read as well
     as weather.points.read, so the page draws it only for a caller holding both. The cap and the cutoff in its copy are
     the response's, never client constants.
 *@
@@ -59,22 +62,17 @@
                 {
                     <div class="wx-note"><OdsMIcon Name="info" Size="15" /><span>@($"Showing the nearest {_nearby.Limit}.")</span></div>
                 }
-                <ul class="wx-nearby">
+                <OdsInfoTileGrid Class="wx-nearby-tiles">
                     @foreach (var place in _nearby.Items)
                     {
-                        <li @key="place.LocationId">
-                            <a class="wx-link wx-nearby-name" href="@($"/locations?open={place.LocationId}")">@place.Name</a>
-                            <span class="wx-nearby-meta">
-                                <span class="wx-nearby-km">@WeatherVisuals.Km(place.DistanceKm)</span>
-                                <OdsChip Tone="OdsChipTone.Outline">@Tag(place)</OdsChip>
-                                @if (place.Archived)
-                                {
-                                    <OdsChip Tone="OdsChipTone.Outline" Icon="inventory_2">archived</OdsChip>
-                                }
-                            </span>
-                        </li>
+                        <OdsInfoTile @key="place.LocationId" Icon="@(place.Archived ? "inventory_2" : "place")" Label="@Tag(place)"
+                                     ValueVariant="OdsInfoTileVariant.Text" WrapValue="true"
+                                     Tone="@(place.Archived ? OdsInfoTileTone.Muted : OdsInfoTileTone.Default)"
+                                     Foot="@OdsInfoTile.Caption(Caption(place))">
+                            <Value><a class="wx-link" href="@($"/locations?open={place.LocationId}")">@place.Name</a></Value>
+                        </OdsInfoTile>
                     }
-                </ul>
+                </OdsInfoTileGrid>
             </OdsRecordSection>
         }
         break;

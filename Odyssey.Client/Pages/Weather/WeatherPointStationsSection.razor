@@ -1,0 +1,70 @@
+@using Odyssey.Client.Components
+@using Odyssey.Dtos.Journal
+@using Odyssey.Dtos.Weather
+@*
+    WeatherPointStationsSection — a weather point's Stations (issue #659 §3.2; design system · Weather.jsx
+    WeatherPointStationsSection): a record section of its own after the Map, like Nearby places. One OdsInfoTile per
+    measure group looked up, in group order, in an OdsInfoTileGrid — the tile a contract's party gets: the group's
+    icon and name as the overline, the station's name as the value (in <bdi>), and distance, municipality and height
+    as the caption, each with its unit in words. A group with none reads "No station", muted, with the reach searched.
+    The meta counts DISTINCT stations, since one may measure several groups. No lookup yet: no section. It is the text
+    equivalent of the station pins, so it never depends on the map; every station string is text, never markup.
+*@
+
+@if (Rows.Count > 0)
+{
+    <OdsRecordSection Class="acct-section wx-section" Label="Stations" Meta="@Meta">
+        <OdsInfoTileGrid Class="wx-station-tiles">
+            @foreach (var s in Rows)
+            {
+                @if (s.StationId is not null)
+                {
+                    <OdsInfoTile @key="s.Group" Icon="@IconOf(s.Group)" Label="@WeatherMeasures.GroupLabel(s.Group)"
+                                 ValueVariant="OdsInfoTileVariant.Text" WrapValue="true"
+                                 Foot="@OdsInfoTile.Caption(WeatherStationFormat.TileCaption(s))">
+                        <Value><bdi>@WeatherStationFormat.Name(s.Name, s.StationId)</bdi></Value>
+                    </OdsInfoTile>
+                }
+                else
+                {
+                    <OdsInfoTile @key="s.Group" Icon="@IconOf(s.Group)" Label="@WeatherMeasures.GroupLabel(s.Group)"
+                                 ValueVariant="OdsInfoTileVariant.Text" Tone="OdsInfoTileTone.Muted"
+                                 Foot="@OdsInfoTile.Caption($"none within {s.MaxDistanceKm} km")">
+                        <Value>No station</Value>
+                    </OdsInfoTile>
+                }
+            }
+        </OdsInfoTileGrid>
+    </OdsRecordSection>
+}
+
+@code {
+    /// <summary>The point's current stations, one per measure group (the point read's <c>stations</c>).</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<WeatherPointStation> Stations { get; set; } = [];
+
+    private static readonly WeatherMeasureGroup[] Order =
+        [WeatherMeasureGroup.Temperature, WeatherMeasureGroup.Precipitation, WeatherMeasureGroup.Wind, WeatherMeasureGroup.Cloud];
+
+    /// <summary>Groups not looked up yet are absent; with none, the section is omitted.</summary>
+    private IReadOnlyList<WeatherPointStation> Rows =>
+        [.. Order.Select(g => Stations.FirstOrDefault(s => s.Group == g)).OfType<WeatherPointStation>()];
+
+    /// <summary>The number of distinct stations named, for the meta; none named, no meta.</summary>
+    private string? Meta
+    {
+        get
+        {
+            var n = Rows.Where(s => s.StationId is not null).Select(s => s.StationId).Distinct().Count();
+            return n == 0 ? null : $"{n} {(n == 1 ? "station" : "stations")}";
+        }
+    }
+
+    internal static string IconOf(WeatherMeasureGroup group) => group switch
+    {
+        WeatherMeasureGroup.Temperature => "thermostat",
+        WeatherMeasureGroup.Precipitation => "water_drop",
+        WeatherMeasureGroup.Wind => "air",
+        WeatherMeasureGroup.Cloud => "cloud",
+        _ => "sensors",
+    };
+}

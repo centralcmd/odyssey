@@ -270,6 +270,37 @@ public partial class WeatherClientTests : IDisposable
     }
 
     [Fact]
+    public async Task A_widget_fixed_to_a_point_reads_that_point_and_shows_it_in_a_disabled_picker()
+    {
+        var home = new WeatherPointRef { WeatherPointId = Guid.NewGuid(), Name = "Home" };
+        var cabin = new WeatherPointRef { WeatherPointId = Guid.NewGuid(), Name = "Cabin" };
+        Mock<IWeatherApiClient>? client = null;
+        await using var ctx = Context(weather =>
+        {
+            client = weather;
+            weather.Setup(w => w.CurrentAsync(cabin.WeatherPointId, It.IsAny<CancellationToken>())).ReturnsAsync(Ok(new WeatherCurrentResponse
+            {
+                Point = cabin,
+                Status = WeatherStatus.NoData,
+            }));
+        });
+
+        var card = ctx.Render<WeatherWidget>(p => p
+            .Add(c => c.Dashboard, Odyssey.Client.Pages.Dashboards.DashboardKind.WeatherPoints)
+            .Add(c => c.FixedPoint, cabin));
+
+        card.WaitForAssertion(() => Assert.Single(card.FindComponents<Odyssey.Client.Components.OdsInlineSelect>()));
+        var picker = card.FindComponent<Odyssey.Client.Components.OdsInlineSelect>().Instance;
+        // The record's own point, shown but not changeable there; the reader's own choice is neither read nor changed.
+        Assert.True(picker.Disabled);
+        Assert.Equal(cabin.WeatherPointId.ToString("D"), picker.Value);
+        client!.Verify(w => w.CurrentAsync(cabin.WeatherPointId, It.IsAny<CancellationToken>()), Times.Once);
+        client.Verify(w => w.CurrentAsync(null, It.IsAny<CancellationToken>()), Times.Never);
+        client.Verify(w => w.PreferencesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        client.Verify(w => w.SetPreferenceAsync(It.IsAny<Guid?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task A_failed_reload_after_a_save_keeps_the_picker_and_says_the_choice_is_saved()
     {
         var home = new WeatherPointRef { WeatherPointId = Guid.NewGuid(), Name = "Home" };

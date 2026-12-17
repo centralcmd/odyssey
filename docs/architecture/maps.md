@@ -14,7 +14,9 @@ first map. Rules that are easy to get backwards:
 - **Nothing is built from an HTML string, and MapLibre's attribution control stays off.** A location name
   and a remote style's attribution are untrusted; `LocationMapSourceLintTests` fails on `innerHTML`,
   `setHTML`, `MarkupString` and friends, and on any `attributionControl` other than `false`. The caption
-  under the frame is Blazor's, from `GET /api/map-styles`.
+  under the frame is Blazor's, from `GET /api/map-styles`. A weather point's record turns the caption off
+  (`OdsLocationMap.Caption="false"`) and shows the same server text and link as `OdsLocationMapCredit`, an ⓘ icon
+  link on the right of the Map heading whose tooltip and description carry the credit; it is scanned like the map.
 - **A client-held default style URL is forbidden.** `MapStylesCache` has no fallback: a failure is the
   map's `config-unavailable` state, never a URL restated in the client.
 - **The shipped dark basemap is Odyssey's own file, `wwwroot/maps/odyssey-dark.json`** — OpenFreeMap `fiord`

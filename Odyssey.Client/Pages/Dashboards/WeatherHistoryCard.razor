@@ -16,11 +16,16 @@
     default — then Date range, Resolution and View; no Base currency and no Show (FixedScale Absolute). With a table
     the picker takes any mix of measures. Measures, point (none = the reader's), range, resolution and view are kept
     in the page state journal-dashboard-weather-history-page. Logic lives in WeatherHistoryCard.razor.cs.
+
+    A weather point's record shows five of these (WeatherPointsPage), each with FixedPointId set — the Weather point
+    select shows the point, disabled — and its own Slot, so each keeps its own measures, range, resolution and view
+    (weather-points-dashboard-weather-history[-n]-page) and starts on different measures. Each is titled Weather
+    history 1 … 5, so their regions, ⚙ buttons and dialogs are told apart.
 *@
 
 <OdsHistoryChartCard @ref="_card"
                      State="_state"
-                     Title="Weather history"
+                     Title="@Title"
                      Status="@_status"
                      ErrorText="Couldn’t load the weather history."
                      OnRetry="RetryAsync"
@@ -35,8 +40,8 @@
                      SelectedChanged="OnSelectedChanged"
                      AboutLabel="About this weather history"
                      AboutLines="AboutLines"
-                     SettingsLabel="Weather history chart settings"
-                     SettingsTitle="Weather history chart"
+                     SettingsLabel="@($"{Title} chart settings")"
+                     SettingsTitle="@($"{Title} chart")"
                      Range="_range"
                      Scale="OdsStepScale.Absolute"
                      FixedScale="OdsStepScale.Absolute"
@@ -49,6 +54,7 @@
                      SubjectNoun="weather point"
                      SubjectOptions="_pointOptions"
                      SubjectHelp="@SubjectHelp"
+                     SubjectDisabled="@(FixedPointId is not null)"
                      IntervalOptions="IntervalOptions"
                      ViewToggle="true"
                      View="_view"

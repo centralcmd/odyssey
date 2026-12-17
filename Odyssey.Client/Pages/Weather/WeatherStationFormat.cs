@@ -6,13 +6,13 @@ namespace Odyssey.Client.Pages.Weather;
 
 /// <summary>
 /// The ONE formatter for weather-station text (issue #659 §4; design system · Weather.jsx <c>WX_STATION_FMT</c>): the
-/// map pin's name, its popup heading and lines, the Stations list entry and the history's <i>Measured at</i> line. It
-/// returns lists of lines, never one joined sentence. Every station-supplied string passes <see cref="Clean"/> first
+/// map pin's name, its popup heading and lines, the Stations tiles and the history's <i>Measured at</i> line. It
+/// returns lists of lines (the Stations tile's caption excepted, one line by design). Every station-supplied string passes <see cref="Clean"/> first
 /// — the server strips the same characters, and the client does not rely on it — and is rendered as text only.
 /// </summary>
 internal static class WeatherStationFormat
 {
-    /// <summary>The Stations list's marker for a station the map cannot place yet.</summary>
+    /// <summary>A Stations tile's marker for a station the map cannot place yet.</summary>
     public const string NotOnMap = "not on the map yet";
 
     /// <summary>A station-supplied string without control, format, line or paragraph separator characters, trimmed; null when nothing is left.</summary>
@@ -124,18 +124,22 @@ internal static class WeatherStationFormat
     /// <summary>The map's words for station pins: "Re-centre on point and stations".</summary>
     public static readonly OdsMapMarkerNoun Noun = new("station", "stations", "point");
 
-    /// <summary>A Stations list entry as parts, units in words; the list joins them with aria-hidden dots.</summary>
-    public static IReadOnlyList<string> ListParts(WeatherPointStation s, string pointName)
+    /// <summary>
+    /// A Stations tile's caption, each part with its unit in words: <i>3 km away · Oslo municipality · 94 m above sea
+    /// level</i>, plus <i>not on the map yet</i> for a station the catalogue has not positioned. Null when there is
+    /// nothing to say, so the tile renders no foot.
+    /// </summary>
+    public static string? TileCaption(WeatherPointStation s)
     {
-        var parts = new List<string> { Name(s.Name, s.StationId) };
+        var parts = new List<string>();
+        if (s.DistanceKm is { } km)
+        {
+            parts.Add($"{WeatherVisuals.Km(km)} away");
+        }
+
         if (Clean(s.Municipality) is { } municipality)
         {
             parts.Add($"{municipality} municipality");
-        }
-
-        if (s.DistanceKm is { } km)
-        {
-            parts.Add($"{WeatherVisuals.Km(km)} from {pointName}");
         }
 
         if (s.AltitudeMeters is { } height)
@@ -148,7 +152,7 @@ internal static class WeatherStationFormat
             parts.Add(NotOnMap);
         }
 
-        return parts;
+        return parts.Count > 0 ? string.Join(" · ", parts) : null;
     }
 
     /// <summary>The history's line for one day and one plotted group (§3.3); <see cref="None"/> when the group had no station that day.</summary>
