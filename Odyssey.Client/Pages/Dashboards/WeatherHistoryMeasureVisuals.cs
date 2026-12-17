@@ -41,8 +41,23 @@ public sealed record WeatherHistoryMeasure(
     Func<WeatherHistoryPeriod, decimal?> Value,
     string? HourLabel = null)
 {
-    /// <summary>The series key: the response field, so a kept pick names the server's own declaration.</summary>
-    public string Key => WeatherHistoryMeasures.All[Index].Field;
+    /// <summary>
+    /// The series key: the response field, so a kept pick names the server's own declaration — or, for a measure the
+    /// card composes from several fields (<see cref="WeatherHistoryMeasureVisuals.TemperatureRangeKey"/>), its own key.
+    /// </summary>
+    public string Key => OwnKey ?? WeatherHistoryMeasures.All[Index].Field;
+
+    /// <summary>The key of a measure composed on the client; null names the server field at <see cref="Index"/>.</summary>
+    public string? OwnKey { get; init; }
+
+    /// <summary>The bottom of a banded measure's range in a period (the low); null for a plain line.</summary>
+    public Func<WeatherHistoryPeriod, decimal?>? Low { get; init; }
+
+    /// <summary>The top of a banded measure's range (the high).</summary>
+    public Func<WeatherHistoryPeriod, decimal?>? High { get; init; }
+
+    /// <summary>Drawn as a band from <see cref="Low"/> to <see cref="High"/> with the value as the line through it.</summary>
+    public bool Banded => Low is not null && High is not null;
 
     /// <summary>The label at a resolution: at Hourly a measured mean is the hour's own value (issue #724), so it drops "Mean".</summary>
     public string LabelAt(bool hourly) => hourly && HourLabel is { } hour ? hour : Label;
@@ -88,12 +103,24 @@ public static class WeatherHistoryMeasureVisuals
 
     private static decimal? InHours(int? minutes) => minutes is { } m ? m / 60m : null;
 
+    /// <summary>
+    /// The key of Temperature range: the mean as the line through a band from the low to the high, as the weather point
+    /// page draws it. Composed here from three server fields, so it is the card's own key, not a response field.
+    /// </summary>
+    public const string TemperatureRangeKey = "temperatureRange";
+
     /// <summary>Every measure, in the card's fixed order: temperature, precipitation, wind, sun, moon, air quality.</summary>
     public static readonly IReadOnlyList<WeatherHistoryMeasure> All =
     [
         new(WeatherHistoryMeasures.MeanTempC, "Mean temperature", Celsius, WeatherHistoryStore.Observed, WeatherMeasureGroup.Temperature, "mean", p => p.MeanTempC, "Temperature"),
         new(WeatherHistoryMeasures.MaxTempC, "High", Celsius, WeatherHistoryStore.Observed, WeatherMeasureGroup.Temperature, "highest", p => p.MaxTempC),
         new(WeatherHistoryMeasures.MinTempC, "Low", Celsius, WeatherHistoryStore.Observed, WeatherMeasureGroup.Temperature, "lowest", p => p.MinTempC),
+        new(WeatherHistoryMeasures.MeanTempC, "Temperature range", Celsius, WeatherHistoryStore.Observed, WeatherMeasureGroup.Temperature, "mean within the lowest and highest", p => p.MeanTempC)
+        {
+            OwnKey = TemperatureRangeKey,
+            Low = p => p.MinTempC,
+            High = p => p.MaxTempC,
+        },
         new(WeatherHistoryMeasures.PrecipitationMm, "Precipitation", Millimetres, WeatherHistoryStore.Observed, WeatherMeasureGroup.Precipitation, "total", p => p.PrecipitationMm),
         new(WeatherHistoryMeasures.MeanWindSpeedMps, "Mean wind", MetresPerSecond, WeatherHistoryStore.Observed, WeatherMeasureGroup.Wind, "mean", p => p.MeanWindSpeedMps, "Wind"),
         new(WeatherHistoryMeasures.MaxWindGustMps, "Gusts", MetresPerSecond, WeatherHistoryStore.Observed, WeatherMeasureGroup.Wind, "strongest", p => p.MaxWindGustMps),
@@ -138,14 +165,25 @@ public static class WeatherHistoryMeasureVisuals
     /// One series per measure the periods hold a value for, in the fixed order; a period with no value is not drawn,
     /// never read as zero. Moonrise and moonset carry values at Daily only (the server folds them to null above it); at
     /// Hourly the server sends no high or low, so they are not offered, and the measured means take their hour labels.
+    /// Temperature range is offered only where some period has a low and a high: without them it would repeat the mean.
     /// </summary>
     public static List<OdsTermHistorySeries> BuildSeries(IReadOnlyList<WeatherHistoryPeriod> periods, bool hourly = false) =>
         All.Select(m =>
             {
                 var points = periods
                     .Where(p => m.Value(p) is not null)
-                    .Select(p => new OdsStepPoint(p.Start, m.Value(p)) { Time = p.At is { } at ? TimeOnly.FromDateTime(at.DateTime) : null, Offset = p.At?.Offset })
+                    .Select(p => new OdsStepPoint(p.Start, m.Value(p))
+                    {
+                        Time = p.At is { } at ? TimeOnly.FromDateTime(at.DateTime) : null,
+                        Offset = p.At?.Offset,
+                        Low = m.Low?.Invoke(p),
+                        High = m.High?.Invoke(p),
+                    })
                     .ToList();
+                if (m.Banded && !points.Any(p => p is { Low: not null, High: not null }))
+                {
+                    points = [];
+                }
                 return new OdsTermHistorySeries
                 {
                     Key = m.Key,

@@ -165,9 +165,16 @@ public partial class OdsStepChart : IAsyncDisposable
 
     /// <summary>
     /// One plotted entry: its day, its time on that day (null: the day itself), the UTC offset of that time (null:
-    /// unknown), its value.
+    /// unknown), its value, and the band around it (null: none).
     /// </summary>
-    internal readonly record struct StepEntry(DateOnly Date, TimeOnly? Time, TimeSpan? Offset, double Value, string? PointId, string? Note);
+    internal readonly record struct StepEntry(DateOnly Date, TimeOnly? Time, TimeSpan? Offset, double Value, string? PointId, string? Note)
+    {
+        public double? Low { get; init; }
+
+        public double? High { get; init; }
+
+        public bool HasBand => Low is not null && High is not null;
+    }
 
     /// <summary>
     /// Past this many entries in one line (a year of hours) a disc per entry is neither readable nor cheap: the line
@@ -185,7 +192,11 @@ public partial class OdsStepChart : IAsyncDisposable
         string Solid,
         string Dashed,
         string AreaPath,
-        double Dodge);
+        double Dodge,
+        string Band = "")
+    {
+        public bool HasBand => Pts.Any(p => p.HasBand);
+    }
 
     private readonly List<Plot> _plots = [];
 
@@ -330,7 +341,8 @@ public partial class OdsStepChart : IAsyncDisposable
             var pt = p.Pts[h.Index];
             var change = OdsLineChart.SpokenChange(ChangeText(p, h.Index), h.Index);
             var note = string.IsNullOrEmpty(pt.Note) ? "" : $". {pt.Note}";
-            return $"{TipKey(p, pt)}: {Format((decimal)pt.Value)}{change}{note}";
+            var range = RangeText(pt) is { } r ? $", range {r}" : "";
+            return $"{TipKey(p, pt)}: {Format((decimal)pt.Value)}{range}{change}{note}";
         }
     }
 
@@ -448,7 +460,9 @@ public partial class OdsStepChart : IAsyncDisposable
         // of span is the floor, so a history whose only entry is dated today still has a plot.
         _tMax = Math.Max(Math.Max(_now, allDays.Max()), _t0 + 1);
 
-        var vals = sets.SelectMany(s => s.Pts.Select(p => Plotted(s.Pts, p.Value))).ToList();
+        // A band's edges are plotted values too, so the axis holds the whole range, not just the line through it.
+        var vals = sets.SelectMany(s => s.Pts.SelectMany(p => new[] { p.Value, p.Low ?? p.Value, p.High ?? p.Value })
+            .Select(v => Plotted(s.Pts, v))).ToList();
         double lo = vals.Min(), hi = vals.Max();
         if (lo == hi)
         {
@@ -503,7 +517,7 @@ public partial class OdsStepChart : IAsyncDisposable
             // normal case. Every line is fanned by a constant hair — under the stroke width — so each
             // colour stays findable while no value the axis could read moves.
             var dodge = _multi ? (i - (sets.Count - 1) / 2.0) * 2.6 : 0;
-            _plots.Add(new Plot(s.Id, s.Label, s.Color, s.Pts, InForceIndex(s.Pts), Path(solid), Path(dashed), area, dodge));
+            _plots.Add(new Plot(s.Id, s.Label, s.Color, s.Pts, InForceIndex(s.Pts), Path(solid), Path(dashed), area, dodge, BandPath(s.Pts)));
         }
 
         _fillId = $"odc-sc-fill-{Guid.NewGuid():N}";
@@ -583,8 +597,76 @@ public partial class OdsStepChart : IAsyncDisposable
             .Where(p => p?.Value is not null)
             // The same wall-clock time at a larger offset is the earlier instant (the first of a repeated hour).
             .OrderBy(p => p.Date).ThenBy(p => p.Time ?? TimeOnly.MinValue).ThenByDescending(p => p.Offset ?? TimeSpan.Zero)
-            .Select(p => new StepEntry(p.Date, p.Time, p.Offset, (double)p.Value!.Value, p.Id, p.Note))
+            .Select(p => new StepEntry(p.Date, p.Time, p.Offset, (double)p.Value!.Value, p.Id, p.Note)
+            {
+                // A band needs both edges; one alone is no range.
+                Low = p is { Low: { } lo, High: not null } ? (double)lo : null,
+                High = p is { Low: not null, High: { } hi } ? (double)hi : null,
+            })
             .ToList();
+
+    /// <summary>
+    /// The shaded range behind a line (a day's low to high around its mean), one closed shape per run of entries that
+    /// carry both edges, joined as the line is (<see cref="Curve"/>). It breaks where an entry has no band, and a lone
+    /// entry with one is a narrow bar, so a missing range never reads as a narrow one. Empty when no entry has a band.
+    /// </summary>
+    private string BandPath(IReadOnlyList<StepEntry> pts)
+    {
+        var sb = new StringBuilder();
+        var run = new List<StepEntry>();
+        foreach (var e in pts.Append(default))
+        {
+            if (e.HasBand)
+            {
+                run.Add(e);
+                continue;
+            }
+
+            if (run.Count == 1)
+            {
+                var x = Sx(Days(run[0]));
+                var top = Sy(Plotted(pts, run[0].High!.Value));
+                var bottom = Math.Max(Sy(Plotted(pts, run[0].Low!.Value)), top + 1);
+                sb.Append($"M {F(x - 3)} {F(top)} L {F(x + 3)} {F(top)} L {F(x + 3)} {F(bottom)} L {F(x - 3)} {F(bottom)} Z ");
+            }
+            else if (run.Count > 1)
+            {
+                var upper = Edge(run, pts, e2 => e2.High!.Value);
+                var lower = Edge(run, pts, e2 => e2.Low!.Value);
+                lower.Reverse();
+                sb.Append(Path([.. upper, .. lower])).Append(" Z ");
+            }
+
+            run.Clear();
+        }
+
+        return sb.ToString().TrimEnd();
+    }
+
+    /// <summary>One edge of a band run, walked as the line is: stepped, straight or smoothed.</summary>
+    private List<(double X, double Y)> Edge(List<StepEntry> run, IReadOnlyList<StepEntry> pts, Func<StepEntry, double> pick)
+    {
+        var walk = new List<(double X, double Y)>();
+        foreach (var e in run)
+        {
+            var px = Sx(Days(e));
+            var py = Sy(Plotted(pts, pick(e)));
+            if (walk.Count > 0 && Curve == OdsStepCurve.Step)
+            {
+                walk.Add((px, walk[^1].Y));
+            }
+
+            walk.Add((px, py));
+        }
+
+        return Curve == OdsStepCurve.Smooth ? Monotone(walk) : walk;
+    }
+
+    /// <summary>An entry's band as the readout and the table state it: "−2.1 °C to 3.4 °C"; null without one.</summary>
+    private string? RangeText(StepEntry e) =>
+        e.HasBand ? $"{Format((decimal)e.Low!.Value)} to {Format((decimal)e.High!.Value)}" : null;
+
+    private bool AnyBand => _plots.Any(p => p.HasBand);
 
     /// <summary>
     /// The one answer to "what does this cost": the latest entry that has already taken effect. An

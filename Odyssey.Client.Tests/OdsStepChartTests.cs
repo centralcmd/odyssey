@@ -29,6 +29,58 @@ public class OdsStepChartTests
 
     private static OdsStepPoint P(int year, int month, decimal value) => new(new DateOnly(year, month, 1), value);
 
+    // ── Bands ────────────────────────────────────────────────────────────────────────────────
+
+    private static OdsStepPoint B(int month, decimal value, decimal? low, decimal? high) =>
+        new(new DateOnly(2026, month, 1), value) { Low = low, High = high };
+
+    [Fact]
+    public void A_line_without_bounds_draws_no_band()
+    {
+        using var ctx = NewContext();
+        var cut = ctx.Render<OdsStepChart>(p => p.Add(c => c.Series, [P(2026, 1, 1), P(2026, 2, 2)]).Add(c => c.TextEquivalent, true).Add(c => c.Now, Now));
+
+        Assert.Empty(cut.FindAll("path.odc-sc-band"));
+        Assert.DoesNotContain("Range", cut.Find(".odc-sr-only thead").TextContent);
+    }
+
+    [Fact]
+    public void A_band_breaks_where_an_entry_has_no_range_and_the_readout_and_table_state_it()
+    {
+        using var ctx = NewContext();
+        var cut = ctx.Render<OdsStepChart>(p => p
+            .Add(c => c.Series, [B(1, 2, -1, 5), B(2, 3, 0, 6), B(3, 4, null, null), B(4, 5, 1, 8)])
+            .Add(c => c.Curve, OdsStepCurve.Linear)
+            .Add(c => c.Format, Whole)
+            .Add(c => c.TextEquivalent, true)
+            .Add(c => c.Now, Now));
+
+        // One shape for January–February, a lone bar for April: two closed sub-paths, none across March.
+        var band = cut.Find("path.odc-sc-band").GetAttribute("d")!;
+        Assert.Equal(2, band.Split('Z', StringSplitOptions.RemoveEmptyEntries).Length);
+
+        var rows = cut.FindAll(".odc-sr-only tbody tr").Select(r => r.TextContent).ToList();
+        Assert.Contains("-1 to 5", rows[0]);
+        Assert.Contains("—", rows[2]);
+
+        cut.FindAll("circle.odc-lc-hit")[0].TriggerEvent("onmouseenter", new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        Assert.Contains("Range -1 to 5", cut.Find(".odc-lc-tip").TextContent);
+    }
+
+    [Fact]
+    public void The_axis_holds_the_whole_band_not_just_the_line()
+    {
+        using var ctx = NewContext();
+        var cut = ctx.Render<OdsStepChart>(p => p
+            .Add(c => c.Series, [B(1, 10, -20, 40), B(2, 11, -18, 38)])
+            .Add(c => c.Format, Whole)
+            .Add(c => c.Now, Now));
+
+        var ticks = cut.FindAll("g.odc-lc-axis")[0].QuerySelectorAll("text")
+            .Select(t => decimal.Parse(t.TextContent.Replace(",", ""), CultureInfo.InvariantCulture)).ToList();
+        Assert.True(ticks.Min() <= -20 && ticks.Max() >= 38, string.Join(", ", ticks));
+    }
+
     // ── Timed and dense lines ────────────────────────────────────────────────────────────────
 
     private static OdsStepPoint H(int day, int hour, decimal value) =>

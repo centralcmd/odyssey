@@ -75,6 +75,15 @@ public sealed record OdsStepPoint(DateOnly Date, decimal? Value)
     public string? Id { get; init; }
 
     public string? Note { get; init; }
+
+    /// <summary>
+    /// The bottom of the range the value sits in (a day's low around its mean temperature). With <see cref="High"/> it
+    /// draws a shaded band behind the line, and the readout and the tables state both. Null: no band at this entry.
+    /// </summary>
+    public decimal? Low { get; init; }
+
+    /// <summary>The top of the band; see <see cref="Low"/>.</summary>
+    public decimal? High { get; init; }
 }
 
 /// <summary>

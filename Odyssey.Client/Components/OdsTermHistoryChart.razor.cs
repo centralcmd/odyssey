@@ -348,6 +348,10 @@ public partial class OdsTermHistoryChart
         /// <summary>The same date and time also has a row at another offset (the hour repeated when clocks go back).</summary>
         public bool Repeated { get; init; }
 
+        /// <summary>A banded line's low and high at this period, by series key; the cell states them after the value.</summary>
+        public IReadOnlyDictionary<string, (decimal Low, decimal High)> Bands { get; init; } =
+            new Dictionary<string, (decimal Low, decimal High)>();
+
         /// <summary>The sort key: the instant when the offset is known, so a repeated hour sorts in its real order.</summary>
         internal DateTime At => Offset is { } o && Time is not null
             ? new DateTimeOffset(Date.ToDateTime(Time.Value), o).UtcDateTime
@@ -361,6 +365,7 @@ public partial class OdsTermHistoryChart
     internal static List<TableRow> TableRows(IReadOnlyList<OdsTermHistorySeries> tabled, OdsTableSort sort)
     {
         var byDate = new Dictionary<(DateOnly Date, TimeOnly? Time, TimeSpan? Offset), Dictionary<string, decimal>>();
+        var bands = new Dictionary<(DateOnly Date, TimeOnly? Time, TimeSpan? Offset), Dictionary<string, (decimal Low, decimal High)>>();
         foreach (var x in tabled)
         {
             foreach (var p in x.Points)
@@ -376,6 +381,14 @@ public partial class OdsTermHistoryChart
                     byDate[at] = values = new Dictionary<string, decimal>(StringComparer.Ordinal);
                 }
                 values[x.Key] = value;
+                if (p is { Low: { } low, High: { } high })
+                {
+                    if (!bands.TryGetValue(at, out var range))
+                    {
+                        bands[at] = range = new Dictionary<string, (decimal Low, decimal High)>(StringComparer.Ordinal);
+                    }
+                    range[x.Key] = (low, high);
+                }
             }
         }
 
@@ -393,6 +406,7 @@ public partial class OdsTermHistoryChart
                 Time = kv.Key.Time,
                 Offset = kv.Key.Offset,
                 Repeated = repeated.Contains((kv.Key.Date, kv.Key.Time)),
+                Bands = bands.TryGetValue(kv.Key, out var range) ? range : new Dictionary<string, (decimal Low, decimal High)>(),
             })
             .ToList();
         rows.Sort((a, b) =>
@@ -423,8 +437,14 @@ public partial class OdsTermHistoryChart
         + (row.Time is { } t ? $", {t.ToString("HH:mm", CultureInfo.InvariantCulture)}" : "")
         + (row.Repeated && row.Offset is { } o ? $" ({OdsStepChart.OffsetText(o)})" : "");
 
-    private static string CellText(OdsTermHistorySeries x, decimal value) =>
-        (x.TableFormat ?? x.Format ?? DefaultFormat)(value);
+    /// <summary>The cell: the value, then a banded line's range at that period ("0.6 (−2.1 to 3.4)").</summary>
+    internal static string CellText(OdsTermHistorySeries x, TableRow row, decimal value)
+    {
+        var format = x.TableFormat ?? x.Format ?? DefaultFormat;
+        return row.Bands.TryGetValue(x.Key, out var band)
+            ? $"{format(value)} ({format(band.Low)} to {format(band.High)})"
+            : format(value);
+    }
 
     private string TableCaption =>
         $"{string.Join(", ", _tabled.Select(x => x.Label))} by {TextEquivalentLabel.ToLowerInvariant()}";
