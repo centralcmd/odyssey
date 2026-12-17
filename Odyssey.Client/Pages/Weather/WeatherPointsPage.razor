@@ -181,7 +181,7 @@
                 }
                 @* Weather history — five of the Journal dashboard's Weather history widget, each fixed to this point and
                    with its own settings (Slot), so several measures read one after another. Shown while history is on
-                   or something is stored. *@
+                   or something is stored; keyed on the settings token so a save re-reads what the point stores. *@
                 @if (!p.PurgeInProgress && HistoryShown(p))
                 {
                     <OdsRecordSection Class="acct-section wx-section" Label="Weather history">
@@ -189,7 +189,7 @@
                             @for (var slot = 0; slot < HistoryCards; slot++)
                             {
                                 var n = slot;
-                                <WeatherHistoryCard @key="@($"h:{p.WeatherPointId}:{n}")" Dashboard="DashboardKind.WeatherPoints"
+                                <WeatherHistoryCard @key="@($"h:{p.WeatherPointId}:{p.SettingsVersion}:{n}")" Dashboard="DashboardKind.WeatherPoints"
                                                     FixedPointId="p.WeatherPointId" Slot="n" Title="@($"Weather history {n + 1}")" />
                             }
                         </div>

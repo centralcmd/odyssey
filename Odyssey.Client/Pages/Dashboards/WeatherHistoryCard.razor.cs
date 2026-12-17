@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Odyssey.ApiClient;
 using Odyssey.ApiClient.Resources;
 using Odyssey.Client.Components;
 using Odyssey.Client.Pages.Finance;
@@ -183,9 +184,10 @@ public partial class WeatherHistoryCard
         if (!_optionsLoaded)
         {
             var options = OptionsCache.GetAsync();
-            var preferences = Weather.PreferencesAsync();
+            // A fixed card never follows the reader's own point, so it does not ask for it.
+            Task<ApiResult<WeatherPreferences>>? preferences = FixedPointId is null ? Weather.PreferencesAsync() : null;
             var optionsResult = await options;
-            var preferencesResult = await preferences;
+            ApiResult<WeatherPreferences>? preferencesResult = preferences is null ? null : await preferences;
             if (optionsResult is not { IsSuccess: true, Value: { } list })
             {
                 _state = OdsHistoryChartState.Error;
@@ -194,7 +196,7 @@ public partial class WeatherHistoryCard
             }
 
             _optionsLoaded = true;
-            ResolvePoints(list, preferencesResult.Value);
+            ResolvePoints(list, preferencesResult?.Value);
         }
 
         await FetchAsync();

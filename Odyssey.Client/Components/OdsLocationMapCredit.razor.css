@@ -1,4 +1,4 @@
-/* The basemap credit beside the Map heading (design system · locations.css, loc-map-credit): the 32 px icon button
+/* The basemap credit beside the Map heading (design system · locations.css, loc-map-credit): the 28 px icon button
    sits in the heading's line without growing it. */
 .loc-map-credit {
     display: inline-flex;

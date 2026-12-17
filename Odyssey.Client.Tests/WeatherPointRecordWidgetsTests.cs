@@ -35,7 +35,7 @@ public class WeatherPointRecordWidgetsTests
 
     // ── Weather history, fixed to the point ─────────────────────────────────────────────────────
 
-    private static (BunitContext Ctx, Mock<IWeatherApiClient> Api) HistoryContext()
+    private static (BunitContext Ctx, Mock<IWeatherApiClient> Api) HistoryContext(Mock<IPageStateService>? state = null)
     {
         var ctx = PageTestContext.Create(PermissionClaims.WeatherRead);
         var api = new Mock<IWeatherApiClient>();
@@ -71,6 +71,11 @@ public class WeatherPointRecordWidgetsTests
         ctx.Services.AddSingleton(api.Object);
         ctx.Services.AddSingleton(cache.Object);
         ctx.Services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(2026, 11, 9, 12, 0, 0, TimeSpan.Zero)));
+        if (state is not null)
+        {
+            ctx.Services.AddSingleton(state.Object);
+        }
+
         return (ctx, api);
     }
 
@@ -110,12 +115,100 @@ public class WeatherPointRecordWidgetsTests
         Assert.Equal("journal-dashboard-weather-history-page", cut.Instance.PageStateKey);
     }
 
-    [Fact]
-    public void Each_slot_starts_on_different_measures()
+    [Theory]
+    [InlineData(0, new[] { WeatherHistoryMeasures.MeanTempC })]
+    [InlineData(1, new[] { WeatherHistoryMeasures.PrecipitationMm })]
+    [InlineData(2, new[] { WeatherHistoryMeasures.MeanWindSpeedMps, WeatherHistoryMeasures.MaxWindGustMps })]
+    [InlineData(3, new[] { WeatherHistoryMeasures.DaylightMinutes })]
+    [InlineData(4, new[] { WeatherHistoryMeasures.Aqi })]
+    public void Each_slot_starts_on_its_own_measures(int slot, int[] measures)
     {
-        var firstVisit = Enumerable.Range(0, 5).Select(s => string.Join(",", WeatherHistoryCard.DefaultMeasuresFor(s))).ToList();
-        Assert.Equal(5, firstVisit.Distinct().Count());
-        Assert.Equal(2, WeatherHistoryCard.DefaultMeasuresFor(2).Count);
+        Assert.Equal(measures.Select(m => WeatherHistoryMeasures.All[m].Field), WeatherHistoryCard.DefaultMeasuresFor(slot));
+    }
+
+    [Fact]
+    public async Task A_fixed_card_ignores_a_kept_point_and_never_reads_the_readers_own()
+    {
+        var state = new Mock<IPageStateService>();
+        state.Setup(s => s.LoadAsync<WeatherHistoryPageState>("weather-points-dashboard-weather-history-page"))
+            .ReturnsAsync(new WeatherHistoryPageState { WeatherPointId = Bergen });
+        var (ctx, api) = HistoryContext(state);
+        await using var _ = ctx;
+
+        var cut = ctx.Render<WeatherHistoryCard>(p => p
+            .Add(c => c.Dashboard, DashboardKind.WeatherPoints)
+            .Add(c => c.FixedPointId, Oslo));
+
+        cut.WaitForAssertion(() => api.Verify(a => a.HistoryAsync(It.IsAny<DateOnly>(), It.IsAny<DateOnly>(),
+            It.IsAny<WeatherHistoryResolution>(), Oslo, It.IsAny<CancellationToken>()), Times.Once));
+        api.Verify(a => a.HistoryAsync(It.IsAny<DateOnly>(), It.IsAny<DateOnly>(),
+            It.IsAny<WeatherHistoryResolution>(), Bergen, It.IsAny<CancellationToken>()), Times.Never);
+        api.Verify(a => a.PreferencesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        // The Weather points dashboard never held these widgets on the old single dashboard: no legacy read.
+        state.Verify(s => s.LoadAsync<WeatherHistoryPageState>("home-weather-history-page"), Times.Never);
+        Assert.Equal("This chart always shows the weather point it belongs to.", cut.FindComponent<OdsHistoryChartCard>().Instance.SubjectHelp);
+    }
+
+    [Fact]
+    public async Task A_fixed_card_keeps_its_point_whatever_the_dialog_hands_back_and_saves_none()
+    {
+        var state = new Mock<IPageStateService>();
+        var (ctx, api) = HistoryContext(state);
+        await using var _ = ctx;
+        var cut = ctx.Render<WeatherHistoryCard>(p => p
+            .Add(c => c.Dashboard, DashboardKind.WeatherPoints)
+            .Add(c => c.FixedPointId, Oslo));
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".odc-sc-leg")));
+        var card = cut.FindComponent<OdsHistoryChartCard>();
+
+        await cut.InvokeAsync(() => card.Instance.OnSettingsChange.InvokeAsync(new OdsHistoryChartSettings(
+            new NetWorthRange(NetWorthRangePreset.SixMonths), OdsStepScale.Auto, null, OdsChartInterval.Weekly, Bergen.ToString())));
+
+        cut.WaitForAssertion(() => api.Verify(a => a.HistoryAsync(It.IsAny<DateOnly>(), It.IsAny<DateOnly>(),
+            It.IsAny<WeatherHistoryResolution>(), Oslo, It.IsAny<CancellationToken>()), Times.Exactly(2)));
+        api.Verify(a => a.HistoryAsync(It.IsAny<DateOnly>(), It.IsAny<DateOnly>(),
+            It.IsAny<WeatherHistoryResolution>(), Bergen, It.IsAny<CancellationToken>()), Times.Never);
+        state.Verify(s => s.QueueSave("weather-points-dashboard-weather-history-page",
+            It.Is<WeatherHistoryPageState>(k => k.WeatherPointId != null)), Times.Never);
+    }
+
+    [Fact]
+    public async Task A_fixed_point_the_options_do_not_list_says_nothing_is_stored_and_asks_nothing()
+    {
+        var (ctx, api) = HistoryContext();
+        await using var _ = ctx;
+
+        var cut = ctx.Render<WeatherHistoryCard>(p => p
+            .Add(c => c.Dashboard, DashboardKind.WeatherPoints)
+            .Add(c => c.FixedPointId, Guid.NewGuid()));
+
+        cut.WaitForAssertion(() => Assert.Contains("Nothing is stored for this weather point yet.", cut.Markup));
+        api.Verify(a => a.HistoryAsync(It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<WeatherHistoryResolution>(),
+            It.IsAny<Guid?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(true, "in its Weather settings")]
+    [InlineData(false, "in Weather points")]
+    public void The_hourly_about_line_says_where_to_turn_hours_on(bool fixedPoint, string where)
+    {
+        var lines = WeatherHistoryCard.AboutLinesFor("Oslo", NetWorthRange.Default, OdsChartInterval.Hourly, null, [],
+            measuredFrom: new DateOnly(2020, 1, 1), fixedPoint: fixedPoint);
+
+        Assert.Contains(lines, l => l.EndsWith($"hourly history is turned on per weather point, {where}", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_weather_points_dashboard_reads_no_legacy_key_where_the_others_do()
+    {
+        Assert.Equal("weather-points", DashboardKind.WeatherPoints.Slug());
+        var state = new Mock<IPageStateService>();
+
+        await state.Object.LoadWidgetAsync<WeatherHistoryPageState>(DashboardKind.WeatherPoints, "weather-history");
+        await state.Object.LoadWidgetAsync<WeatherHistoryPageState>(DashboardKind.Journal, "weather-history");
+
+        state.Verify(s => s.LoadAsync<WeatherHistoryPageState>("weather-points-dashboard-weather-history-page"), Times.Once);
+        state.Verify(s => s.LoadAsync<WeatherHistoryPageState>("home-weather-history-page"), Times.Once);
     }
 
     // ── The chart settings dialog's fixed subject ───────────────────────────────────────────────
@@ -192,6 +285,8 @@ public class WeatherPointRecordWidgetsTests
         Assert.Equal("_blank", link.GetAttribute("target"));
         Assert.Contains("noopener", link.GetAttribute("rel"));
         Assert.Equal("Basemap credits (opens in a new tab)", link.GetAttribute("aria-label"));
+        // A visible glyph: the button draws the Material SVG, not a ligature that renders nothing.
+        Assert.NotNull(link.QuerySelector("svg path"));
         var described = cut.Find("#" + link.GetAttribute("aria-describedby"));
         Assert.Equal("Basemap © OpenStreetMap contributors", described.TextContent.Trim());
     }
@@ -200,6 +295,22 @@ public class WeatherPointRecordWidgetsTests
     public async Task Without_usable_styles_no_credit_renders()
     {
         await using var ctx = CreditContext(null);
+
+        var cut = ctx.Render<OdsLocationMapCredit>();
+
+        Assert.Equal("", cut.Markup.Trim());
+    }
+
+    [Fact]
+    public async Task A_cancelled_load_renders_nothing()
+    {
+        var ctx = new BunitContext();
+        await using var _ = ctx;
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+        ctx.Services.AddMudServices();
+        var cache = new Mock<IMapStylesCache>();
+        cache.Setup(c => c.GetAsync(It.IsAny<CancellationToken>())).ThrowsAsync(new OperationCanceledException());
+        ctx.Services.AddSingleton(cache.Object);
 
         var cut = ctx.Render<OdsLocationMapCredit>();
 
