@@ -81,6 +81,81 @@ public class OdsStepChartTests
         Assert.True(ticks.Min() <= -20 && ticks.Max() >= 38, string.Join(", ", ticks));
     }
 
+    private static double[] Numbers(string path) =>
+        [.. System.Text.RegularExpressions.Regex.Matches(path, @"-?\d+(\.\d+)?").Select(m => double.Parse(m.Value, CultureInfo.InvariantCulture))];
+
+    [Theory]
+    [InlineData(OdsStepCurve.Step)]
+    [InlineData(OdsStepCurve.Linear)]
+    [InlineData(OdsStepCurve.Smooth)]
+    public void A_band_follows_every_curve_as_one_closed_shape(OdsStepCurve curve)
+    {
+        using var ctx = NewContext();
+        var cut = ctx.Render<OdsStepChart>(p => p
+            .Add(c => c.Series, [B(1, 2, -1, 5), B(2, 3, 0, 6), B(3, 2, -2, 4), B(4, 5, 1, 8)])
+            .Add(c => c.Curve, curve)
+            .Add(c => c.Now, Now));
+
+        var band = cut.Find("path.odc-sc-band").GetAttribute("d")!;
+        Assert.Single(band.Split('Z', StringSplitOptions.RemoveEmptyEntries));
+        Assert.DoesNotContain("NaN", band);
+        // A smooth edge is sampled between entries, a stepped one doubles back at each, a straight one does neither.
+        var corners = band.Split(" L ").Length;
+        Assert.Equal(curve switch { OdsStepCurve.Step => 14, OdsStepCurve.Linear => 8, _ => 98 }, corners);
+    }
+
+    [Fact]
+    public void A_lone_banded_entry_is_a_narrow_bar_never_a_zero_height_one()
+    {
+        using var ctx = NewContext();
+        var cut = ctx.Render<OdsStepChart>(p => p
+            .Add(c => c.Series, [B(1, 2, null, null), B(2, 3, 3, 3), B(3, 4, null, null)])
+            .Add(c => c.Now, Now));
+
+        var n = Numbers(cut.Find("path.odc-sc-band").GetAttribute("d")!);
+        // M x-3 top L x+3 top L x+3 bottom L x-3 bottom: six units wide, at least one tall where low equals high.
+        Assert.Equal(6, n[2] - n[0], 1);
+        Assert.True(n[5] - n[1] >= 1, string.Join(", ", n));
+    }
+
+    [Fact]
+    public void A_banded_line_draws_no_area_wash_and_a_plain_one_still_does()
+    {
+        using var ctx = NewContext();
+        var banded = ctx.Render<OdsStepChart>(p => p.Add(c => c.Series, [B(1, 2, -1, 5), B(2, 3, 0, 6)]).Add(c => c.Area, true).Add(c => c.Now, Now));
+        var plain = ctx.Render<OdsStepChart>(p => p.Add(c => c.Series, [P(2026, 1, 2), P(2026, 2, 3)]).Add(c => c.Area, true).Add(c => c.Now, Now));
+
+        Assert.Empty(banded.FindAll("linearGradient"));
+        Assert.NotEmpty(plain.FindAll("linearGradient"));
+    }
+
+    [Fact]
+    public void An_entry_with_only_one_edge_has_no_band()
+    {
+        using var ctx = NewContext();
+        var cut = ctx.Render<OdsStepChart>(p => p
+            .Add(c => c.Series, [B(1, 2, -1, null), B(2, 3, null, 6)])
+            .Add(c => c.TextEquivalent, true)
+            .Add(c => c.Now, Now));
+
+        Assert.Empty(cut.FindAll("path.odc-sc-band"));
+        Assert.DoesNotContain("Range", cut.Find(".odc-sr-only thead").TextContent);
+    }
+
+    [Fact]
+    public void A_table_cell_states_a_banded_lines_range_after_its_value_and_a_plain_line_its_value_alone()
+    {
+        var banded = new OdsTermHistorySeries { Key = "t", Label = "Temperature range", Group = "c", Format = Whole, Points = [B(1, 2, -1, 5), B(2, 3, null, null)] };
+        var plain = new OdsTermHistorySeries { Key = "p", Label = "Mean", Group = "c", Format = Whole, Points = [P(2026, 1, 4)] };
+
+        var rows = OdsTermHistoryChart.TableRows([banded, plain], new OdsTableSort(OdsTermHistoryChart.DateKey, OdsSortDirection.Asc));
+
+        Assert.Equal("2 (-1 to 5)", OdsTermHistoryChart.CellText(banded, rows[0], rows[0].Values["t"]));
+        Assert.Equal("4", OdsTermHistoryChart.CellText(plain, rows[0], rows[0].Values["p"]));
+        // February has a value and no range: the value alone.
+        Assert.Equal("3", OdsTermHistoryChart.CellText(banded, rows[1], rows[1].Values["t"]));
+    }
+
     // ── Timed and dense lines ────────────────────────────────────────────────────────────────
 
     private static OdsStepPoint H(int day, int hour, decimal value) =>

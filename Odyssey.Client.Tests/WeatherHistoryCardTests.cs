@@ -520,6 +520,34 @@ public class WeatherHistoryCardTests
     }
 
     [Fact]
+    public void Temperature_range_is_not_one_more_measure_no_station_measures()
+    {
+        var response = Response(Period(Today.AddDays(-7), 2.1m));
+        response.History!.Stations = [new WeatherStationRef { Group = WeatherMeasureGroup.Temperature, Name = null }];
+
+        var about = WeatherHistoryCard.AboutLinesFor("Oslo", WeatherHistoryCard.DefaultRange, OdsChartInterval.Weekly, response, []);
+
+        // Mean temperature, High and Low: three server measures, not four with the range composed from them.
+        Assert.Contains("3 weather measures aren’t offered: no station near Oslo measures them", about);
+    }
+
+    [Fact]
+    public void Temperature_range_is_not_offered_with_only_a_low_or_only_a_high()
+    {
+        var periods = new[]
+        {
+            new WeatherHistoryPeriod { Start = Today.AddDays(-14), End = Today.AddDays(-8), ObservedDays = 7, MeanTempC = 2.1m, MinTempC = -3.4m },
+            new WeatherHistoryPeriod { Start = Today.AddDays(-7), End = Today, ObservedDays = 7, MeanTempC = 2.4m, MaxTempC = 6.8m },
+        };
+
+        Assert.DoesNotContain(WeatherHistoryMeasureVisuals.BuildSeries(periods), s => s.Key == WeatherHistoryMeasureVisuals.TemperatureRangeKey);
+    }
+
+    [Fact]
+    public void A_first_visit_still_shows_mean_temperature_not_the_range() =>
+        Assert.Equal([WeatherHistoryMeasures.All[WeatherHistoryMeasures.MeanTempC].Field], WeatherHistoryCard.DefaultMeasures);
+
+    [Fact]
     public void A_composed_measure_key_never_names_a_server_field() =>
         Assert.All(WeatherHistoryMeasureVisuals.All.Where(m => m.OwnKey is not null),
             m => Assert.DoesNotContain(m.Key, WeatherHistoryMeasures.All.Select(r => r.Field)));

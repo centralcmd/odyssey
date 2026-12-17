@@ -193,10 +193,7 @@ public partial class OdsStepChart : IAsyncDisposable
         string Dashed,
         string AreaPath,
         double Dodge,
-        string Band = "")
-    {
-        public bool HasBand => Pts.Any(p => p.HasBand);
-    }
+        string Band = "");
 
     private readonly List<Plot> _plots = [];
 
@@ -436,6 +433,7 @@ public partial class OdsStepChart : IAsyncDisposable
             .ToList();
 
         _plots.Clear();
+        _anyBand = false;
         _multi = sets.Count > 1;
         _dense = sets.Any(s => s.Pts.Count > DenseThreshold);
         _timed = sets.Any(s => s.Pts.Any(p => p.Time is not null));
@@ -520,6 +518,7 @@ public partial class OdsStepChart : IAsyncDisposable
             _plots.Add(new Plot(s.Id, s.Label, s.Color, s.Pts, InForceIndex(s.Pts), Path(solid), Path(dashed), area, dodge, BandPath(s.Pts)));
         }
 
+        _anyBand = _plots.Any(p => !string.IsNullOrEmpty(p.Band));
         _fillId = $"odc-sc-fill-{Guid.NewGuid():N}";
         _strips = _dense ? Strips() : [];
     }
@@ -666,7 +665,9 @@ public partial class OdsStepChart : IAsyncDisposable
     private string? RangeText(StepEntry e) =>
         e.HasBand ? $"{Format((decimal)e.Low!.Value)} to {Format((decimal)e.High!.Value)}" : null;
 
-    private bool AnyBand => _plots.Any(p => p.HasBand);
+    // Set once per layout: the text equivalent reads it on every row, and a line without a band never short-circuits.
+    private bool AnyBand => _anyBand;
+    private bool _anyBand;
 
     /// <summary>
     /// The one answer to "what does this cost": the latest entry that has already taken effect. An
