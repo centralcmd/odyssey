@@ -62,9 +62,16 @@ public partial class WeatherPointNearbySection : IAsyncDisposable
     /// <summary><i>12 places</i>.</summary>
     internal static string Count(int count) => $"{count} {(count == 1 ? "place" : "places")}";
 
-    /// <summary><i>forecast</i>, <i>history</i> or <i>forecast and history</i>: the kinds in words, never colour.</summary>
+    /// <summary>
+    /// The tile's overline: <i>Forecast</i>, <i>History</i> or <i>Forecast and history</i>, the kinds in words, never
+    /// colour — short, so it stays on one line.
+    /// </summary>
     internal static string Tag(WeatherPointNearbyLocation place) =>
-        place.ServesForecast && place.ServesHistory ? "forecast and history" : place.ServesForecast ? "forecast" : "history";
+        place.ServesForecast && place.ServesHistory ? "Forecast and history" : place.ServesForecast ? "Forecast" : "History";
+
+    /// <summary>The tile's caption: <i>3 km away</i>, plus <i>· archived</i> in words for an archived place.</summary>
+    internal static string Caption(WeatherPointNearbyLocation place) =>
+        $"{WeatherVisuals.Km(place.DistanceKm)} away{(place.Archived ? " · archived" : "")}";
 
     internal static string EmptyText(WeatherPointNearbyLocations nearby) =>
         $"No place is within {nearby.MaxDistanceKm} km of this point.";

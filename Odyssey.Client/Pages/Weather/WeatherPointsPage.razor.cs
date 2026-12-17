@@ -23,10 +23,6 @@ public partial class WeatherPointsPage
     [Inject] private IJSRuntime Js { get; set; } = default!;
     [Inject] private IWeatherPointOptionsCache OptionsCache { get; set; } = default!;
     [Inject] private IWeatherClaimsRefresher ClaimsRefresher { get; set; } = default!;
-    [Inject] private IServiceProvider Services { get; set; } = default!;
-
-    /// <summary>The registered clock, if any: the weather reads fall back to the system clock in a host that registers none.</summary>
-    private TimeProvider? ClockOrNull => Services.GetService(typeof(TimeProvider)) as TimeProvider;
 
     /// <summary><c>?open=&lt;weatherPointId&gt;</c>: expand, scroll to and focus that record (issue #388 §3).</summary>
     [SupplyParameterFromQuery(Name = "open")] public Guid? OpenId { get; set; }
@@ -60,12 +56,9 @@ public partial class WeatherPointsPage
     private bool _canDelete;
     private bool _canReadLocations;
 
-    // The open record's forecast reads, shared the way the Locations page shares them; a refresh forgets the point's
-    // reads and bumps its generation, which re-keys the section so it loads the new issue.
-    private WeatherPointReads _weatherReads = default!;
+    // A refresh bumps the point's generation, which re-keys the Forecast widget so it loads the new issue.
     private readonly Dictionary<Guid, int> _forecastGeneration = [];
     private bool _canSearchLocations; // locations.create — New weather point's Search address source (POST /api/locations/search)
-    private bool _canOpenSettings;
 
     // ── Persisted page state ─────────────────────────────────────────────────────────────────────────
     private bool _searchOpen = true;
@@ -102,7 +95,6 @@ public partial class WeatherPointsPage
             return;
         }
 
-        _weatherReads = new WeatherPointReads(Weather, ClockOrNull);
         await ReadClaimsAsync();
         await PageState.RestoreOrSeedAsync<WeatherPointsPageState>(PageStateKey, ApplyPageState, BuildPageState);
         await Task.WhenAll(LoadAsync(), LoadCapAsync());
@@ -116,7 +108,6 @@ public partial class WeatherPointsPage
         _canDelete = user.HasPermission(PermissionClaims.WeatherPointsDelete);
         _canReadLocations = user.HasPermission(PermissionClaims.LocationsRead);
         _canSearchLocations = user.HasPermission(PermissionClaims.LocationsCreate);
-        _canOpenSettings = user.HasPermission(PermissionClaims.SystemSettingsUpdate);
         _canReadSettings = user.HasPermission(PermissionClaims.SystemSettingsRead);
     }
 
@@ -528,13 +519,17 @@ public partial class WeatherPointsPage
     internal static string FeedsQueuedText(int queued) =>
         queued > 0 ? $" {queued} more {(queued == 1 ? "feed" : "feeds")} will update within a few minutes." : "";
 
-    /// <summary>A feed's switch on the row.</summary>
-    internal static bool FeedOn(ExistingWeatherPoint p, WeatherFeedKind kind) =>
-        p.Feeds.FirstOrDefault(f => f.Kind == kind)?.Enabled == true;
+    /// <summary>How many Weather history widgets a record shows, one under another, each configured on its own.</summary>
+    internal const int HistoryCards = 5;
 
-    /// <summary>A feed's section shows while the feed is on or has fetched something (issue #699 §3.4).</summary>
-    internal static bool FeedShown(ExistingWeatherPoint p, WeatherFeedKind kind) =>
-        p.Feeds.FirstOrDefault(f => f.Kind == kind) is { } feed && (feed.Enabled || feed.LastSuccessUtc is not null);
+    /// <summary>
+    /// The Weather history widgets show while historical data is on or something is stored to chart: measured days, or
+    /// a Sun, Moon or Air quality feed that has fetched (the widget charts those too).
+    /// </summary>
+    internal static bool HistoryShown(ExistingWeatherPoint p) =>
+        p.HistoryEnabled
+        || p.LastObservationSuccessUtc is not null
+        || p.Feeds.Any(f => f.Kind is WeatherFeedKind.Sun or WeatherFeedKind.Moon or WeatherFeedKind.AirQuality && f.LastSuccessUtc is not null);
 
     private async Task OnPurgedAsync()
     {
@@ -596,7 +591,6 @@ public partial class WeatherPointsPage
                     + FeedsQueuedText(refreshed.FeedsQueued));
                 if (refreshed.Fetched)
                 {
-                    _weatherReads.Forget(p.WeatherPointId);
                     _forecastGeneration[p.WeatherPointId] = _forecastGeneration.GetValueOrDefault(p.WeatherPointId) + 1;
                 }
 

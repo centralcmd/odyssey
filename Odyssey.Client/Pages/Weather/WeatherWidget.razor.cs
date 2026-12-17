@@ -62,6 +62,12 @@ public partial class WeatherWidget
     /// <summary>The dashboard this card sits on: its settings are kept per dashboard (<see cref="DashboardPageState"/>).</summary>
     [Parameter] public DashboardKind Dashboard { get; set; } = DashboardKind.Journal;
 
+    /// <summary>
+    /// The weather point the card always shows (a weather point's own record), or null for the reader's own. Fixed, the
+    /// head's Weather point picker still shows it, disabled, every read names it, and nothing is saved as a preference.
+    /// </summary>
+    [Parameter] public WeatherPointRef? FixedPoint { get; set; }
+
     /// <summary>The card's own page-state key on <see cref="Dashboard"/>.</summary>
     internal string PageStateKey => DashboardPageState.Key(Dashboard, Widget);
 
@@ -109,13 +115,15 @@ public partial class WeatherWidget
         StateHasChanged();
 
         // The options and the caller's own place feed only the picker: someone who cannot choose never needs them.
-        var options = _canChoose ? OptionsCache.GetAsync() : Task.FromResult(ApiResult<WeatherPointOptions>.Success(new WeatherPointOptions(), HttpStatusCode.OK));
-        var preferences = _canChoose ? Weather.PreferencesAsync() : Task.FromResult(ApiResult<WeatherPreferences>.Success(new WeatherPreferences(), HttpStatusCode.OK));
-        var current = Weather.CurrentAsync();
+        // A fixed card has nothing to choose, so it asks for neither.
+        var choosing = _canChoose && FixedPoint is null;
+        var options = choosing ? OptionsCache.GetAsync() : Task.FromResult(ApiResult<WeatherPointOptions>.Success(new WeatherPointOptions(), HttpStatusCode.OK));
+        var preferences = choosing ? Weather.PreferencesAsync() : Task.FromResult(ApiResult<WeatherPreferences>.Success(new WeatherPreferences(), HttpStatusCode.OK));
+        var current = Weather.CurrentAsync(FixedPoint?.WeatherPointId);
         // The days shown; the card draws no measured line, so yesterday is not needed. The dates are the place's
         // own local dates: the viewer's today is close enough to choose the window, and the server omits days it
         // lacks. One day of slack each side, because the place's date may differ from the viewer's by one.
-        var daily = Weather.DailyAsync(ViewerToday.AddDays(-1), ViewerToday.AddDays(DaysShown));
+        var daily = Weather.DailyAsync(ViewerToday.AddDays(-1), ViewerToday.AddDays(DaysShown), FixedPoint?.WeatherPointId);
         await Task.WhenAll(options, preferences, current, daily);
         await ApplyKeptMeasuresAsync();
 
@@ -155,10 +163,13 @@ public partial class WeatherWidget
 
     private WeatherPointOption? HouseholdDefault => WeatherVisuals.HouseholdDefault(_options);
 
-    /// <summary>Two or more selectable places, and a state with a forecast to show — otherwise the name rides in the title.</summary>
+    /// <summary>
+    /// Two or more selectable places, and a state with a forecast to show — otherwise the name rides in the title. A
+    /// fixed card always shows its picker, disabled, holding its one point.
+    /// </summary>
     private bool ShowPicker =>
-        _canChoose && _phase == Phase.Ready && WeatherVisuals.Selectable(_options).Count() > 1
-        && _current?.Status is WeatherStatus.Ok or WeatherStatus.NoData;
+        (FixedPoint is not null || (_canChoose && WeatherVisuals.Selectable(_options).Count() > 1))
+        && _phase == Phase.Ready && _current?.Status is WeatherStatus.Ok or WeatherStatus.NoData;
 
     /// <summary>The header row shows only while there is a place to name: a forecast, or a point still without one.</summary>
     private bool ShowHeader =>
@@ -220,14 +231,18 @@ public partial class WeatherWidget
             : issued;
     }
 
-    private string PickerValue => WeatherVisuals.PickerValue(_options, _preferences.DefaultPoint);
+    private string PickerValue => FixedPoint is { } fixedPoint
+        ? fixedPoint.WeatherPointId.ToString()
+        : WeatherVisuals.PickerValue(_options, _preferences.DefaultPoint);
 
-    private IReadOnlyList<OdsOption> PickerOptions => WeatherVisuals.CardPickerOptions(_options);
+    private IReadOnlyList<OdsOption> PickerOptions => FixedPoint is { } fixedPoint
+        ? [new OdsOption(fixedPoint.WeatherPointId.ToString(), fixedPoint.Name)]
+        : WeatherVisuals.CardPickerOptions(_options);
 
     /// <summary>Saves the caller's own default; the empty choice follows the household default.</summary>
     private async Task ChooseAsync(string value)
     {
-        if (_saving)
+        if (_saving || FixedPoint is not null)
         {
             return;
         }

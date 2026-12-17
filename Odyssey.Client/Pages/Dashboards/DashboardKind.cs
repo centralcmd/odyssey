@@ -11,17 +11,24 @@ public enum DashboardKind
     Finance,
     Journal,
     Library,
+
+    /// <summary>
+    /// Not a dashboard: the Weather points page, whose records reuse the Journal dashboard's weather widgets fixed to the
+    /// record's point. Their settings are kept for the page, apart from the Journal dashboard's.
+    /// </summary>
+    WeatherPoints,
 }
 
 /// <summary>Where a dashboard widget keeps its settings in the reader's page state.</summary>
 public static class DashboardPageState
 {
-    /// <summary>The dashboard's route segment and key prefix: <c>finance</c>, <c>journal</c> or <c>library</c>.</summary>
+    /// <summary>The dashboard's route segment and key prefix: <c>finance</c>, <c>journal</c>, <c>library</c> or <c>weather-points</c>.</summary>
     public static string Slug(this DashboardKind dashboard) => dashboard switch
     {
         DashboardKind.Finance => "finance",
         DashboardKind.Journal => "journal",
         DashboardKind.Library => "library",
+        DashboardKind.WeatherPoints => "weather-points",
         _ => throw new ArgumentOutOfRangeException(nameof(dashboard), dashboard, null),
     };
 
@@ -38,7 +45,10 @@ public static class DashboardPageState
     /// </summary>
     public static Task<T?> LoadWidgetAsync<T>(this IPageStateService pageState, DashboardKind dashboard, string widget)
         where T : class =>
-        pageState.LoadWithFallbackAsync<T>(Key(dashboard, widget), LegacyKey(widget));
+        dashboard == DashboardKind.WeatherPoints
+            // The old single dashboard never held the Weather points page's widgets: nothing to copy forward.
+            ? pageState.LoadAsync<T>(Key(dashboard, widget))
+            : pageState.LoadWithFallbackAsync<T>(Key(dashboard, widget), LegacyKey(widget));
 
     /// <summary>
     /// Reads <paramref name="key"/>, falling back to <paramref name="legacyKey"/> when nothing is kept under it. A value

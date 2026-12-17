@@ -104,6 +104,8 @@ public partial class OdsHistoryChartCard
     [Parameter] public IReadOnlyList<OdsOption> SubjectOptions { get; set; } = [];
 
     [Parameter] public string? SubjectHelp { get; set; }
+    /// <summary>The Subject is fixed where the card sits: the dialog shows it disabled (<see cref="OdsChartSettingsDialog.SubjectDisabled"/>).</summary>
+    [Parameter] public bool SubjectDisabled { get; set; }
 
     /// <summary>Offer View (Chart · Table · Chart and table) in the dialog and draw <see cref="View"/>.</summary>
     [Parameter] public bool ViewToggle { get; set; }

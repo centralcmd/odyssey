@@ -19,6 +19,8 @@ public class LocationMapSourceLintTests
     {
         var files = new List<string> { Path.Combine(ClientSource.Root, "wwwroot", "js", "location-map.js") };
         files.AddRange(Directory.EnumerateFiles(Path.Combine(ClientSource.Root, "Components"), "OdsLocationMap.*"));
+        // The basemap credit icon shows the server's attribution text and link, like the caption.
+        files.AddRange(Directory.EnumerateFiles(Path.Combine(ClientSource.Root, "Components"), "OdsLocationMapCredit.*"));
         // The station text's every stop on its way to the page (issue #659 AC 8): a Frost name is untrusted too.
         files.AddRange(StationFiles);
         return files;
@@ -29,7 +31,7 @@ public class LocationMapSourceLintTests
         .. new[]
         {
             "WeatherStationFormat.cs",
-            "WeatherStationList.razor",
+            "WeatherPointStationsSection.razor",
             "WeatherHistoryChart.razor",
             "WeatherHistoryChart.razor.cs",
             "WeatherPointsPage.razor",

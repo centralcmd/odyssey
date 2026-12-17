@@ -108,7 +108,7 @@ else
                             BaseCurrencyHelp="@BaseHelp"
                             OnApplyBaseCurrency="@((string b) => _draftBase = b)"
                             Subject="@Subject" SubjectLabel="@SubjectLabel" SubjectNoun="@SubjectNoun"
-                            SubjectOptions="SubjectOptions" SubjectHelp="@SubjectHelp"
+                            SubjectOptions="SubjectOptions" SubjectHelp="@SubjectHelp" SubjectDisabled="SubjectDisabled"
                             OnApplySubject="@((string v) => _draftSubject = v)"
                             View="@(ViewToggle ? EffectiveView : null)" ViewOptions="ViewOptions"
                             OnApplyView="@((OdsChartView v) => _draftView = v)"

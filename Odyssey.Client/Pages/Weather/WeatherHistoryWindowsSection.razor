@@ -6,9 +6,11 @@
 @*
     WeatherHistoryWindowsSection — a weather point's history windows in its record (issue #437 §3.3; design system ·
     Weather.jsx WeatherHistoryWindowsSection, components/WeatherHistoryWindows). A record section like its siblings,
-    the count in its meta. Each window's range in words ("to", never a dash) and its status as a chip whose label
-    carries the meaning. A point-level condition outranks every window: one line at the top, and every chip reads
-    Paused, so no chip claims progress the point cannot make. Loaded from the single-point read when the record opens.
+    the count in its meta. One OdsInfoTile per window in an OdsInfoTileGrid, the tile a contract's party gets: the
+    status as the overline (its label carries the meaning; the icon repeats it), the range in words as the value ("to",
+    never a dash), progress as the caption. A point-level condition outranks every window: one line at the top, and
+    every tile reads Paused, muted and with no caption, so no tile claims progress the point cannot make. Loaded from
+    the single-point read when the record opens.
     Admin-only data: windows are travel dates, rendered only on the Weather points page.
 *@
 
@@ -45,21 +47,18 @@
                     {
                         <div class="wx-note wx-hws-paused"><OdsMIcon Name="pause_circle" Size="16" /><span>@reason</span></div>
                     }
-                    <ul class="wx-hws-list">
+                    <OdsInfoTileGrid Class="wx-hws-tiles">
                         @foreach (var w in Shown)
                         {
                             var status = PausedReason is null ? WeatherHistoryWindows.StatusOf(w.Status) : WeatherHistoryWindows.Paused;
                             var progress = PausedReason is null ? WeatherHistoryWindows.Progress(w) : null;
-                            <li @key="w.From">
-                                <span class="wx-hws-range">@WeatherHistoryWindows.Range(w.From, w.To)</span>
-                                <OdsChip Tone="status.Tone" Icon="@status.Icon">@status.Label</OdsChip>
-                                @if (progress is not null)
-                                {
-                                    <span class="wx-hws-progress">@progress</span>
-                                }
-                            </li>
+                            <OdsInfoTile @key="w.From" Icon="@status.Icon" Label="@status.Label" ValueVariant="OdsInfoTileVariant.Text"
+                                         WrapValue="true" Tone="@(PausedReason is null ? OdsInfoTileTone.Default : OdsInfoTileTone.Muted)"
+                                         Foot="@OdsInfoTile.Caption(progress)">
+                                <Value>@WeatherHistoryWindows.Range(w.From, w.To)</Value>
+                            </OdsInfoTile>
                         }
-                    </ul>
+                    </OdsInfoTileGrid>
                     @if (_windows.Count > ShownLimit)
                     {
                         @* The label says what pressing does; no aria-expanded, which would contradict it (4.1.2). *@

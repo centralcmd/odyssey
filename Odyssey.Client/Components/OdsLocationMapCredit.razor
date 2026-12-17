@@ -1,0 +1,48 @@
+@implements IDisposable
+@using Odyssey.Client.Services
+@using Odyssey.Dtos.Journal
+@*
+    OdsLocationMapCredit — the basemap credit as an info icon on the right of a Map section's heading, in place of the
+    caption under the map (design system · Locations.jsx LocationMapCredit; the weather point record). The tooltip
+    names the credit on hover and on focus — a tap opens it too — and the same text describes the icon for a screen
+    reader. The tooltip is not interactive, so the icon itself is the link to the credit's page (new tab): the credit
+    keeps its link. The text and the link are the server's (GET /api/map-styles, through IMapStylesCache), never a
+    client constant; with no usable styles nothing renders, as the caption would not.
+*@
+
+@if (_styles is { } styles)
+{
+    <span class="loc-map-credit">
+        <OdsTooltip Label="@($"Basemap {styles.Attribution}")" ShowOnClick="true" Placement="Placement.Left">
+            <OdsIconButton Icon="info_outline" Size="OdsSize.Sm" Href="@styles.AttributionUrl"
+                           AriaLabel="Basemap credits (opens in a new tab)" target="_blank" rel="noopener noreferrer"
+                           aria-describedby="@_describedById" />
+        </OdsTooltip>
+        <span class="sr-only" id="@_describedById">Basemap @styles.Attribution</span>
+    </span>
+}
+
+@code {
+    [Inject] private IMapStylesCache StylesCache { get; set; } = default!;
+
+    private readonly string _describedById = $"loc-map-credit-{Guid.NewGuid():N}";
+    private readonly CancellationTokenSource _cts = new();
+    private MapStyles? _styles;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _styles = await StylesCache.GetAsync(_cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+}

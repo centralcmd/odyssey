@@ -31,7 +31,7 @@
             @if (Subject is not null)
             {
                 <OdsSelect Label="@SubjectLabel" Value="@_subject" ValueChanged="@((string v) => _subject = v)"
-                           Options="SubjectOptions" Help="@SubjectHelp" />
+                           Options="SubjectOptions" Help="@SubjectHelp" Disabled="SubjectDisabled" />
             }
             @if (BaseCurrency is not null)
             {

@@ -297,7 +297,7 @@ public partial class WeatherPointsUiTests
         await using var ctx = PageContext(Weather(point), AdminClaims);
         var section = ctx.Render<WeatherHistoryWindowsSection>(p => p.Add(x => x.Row, point));
 
-        section.WaitForAssertion(() => Assert.Equal(2, section.FindAll(".wx-hws-list li").Count));
+        section.WaitForAssertion(() => Assert.Equal(2, section.FindAll(".wx-hws-tiles .odc-infotile").Count));
         Assert.Contains("14 Feb 2025 to 23 Feb 2025", section.Markup);
         Assert.Contains("Unavailable", section.Markup);
         Assert.Contains("6 of 15 days checked", section.Markup);
@@ -305,7 +305,7 @@ public partial class WeatherPointsUiTests
 
         await using var offCtx = PageContext(Weather(point with { HistoryEnabled = false }), AdminClaims);
         var off = offCtx.Render<WeatherHistoryWindowsSection>(p => p.Add(x => x.Row, point with { HistoryEnabled = false }));
-        off.WaitForAssertion(() => Assert.Equal(2, off.FindAll(".wx-hws-list li .odc-chip").Count(c => c.TextContent.Contains("Paused", StringComparison.Ordinal))));
+        off.WaitForAssertion(() => Assert.Equal(2, off.FindAll(".wx-hws-tiles .odc-infotile .odc-infotile-k").Count(c => c.TextContent.Contains("Paused", StringComparison.Ordinal))));
         Assert.Contains("Paused — historical data is off.", off.Markup);
     }
 

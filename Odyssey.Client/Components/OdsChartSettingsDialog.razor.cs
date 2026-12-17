@@ -63,6 +63,12 @@ public partial class OdsChartSettingsDialog
 
     [Parameter] public string? SubjectHelp { get; set; }
 
+    /// <summary>
+    /// The Subject is fixed by where the chart sits (a weather point's own record): the select still shows it, disabled,
+    /// and the subtitle leaves it out, since the dialog no longer changes it.
+    /// </summary>
+    [Parameter] public bool SubjectDisabled { get; set; }
+
     /// <summary>The Subject on Apply, first of all. Only raised when <see cref="Subject"/> is set.</summary>
     [Parameter] public EventCallback<string> OnApplySubject { get; set; }
 
@@ -125,7 +131,7 @@ public partial class OdsChartSettingsDialog
     internal string Subtitle =>
         Subject is not null || View is not null ? ListOf(
         [
-            Subject is not null ? $"the {(string.IsNullOrEmpty(SubjectNoun) ? "subject" : SubjectNoun)}" : null,
+            Subject is not null && !SubjectDisabled ? $"the {(string.IsNullOrEmpty(SubjectNoun) ? "subject" : SubjectNoun)}" : null,
             BaseCurrency is not null ? "the currency" : null,
             "the period",
             Interval is not null ? "the resolution" : null,

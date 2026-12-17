@@ -8,10 +8,9 @@ namespace Odyssey.Client.Tests;
 
 /// <summary>
 /// The weather point's stations (issue #659 §3.2, §4, §8): the one station formatter, the map's station pins it
-/// builds, and the Stations list under the map. The history's Measured at line is in
+/// builds, and the Stations section after the map. The history's Measured at line is in
 /// <see cref="WeatherHistorySectionTests"/>; the map's handling of the pins in <see cref="LocationMapTests"/>.
 /// </summary>
-[Trait("Category", "SourceLint")]
 public class WeatherStationsUiTests
 {
     private static WeatherPointStation Station(
@@ -140,36 +139,35 @@ public class WeatherStationsUiTests
         Assert.Equal(new OdsMapMarkerNoun("station", "stations", "point"), WeatherStationFormat.Noun);
     }
 
-    // ── The Stations list ───────────────────────────────────────────────────────────────────────
+    // ── The Stations section ────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void The_list_is_a_heading_and_a_description_list_in_group_order()
+    public void The_section_is_one_tile_per_group_in_group_order()
     {
         using var ctx = new BunitContext();
 
-        var list = ctx.Render<WeatherStationList>(p => p
-            .Add(c => c.PointName, "Cabin point")
+        var section = ctx.Render<WeatherPointStationsSection>(p => p
             .Add(c => c.Stations,
             [
                 Station(WeatherMeasureGroup.Wind, id: null, name: null, km: null),
                 Station(WeatherMeasureGroup.Temperature),
                 Station(WeatherMeasureGroup.Precipitation, "SN18950", "Oslo - Hovin", lat: null, municipality: null, km: 2, height: null),
+                Station(WeatherMeasureGroup.Cloud),
             ]));
 
-        Assert.Equal("Stations", list.Find("h4.wx-stations-h").TextContent);
-        Assert.Equal(["Temperature", "Precipitation", "Wind"], list.FindAll("dl.wx-stations-dl > div.wx-stations-row > dt").Select(d => d.TextContent));
-        var dds = list.FindAll("dd");
-        Assert.Equal(
-            ["Oslo - Blindern", "Oslo municipality", "3 km from Cabin point", "94 m above sea level"],
-            dds[0].QuerySelectorAll("bdi").Select(b => b.TextContent));
-        // The dots are for the eye; a screen reader hears commas.
-        Assert.All(dds[0].QuerySelectorAll(".wx-stations-sep"), sep => Assert.Equal("true", sep.GetAttribute("aria-hidden")));
-        Assert.Equal(3, dds[0].QuerySelectorAll(".sr-only").Length);
+        Assert.Contains("Stations", section.Find(".wx-section").TextContent);
+        var tiles = section.FindAll(".wx-station-tiles .odc-infotile");
+        Assert.Equal(["Temperature", "Precipitation", "Wind", "Cloud cover"], tiles.Select(t => t.QuerySelector(".odc-infotile-k")!.TextContent.Trim()));
+        Assert.Equal("Oslo - Blindern", tiles[0].QuerySelector(".odc-infotile-v bdi")!.TextContent);
+        Assert.Equal("3 km away · Oslo municipality · 94 m above sea level", tiles[0].QuerySelector(".odc-infotile-foot")!.TextContent.Trim());
         // No position: listed, and said not to be on the map.
-        var hovin = dds[1].QuerySelectorAll("bdi");
-        Assert.Equal(["Oslo - Hovin", "2 km from Cabin point", "not on the map yet"], hovin.Select(b => b.TextContent));
-        Assert.Contains("wx-muted", hovin[^1].ClassName);
-        Assert.Equal("No station within 25 km", dds[2].TextContent.Trim());
+        Assert.Equal("2 km away · not on the map yet", tiles[1].QuerySelector(".odc-infotile-foot")!.TextContent.Trim());
+        // A group with no station reads so, muted, with the reach searched.
+        Assert.Equal("No station", tiles[2].QuerySelector(".odc-infotile-v")!.TextContent.Trim());
+        Assert.Equal("none within 25 km", tiles[2].QuerySelector(".odc-infotile-foot")!.TextContent.Trim());
+        Assert.Contains("tone-muted", tiles[2].ClassName);
+        // The meta counts distinct stations: Blindern measures temperature and cloud.
+        Assert.Contains("2 stations", section.Markup);
     }
 
     [Fact]
@@ -177,30 +175,28 @@ public class WeatherStationsUiTests
     {
         using var ctx = new BunitContext();
 
-        var list = ctx.Render<WeatherStationList>(p => p
-            .Add(c => c.PointName, "Cabin point")
+        var section = ctx.Render<WeatherPointStationsSection>(p => p
             .Add(c => c.Stations, [Station(WeatherMeasureGroup.Temperature, name: "<img src=x onerror=alert(1)>")]));
 
-        Assert.Empty(list.FindAll("img"));
-        Assert.Equal("<img src=x onerror=alert(1)>", list.Find("dd bdi").TextContent);
+        Assert.Empty(section.FindAll("img"));
+        Assert.Equal("<img src=x onerror=alert(1)>", section.Find(".odc-infotile-v bdi").TextContent);
+        Assert.Contains("1 station", section.Markup);
     }
 
     [Fact]
-    public void With_no_group_looked_up_the_block_is_omitted()
+    public void With_no_group_looked_up_the_section_is_omitted()
     {
         using var ctx = new BunitContext();
 
-        var list = ctx.Render<WeatherStationList>(p => p.Add(c => c.PointName, "Cabin point").Add(c => c.Stations, []));
+        var section = ctx.Render<WeatherPointStationsSection>(p => p.Add(c => c.Stations, []));
 
-        Assert.Equal("", list.Markup.Trim());
+        Assert.Equal("", section.Markup.Trim());
     }
 
-    /// <summary>Issue #659 §5: below 360 px the list stacks, the value under its group.</summary>
     [Fact]
-    public void The_list_stacks_below_360_px()
+    public void The_caption_joins_what_is_known_and_is_null_with_nothing()
     {
-        var css = File.ReadAllText(Path.Combine(ClientSource.Root, "wwwroot", "css", "weather.css"));
-
-        Assert.Matches(@"@media \(max-width: 359\.98px\) \{\s*\.wx-stations-dl \{ grid-template-columns: 1fr;", css);
+        Assert.Equal("3 km away · Oslo municipality · 94 m above sea level", WeatherStationFormat.TileCaption(Station(WeatherMeasureGroup.Wind)));
+        Assert.Null(WeatherStationFormat.TileCaption(Station(WeatherMeasureGroup.Wind, municipality: null, km: null, height: null)));
     }
 }

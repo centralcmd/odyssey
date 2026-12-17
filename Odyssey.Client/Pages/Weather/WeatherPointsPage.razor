@@ -12,7 +12,9 @@
     with nothing new in it: PageHeader with search, sort and New weather point; an expandable OdsRecordCard list, one
     card open at a time; every action in the row ⋯ menu. Every control is absent without its claim, never dimmed.
     One page-level instance of each dialog, re-targeted per row. Rows are never dimmed: a Weather off point's state
-    is its chip (issue #388 §6.3).
+    is its chip (issue #388 §6.3). The open record holds, in order: Weather, Map (the basemap credit is the ⓘ by its
+    heading), Stations, Nearby places, History windows, then the Journal dashboard's two widgets fixed to the point —
+    Forecast, and five Weather history charts, each configured on its own.
 *@
 
 <PageTitle>Weather points — Odyssey</PageTitle>
@@ -145,14 +147,18 @@
                 @* The Map band — the Locations record's map, pinned at the point's current position (design system ·
                    Weather → The record). One card is open at a time, so the page holds at most one map. Keyed on the
                    point alone: a moved position moves the pin and keeps the viewer's zoom (OdsLocationMap). Its MET
-                   stations (#659) are secondary pins beside it, and the Stations list under the caption says the same
-                   in text, whatever state the map is in. *@
+                   stations (#659) are secondary pins beside it; the Stations section after it says the same in text,
+                   whatever state the map is in. The basemap credit is an info icon on the heading, not a caption. *@
                 <OdsRecordSection Class="acct-section loc-map-section" Label="Map">
-                    <OdsLocationMap @key="@($"m:{p.WeatherPointId}")" Latitude="p.Site.Latitude" Longitude="p.Site.Longitude"
-                                    Name="@p.Name" OnStatus="@((string m) => AnnounceSection(p.WeatherPointId, m))"
-                                    Markers="WeatherStationFormat.Markers(p.Stations, p.Name)" MarkerNoun="WeatherStationFormat.Noun" />
-                    <WeatherStationList Stations="p.Stations" PointName="@p.Name" />
+                    <MetaContent><OdsLocationMapCredit /></MetaContent>
+                    <ChildContent>
+                        <OdsLocationMap @key="@($"m:{p.WeatherPointId}")" Latitude="p.Site.Latitude" Longitude="p.Site.Longitude"
+                                        Name="@p.Name" OnStatus="@((string m) => AnnounceSection(p.WeatherPointId, m))"
+                                        Markers="WeatherStationFormat.Markers(p.Stations, p.Name)" MarkerNoun="WeatherStationFormat.Noun"
+                                        Caption="false" />
+                    </ChildContent>
                 </OdsRecordSection>
+                <WeatherPointStationsSection Stations="p.Stations" />
                 @if (_canReadLocations)
                 {
                     <WeatherPointNearbySection @key="@($"n:{p.WeatherPointId}")" WeatherPointId="p.WeatherPointId" PointName="@p.Name"
@@ -162,36 +168,32 @@
                 @* History windows (#437): from the single-point read; keyed on the settings token so a save reloads it. Shown
                    during a purge too, every window Paused — the windows are kept by a history purge. *@
                 <WeatherHistoryWindowsSection @key="@($"w:{p.WeatherPointId}:{p.SettingsVersion}")" Row="p" OnStatus="OnStatusAsync" />
-                @* The point's forecast — the section a nearby place shows, labelled Forecast; only while the forecast
-                   is on. Refresh forecast re-keys it so it reads the new issue. *@
+                @* The point's forecast — the Journal dashboard's Weather widget, fixed to this point (its Weather point
+                   picker shows it, disabled); only while the forecast is on. Its warnings, sun, moon and air quality ride
+                   in the widget, so the record has no feed sections of its own. Refresh forecast re-keys it. *@
                 @if (p.ForecastEnabled && !p.PurgeInProgress)
                 {
-                    <WeatherForecastSection @key="@($"f:{p.WeatherPointId}:{_forecastGeneration.GetValueOrDefault(p.WeatherPointId)}")"
-                                            WeatherPointId="p.WeatherPointId" PointName="@p.Name" Label="Forecast" RecordNoun="weather point"
-                                            Reads="_weatherReads" OnAnnounce="@((string m) => AnnounceSection(p.WeatherPointId, m))" />
+                    <OdsRecordSection Class="acct-section wx-section" Label="Forecast">
+                        <WeatherWidget @key="@($"f:{p.WeatherPointId}:{_forecastGeneration.GetValueOrDefault(p.WeatherPointId)}")"
+                                       Dashboard="DashboardKind.WeatherPoints"
+                                       FixedPoint="@(new WeatherPointRef { WeatherPointId = p.WeatherPointId, Name = p.Name })" />
+                    </OdsRecordSection>
                 }
-                @if (!p.PurgeInProgress)
+                @* Weather history — five of the Journal dashboard's Weather history widget, each fixed to this point and
+                   with its own settings (Slot), so several measures read one after another. Shown while history is on
+                   or something is stored. *@
+                @if (!p.PurgeInProgress && HistoryShown(p))
                 {
-                    <WeatherHistorySection @key="@($"h:{p.WeatherPointId}")" WeatherPointId="p.WeatherPointId" PointName="@p.Name"
-                                           HistoryOff="@(!p.HistoryEnabled)" CanSetUp="_canUpdate" CanOpenSettings="_canOpenSettings" />
-                    @* The MET feeds (issue #699 §3.4): each while the feed is on or has fetched something; a section
-                       whose read says FeedDisabled hides itself. Sun and moon share one, shown when either qualifies. *@
-                    @if (FeedShown(p, WeatherFeedKind.Alerts))
-                    {
-                        <WeatherAlertsSection @key="@($"alerts:{p.WeatherPointId}")" WeatherPointId="p.WeatherPointId" PointName="@p.Name"
-                                              ShowWhileLoading="@FeedOn(p, WeatherFeedKind.Alerts)" CanSetUp="_canUpdate" CanOpenSettings="_canOpenSettings" />
-                    }
-                    @if (FeedShown(p, WeatherFeedKind.Sun) || FeedShown(p, WeatherFeedKind.Moon))
-                    {
-                        <WeatherAstronomySection @key="@($"astronomy:{p.WeatherPointId}")" WeatherPointId="p.WeatherPointId" PointName="@p.Name"
-                                                 ShowWhileLoading="@(FeedOn(p, WeatherFeedKind.Sun) || FeedOn(p, WeatherFeedKind.Moon))"
-                                                 CanSetUp="_canUpdate" CanOpenSettings="_canOpenSettings" />
-                    }
-                    @if (FeedShown(p, WeatherFeedKind.AirQuality))
-                    {
-                        <WeatherAirQualitySection @key="@($"air-quality:{p.WeatherPointId}")" WeatherPointId="p.WeatherPointId" PointName="@p.Name"
-                                                  ShowWhileLoading="@FeedOn(p, WeatherFeedKind.AirQuality)" CanSetUp="_canUpdate" CanOpenSettings="_canOpenSettings" />
-                    }
+                    <OdsRecordSection Class="acct-section wx-section" Label="Weather history">
+                        <div class="wp-history-stack">
+                            @for (var slot = 0; slot < HistoryCards; slot++)
+                            {
+                                var n = slot;
+                                <WeatherHistoryCard @key="@($"h:{p.WeatherPointId}:{n}")" Dashboard="DashboardKind.WeatherPoints"
+                                                    FixedPointId="p.WeatherPointId" Slot="n" Title="@($"Weather history {n + 1}")" />
+                            }
+                        </div>
+                    </OdsRecordSection>
                 }
             </Details>
         </OdsRecordCard>;

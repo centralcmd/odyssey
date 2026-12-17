@@ -4,6 +4,7 @@ using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 using MudBlazor.Services;
 using Odyssey.ApiClient;
@@ -162,12 +163,12 @@ public partial class WeatherPointsUiTests
 
         page.Find(".odc-record-trigger").Click();
 
-        page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".wx-nearby > li").Count));
-        Assert.Equal("Storgata 1", page.FindAll(".wx-nearby-name")[0].TextContent);
-        Assert.Equal($"/locations?open={StorgataId}", page.FindAll(".wx-nearby-name")[0].GetAttribute("href"));
+        page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".wx-nearby-tiles .odc-infotile").Count));
+        Assert.Equal("Storgata 1", page.FindAll(".wx-nearby-tiles .odc-infotile-v a")[0].TextContent);
+        Assert.Equal($"/locations?open={StorgataId}", page.FindAll(".wx-nearby-tiles .odc-infotile-v a")[0].GetAttribute("href"));
         Assert.Contains("less than 1 km", page.Markup);
-        Assert.Contains("forecast and history", page.Markup);
-        Assert.Contains("archived", page.FindAll(".wx-nearby > li")[1].TextContent);
+        Assert.Contains("Forecast and history", page.Markup);
+        Assert.Contains("archived", page.FindAll(".wx-nearby-tiles .odc-infotile")[1].TextContent);
         Assert.Contains("2 places", page.Markup);
         Assert.DoesNotContain("Showing the nearest", page.Markup);
         weather.Verify(w => w.NearbyLocationsAsync(OsloId, It.IsAny<CancellationToken>()), Times.Once);
@@ -182,7 +183,7 @@ public partial class WeatherPointsUiTests
         var truncated = empty with { Items = [new() { Name = "A" }, new() { Name = "B" }], Truncated = true };
         Assert.Equal("2 nearby places, showing the nearest 7", WeatherPointNearbySection.Announcement(truncated));
         Assert.Equal("1 place", WeatherPointNearbySection.Count(1));
-        Assert.Equal("forecast", WeatherPointNearbySection.Tag(new() { ServesForecast = true }));
+        Assert.Equal("Forecast", WeatherPointNearbySection.Tag(new() { ServesForecast = true }));
     }
 
     [Fact]
@@ -361,9 +362,16 @@ public partial class WeatherPointsUiTests
         Assert.Equal(59.914m, map.Instance.Latitude);
         Assert.Equal(10.752m, map.Instance.Longitude);
 
-        var forecast = page.FindComponent<WeatherForecastSection>();
-        Assert.Equal("Forecast", forecast.Instance.Label);
-        Assert.Equal(OsloId, forecast.Instance.WeatherPointId);
+        // The Journal dashboard's widgets, fixed to the point: its forecast, and five history charts on their own slots.
+        var forecast = page.FindComponent<WeatherWidget>();
+        Assert.Equal(OsloId, forecast.Instance.FixedPoint?.WeatherPointId);
+        Assert.Equal(Odyssey.Client.Pages.Dashboards.DashboardKind.WeatherPoints, forecast.Instance.Dashboard);
+        var history = page.FindComponents<Odyssey.Client.Pages.Dashboards.WeatherHistoryCard>();
+        Assert.Equal(WeatherPointsPage.HistoryCards, history.Count);
+        Assert.All(history, h => Assert.Equal(OsloId, h.Instance.FixedPointId));
+        Assert.Equal(["Weather history 1", "Weather history 2", "Weather history 3", "Weather history 4", "Weather history 5"],
+            history.Select(h => h.Instance.Title));
+        Assert.Equal(Enumerable.Range(0, WeatherPointsPage.HistoryCards), history.Select(h => h.Instance.Slot));
         // Tiles · Map · Nearby places · History windows · Forecast · Weather history.
         page.WaitForAssertion(() => Assert.Equal(["Weather", "Map", "Nearby places", "History windows", "Forecast", "Weather history"],
             page.FindAll(".odc-record .odc-sectiondivider-l").Select(e => e.TextContent.Trim()).ToArray()));
@@ -381,7 +389,7 @@ public partial class WeatherPointsUiTests
         page.Find(".odc-record-trigger").Click();
 
         page.WaitForAssertion(() => Assert.Single(page.FindComponents<OdsLocationMap>()));
-        Assert.Empty(page.FindComponents<WeatherForecastSection>());
+        Assert.Empty(page.FindComponents<WeatherWidget>());
         weather.Verify(w => w.CurrentAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -397,9 +405,9 @@ public partial class WeatherPointsUiTests
 
         page.Find(".odc-record-trigger").Click();
 
-        page.WaitForAssertion(() => Assert.Contains("The rest of this weather point is unaffected.", page.Markup));
+        page.WaitForAssertion(() => Assert.Contains("Weather couldn’t be loaded", page.Markup));
         Assert.Single(page.FindComponents<OdsLocationMap>());
-        Assert.Single(page.FindComponents<WeatherHistorySection>());
+        Assert.Equal(WeatherPointsPage.HistoryCards, page.FindComponents<Odyssey.Client.Pages.Dashboards.WeatherHistoryCard>().Count);
     }
 
     [Fact]
@@ -413,7 +421,7 @@ public partial class WeatherPointsUiTests
         page.Find(".odc-record-trigger").Click();
 
         page.WaitForAssertion(() => Assert.Single(page.FindComponents<OdsLocationMap>()));
-        Assert.Empty(page.FindComponents<WeatherForecastSection>());
+        Assert.Empty(page.FindComponents<WeatherWidget>());
         weather.Verify(w => w.CurrentAsync(It.IsAny<Guid?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -432,7 +440,7 @@ public partial class WeatherPointsUiTests
         var page = ctx.Render<WeatherPointsPage>();
         page.WaitForAssertion(() => Assert.Single(page.FindAll(".odc-record")));
         page.Find(".odc-record-trigger").Click();
-        page.WaitForAssertion(() => Assert.Single(page.FindComponents<WeatherForecastSection>()));
+        page.WaitForAssertion(() => Assert.Single(page.FindComponents<WeatherWidget>()));
         var map = page.FindComponent<OdsLocationMap>().Instance;
         weather.Verify(w => w.CurrentAsync(OsloId, It.IsAny<CancellationToken>()), Times.Once);
 
@@ -1338,6 +1346,8 @@ public partial class WeatherPointsUiTests
         // Both pages draw OdsLocationMap in an expanded record.
         ctx.Services.AddSingleton(new Mock<IMapStylesCache>().Object);
         ctx.Services.AddSingleton(Mock.Of<Odyssey.Client.Theme.IUserPreferenceService>(p => p.Current == new Odyssey.Client.Theme.UserPreferencesPage(true, "NOK", "NOK")));
+        // The record's Weather history widgets read the clock.
+        ctx.Services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(2026, 11, 9, 12, 0, 0, TimeSpan.Zero)));
         ctx.UseInteractivity();
         return ctx;
     }
