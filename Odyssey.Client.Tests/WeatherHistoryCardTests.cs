@@ -489,5 +489,66 @@ public class WeatherHistoryCardTests
     public void Every_server_measure_has_one_card_measure_in_the_declared_order() =>
         Assert.Equal(
             WeatherHistoryMeasures.All.Select(r => r.Field),
-            WeatherHistoryMeasureVisuals.All.Select(m => m.Key));
+            WeatherHistoryMeasureVisuals.All.Where(m => m.OwnKey is null).Select(m => m.Key));
+
+    [Fact]
+    public void Temperature_range_is_the_mean_through_a_band_from_the_low_to_the_high()
+    {
+        var periods = new[]
+        {
+            new WeatherHistoryPeriod { Start = Today.AddDays(-7), End = Today, ObservedDays = 7, MeanTempC = 2.1m, MinTempC = -3.4m, MaxTempC = 6.8m },
+        };
+
+        var range = Assert.Single(WeatherHistoryMeasureVisuals.BuildSeries(periods), s => s.Key == WeatherHistoryMeasureVisuals.TemperatureRangeKey);
+
+        Assert.Equal("Temperature range", range.Label);
+        var point = Assert.Single(range.Points);
+        Assert.Equal((2.1m, -3.4m, 6.8m), (point.Value!.Value, point.Low!.Value, point.High!.Value));
+        Assert.Equal(WeatherHistoryMeasureVisuals.Celsius.Key, range.Group);
+    }
+
+    [Fact]
+    public void Temperature_range_is_not_offered_without_a_low_and_a_high()
+    {
+        // Hourly sends a mean and no high or low: a band of nothing would only repeat the mean.
+        var periods = new[] { new WeatherHistoryPeriod { Start = Today, End = Today, ObservedHours = 1, MeanTempC = 2.1m } };
+
+        var series = WeatherHistoryMeasureVisuals.BuildSeries(periods, hourly: true);
+
+        Assert.DoesNotContain(series, s => s.Key == WeatherHistoryMeasureVisuals.TemperatureRangeKey);
+        Assert.Contains(series, s => s.Key == WeatherHistoryMeasures.All[WeatherHistoryMeasures.MeanTempC].Field);
+    }
+
+    [Fact]
+    public void Temperature_range_is_not_one_more_measure_no_station_measures()
+    {
+        var response = Response(Period(Today.AddDays(-7), 2.1m));
+        response.History!.Stations = [new WeatherStationRef { Group = WeatherMeasureGroup.Temperature, Name = null }];
+
+        var about = WeatherHistoryCard.AboutLinesFor("Oslo", WeatherHistoryCard.DefaultRange, OdsChartInterval.Weekly, response, []);
+
+        // Mean temperature, High and Low: three server measures, not four with the range composed from them.
+        Assert.Contains("3 weather measures aren’t offered: no station near Oslo measures them", about);
+    }
+
+    [Fact]
+    public void Temperature_range_is_not_offered_with_only_a_low_or_only_a_high()
+    {
+        var periods = new[]
+        {
+            new WeatherHistoryPeriod { Start = Today.AddDays(-14), End = Today.AddDays(-8), ObservedDays = 7, MeanTempC = 2.1m, MinTempC = -3.4m },
+            new WeatherHistoryPeriod { Start = Today.AddDays(-7), End = Today, ObservedDays = 7, MeanTempC = 2.4m, MaxTempC = 6.8m },
+        };
+
+        Assert.DoesNotContain(WeatherHistoryMeasureVisuals.BuildSeries(periods), s => s.Key == WeatherHistoryMeasureVisuals.TemperatureRangeKey);
+    }
+
+    [Fact]
+    public void A_first_visit_still_shows_mean_temperature_not_the_range() =>
+        Assert.Equal([WeatherHistoryMeasures.All[WeatherHistoryMeasures.MeanTempC].Field], WeatherHistoryCard.DefaultMeasures);
+
+    [Fact]
+    public void A_composed_measure_key_never_names_a_server_field() =>
+        Assert.All(WeatherHistoryMeasureVisuals.All.Where(m => m.OwnKey is not null),
+            m => Assert.DoesNotContain(m.Key, WeatherHistoryMeasures.All.Select(r => r.Field)));
 }

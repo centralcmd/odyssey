@@ -519,6 +519,9 @@
    needs: the staircase stroke, the not-yet-true dash, and the now marker. */
 .odc-sc-line { stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
 .odc-sc-line.future { stroke-dasharray: 2 5; }
+/* A line's band (a day's low to high around its mean): a light wash of the line's hue under every stroke, edged
+   in that hue at full strength, so the edges keep the line's 3:1 (as Weather's .wx-hist-band). */
+.odc-sc-band { fill-opacity: 0.2; stroke-width: 1; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 /* Informational marker, not a value line: 2px in device space so the 3:1 of
    --chart-axis-strong survives the scaled viewBox. See .odc-lc-zero. */
 .odc-sc-now { stroke: var(--chart-axis-strong); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-dasharray: 2 4; }

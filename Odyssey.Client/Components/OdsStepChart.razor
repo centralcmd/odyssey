@@ -22,6 +22,10 @@
     ControlsEnd sits where the figure does (a toggle that changes how the chart reads). AxisUnit names the
     value axis's unit over its ticks while it shows real figures.
 
+    A point with Low and High draws a band behind its line (a day's low to high around its mean temperature): one
+    shape per run of banded entries, a narrow bar for a lone one, no area wash under a banded line. The axis holds the
+    whole band, and the readout and the text equivalent state the range.
+
     A point may carry a Time (an hour of air quality): it plots at that time, the readout and the text equivalent say
     it, and the axis names days within 92 days and hours within 2. Past DenseThreshold (400) entries in one line — a
     year of hours — only each line's in-force dot is drawn, strips over the plot stand in for a disc per entry, and the
@@ -99,8 +103,8 @@
                 <g class="odc-lc-axis">@((MarkupString)YAxisMarkup)</g>
                 <g class="odc-lc-axis">@((MarkupString)XAxisMarkup)</g>
 
-                @* Area only for a lone line — stacked washes read as a third value. *@
-                @if (Area && !_multi && !string.IsNullOrEmpty(_plots[0].AreaPath))
+                @* Area only for a lone line without a band — stacked washes read as a third value. *@
+                @if (Area && !_multi && !AnyBand && !string.IsNullOrEmpty(_plots[0].AreaPath))
                 {
                     <defs>
                         <linearGradient id="@_fillId" x1="0" y1="0" x2="0" y2="1">
@@ -109,6 +113,13 @@
                         </linearGradient>
                     </defs>
                     <path d="@_plots[0].AreaPath" fill="url(#@_fillId)" />
+                }
+
+                @* A line's band (a day's low to high) sits under every line, so no range hides another series' stroke. *@
+                @foreach (var p in _plots.Where(q => !string.IsNullOrEmpty(q.Band)))
+                {
+                    <path @key="@($"band-{p.Id}")" class="odc-sc-band" d="@p.Band" transform="@DodgeTransform(p)"
+                          style="@($"fill:{p.Color};stroke:{p.Color}")" />
                 }
 
                 @foreach (var p in _plots)
@@ -187,6 +198,10 @@
                             <span class="odc-lc-tip-d">@FormatIndexed(MoveOf(hp.Pts, pt.Value))</span>
                         }
                     </div>
+                    @if (RangeText(pt) is { } range)
+                    {
+                        <div class="odc-lc-tip-k">Range @range</div>
+                    }
                     @if (!string.IsNullOrEmpty(pt.Note))
                     {
                         <div class="odc-lc-tip-k">@pt.Note</div>
@@ -235,6 +250,10 @@
                                 }
                                 <th scope="col">@TextEquivalentLabel</th>
                                 <th scope="col">Value</th>
+                                @if (AnyBand)
+                                {
+                                    <th scope="col">Range</th>
+                                }
                                 <th scope="col">Change</th>
                                 <th scope="col">State</th>
                             </tr>
@@ -253,6 +272,10 @@
                                         }
                                         <th scope="row">@RowDate(pt)</th>
                                         <td>@Format((decimal)pt.Value)</td>
+                                        @if (AnyBand)
+                                        {
+                                            <td>@(RangeText(pt) ?? "—")</td>
+                                        }
                                         <td>@ChangeText(p, i)</td>
                                         <td>@state</td>
                                     </tr>

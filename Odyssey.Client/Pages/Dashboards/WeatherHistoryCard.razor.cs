@@ -382,7 +382,8 @@ public partial class WeatherHistoryCard
 
         var observed = !hourly && periods.Any(p => WeatherHistoryMeasureVisuals.Has(p, WeatherHistoryStore.Observed));
         var noStation = observed
-            ? WeatherHistoryMeasureVisuals.All.Count(m => m.Station is { } group
+            // Server measures only: Temperature range repeats temperature's three, so it is not one more missing.
+            ? WeatherHistoryMeasureVisuals.All.Count(m => m.OwnKey is null && m.Station is { } group
                 && (history?.History?.Stations ?? []).Any(s => s.Group == group && string.IsNullOrEmpty(s.Name)))
             : 0;
         if (noStation > 0)
