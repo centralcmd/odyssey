@@ -8,6 +8,14 @@ automatically by [release-please](https://github.com/googleapis/release-please) 
 Entries start at 0.16.0; releases before it are recorded only in the
 [GitHub tags](https://github.com/centralcmd/odyssey/tags).
 
+## [0.61.0](https://github.com/centralcmd/odyssey/compare/v0.60.0...v0.61.0) (2026-12-17)
+
+
+### Features
+
+* **client:** temperature range band in the weather history card ([#755](https://github.com/centralcmd/odyssey/issues/755)) ([df04974](https://github.com/centralcmd/odyssey/commit/df049741956b699a27c747bb6c75aac38d38d900))
+* **client:** weather point record uses the dashboard widgets and tiles ([#757](https://github.com/centralcmd/odyssey/issues/757)) ([107a9fa](https://github.com/centralcmd/odyssey/commit/107a9fa5c12de33bff478ab5ebb6a0b21b5b52f8))
+
 ## [0.60.0](https://github.com/centralcmd/odyssey/compare/v0.59.0...v0.60.0) (2026-12-15)
 
 
