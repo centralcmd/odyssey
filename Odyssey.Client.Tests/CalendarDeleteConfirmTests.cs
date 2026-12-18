@@ -36,8 +36,9 @@ public class CalendarDeleteConfirmTests
         Ask(h, "Delete", "Delete event");
         Respond(h, answer);
 
-        h.Calendar.Verify(c => c.DeleteEventWithResultAsync(EventId, It.IsAny<CancellationToken>()),
-            answer == Answer.Confirm ? Times.Once() : Times.Never());
+        // The delete runs after the prompt closes (its answer resumes the handler asynchronously), so wait for it.
+        h.Cut.WaitForAssertion(() => h.Calendar.Verify(c => c.DeleteEventWithResultAsync(EventId, It.IsAny<CancellationToken>()),
+            answer == Answer.Confirm ? Times.Once() : Times.Never()));
     }
 
     [Theory]
@@ -53,8 +54,9 @@ public class CalendarDeleteConfirmTests
         Ask(h, "Delete series", "Delete series");
         Respond(h, answer);
 
-        h.Calendar.Verify(c => c.DeletePatternAsync(PatternId, It.IsAny<CancellationToken>()),
-            answer == Answer.Confirm ? Times.Once() : Times.Never());
+        // The delete runs after the prompt closes (its answer resumes the handler asynchronously), so wait for it.
+        h.Cut.WaitForAssertion(() => h.Calendar.Verify(c => c.DeletePatternAsync(PatternId, It.IsAny<CancellationToken>()),
+            answer == Answer.Confirm ? Times.Once() : Times.Never()));
     }
 
     // Click, not ClickAsync: the dialog's handler awaits the prompt's answer.
