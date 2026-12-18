@@ -50,8 +50,8 @@ public sealed class TransactionFilesSectionFrameTests : IAsyncLifetime
             .ReturnsAsync(ApiResult<List<ExistingTransactionFile>>.Success([.. files], HttpStatusCode.OK));
 
     // Beside MudBlazor's providers, which portal the row menu and the detach prompt.
-    private IRenderedComponent<ConfirmCancelDeletesNothingTests.Providers> Render(bool chrome) =>
-        ctx.Render<ConfirmCancelDeletesNothingTests.Providers>(h => h.AddChildContent<TransactionFilesSection>(p => p
+    private IRenderedComponent<DialogProvidersHost> Render(bool chrome) =>
+        ctx.Render<DialogProvidersHost>(h => h.AddChildContent<TransactionFilesSection>(p => p
             .Add(s => s.TransactionId, transactionId)
             .Add(s => s.Chrome, chrome)
             .Add(s => s.CanDelete, true)));

@@ -2,7 +2,6 @@ using System.Collections;
 using System.Reflection;
 using Bunit;
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using MudBlazor;
@@ -24,17 +23,22 @@ namespace Odyssey.Client.Tests;
 /// <summary>
 /// Issue #545 §3: on every surface that asks through <see cref="OdsConfirm"/> before a delete or a detach, Cancel
 /// writes nothing. Each case renders the page or section with one record, opens its prompt through the real row
-/// action, presses the real Cancel button, and then holds the record's API client to no <c>Delete…</c> or
-/// <c>Detach…</c> call. <see cref="ContractEventSurfaceTests"/> pinned this for the contract's event log alone.
+/// action, checks the prompt's title, presses the real Cancel button, and then holds the record's API client to no
+/// <c>Delete…</c>, <c>Detach…</c> or <c>Remove…</c> call; its control presses the danger button and sees exactly one.
+/// <see cref="ContractEventSurfaceTests"/> pinned this for the contract's event log alone.
 /// </summary>
 /// <remarks>
 /// Why every site and not the component alone: <see cref="OdsConfirmTests"/> proves Cancel answers <c>false</c>, but
 /// each call site decides for itself what to do with the answer, and a site that read it the wrong way round, or
 /// started its write before it asked, would delete on Cancel with the component still green.
+/// <para>
+/// The calendar event dialog's two prompts (an event, a series) are the only <see cref="OdsConfirm"/> call sites not
+/// listed here: that dialog needs its own harness, so they are in <see cref="CalendarDeleteConfirmTests"/>.
+/// </para>
 /// </remarks>
-public sealed class ConfirmCancelDeletesNothingTests
+public sealed class OdsConfirmCallSiteTests
 {
-    static ConfirmCancelDeletesNothingTests() => BunitContext.DefaultWaitTimeout = TimeSpan.FromSeconds(10);
+    static OdsConfirmCallSiteTests() => BunitContext.DefaultWaitTimeout = TimeSpan.FromSeconds(10);
 
     private const string Name = "Doomed";
 
@@ -52,49 +56,52 @@ public sealed class ConfirmCancelDeletesNothingTests
     public async Task Cancel_on_the_prompt_writes_nothing(string site)
     {
         await using var ctx = PageTestContext.Create(AllClaims);
-        var (cut, client, action) = Cases[site](ctx);
+        var (cut, client, action, title) = Cases[site](ctx);
 
-        OpenPrompt(cut, action);
-        Assert.Equal(Titles[site], cut.FindComponent<OdsConfirmDialog>().Instance.Title);
-        cut.FindAll(".ods-modal button").Single(b => b.TextContent.Trim() == "Cancel").Click();
+        OpenPrompt(cut, action, title);
+        PromptButton(cut, "Cancel").Click();
 
-        cut.WaitForAssertion(() => Assert.False(cut.FindComponent<OdsConfirmDialog>().Instance.Open));
-        var writes = client.Invocations
-            .Select(i => i.Method.Name)
-            .Where(n => n.StartsWith("Delete", StringComparison.Ordinal) || n.StartsWith("Detach", StringComparison.Ordinal));
-        Assert.Empty(writes);
+        cut.WaitForAssertion(() => Assert.DoesNotContain(cut.FindComponents<OdsConfirmDialog>(), d => d.Instance.Open));
+        Assert.Empty(Writes(client));
     }
 
-    /// <summary>The prompt each surface raises, so a case cannot pass on some other record's prompt.</summary>
-    private static readonly Dictionary<string, string> Titles = new()
+    /// <summary>
+    /// The control for the theory above: the same surface and client, the danger button instead of Cancel, and exactly
+    /// one write. Without it an empty write list could also mean the write goes through some other client, or under a
+    /// name <see cref="Writes"/> does not count.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Sites))]
+    public async Task Confirming_the_prompt_writes_once(string site)
     {
-        ["Accounts"] = "Delete account",
-        ["Budgets"] = "Delete budget",
-        ["Contracts"] = "Delete contract",
-        ["Contacts"] = "Delete contact",
-        ["Tax statements"] = "Delete tax statement",
-        ["Journal"] = "Delete entry",
-        ["Tasks"] = "Delete task",
-        ["Files"] = "Delete file",
-        ["Account files"] = "Detach file",
-        ["Transaction files"] = "Detach file",
-        ["Contract documents"] = "Detach document",
-        ["Property documents"] = "Detach document",
-        ["Tax statement documents"] = "Detach document",
-        ["Account estimates"] = "Delete estimate?",
-        ["Property estimates"] = "Delete estimate?",
-        ["Contract terms"] = "Delete term?",
-        ["Contract events"] = "Delete event?",
-        ["Property events"] = "Delete event?",
-        ["Budget items"] = "Delete budget item",
-    };
+        await using var ctx = PageTestContext.Create(AllClaims);
+        var (cut, client, action, title) = Cases[site](ctx);
 
-    private delegate (IRenderedComponent<Providers> Cut, Mock Client, string Action) Site(BunitContext ctx);
+        OpenPrompt(cut, action, title);
+        PromptButton(cut, Prompt(cut).ConfirmLabel).Click();
+
+        cut.WaitForAssertion(() => Assert.Single(Writes(client)));
+    }
+
+    /// <summary>The calls that delete or unlink: the clients name them <c>Delete…</c>, <c>Detach…</c> or <c>Remove…</c>.</summary>
+    private static IEnumerable<string> Writes(Mock client) =>
+        client.Invocations
+            .Select(i => i.Method.Name)
+            .Where(n => n.StartsWith("Delete", StringComparison.Ordinal)
+                        || n.StartsWith("Detach", StringComparison.Ordinal)
+                        || n.StartsWith("Remove", StringComparison.Ordinal));
+
+    /// <summary>A button of the open prompt, by its text, in the modal that carries the confirmation's described body.</summary>
+    private static AngleSharp.Dom.IElement PromptButton(IRenderedComponent<DialogProvidersHost> cut, string label) =>
+        cut.FindAll(".ods-modal").Single(m => m.QuerySelector(".odc-confirm-body") is not null)
+            .QuerySelectorAll("button").Single(b => b.TextContent.Trim().EndsWith(label, StringComparison.Ordinal));
+
+    private delegate (IRenderedComponent<DialogProvidersHost> Cut, Mock Client, string Action, string Title) Site(BunitContext ctx);
 
     private static readonly Dictionary<string, Site> Cases = new()
     {
         // ── Pages ──────────────────────────────────────────────────────────────────────────────
-        ["Accounts"] = ctx => Page<AccountsPage, IAccountsApiClient, ExistingAccount>(ctx, "Delete"),
+        ["Accounts"] = ctx => Page<AccountsPage, IAccountsApiClient, ExistingAccount>(ctx, "Delete", "Delete account"),
         ["Budgets"] = ctx =>
         {
             // The page reads its tag list through the cache's load-with-status, which the auto-mock answers with null.
@@ -102,14 +109,14 @@ public sealed class ConfirmCancelDeletesNothingTests
             cache.Setup(c => c.TransactionTagsLoadAsync(It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new ReferenceDataLoad<ExistingTransactionTag>([], Failed: false));
             ctx.Services.AddSingleton(cache.Object);
-            return Page<BudgetsPage, IBudgetsApiClient, ExistingBudget>(ctx, "Delete");
+            return Page<BudgetsPage, IBudgetsApiClient, ExistingBudget>(ctx, "Delete", "Delete budget");
         },
-        ["Contracts"] = ctx => Page<ContractsPage, IContractsApiClient, ContractListItem>(ctx, "Delete"),
-        ["Contacts"] = ctx => Page<ContactsPage, IContactsApiClient, ExistingContact>(ctx, "Delete"),
-        ["Tax statements"] = ctx => Page<TaxStatementsPage, ITaxStatementsApiClient, ExistingTaxStatement>(ctx, "Delete"),
-        ["Journal"] = ctx => Page<JournalPage, IJournalApiClient, JournalEntrySummary>(ctx, "Delete"),
-        ["Tasks"] = ctx => Page<TasksPage, ITaskApiClient, JournalTaskSummary>(ctx, "Delete"),
-        ["Files"] = ctx => Page<FilesPage, IFilesApiClient, FileListItem>(ctx, "Delete"),
+        ["Contracts"] = ctx => Page<ContractsPage, IContractsApiClient, ContractListItem>(ctx, "Delete", "Delete contract"),
+        ["Contacts"] = ctx => Page<ContactsPage, IContactsApiClient, ExistingContact>(ctx, "Delete", "Delete contact"),
+        ["Tax statements"] = ctx => Page<TaxStatementsPage, ITaxStatementsApiClient, ExistingTaxStatement>(ctx, "Delete", "Delete tax statement"),
+        ["Journal"] = ctx => Page<JournalPage, IJournalApiClient, JournalEntrySummary>(ctx, "Delete", "Delete entry"),
+        ["Tasks"] = ctx => Page<TasksPage, ITaskApiClient, JournalTaskSummary>(ctx, "Delete", "Delete task"),
+        ["Files"] = ctx => Page<FilesPage, IFilesApiClient, FileListItem>(ctx, "Delete", "Delete file"),
 
         // ── File and document sections ─────────────────────────────────────────────────────────
         ["Account files"] = ctx =>
@@ -118,7 +125,7 @@ public sealed class ConfirmCancelDeletesNothingTests
             return (Render<AccountFilesSection>(ctx, p => p
                 .Add(s => s.AccountId, Guid.NewGuid())
                 .Add(s => s.Chrome, false)
-                .Add(s => s.CanDelete, true)), client, "Delete");
+                .Add(s => s.CanDelete, true)), client, "Delete", "Detach file");
         },
         ["Transaction files"] = ctx =>
         {
@@ -126,7 +133,7 @@ public sealed class ConfirmCancelDeletesNothingTests
             return (Render<TransactionFilesSection>(ctx, p => p
                 .Add(s => s.TransactionId, Guid.NewGuid())
                 .Add(s => s.Chrome, false)
-                .Add(s => s.CanDelete, true)), client, "Delete");
+                .Add(s => s.CanDelete, true)), client, "Delete", "Detach file");
         },
         ["Contract documents"] = ctx =>
         {
@@ -135,14 +142,14 @@ public sealed class ConfirmCancelDeletesNothingTests
             return (Render<ContractFilesTable>(ctx, p => p
                 .Add(s => s.ContractId, Guid.NewGuid())
                 .Add(s => s.Files, [file])
-                .Add(s => s.CanDelete, true)), client, "Delete");
+                .Add(s => s.CanDelete, true)), client, "Delete", "Detach document");
         },
         ["Property documents"] = ctx =>
         {
             var client = Seeded<IPropertiesApiClient, ExistingPropertyFile>(ctx, Fake.Make<ExistingPropertyFile>());
             return (Render<PropertyDocumentsSection>(ctx, p => p
                 .Add(s => s.Property, Fake.Make<ExistingProperty>())
-                .Add(s => s.CanUpdate, true)), client, "Detach");
+                .Add(s => s.CanUpdate, true)), client, "Detach", "Detach document");
         },
         ["Tax statement documents"] = ctx =>
         {
@@ -151,7 +158,7 @@ public sealed class ConfirmCancelDeletesNothingTests
                 .Add(s => s.StatementId, Guid.NewGuid())
                 .Add(s => s.Files, [Fake.Make<ExistingTaxStatementFile>()])
                 .Add(s => s.Chrome, false)
-                .Add(s => s.CanDelete, true)), client, "Delete");
+                .Add(s => s.CanDelete, true)), client, "Delete", "Detach document");
         },
 
         // ── Estimates, terms, events, budget items ─────────────────────────────────────────────
@@ -161,35 +168,47 @@ public sealed class ConfirmCancelDeletesNothingTests
             return (Render<AccountEstimatesSection>(ctx, p => p
                 .Add(s => s.Account, Fake.Make<ExistingAccount>())
                 .Add(s => s.Chrome, false)
-                .Add(s => s.CanWrite, true)), client, "Delete");
+                .Add(s => s.CanWrite, true)), client, "Delete", "Delete estimate?");
         },
         ["Property estimates"] = ctx =>
         {
             var client = Seeded<IPropertiesApiClient, ExistingPropertyEstimate>(ctx, Fake.Make<ExistingPropertyEstimate>());
             return (Render<PropertyEstimatesSection>(ctx, p => p
                 .Add(s => s.Property, Fake.Make<ExistingProperty>())
-                .Add(s => s.CanWrite, true)), client, "Delete");
+                .Add(s => s.CanWrite, true)), client, "Delete", "Delete estimate?");
         },
         ["Contract terms"] = ctx =>
         {
             var client = Seeded<IContractsApiClient, ExistingTerm>(ctx, Fake.Make<ExistingTerm>());
             return (Render<ContractTermsSection>(ctx, p => p
                 .Add(s => s.Contract, Fake.Make<ExistingContract>())
-                .Add(s => s.CanWrite, true)), client, "Delete");
+                .Add(s => s.CanWrite, true)), client, "Delete", "Delete term?");
         },
         ["Contract events"] = ctx =>
         {
             var client = Seeded<IContractsApiClient, ExistingContractEvent>(ctx, Fake.Make<ExistingContractEvent>());
             return (Render<ContractEventsSection>(ctx, p => p
                 .Add(s => s.Contract, Fake.Make<ExistingContract>())
-                .Add(s => s.CanUpdate, true)), client, "Delete");
+                .Add(s => s.CanUpdate, true)), client, "Delete", "Delete event?");
+        },
+        ["Contract parties"] = ctx =>
+        {
+            var client = Seeded<IContractsApiClient, ExistingContractParty>(ctx, Fake.Make<ExistingContractParty>());
+            var party = Fake.Make<ExistingContractParty>();
+            party.Kind = ContractPartyKind.Account;
+            party.Account = Fake.Make<ContractAccountReference>();
+            var contract = Fake.Make<ExistingContract>();
+            contract.Parties = [party];
+            return (Render<ContractDetailView>(ctx, p => p
+                .Add(s => s.Contract, contract)
+                .Add(s => s.CanWrite, true)), client, "Detach party", "Detach party");
         },
         ["Property events"] = ctx =>
         {
             var client = Seeded<IPropertiesApiClient, ExistingPropertyEvent>(ctx, Fake.Make<ExistingPropertyEvent>());
             return (Render<PropertyEventsSection>(ctx, p => p
                 .Add(s => s.Property, Fake.Make<ExistingProperty>())
-                .Add(s => s.CanUpdate, true)), client, "Delete");
+                .Add(s => s.CanUpdate, true)), client, "Delete", "Delete event?");
         },
         ["Budget items"] = ctx =>
         {
@@ -198,17 +217,18 @@ public sealed class ConfirmCancelDeletesNothingTests
                 .Add(s => s.BudgetId, Guid.NewGuid())
                 .Add(s => s.Items, [Fake.Make<ExistingBudgetItem>()])
                 .Add(s => s.Chrome, false)
-                .Add(s => s.CanDelete, true)), client, "Delete");
+                .Add(s => s.CanDelete, true)), client, "Delete", "Delete budget item");
         },
     };
 
-    private static (IRenderedComponent<Providers>, Mock, string) Page<TPage, TClient, TRecord>(BunitContext ctx, string action)
+    private static (IRenderedComponent<DialogProvidersHost>, Mock, string, string) Page<TPage, TClient, TRecord>(
+        BunitContext ctx, string action, string title)
         where TPage : IComponent
         where TClient : class
         where TRecord : class
     {
         var client = Seeded<TClient, TRecord>(ctx, Fake.Make<TRecord>());
-        return (Render<TPage>(ctx, _ => { }), client, action);
+        return (Render<TPage>(ctx, _ => { }), client, action, title);
     }
 
     /// <summary>A mock of <typeparamref name="TClient"/> whose every list of <typeparamref name="TRecord"/> holds <paramref name="record"/>.</summary>
@@ -220,16 +240,16 @@ public sealed class ConfirmCancelDeletesNothingTests
         return mock;
     }
 
-    private static IRenderedComponent<Providers> Render<TComponent>(
+    private static IRenderedComponent<DialogProvidersHost> Render<TComponent>(
         BunitContext ctx, Action<ComponentParameterCollectionBuilder<TComponent>> parameters)
         where TComponent : IComponent =>
-        ctx.Render<Providers>(p => p.AddChildContent(parameters));
+        ctx.Render<DialogProvidersHost>(p => p.AddChildContent(parameters));
 
     /// <summary>
     /// Opens the prompt the way a user does: the record's row menu, then its <paramref name="action"/> item; or, where
     /// the surface offers the action as its own button, that button.
     /// </summary>
-    private static void OpenPrompt(IRenderedComponent<Providers> cut, string action)
+    private static void OpenPrompt(IRenderedComponent<DialogProvidersHost> cut, string action, string title)
     {
         cut.WaitForAssertion(() => Assert.True(
             Menus(cut, action).Any() || ActionButtons(cut, action).Any() || cut.FindComponents<MudMenu>().Any(),
@@ -250,34 +270,23 @@ public sealed class ConfirmCancelDeletesNothingTests
             MenuItems(cut, action).First().Click();
         }
 
-        cut.WaitForAssertion(() => Assert.True(cut.FindComponent<OdsConfirmDialog>().Instance.Open));
+        cut.WaitForAssertion(() => Assert.Single(cut.FindComponents<OdsConfirmDialog>(), d => d.Instance.Open));
+        // The surface's own prompt, so a case cannot pass on some other record's.
+        Assert.Equal(title, Prompt(cut).Title);
     }
 
-    private static IEnumerable<IRenderedComponent<OdsMenu>> Menus(IRenderedComponent<Providers> cut, string action) =>
+    /// <summary>The open prompt: a surface can hold more than one (a contract's detail view and its event log).</summary>
+    private static OdsConfirmDialog Prompt(IRenderedComponent<DialogProvidersHost> cut) =>
+        cut.FindComponents<OdsConfirmDialog>().Single(d => d.Instance.Open).Instance;
+
+    private static IEnumerable<IRenderedComponent<OdsMenu>> Menus(IRenderedComponent<DialogProvidersHost> cut, string action) =>
         cut.FindComponents<OdsMenu>().Where(m => m.Instance.Items.Any(i => i.Label == action));
 
-    private static IEnumerable<AngleSharp.Dom.IElement> ActionButtons(IRenderedComponent<Providers> cut, string action) =>
+    private static IEnumerable<AngleSharp.Dom.IElement> ActionButtons(IRenderedComponent<DialogProvidersHost> cut, string action) =>
         cut.FindAll("button[aria-label]").Where(b => b.GetAttribute("aria-label")!.StartsWith($"{action} ", StringComparison.Ordinal));
 
-    private static IEnumerable<AngleSharp.Dom.IElement> MenuItems(IRenderedComponent<Providers> cut, string action) =>
+    private static IEnumerable<AngleSharp.Dom.IElement> MenuItems(IRenderedComponent<DialogProvidersHost> cut, string action) =>
         cut.FindAll(".mud-menu-item").Where(i => i.TextContent.Trim().EndsWith(action, StringComparison.Ordinal));
-
-    /// <summary>The component under test beside MudBlazor's providers, which portal the modal and the menus.</summary>
-    public sealed class Providers : ComponentBase
-    {
-        [Parameter] public RenderFragment? ChildContent { get; set; }
-
-        protected override void BuildRenderTree(RenderTreeBuilder builder)
-        {
-            builder.OpenComponent<MudDialogProvider>(0);
-            builder.CloseComponent();
-            builder.OpenComponent<MudPopoverProvider>(1);
-            builder.CloseComponent();
-            builder.OpenComponent<MudSnackbarProvider>(2);
-            builder.CloseComponent();
-            builder.AddContent(3, ChildContent);
-        }
-    }
 
     /// <summary>An empty success for everything, except that a list (or a page) of the seeded type holds the one record.</summary>
     private sealed class OneRecord(Type recordType, object record) : PageTestContext.EmptySuccess

@@ -43,6 +43,11 @@ public class PodcastFeedSurfaceTests
     private static Task<bool> Submit(IRenderedComponent<Bunit.Rendering.ContainerFragment> cut) =>
         cut.InvokeAsync(() => cut.FindComponents<OdsFormDialog>()[0].Instance.OnSubmit!());
 
+    /// <summary>A button of the switch-back prompt: the modal that carries the confirmation's described body.</summary>
+    private static AngleSharp.Dom.IElement ConfirmButton(IRenderedComponent<Bunit.Rendering.ContainerFragment> cut, string label) =>
+        cut.FindAll(".ods-modal").Single(m => m.QuerySelector(".odc-confirm-body") is not null)
+            .QuerySelectorAll("button").Single(b => b.TextContent.Trim().EndsWith(label, StringComparison.Ordinal));
+
     private static AngleSharp.Dom.IElement Switch(IRenderedComponent<Bunit.Rendering.ContainerFragment> cut, string label) =>
         cut.FindAll("label").First(l => l.TextContent.Contains(label, StringComparison.Ordinal)).QuerySelector("input")!;
 
@@ -117,8 +122,7 @@ public class PodcastFeedSurfaceTests
         Assert.Contains("Audio for 3 episodes will be removed from the server. Episodes and their show notes are kept.", cut.Markup, StringComparison.Ordinal);
         context.News.Verify(n => n.UpdateFeedAsync(It.IsAny<Guid>(), It.IsAny<UpdateNewsFeed>(), It.IsAny<CancellationToken>()), Times.Never);
 
-        var confirm = cut.FindComponent<OdsConfirmDialog>();
-        await cut.InvokeAsync(() => confirm.Instance.OpenChanged.InvokeAsync(false));
+        ConfirmButton(cut, "Cancel").Click();
 
         cut.WaitForAssertion(() => Assert.True(cut.Find($"#{NewsFeedDialog.KindId} input[value='Podcast']").HasAttribute("checked")
             || cut.FindComponent<OdsRadioGroup>().Instance.Value == nameof(NewsFeedKind.Podcast)));
@@ -139,9 +143,8 @@ public class PodcastFeedSurfaceTests
         Assert.False(await Submit(cut));
         cut.WaitForAssertion(() => Assert.Contains("Switch to articles?", cut.Markup, StringComparison.Ordinal));
 
-        var confirm = cut.FindComponent<OdsConfirmDialog>();
-        Assert.Null(await cut.InvokeAsync(() => confirm.Instance.OnConfirm()));
-        await cut.InvokeAsync(() => confirm.Instance.OpenChanged.InvokeAsync(false));
+        ConfirmButton(cut, "Switch to articles").Click();
+        cut.WaitForAssertion(() => Assert.False(cut.FindComponent<OdsConfirmDialog>().Instance.Open));
 
         cut.WaitForAssertion(() => Assert.Contains("The feed limit has been reached.", cut.Markup, StringComparison.Ordinal));
         Assert.Equal(nameof(NewsFeedKind.Article), cut.FindComponent<OdsRadioGroup>().Instance.Value);
