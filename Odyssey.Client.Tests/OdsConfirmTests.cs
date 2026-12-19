@@ -1,5 +1,6 @@
 using Bunit;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using MudBlazor.Services;
@@ -42,17 +43,46 @@ public class OdsConfirmTests
         Assert.False(await answer.WaitAsync(TimeSpan.FromSeconds(5)));
     }
 
-    /// <summary>Esc, the scrim and the close button all reach the dialog as OpenChanged(false).</summary>
-    [Fact]
-    public async Task Any_other_dismissal_answers_false()
+    public enum Dismissal
+    {
+        Escape,
+        Scrim,
+        CloseButton,
+    }
+
+    /// <summary>
+    /// Issue #545 §2: Esc, the scrim and the close button each answer <c>false</c> and close the prompt, raised as the
+    /// browser raises them rather than as <c>OpenChanged(false)</c>, so a change in how <see cref="OdsModal"/> or
+    /// MudDialog maps them to a close is caught here. Esc goes through MudBlazor's key interceptor, the entry point
+    /// its own JavaScript calls with the dialog container's id; the scrim and the close button are clicked.
+    /// </summary>
+    [Theory]
+    [InlineData(Dismissal.Escape)]
+    [InlineData(Dismissal.Scrim)]
+    [InlineData(Dismissal.CloseButton)]
+    public async Task Every_other_dismissal_answers_false_and_closes(Dismissal how)
     {
         await using var ctx = NewContext();
         var cut = ctx.Render<Host>();
         var answer = await Ask(cut);
 
-        await cut.InvokeAsync(() => Dialog(cut).OpenChanged.InvokeAsync(false));
+        switch (how)
+        {
+            case Dismissal.Escape:
+                var container = cut.Find(".mud-dialog-container").Id!;
+                await cut.InvokeAsync(() => ctx.Services.GetRequiredService<IKeyInterceptorService>()
+                    .DispatchAsync(container, KeyEventKind.Down, new KeyboardEventArgs { Key = "Escape", Type = "keydown" }));
+                break;
+            case Dismissal.Scrim:
+                cut.Find(".mud-overlay").Click();
+                break;
+            case Dismissal.CloseButton:
+                cut.Find(".ods-modal button[aria-label='Close']").Click();
+                break;
+        }
 
         Assert.False(await answer.WaitAsync(TimeSpan.FromSeconds(5)));
+        cut.WaitForAssertion(() => Assert.False(Dialog(cut).Open));
     }
 
     [Fact]

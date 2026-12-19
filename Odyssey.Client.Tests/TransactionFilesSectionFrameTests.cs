@@ -49,11 +49,12 @@ public sealed class TransactionFilesSectionFrameTests : IAsyncLifetime
         transactions.Setup(t => t.ListFilesAsync(transactionId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(ApiResult<List<ExistingTransactionFile>>.Success([.. files], HttpStatusCode.OK));
 
-    private IRenderedComponent<TransactionFilesSection> Render(bool chrome) =>
-        ctx.Render<TransactionFilesSection>(p => p
+    // Beside MudBlazor's providers, which portal the row menu and the detach prompt.
+    private IRenderedComponent<DialogProvidersHost> Render(bool chrome) =>
+        ctx.Render<DialogProvidersHost>(h => h.AddChildContent<TransactionFilesSection>(p => p
             .Add(s => s.TransactionId, transactionId)
             .Add(s => s.Chrome, chrome)
-            .Add(s => s.CanDelete, true));
+            .Add(s => s.CanDelete, true)));
 
     private ExistingTransactionFile File() => new()
     {
@@ -115,7 +116,7 @@ public sealed class TransactionFilesSectionFrameTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Detaching_the_last_file_leaves_the_empty_line_unframed()
+    public void Detaching_the_last_file_leaves_the_empty_line_unframed()
     {
         var file = File();
         Listing(file);
@@ -124,14 +125,13 @@ public sealed class TransactionFilesSectionFrameTests : IAsyncLifetime
         var cut = Render(chrome: false);
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".acct-table-frame")));
 
-        var table = cut.FindComponent<OdsFilesTable>();
-        var row = Assert.Single(table.Instance.Files);
-        // The detach waits on the OdsConfirm prompt; answer it once it is open.
-        var detach = cut.InvokeAsync(() => table.Instance.OnDelete.InvokeAsync(row));
-        var confirm = cut.FindComponent<OdsConfirmDialog>();
-        cut.WaitForAssertion(() => Assert.True(confirm.Instance.Open));
-        await cut.InvokeAsync(() => confirm.Instance.OnConfirm());
-        await detach;
+        // The detach waits on the OdsConfirm prompt: open it from the row menu and answer it with its own button,
+        // as a user does. Click, not ClickAsync: the menu item's handler awaits the answer.
+        cut.Find("button[aria-label='Row actions']").Click();
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".mud-menu-item")));
+        cut.FindAll(".mud-menu-item").Single(i => i.TextContent.Trim().EndsWith("Delete", StringComparison.Ordinal)).Click();
+        cut.WaitForAssertion(() => Assert.True(cut.FindComponent<OdsConfirmDialog>().Instance.Open));
+        cut.FindAll(".ods-modal button").Single(b => b.TextContent.Trim().EndsWith("Detach", StringComparison.Ordinal)).Click();
 
         cut.WaitForAssertion(() =>
         {

@@ -65,7 +65,7 @@ internal static class PageTestContext
     /// read-only list with an empty one, rather than Moq's <c>null</c> result, which the pages' unwrapping would
     /// dereference.
     /// </summary>
-    public sealed class EmptySuccess : DefaultValueProvider
+    public class EmptySuccess : DefaultValueProvider
     {
         protected override object GetDefaultValue(Type type, Mock mock)
         {
