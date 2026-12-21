@@ -139,6 +139,10 @@
                                         {
                                             <span class="bi-over">over by @Format(actual!.Value - planned, CurrencyCode)</span>
                                         }
+                                        else if (actual < 0)
+                                        {
+                                            <span class="bi-net">@BudgetBalanceVisuals.NettedOtherWay(income, Format(-actual.Value, CurrencyCode))</span>
+                                        }
                                     </div>
                                     <div class="bi-actual mono">@(actual is null ? "—" : Format(actual.Value, CurrencyCode))</div>
                                     <div class="bi-planned mono">@Format(planned, CurrencyCode)</div>

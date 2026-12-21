@@ -10,7 +10,8 @@ namespace Odyssey.Dtos.Finance;
 /// <remarks>
 /// The amounts are in <see cref="CurrencyCode"/>: the requested currency, converted from the budget's
 /// base currency at the latest rate, or the base currency itself when none was requested or
-/// <see cref="RateMissing"/> says no rate exists. Actual expenses are a magnitude, as on the Budgets page.
+/// <see cref="RateMissing"/> says no rate exists. Actual expenses are
+/// money out less money in, so they are negative when more came back than was spent (<see cref="BudgetActual"/>).
 /// </remarks>
 public sealed record BudgetTotals
 {

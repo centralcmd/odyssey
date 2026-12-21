@@ -68,7 +68,8 @@ internal static class DashboardBudget
 
     /// <summary>
     /// What a row's status line says: "{n} % of plan", "Over by {amount}" (expenses) or "Above plan by {amount}"
-    /// (income), or "Nothing planned". Never colour or the bar alone.
+    /// (income), "Net income of {amount}" (expenses) or "Net expense of {amount}" (income) for a negative actual, or
+    /// "Nothing planned". Never colour or the bar alone.
     /// </summary>
     internal static string Status(bool income, decimal actual, decimal planned, Func<decimal, string> money)
     {
@@ -80,6 +81,11 @@ internal static class DashboardBudget
         if (actual > planned)
         {
             return income ? $"Above plan by {money(actual - planned)}" : $"Over by {money(actual - planned)}";
+        }
+
+        if (actual < 0)
+        {
+            return $"{(income ? "Net expense" : "Net income")} of {money(-actual)}";
         }
 
         return $"{Math.Round(actual / planned * 100, MidpointRounding.AwayFromZero):0} % of plan";

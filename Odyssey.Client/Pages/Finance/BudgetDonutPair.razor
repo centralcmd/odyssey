@@ -6,7 +6,8 @@
    row reads as money coming in or going out before a label is read.
 
    Actual slices are ordered by, and coloured from, the planned slices, so a tag keeps its colour
-   across the pair. The host supplies the slices and the legend/total formatters (the total row is
+   across the pair. A negative slice (a tag that netted the other way) is named in the actual
+   sub-line, not drawn. The host supplies the slices and the legend/total formatters (the total row is
    passed a null slice). *@
 
 <OdsDonutPair Class="@($"bgt-donuts {(Income ? "in" : "out")}")">
@@ -82,7 +83,20 @@
 
     [Parameter, EditorRequired] public Func<decimal, OdsDonutSlice?, string> ActualFormat { get; set; } = (v, _) => v.ToString();
 
-    private const string ActualSub = "from matched transactions";
+    private const string MatchedSub = "from matched transactions";
+
+    /// <summary>
+    /// The ring and ledger draw only positive slices, while the total counts every tag: the ones that netted the
+    /// other way are named here so the total can be followed.
+    /// </summary>
+    private string ActualSub
+    {
+        get
+        {
+            var netted = ActualSlices.Where(s => s.Value < 0).Select(s => $"{s.Label} {ActualFormat(s.Value, s)}").ToList();
+            return HasReport && netted.Count > 0 ? $"{MatchedSub}, including {string.Join(", ", netted)}" : MatchedSub;
+        }
+    }
 
     private string Noun => Income ? "income" : "expenses";
 

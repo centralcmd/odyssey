@@ -26,7 +26,8 @@ public static class BudgetAllocationSlices
     /// its colour across the planned/actual pair. The colour is set explicitly because the donut
     /// assigns palette stops by index after dropping zero slices — a tag with no matched transactions
     /// would otherwise shift every colour after it. A tag planned at zero follows the planned ones.
-    /// Income is the signed sum, an expense its magnitude, the same reading the Actual balance takes.
+    /// The value is <see cref="BudgetActual"/>'s, the same reading the Actual balance takes; a tag that netted
+    /// the other way is negative, which the ring cannot draw and <see cref="BudgetDonutPair"/> says in words.
     /// </summary>
     public static List<OdsDonutSlice> Actual(
         ExistingBudget budget, BudgetCategoryType category, IReadOnlyDictionary<Guid, decimal> actualByTag,
@@ -36,7 +37,7 @@ public static class BudgetAllocationSlices
         return budget.BudgetItems
             .Where(i => i.CategoryType == category)
             .GroupBy(i => i.Tag.Name)
-            .Select(g => (Name: g.Key, Actual: g.Sum(i => Signed(actualByTag.GetValueOrDefault(i.TransactionTagId)))))
+            .Select(g => (Name: g.Key, Actual: g.Sum(i => BudgetActual.Of(category, actualByTag.GetValueOrDefault(i.TransactionTagId)))))
             .Select((t, i) => (t.Name, t.Actual, Rank: rank.TryGetValue(t.Name, out var r) ? r : planned.Count + i))
             .OrderBy(t => t.Rank)
             .Select(t => new OdsDonutSlice
@@ -46,7 +47,5 @@ public static class BudgetAllocationSlices
                 Color = OdsDonutPalette.Default[t.Rank % OdsDonutPalette.Default.Count],
             })
             .ToList();
-
-        decimal Signed(decimal sum) => category == BudgetCategoryType.Expense ? Math.Abs(sum) : sum;
     }
 }

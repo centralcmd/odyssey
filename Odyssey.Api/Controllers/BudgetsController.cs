@@ -158,7 +158,8 @@ public sealed class BudgetsController : ControllerBase
     [EndpointSummary("Get a budget's planned and actual income and expense totals.")]
     [EndpointDescription(@"Planned income and expenses summed over the budget's items, and the actuals its item
                         tags have collected in its period in its base currency — the same figures the Budgets
-                        page shows. Actual expenses are a magnitude. With currency, every amount is converted
+                        page shows. Actual expenses are money out less money in, so they are
+                        negative when more came back than was spent. With currency, every amount is converted
                         from the base currency at the latest rate; when no rate exists the amounts stay in the
                         base currency and rateMissing is true. An unsupported or archived currency is rejected
                         with 400.")]

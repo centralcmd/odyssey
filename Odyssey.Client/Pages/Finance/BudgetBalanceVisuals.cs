@@ -38,6 +38,13 @@ public static class BudgetBalanceVisuals
         $"color-mix(in srgb, {Accent(archived)} 14%, transparent)";
 
     /// <summary>
+    /// What a negative actual means, in words: an expense that took in more than it paid out is "net income of X",
+    /// an income that paid out more than it took in "net expense of X".
+    /// </summary>
+    public static string NettedOtherWay(bool income, string amount) =>
+        $"net {(income ? "expense" : "income")} of {amount}";
+
+    /// <summary>
     /// "1 income line" / "3 income lines" — the count a planned tile's foot carries. The noun is
     /// passed singular; only a count of exactly one stays that way.
     /// </summary>

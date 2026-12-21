@@ -97,7 +97,7 @@ public class BudgetAllocationSlicesTests
     }
 
     [Fact]
-    public void An_expense_reads_its_magnitude_and_income_its_signed_sum()
+    public void An_expense_reads_its_negated_sum_and_income_its_signed_sum()
     {
         var rent = Item("Rent", BudgetCategoryType.Expense, 1000);
         var salary = Item("Salary", BudgetCategoryType.Income, 5000);
@@ -139,6 +139,32 @@ public class BudgetAllocationSlicesTests
     {
         Assert.Equal(expected, BudgetBalanceVisuals.Accent(archived));
         Assert.Equal($"color-mix(in srgb, {expected} 14%, transparent)", BudgetBalanceVisuals.AccentSoft(archived));
+    }
+
+    [Fact]
+    public void An_expense_tag_that_netted_positive_is_named_and_the_total_counts_it()
+    {
+        var rent = Item("Rent", BudgetCategoryType.Expense, 500);
+        var refunds = Item("Refunds", BudgetCategoryType.Expense, 100);
+        var budget = Budget(rent, refunds);
+        var planned = BudgetAllocationSlices.Planned(budget, BudgetCategoryType.Expense);
+        var actual = BudgetAllocationSlices.Actual(budget, BudgetCategoryType.Expense,
+            new Dictionary<Guid, decimal> { [rent.TransactionTagId] = -500m, [refunds.TransactionTagId] = 150m }, planned);
+
+        Assert.Equal([500m, -150m], actual.Select(s => s.Value));
+
+        using var ctx = new BunitContext();
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+        ctx.Services.AddMudServices();
+        var cut = ctx.Render<BudgetDonutPair>(p => p
+            .Add(c => c.Income, false)
+            .Add(c => c.PlannedSlices, planned)
+            .Add(c => c.ActualSlices, actual)
+            .Add(c => c.HasReport, true)
+            .Add(c => c.PlannedFormat, (v, _) => v.ToString())
+            .Add(c => c.ActualFormat, (v, slice) => slice is null ? "350" : v.ToString()));
+
+        Assert.Contains("from matched transactions, including Refunds -150", cut.Markup, StringComparison.Ordinal);
     }
 
     [Fact]

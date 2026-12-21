@@ -75,7 +75,7 @@ public class BudgetItemsSectionTests
 
         Assert.Equal("2500.00 NOK", rows[0].QuerySelector(".bi-actual")!.TextContent);
         Assert.Equal("3000.00 NOK", rows[0].QuerySelector(".bi-planned")!.TextContent);
-        // An expense's actual is its magnitude, and past its plan the row says by how much.
+        // An expense's actual is money out, and past its plan the row says by how much.
         Assert.Equal("450.00 NOK", rows[1].QuerySelector(".bi-actual")!.TextContent);
         Assert.Equal("over by 50.00 NOK", rows[1].QuerySelector(".bi-over")!.TextContent);
         Assert.Equal("Food and household", rows[1].QuerySelector(".bi-item-desc")!.TextContent);
@@ -84,6 +84,21 @@ public class BudgetItemsSectionTests
         // A tag with no transactions this period reads 0, and "Archived" is a word.
         Assert.Equal("0.00 NOK", rows[2].QuerySelector(".bi-actual")!.TextContent);
         Assert.Equal("Archived", rows[2].QuerySelector(".bi-item-archived")!.TextContent);
+    }
+
+    [Fact]
+    public void An_expense_tag_that_netted_positive_reads_as_net_income_and_is_not_over_plan()
+    {
+        var item = Item("Refunds", BudgetCategoryType.Expense, 50m);
+
+        // 200 in and 50 out: 150 in, against a plan of 50 out.
+        var cut = Render([item], new Dictionary<Guid, decimal> { [item.TransactionTagId] = 150m }, hasReport: true);
+
+        var row = cut.Find(".bi-row");
+        Assert.Equal("-150.00 NOK", row.QuerySelector(".bi-actual")!.TextContent);
+        Assert.Equal("net income of 150.00 NOK", row.QuerySelector(".bi-net")!.TextContent);
+        Assert.Null(row.QuerySelector(".bi-over"));
+        Assert.Equal("0", row.QuerySelector("[role=progressbar]")!.GetAttribute("aria-valuenow"));
     }
 
     [Fact]
