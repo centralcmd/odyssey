@@ -134,7 +134,7 @@
                                         }
                                     </div>
                                     <div class="bi-bar">
-                                        <OdsProgressBar Value="@pct" Tone="@barTone" />
+                                        <OdsProgressBar Value="@pct" Tone="@barTone" AriaLabel="@($"{item.Tag.Name}: actual vs planned")" />
                                         @if (over)
                                         {
                                             <span class="bi-over">over by @Format(actual!.Value - planned, CurrencyCode)</span>

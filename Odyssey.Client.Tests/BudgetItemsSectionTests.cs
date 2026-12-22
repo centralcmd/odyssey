@@ -98,7 +98,20 @@ public class BudgetItemsSectionTests
         Assert.Equal("-150.00 NOK", row.QuerySelector(".bi-actual")!.TextContent);
         Assert.Equal("net income of 150.00 NOK", row.QuerySelector(".bi-net")!.TextContent);
         Assert.Null(row.QuerySelector(".bi-over"));
-        Assert.Equal("0", row.QuerySelector("[role=progressbar]")!.GetAttribute("aria-valuenow"));
+        var bar = row.QuerySelector("[role=progressbar]")!;
+        Assert.Equal("0", bar.GetAttribute("aria-valuenow"));
+        Assert.Equal("Refunds: actual vs planned", bar.GetAttribute("aria-label"));
+    }
+
+    [Fact]
+    public void An_income_tag_that_netted_negative_reads_as_net_expense()
+    {
+        var item = Item("Salary", BudgetCategoryType.Income, 3000m);
+
+        var cut = Render([item], new Dictionary<Guid, decimal> { [item.TransactionTagId] = -150m }, hasReport: true);
+
+        Assert.Equal("-150.00 NOK", cut.Find(".bi-actual").TextContent);
+        Assert.Equal("net expense of 150.00 NOK", cut.Find(".bi-net").TextContent);
     }
 
     [Fact]

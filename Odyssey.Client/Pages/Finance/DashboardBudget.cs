@@ -73,6 +73,11 @@ internal static class DashboardBudget
     /// </summary>
     internal static string Status(bool income, decimal actual, decimal planned, Func<decimal, string> money)
     {
+        if (actual < 0)
+        {
+            return $"{(income ? "Net expense" : "Net income")} of {money(-actual)}";
+        }
+
         if (planned <= 0)
         {
             return "Nothing planned";
@@ -81,11 +86,6 @@ internal static class DashboardBudget
         if (actual > planned)
         {
             return income ? $"Above plan by {money(actual - planned)}" : $"Over by {money(actual - planned)}";
-        }
-
-        if (actual < 0)
-        {
-            return $"{(income ? "Net expense" : "Net income")} of {money(-actual)}";
         }
 
         return $"{Math.Round(actual / planned * 100, MidpointRounding.AwayFromZero):0} % of plan";

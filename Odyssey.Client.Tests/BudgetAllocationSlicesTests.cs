@@ -142,7 +142,7 @@ public class BudgetAllocationSlicesTests
     }
 
     [Fact]
-    public void An_expense_tag_that_netted_positive_is_named_and_the_total_counts_it()
+    public void An_expense_tag_that_netted_positive_is_named_beside_the_hosts_total()
     {
         var rent = Item("Rent", BudgetCategoryType.Expense, 500);
         var refunds = Item("Refunds", BudgetCategoryType.Expense, 100);
@@ -154,17 +154,47 @@ public class BudgetAllocationSlicesTests
         Assert.Equal([500m, -150m], actual.Select(s => s.Value));
 
         using var ctx = new BunitContext();
+        var cut = RenderActual(ctx, income: false, planned, actual);
+
+        Assert.Contains("from matched transactions, including Refunds -150", cut.Markup, StringComparison.Ordinal);
+        // The ledger draws Rent alone; the total is the host's.
+        Assert.Equal("Rent", Assert.Single(cut.FindAll(".odc-donut-card")[1].QuerySelectorAll(".odc-legend-name")).TextContent);
+        Assert.Equal("net total", cut.FindAll(".odc-donut-total-amt")[1].TextContent);
+    }
+
+    [Theory]
+    [InlineData(false, "Total actual out: net total")]
+    [InlineData(true, "Total actual in: net total")]
+    public void With_every_tag_netted_the_other_way_the_actual_panel_gives_the_total_and_not_the_yet_line(bool income, string expected)
+    {
+        var category = income ? BudgetCategoryType.Income : BudgetCategoryType.Expense;
+        var item = Item("Refunds", category, 100);
+        var budget = Budget(item);
+        var planned = BudgetAllocationSlices.Planned(budget, category);
+        var actual = BudgetAllocationSlices.Actual(budget, category,
+            new Dictionary<Guid, decimal> { [item.TransactionTagId] = income ? -150m : 150m }, planned);
+
+        using var ctx = new BunitContext();
+        var cut = RenderActual(ctx, income, planned, actual);
+
+        Assert.Equal(expected, cut.Find(".donut-legend-empty").TextContent);
+        Assert.Contains("including Refunds -150", cut.Markup, StringComparison.Ordinal);
+    }
+
+    private static IRenderedComponent<BudgetDonutPair> RenderActual(
+        BunitContext ctx, bool income, IReadOnlyList<OdsDonutSlice> planned, IReadOnlyList<OdsDonutSlice> actual)
+    {
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();
-        var cut = ctx.Render<BudgetDonutPair>(p => p
-            .Add(c => c.Income, false)
+        static string Format(decimal value, OdsDonutSlice? slice) =>
+            slice is null ? "net total" : value.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+        return ctx.Render<BudgetDonutPair>(p => p
+            .Add(c => c.Income, income)
             .Add(c => c.PlannedSlices, planned)
             .Add(c => c.ActualSlices, actual)
             .Add(c => c.HasReport, true)
-            .Add(c => c.PlannedFormat, (v, _) => v.ToString())
-            .Add(c => c.ActualFormat, (v, slice) => slice is null ? "350" : v.ToString()));
-
-        Assert.Contains("from matched transactions, including Refunds -150", cut.Markup, StringComparison.Ordinal);
+            .Add(c => c.PlannedFormat, Format)
+            .Add(c => c.ActualFormat, Format));
     }
 
     [Fact]

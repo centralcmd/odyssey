@@ -46,7 +46,9 @@
         }
         else if (!ActualSlices.Any(s => s.Value > 0))
         {
-            @Empty(ActualTitle, ActualSub, $"No actual {Noun} yet")
+            @* Nothing to draw. With every tag netted the other way there ARE actuals, so the line gives the total. *@
+            var net = ActualSlices.Sum(s => s.Value);
+            @Empty(ActualTitle, ActualSub, net == 0 ? $"No actual {Noun} yet" : $"Total actual {Direction}: {ActualFormat(net, null)}")
         }
         else
         {
