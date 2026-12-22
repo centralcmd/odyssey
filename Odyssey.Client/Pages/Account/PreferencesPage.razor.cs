@@ -98,7 +98,7 @@ public partial class PreferencesPage
     }
 
     private bool ShowDarkModeCard => Matches("Dark mode", "Toggle between dark and light theme");
-    private bool ShowCurrencyCard => Matches("Default currency", "Currency used by default for new transactions");
+    private bool ShowCurrencyCard => Matches("Default currency", "Currency new amounts and records start in");
     private bool ShowMainCurrencyCard => Matches("Main currency", "Currency used to display total net worth, assets and liabilities");
 
     /// <summary>As the dashboard card's picker: the claim, and two or more weather points to choose between.</summary>

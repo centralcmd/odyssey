@@ -1,7 +1,9 @@
 @using System.Globalization
+@using Odyssey.Client.Theme
 @using Odyssey.Dtos.Finance
 @inject IReferenceDataCache ReferenceData
 @inject ISnackbar Snackbar
+@inject IUserPreferenceService UserPreferences
 @inject IContractsApiClient Contracts
 
 @*
@@ -154,10 +156,9 @@
                            refuses. What the lead carries instead on a contract fee is the DIRECTION
                            (issue #159) — a different fact in the same slot, and the reason the amount can
                            stay positive while still saying which way the money moves. *@
-                        @* An owner with a currency of its own lends it; a contract has none, so the
-                           picker opens unset with a placeholder, the helper says WHY, and submitting
-                           without an answer is refused inline. A silently-assigned currency would be
-                           indistinguishable from a chosen one on the next read. *@
+                        @* A contract has no currency to lend, so the user's default currency stands in.
+                           Without a usable default the picker opens unset, the helper says why, and
+                           submitting without an answer is refused inline. *@
                         <OdsMoneyField Size="lg" Required="true" AllowNegative="false"
                                        Value="@_valueStr" ValueChanged="OnValueChanged"
                                        Direction="@DirectionValue"

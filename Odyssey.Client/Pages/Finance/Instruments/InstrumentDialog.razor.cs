@@ -145,7 +145,7 @@ public partial class InstrumentDialog
         _currencyOptions = await ReferenceData.CurrencyOptionsAsync();
         if (string.IsNullOrEmpty(_currency) && _currencyOptions.Count > 0)
         {
-            _currency = _currencyOptions[0].Value;
+            _currency = StartingCurrency.From(UserPreferences.DefaultCurrency, _currencyOptions) ?? _currencyOptions[0].Value;
         }
     }
 

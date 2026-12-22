@@ -4,9 +4,11 @@
     The currency pair is the record's identity, so edit mode locks it and only Rate + As of stay editable.
 *@
 @using Odyssey.Client.Authorization
+@using Odyssey.Client.Theme
 @using Odyssey.Dtos.Finance
 @using System.Net.Http.Json
 @inject ISnackbar Snackbar
+@inject IUserPreferenceService UserPreferences
 @inject IReferenceDataCache ReferenceData
 @inject IExchangeRatesApiClient ExchangeRates
 @inject IRenderInteractivity Interactivity
@@ -119,6 +121,7 @@
         }
 
         _currencyOptions = await ReferenceData.CurrencyOptionsAsync();
+        _from ??= StartingCurrency.From(UserPreferences.DefaultCurrency, _currencyOptions);
     }
 
     private async Task<bool> SaveAsync()
