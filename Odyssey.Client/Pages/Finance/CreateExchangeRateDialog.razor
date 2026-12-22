@@ -37,7 +37,8 @@
     {
         <OdsFormRow>
             <OdsCurrencySelect Label="From currency" Required="true" @bind-Value="_from" Options="_currencyOptions" />
-            <OdsCurrencySelect Label="To currency" Required="true" @bind-Value="_to" Options="_currencyOptions" />
+            <OdsCurrencySelect Label="To currency" Required="true" @bind-Value="_to" Options="_currencyOptions"
+                               Error="@(_pairSubmitted && SamePair ? SamePairError : null)" />
         </OdsFormRow>
     }
 
@@ -79,6 +80,12 @@
     private IReadOnlyList<OdsOption> _currencyOptions = [];
     private string? _from;
     private string? _to;
+
+    // Set by a refused submit; the message then clears itself as soon as the two sides differ.
+    private bool _pairSubmitted;
+    private const string SamePairError = "From and To currencies must differ.";
+
+    private bool SamePair => _from is not null && string.Equals(_from, _to, StringComparison.OrdinalIgnoreCase);
     private decimal _rate = 1m;
     private DateTime? _asOf;
 
@@ -137,9 +144,10 @@
             return false;
         }
 
-        if (string.Equals(_from, _to, StringComparison.OrdinalIgnoreCase))
+        if (SamePair)
         {
-            Snackbar.Add("From and To currencies must differ.", Severity.Error);
+            _pairSubmitted = true;
+            Snackbar.Add(SamePairError, Severity.Error);
             return false;
         }
 

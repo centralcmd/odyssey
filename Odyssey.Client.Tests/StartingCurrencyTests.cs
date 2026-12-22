@@ -83,8 +83,50 @@ public sealed class StartingCurrencyTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_same_currency_on_both_sides_is_refused_on_the_to_field()
+    {
+        var cut = Render<CreateExchangeRateDialog>();
+        cut.WaitForAssertion(() => Assert.Equal("SEK", Picker(cut, "From currency").Instance.Value));
+
+        await cut.InvokeAsync(() => Picker(cut, "To currency").Instance.ValueChanged.InvokeAsync("SEK"));
+        Assert.Null(Picker(cut, "To currency").Instance.Error);
+
+        cut.FindAll("button").Single(b => b.TextContent.Contains("Create rate", StringComparison.Ordinal)).Click();
+        cut.WaitForAssertion(() => Assert.Equal("From and To currencies must differ.", Picker(cut, "To currency").Instance.Error));
+
+        await cut.InvokeAsync(() => Picker(cut, "To currency").Instance.ValueChanged.InvokeAsync("NOK"));
+        cut.WaitForAssertion(() => Assert.Null(Picker(cut, "To currency").Instance.Error));
+    }
+
+    [Fact]
     public void A_new_contract_term_starts_in_the_default_currency() =>
         AssertAmount(Render<AddTermDialog>((nameof(AddTermDialog.Contract), Contract())), "SEK");
+
+    [Fact]
+    public void An_archived_default_currency_leaves_a_new_instrument_on_the_first_active_one()
+    {
+        preferences.SetupGet(p => p.DefaultCurrency).Returns("CHF");
+
+        AssertPicker(Render<InstrumentDialog>(), "EUR");
+    }
+
+    [Fact]
+    public void An_archived_default_currency_leaves_a_new_property_on_the_first_active_one()
+    {
+        preferences.SetupGet(p => p.DefaultCurrency).Returns("CHF");
+
+        AssertPicker(Render<PropertyDialog>(), "EUR");
+    }
+
+    [Fact]
+    public void An_archived_default_currency_leaves_a_new_exchange_rate_unset()
+    {
+        preferences.SetupGet(p => p.DefaultCurrency).Returns("CHF");
+        var cut = Render<CreateExchangeRateDialog>();
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(Picker(cut, "From currency").Instance.Options));
+        Assert.Null(Picker(cut, "From currency").Instance.Value);
+    }
 
     [Fact]
     public void A_contract_terms_archived_default_currency_is_not_offered_so_the_question_is_asked()
@@ -94,22 +136,55 @@ public sealed class StartingCurrencyTests : IAsyncLifetime
         AssertAmount(Render<AddTermDialog>((nameof(AddTermDialog.Contract), Contract())), "");
     }
 
+    [Fact]
+    public async Task A_new_price_in_an_existing_series_starts_in_that_series_currency()
+    {
+        var cut = RenderTermIn("EUR");
+        AssertAmount(cut, "SEK");
+
+        // The same series the server would file it under: case and spacing do not matter.
+        await NameAsync(cut, " monthly  RENT ");
+        AssertAmount(cut, "EUR");
+
+        await NameAsync(cut, "Parking");
+        AssertAmount(cut, "SEK");
+    }
+
+    [Fact]
+    public async Task A_series_in_an_archived_currency_keeps_it()
+    {
+        var cut = RenderTermIn("CHF");
+        AssertAmount(cut, "SEK");
+
+        await NameAsync(cut, "Monthly rent");
+
+        AssertAmount(cut, "CHF");
+        Assert.Contains(cut.FindComponent<OdsMoneyField>().Instance.CurrencyOptions!, o => o.Value == "CHF");
+    }
+
+    [Fact]
+    public async Task A_currency_the_reader_chose_survives_a_name_change()
+    {
+        var cut = RenderTermIn("EUR");
+        AssertAmount(cut, "SEK");
+
+        await cut.InvokeAsync(() => cut.FindComponent<OdsMoneyField>().Instance.CurrencyChanged.InvokeAsync("NOK"));
+        await NameAsync(cut, "Monthly rent");
+
+        AssertAmount(cut, "NOK");
+    }
+
     [Theory]
     [InlineData("NOK")]
     [InlineData("CHF")]
     public void Editing_a_contract_term_keeps_its_own_currency_even_an_archived_one(string code)
     {
-        var term = new ExistingTerm
-        {
-            TermId = Guid.NewGuid(),
-            Label = "Rent",
-            Value = 100m,
-            ValueUnit = TermValueUnit.Amount,
-            CurrencyCode = code,
-            EffectiveFrom = DateTime.UtcNow,
-        };
-
-        AssertAmount(Render<AddTermDialog>((nameof(AddTermDialog.Contract), Contract()), (nameof(AddTermDialog.Term), term)), code);
+        AssertAmount(
+            Render<AddTermDialog>(
+                (nameof(AddTermDialog.Contract), Contract()),
+                (nameof(AddTermDialog.Term), Price(code, DateTime.UtcNow)),
+                (nameof(AddTermDialog.Existing), (IReadOnlyList<ExistingTerm>)[Price("EUR", DateTime.UtcNow.AddYears(-1))])),
+            code);
     }
 
     [Fact]
@@ -142,6 +217,25 @@ public sealed class StartingCurrencyTests : IAsyncLifetime
     [InlineData(null, null)]
     public void The_default_is_matched_to_an_offered_option(string? preferred, string? expected) =>
         Assert.Equal(expected, StartingCurrency.From(preferred, Active.Select(c => new OdsOption(c, c))));
+
+    /// <summary>A new term on a contract whose "Monthly rent" was once in NOK and is now in <paramref name="latest"/>.</summary>
+    private IRenderedComponent<ProvidersHost> RenderTermIn(string latest) =>
+        Render<AddTermDialog>(
+            (nameof(AddTermDialog.Contract), Contract()),
+            (nameof(AddTermDialog.Existing), (IReadOnlyList<ExistingTerm>)[Price(latest, DateTime.UtcNow.AddYears(-1)), Price("NOK", DateTime.UtcNow.AddYears(-2))]));
+
+    private static ExistingTerm Price(string currency, DateTime from) => new()
+    {
+        TermId = Guid.NewGuid(),
+        Label = "Monthly rent",
+        Value = 100m,
+        ValueUnit = TermValueUnit.Amount,
+        CurrencyCode = currency,
+        EffectiveFrom = from,
+    };
+
+    private static Task NameAsync(IRenderedComponent<ProvidersHost> cut, string name) =>
+        cut.InvokeAsync(() => cut.FindComponents<OdsCombobox>().Single(c => c.Instance.InputId == "trm-label").Instance.ValueChanged.InvokeAsync(name));
 
     private static ExistingCurrency Currency(string code, bool archived = false) => new()
     {
