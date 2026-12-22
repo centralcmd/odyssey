@@ -188,6 +188,87 @@ public sealed class StartingCurrencyTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_term_without_a_currency_reopened_as_an_amount_starts_in_the_default()
+    {
+        var rate = new ExistingTerm
+        {
+            TermId = Guid.NewGuid(),
+            Label = "Interest",
+            Value = 0.05m,
+            ValueUnit = TermValueUnit.Percentage,
+            EffectiveFrom = DateTime.UtcNow,
+        };
+        var cut = Render<AddTermDialog>((nameof(AddTermDialog.Contract), Contract()), (nameof(AddTermDialog.Term), rate));
+
+        await cut.InvokeAsync(() => cut.FindComponents<OdsSegmentedControl>().Single(c => c.Instance.AriaLabel == "Kind")
+            .Instance.ValueChanged.InvokeAsync(nameof(TermValueUnit.Amount)));
+
+        AssertAmount(cut, "SEK");
+    }
+
+    [Fact]
+    public void A_contract_term_still_offers_the_default_when_the_currencies_fail_to_load()
+    {
+        reference.Setup(r => r.CurrenciesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+
+        AssertAmount(Render<AddTermDialog>((nameof(AddTermDialog.Contract), Contract())), "SEK");
+    }
+
+    [Fact]
+    public async Task Naming_a_series_that_supplies_the_currency_clears_the_missing_currency_error()
+    {
+        preferences.SetupGet(p => p.DefaultCurrency).Returns((string?)null);
+        var cut = RenderTermIn("EUR");
+        AssertAmount(cut, "");
+        await cut.InvokeAsync(() => cut.FindComponent<OdsMoneyField>().Instance.ValueChanged.InvokeAsync("100"));
+
+        cut.FindAll("button").Single(b => b.TextContent.Contains("Create term", StringComparison.Ordinal)).Click();
+        cut.WaitForAssertion(() => Assert.Contains("currency", cut.FindComponent<OdsMoneyField>().Instance.Error, StringComparison.OrdinalIgnoreCase));
+
+        await NameAsync(cut, "Monthly rent");
+
+        AssertAmount(cut, "EUR");
+        Assert.Null(cut.FindComponent<OdsMoneyField>().Instance.Error);
+    }
+
+    [Fact]
+    public void Editing_a_property_keeps_its_archived_currency()
+    {
+        var property = new ExistingProperty
+        {
+            PropertyId = Guid.NewGuid(),
+            Name = "Cabin",
+            Description = "",
+            Type = PropertyType.RealEstate,
+            CurrencyCode = "CHF",
+        };
+
+        var cut = Render<PropertyDialog>((nameof(PropertyDialog.Property), property));
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(Assert.Single(cut.FindComponents<OdsCurrencySelect>()).Instance.Options));
+        AssertPicker(cut, "CHF");
+    }
+
+    [Fact]
+    public void Editing_an_instrument_keeps_its_own_currency()
+    {
+        var instrument = new ExistingInstrument
+        {
+            InstrumentId = Guid.NewGuid(),
+            Type = InstrumentType.Stock,
+            Symbol = "EQNR",
+            MicCode = "XOSL",
+            Name = "Equinor",
+            CurrencyCode = "NOK",
+        };
+
+        var cut = Render<InstrumentDialog>((nameof(InstrumentDialog.Instrument), instrument));
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(Assert.Single(cut.FindComponents<OdsCurrencySelect>()).Instance.Options));
+        AssertPicker(cut, "NOK");
+    }
+
+    [Fact]
     public void A_new_transaction_without_an_account_starts_in_the_default_currency() =>
         AssertAmount(Render<CreateTransactionDialog>(), "SEK");
 
