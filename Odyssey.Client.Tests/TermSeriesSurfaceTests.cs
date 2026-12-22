@@ -346,6 +346,7 @@ public class TermSeriesSurfaceTests
         // either breaks the providers the modal renders through.
         ctx.Services.AddMudServices();
         ctx.Services.AddSingleton(Mock.Of<IReferenceDataCache>());
+        ctx.Services.AddSingleton(Mock.Of<Odyssey.Client.Theme.IUserPreferenceService>());
         return ctx;
     }
 

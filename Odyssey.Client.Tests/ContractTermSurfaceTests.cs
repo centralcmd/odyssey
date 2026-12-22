@@ -268,11 +268,11 @@ public class ContractTermSurfaceTests
     }
 
     /// <summary>
-    /// The currency is a QUESTION on a contract: the picker opens unset with its own placeholder, and
-    /// the helper says why rather than leaving the blank unexplained.
+    /// Without a default currency to start from, the currency is a QUESTION on a contract: the picker opens
+    /// unset with its own placeholder, and the helper says why. <see cref="StartingCurrencyTests"/> covers the default.
     /// </summary>
     [Fact]
-    public void The_dialog_opens_with_an_unset_currency_and_explains_why()
+    public void Without_a_default_currency_the_dialog_opens_unset_and_explains_why()
     {
         var cut = RenderDialog(Lease());
 
@@ -594,6 +594,7 @@ public class ContractTermSurfaceTests
         // either breaks the providers the modal renders through.
         ctx.Services.AddMudServices();
         ctx.Services.AddSingleton(Mock.Of<IReferenceDataCache>());
+        ctx.Services.AddSingleton(Mock.Of<Odyssey.Client.Theme.IUserPreferenceService>());
         // The dialog serves both owners, so it injects both typed clients. The contract tests
         // register a real mock for the contracts one and leave the accounts one unreachable.
         ctx.Services.AddSingleton(Mock.Of<IAccountsApiClient>());

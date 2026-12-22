@@ -126,7 +126,8 @@ public partial class AddTermDialog
                 _dtDate = local.Date;
                 _dtTime = new TimeSpan(local.Hour, local.Minute, 0);
             }
-            _currency = Term.CurrencyCode ?? "";
+            // Only an amount carries a currency; a term reopened to become one starts from the default.
+            _currency = Term.CurrencyCode ?? UserPreferences.DefaultCurrency ?? "";
             // A fact kind has no cadence; reopening one as a price starts from the default one.
             _interval = Term.Interval?.ToString() ?? (TermVisuals.IsNumeric(Term.ValueUnit) ? "" : TermVisuals.DefaultInterval.ToString());
             _intervalCount = Term.IntervalCount;
@@ -138,9 +139,7 @@ public partial class AddTermDialog
         else
         {
             _unit = TermValueUnit.Amount;
-            // Empty on a contract: an unset currency is the honest starting state when nothing can
-            // supply one, and it is what makes the answer required rather than silently assigned.
-            _currency = "";
+            _currency = UserPreferences.DefaultCurrency ?? "";
             _interval = TermVisuals.DefaultInterval.ToString();
             _effectiveFrom = DateTime.UtcNow.Date;
         }
@@ -167,9 +166,15 @@ public partial class AddTermDialog
                 .ToList();
         }
 
-        // Guarantee the owner's own currency stays selectable even if the list failed to load. An
-        // unset currency (a contract's starting state) adds no such entry — there is nothing to
-        // preserve, and an empty option would read as a currency.
+        // A default the loaded list does not offer (an archived currency) is dropped, so the question
+        // is asked instead. The term's own currency is never dropped.
+        if (currencies.Count > 0 && Term?.CurrencyCode is null && _currency == (UserPreferences.DefaultCurrency ?? ""))
+        {
+            _currency = StartingCurrency.From(_currency, _currencyOptions) ?? "";
+        }
+
+        // Keep the starting currency selectable when it is archived or the list failed to load. An
+        // unset one adds no entry: an empty option would read as a currency.
         if (!string.IsNullOrEmpty(_currency) && !_currencyOptions.Any(o => o.Value == _currency))
         {
             _currencyOptions.Insert(0, new OdsOption(_currency, _currency));
@@ -519,8 +524,8 @@ public partial class AddTermDialog
     }
 
     /// <summary>
-    /// What the money field's currency slot reads before an answer is given: the answer is required
-    /// and nothing can supply it, since a contract has no currency of its own.
+    /// What the money field's currency slot reads while no currency is chosen: the user has no usable
+    /// default currency, and a contract has none of its own to lend.
     /// </summary>
     private const string CurrencyPlaceholder = "Pick";
 
@@ -564,7 +569,7 @@ public partial class AddTermDialog
         DateTime? dateTimeValue = null;
         if (IsNumeric)
         {
-            // The contract rule: an amount needs a currency, and nothing supplies one.
+            // The contract rule: an amount needs a currency of its own on the record.
             if (!IsPercentage && string.IsNullOrWhiteSpace(_currency))
             {
                 _errors["currency"] =
