@@ -8,8 +8,8 @@ namespace Odyssey.Core.Finance;
 /// A budget's planned and actual totals, optionally converted into another currency (the dashboard
 /// budget card). The actuals follow <see cref="BudgetService.GetTransactions"/> exactly: per item tag,
 /// the signed sum of the transactions in the budget's base currency and period that carry the tag; an
-/// income item contributes its tag's sum, an expense item its magnitude, and two items on one tag both
-/// count it — the figures the Budgets page shows for the same budget.
+/// income item contributes its tag's sum, an expense item that sum negated (<see cref="BudgetActual"/>),
+/// and two items on one tag both count it — the figures the Budgets page shows for the same budget.
 /// </summary>
 public class BudgetTotalsService(OdysseyContext context, CurrencyConversionService conversion)
 {
@@ -75,16 +75,16 @@ public class BudgetTotalsService(OdysseyContext context, CurrencyConversionServi
         decimal plannedIncome = 0, actualIncome = 0, plannedExpenses = 0, actualExpenses = 0;
         foreach (var item in budget.Items)
         {
-            var actual = sumByTag.GetValueOrDefault(item.TransactionTagId);
+            var tagSum = sumByTag.GetValueOrDefault(item.TransactionTagId);
             if (item.CategoryType == Odyssey.Context.BudgetCategoryType.Income)
             {
                 plannedIncome += item.PlannedAmount;
-                actualIncome += actual;
+                actualIncome += BudgetActual.Of(Odyssey.Dtos.Finance.BudgetCategoryType.Income, tagSum);
             }
             else
             {
                 plannedExpenses += item.PlannedAmount;
-                actualExpenses += Math.Abs(actual);
+                actualExpenses += BudgetActual.Of(Odyssey.Dtos.Finance.BudgetCategoryType.Expense, tagSum);
             }
         }
 

@@ -387,12 +387,12 @@ public partial class BudgetsPage
     private static decimal ActualIncome(ExistingBudget budget, Dictionary<Guid, decimal> actualByTag) =>
         budget.BudgetItems
             .Where(i => i.CategoryType == BudgetCategoryType.Income)
-            .Sum(i => actualByTag.GetValueOrDefault(i.TransactionTagId));
+            .Sum(i => BudgetActual.Of(BudgetCategoryType.Income, actualByTag.GetValueOrDefault(i.TransactionTagId)));
 
     private static decimal ActualExpenses(ExistingBudget budget, Dictionary<Guid, decimal> actualByTag) =>
         budget.BudgetItems
             .Where(i => i.CategoryType == BudgetCategoryType.Expense)
-            .Sum(i => Math.Abs(actualByTag.GetValueOrDefault(i.TransactionTagId)));
+            .Sum(i => BudgetActual.Of(BudgetCategoryType.Expense, actualByTag.GetValueOrDefault(i.TransactionTagId)));
 
     // Distinct transaction-tag ids referenced by a budget's items, used to fetch its transactions.
     private static List<Guid> BudgetTagIds(ExistingBudget budget) =>

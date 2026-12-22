@@ -201,7 +201,7 @@ public class BudgetTotalsServiceTests
         var items = context.BudgetItems.Where(i => i.BudgetId == s.Budget.BudgetId).ToList();
         decimal ItemActual(BudgetItem item) => item.CategoryType == ContextBudgetCategoryType.Income
             ? actualByTag.GetValueOrDefault(item.TransactionTagId)
-            : Math.Abs(actualByTag.GetValueOrDefault(item.TransactionTagId));
+            : -actualByTag.GetValueOrDefault(item.TransactionTagId);
 
         var totals = await new BudgetTotalsService(context, new CurrencyConversionService(context)).GetAsync(s.Budget.BudgetId, null);
 
@@ -226,7 +226,7 @@ public class BudgetTotalsServiceTests
     }
 
     [Fact]
-    public async Task GetAsync_IncomeStaysSigned_AndAnExpenseTagCountsItsNetMagnitude()
+    public async Task GetAsync_IncomeStaysSigned_AndARefundReducesAnExpense()
     {
         await using var context = TestContextFactory.Create();
         var s = await SeedAsync(context);
@@ -241,6 +241,40 @@ public class BudgetTotalsServiceTests
 
         Assert.Equal(-200m, totals!.ActualIncome);
         Assert.Equal(100m, totals.ActualExpenses);
+    }
+
+    [Fact]
+    public async Task GetAsync_AnExpenseTagThatNetsPositive_LowersTheExpenses()
+    {
+        await using var context = TestContextFactory.Create();
+        var s = await SeedAsync(context);
+        context.Transactions.AddRange(
+            Txn(s, 200, June.AddDays(1), "USD", s.Food),
+            Txn(s, -50, June.AddDays(2), "USD", s.Food),
+            Txn(s, -500, June.AddDays(3), "USD", s.Rent));
+        await context.SaveChangesAsync();
+
+        var totals = await new BudgetTotalsService(context, new CurrencyConversionService(context)).GetAsync(s.Budget.BudgetId, null);
+
+        Assert.Equal(350m, totals!.ActualExpenses);
+    }
+
+    [Theory]
+    [InlineData(null, -150)]
+    [InlineData("EUR", -75)]
+    public async Task GetAsync_MoreInThanOutOnTheExpenseTags_IsANegativeTotal(string? currency, int expected)
+    {
+        await using var context = TestContextFactory.Create();
+        var s = await SeedAsync(context);
+        context.Transactions.AddRange(
+            Txn(s, 200, June.AddDays(1), "USD", s.Food),
+            Txn(s, -50, June.AddDays(2), "USD", s.Food));
+        context.ExchangeRates.Add(new ExchangeRate { FromCurrencyCode = "USD", ToCurrencyCode = "EUR", Rate = 0.5m, AsOf = June, CreatedAt = June });
+        await context.SaveChangesAsync();
+
+        var totals = await new BudgetTotalsService(context, new CurrencyConversionService(context)).GetAsync(s.Budget.BudgetId, currency);
+
+        Assert.Equal(expected, totals!.ActualExpenses);
     }
 
     [Fact]

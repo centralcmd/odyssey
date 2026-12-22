@@ -112,6 +112,12 @@
     color: var(--finance-expense);
 }
 
+/* An item whose tag netted the other way: its actual is negative, and this says why. */
+.bi-net {
+    font-size: 0.6875rem;
+    color: var(--mud-palette-text-secondary);
+}
+
 .bi-actual,
 .bi-planned {
     font-size: 0.875rem;

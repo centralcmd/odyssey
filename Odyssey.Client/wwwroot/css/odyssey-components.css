@@ -611,6 +611,8 @@
 }
 /* A budget's Allocation rows: one direction per row (planned beside actual), every legend and total
    amount in that direction's finance hue. */
+/* The actual sub-line can name several tags, so it wraps. */
+.bgt-donuts .odc-chart-sub { line-height: 1.35; }
 .bgt-donuts.in .odc-legend-amt, .bgt-donuts.in .odc-legend-amt *,
 .bgt-donuts.in .odc-donut-total-amt, .bgt-donuts.in .odc-donut-total-amt * { color: var(--finance-income); }
 .bgt-donuts.out .odc-legend-amt, .bgt-donuts.out .odc-legend-amt *,

@@ -244,7 +244,7 @@ public sealed record OdsDonutSlice
     /// <summary>Slice / legend-row name.</summary>
     public required string Label { get; init; }
 
-    /// <summary>Slice value (zero-values are dropped). Always positive — magnitude drives the ring.</summary>
+    /// <summary>Slice value. The ring and legend draw positive values only; zero and negative ones are dropped.</summary>
     public required decimal Value { get; init; }
 
     /// <summary>Override the auto-assigned <c>--chart-*</c> color for this slice.</summary>

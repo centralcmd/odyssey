@@ -338,6 +338,9 @@ public class DashboardBudgetTests
     [InlineData(true, 1200, 1000, "Above plan by 200")]
     [InlineData(false, 1200, 1000, "Over by 200")]
     [InlineData(false, 1000, 1000, "100 % of plan")]
+    [InlineData(false, -150, 100, "Net income of 150")]
+    [InlineData(true, -150, 100, "Net expense of 150")]
+    [InlineData(false, -150, 0, "Net income of 150")]
     public void Status_says_everything_in_words(bool income, int actual, int planned, string expected) =>
         Assert.Equal(expected, DashboardBudget.Status(income, actual, planned, v => v.ToString("0", System.Globalization.CultureInfo.InvariantCulture)));
 

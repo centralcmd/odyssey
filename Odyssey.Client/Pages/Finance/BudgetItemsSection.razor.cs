@@ -105,8 +105,8 @@ public partial class BudgetItemsSection
 
     private sealed record ItemGroup(string Label, BudgetCategoryType Category, List<ExistingBudgetItem> Items);
 
-    // Display actual for an item: income uses the raw sum, expense uses its magnitude. Every item has
-    // a tag now, so the only "—" left is the one before the report has loaded.
+    // Display actual for an item: see BudgetActual for the sign. Every item has a tag now, so the only "—" left is
+    // the one before the report has loaded.
     private decimal? ItemActual(ExistingBudgetItem item)
     {
         if (!HasReport)
@@ -119,7 +119,7 @@ public partial class BudgetItemsSection
             return 0m;
         }
 
-        return item.CategoryType == BudgetCategoryType.Income ? sum : Math.Abs(sum);
+        return BudgetActual.Of(item.CategoryType, sum);
     }
 
     // ── Edit mode ────────────────────────────────────────────────────────

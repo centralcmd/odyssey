@@ -3214,7 +3214,7 @@
     },
     "GET /api/budgets/{id}/totals": {
       "summary": "Get a budget\u0027s planned and actual income and expense totals.",
-      "description": "Planned income and expenses summed over the budget\u0027s items, and the actuals its item\n                        tags have collected in its period in its base currency \u2014 the same figures the Budgets\n                        page shows. Actual expenses are a magnitude. With currency, every amount is converted\n                        from the base currency at the latest rate; when no rate exists the amounts stay in the\n                        base currency and rateMissing is true. An unsupported or archived currency is rejected\n                        with 400.",
+      "description": "Planned income and expenses summed over the budget\u0027s items, and the actuals its item\n                        tags have collected in its period in its base currency \u2014 the same figures the Budgets\n                        page shows. Actual expenses are money out less money in, so they are\n                        negative when more came back than was spent. With currency, every amount is converted\n                        from the base currency at the latest rate; when no rate exists the amounts stay in the\n                        base currency and rateMissing is true. An unsupported or archived currency is rejected\n                        with 400.",
       "tags": [
         "Budgets"
       ],
