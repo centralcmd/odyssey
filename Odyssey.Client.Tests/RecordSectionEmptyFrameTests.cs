@@ -93,7 +93,9 @@ public sealed class RecordSectionEmptyFrameTests : IAsyncLifetime
         Assert.Equal(
             ["No ingredients listed.", "No steps written yet."],
             cut.FindAll(".rc-cook .odc-empty.line").Select(l => l.TextContent.Trim()));
-        foreach (var section in cut.FindAll(".rc-cook section"))
+        var sections = cut.FindAll(".rc-cook section[aria-labelledby]");
+        Assert.Equal(2, sections.Count);
+        foreach (var section in sections)
         {
             Assert.Equal("H3", cut.Find($"#{section.GetAttribute("aria-labelledby")}").TagName);
         }
