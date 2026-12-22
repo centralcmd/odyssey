@@ -99,6 +99,7 @@ licensing.
 | QRCoder | MIT |
 | Scalar.AspNetCore | MIT |
 | MessagePack | MIT |
+| YamlDotNet | MIT |
 | Bogus | MIT |
 | Microsoft.Playwright | MIT |
 | Aspire (`Aspire.Hosting`, `Aspire.Hosting.AppHost`, the AppHost SDK) | MIT |
