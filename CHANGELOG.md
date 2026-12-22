@@ -8,6 +8,13 @@ automatically by [release-please](https://github.com/googleapis/release-please) 
 Entries start at 0.16.0; releases before it are recorded only in the
 [GitHub tags](https://github.com/centralcmd/odyssey/tags).
 
+## [0.61.1](https://github.com/centralcmd/odyssey/compare/v0.61.0...v0.61.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **core:** count a net credit on an expense tag as less spending ([#769](https://github.com/centralcmd/odyssey/issues/769)) ([8bef6a9](https://github.com/centralcmd/odyssey/commit/8bef6a9793a1421693584e99b47c2a6034988c28))
+
 ## [0.61.0](https://github.com/centralcmd/odyssey/compare/v0.60.0...v0.61.0) (2026-12-17)
 
 
