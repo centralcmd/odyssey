@@ -16,6 +16,7 @@
            Microsoft.NET.Sdk library with no ASP.NET Core framework reference, so the abstractions
            package is what makes the protector seam declarable here rather than in Odyssey.Api. -->
       <PackageReference Include="Microsoft.AspNetCore.DataProtection.Abstractions" />
+      <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
       <PackageReference Include="Microsoft.EntityFrameworkCore" />
       <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
         <PrivateAssets>all</PrivateAssets>
