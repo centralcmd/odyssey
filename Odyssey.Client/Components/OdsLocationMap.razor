@@ -43,7 +43,7 @@
     }
     else
     {
-        <div class="loc-map-state" tabindex="-1" @ref="_stateBox">
+        <div class="@(CanRetry ? "loc-map-state" : "loc-map-state plain")" tabindex="-1" @ref="_stateBox">
             <OdsEmptyLine Pad="OdsSize.Sm" Text="@StateText" />
             @if (CanRetry)
             {

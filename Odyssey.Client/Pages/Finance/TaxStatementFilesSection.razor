@@ -53,14 +53,19 @@
             </div>
         }
 
-        <OdsInlinePager Items="FileRows.ToList()" Context="pageRows">
-            <OdsFilesTable Files="pageRows"
-                           Kinds="OdsTypeRegistries.TaxStatementFileOptions"
-                           TypeFor="@(row => KindMeta(FileById(row.Id).FileType))"
-                           Actions="@BuildMenu"
-                           OnDelete="@DeleteAction"
-                           Empty="@_empty" />
-        </OdsInlinePager>
+        @if (Files.Count == 0)
+        {
+            <OdsEmptyLine Text="No documents attached yet — upload the tax return / assessment PDFs." />
+        }
+        else if (Chrome)
+        {
+            @FilesTableFragment
+        }
+        else
+        {
+            @* The bare form frames the table alone, so an empty section shows its line unframed. *@
+            <div class="acct-table-frame odc-scroll">@FilesTableFragment</div>
+        }
     </ChildContent>
 </OdsCollapsible>
 
@@ -80,5 +85,11 @@
 <OdsConfirm @ref="_confirm" />
 
 @code {
-    private readonly RenderFragment _empty = @<OdsEmptyLine Text="No documents attached yet — upload the tax return / assessment PDFs." />;
+    private RenderFragment FilesTableFragment => @<OdsInlinePager Items="FileRows.ToList()" Context="pageRows">
+        <OdsFilesTable Files="pageRows"
+                       Kinds="OdsTypeRegistries.TaxStatementFileOptions"
+                       TypeFor="@(row => KindMeta(FileById(row.Id).FileType))"
+                       Actions="@BuildMenu"
+                       OnDelete="@DeleteAction" />
+    </OdsInlinePager>;
 }

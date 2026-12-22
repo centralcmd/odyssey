@@ -23,17 +23,24 @@
         {
             <OdsEmptyLine Text="No transactions recorded for this account yet." />
         }
+        else if (Chrome)
+        {
+            @TransactionTableFragment
+        }
         else
         {
-            @* The shared embedded ledger, dropping the Account column (one account). A row carries
-               the SAME action menu it does on the Transactions page — edit, the status transitions
-               and delete included. *@
-            <TransactionListView Rows="_transactions" HideAccount="true" OnChanged="ReloadAsync" />
+            @* The bare form frames the table alone, so an empty section shows its line unframed. *@
+            <div class="acct-table-frame odc-scroll">@TransactionTableFragment</div>
         }
     </ChildContent>
 </OdsCollapsible>
 
 @code {
+    // The shared embedded ledger, dropping the Account column (one account). A row carries the SAME action
+    // menu it does on the Transactions page — edit, the status transitions and delete included.
+    private RenderFragment TransactionTableFragment =>
+        @<TransactionListView Rows="_transactions" HideAccount="true" OnChanged="ReloadAsync" />;
+
     [Parameter] public Guid AccountId { get; set; }
 
     /// <summary>

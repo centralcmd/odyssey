@@ -22,16 +22,24 @@
         {
             <OdsEmptyLine Text="No transactions fall within this budget's period yet." />
         }
+        else if (Chrome)
+        {
+            @TransactionTableFragment
+        }
         else
         {
-            @* The shared embedded ledger (matched transactions span accounts, so the Account column
-               stays). A row carries the SAME action menu it does on the Transactions page. *@
-            <TransactionListView Rows="_transactions" OnChanged="ReloadAsync" />
+            @* The bare form frames the table alone, so an empty section shows its line unframed. *@
+            <div class="acct-table-frame odc-scroll">@TransactionTableFragment</div>
         }
     </ChildContent>
 </OdsCollapsible>
 
 @code {
+    // The shared embedded ledger (matched transactions span accounts, so the Account column stays). A row
+    // carries the SAME action menu it does on the Transactions page.
+    private RenderFragment TransactionTableFragment =>
+        @<TransactionListView Rows="_transactions" OnChanged="ReloadAsync" />;
+
     [Parameter] public DateTime StartDate { get; set; }
     [Parameter] public DateTime EndDate { get; set; }
 
