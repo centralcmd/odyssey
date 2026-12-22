@@ -8,6 +8,15 @@ automatically by [release-please](https://github.com/googleapis/release-please) 
 Entries start at 0.16.0; releases before it are recorded only in the
 [GitHub tags](https://github.com/centralcmd/odyssey/tags).
 
+## [0.61.2](https://github.com/centralcmd/odyssey/compare/v0.61.1...v0.61.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* **client:** keep a term series in its own currency ([dbc4baf](https://github.com/centralcmd/odyssey/commit/dbc4baf31a179257016259e50c85bb5fbb00e552))
+* **client:** show empty record sections without a card frame ([c99d79a](https://github.com/centralcmd/odyssey/commit/c99d79a360f0787832144e63d398b023d7121007))
+* **client:** start new amounts in the user's default currency ([443cd44](https://github.com/centralcmd/odyssey/commit/443cd444d897f9a01a4e5332d6c712322609b8a4))
+
 ## [0.61.1](https://github.com/centralcmd/odyssey/compare/v0.61.0...v0.61.1) (2026-12-22)
 
 
