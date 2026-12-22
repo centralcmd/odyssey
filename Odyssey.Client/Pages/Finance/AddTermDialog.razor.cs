@@ -64,6 +64,9 @@ public partial class AddTermDialog
     private TermValueUnit _unit = TermValueUnit.Amount;
     private string _valueStr = "";
     private string _currency = "";
+
+    // True once the currency is the reader's or the term's own; until then it follows the name.
+    private bool _currencySettled;
     private string _interval = "";
     private decimal? _intervalCount;
     private DateTime? _anchorDate;
@@ -97,6 +100,9 @@ public partial class AddTermDialog
         })];
 
     private List<OdsOption> _currencyOptions = [];
+
+    // The active currencies as loaded; null until then, and when the load failed.
+    private List<OdsOption>? _activeCurrencies;
     private List<OdsOption> _intervalOptions = [];
     private readonly Dictionary<string, string> _errors = new();
 
@@ -126,8 +132,8 @@ public partial class AddTermDialog
                 _dtDate = local.Date;
                 _dtTime = new TimeSpan(local.Hour, local.Minute, 0);
             }
-            // Only an amount carries a currency; a term reopened to become one starts from the default.
-            _currency = Term.CurrencyCode ?? UserPreferences.DefaultCurrency ?? "";
+            _currency = Term.CurrencyCode ?? "";
+            _currencySettled = Term.CurrencyCode is not null;
             // A fact kind has no cadence; reopening one as a price starts from the default one.
             _interval = Term.Interval?.ToString() ?? (TermVisuals.IsNumeric(Term.ValueUnit) ? "" : TermVisuals.DefaultInterval.ToString());
             _intervalCount = Term.IntervalCount;
@@ -139,12 +145,12 @@ public partial class AddTermDialog
         else
         {
             _unit = TermValueUnit.Amount;
-            _currency = UserPreferences.DefaultCurrency ?? "";
             _interval = TermVisuals.DefaultInterval.ToString();
             _effectiveFrom = DateTime.UtcNow.Date;
         }
 
         RefreshNameSuggestions();
+        ApplyStartingCurrency();
     }
 
     protected override async Task OnInitializedAsync()
@@ -157,7 +163,7 @@ public partial class AddTermDialog
         var currencies = await ReferenceData.CurrenciesAsync();
         if (currencies.Count > 0)
         {
-            _currencyOptions = currencies
+            _activeCurrencies = currencies
                 .Where(c => c.Archived is null)
                 .OrderBy(c => c.CurrencyCode)
                 // The label is the currency NAME alone — OdsMoneyField renders the ISO code itself,
@@ -166,22 +172,47 @@ public partial class AddTermDialog
                 .ToList();
         }
 
-        // A default the loaded list does not offer (an archived currency) is dropped, so the question
-        // is asked instead. The term's own currency is never dropped.
-        if (currencies.Count > 0 && Term?.CurrencyCode is null && _currency == (UserPreferences.DefaultCurrency ?? ""))
-        {
-            _currency = StartingCurrency.From(_currency, _currencyOptions) ?? "";
-        }
-
-        // Keep the starting currency selectable when it is archived or the list failed to load. An
-        // unset one adds no entry: an empty option would read as a currency.
-        if (!string.IsNullOrEmpty(_currency) && !_currencyOptions.Any(o => o.Value == _currency))
-        {
-            _currencyOptions.Insert(0, new OdsOption(_currency, _currency));
-        }
-
+        ApplyStartingCurrency();
         StateHasChanged();
     }
+
+    /// <summary>
+    /// Until a currency is settled, a new amount starts in the currency of the series its name joins, so a new
+    /// price never moves a price history to another currency unasked. Any other name starts in the user's default.
+    /// </summary>
+    private void ApplyStartingCurrency()
+    {
+        if (!_currencySettled)
+        {
+            _currency = SeriesCurrency() ?? DefaultCurrency() ?? "";
+            if (_currency.Length > 0)
+            {
+                _errors.Remove("currency");
+            }
+        }
+
+        // Keep a currency the active list lacks selectable (archived, or the list failed to load). An
+        // unset one adds no entry: an empty option would read as a currency.
+        List<OdsOption> active = _activeCurrencies ?? [];
+        _currencyOptions = _currency.Length == 0 || active.Any(o => o.Value == _currency)
+            ? active
+            : [new OdsOption(_currency, _currency), .. active];
+    }
+
+    /// <summary>The currency the named series was last priced in, or null when the name starts a new series.</summary>
+    private string? SeriesCurrency() =>
+        TermLabel.Key(_label) is { } key
+            ? Existing
+                .Where(t => t.TermId != Term?.TermId && t.CurrencyCode is not null && TermLabel.Key(t.Label) == key)
+                .OrderBy(t => t.EffectiveFrom)
+                .ThenBy(t => t.CreatedAtUtc)
+                .LastOrDefault()?.CurrencyCode
+            : null;
+
+    private string? DefaultCurrency() =>
+        _activeCurrencies is null
+            ? UserPreferences.DefaultCurrency
+            : StartingCurrency.From(UserPreferences.DefaultCurrency, _activeCurrencies);
 
     /// <summary>The selected cadence unit, or <c>null</c> when it is left unspecified.</summary>
     private Interval? SelectedInterval =>
@@ -244,6 +275,7 @@ public partial class AddTermDialog
     {
         _label = value ?? "";
         _errors.Remove("label");
+        ApplyStartingCurrency();
     }
 
     /// <summary>
@@ -483,6 +515,7 @@ public partial class AddTermDialog
     private void OnCurrencyChanged(string value)
     {
         _currency = value;
+        _currencySettled = true;
         _errors.Remove("currency");
     }
 

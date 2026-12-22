@@ -225,9 +225,9 @@ public partial class PropertyDialog
         }
 
         _currencyOptions = await ReferenceData.CurrencyOptionsAsync();
-        if (string.IsNullOrEmpty(_currencyCode) && _currencyOptions.Count > 0)
+        if (Property is null && _currencyOptions.Count > 0)
         {
-            _currencyCode = _currencyOptions[0].Value;
+            _currencyCode = StartingCurrency.From(_currencyCode, _currencyOptions) ?? _currencyOptions[0].Value;
         }
 
         _contactsLoading = true;
