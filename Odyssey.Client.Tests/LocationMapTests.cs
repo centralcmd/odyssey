@@ -85,6 +85,7 @@ public class LocationMapTests : IAsyncLifetime
 
         Assert.Equal(OdsLocationMapState.InvalidCoordinates, cut.Instance.State);
         Assert.Contains("This location has no usable coordinates.", cut.Markup);
+        Assert.Contains("plain", cut.Find(".loc-map-state").ClassList);
         Assert.Empty(module.Invocations["isSupported"]);
         Assert.Empty(module.Invocations["create"]);
         Assert.Empty(announced);
@@ -102,6 +103,7 @@ public class LocationMapTests : IAsyncLifetime
 
         cut.WaitForAssertion(() => Assert.Equal(OdsLocationMapState.WebGlUnavailable, cut.Instance.State));
         Assert.Contains("This browser can't draw maps (WebGL is off or unavailable).", cut.Markup);
+        Assert.Contains("plain", cut.Find(".loc-map-state").ClassList);
         Assert.Empty(module.Invocations["create"]);
         Assert.Equal(["Map of Cabin can't be shown in this browser."], announced);
         Assert.Empty(cut.FindAll(".loc-map-caption"));
@@ -119,6 +121,7 @@ public class LocationMapTests : IAsyncLifetime
         var cut = Render();
         cut.WaitForAssertion(() => Assert.Equal(OdsLocationMapState.ConfigUnavailable, cut.Instance.State));
         Assert.Contains("The map couldn't load its settings.", cut.Markup);
+        Assert.DoesNotContain("plain", cut.Find(".loc-map-state").ClassList);
         Assert.Equal(["Map of Cabin couldn't load its settings."], announced);
         Assert.Empty(cut.FindAll(".loc-map-caption"));
         Assert.Empty(cut.FindAll("[role=alert]"));

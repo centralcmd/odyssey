@@ -177,6 +177,10 @@ Until then, treat **v9** as the truth.
   through `Variant="OdsEmptyStateVariant.Line"` when a surface chooses between the two.
   `OdsRecordSection` wraps a record band's divider, its optional refused-write notice and that empty
   line, so a section stops re-deciding what "nothing here" looks like.
+  **Inside an expanded record that line is never framed.** The card frame (`.acct-table-frame`) belongs
+  to the rows: the section component renders it around its table only when there are rows, and the host
+  never wraps the section in it. A section whose empty state has its own controls (Smart tags, a map
+  with *Try again*) keeps its frame.
 - **An unavailable control that may hold focus is `AriaDisabled`, never `Disabled`** (issue #351).
   A native `disabled` drops focus to `<body>`, so a button that becomes unavailable *because it was
   pressed* (Run now) loses the user's place. `OdsButton.AriaDisabled` and `OdsSwitch.AriaDisabled`

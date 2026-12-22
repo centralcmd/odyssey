@@ -291,29 +291,25 @@
                            the absence is a fact worth stating. *@
                         <OdsRecordSection Class="acct-section" Label="Files"
                                           Meta="@($"{account.FileCount} file{(account.FileCount == 1 ? "" : "s")}")">
-                            <div class="acct-table-frame odc-scroll">
-                                <AccountFilesSection @key="@($"{account.AccountId}:{_filesRefreshToken}")"
-                                                     AccountId="@account.AccountId"
-                                                     AccountName="@account.Name"
-                                                     Chrome="false"
-                                                     CanUpload="false"
-                                                     CanDownload="@_canDownloadFiles"
-                                                     CanDelete="@_canDeleteFiles"
-                                                     CanEdit="@_canEditFiles"
-                                                     CanAnalyze="@_canAnalyzeFiles" />
-                            </div>
+                            <AccountFilesSection @key="@($"{account.AccountId}:{_filesRefreshToken}")"
+                                                 AccountId="@account.AccountId"
+                                                 AccountName="@account.Name"
+                                                 Chrome="false"
+                                                 CanUpload="false"
+                                                 CanDownload="@_canDownloadFiles"
+                                                 CanDelete="@_canDeleteFiles"
+                                                 CanEdit="@_canEditFiles"
+                                                 CanAnalyze="@_canAnalyzeFiles" />
                         </OdsRecordSection>
 
                         @if (_canReadTransactions)
                         {
                             <OdsRecordSection Class="acct-section" Label="Transactions"
                                               Meta="@($"{account.TransactionCount} transaction{(account.TransactionCount == 1 ? "" : "s")}")">
-                                <div class="acct-txn-table acct-table-frame odc-scroll">
-                                    <AccountTransactionsSection @key="@($"txns:{account.AccountId}")"
-                                                                AccountId="@account.AccountId"
-                                                                Chrome="false"
-                                                                OnChanged="GetAccounts" />
-                                </div>
+                                <AccountTransactionsSection @key="@($"txns:{account.AccountId}")"
+                                                            AccountId="@account.AccountId"
+                                                            Chrome="false"
+                                                            OnChanged="GetAccounts" />
                             </OdsRecordSection>
                         }
 

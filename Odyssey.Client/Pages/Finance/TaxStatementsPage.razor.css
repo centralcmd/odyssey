@@ -45,13 +45,5 @@
 .tx-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .tx-role-empty { font-size: 0.75rem; line-height: 1.4; color: var(--mud-palette-text-secondary); }
 
-/* ── Record-card body sections: divider + content, flush with the divider label;
-      tables read as cards like the other pages. ── */
+/* ── Record-card body sections: divider + content, flush with the divider label. ── */
 .tax-section { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; }
-.tax-tbl-frame {
-    background: var(--mud-palette-surface);
-    border: 1px solid var(--mud-palette-divider);
-    border-radius: var(--radius-md);
-    box-shadow: var(--mud-elevation-1);
-    padding: 8px 8px 4px;
-}

@@ -315,17 +315,15 @@
                         <div class="tax-section">
                             <OdsSectionDivider Label="Documents"
                                                Meta="@($"{s.Files.Count} file{(s.Files.Count == 1 ? "" : "s")}")" />
-                            <div class="tax-tbl-frame">
-                                <TaxStatementFilesSection @key="@($"files:{s.TaxStatementId}:{_filesRefreshToken}")"
-                                                          StatementId="s.TaxStatementId"
-                                                          StatementName="@s.Name"
-                                                          Files="s.Files"
-                                                          Chrome="false"
-                                                          CanUpload="false"
-                                                          CanDownload="_canDownloadFiles"
-                                                          CanDelete="_canUpdate"
-                                                          OnChanged="OnFilesChanged" />
-                            </div>
+                            <TaxStatementFilesSection @key="@($"files:{s.TaxStatementId}:{_filesRefreshToken}")"
+                                                      StatementId="s.TaxStatementId"
+                                                      StatementName="@s.Name"
+                                                      Files="s.Files"
+                                                      Chrome="false"
+                                                      CanUpload="false"
+                                                      CanDownload="_canDownloadFiles"
+                                                      CanDelete="_canUpdate"
+                                                      OnChanged="OnFilesChanged" />
                         </div>
                     </Sections>
                 </OdsRecordCard>

@@ -75,83 +75,91 @@
 }
 
 <div class="rc-cook">
-    <OdsCard Outlined="true" Class="rc-cook-card">
-        <OdsCardHeader>
-            <h3 class="odc-card-header-ttl rc-card-h" id="@($"{IdPrefix}-ing")">
-                <span class="material-icons rc-card-ic" aria-hidden="true">egg_alt</span>Ingredients <span class="rc-card-h-meta">@RecipeFormat.ForServings(Recipe.DisplayedServings, Recipe.ServingsLabel)</span>
-            </h3>
-        </OdsCardHeader>
-        <OdsCardBody>
-            <section aria-labelledby="@($"{IdPrefix}-ing")" class="@(Cook.Scaling ? "rc-ing-groups busy" : "rc-ing-groups")"
-                     aria-busy="@(Cook.Scaling ? "true" : null)">
-                @foreach (var group in RecipeFormat.Groups(Recipe.Ingredients, i => i.Section))
-                {
-                    <div class="rc-group">
-                        @if (group.Section is not null)
-                        {
-                            <OdsSectionDivider Label="@group.Section" HeadingLevel="4" HeadingId="@($"{IdPrefix}-ig-{group.Rows[0].Index}")"
-                                               Meta="@RecipeFormat.Count(group.Rows.Count, "ingredient")" />
-                        }
-                        <ul class="rc-ing-list" role="list">
-                            @foreach (var (line, index) in group.Rows)
+    @if (Recipe.Ingredients.Count > 0)
+    {
+        <OdsCard Outlined="true" Class="rc-cook-card">
+            <OdsCardHeader>
+                @IngredientsHeading
+            </OdsCardHeader>
+            <OdsCardBody>
+                <section aria-labelledby="@($"{IdPrefix}-ing")" class="@(Cook.Scaling ? "rc-ing-groups busy" : "rc-ing-groups")"
+                         aria-busy="@(Cook.Scaling ? "true" : null)">
+                    @foreach (var group in RecipeFormat.Groups(Recipe.Ingredients, i => i.Section))
+                    {
+                        <div class="rc-group">
+                            @if (group.Section is not null)
                             {
-                                var done = Cook.CheckedIngredients.Contains(index);
-                                var text = RecipeFormat.Ingredient(line);
-                                <li class="@(done ? "done" : null)" @key="index">
-                                    <OdsCheckbox Checked="done" CheckedChanged="@(on => OnToggleIngredient.InvokeAsync(new RecipeCheck(index, on)))">
-                                        @IngredientLabel(text)
-                                    </OdsCheckbox>
-                                </li>
+                                <OdsSectionDivider Label="@group.Section" HeadingLevel="4" HeadingId="@($"{IdPrefix}-ig-{group.Rows[0].Index}")"
+                                                   Meta="@RecipeFormat.Count(group.Rows.Count, "ingredient")" />
                             }
-                        </ul>
-                    </div>
-                }
-                @if (Recipe.Ingredients.Count == 0)
-                {
-                    <OdsEmptyLine>No ingredients listed.</OdsEmptyLine>
-                }
-            </section>
-        </OdsCardBody>
-    </OdsCard>
+                            <ul class="rc-ing-list" role="list">
+                                @foreach (var (line, index) in group.Rows)
+                                {
+                                    var done = Cook.CheckedIngredients.Contains(index);
+                                    var text = RecipeFormat.Ingredient(line);
+                                    <li class="@(done ? "done" : null)" @key="index">
+                                        <OdsCheckbox Checked="done" CheckedChanged="@(on => OnToggleIngredient.InvokeAsync(new RecipeCheck(index, on)))">
+                                            @IngredientLabel(text)
+                                        </OdsCheckbox>
+                                    </li>
+                                }
+                            </ul>
+                        </div>
+                    }
+                </section>
+            </OdsCardBody>
+        </OdsCard>
+    }
+    else
+    {
+        <section class="rc-cook-empty" aria-labelledby="@($"{IdPrefix}-ing")">
+            @IngredientsHeading
+            <OdsEmptyLine Text="No ingredients listed." />
+        </section>
+    }
 
-    <OdsCard Outlined="true" Class="rc-cook-card">
-        <OdsCardHeader>
-            <h3 class="odc-card-header-ttl rc-card-h" id="@($"{IdPrefix}-method")">
-                <span class="material-icons rc-card-ic" aria-hidden="true">menu_book</span>Method <span class="rc-card-h-meta">@RecipeFormat.Count(Recipe.Steps.Count, "step")</span>
-            </h3>
-        </OdsCardHeader>
-        <OdsCardBody>
-            <section aria-labelledby="@($"{IdPrefix}-method")">
-                @foreach (var group in RecipeFormat.Groups(Recipe.Steps, s => s.Section))
-                {
-                    <div class="rc-group">
-                        @if (group.Section is not null)
-                        {
-                            <OdsSectionDivider Label="@group.Section" HeadingLevel="4" HeadingId="@($"{IdPrefix}-sg-{group.Rows[0].Index}")"
-                                               Meta="@RecipeFormat.Count(group.Rows.Count, "step")" />
-                        }
-                        @* Numbering runs on across sections: each group's list starts where the last ended. *@
-                        <ol class="rc-step-list" role="list" start="@(group.Rows[0].Index + 1)">
-                            @foreach (var (step, index) in group.Rows)
+    @if (Recipe.Steps.Count > 0)
+    {
+        <OdsCard Outlined="true" Class="rc-cook-card">
+            <OdsCardHeader>
+                @MethodHeading
+            </OdsCardHeader>
+            <OdsCardBody>
+                <section aria-labelledby="@($"{IdPrefix}-method")">
+                    @foreach (var group in RecipeFormat.Groups(Recipe.Steps, s => s.Section))
+                    {
+                        <div class="rc-group">
+                            @if (group.Section is not null)
                             {
-                                var done = Cook.CheckedSteps.Contains(index);
-                                <li class="@(done ? "done" : null)" @key="index">
-                                    @* The step text IS the label; its number is said, not shown ("Step 3 of 6: …"). *@
-                                    <OdsCheckbox Checked="done" CheckedChanged="@(on => OnToggleStep.InvokeAsync(new RecipeCheck(index, on)))">
-                                        <span class="rc-step-text"><span class="odc-sr-only">@StepPrefix(index, Recipe.Steps.Count)</span>@step.Text</span>
-                                    </OdsCheckbox>
-                                </li>
+                                <OdsSectionDivider Label="@group.Section" HeadingLevel="4" HeadingId="@($"{IdPrefix}-sg-{group.Rows[0].Index}")"
+                                                   Meta="@RecipeFormat.Count(group.Rows.Count, "step")" />
                             }
-                        </ol>
-                    </div>
-                }
-                @if (Recipe.Steps.Count == 0)
-                {
-                    <OdsEmptyLine>No steps written yet.</OdsEmptyLine>
-                }
-            </section>
-        </OdsCardBody>
-    </OdsCard>
+                            @* Numbering runs on across sections: each group's list starts where the last ended. *@
+                            <ol class="rc-step-list" role="list" start="@(group.Rows[0].Index + 1)">
+                                @foreach (var (step, index) in group.Rows)
+                                {
+                                    var done = Cook.CheckedSteps.Contains(index);
+                                    <li class="@(done ? "done" : null)" @key="index">
+                                        @* The step text IS the label; its number is said, not shown ("Step 3 of 6: …"). *@
+                                        <OdsCheckbox Checked="done" CheckedChanged="@(on => OnToggleStep.InvokeAsync(new RecipeCheck(index, on)))">
+                                            <span class="rc-step-text"><span class="odc-sr-only">@StepPrefix(index, Recipe.Steps.Count)</span>@step.Text</span>
+                                        </OdsCheckbox>
+                                    </li>
+                                }
+                            </ol>
+                        </div>
+                    }
+                </section>
+            </OdsCardBody>
+        </OdsCard>
+    }
+    else
+    {
+        <section class="rc-cook-empty" aria-labelledby="@($"{IdPrefix}-method")">
+            @MethodHeading
+            <OdsEmptyLine Text="No steps written yet." />
+        </section>
+    }
 </div>
 
 @if (CanPhotos && Recipe.Photos is { } photos)
@@ -186,6 +194,16 @@
 }
 
 @code {
+    private RenderFragment IngredientsHeading =>
+        @<h3 class="odc-card-header-ttl rc-card-h" id="@($"{IdPrefix}-ing")">
+            <span class="material-icons rc-card-ic" aria-hidden="true">egg_alt</span>Ingredients <span class="rc-card-h-meta">@RecipeFormat.ForServings(Recipe.DisplayedServings, Recipe.ServingsLabel)</span>
+        </h3>;
+
+    private RenderFragment MethodHeading =>
+        @<h3 class="odc-card-header-ttl rc-card-h" id="@($"{IdPrefix}-method")">
+            <span class="material-icons rc-card-ic" aria-hidden="true">menu_book</span>Method <span class="rc-card-h-meta">@RecipeFormat.Count(Recipe.Steps.Count, "step")</span>
+        </h3>;
+
     // "500 g wheat flour": the unit abbreviation is aria-hidden beside an sr-only spoken name, so a screen
     // reader hears "500 grams wheat flour".
     private static RenderFragment IngredientLabel(RecipeIngredientText t) =>

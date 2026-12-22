@@ -19,7 +19,10 @@
     .rc-cook { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
 }
 
-.rc-cook ::deep .rc-cook-card { min-width: 0; }
+.rc-cook ::deep .rc-cook-card, .rc-cook-empty { min-width: 0; }
+
+/* With nothing listed there is no card: the title, then the plain empty line, inset alike. */
+.rc-cook-empty .rc-card-h { padding: var(--space-4) var(--space-4) 0; }
 
 /* The card title: a 32px soft-brand icon tile (decorative), the name, then its meta. */
 .rc-card-h {
