@@ -63,7 +63,7 @@
     <PackageVersion Include="MySqlConnector" Version="3.0.0" />
     <PackageVersion Include="MudBlazor" Version="9.16.0" />
     <PackageVersion Include="Pomelo.EntityFrameworkCore.MySql" Version="9.0.0" />
-    <PackageVersion Include="QRCoder" Version="1.9.0" />
+    <PackageVersion Include="QRCoder" Version="1.10.0" />
     <PackageVersion Include="Scalar.AspNetCore" Version="3.4.3" />
     <PackageVersion Include="coverlet.collector" Version="10.1.1" />
     <!-- The Blazor component renderer for Odyssey.Client.Tests (issue #444 §13 step 4a). That project
