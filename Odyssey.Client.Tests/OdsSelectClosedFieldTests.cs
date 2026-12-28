@@ -11,7 +11,7 @@ namespace Odyssey.Client.Tests;
 /// <summary>
 /// The closed <see cref="OdsSelect"/> field starts at its left edge (design system · <i>Dropdowns</i>, "The closed
 /// field"): the selected option's glyph and label come from the value itself, with nothing drawn before them but a
-/// caller's prefix.
+/// caller's prefix. The chevron at the right edge is drawn by the stylesheet on <c>.odc-select</c>.
 /// </summary>
 public class OdsSelectClosedFieldTests
 {
@@ -55,7 +55,7 @@ public class OdsSelectClosedFieldTests
 
         Assert.Empty(cut.FindAll(".mud-input-adornment-start"));
         var field = cut.Find("div.mud-input-slot[role=combobox]");
-        Assert.Equal("book", field.QuerySelector(".odc-opt-icon")?.TextContent);
+        Assert.Equal("book", Assert.Single(field.QuerySelectorAll(".odc-opt-icon")).TextContent);
         Assert.Contains("Paperback", field.TextContent);
     }
 
@@ -76,5 +76,16 @@ public class OdsSelectClosedFieldTests
         var cut = ctx.Render<Host>(p => p.Add(h => h.Value, "paperback").Add(h => h.Prefix, "Cover"));
 
         Assert.Equal("Cover", Assert.Single(cut.FindAll(".mud-input-adornment-start")).TextContent.Trim());
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("Cover")]
+    public async Task Every_select_carries_the_class_that_draws_its_chevron(string? prefix)
+    {
+        await using var ctx = NewContext();
+        var cut = ctx.Render<Host>(p => p.Add(h => h.Value, "paperback").Add(h => h.Prefix, prefix));
+
+        Assert.NotNull(cut.Find(".mud-select.odc-select .mud-input"));
     }
 }

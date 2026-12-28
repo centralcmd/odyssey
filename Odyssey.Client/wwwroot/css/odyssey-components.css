@@ -756,6 +756,27 @@
 }
 .odc-select-prefixed .mud-input-adornment-start { margin-inline-end: var(--space-2); }
 
+/* The closed field's chevron (DS .odc-select-chev). MudSelect draws a single adornment, which a Prefix
+   already uses, so it is drawn here for both. Clicks on it land on the field, which opens the list. The
+   second content value keeps the ligature's name out of assistive technology where that is supported. */
+.odc-select .mud-input::after {
+    content: "expand_more";
+    content: "expand_more" / "";
+    flex: none;
+    margin-inline-end: 10px;
+    font: normal var(--icon-lg)/1 var(--font-icons, 'Material Icons');
+    font-feature-settings: 'liga';
+    letter-spacing: normal;
+    text-transform: none;
+    white-space: nowrap;
+    direction: ltr;
+    color: var(--mud-palette-text-secondary);
+    transition: transform var(--duration-base) var(--ease-standard);
+}
+.odc-select .mud-input > .mud-input-slot { padding-inline-end: var(--space-2); }
+.odc-select .mud-input:has([aria-expanded="true"])::after { transform: rotate(180deg); }
+.odc-select .mud-input.mud-disabled::after { color: var(--mud-palette-action-disabled); }
+
 /* ---------- Modal (OdsModal — DS components/Modal) ----------
    The head and footer are tinted bands (a 2% ink wash) divided from the body by a
    light rule; the body recesses between them. The translucent wash flips by mode —
@@ -1615,6 +1636,8 @@
    control is a grandchild of the cell and needs its own selector (e.g. Interval vs Every). */
 .odc-form-row > .mud-input-control,
 .odc-form-row > :is(.mud-select, .mud-picker) > .mud-input-control { margin-top: 0 !important; }
+/* A dropdown shares its width with a glyph and the chevron, so on a phone half a dialog cuts its value short. */
+@media (max-width: 600px) { .odc-form-row:has(:is(.odc-select, .odc-typesel)) { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- Form grid (two-column form layout for large dialogs / panels) ----------
    Direct children are cells; add `.odc-form-grid-wide` to any child that should

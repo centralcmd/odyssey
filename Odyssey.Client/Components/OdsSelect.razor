@@ -12,6 +12,9 @@
     The option's glyph is never passed as AdornmentIcon: the closed field already repeats the selected
     row, glyph included, and MudIcon draws nothing for a Material ligature, so the adornment would be an
     empty box that pushes the value off the field's left edge.
+
+    The chevron at the right edge comes from the stylesheet (.odc-select): MudSelect has one adornment,
+    and a Prefix takes it.
 *@
 @inject IJSRuntime Js
 
@@ -83,7 +86,7 @@
 
     private bool HasPrefix => !string.IsNullOrEmpty(Prefix);
 
-    private string? RootClass => HasPrefix ? string.Join(' ', new[] { "odc-select-prefixed", Class }.Where(c => !string.IsNullOrEmpty(c))) : Class;
+    private string RootClass => string.Join(' ', new[] { "odc-select", HasPrefix ? "odc-select-prefixed" : null, Class }.Where(c => !string.IsNullOrEmpty(c)));
 
     // The name actually applied: an explicit AriaLabel, else a label-less prefix.
     private string? EffectiveAriaLabel => AriaLabel ?? (string.IsNullOrEmpty(Label) && HasPrefix ? Prefix : null);

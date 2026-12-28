@@ -34,7 +34,6 @@
                 </div>
             }
 
-            <OdsSectionDivider Label="Details" HeadingLevel="0" />
             <OdsField id="@F("title")" Label="Title" Required="true" AutoFocus="true" MaxLength="BookLimits.MaxTitleLength"
                       Placeholder="e.g. The Left Hand of Darkness"
                       Value="@_title" ValueChanged="@(v => { _title = v; Touch("title"); })" Error="@Err("title")" />
@@ -61,7 +60,6 @@
                           Help="Who has a lent-out book, condition, where it came from."
                           Value="@_notes" ValueChanged="@(v => { _notes = v; Touch("notes"); })" Error="@Err("notes")" />
 
-            <OdsSectionDivider Label="People" HeadingLevel="0" />
             <OdsContactSelect Id="@F("mainAuthorContactId")" Label="Main author" Required="true" Value="@_mainAuthorId" ValueChanged="OnAuthorChanged"
                               Options="_authorOptions" Loading="_contactsLoading" Error="@Err("mainAuthorContactId")"
                               Help="@(IsEdit
@@ -70,10 +68,9 @@
 
             @if (_tagsSnapshot)
             {
-                <OdsSectionDivider Label="Tags" HeadingLevel="0" Meta="@TagMeta" />
                 <OdsTagMultiSelect Id="@F("tagIds")" Label="Tags" Value="_tagIds" ValueChanged="OnTagsChanged" Options="TagOptions"
                                    Placeholder="No tags" AddLabel="Add tag" UnknownLabel="Unavailable tag"
-                                   PreserveOnClear="PreserveTag" Error="@Err("tagIds")"
+                                   PreserveOnClear="PreserveTag" Help="@TagsHelp" Error="@Err("tagIds")"
                                    OnCreate="@(_canCreateTags ? CreateTagOption : null)"
                                    CreateKinds="OdsTypeRegistries.TagCreateKinds.Book"
                                    CreateBlocked="BlockedTagName" />
