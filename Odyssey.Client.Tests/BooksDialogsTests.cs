@@ -370,17 +370,29 @@ public class BooksDialogsTests
 
     private static ExistingBook WithTags(int count) => Existing() with { TagIds = [.. Enumerable.Range(0, count).Select(_ => Guid.NewGuid())] };
 
-    private static readonly int TagMetaThreshold = (int)Math.Ceiling(BookLimits.MaxTags * 0.8);
+    private static readonly int TagsHelpThreshold = (int)Math.Ceiling(BookLimits.MaxTags * 0.8);
 
     [Fact]
     public void The_tags_counter_shows_from_80_percent_of_the_cap()
     {
-        var (below, _) = Render(WithTags(TagMetaThreshold - 1), canReadTags: true);
-        Assert.Null(below.FindComponent<BookDialog>().Instance.TagMeta);
+        var (below, _) = Render(WithTags(TagsHelpThreshold - 1), canReadTags: true);
+        Assert.Null(below.FindComponent<BookDialog>().Instance.TagsHelp);
 
-        var (at, _) = Render(WithTags(TagMetaThreshold), canReadTags: true);
-        Assert.Equal($"{TagMetaThreshold} of 20 tags", at.FindComponent<BookDialog>().Instance.TagMeta);
-        Assert.Contains(at.FindAll(".odc-sectiondivider-meta"), m => m.TextContent == $"{TagMetaThreshold} of 20 tags");
+        var (at, _) = Render(WithTags(TagsHelpThreshold), canReadTags: true);
+        Assert.Equal($"{TagsHelpThreshold} of 20 tags", at.FindComponent<BookDialog>().Instance.TagsHelp);
+        Assert.Contains(at.FindAll(".odc-field-help"), m => m.TextContent == $"{TagsHelpThreshold} of 20 tags");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_fields_follow_one_another_with_no_section_dividers(bool editing)
+    {
+        var (cut, _) = Render(editing ? Existing() : null, canReadTags: true);
+
+        Assert.Empty(cut.FindComponents<OdsSectionDivider>());
+        Assert.Single(cut.FindComponents<OdsContactSelect>());
+        Assert.Single(cut.FindComponents<OdsTagMultiSelect>());
     }
 
     [Fact]

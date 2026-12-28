@@ -756,6 +756,37 @@
 }
 .odc-select-prefixed .mud-input-adornment-start { margin-inline-end: var(--space-2); }
 
+/* Carries an OdsSelect's Id and nothing else: the field inside stays the row's own item. */
+.odc-select-anchor { display: contents; }
+
+/* The closed field's chevron (DS .odc-select-chev). MudSelect draws a single adornment, which a Prefix
+   already uses, so it is drawn here for both. It lies over the field and takes no pointer events: a click
+   beside the combobox would open the list without focusing it, leaving its keys dead (WCAG 2.1.1). The
+   second content value keeps the ligature's name out of assistive technology where that is supported. */
+.odc-select .mud-input { position: relative; }
+/* The combobox's own hit area covers the whole field, prefix and padding included, for the same reason. It is
+   measured from the field, so the slot below gives up the position MudBlazor sets on it. */
+.odc-select .mud-input > .mud-input-slot[role="combobox"]::before { content: ""; position: absolute; inset: 0; }
+.odc-select .mud-input::after {
+    content: "expand_more";
+    content: "expand_more" / "";
+    position: absolute;
+    inset-inline-end: 10px;
+    inset-block-start: calc(50% - var(--icon-lg) / 2);
+    pointer-events: none;
+    font: normal var(--icon-lg)/1 var(--font-icons, 'Material Icons');
+    font-feature-settings: 'liga';
+    letter-spacing: normal;
+    text-transform: none;
+    white-space: nowrap;
+    direction: ltr;
+    color: var(--mud-palette-text-secondary);
+    transition: transform var(--duration-base) var(--ease-standard);
+}
+.mud-select.odc-select .mud-input > .mud-input-slot { position: static; padding-inline-end: calc(var(--icon-lg) + 10px + var(--space-2)); }
+.odc-select .mud-input:has([aria-expanded="true"])::after { transform: rotate(180deg); }
+.odc-select .mud-input.mud-disabled::after { color: var(--mud-palette-action-disabled); }
+
 /* ---------- Modal (OdsModal — DS components/Modal) ----------
    The head and footer are tinted bands (a 2% ink wash) divided from the body by a
    light rule; the body recesses between them. The translucent wash flips by mode —
@@ -920,6 +951,8 @@
 .mud-input-required > .mud-input-control-input-container > .mud-input-label::after {
   margin-left: 2px; color: var(--mud-palette-error);
 }
+/* An OdsSelect showing the form's error keeps its `*`, though MudSelect is not told it is required then. */
+.odc-select-required .mud-input-label::after { content: "*"; margin-left: 2px; color: var(--mud-palette-error); }
 /* Drop the legend notch so the top border is continuous, and restyle the box.
    The surface fill goes on the input container (behind the text) — NOT on the
    border fieldset, which paints over the input and would hide the placeholder. */
@@ -1614,7 +1647,10 @@
    MudSelect and MudDatePicker wrap their control in a .mud-select / .mud-picker div, so the
    control is a grandchild of the cell and needs its own selector (e.g. Interval vs Every). */
 .odc-form-row > .mud-input-control,
+.odc-form-row > .odc-select-anchor > .mud-select > .mud-input-control,
 .odc-form-row > :is(.mud-select, .mud-picker) > .mud-input-control { margin-top: 0 !important; }
+/* A dropdown shares its width with a glyph and the chevron, so on a phone half a dialog cuts its value short. */
+@media (max-width: 600px) { .odc-form-row:has(:is(.odc-select, .odc-typesel)) { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- Form grid (two-column form layout for large dialogs / panels) ----------
    Direct children are cells; add `.odc-form-grid-wide` to any child that should
@@ -1630,6 +1666,7 @@
 /* MudBlazor's dense fields carry an 8px top margin the DS wrappers don't; zero it
    so every cell starts at the row top regardless of control type (as in .odc-form-row). */
 .odc-form-grid > .mud-input-control,
+.odc-form-grid > .odc-select-anchor > .mud-select > .mud-input-control,
 .odc-form-grid > :is(.mud-select, .mud-picker) > .mud-input-control { margin-top: 0 !important; }
 @media (max-width: 640px) {
   .odc-form-grid { grid-template-columns: 1fr; }

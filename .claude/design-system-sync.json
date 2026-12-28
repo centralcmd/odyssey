@@ -1,6 +1,6 @@
 {
  "artifact": "https://claude.ai/artifact/VkrcragM9HGn1cXKkANizr",
- "version": "1798488456-6d4c",
+ "version": "1798494987-a1d0",
  "syncedOn": "2026-12-28",
  "files": {
   "SKILL.md": "a715349a7234184a44070e2644179ea32a79f18dd0c9a8ca5174d36cf85f9ea0",
@@ -872,7 +872,7 @@
   "project/docs/components-net-worth-history-chart.md": "f1ed009b3dd4b6f630c5224aa991c01a5e47be68ec920711169fdb310c19b192",
   "project/docs/components-podcasts.md": "3faaaeba5197a6d278c96a4e75cc0995909fa2072c35f03f838ec9dc374dd6e6",
   "project/docs/components-properties.md": "b9dc081d8e8581071eaa331ca45c5e813ab2161f9e8d15219bd5760995bc25b7",
-  "project/docs/components-recipes.md": "6bccee02e72918bafa552f8cce39f0fac89b21521b614b209de8f28a135aa142",
+  "project/docs/components-recipes.md": "fc59162ae904af0eea594967e158b3bd8b040bc2e1bfff364fe508bd17aff4f6",
   "project/docs/components-server-pagination.md": "8461e80a0f4ce30833b8207a640d7940aa33eb6a77a6137ec8428c4416474f09",
   "project/docs/components-tax-statements-page.md": "edd8eb06b38c448e7593241a9fd544202089b2ff3094db99fa98e2f8ded83524",
   "project/docs/components-transactions.md": "cb86f177c57c53a36593d25edcc224e5ef7685bdc60b8860ca0bfb28c1a02c74",
@@ -1112,7 +1112,7 @@
   "project/ui_kits/web/property-events-data.js": "2c6c4672c3ac291ba78704ecb2151ee290743b0830b449ce9a9465aba4defe92",
   "project/ui_kits/web/recipe-imports-data.js": "f460226cb13692f5659acfd1ed4e4b1b368952307e1cc9cfd64c0601f0cc7df9",
   "project/ui_kits/web/recipes-data.js": "80b405fd39989f8cea2b832ca46e5cc4647b468860215f05112963786f807852",
-  "project/ui_kits/web/recipes.css": "167b63c947240b7d02dac9748937bc3f6e087940439d42726614d053bcec0742",
+  "project/ui_kits/web/recipes.css": "eae05e47ca25cf45492be35403c571e1f9ee0aa425d04b6389d220bbbb8febfe",
   "project/ui_kits/web/system-settings-data.js": "c513d6744093e6365c2ba32699f0a3089260779890c40e139cedf5518745e7d9",
   "project/ui_kits/web/tax-data.js": "a087e9da05a65a3fa23d35c9a9d7c35b32df62e431090a2eed65a0abdd81f832",
   "project/ui_kits/web/tax-statements.css": "c7969f2e5da6b77aa0def11e468eb96a449703b069ae999a53efafa3d2f7c541",
@@ -1206,10 +1206,6 @@
   "project/ui_kits/web/weather.css": "2e810f2c8c1bddce7cd04f1c4dbfd90e0e4b6b6ceb008fcd4cd13f04f9f84014"
  },
  "pending": [
-  "project/components/DialogNewBook/preview.html",
-  "project/components/bundle.css",
-  "project/docs/components-books.md",
-  "project/docs/components-calendar-journal-and-tasks.md",
-  "project/ui_kits/web/AddBookModal.jsx"
+  "project/docs/components-calendar-journal-and-tasks.md"
  ]
 }

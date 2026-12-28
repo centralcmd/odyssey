@@ -254,8 +254,8 @@ public partial class BookDialog
                 .Concat(_createdTags.Select(o => new TagNameEntry(o.Label, false))),
             text, TagNameRule.Pages.Book);
 
-    /// <summary>The Tags divider's counter, from 80 % of the cap on (design system · Tags SectionDivider meta).</summary>
-    internal string? TagMeta =>
+    /// <summary>"n of 20 tags" as the tag field's help from 80 % of the cap.</summary>
+    internal string? TagsHelp =>
         _tagIds.Count >= (int)Math.Ceiling(BookLimits.MaxTags * 0.8) ? $"{_tagIds.Count} of {BookLimits.MaxTags} tags" : null;
 
     // ── Error summary and focus ─────────────────────────────────────────────────────────────
