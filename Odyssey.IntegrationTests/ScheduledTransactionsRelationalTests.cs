@@ -69,9 +69,18 @@ public class ScheduledTransactionsRelationalTests(MariaDbFixture fixture)
             END
             """);
 
-        Assert.Equal(ContractPassOutcome.Failed, (await PassAsync()).Outcome);
+        await using (var provider = JobServices())
+        {
+            await JobOn(provider).RunOnceAsync(default);
+        }
 
         Assert.Empty(await DatesAsync());
+        await using (var db = NewContext())
+        {
+            var run = await db.JobRuns.OfType<ScheduledTransactionsJobRun>().AsNoTracking().SingleAsync();
+            Assert.Equal((0, 1, 0, JobRunStatus.Failed), (run.ContractsProcessed, run.ContractsFailed, run.TransactionsScheduled, run.Status));
+        }
+
         var schedule = await ScheduleAsync();
         Assert.Null(schedule.GeneratedThrough);
         Assert.Equal(Now + ScheduledTransactionGenerator.RetryDelay, schedule.NextRunAtUtc);

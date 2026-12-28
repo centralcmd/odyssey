@@ -8,6 +8,7 @@ using Odyssey.ApiClient;
 using Odyssey.ApiClient.Resources;
 using Odyssey.Client.Components;
 using Odyssey.Client.Pages.Finance;
+using Odyssey.Client.Services;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Authorization;
 using Odyssey.Dtos.Finance;
@@ -37,7 +38,7 @@ public sealed class UnpaidTransactionClientTests : IAsyncLifetime
     {
         ctx.Services.AddSingleton(client.Object);
         ctx.Services.AddSingleton<TimeProvider>(new FakeTimeProvider(Now));
-        var accounts = new Mock<IAccountsApiClient>();
+        var accounts = new Mock<IAccountsApiClient> { DefaultValueProvider = new PageTestContext.EmptySuccess() };
         accounts.Setup(a => a.ListAllAsync(It.IsAny<string?>(), It.IsAny<IReadOnlyCollection<string>?>(), It.IsAny<IReadOnlyCollection<string>?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(ApiResult<List<ExistingAccount>>.Success(
                 [new ExistingAccount { AccountId = AccountId, Name = "Everyday Checking", Description = "", Opened = DateTime.UnixEpoch, CurrencyCode = "NOK" }],
@@ -207,11 +208,13 @@ public sealed class UnpaidTransactionClientTests : IAsyncLifetime
         Assert.Empty(cut.FindAll(".atm-dialog .mud-alert[role='alert']"));
     }
 
-    [Fact]
-    public void A_conflict_on_the_save_itself_ends_in_the_same_state()
+    [Theory]
+    [InlineData(HttpStatusCode.Conflict, null)]
+    [InlineData(HttpStatusCode.BadRequest, TransactionStatusRules.ReservedCode)]
+    public void A_refusal_that_means_the_row_changed_ends_in_the_same_state(HttpStatusCode status, string? code)
     {
         Latest(Row());
-        UpdateReturns(ApiResult.Failure(HttpStatusCode.Conflict, new ApiProblem { Title = "Changed", Status = 409 }));
+        UpdateReturns(ApiResult.Failure(status, new ApiProblem { Title = "Changed", Status = (int)status, Code = code }));
         var (cut, raised) = RenderDialog(Row());
 
         Button(cut, "Save changes").Click();
@@ -300,6 +303,106 @@ public sealed class UnpaidTransactionClientTests : IAsyncLifetime
         Assert.Equal(1, reloads());
         // No dialog opened, so nothing else returns focus from the row that left.
         Assert.Equal("the-list", Assert.Single(ctx.JSInterop.Invocations["odsFocusIfNowhere"]).Arguments[0]);
+    }
+
+    // ── What a row says ─────────────────────────────────────────────────────────
+
+    /// <summary>The kind is what tells the two apart on a machine that runs on UTC.</summary>
+    [Fact]
+    public void An_expected_payment_is_due_on_its_utc_day_and_a_real_row_happened_on_a_local_one()
+    {
+        Assert.Equal(DateTimeKind.Utc, TransactionStatusVisuals.Day(Row()).Kind);
+        Assert.Equal(DateTimeKind.Local, TransactionStatusVisuals.Day(Row(TransactionStatus.New)).Kind);
+    }
+
+    [Theory]
+    [InlineData(TransactionStatus.Scheduled, true)]
+    [InlineData(TransactionStatus.Overdue, true)]
+    [InlineData(TransactionStatus.Approved, false)]
+    public void Deleting_an_expected_payment_says_it_does_not_come_back(TransactionStatus status, bool expected) =>
+        Assert.Equal(expected, TransactionStatusVisuals.DeletedMessage(Row(status)).Contains("won't be created again", StringComparison.Ordinal));
+
+    // ── Lists under a figure ────────────────────────────────────────────────────
+
+    /// <summary>Each of these lists sums its rows or sits under a count of real transactions, so it never asks for others.</summary>
+    [Theory]
+    [InlineData("dashboard")]
+    [InlineData("budget")]
+    [InlineData("account smart tags")]
+    [InlineData("property smart tags")]
+    public async Task A_list_under_a_figure_asks_for_real_transactions_only(string surface)
+    {
+        ctx.Services.AddSingleton(Mock.Of<IAccountLimitsCache>(l => l.GetAsync(It.IsAny<CancellationToken>()) == Task.FromResult(AccountLimitsCache.Fallback)));
+        var tag = new ExistingTransactionTag { TransactionTagId = Guid.NewGuid(), Name = "Rent", Archived = null };
+        var tags = Task.FromResult(ApiResult<List<ExistingTransactionTag>>.Success([tag], HttpStatusCode.OK));
+        Mock.Get(ctx.Services.GetRequiredService<IAccountsApiClient>()).Setup(a => a.ListSmartTagsAsync(AccountId, It.IsAny<CancellationToken>())).Returns(tags);
+        Mock.Get(ctx.Services.GetRequiredService<IPropertiesApiClient>()).Setup(a => a.ListSmartTagsAsync(AccountId, It.IsAny<CancellationToken>())).Returns(tags);
+        switch (surface)
+        {
+            case "dashboard":
+                ctx.Render<RecentTransactionsWidget>();
+                break;
+            case "budget":
+                ctx.Render<BudgetTransactionsSection>(p => p
+                    .Add(s => s.StartDate, Now.UtcDateTime).Add(s => s.EndDate, Now.UtcDateTime).Add(s => s.TagIds, [tag.TransactionTagId]));
+                break;
+            default:
+                var cut = ctx.Render<AccountSmartTagsSection>(p => p
+                    .Add(s => s.Host, surface.StartsWith("account", StringComparison.Ordinal) ? SmartTagHost.Account : SmartTagHost.Property)
+                    .Add(s => s.SubjectId, AccountId)
+                    .Add(s => s.Chrome, false)
+                    .Add(s => s.FormatMoney, (decimal v, string? _) => v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)));
+                await cut.InvokeAsync(() => cut.Instance.ReloadAsync());
+                break;
+        }
+
+        SpinWait.SpinUntil(() => client.Invocations.Any(i => i.Method.Name == nameof(ITransactionsApiClient.ListAllAsync)), TimeSpan.FromSeconds(10));
+        var calls = client.Invocations.Where(i => i.Method.Name == nameof(ITransactionsApiClient.ListAllAsync)).ToList();
+        Assert.NotEmpty(calls);
+        var position = calls[0].Method.GetParameters().Single(p => p.Name == "statuses").Position;
+        Assert.All(calls, c => Assert.Equal(["New", "Approved", "Flagged"], Assert.IsAssignableFrom<IEnumerable<string>>(c.Arguments[position])));
+    }
+
+    // ── The pages ───────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void The_transactions_header_names_and_breaks_down_the_unpaid_rows()
+    {
+        client.Setup(c => c.GetSummaryAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new TransactionSummary
+        {
+            TotalTransactions = 60,
+            CountsByStatus = new TransactionStatusCounts { New = 10, Approved = 20, Flagged = 30, Scheduled = 4, Overdue = 5 },
+        });
+
+        var cut = ctx.Render<TransactionsPage>();
+
+        cut.WaitForAssertion(() => Assert.Contains("60 transactions", cut.Markup, StringComparison.Ordinal));
+        Assert.Contains("· 4 scheduled · 5 overdue", cut.Markup, StringComparison.Ordinal);
+        var rows = ComponentState.Property<IReadOnlyList<OdsBreakdownRow>>(cut.Instance, "StatusRows");
+        Assert.Equal([("New", 10), ("Approved", 20), ("Flagged", 30), ("Scheduled", 4), ("Overdue", 5)], rows.Select(r => (r.Label, Convert.ToInt32(r.Count, System.Globalization.CultureInfo.InvariantCulture))));
+    }
+
+    /// <summary>The account's own count leaves the unpaid rows out, so the divider names them beside it.</summary>
+    [Fact]
+    public async Task The_accounts_divider_names_the_unpaid_rows_and_the_switch_survives_a_reload()
+    {
+        var pageState = new Mock<IPageStateService>();
+        ctx.Services.AddSingleton(pageState.Object);
+        ctx.UseInteractivity(false);
+        var account = new ExistingAccount { AccountId = AccountId, Name = "Everyday Checking", Description = "", CurrencyCode = "NOK", Opened = DateTime.UnixEpoch, TransactionCount = 7 };
+        var page = ctx.Render<AccountsPage>();
+        Assert.Equal("7 transactions", ComponentState.Invoke(page.Instance, "TransactionsMeta", account));
+
+        ComponentState.Get<Dictionary<Guid, (int, int)>>(page.Instance, "_unpaidCounts")[AccountId] = (3, 1);
+        Assert.Equal("7 transactions · 3 scheduled · 1 overdue", ComponentState.Invoke(page.Instance, "TransactionsMeta", account));
+
+        await page.InvokeAsync(() => ComponentState.Invoke(page.Instance, "OnShowUnpaidChanged", false));
+        var saved = pageState.Invocations.Last(i => i.Method.Name == nameof(IPageStateService.QueueSave)).Arguments[1]!;
+
+        var reloaded = ctx.Render<AccountsPage>();
+        Assert.True(ComponentState.Get<bool>(reloaded.Instance, "_showUnpaid"));
+        await reloaded.InvokeAsync(() => ComponentState.Invoke(reloaded.Instance, "ApplyPageState", saved));
+        Assert.False(ComponentState.Get<bool>(reloaded.Instance, "_showUnpaid"));
     }
 
     // ── The embedded list ───────────────────────────────────────────────────────

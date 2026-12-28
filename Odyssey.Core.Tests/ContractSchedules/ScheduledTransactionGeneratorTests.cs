@@ -429,6 +429,23 @@ public class ScheduledTransactionGeneratorTests
         Assert.Equal(DateOnly.FromDateTime(f.Transactions()[0].TimeStamp), (await f.ReadAsync()).Series.Single().NextDueDate);
     }
 
+    /// <summary>A price change effective mid-month carries no billing date of its own, so both keep the 1st.</summary>
+    [Fact]
+    public async Task After_a_price_change_the_overview_and_the_schedule_keep_the_payment_day()
+    {
+        using var f = new ContractScheduleFixture();
+        f.AddTerm(1000m);
+        f.AddTerm(1100m, from: Day(2027, 1, 5), createdAt: Day(2027, 1, 5));
+        await f.SaveAsync(aheadDays: 60);
+        await f.RunAsync();
+
+        var overview = await new ContractSummaryService(f.Open(), f.Clock, new FakeSystemSettingsLookup()).GetSummary("EUR");
+
+        var charge = Assert.Single(overview.UpcomingCharges);
+        Assert.Equal((Day(2027, 2, 1), 1100m), (charge.ChargeDate, charge.Amount));
+        Assert.Equal(charge.ChargeDate, f.Transactions()[0].TimeStamp);
+    }
+
     [Theory]
     [InlineData("running")]
     [InlineData("on hold")]

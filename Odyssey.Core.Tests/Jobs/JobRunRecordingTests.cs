@@ -704,4 +704,23 @@ public sealed class JobRunRecordingTests : IAsyncDisposable
         await context.SaveChangesAsync();
         return run.JobRunId;
     }
+
+    /// <summary>Turning rows Overdue is work done, so a run where only the contracts failed is still a partial one.</summary>
+    [Theory]
+    [InlineData(2, 0, 1, JobRunStatus.Succeeded)]
+    [InlineData(0, 1, 0, JobRunStatus.Failed)]
+    [InlineData(1, 1, 0, JobRunStatus.PartiallySucceeded)]
+    [InlineData(0, 1, 1, JobRunStatus.PartiallySucceeded)]
+    public void A_scheduled_transactions_run_reports_its_failed_contracts(int processed, int failed, int overdue, JobRunStatus expected)
+    {
+        var (status, category) = JobRunOutcomes.Of(new ScheduledTransactionsJobRun
+        {
+            ContractsProcessed = processed,
+            ContractsFailed = failed,
+            TransactionsMarkedOverdue = overdue,
+        });
+
+        Assert.Equal(expected, status);
+        Assert.Equal(expected == JobRunStatus.Succeeded ? null : JobFailureCategory.Internal, category);
+    }
 }

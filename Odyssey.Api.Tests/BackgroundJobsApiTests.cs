@@ -423,6 +423,28 @@ public class BackgroundJobsApiTests(BackgroundJobsApiTests.Host host) : SharedAp
     // ── The run list (§5.2, AC 11) ────────────────────────────────────────────────────────────────────────
 
     [Fact]
+    public async Task The_scheduled_transactions_counts_need_contracts_read()
+    {
+        var factory = Factory;
+        var id = Guid.Empty;
+        await factory.SeedAsync(context =>
+        {
+            var run = (ScheduledTransactionsJobRun)Finished<ScheduledTransactionsJobRun>(JobRunStatus.PartiallySucceeded, Now.AddHours(-1), JobFailureCategory.Internal);
+            (run.ContractsProcessed, run.ContractsFailed, run.TransactionsScheduled, run.TransactionsMarkedOverdue) = (4, 1, 12, 2);
+            context.JobRuns.Add(run);
+            id = run.JobRunId;
+        });
+        using var admin = factory.ClientFor(Admin);
+        using var reader = factory.ClientFor(SettingsOnly);
+
+        var shown = Assert.IsType<ScheduledTransactionsJobRunDetail>(await admin.GetFromJsonAsync<JobRunDetail>($"{Base}/runs/{id}"));
+        Assert.Equal((4, 1, 12, 2), (shown.ContractsProcessed, shown.ContractsFailed, shown.TransactionsScheduled, shown.TransactionsMarkedOverdue));
+
+        var hidden = Assert.IsType<ScheduledTransactionsJobRunDetail>(await reader.GetFromJsonAsync<JobRunDetail>($"{Base}/runs/{id}"));
+        Assert.Equal((null, null, null, null), (hidden.ContractsProcessed, hidden.ContractsFailed, hidden.TransactionsScheduled, hidden.TransactionsMarkedOverdue));
+    }
+
+    [Fact]
     public async Task The_list_filters_by_job_status_and_trigger_and_hides_counts_without_the_claim()
     {
         var admin = Factory;
