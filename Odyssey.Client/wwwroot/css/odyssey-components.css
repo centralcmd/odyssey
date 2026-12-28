@@ -757,13 +757,17 @@
 .odc-select-prefixed .mud-input-adornment-start { margin-inline-end: var(--space-2); }
 
 /* The closed field's chevron (DS .odc-select-chev). MudSelect draws a single adornment, which a Prefix
-   already uses, so it is drawn here for both. Clicks on it land on the field, which opens the list. The
+   already uses, so it is drawn here for both. It lies over the field and takes no pointer events: a click
+   beside the combobox would open the list without focusing it, leaving its keys dead (WCAG 2.1.1). The
    second content value keeps the ligature's name out of assistive technology where that is supported. */
+.odc-select .mud-input { position: relative; }
 .odc-select .mud-input::after {
     content: "expand_more";
     content: "expand_more" / "";
-    flex: none;
-    margin-inline-end: 10px;
+    position: absolute;
+    inset-inline-end: 10px;
+    inset-block-start: calc(50% - var(--icon-lg) / 2);
+    pointer-events: none;
     font: normal var(--icon-lg)/1 var(--font-icons, 'Material Icons');
     font-feature-settings: 'liga';
     letter-spacing: normal;
@@ -773,7 +777,7 @@
     color: var(--mud-palette-text-secondary);
     transition: transform var(--duration-base) var(--ease-standard);
 }
-.odc-select .mud-input > .mud-input-slot { padding-inline-end: var(--space-2); }
+.mud-select.odc-select .mud-input > .mud-input-slot { padding-inline-end: calc(var(--icon-lg) + 10px + var(--space-2)); }
 .odc-select .mud-input:has([aria-expanded="true"])::after { transform: rotate(180deg); }
 .odc-select .mud-input.mud-disabled::after { color: var(--mud-palette-action-disabled); }
 
