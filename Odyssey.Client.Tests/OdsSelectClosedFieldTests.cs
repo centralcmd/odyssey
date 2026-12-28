@@ -27,6 +27,7 @@ public class OdsSelectClosedFieldTests
         [Parameter] public string? Prefix { get; set; }
         [Parameter] public string? Label { get; set; } = "Format";
         [Parameter] public string? AriaLabel { get; set; }
+        [Parameter] public string? Id { get; set; }
 
         protected override void BuildRenderTree(RenderTreeBuilder builder)
         {
@@ -38,6 +39,7 @@ public class OdsSelectClosedFieldTests
             builder.AddComponentParameter(4, nameof(OdsSelect.Options), Options);
             builder.AddComponentParameter(5, nameof(OdsSelect.Prefix), Prefix);
             builder.AddComponentParameter(6, nameof(OdsSelect.AriaLabel), AriaLabel);
+            builder.AddComponentParameter(7, nameof(OdsSelect.Id), Id);
             builder.CloseComponent();
         }
     }
@@ -120,5 +122,17 @@ public class OdsSelectClosedFieldTests
         cut.Render(p => p.Add(h => h.Value, "").Add(h => h.AriaLabel, "Unit of flour"));
 
         Assert.Equal("Unit of flour", cut.Find("[role=combobox]").GetAttribute("aria-label"));
+    }
+
+    /// <summary>An error summary focuses the first control inside the element with the field's id.</summary>
+    [Theory]
+    [InlineData("paperback")]
+    [InlineData("")]
+    public async Task An_id_names_an_element_that_holds_the_combobox(string value)
+    {
+        await using var ctx = NewContext();
+        var cut = ctx.Render<Host>(p => p.Add(h => h.Value, value).Add(h => h.Id, "bk-f-format"));
+
+        Assert.NotNull(Assert.Single(cut.FindAll("#bk-f-format")).QuerySelector("[role=combobox]"));
     }
 }

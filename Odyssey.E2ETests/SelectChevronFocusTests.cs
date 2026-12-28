@@ -56,6 +56,10 @@ public sealed class SelectChevronFocusTests(StackFixture fixture)
         await Assertions.Expect(format).ToHaveAttributeAsync("aria-expanded", "false");
         await Assertions.Expect(format).ToContainTextAsync("Pocket paperback");
 
+        // The jump an error summary makes to a field, by the field's id.
+        await page.EvaluateAsync("() => { document.activeElement.blur(); window.odsFocusFirstIn('bk-f-format', true, 0); }");
+        await Assertions.Expect(format).ToBeFocusedAsync();
+
         await page.SetViewportSizeAsync(320, 800);
         var row = page.GetByRole(AriaRole.Dialog).Locator(".odc-form-row:has(.odc-select)");
         await Assertions.Expect(row).ToHaveCSSAsync("grid-template-columns", new Regex(@"^[\d.]+px$"));

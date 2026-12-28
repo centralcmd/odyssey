@@ -756,6 +756,9 @@
 }
 .odc-select-prefixed .mud-input-adornment-start { margin-inline-end: var(--space-2); }
 
+/* Carries an OdsSelect's Id and nothing else: the field inside stays the row's own item. */
+.odc-select-anchor { display: contents; }
+
 /* The closed field's chevron (DS .odc-select-chev). MudSelect draws a single adornment, which a Prefix
    already uses, so it is drawn here for both. It lies over the field and takes no pointer events: a click
    beside the combobox would open the list without focusing it, leaving its keys dead (WCAG 2.1.1). The
@@ -1642,6 +1645,7 @@
    MudSelect and MudDatePicker wrap their control in a .mud-select / .mud-picker div, so the
    control is a grandchild of the cell and needs its own selector (e.g. Interval vs Every). */
 .odc-form-row > .mud-input-control,
+.odc-form-row > .odc-select-anchor > .mud-select > .mud-input-control,
 .odc-form-row > :is(.mud-select, .mud-picker) > .mud-input-control { margin-top: 0 !important; }
 /* A dropdown shares its width with a glyph and the chevron, so on a phone half a dialog cuts its value short. */
 @media (max-width: 600px) { .odc-form-row:has(:is(.odc-select, .odc-typesel)) { grid-template-columns: minmax(0, 1fr); } }
@@ -1660,6 +1664,7 @@
 /* MudBlazor's dense fields carry an 8px top margin the DS wrappers don't; zero it
    so every cell starts at the row top regardless of control type (as in .odc-form-row). */
 .odc-form-grid > .mud-input-control,
+.odc-form-grid > .odc-select-anchor > .mud-select > .mud-input-control,
 .odc-form-grid > :is(.mud-select, .mud-picker) > .mud-input-control { margin-top: 0 !important; }
 @media (max-width: 640px) {
   .odc-form-grid { grid-template-columns: 1fr; }

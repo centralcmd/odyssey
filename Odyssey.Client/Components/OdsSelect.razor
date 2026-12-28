@@ -17,43 +17,56 @@
     and a Prefix takes it.
 *@
 
-<MudSelect T="string"
-           Value="@Value"
-           ValueChanged="OnValueChanged"
-           Label="@Label"
-           Placeholder="@Placeholder"
-           Variant="Variant.Outlined"
-           Margin="Margin.Dense"
-           AdornmentText="@(HasPrefix ? Prefix : null)"
-           Adornment="@(HasPrefix ? Adornment.Start : Adornment.None)"
-           HelperText="@(string.IsNullOrEmpty(Error) ? Help : null)"
-           Error="@(!string.IsNullOrEmpty(Error))"
-           ErrorText="@Error"
-           Required="@Required"
-           Disabled="@Disabled"
-           MaxHeight="360"
-           Class="@RootClass"
-           InputId="@_inputId"
-           @attributes="SelectAttributes">
-    @foreach (var option in Options)
-    {
-        <MudSelectItem T="string" Value="@option.Value">
-            @if (!string.IsNullOrEmpty(option.Icon))
-            {
-                <span class="odc-select-opt">
-                    <span class="material-icons odc-opt-icon" style="@IconStyle(option)" aria-hidden="true">@option.Icon</span>
-                    <span>@option.Label</span>
-                </span>
-            }
-            else
-            {
-                @option.Label
-            }
-        </MudSelectItem>
-    }
-</MudSelect>
+@if (string.IsNullOrEmpty(Id))
+{
+    @Field
+}
+else
+{
+    <div id="@Id" class="odc-select-anchor">@Field</div>
+}
 
 @code {
+    private RenderFragment Field =>
+        @<MudSelect T="string"
+                   Value="@Value"
+                   ValueChanged="OnValueChanged"
+                   Label="@Label"
+                   Placeholder="@Placeholder"
+                   Variant="Variant.Outlined"
+                   Margin="Margin.Dense"
+                   AdornmentText="@(HasPrefix ? Prefix : null)"
+                   Adornment="@(HasPrefix ? Adornment.Start : Adornment.None)"
+                   HelperText="@(string.IsNullOrEmpty(Error) ? Help : null)"
+                   Error="@(!string.IsNullOrEmpty(Error))"
+                   ErrorText="@Error"
+                   Required="@Required"
+                   Disabled="@Disabled"
+                   MaxHeight="360"
+                   Class="@RootClass"
+                   @attributes="SelectAttributes">
+            @foreach (var option in Options)
+            {
+                <MudSelectItem T="string" Value="@option.Value">
+                    @if (!string.IsNullOrEmpty(option.Icon))
+                    {
+                        <span class="odc-select-opt">
+                            <span class="material-icons odc-opt-icon" style="@IconStyle(option)" aria-hidden="true">@option.Icon</span>
+                            <span>@option.Label</span>
+                        </span>
+                    }
+                    else
+                    {
+                        @option.Label
+                    }
+                </MudSelectItem>
+            }
+        </MudSelect>;
+
+    /// <summary>Id of an element around the field, for a jump from an error summary (<c>odsFocusFirstIn</c>). MudSelect
+    /// would put it on its hidden input, which cannot take focus.</summary>
+    [Parameter] public string? Id { get; set; }
+
     [Parameter] public string? Label { get; set; }
 
     /// <summary>Selected value. Bindable via @bind-Value.</summary>
@@ -95,9 +108,6 @@
 
     [Parameter(CaptureUnmatchedValues = true)]
     public Dictionary<string, object>? UserAttributes { get; set; }
-
-    // Set so that a caller's id never lands on the hidden input, which cannot take focus.
-    private readonly string _inputId = $"odc-select-{Guid.NewGuid():N}";
 
     // MudSelect hands its attributes to whichever element is the combobox, so the name goes in as one of them.
     // Left out when there is none: the key alone would stop MudSelect naming the field after its Label.
