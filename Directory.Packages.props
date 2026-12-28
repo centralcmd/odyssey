@@ -91,7 +91,7 @@
          depth rather than the only thing holding the CVE off. Keep it, and keep it on the 2.5.x
          line: StreamJsonRpc targets the MessagePack 2.x API, so a 3.x bump risks runtime
          breakage for nothing. -->
-    <PackageVersion Include="MessagePack" Version="2.5.307" />
+    <PackageVersion Include="MessagePack" Version="2.5.315" />
     <!-- Pins transitive YamlDotNet (Aspire.Hosting asks for 18.1.0) against high-severity GHSA-r5w3-c3gf-w53h.
          Drop it, with the AppHost reference, once Aspire.Hosting asks for 18.1.2 or later itself. -->
     <PackageVersion Include="YamlDotNet" Version="18.1.2" />
