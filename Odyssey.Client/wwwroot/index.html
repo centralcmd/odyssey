@@ -215,7 +215,7 @@
         window.odsSetAttr = function (elementId, name, value) {
             // Set (or remove, when value is null or empty) an attribute on an element by id. Used to wire
             // aria-describedby or aria-label onto a MudBlazor input whose own attribute rendering would
-            // otherwise clobber a splatted value (OdsCustodianSelect, OdsSelect, OdsDatePicker → the inner
+            // otherwise clobber a splatted value (OdsCustodianSelect, OdsDatePicker → the inner
             // input). The one definition: a second, later one used to win silently.
             const el = document.getElementById(elementId);
             if (!el) return;

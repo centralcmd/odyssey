@@ -761,6 +761,9 @@
    beside the combobox would open the list without focusing it, leaving its keys dead (WCAG 2.1.1). The
    second content value keeps the ligature's name out of assistive technology where that is supported. */
 .odc-select .mud-input { position: relative; }
+/* The combobox's own hit area covers the whole field, prefix and padding included, for the same reason. It is
+   measured from the field, so the slot below gives up the position MudBlazor sets on it. */
+.odc-select .mud-input > .mud-input-slot[role="combobox"]::before { content: ""; position: absolute; inset: 0; }
 .odc-select .mud-input::after {
     content: "expand_more";
     content: "expand_more" / "";
@@ -777,7 +780,7 @@
     color: var(--mud-palette-text-secondary);
     transition: transform var(--duration-base) var(--ease-standard);
 }
-.mud-select.odc-select .mud-input > .mud-input-slot { padding-inline-end: calc(var(--icon-lg) + 10px + var(--space-2)); }
+.mud-select.odc-select .mud-input > .mud-input-slot { position: static; padding-inline-end: calc(var(--icon-lg) + 10px + var(--space-2)); }
 .odc-select .mud-input:has([aria-expanded="true"])::after { transform: rotate(180deg); }
 .odc-select .mud-input.mud-disabled::after { color: var(--mud-palette-action-disabled); }
 

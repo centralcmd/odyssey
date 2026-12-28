@@ -6,17 +6,18 @@ using Xunit;
 namespace Odyssey.E2ETests;
 
 /// <summary>
-/// Clicking an <c>OdsSelect</c>'s chevron focuses the combobox as well as opening its list. The chevron is drawn by the
-/// stylesheet, so only a browser shows where the click lands: beside the combobox it opens the list with the keys dead,
-/// and Escape reaches the dialog behind it (WCAG 2.1.1). Checked on a select with a glyph and on a prefixed one, together with the rest of what only the stylesheet
-/// decides: the chevron is there at all, and a form row holding a select stacks on a phone.
+/// Clicking an <c>OdsSelect</c>'s chevron or its prefix focuses the combobox as well as opening its list. The stylesheet
+/// decides where such a click lands, so only a browser shows it: beside the combobox it opens the list with the keys
+/// dead, and Escape reaches the dialog behind it (WCAG 2.1.1). Checked on a select with a glyph and on a prefixed one,
+/// together with the rest of what only the stylesheet decides: the chevron is there at all, and a form row holding a
+/// select stacks on a phone.
 /// </summary>
 /// <remarks>Nothing is saved, so the seeded data is untouched. One test, one sign-in (<see cref="E2ESignIn"/>).</remarks>
 [Collection(StackCollection.Name)]
 public sealed class SelectChevronFocusTests(StackFixture fixture)
 {
     [SkippableFact]
-    public async Task Clicking_the_chevron_focuses_the_combobox_and_a_phone_stacks_the_row()
+    public async Task Clicking_the_chevron_or_the_prefix_focuses_the_combobox_and_a_phone_stacks_the_row()
     {
         Skip.IfNot(fixture.Available, fixture.SkipReason);
 
@@ -33,7 +34,17 @@ public sealed class SelectChevronFocusTests(StackFixture fixture)
         await E2ESignIn.SignInAsync(page, user.Email, user.Password);
         await page.GotoAsync("/books", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
 
-        var cover = await ClickChevronAsync(page.Locator(".odc-select", new PageLocatorOptions { HasText = "Cover" }));
+        var select = page.Locator(".odc-select", new PageLocatorOptions { HasText = "Cover" });
+        var cover = await ClickChevronAsync(select);
+        await Assertions.Expect(cover).ToHaveAccessibleNameAsync("Cover");
+        await page.Keyboard.PressAsync("Escape");
+        await Assertions.Expect(cover).ToHaveAttributeAsync("aria-expanded", "false");
+
+        var prefix = await select.Locator(".mud-input-adornment-text").BoundingBoxAsync() ?? throw new InvalidOperationException("The prefix is not visible.");
+        await page.Locator("h1").ClickAsync();
+        await page.Mouse.ClickAsync(prefix.X + (prefix.Width / 2), prefix.Y + (prefix.Height / 2));
+        await Assertions.Expect(cover).ToBeFocusedAsync();
+        await Assertions.Expect(cover).ToHaveAttributeAsync("aria-expanded", "true");
         await page.Keyboard.PressAsync("Escape");
         await Assertions.Expect(cover).ToHaveAttributeAsync("aria-expanded", "false");
 

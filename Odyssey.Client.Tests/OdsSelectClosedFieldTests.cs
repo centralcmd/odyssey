@@ -25,16 +25,19 @@ public class OdsSelectClosedFieldTests
     {
         [Parameter] public string Value { get; set; } = "";
         [Parameter] public string? Prefix { get; set; }
+        [Parameter] public string? Label { get; set; } = "Format";
+        [Parameter] public string? AriaLabel { get; set; }
 
         protected override void BuildRenderTree(RenderTreeBuilder builder)
         {
             builder.OpenComponent<MudPopoverProvider>(0);
             builder.CloseComponent();
             builder.OpenComponent<OdsSelect>(1);
-            builder.AddComponentParameter(2, nameof(OdsSelect.Label), "Format");
+            builder.AddComponentParameter(2, nameof(OdsSelect.Label), Label);
             builder.AddComponentParameter(3, nameof(OdsSelect.Value), Value);
             builder.AddComponentParameter(4, nameof(OdsSelect.Options), Options);
             builder.AddComponentParameter(5, nameof(OdsSelect.Prefix), Prefix);
+            builder.AddComponentParameter(6, nameof(OdsSelect.AriaLabel), AriaLabel);
             builder.CloseComponent();
         }
     }
@@ -87,5 +90,35 @@ public class OdsSelectClosedFieldTests
         var cut = ctx.Render<Host>(p => p.Add(h => h.Value, "paperback").Add(h => h.Prefix, prefix));
 
         Assert.NotNull(cut.Find(".mud-select.odc-select .mud-input"));
+    }
+
+    /// <summary>The name is on the combobox itself: the input beside it is hidden, so a name there is never read.</summary>
+    [Theory]
+    [InlineData("Format", null, null, "Format")]
+    [InlineData(null, "Cover", null, "Cover")]
+    [InlineData(null, "Show", "Imports shown", "Imports shown")]
+    [InlineData(null, null, "Weather point", "Weather point")]
+    public async Task The_combobox_carries_the_accessible_name(string? label, string? prefix, string? ariaLabel, string expected)
+    {
+        await using var ctx = NewContext();
+        var cut = ctx.Render<Host>(p => p
+            .Add(h => h.Value, "paperback")
+            .Add(h => h.Label, label)
+            .Add(h => h.Prefix, prefix)
+            .Add(h => h.AriaLabel, ariaLabel));
+
+        Assert.Equal(expected, cut.Find("[role=combobox]").GetAttribute("aria-label"));
+    }
+
+    [Fact]
+    public async Task The_combobox_keeps_its_name_when_the_value_is_cleared_and_follows_a_new_one()
+    {
+        await using var ctx = NewContext();
+        var cut = ctx.Render<Host>(p => p.Add(h => h.Value, "paperback").Add(h => h.Label, null).Add(h => h.AriaLabel, "Unit"));
+
+        // With no value MudSelect shows its input in place of the div, so the combobox is another element.
+        cut.Render(p => p.Add(h => h.Value, "").Add(h => h.AriaLabel, "Unit of flour"));
+
+        Assert.Equal("Unit of flour", cut.Find("[role=combobox]").GetAttribute("aria-label"));
     }
 }

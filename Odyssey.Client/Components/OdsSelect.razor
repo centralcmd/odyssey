@@ -16,7 +16,6 @@
     The chevron at the right edge comes from the stylesheet (.odc-select): MudSelect has one adornment,
     and a Prefix takes it.
 *@
-@inject IJSRuntime Js
 
 <MudSelect T="string"
            Value="@Value"
@@ -35,7 +34,7 @@
            MaxHeight="360"
            Class="@RootClass"
            InputId="@_inputId"
-           @attributes="UserAttributes">
+           @attributes="SelectAttributes">
     @foreach (var option in Options)
     {
         <MudSelectItem T="string" Value="@option.Value">
@@ -88,36 +87,23 @@
 
     private string RootClass => string.Join(' ', new[] { "odc-select", HasPrefix ? "odc-select-prefixed" : null, Class }.Where(c => !string.IsNullOrEmpty(c)));
 
-    // The name actually applied: an explicit AriaLabel, else a label-less prefix.
+    // The name a field without a visible Label needs: an explicit AriaLabel, else the prefix.
     private string? EffectiveAriaLabel => AriaLabel ?? (string.IsNullOrEmpty(Label) && HasPrefix ? Prefix : null);
 
-    /// <summary>Accessible name for a label-less select (a settings row). Applied to the inner input,
-    /// as on <see cref="OdsCurrencySelect"/>, because MudSelect splats attributes onto its wrapper.</summary>
+    /// <summary>Accessible name for a label-less select (a settings row).</summary>
     [Parameter] public string? AriaLabel { get; set; }
 
     [Parameter(CaptureUnmatchedValues = true)]
     public Dictionary<string, object>? UserAttributes { get; set; }
 
+    // Set so that a caller's id never lands on the hidden input, which cannot take focus.
     private readonly string _inputId = $"odc-select-{Guid.NewGuid():N}";
 
-    // The label applied to the inner input so far: re-applied whenever the parameter changes, not only on the
-    // first render, so a label that follows state never goes stale.
-    private string? _appliedAriaLabel;
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        var label = EffectiveAriaLabel;
-        if (string.Equals(label, _appliedAriaLabel, StringComparison.Ordinal))
-        {
-            return;
-        }
-        try
-        {
-            await Js.InvokeVoidAsync("odsSetAttr", _inputId, "aria-label", label);
-            _appliedAriaLabel = label;
-        }
-        catch { /* JS unavailable (e.g. prerender / teardown) */ }
-    }
+    // MudSelect hands its attributes to whichever element is the combobox, so the name goes in as one of them.
+    // Left out when there is none: the key alone would stop MudSelect naming the field after its Label.
+    private Dictionary<string, object>? SelectAttributes => EffectiveAriaLabel is { Length: > 0 } name
+        ? new Dictionary<string, object>(UserAttributes ?? []) { ["aria-label"] = name }
+        : UserAttributes;
 
     private static string? IconStyle(OdsOption option) =>
         string.IsNullOrEmpty(option.IconColor) ? null : $"color:{OdsGlyphInk.Glyph(option.IconColor)};";
