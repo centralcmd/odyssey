@@ -31,7 +31,7 @@ public static class TermCadence
         {
             var term = ordered[i];
             var from = term.EffectiveFrom.Date;
-            var through = i + 1 < ordered.Count ? ordered[i + 1].EffectiveFrom.Date.AddDays(-1) : DateTime.MaxValue.Date;
+            var through = i + 1 < ordered.Count ? DayBefore(ordered[i + 1].EffectiveFrom.Date) : DateTime.MaxValue.Date;
             var previous = i > 0 ? entries[i - 1] : null;
             var anchor = term.AnchorDate?.Date
                 ?? (previous is not null && HasSameRhythm(previous.Term, term) ? previous.Anchor : from);
@@ -99,6 +99,9 @@ public static class TermCadence
         var occurrence = start.AddMonths(step * stepMonths);
         return occurrence >= from ? occurrence : start.AddMonths((step + 1) * stepMonths);
     }
+
+    // A term's date has no lower bound, and the calendar has no day before its first.
+    private static DateTime DayBefore(DateTime day) => day == DateTime.MinValue ? day : day.AddDays(-1);
 
     private static bool HasSameRhythm(Term previous, Term term) =>
         previous.Interval == term.Interval && previous.IntervalCount == term.IntervalCount;

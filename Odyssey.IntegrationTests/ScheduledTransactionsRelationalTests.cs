@@ -266,6 +266,23 @@ public class ScheduledTransactionsRelationalTests(MariaDbFixture fixture)
         Assert.Equal(before, await TransactionsJsonAsync());
     }
 
+    /// <summary>The worker rotates the schedule's version at every run, which must not make a contract undeletable.</summary>
+    [SkippableFact]
+    public async Task A_run_between_load_and_save_does_not_stop_the_contract_from_being_deleted()
+    {
+        await SeedAsync();
+        await SaveScheduleAsync();
+
+        await using (var db = NewContext(new BeforeSave(() => SaveScheduleAsync(aheadDays: 30))))
+        {
+            Assert.True(await new ContractService(db, new ContactLookup(db), clock, NullLogger<ContractService>.Instance).Delete(contractId));
+        }
+
+        await using var read = NewContext();
+        Assert.False(await read.Contracts.AnyAsync());
+        Assert.False(await read.ContractTransactionSchedules.AnyAsync());
+    }
+
     [SkippableFact]
     public async Task Deleting_the_account_holds_the_schedule()
     {
