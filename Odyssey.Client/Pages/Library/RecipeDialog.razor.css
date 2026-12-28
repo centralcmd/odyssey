@@ -76,16 +76,17 @@
 
 .rc-confirm-p { margin: 0; font: var(--fw-regular) var(--fs-body2)/1.5 var(--font-sans); color: var(--mud-palette-text-primary); }
 
-/* Phone: the body drops its minimum height; an ingredient wraps — handle · Amount · Unit · ⋯, then Ingredient, then
-   Optional — with its labels drawn (the column head is not). */
+/* Phone: the body drops its minimum height; an ingredient wraps — handle · Amount · ⋯, then Unit, Ingredient and
+   Optional on lines of their own — with its labels drawn (the column head is not). Unit shares no line: beside Amount
+   its arrow leaves too little room for a name such as "Tablespoon (tbsp)". */
 @media (max-width: 599px) {
     .rc-wiz-body { min-height: 0; }
 
     .rc-dlg-grid { grid-template-columns: minmax(0, 1fr); }
 
     .rc-wiz-panel ::deep .rc-sort-ing > .odc-sortable-row.rc-ing {
-        grid-template-columns: var(--space-8) minmax(0, 1fr) minmax(0, 1.3fr) calc(var(--space-8) + var(--space-1));
-        grid-template-areas: "h amt unit m" ". name name name" ". opt opt opt";
+        grid-template-columns: var(--space-8) minmax(0, 1fr) calc(var(--space-8) + var(--space-1));
+        grid-template-areas: "h amt m" ". unit unit" ". name name" ". opt opt";
     }
 
     .rc-wiz-panel ::deep .rc-ing > .odc-sort-handle { grid-area: h; }

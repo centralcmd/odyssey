@@ -9,8 +9,8 @@ namespace Odyssey.E2ETests;
 /// Clicking an <c>OdsSelect</c>'s chevron or its prefix focuses the combobox as well as opening its list. The stylesheet
 /// decides where such a click lands, so only a browser shows it: beside the combobox it opens the list with the keys
 /// dead, and Escape reaches the dialog behind it (WCAG 2.1.1). Checked on a select with a glyph and on a prefixed one,
-/// together with the rest of what only the stylesheet decides: the chevron is there at all, and a form row holding a
-/// select stacks on a phone.
+/// together with the rest of what only the stylesheet decides: the chevron is there at all, a form row holding a
+/// select stacks on a phone, and an ingredient's unit is not cut off there.
 /// </summary>
 /// <remarks>Nothing is saved, so the seeded data is untouched. One test, one sign-in (<see cref="E2ESignIn"/>).</remarks>
 [Collection(StackCollection.Name)]
@@ -60,9 +60,23 @@ public sealed class SelectChevronFocusTests(StackFixture fixture)
         await page.EvaluateAsync("() => { document.activeElement.blur(); window.odsFocusFirstIn('bk-f-format', true, 0); }");
         await Assertions.Expect(format).ToBeFocusedAsync();
 
+        // The onboarding gate's own jump, which has no summary to go through.
+        await page.EvaluateAsync("async () => { document.activeElement.blur(); (await import('/js/profile-gate.js')).focusById('bk-f-format'); }");
+        await Assertions.Expect(format).ToBeFocusedAsync();
+
         await page.SetViewportSizeAsync(320, 800);
         var row = page.GetByRole(AriaRole.Dialog).Locator(".odc-form-row:has(.odc-select)");
         await Assertions.Expect(row).ToHaveCSSAsync("grid-template-columns", new Regex(@"^[\d.]+px$"));
+
+        // A recipe's ingredient row is not a form row: its unit still has to show in full beside the chevron.
+        await page.GotoAsync("/recipes", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "New recipe" }).First.ClickAsync();
+        await page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Ingredients" }).First.ClickAsync();
+        var unit = page.Locator(".rc-ing-unit").GetByRole(AriaRole.Combobox);
+        await unit.ClickAsync();
+        await page.Locator(".mud-popover-open .mud-list-item", new PageLocatorOptions { HasText = "Teaspoon (tsp)" }).ClickAsync();
+        await Assertions.Expect(unit).ToContainTextAsync("Teaspoon (tsp)");
+        Assert.True(await unit.EvaluateAsync<bool>("field => field.scrollWidth <= field.clientWidth"), "The unit is cut off at 320 px.");
     }
 
     /// <summary>Clicks where the chevron is drawn, so the target is the whole field, and returns its combobox.</summary>
