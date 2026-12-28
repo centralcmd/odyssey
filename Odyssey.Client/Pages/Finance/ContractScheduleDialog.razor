@@ -17,7 +17,7 @@
 <OdsFormDialog Open="Open" OpenChanged="OpenChanged" Icon="event_repeat" Title="Scheduled transactions"
                Subtitle="Create this contract's payments ahead of time." ReturnFocusToId="@ReturnFocusToId"
                SubmitLabel="Save changes" SubmitIcon="check" SubmitDisabled="@(!CanSave)" OnSubmit="SaveAsync">
-    <div class="odc-sr-only" role="status">@(_loading ? "Loading scheduled transactions…" : null)</div>
+    <div class="odc-sr-only" role="status">@(_loading && _regionReady ? "Loading scheduled transactions…" : null)</div>
     <div id="@BodyId" class="con-sch-body" tabindex="-1">
         @if (_saved is null)
         {

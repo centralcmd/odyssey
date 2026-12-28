@@ -1,6 +1,7 @@
 @using Odyssey.Dtos.Finance
 @inject ITransactionsApiClient Transactions
 @inject ISnackbar Snackbar
+@inject IJSRuntime Js
 
 @*
     TransactionEditHost — opens the transaction dialog for a list's row menu: Edit, and Mark as paid / received
@@ -48,14 +49,14 @@
             if (await Transactions.GetAsync(transaction.TransactionId) is not { } latest)
             {
                 Snackbar.AddPersistentError(CreateTransactionDialog.NotLoadedMessage);
-                await OnSaved.InvokeAsync();
+                await ReloadAsync();
                 return;
             }
 
             if (settle && !TransactionStatusRules.IsUnpaid(latest.Status))
             {
                 Snackbar.Add($"This transaction is already marked as {(latest.Amount < 0 ? "paid" : "received")}.", Severity.Info);
-                await OnSaved.InvokeAsync();
+                await ReloadAsync();
                 return;
             }
 
@@ -68,5 +69,15 @@
         _key = Guid.NewGuid();
         _open = true;
         StateHasChanged();
+    }
+
+    // No dialog opens, so none returns focus: when the row leaves the list with its menu, the list takes it (WCAG 2.4.3).
+    private async Task ReloadAsync()
+    {
+        await OnSaved.InvokeAsync();
+        if (ListId is not null)
+        {
+            await Js.InvokeVoidAsync("odsFocusIfNowhere", ListId);
+        }
     }
 }

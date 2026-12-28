@@ -518,6 +518,29 @@ public class ContractSmartTagSurfaceTests
         Assert.NotEmpty(harness.Cut.FindAll(".odc-smarttags-toolbar"));
     }
 
+    /// <summary>The list stays mounted once drawn, so an emptied one that is read again says so, not that nothing matches.</summary>
+    [Fact]
+    public async Task Reading_again_from_an_empty_result_shows_loading()
+    {
+        var harness = Render(scoped: Envelope(items: [Transaction("Power", -10m)]));
+        var pending = new TaskCompletionSource<ApiResult<ContractSmartTagTransactionsResult>>();
+        SetupScoped(harness, Envelope(), search: "grid");
+        harness.Contracts
+            .Setup(c => c.ListSmartTagTransactionsAsync(ContractId, It.IsAny<int>(), It.IsAny<int>(),
+                "power", It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .Returns(pending.Task);
+        var field = harness.Cut.FindComponent<Odyssey.Client.Components.OdsSearchField>();
+        await harness.Cut.InvokeAsync(() => field.Instance.ValueChanged.InvokeAsync("grid"));
+        Assert.Contains("No matching transactions", harness.Cut.Markup, StringComparison.Ordinal);
+
+        var reading = harness.Cut.InvokeAsync(() => field.Instance.ValueChanged.InvokeAsync("power"));
+
+        Assert.NotEmpty(harness.Cut.FindAll(".odc-smarttags-loading"));
+        Assert.DoesNotContain("No matching transactions", harness.Cut.Markup, StringComparison.Ordinal);
+        pending.SetResult(ApiResult<ContractSmartTagTransactionsResult>.Success(Envelope(items: [Transaction("Power", -10m)]), HttpStatusCode.OK));
+        await reading;
+    }
+
     /// <summary>A match is rendered as one server page, with the footer pager over the total.</summary>
     [Fact]
     public void A_match_renders_one_server_page_with_a_pager()

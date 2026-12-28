@@ -366,7 +366,7 @@ public partial class AddTermDialog
     private NameSuggestion? MatchedSeries =>
         TermLabel.Key(_label) is { } key ? _nameSuggestions.FirstOrDefault(s => s.Key == key) : null;
 
-    /// <summary>The name field's help line: which of the two writes — join or start — is about to happen.</summary>
+    /// <summary>Renaming one entry of a series splits it: what stays behind, and that both are counted.</summary>
     private string? SplitWarning
     {
         get
@@ -389,6 +389,7 @@ public partial class AddTermDialog
         }
     }
 
+    /// <summary>The name field's help line: which of the two writes — join or start — is about to happen.</summary>
     private RenderFragment NameHelp => builder =>
     {
         if (MatchedSeries is { } matched)

@@ -142,18 +142,28 @@ public partial class CreateTransactionDialog
             return;
         }
 
+        // Before the first await: the dialog's name, its description and the focused amount all come from the row.
+        if (Transaction is { } row)
+        {
+            Fill(row);
+        }
+
         var user = await AuthenticationStateProvider.GetUserAsync();
         _canCreateContact = user.HasPermission(PermissionClaims.ContactsCreate);
         _canCreateTag = user.HasPermission(PermissionClaims.TransactionTagsCreate);
         ContactCreator.OnCreateFailed = OnContactCreateFailed;
         TagCreator.OnCreateFailed = OnTagCreateFailed;
 
-        _currencyCode = UserPreferences.DefaultCurrency ?? string.Empty;
+        if (!IsEdit)
+        {
+            _currencyCode = UserPreferences.DefaultCurrency ?? string.Empty;
+        }
+
         await Task.WhenAll(LoadAccounts(), LoadTransactionTags(), LoadContacts(), LoadCurrencies());
 
         if (Transaction is { } t)
         {
-            Fill(t);
+            _selectedAccount ??= _accounts.FirstOrDefault(a => a.AccountId == t.AccountId);
         }
         else if (DefaultAccountId is { } id)
         {

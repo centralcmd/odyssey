@@ -234,6 +234,7 @@ public sealed class ContractScheduleDialogTests : IAsyncLifetime
         var cut = RenderSchedule();
         Ready(cut);
         Assert.Equal("Old Account", Picker(cut).Selected?.Name);
+        Assert.Contains("Old Account", Picker(cut).Accounts.Select(a => a.Name));
         Assert.DoesNotContain("Transactions already created stay", cut.Markup, StringComparison.Ordinal);
 
         Set(cut, Ahead(cut).ValueChanged, (decimal?)null);

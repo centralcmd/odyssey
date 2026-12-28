@@ -42,6 +42,22 @@ public partial class RecreatePaymentsDialog
     // The API accepts "generated through" itself, but nothing is due after it, so that save would do nothing.
     private DateTime? LastDay => _saved?.GeneratedThrough?.AddDays(-1).ToDateTime(TimeOnly.MinValue);
 
+    // A status region that arrives with its text is often not read (WCAG 4.1.3), so the text follows a moment later.
+    private bool _regionReady;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await Task.Delay(100);
+            _regionReady = true;
+            if (_loading)
+            {
+                StateHasChanged();
+            }
+        }
+    }
+
     protected override Task OnInitializedAsync() => LoadAsync();
 
     private async Task LoadAsync()

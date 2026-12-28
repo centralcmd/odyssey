@@ -67,6 +67,22 @@ public partial class ContractScheduleDialog
             && ChosenAccountId == saved.Account?.AccountId
             && (_ahead == saved.AheadDays || (!_enabled && AheadDays is null)));
 
+    // A status region that arrives with its text is often not read (WCAG 4.1.3), so the text follows a moment later.
+    private bool _regionReady;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await Task.Delay(100);
+            _regionReady = true;
+            if (_loading)
+            {
+                StateHasChanged();
+            }
+        }
+    }
+
     protected override Task OnInitializedAsync() => LoadAsync();
 
     private async Task LoadAsync()
@@ -91,7 +107,8 @@ public partial class ContractScheduleDialog
         {
             _archivedCurrencies = [.. (await currencies).Where(c => c.Archived is not null).Select(c => c.CurrencyCode)];
             var rows = all.ValueOr([]);
-            _offered = [.. rows.Where(a => OdsAccountPicker.Problem(a, _archivedCurrencies) is null).OrderBy(a => a.Name)];
+            // The stored account stays listed when it can no longer be chosen, and says why.
+            _offered = [.. rows.Where(a => OdsAccountPicker.Problem(a, _archivedCurrencies) is null || a.AccountId == saved.Account?.AccountId).OrderBy(a => a.Name)];
             _enabled = saved.Enabled;
             _account = rows.FirstOrDefault(a => a.AccountId == saved.Account?.AccountId);
             _ahead = saved.AheadDays;

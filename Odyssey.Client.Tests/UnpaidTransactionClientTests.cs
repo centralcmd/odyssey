@@ -152,6 +152,22 @@ public sealed class UnpaidTransactionClientTests : IAsyncLifetime
         Assert.Equal((decimal)amount, body.Amount);
     }
 
+    /// <summary>Focus lands, and is read out, while the pickers still load: the dialog is complete about the row by then.</summary>
+    [Fact]
+    public void Mark_as_paid_is_named_described_and_filled_before_the_lists_have_loaded()
+    {
+        Mock.Get(ctx.Services.GetRequiredService<IAccountsApiClient>())
+            .Setup(a => a.ListAllAsync(It.IsAny<string?>(), It.IsAny<IReadOnlyCollection<string>?>(), It.IsAny<IReadOnlyCollection<string>?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .Returns(new TaskCompletionSource<ApiResult<List<ExistingAccount>>>().Task);
+
+        var (cut, _) = RenderDialog(Row(), settle: true);
+
+        var modal = cut.FindComponents<OdsModal>().Single(m => m.Instance.Class?.Contains("atm-dialog", StringComparison.Ordinal) == true).Instance;
+        Assert.NotNull(cut.Find($"#{modal.DescribedById}"));
+        Assert.DoesNotContain("Edit transaction", cut.Markup, StringComparison.Ordinal);
+        Assert.Equal("101.25", cut.FindComponent<OdsMoneyField>().Instance.Value);
+    }
+
     [Fact]
     public void Leaving_the_unpaid_status_empties_an_untouched_comment_and_going_back_restores_it()
     {
@@ -267,6 +283,8 @@ public sealed class UnpaidTransactionClientTests : IAsyncLifetime
         Assert.Empty(cut.FindComponents<CreateTransactionDialog>());
         cut.WaitForAssertion(() => Assert.Contains(message, cut.Markup, StringComparison.Ordinal));
         Assert.Equal(1, reloads());
+        // No dialog opened, so nothing else returns focus from the row that left.
+        Assert.Equal("the-list", Assert.Single(ctx.JSInterop.Invocations["odsFocusIfNowhere"]).Arguments[0]);
     }
 
     [Fact]
@@ -280,6 +298,8 @@ public sealed class UnpaidTransactionClientTests : IAsyncLifetime
         Assert.Empty(cut.FindComponents<CreateTransactionDialog>());
         cut.WaitForAssertion(() => Assert.Contains(CreateTransactionDialog.NotLoadedMessage, cut.Markup, StringComparison.Ordinal));
         Assert.Equal(1, reloads());
+        // No dialog opened, so nothing else returns focus from the row that left.
+        Assert.Equal("the-list", Assert.Single(ctx.JSInterop.Invocations["odsFocusIfNowhere"]).Arguments[0]);
     }
 
     // ── The embedded list ───────────────────────────────────────────────────────

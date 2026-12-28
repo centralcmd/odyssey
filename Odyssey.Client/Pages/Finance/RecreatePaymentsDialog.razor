@@ -15,7 +15,7 @@
 <OdsFormDialog Open="Open" OpenChanged="OpenChanged" Icon="restart_alt" Title="Create payments again" Subtitle="@ContractName"
                ReturnFocusToId="@ReturnFocusToId" SubmitLabel="Create again" SubmitIcon="restart_alt"
                SubmitDisabled="@(_saved is null)" OnSubmit="SaveAsync">
-    <div class="odc-sr-only" role="status">@(_loading ? "Loading scheduled transactions…" : null)</div>
+    <div class="odc-sr-only" role="status">@(_loading && _regionReady ? "Loading scheduled transactions…" : null)</div>
     <div id="@BodyId" class="con-sch-body" tabindex="-1">
         @if (_saved is null)
         {
