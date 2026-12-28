@@ -951,6 +951,8 @@
 .mud-input-required > .mud-input-control-input-container > .mud-input-label::after {
   margin-left: 2px; color: var(--mud-palette-error);
 }
+/* An OdsSelect showing the form's error keeps its `*`, though MudSelect is not told it is required then. */
+.odc-select-required .mud-input-label::after { content: "*"; margin-left: 2px; color: var(--mud-palette-error); }
 /* Drop the legend notch so the top border is continuous, and restyle the box.
    The surface fill goes on the input container (behind the text) — NOT on the
    border fieldset, which paints over the input and would hide the placeholder. */

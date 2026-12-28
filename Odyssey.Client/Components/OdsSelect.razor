@@ -37,10 +37,12 @@ else
                    Margin="Margin.Dense"
                    AdornmentText="@(HasPrefix ? Prefix : null)"
                    Adornment="@(HasPrefix ? Adornment.Start : Adornment.None)"
-                   HelperText="@(string.IsNullOrEmpty(Error) ? Help : null)"
-                   Error="@(!string.IsNullOrEmpty(Error))"
+                   HelperText="@(HasError ? null : Help)"
+                   Error="@HasError"
                    ErrorText="@Error"
-                   Required="@Required"
+                   ErrorId="@_errorId"
+                   Required="@MudRequired"
+                   RequiredError="@(Error ?? string.Empty)"
                    Disabled="@Disabled"
                    MaxHeight="360"
                    Class="@RootClass"
@@ -96,9 +98,18 @@ else
     /// </summary>
     [Parameter] public string? Prefix { get; set; }
 
+    private bool HasError => !string.IsNullOrEmpty(Error);
+
+    // Ties the error text to the combobox (aria-describedby); without one MudSelect draws the text unconnected.
+    private readonly string _errorId = $"odc-select-error-{Guid.NewGuid():N}";
+
+    // A required MudSelect checks itself on blur, and finding a value it clears the error the form gave it. So it is
+    // not told while the form's error stands on a value; the star and aria-required come from Required all the same.
+    private bool MudRequired => Required && !(HasError && !string.IsNullOrEmpty(Value));
+
     private bool HasPrefix => !string.IsNullOrEmpty(Prefix);
 
-    private string RootClass => string.Join(' ', new[] { "odc-select", HasPrefix ? "odc-select-prefixed" : null, Class }.Where(c => !string.IsNullOrEmpty(c)));
+    private string RootClass => string.Join(' ', new[] { "odc-select", HasPrefix ? "odc-select-prefixed" : null, Required ? "odc-select-required" : null, Class }.Where(c => !string.IsNullOrEmpty(c)));
 
     // The name a field without a visible Label needs: an explicit AriaLabel, else the prefix.
     private string? EffectiveAriaLabel => AriaLabel ?? (string.IsNullOrEmpty(Label) && HasPrefix ? Prefix : null);
@@ -109,11 +120,26 @@ else
     [Parameter(CaptureUnmatchedValues = true)]
     public Dictionary<string, object>? UserAttributes { get; set; }
 
-    // MudSelect hands its attributes to whichever element is the combobox, so the name goes in as one of them.
-    // Left out when there is none: the key alone would stop MudSelect naming the field after its Label.
-    private Dictionary<string, object>? SelectAttributes => EffectiveAriaLabel is { Length: > 0 } name
-        ? new Dictionary<string, object>(UserAttributes ?? []) { ["aria-label"] = name }
-        : UserAttributes;
+    // MudSelect hands its attributes to whichever element is the combobox. The name is left out when there is none:
+    // the key alone would stop MudSelect naming the field after its Label.
+    private Dictionary<string, object> SelectAttributes
+    {
+        get
+        {
+            var attributes = new Dictionary<string, object>(UserAttributes ?? []);
+            if (EffectiveAriaLabel is { Length: > 0 } name)
+            {
+                attributes["aria-label"] = name;
+            }
+
+            if (Required)
+            {
+                attributes["aria-required"] = "true";
+            }
+
+            return attributes;
+        }
+    }
 
     private static string? IconStyle(OdsOption option) =>
         string.IsNullOrEmpty(option.IconColor) ? null : $"color:{OdsGlyphInk.Glyph(option.IconColor)};";

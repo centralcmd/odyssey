@@ -28,6 +28,8 @@ public class OdsSelectClosedFieldTests
         [Parameter] public string? Label { get; set; } = "Format";
         [Parameter] public string? AriaLabel { get; set; }
         [Parameter] public string? Id { get; set; }
+        [Parameter] public bool Required { get; set; }
+        [Parameter] public string? Error { get; set; }
 
         protected override void BuildRenderTree(RenderTreeBuilder builder)
         {
@@ -40,6 +42,8 @@ public class OdsSelectClosedFieldTests
             builder.AddComponentParameter(5, nameof(OdsSelect.Prefix), Prefix);
             builder.AddComponentParameter(6, nameof(OdsSelect.AriaLabel), AriaLabel);
             builder.AddComponentParameter(7, nameof(OdsSelect.Id), Id);
+            builder.AddComponentParameter(8, nameof(OdsSelect.Required), Required);
+            builder.AddComponentParameter(9, nameof(OdsSelect.Error), Error);
             builder.CloseComponent();
         }
     }
@@ -134,5 +138,48 @@ public class OdsSelectClosedFieldTests
         var cut = ctx.Render<Host>(p => p.Add(h => h.Value, value).Add(h => h.Id, "bk-f-format"));
 
         Assert.NotNull(Assert.Single(cut.FindAll("#bk-f-format")).QuerySelector("[role=combobox]"));
+    }
+
+    /// <summary>A required MudSelect checks itself on blur, which must not clear an error the form still holds.</summary>
+    [Theory]
+    [InlineData("paperback", true)]
+    [InlineData("paperback", false)]
+    [InlineData("", true)]
+    public async Task Leaving_the_field_keeps_the_forms_error_and_ties_it_to_the_combobox(string value, bool required)
+    {
+        await using var ctx = NewContext();
+        var cut = ctx.Render<Host>(p => p
+            .Add(h => h.Value, value)
+            .Add(h => h.Required, required)
+            .Add(h => h.Error, "Pick another format."));
+
+        await cut.Find(".mud-select").FocusOutAsync();
+
+        var combobox = cut.Find("[role=combobox]");
+        Assert.Equal("true", combobox.GetAttribute("aria-invalid"));
+        Assert.Equal(required ? "true" : "false", combobox.GetAttribute("aria-required"));
+        Assert.Contains("Pick another format.", cut.Find($"#{combobox.GetAttribute("aria-describedby")}").TextContent);
+    }
+
+    [Fact]
+    public async Task A_corrected_field_drops_its_error_and_an_emptied_required_one_still_says_so()
+    {
+        await using var ctx = NewContext();
+        var cut = ctx.Render<Host>(p => p
+            .Add(h => h.Value, "paperback")
+            .Add(h => h.Required, true)
+            .Add(h => h.Error, "Pick another format."));
+        await cut.Find(".mud-select").FocusOutAsync();
+
+        cut.Render(p => p.Add(h => h.Value, "other").Add(h => h.Error, null));
+        await cut.Find(".mud-select").FocusOutAsync();
+
+        Assert.Equal("false", cut.Find("[role=combobox]").GetAttribute("aria-invalid"));
+        Assert.DoesNotContain("Pick another format.", cut.Markup);
+
+        cut.Render(p => p.Add(h => h.Value, ""));
+        await cut.Find(".mud-select").FocusOutAsync();
+
+        Assert.Equal("true", cut.Find("[role=combobox]").GetAttribute("aria-invalid"));
     }
 }
