@@ -8,6 +8,20 @@ automatically by [release-please](https://github.com/googleapis/release-please) 
 Entries start at 0.16.0; releases before it are recorded only in the
 [GitHub tags](https://github.com/centralcmd/odyssey/tags).
 
+## [0.62.0](https://github.com/centralcmd/odyssey/compare/v0.61.2...v0.62.0) (2026-12-28)
+
+
+### Features
+
+* **client:** download a podcast episode from its card menu ([#786](https://github.com/centralcmd/odyssey/issues/786)) ([41b3c81](https://github.com/centralcmd/odyssey/commit/41b3c81730621fd831f116101d9e0c26a213970a))
+* create a contract's expected payments ahead of time ([#790](https://github.com/centralcmd/odyssey/issues/790)) ([78803f2](https://github.com/centralcmd/odyssey/commit/78803f2b021d205630a3d58c94709d085ac8332a))
+
+
+### Bug Fixes
+
+* **client:** left-align the selected value in dropdown fields ([#788](https://github.com/centralcmd/odyssey/issues/788)) ([98120fb](https://github.com/centralcmd/odyssey/commit/98120fbeda2f61379f18f755aea13cdbf3d3e47a))
+* **client:** show the dropdown arrow and drop the book dialog's dividers ([#789](https://github.com/centralcmd/odyssey/issues/789)) ([8b342c4](https://github.com/centralcmd/odyssey/commit/8b342c44ac77babb72d3209f3c95782ba8715acb))
+
 ## [0.61.2](https://github.com/centralcmd/odyssey/compare/v0.61.1...v0.61.2) (2026-12-22)
 
 
