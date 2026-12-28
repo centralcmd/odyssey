@@ -1,0 +1,198 @@
+@using Odyssey.Dtos.Finance
+@inject TimeProvider Time
+
+@*
+    ContractScheduleSection — the Scheduled transactions section of a contract record (issue #777; design system ·
+    ContractSchedule). It REPORTS: turning the schedule on, changing it and creating payments again live in the record's ⋯
+    menu, so the only buttons here are the fix on a hold and the retry on a failed read.
+
+    The first matching state wins: Loading (first read only), Error, Off, OnHold, NothingToSchedule, Creating, On. A
+    later read, failed or not, never takes the tiles or the table away.
+*@
+
+<div class="con-section">
+    <OdsSectionDivider Label="Scheduled transactions" Meta="@Meta" HeadingId="@HeadingId" />
+    @if (View is null || (View.Schedule is null && !View.Failed))
+    {
+        <div aria-busy="true"><OdsSkeleton Lines="3" /></div>
+    }
+    else
+    {
+        @if (View.Failed)
+        {
+            <OdsProblemAlert Severity="OdsSeverity.Error" Live="OdsAlertLive.None"
+                             Title="Couldn't load scheduled transactions" Detail="The rest of the contract is not affected."
+                             ActionLabel="Try again" ActionIcon="refresh" OnAction="OnRetry" />
+        }
+        @if (View.Schedule is { Enabled: false } off)
+        {
+            <OdsEmptyLine>
+                @(CanWrite ? "Off. Choose Scheduled transactions in this contract's menu to create its payments ahead of time." : "Off for this contract.")
+                @(off.GeneratedThrough is null ? null : " Payments already created stay in the account.")
+            </OdsEmptyLine>
+        }
+        else if (View.Schedule is { } schedule)
+        {
+            @if (Hold is { } hold)
+            {
+                <div id="@FixId(Contract.ContractId)">
+                    <OdsProblemAlert Severity="OdsSeverity.Warning" Live="OdsAlertLive.None" Title="@hold.Title" Detail="@hold.Detail"
+                                     ActionLabel="@FixLabel(hold.Fix)" ActionIcon="@(hold.Fix == ContractScheduleText.Fix.Account ? "edit" : "arrow_forward")"
+                                     OnAction="@(hold.Fix == ContractScheduleText.Fix.Account ? OnChooseAccount : OnSetExchangeRate)" />
+                </div>
+            }
+            <OdsInfoTileGrid>
+                <OdsInfoTile Icon="@AccountIcon" IconColor="@AccountColor" IconSoft="@AccountSoft" Label="Account"
+                             ValueVariant="OdsInfoTileVariant.Text" WrapValue="true" Foot="@OdsInfoTile.Caption(AccountFoot)">
+                    <Value>@(schedule.Account?.Name ?? "None")</Value>
+                </OdsInfoTile>
+                <OdsInfoTile Icon="date_range" Label="Created ahead" ValueVariant="OdsInfoTileVariant.Text">
+                    <Value>@ContractScheduleText.Days(schedule.AheadDays)</Value>
+                </OdsInfoTile>
+                <OdsInfoTile Icon="event_available" Label="Created through"
+                             ValueVariant="@(schedule.GeneratedThrough is null ? OdsInfoTileVariant.Text : OdsInfoTileVariant.Sm)">
+                    <Value>@(schedule.GeneratedThrough is { } through ? OdsDates.Long(through) : "Not yet")</Value>
+                </OdsInfoTile>
+                <OdsInfoTile Icon="update" Label="Last checked" ValueVariant="OdsInfoTileVariant.Text">
+                    <Value>
+                        @if (schedule.LastRunAtUtc is { } run)
+                        {
+                            <OdsRelativeTime Value="@(new DateTimeOffset(DateTime.SpecifyKind(run, DateTimeKind.Utc)))" />
+                        }
+                        else
+                        {
+                            @("Not yet")
+                        }
+                    </Value>
+                </OdsInfoTile>
+            </OdsInfoTileGrid>
+            @if (schedule.Series.Count == 0)
+            {
+                <OdsEmptyLine Text="No recurring amount to schedule. Add a term with an amount and an interval." />
+            }
+            else
+            {
+                @if (Hold is null && View.Progress == ContractScheduleView.Wait.Creating)
+                {
+                    <div class="odc-recordsection-notice">
+                        <OdsMIcon Name="hourglass_top" />
+                        <div class="odc-recordsection-notice-body">Creating transactions. This can take a minute.</div>
+                    </div>
+                }
+                else if (Hold is null && View.Progress == ContractScheduleView.Wait.Slow)
+                {
+                    <OdsProblemAlert Severity="OdsSeverity.Info" Live="OdsAlertLive.None"
+                                     Title="Still creating transactions" Detail="This is taking longer than usual. Try again later."
+                                     ActionLabel="Refresh" ActionIcon="refresh" OnAction="OnRetry" />
+                }
+                <div class="con-tbl-frame odc-scroll" role="region" tabindex="0"
+                     aria-label="@($"Scheduled transactions by term, {Contract.Name}")">
+                    <table class="trm-tbl" aria-label="Scheduled transactions by term">
+                        <thead>
+                            <tr>
+                                <th scope="col">Term</th>
+                                <th scope="col">Next payment</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var series in schedule.Series)
+                            {
+                                <tr @key="series.TermId">
+                                    <td>
+                                        <div class="trm-row-kind-name">@ContractScheduleText.TermName(series)</div>
+                                        @if (series.BlocksSchedule)
+                                        {
+                                            <div class="trm-row-note con-sch-blocks">Stops this contract</div>
+                                        }
+                                    </td>
+                                    <td>
+                                        <div class="trm-row-kind-name">@(series.NextDueDate is { } due ? OdsDates.Long(due) : "None")</div>
+                                        @if (IsBeyondWindow(series, schedule))
+                                        {
+                                            <div class="trm-row-note">Created when it is within @ContractScheduleText.Days(schedule.AheadDays)</div>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (schedule.GeneratedThrough is { } created)
+                {
+                    <p class="con-sch-note">
+                        Changes to existing terms apply to payments after @OdsDates.Long(created). Deleting a term and adding it again creates its payments again.
+                        @(CanWrite && ContractScheduleText.CanCreateAgain(schedule, Today) ? "Use Create payments again for earlier ones." : null)
+                    </p>
+                }
+            }
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ExistingContract Contract { get; set; } = default!;
+
+    /// <summary>The page's reading of the schedule; <c>null</c> before the first one starts.</summary>
+    [Parameter] public ContractScheduleView? View { get; set; }
+
+    /// <summary>
+    /// The schedule's account as the page's own list has it, for the number and currency the schedule does not carry.
+    /// <c>null</c> without <c>accounts.read</c>.
+    /// </summary>
+    [Parameter] public ExistingAccount? Account { get; set; }
+
+    /// <summary><c>contracts.update</c> and <c>transactions.create</c>: both are needed to change a schedule.</summary>
+    [Parameter] public bool CanWrite { get; set; }
+
+    [Parameter] public bool CanReadExchangeRates { get; set; }
+
+    /// <summary><i>Try again</i> after a failed read, <i>Refresh</i> after a long wait.</summary>
+    [Parameter] public EventCallback OnRetry { get; set; }
+
+    [Parameter] public EventCallback OnChooseAccount { get; set; }
+
+    [Parameter] public EventCallback OnSetExchangeRate { get; set; }
+
+    /// <summary>The section heading: where focus goes when the button that had it disappears.</summary>
+    public static string HeadingIdFor(Guid contractId) => $"con-{contractId}-schedule";
+
+    /// <summary>The hold's block, for returning focus to its button.</summary>
+    public static string FixId(Guid contractId) => $"con-{contractId}-schedule-fix";
+
+    private string HeadingId => HeadingIdFor(Contract.ContractId);
+
+    private DateOnly Today => DateOnly.FromDateTime(Time.GetUtcNow().UtcDateTime);
+
+    private ContractScheduleText.Hold? Hold =>
+        View?.Schedule is { } schedule ? ContractScheduleText.HoldFor(schedule, Contract.Status) : null;
+
+    private string? Meta => View switch
+    {
+        null or { Failed: true } or { Schedule: null } => null,
+        { Schedule.Enabled: false } => "Off",
+        _ => Hold is null ? "On" : "On hold",
+    };
+
+    private string? FixLabel(ContractScheduleText.Fix fix) => fix switch
+    {
+        ContractScheduleText.Fix.Account when CanWrite => "Choose account",
+        ContractScheduleText.Fix.ExchangeRate when CanReadExchangeRates => "Set exchange rate",
+        _ => null,
+    };
+
+    // Compared with the window, not with GeneratedThrough, which lags until the worker has run.
+    private bool IsBeyondWindow(ContractScheduleSeries series, ExistingContractTransactionSchedule schedule) =>
+        Hold is null && series.NextDueDate is { } due && due > Today.AddDays(schedule.AheadDays);
+
+    private AccountType? AccountType => View?.Schedule?.Account?.Type;
+
+    private string AccountIcon => AccountType is { } type ? AccountTypeVisuals.MaterialIcon(type) : "account_balance";
+
+    private string? AccountColor => AccountType is { } type ? AccountTypeVisuals.FgColor(type) : null;
+
+    private string? AccountSoft => AccountType is { } type ? AccountTypeVisuals.BgColor(type) : null;
+
+    private string? AccountFoot => Account is null
+        ? null
+        : string.Join(" · ", new[] { Account.AccountNumber, Account.CurrencyCode }.Where(part => !string.IsNullOrWhiteSpace(part)));
+}

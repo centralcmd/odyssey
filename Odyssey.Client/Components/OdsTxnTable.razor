@@ -18,6 +18,7 @@
 *@
 
 @using Odyssey.Dtos.Finance
+@using Odyssey.Client.Pages.Finance
 
 <OdsRecordTable TRow="ExistingTransaction"
                 Rows="@Rows"
@@ -55,11 +56,13 @@
     // The leading avatar (issue #279): the glyph is the server-resolved DisplayIcon — the first tag,
     // by name, with an icon — while the TONE still encodes direction (mint income / coral expense).
     // Decorative: the Tag column names the tags in text and the signed amount carries the direction.
+    // An expected payment (Scheduled, Overdue) has moved no money, so its avatar is neutral and its amount muted;
+    // the sign and the status word carry the meaning.
     // Glyph() treats a key this client's catalogue lacks (a newer server, a stale cache) as default.
     private RenderFragment<ExistingTransaction> LeadingTemplate => t =>
         @<OdsAvatar Icon="@TagIcons.Glyph(t.DisplayIcon)"
-                    Bg="@(t.Amount >= 0 ? "var(--finance-income-soft)" : "var(--finance-expense-soft)")"
-                    Fg="@(t.Amount >= 0 ? "var(--finance-income)" : "var(--finance-expense)")" />;
+                    Bg="@(TransactionStatusRules.IsUnpaid(t.Status) ? null : t.Amount >= 0 ? "var(--finance-income-soft)" : "var(--finance-expense-soft)")"
+                    Fg="@(TransactionStatusRules.IsUnpaid(t.Status) ? null : t.Amount >= 0 ? "var(--finance-income)" : "var(--finance-expense)")" />;
 
     // The canonical column set. Account is dropped when HideAccount is set.
     private List<OdsRecordColumn<ExistingTransaction>> BuildColumns()
@@ -105,21 +108,21 @@
         {
             Key = "status", HeaderText = "Status", Sortable = true, SortType = OdsSortType.Status,
             SortValue = t => (int)t.Status,
-            Cell = (t, ctx) => @<OdsChip Tone="@StatusTone(t.Status)" Dot="true">@t.Status</OdsChip>
+            Cell = (t, ctx) => @<OdsChip Tone="@TransactionStatusVisuals.Info(t.Status).Tone" Dot="true">@TransactionStatusVisuals.Info(t.Status).Label</OdsChip>
         });
 
         columns.Add(new()
         {
             Key = "amount", HeaderText = "Amount", Sortable = true, Align = OdsAlign.End, SortType = OdsSortType.Number,
             SortValue = t => t.Amount,
-            Cell = (t, ctx) => @<span class="ods-signed @(t.Amount >= 0 ? "income" : "expense")">@SignedAmount(t)</span>
+            Cell = (t, ctx) => @<span class="ods-signed @(TransactionStatusRules.IsUnpaid(t.Status) ? "expected" : t.Amount >= 0 ? "income" : "expense")">@SignedAmount(t)</span>
         });
 
         columns.Add(new()
         {
             Key = "date", HeaderText = "Date", Sortable = true, Align = OdsAlign.End, CellClass = "odc-rec-muted", SortType = OdsSortType.Date,
             SortValue = t => t.TimeStamp,
-            Cell = (t, ctx) => @<text>@OdsDates.Long(t.TimeStamp.ToLocalTime())</text>
+            Cell = (t, ctx) => @<text>@OdsDates.Long(TransactionStatusVisuals.Day(t))</text>
         });
 
         return columns;

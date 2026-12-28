@@ -139,6 +139,7 @@ public partial class AccountsPage
     {
         _problemsOpen = state.ProblemsOpen;
         _overviewOpen = state.OverviewOpen;
+        _showUnpaid = state.ShowUnpaid;
         _searchOpen = state.SearchOpen;
         _searchString = state.Search ?? string.Empty;
         _typeFilter = _typeOptions.KnownValues(state.TypeFilter);
@@ -151,6 +152,7 @@ public partial class AccountsPage
     {
         ProblemsOpen = _problemsOpen,
         OverviewOpen = _overviewOpen,
+        ShowUnpaid = _showUnpaid,
         SearchOpen = _searchOpen,
         Search = _searchString,
         TypeFilter = [.. _typeFilter],
@@ -160,10 +162,24 @@ public partial class AccountsPage
         BatchSize = _batch,
     };
 
+    // Scheduled and overdue rows in the Transactions sections: one choice for all accounts.
+    private bool _showUnpaid = true;
+
+    // What each expanded account's section last loaded. The account's own count leaves these rows out.
+    private readonly Dictionary<Guid, (int Scheduled, int Overdue)> _unpaidCounts = [];
+
+    private string TransactionsMeta(ExistingAccount account)
+    {
+        var (scheduled, overdue) = _unpaidCounts.GetValueOrDefault(account.AccountId);
+        var text = $"{account.TransactionCount} transaction{(account.TransactionCount == 1 ? "" : "s")}";
+        return TransactionStatusVisuals.UnpaidText(scheduled, overdue) is { } unpaid ? $"{text} · {unpaid}" : text;
+    }
+
     private void PersistPageState() => PageState.QueueSave(PageStateKey, BuildPageState());
 
     private void OnProblemsToggled(bool open) { _problemsOpen = open; PersistPageState(); }
     private void OnOverviewToggled(bool open) { _overviewOpen = open; PersistPageState(); }
+    private void OnShowUnpaidChanged(bool show) { _showUnpaid = show; PersistPageState(); }
     private void OnSearchToggled(bool open) { _searchOpen = open; PersistPageState(); }
 
     // Value change persists + keeps the box current; the server refetch is debounced via the field's
@@ -190,6 +206,7 @@ public partial class AccountsPage
     {
         public bool ProblemsOpen { get; set; } = true;
         public bool OverviewOpen { get; set; } = true;
+        public bool ShowUnpaid { get; set; } = true;
         public bool SearchOpen { get; set; } = true;
         public string Search { get; set; } = string.Empty;
         public List<string> TypeFilter { get; set; } = [];

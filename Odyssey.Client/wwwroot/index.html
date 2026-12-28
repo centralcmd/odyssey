@@ -380,6 +380,16 @@
                 }
             });
         };
+        window.odsFocusIfNowhere = function (id) {
+            // A row was deleted with its menu: focus fell to <body> once the list reloaded, so the list's own
+            // container takes it (WCAG 2.4.3). Two frames, so a closing menu has handed focus back first.
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+                const active = document.activeElement;
+                if (active && active !== document.body) return;
+                const el = document.getElementById(id);
+                if (el) el.focus();
+            }));
+        };
         window.odsFocusSectionHeading = function (id) {
             // Focus a section's heading after the control that had focus went away (a Retry that succeeded,
             // issue #437 AC 24); the heading takes tabindex -1 so it can hold focus without joining the tab order.
@@ -678,14 +688,16 @@
             // focus the first focusable control inside the topmost dialog body, skipping
             // the header close button. Two rAFs let MudBlazor's own focus trap run first
             // so this override lands the focus. No-ops for bodyless viewer modals and when
-            // a field already grabbed focus.
+            // a field already grabbed focus. A control marked autofocus wins over the first one: the
+            // browser ignores the attribute on inserted content, so it is honoured here.
             const FOCUSABLE = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
             requestAnimationFrame(function () {
                 requestAnimationFrame(function () {
                     const bodies = document.querySelectorAll('.ods-modal-body');
                     const body = bodies[bodies.length - 1];
                     if (!body || body.contains(document.activeElement)) return;
-                    const el = Array.from(body.querySelectorAll(FOCUSABLE)).find(function (e) { return e.offsetParent !== null; });
+                    const candidates = Array.from(body.querySelectorAll(FOCUSABLE)).filter(function (e) { return e.offsetParent !== null; });
+                    const el = candidates.find(function (e) { return e.hasAttribute('autofocus'); }) || candidates[0];
                     if (el) el.focus();
                 });
             });

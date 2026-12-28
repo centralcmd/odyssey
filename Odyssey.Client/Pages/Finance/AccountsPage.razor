@@ -305,10 +305,13 @@
                         @if (_canReadTransactions)
                         {
                             <OdsRecordSection Class="acct-section" Label="Transactions"
-                                              Meta="@($"{account.TransactionCount} transaction{(account.TransactionCount == 1 ? "" : "s")}")">
+                                              Meta="@TransactionsMeta(account)">
                                 <AccountTransactionsSection @key="@($"txns:{account.AccountId}")"
                                                             AccountId="@account.AccountId"
                                                             Chrome="false"
+                                                            ShowUnpaid="_showUnpaid"
+                                                            ShowUnpaidChanged="OnShowUnpaidChanged"
+                                                            OnUnpaidCounted="@(counts => { _unpaidCounts[account.AccountId] = counts; })"
                                                             OnChanged="GetAccounts" />
                             </OdsRecordSection>
                         }

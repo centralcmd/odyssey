@@ -14,32 +14,24 @@
     <Title>Transactions</Title>
     <Count>@_transactions.Count</Count>
     <ChildContent>
-        @if (_isLoading)
+        @if (_isLoading && !_loaded)
         {
             <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
         }
-        else if (_transactions.Count == 0)
-        {
-            <OdsEmptyLine Text="No transactions fall within this budget's period yet." />
-        }
-        else if (Chrome)
-        {
-            @TransactionTableFragment
-        }
         else
         {
-            @* The bare form frames the table alone, so an empty section shows its line unframed. *@
-            <div class="acct-table-frame odc-scroll">@TransactionTableFragment</div>
+            @* A reload keeps the list mounted: it hosts the dialog whose save caused it. The bare form frames the
+               table alone, so an empty section shows its line unframed. A row carries the SAME action menu it does on
+               the Transactions page. *@
+            <TransactionListView Rows="_transactions" Loading="_isLoading" OnChanged="ReloadAsync"
+                                 FrameClass="@(Chrome ? null : "acct-table-frame odc-scroll")">
+                <EmptyContent><OdsEmptyLine Text="No transactions fall within this budget's period yet." /></EmptyContent>
+            </TransactionListView>
         }
     </ChildContent>
 </OdsCollapsible>
 
 @code {
-    // The shared embedded ledger (matched transactions span accounts, so the Account column stays). A row
-    // carries the SAME action menu it does on the Transactions page.
-    private RenderFragment TransactionTableFragment =>
-        @<TransactionListView Rows="_transactions" OnChanged="ReloadAsync" />;
-
     [Parameter] public DateTime StartDate { get; set; }
     [Parameter] public DateTime EndDate { get; set; }
 
@@ -62,6 +54,7 @@
 
     private List<ExistingTransaction> _transactions = [];
     private bool _isLoading;
+    private bool _loaded;
     private bool _isOpen = false;
 
     // Identifies the tag/date inputs of the last successful load so we can refetch
@@ -105,9 +98,12 @@
         }
 
         _isLoading = true;
+        StateHasChanged();
         var signature = CurrentSignature;
 
         var result = await Transactions.ListAllAsync(
+            // The rows sit under a count of real transactions, so expected payments are not asked for.
+            statuses: TransactionStatusVisuals.PostedValues,
             tagIds: [.. TagIds.Select(id => id.ToString())],
             // The budget's count reads the whole end day (PeriodBounds); `to` is an inclusive instant,
             // so it is the period's last instant rather than the end date's midnight (issue #238).
@@ -122,6 +118,7 @@
         }
 
         _isLoading = false;
+        _loaded = true;
         StateHasChanged();
     }
 }

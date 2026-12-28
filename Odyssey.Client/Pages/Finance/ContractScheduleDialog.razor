@@ -1,0 +1,69 @@
+@using Odyssey.Dtos.Finance
+@inject IContractsApiClient Contracts
+@inject IAccountsApiClient Accounts
+@inject IReferenceDataCache ReferenceData
+@inject ISnackbar Snackbar
+@inject IJSRuntime Js
+
+@*
+    ContractScheduleDialog — turns a contract's scheduled transactions on or off, and sets their account and window
+    (issue #777; design system · ContractScheduleModal).
+
+    It reads the schedule when it opens instead of taking the section's copy, because the worker changes the version at
+    every run. For the same reason a 409 is first read again: when only the worker wrote, the save is retried once,
+    unseen; when a person did, their values are shown and the next save replaces them.
+*@
+
+<OdsFormDialog Open="Open" OpenChanged="OpenChanged" Icon="event_repeat" Title="Scheduled transactions"
+               Subtitle="Create this contract's payments ahead of time." ReturnFocusToId="@ReturnFocusToId"
+               SubmitLabel="Save changes" SubmitIcon="check" SubmitDisabled="@(!CanSave)" OnSubmit="SaveAsync">
+    <div class="odc-sr-only" role="status">@(_loading ? "Loading scheduled transactions…" : null)</div>
+    <div id="@BodyId" class="con-sch-body" tabindex="-1">
+        @if (_saved is null)
+        {
+            @if (_loading)
+            {
+                <OdsSkeleton Lines="1" Height="var(--control-h)" />
+                <OdsSkeleton Lines="1" Height="var(--control-h)" />
+                <OdsSkeleton Lines="1" Height="var(--control-h)" />
+            }
+            else
+            {
+                <OdsProblemAlert Severity="OdsSeverity.Error" Title="Couldn't load scheduled transactions"
+                                 ActionLabel="Try again" ActionIcon="refresh" OnAction="LoadAsync" />
+            }
+        }
+        else
+        {
+            @if (_conflict is { } conflict)
+            {
+                <OdsAlert Severity="Severity.Error" Live="OdsAlertLive.Alert">@conflict</OdsAlert>
+            }
+            <div class="con-sch-field">
+                <OdsSwitch Label="Create transactions ahead of time" Checked="_enabled" CheckedChanged="@(on => _enabled = on)"
+                           AriaDescribedBy="@EffectId" />
+                <div id="@EffectId" role="status">
+                    @if (_saved.Enabled && !_enabled)
+                    {
+                        <OdsAlert Severity="Severity.Info" Live="OdsAlertLive.None">Transactions already created stay. Delete the ones you don't want.</OdsAlert>
+                    }
+                </div>
+            </div>
+            @if (CanReadAccounts)
+            {
+                <OdsAccountPicker Id="@AccountId" Accounts="_offered" Selected="_account" SelectedChanged="PickAccount"
+                                  ArchivedCurrencies="_archivedCurrencies" Required="_enabled" Error="@_accountError"
+                                  Help="Amounts in another currency are converted at the latest rate. You can correct them later." />
+            }
+            else
+            {
+                <OdsFieldShell Label="Account">
+                    <span class="mud-text-secondary">You need access to accounts to choose one.</span>
+                </OdsFieldShell>
+            }
+            <OdsNumberField Id="@AheadId" Label="Create ahead" Unit="days" Required="_enabled"
+                            Min="ContractScheduleRules.MinAheadDays" Max="ContractScheduleRules.MaxAheadDays" Step="1"
+                            Value="_ahead" ValueChanged="PickAhead" Error="@_aheadError" Help="@AheadHelp" />
+        }
+    </div>
+</OdsFormDialog>

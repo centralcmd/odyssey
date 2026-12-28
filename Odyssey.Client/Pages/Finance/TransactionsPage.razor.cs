@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.JSInterop;
 using MudBlazor;
 using Odyssey.Client.Authorization;
 using Odyssey.Client.Components;
@@ -13,6 +14,7 @@ namespace Odyssey.Client.Pages.Finance;
 public partial class TransactionsPage
 {
     [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
+    [Inject] private IJSRuntime Js { get; set; } = default!;
 
     private List<ExistingTransaction> _transactions = new();
     // Server-computed rollup backing the overview breakdown + header count/totals (issue #372). It
@@ -104,12 +106,7 @@ public partial class TransactionsPage
     internal static OdsOption MerchantOption(ExistingContact contact) => OdsContactOptions.From(contact);
 
     // One definition for each "By …" tile and its filter, so both wear one glyph and tone.
-    private static readonly OdsBreakdownDef<TransactionStatus>[] StatusDefs =
-    [
-        new(TransactionStatus.New, "New", "info", "fiber_new"),
-        new(TransactionStatus.Approved, "Approved", "income", "check_circle"),
-        new(TransactionStatus.Flagged, "Flagged", "expense", "flag"),
-    ];
+    private static readonly OdsBreakdownDef<TransactionStatus>[] StatusDefs = TransactionStatusVisuals.BreakdownDefs;
 
     private static readonly OdsBreakdownDef<string>[] DirectionDefs =
     [
@@ -125,6 +122,8 @@ public partial class TransactionsPage
         {
             TransactionStatus.Approved => c.Approved,
             TransactionStatus.Flagged => c.Flagged,
+            TransactionStatus.Scheduled => c.Scheduled,
+            TransactionStatus.Overdue => c.Overdue,
             _ => c.New,
         },
         StatusDefs);
@@ -141,6 +140,11 @@ public partial class TransactionsPage
     private int TotalCount => _summary?.TotalTransactions ?? 0;
     private decimal TotalIn => _summary?.TotalIn ?? 0m;
     private decimal TotalOut => _summary?.TotalOut ?? 0m;
+
+    /// <summary>Expected payments are in no figure of the sub-line, so it names them after the figures.</summary>
+    private string? UnpaidText => _summary?.CountsByStatus is { } c
+        ? TransactionStatusVisuals.UnpaidText(c.Scheduled, c.Overdue)
+        : null;
 
     private static string Money(decimal value) => OdsMoney.Format(value, currencyCode: null);
 
@@ -370,7 +374,8 @@ public partial class TransactionsPage
     // The row menu is shared with the three embedded ledgers (TransactionRowMenu), so a row offers
     // the same actions wherever it is rendered.
     private IReadOnlyList<OdsMenuItem> BuildActions(ExistingTransaction t, OdsRecordActionContext ctx) =>
-        TransactionRowMenu.Build(this, t, ctx, _canUpdate, _canDelete, EditClickedAsync, SetStatus, CopyId,
+        TransactionRowMenu.Build(this, t, ctx, _canUpdate, _canDelete,
+            row => EditClickedAsync(row, ctx.MenuTriggerId), SetStatus, row => SettleClickedAsync(row, ctx.MenuTriggerId), CopyId,
             _canUploadFiles || _canDownloadFiles ? AttachAsync : null);
 
     // ── Attach documents (row menu) ──────────────────────────────────────────
@@ -405,22 +410,15 @@ public partial class TransactionsPage
         _createOpen = true;
     }
 
-    private ExistingTransaction? _editTransaction;
-    private Guid _editTransactionKey;
-    private bool _editTransactionOpen;
+    private const string ListId = "transactions-list";
 
-    private Task EditClickedAsync(ExistingTransaction t)
-    {
-        if (!_canUpdate)
-        {
-            return Task.CompletedTask;
-        }
+    private TransactionEditHost _editHost = default!;
 
-        _editTransaction = t;
-        _editTransactionKey = Guid.NewGuid();
-        _editTransactionOpen = true;
-        return Task.CompletedTask;
-    }
+    private Task EditClickedAsync(ExistingTransaction t, string menuTriggerId) =>
+        _canUpdate ? _editHost.EditAsync(t, menuTriggerId) : Task.CompletedTask;
+
+    private Task SettleClickedAsync(ExistingTransaction t, string menuTriggerId) =>
+        _canUpdate ? _editHost.SettleAsync(t, menuTriggerId) : Task.CompletedTask;
 
     private async Task HandleDelete(object key)
     {
@@ -435,12 +433,13 @@ public partial class TransactionsPage
             return;
         }
 
-        if ((await Transactions.DeleteAsync(transaction.TransactionId)).Toast(Snackbar, "Delete failed", "Transaction deleted."))
-        {
-            // Full refresh, not a local Remove: the delete changes the total, so the pager and the
-            // current page have to be re-fetched or the page renders short against a stale count.
-            await RefreshAsync();
-        }
+        // Refreshed after a failure too: a refused delete (409) means the row changed under it.
+        (await Transactions.DeleteAsync(transaction.TransactionId))
+            .Toast(Snackbar, "Delete failed", TransactionStatusVisuals.DeletedMessage(transaction), requireInteraction: true);
+        // Full refresh, not a local Remove: the delete changes the total, so the pager and the
+        // current page have to be re-fetched or the page renders short against a stale count.
+        await RefreshAsync();
+        await Js.InvokeVoidAsync("odsFocusIfNowhere", ListId);
 
         StateHasChanged();
     }
@@ -455,7 +454,7 @@ public partial class TransactionsPage
         }
 
         if ((await Transactions.UpdateAsync(t.TransactionId, TransactionRowMenu.StatusPatch(t, status)))
-            .Toast(Snackbar, "Update failed", "Transaction updated."))
+            .Toast(Snackbar, "Update failed", "Transaction updated.", requireInteraction: true))
         {
             await RefreshAsync();
         }

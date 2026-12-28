@@ -54,7 +54,7 @@
         @<OdsTagChips Tags="OdsTagChips.Tag.Of(txn.TransactionTags)" Max="2" Empty="—" />;
 
     private RenderFragment<ExistingTransaction> StatusCell => txn =>
-        @<OdsChip Tone="StatusTone(txn.Status)" Dot="true">@txn.Status.ToString()</OdsChip>;
+        @<OdsChip Tone="@TransactionStatusVisuals.Info(txn.Status).Tone" Dot="true">@TransactionStatusVisuals.Info(txn.Status).Label</OdsChip>;
 
     private RenderFragment<ExistingTransaction> AmountCell => txn =>
         @<span class="@(IsIncome(txn) ? "dsh-amt income" : "dsh-amt expense")">@DashboardFigures.TransactionAmount(txn.Amount, txn.CurrencyCode, _minorUnitsByCode)</span>;

@@ -165,3 +165,16 @@ per contract that ever opted in; `Odyssey.Core/Finance/ContractSchedules/` holds
   in its description, though a Guest holds no `contracts.read`: a product decision. The writes need
   `contracts.update` **and** `transactions.create`.
 - **Deleting the contract keeps its transactions.** They are ledger rows; the schedule goes with the contract.
+
+**In the client** (issue #777):
+
+- **The record section reports; the record's menu acts.** Both items need `contracts.update` and `transactions.create`.
+  *Create payments again* appears only once the record's schedule has been read, because the list does not carry it.
+- **`ContractScheduleWatcher` owns the reads.** After a save it reads the schedule every 10 seconds, for at most 2 minutes,
+  until `lastRunAtUtc` changes. It compares two server values, so the browser's clock does not matter. Every way of opening
+  a record goes through `ContractsPage.OpenRecord`, which starts the read.
+- **A `409` is usually the worker.** It rotates `Version` at every run, so the dialogs read again and retry once when the
+  three choices are unchanged. Only a change by a person is shown.
+- **An unpaid transaction is read again before it is edited and before it is saved.** The `PUT` replaces every field. Its row
+  menu offers *Mark as paid* / *Mark as received* and never *Approve* or *Flag*, which would let an estimate count unchecked.
+- **`TransactionStatusVisuals` is the one place a status gets a word, tone and icon** (`TransactionStatusRegistrySourceLintTests`).

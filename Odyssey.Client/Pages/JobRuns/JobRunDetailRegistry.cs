@@ -25,6 +25,7 @@ public static class JobRunDetailRegistry
         [typeof(RecipeImportJobRunDetail)] = typeof(JobRunDetailRecipeImport),
         [typeof(RecipeImportRetentionJobRunDetail)] = typeof(JobRunDetailRecipeImportRetention),
         [typeof(NewsArticleExtractionJobRunDetail)] = typeof(JobRunDetailNewsArticleExtraction),
+        [typeof(ScheduledTransactionsJobRunDetail)] = typeof(JobRunDetailScheduledTransactions),
     };
 
     public static Type BodyFor(JobRunDetail detail) => Bodies.GetValueOrDefault(detail.GetType(), typeof(JobRunDetailBase));

@@ -386,12 +386,13 @@ public class ContractSignatureSurfaceTests
     {
         var source = CardSource();
 
-        Assert.Matches(new Regex(@"hasEnded \|\| archived \|\| unsigned"), source);
+        Assert.Matches(new Regex(@"archived \|\| CanArchive\(c\)"), source);
 
         // "Unsigned" is the SHARED predicate the money roll-ups gate on, never a local re-test of the
-        // two stamps — that is how the menu and the server end up disagreeing.
+        // two stamps — that is how the menu and the server end up disagreeing. One rule decides both the
+        // menu item and the delete dialog's "Archive instead".
         Assert.Matches(
-            new Regex(@"var unsigned = ContractStatusOrder\.IsUnsigned\(c\.Status\);"),
+            new Regex(@"bool CanArchive\(ContractListItem c\)[^;]*ContractStatusOrder\.IsUnsigned\(c\.Status\)"),
             source);
     }
 

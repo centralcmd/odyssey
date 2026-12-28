@@ -39,6 +39,7 @@ public static class TransactionRowMenu
         bool canDelete,
         Func<ExistingTransaction, Task> onEdit,
         Func<ExistingTransaction, TransactionStatus, Task> onSetStatus,
+        Func<ExistingTransaction, Task> onSettle,
         Func<Guid, Task> onCopyId,
         Func<ExistingTransaction, Task>? onAttach = null)
     {
@@ -84,8 +85,21 @@ public static class TransactionRowMenu
 
             // Status transitions (New · Approved · Flagged) — offered only for the states the row
             // isn't already in, so the menu never carries an item that would be a no-op.
+            // An expected payment gets one item instead: any of the three would make an estimate count
+            // without its amount and date being checked, which is what the dialog behind this one asks for.
             var statusItems = new List<OdsMenuItem>();
-            if (transaction.Status != TransactionStatus.Approved)
+            var unpaid = TransactionStatusRules.IsUnpaid(transaction.Status);
+            if (unpaid)
+            {
+                statusItems.Add(new OdsMenuItem
+                {
+                    Icon = SettleIcon(transaction),
+                    Label = SettleLabel(transaction),
+                    OnClick = EventCallback.Factory.Create(receiver, () => onSettle(transaction)),
+                });
+            }
+
+            if (!unpaid && transaction.Status != TransactionStatus.Approved)
             {
                 statusItems.Add(new OdsMenuItem
                 {
@@ -95,7 +109,7 @@ public static class TransactionRowMenu
                 });
             }
 
-            if (transaction.Status != TransactionStatus.Flagged)
+            if (!unpaid && transaction.Status != TransactionStatus.Flagged)
             {
                 statusItems.Add(new OdsMenuItem
                 {
@@ -105,7 +119,7 @@ public static class TransactionRowMenu
                 });
             }
 
-            if (transaction.Status != TransactionStatus.New)
+            if (!unpaid && transaction.Status != TransactionStatus.New)
             {
                 statusItems.Add(new OdsMenuItem
                 {
@@ -139,6 +153,13 @@ public static class TransactionRowMenu
 
         return items;
     }
+
+    /// <summary>What turning an expected payment into a real one is called: money out is paid, money in is received.</summary>
+    public static string SettleLabel(ExistingTransaction transaction) =>
+        transaction.Amount < 0 ? "Mark as paid" : "Mark as received";
+
+    public static string SettleIcon(ExistingTransaction transaction) =>
+        transaction.Amount < 0 ? "payments" : "savings";
 
     /// <summary>
     /// The body for a quick status change: a full patch mirroring the current record with the new

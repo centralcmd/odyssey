@@ -1999,6 +1999,8 @@
    bordered control — so it carries a name the DS can never take. */
 .ods-signed.income  { color: var(--finance-income); }
 .ods-signed.expense { color: var(--finance-expense); }
+/* An expected payment: no money has moved, so the figure takes neither finance hue. */
+.ods-signed.expected { color: var(--mud-palette-text-secondary); }
 .odc-rec tbody tr.expanded { background: color-mix(in oklab, var(--mud-palette-primary) 6%, transparent); }
 .odc-rec tbody tr.expanded > td { border-bottom-color: transparent; }
 
@@ -2891,6 +2893,23 @@ tr:focus-within > .odc-rowactions.reveal,
    band is now the shared .odc-recordsection-notice, and archiving no longer refuses anything: the
    per-contract cap is the only thing that blocks a term write. */
 /* Section tables read as cards, like the charts and tables on the other record pages. */
+/* Scheduled transactions: the closing note, a term that stops the contract, and the notice inside a section. */
+.con-sch-note {
+  margin: 0; max-width: 80ch; text-wrap: pretty;
+  font: var(--fw-regular) var(--fs-caption)/var(--lh-normal) var(--font-sans); color: var(--mud-palette-text-secondary);
+}
+.trm-row-note.con-sch-blocks { color: var(--warning-text); }
+.con-section > .odc-recordsection-notice { margin: 0; }
+.con-section .con-tbl-frame.odc-scroll { overflow-x: auto; }
+.con-section .con-tbl-frame:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring, var(--mud-palette-primary)); outline-offset: var(--focus-ring-offset);
+}
+/* The dialogs. The body wrapper repeats the modal body's own rhythm; it exists to be focused into. */
+.con-sch-body { display: flex; flex-direction: column; gap: var(--space-4); outline: none; }
+.con-sch-field { display: flex; flex-direction: column; }
+.con-sch-field > [role="status"] > * { margin-top: var(--space-3); }
+.mud-dialog.con-del-dialog { max-width: 600px; }
+.mud-dialog.con-del-dialog .ods-modal-foot { flex-wrap: wrap; row-gap: var(--space-2); }
 .odc-record-body .con-tbl-frame {
   background: var(--mud-palette-surface);
   border: 1px solid var(--mud-palette-divider);

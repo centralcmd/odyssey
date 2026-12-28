@@ -652,6 +652,7 @@ html:not([data-theme='dark']) { --user-text-l: min(l, 0.48); }
    Note that "atm-cp" survives in CreateTransactionDialog as an element *id*
    (OdsFieldShell HtmlFor / OdsCombobox InputId) — that is not a class usage. */
 
+.atm-alert-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
 .atm-status-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .atm-status-chip {
   display: inline-flex; align-items: center; gap: 6px;

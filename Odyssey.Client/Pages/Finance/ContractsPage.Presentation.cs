@@ -47,11 +47,13 @@ public partial class ContractsPage
     /// <see cref="ContractLifecycle.HasEnded"/>, shared with the service.
     /// </para>
     /// </summary>
+    // The SAME predicate the service enforces, not a second copy of its boundaries — it lives in
+    // Odyssey.Dtos precisely so the disabled action and the 400 can never disagree.
+    private static bool CanArchive(ContractListItem c) => c.Archived is null
+        && (ContractLifecycle.HasEnded(c.EndDate, c.CompletionDate, Today) || ContractStatusOrder.IsUnsigned(c.Status));
+
     private IReadOnlyList<OdsMenuItem> RowActions(ContractListItem c, bool archived)
     {
-        // The SAME predicate the service enforces, not a second copy of its boundaries — it lives in
-        // Odyssey.Dtos precisely so the disabled action and the 400 can never disagree.
-        var hasEnded = ContractLifecycle.HasEnded(c.EndDate, c.CompletionDate, Today);
         var items = new List<OdsMenuItem>();
 
         // On file but not in force — the single predicate the money roll-ups gate on, used here so
@@ -154,6 +156,27 @@ public partial class ContractsPage
                 Label = "New term",
                 OnClick = EventCallback.Factory.Create(this, () => AddTerm(c.ContractId)),
             });
+
+            if (CanSchedule)
+            {
+                items.Add(new OdsMenuItem
+                {
+                    Icon = "event_repeat",
+                    Label = "Scheduled transactions",
+                    OnClick = EventCallback.Factory.Create(this, () => OpenScheduleDialog(c, MenuId(c.ContractId))),
+                });
+
+                // Absent until the record's schedule has been read: the list response does not carry it.
+                if (ContractScheduleText.CanCreateAgain(_schedules.View(c.ContractId)?.Schedule, TodayUtc))
+                {
+                    items.Add(new OdsMenuItem
+                    {
+                        Icon = "restart_alt",
+                        Label = "Create payments again",
+                        OnClick = EventCallback.Factory.Create(this, () => OpenAgainDialog(c)),
+                    });
+                }
+            }
         }
 
         if (CanAttachDocuments)
@@ -205,7 +228,7 @@ public partial class ContractsPage
             // abandoning a negotiation is the likeliest reason to archive a draft, and a draft
             // typically has no end date at all, so the un-widened rule would offer a step the reader
             // could never take.
-            items.Add(hasEnded || archived || unsigned
+            items.Add(archived || CanArchive(c)
                 ? new OdsMenuItem
                 {
                     Icon = archived ? "unarchive" : "inventory_2",

@@ -526,7 +526,8 @@ public class BackgroundJobsPageTests
             Job(JobType.NewsFeedFetch), Job(JobType.RecurrenceKeyBackfill),
             Job(JobType.PodcastAudioDownload, j => j.CanRunNow = false), Job(JobType.PodcastAudioRetention),
             Job(JobType.RecipeImport, j => j.CanRunNow = false), Job(JobType.RecipeImportRetention),
-            Job(JobType.NewsArticleExtraction, j => j.CanRunNow = false)));
+            Job(JobType.NewsArticleExtraction, j => j.CanRunNow = false),
+            Job(JobType.ScheduledTransactions, j => j.CanRunNow = false)));
         var cut = await RenderLoaded(f);
         Assert.Contains(cut.Instance.RunItems, i => i.Job == JobType.Weather && i.Disabled);
 

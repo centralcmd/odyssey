@@ -24,7 +24,7 @@
                 PrimaryActionText="New transaction"
                 OnPrimaryAction="AddClicked"
                 ShowPrimaryAction="_canCreate">
-        <SubLine>@TotalCount transaction@(TotalCount == 1 ? "" : "s") · in @Money(TotalIn) · out @Money(TotalOut)</SubLine>
+        <SubLine>@TotalCount transaction@(TotalCount == 1 ? "" : "s") · in @Money(TotalIn) · out @Money(TotalOut)@(UnpaidText is { } unpaid ? $" · {unpaid}" : null)</SubLine>
         <OverviewContent>
             <div class="odc-summary-grid">
                 <OdsBreakdownTile Label="By status" Rows="StatusRows" Empty="No transactions." />
@@ -50,7 +50,7 @@
         </SearchContent>
     </PageHeader>
 
-    <MudCard Outlined="true">
+    <MudCard Outlined="true" id="@ListId" tabindex="-1" role="group" aria-label="Transaction list">
         <OdsTxnTable Rows="@_transactions"
                      Loading="_isLoading"
                      Refetching="_refetching"
@@ -91,14 +91,7 @@
                              OnTagsCreated="OnTagsCreatedAsync" />
 }
 
-@if (_editTransaction is not null)
-{
-    <CreateTransactionDialog @key="_editTransactionKey"
-                             @bind-Open="_editTransactionOpen"
-                             Transaction="_editTransaction"
-                             OnSaved="RefreshAsync"
-                             OnTagsCreated="OnTagsCreatedAsync" />
-}
+<TransactionEditHost @ref="_editHost" ListId="@ListId" OnSaved="RefreshAsync" OnTagsCreated="OnTagsCreatedAsync" />
 
 @if (_attachTransaction is not null)
 {

@@ -109,6 +109,9 @@ public partial class AccountSmartTagsSection
     private List<OdsOption> _options = [];
     private List<ExistingTransaction> _transactions = [];
 
+    // Once the list has been drawn it stays mounted, empty or not: it hosts the dialog that may have resolved its last row.
+    private bool _listShown;
+
     private bool _isOpen;
     private bool _isLoaded;
     private bool _isLoadingTxns;
@@ -431,7 +434,9 @@ public partial class AccountSmartTagsSection
 
         // Cross-record: filter only by the watched tags, not by this account or property — a smart
         // tag surfaces every transaction carrying it, wherever it lives.
+        // The section sums these rows, so it asks for real transactions only.
         var result = await Transactions.ListAllAsync(
+            statuses: TransactionStatusVisuals.PostedValues,
             tagIds: [.. _smartTags.Select(t => t.TransactionTagId.ToString())]);
 
         if (!result.IsSuccess)
@@ -445,6 +450,7 @@ public partial class AccountSmartTagsSection
         }
 
         _isLoadingTxns = false;
+        _listShown |= _transactions.Count > 0;
         StateHasChanged();
     }
 
@@ -505,6 +511,7 @@ public partial class AccountSmartTagsSection
         }
 
         _isLoadingTxns = false;
+        _listShown |= _transactions.Count > 0;
         StateHasChanged();
     }
 

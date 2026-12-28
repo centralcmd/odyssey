@@ -17,6 +17,9 @@ public partial class ContractDetailView : IAsyncDisposable
 
     [Parameter, EditorRequired] public ExistingContract Contract { get; set; } = default!;
 
+    /// <summary>The Scheduled transactions section. The host owns it, because its ⋯ menu needs the same reading.</summary>
+    [Parameter] public RenderFragment? Schedule { get; set; }
+
     [Parameter] public bool CanWrite { get; set; }
     [Parameter] public bool CanDownload { get; set; }
 

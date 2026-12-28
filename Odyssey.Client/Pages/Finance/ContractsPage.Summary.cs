@@ -232,7 +232,7 @@ public partial class ContractsPage
     private async Task JumpTo(Guid id)
     {
         await EnsureDetail(id);
-        _expandedId = id;
+        OpenRecord(id);
         _flashId = id;
         StateHasChanged();
 
@@ -260,11 +260,12 @@ public partial class ContractsPage
 
         if (_expandedId == id)
         {
+            _schedules.StopWaiting();
             _expandedId = null;
             return;
         }
 
-        _expandedId = id;
+        OpenRecord(id);
         await EnsureDetail(id);
     }
 
@@ -311,5 +312,11 @@ public partial class ContractsPage
         await LoadContracts();
         await LoadSummary();
         StateHasChanged();
+
+        // The status, the terms and the parties all decide what the schedule can create.
+        if (IsExpanded(id))
+        {
+            await _schedules.LoadAsync(id);
+        }
     }
 }

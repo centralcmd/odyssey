@@ -15,13 +15,12 @@ public partial class ContractsPage
 {
     [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
 
-    private OdsConfirm _confirm = default!;
-
     // ── Data ────────────────────────────────────────────────────────────────
     private List<ContractListItem> _contracts = [];
     private readonly Dictionary<Guid, ExistingContract> _details = new();
     private ContractSummary? _summary;
 
+    private IReadOnlyList<ExistingAccount> _accounts = [];
     private IReadOnlyList<OdsOption> _accountOptions = [];
     private IReadOnlyList<OdsOption> _institutionOptions = [];
     private IReadOnlyList<OdsOption> _propertyOptions = [];
@@ -121,6 +120,8 @@ public partial class ContractsPage
     // ── Lifecycle ────────────────────────────────────────────────────────────────
     protected override async Task OnInitializedAsync()
     {
+        CreateScheduleWatcher();
+
         if (!Interactivity.IsInteractive)
         {
             return;
@@ -200,6 +201,8 @@ public partial class ContractsPage
         _canUpdate = user.HasPermission(PermissionClaims.ContractsUpdate);
         _canDelete = user.HasPermission(PermissionClaims.ContractsDelete);
         _canDownloadFiles = user.HasPermission(PermissionClaims.FilesRead);
+        _canCreateTransactions = user.HasPermission(PermissionClaims.TransactionsCreate);
+        _canReadExchangeRates = user.HasPermission(PermissionClaims.ExchangeRatesRead);
         _canReadTransactions = user.HasPermission(PermissionClaims.TransactionsRead);
         _canViewAccounts = user.HasPermission(PermissionClaims.AccountsRead);
         _canViewContacts = user.HasPermission(PermissionClaims.ContactsRead);
@@ -253,6 +256,7 @@ public partial class ContractsPage
     private async Task LoadAccounts()
     {
         var accounts = (await Accounts.ListAllAsync()).ItemsOrToast(Snackbar, "accounts");
+        _accounts = accounts;
         _accountOptions =
         [
             .. accounts
@@ -290,5 +294,9 @@ public partial class ContractsPage
             OdsContactOptions.Active(contacts);
     }
 
-    public void Dispose() => _listLoader.Dispose();
+    public void Dispose()
+    {
+        _schedules.Dispose();
+        _listLoader.Dispose();
+    }
 }

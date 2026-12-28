@@ -33,7 +33,8 @@ public static class BackgroundJobPresentation
     public static readonly IReadOnlyList<JobType> Jobs =
         [JobType.ExchangeRateSync, JobType.Weather, JobType.FileStorageMaintenance, JobType.PhotoThumbnails, JobType.FileAnalysis,
             JobType.InstrumentPriceSync, JobType.NewsFeedFetch, JobType.RecurrenceKeyBackfill, JobType.PodcastAudioDownload,
-            JobType.PodcastAudioRetention, JobType.RecipeImport, JobType.RecipeImportRetention, JobType.NewsArticleExtraction];
+            JobType.PodcastAudioRetention, JobType.RecipeImport, JobType.RecipeImportRetention, JobType.NewsArticleExtraction,
+            JobType.ScheduledTransactions];
 
     public static readonly IReadOnlyDictionary<JobType, JobVisual> JobVisuals = new Dictionary<JobType, JobVisual>
     {
@@ -60,6 +61,9 @@ public static class BackgroundJobPresentation
         // News full-article extraction (issue #605 §3, #606). The queue has no Run item: it only extracts what a reader
         // or an Automatic feed asked for, and the server refuses a manual run.
         [JobType.NewsArticleExtraction] = new("Article extraction", "article extraction", "article", "news article", null, null),
+        // Contracts' expected payments (issue #776). No Run item: a contract is due by its own schedule, and the server
+        // refuses a manual run.
+        [JobType.ScheduledTransactions] = new("Scheduled transactions", "scheduled transactions", "event_repeat", "contract", null, null),
     };
 
     public static readonly JobVisual OtherJob = new("Other job", "other job", "work_outline", null, null, null);

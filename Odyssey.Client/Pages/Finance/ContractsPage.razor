@@ -19,7 +19,7 @@
 
 <PageTitle>Contracts</PageTitle>
 
-<OdsLiveAnnouncer Message="@_announce" />
+<OdsLiveAnnouncer @ref="_announcer" Message="@_announce" />
 
 
 <MudStack Spacing="4">
@@ -165,7 +165,7 @@
                     <Figure>@headline.Value</Figure>
 
                     <Actions>
-                        <OdsMenu Items="RowActions(c, archived)" AriaLabel="@($"Actions for {c.Name}")" />
+                        <OdsMenu TriggerId="@MenuId(c.ContractId)" Items="RowActions(c, archived)" AriaLabel="@($"Actions for {c.Name}")" />
                     </Actions>
 
                     <Alert>
@@ -348,7 +348,18 @@
                                                 OnEditScope="@(() => EditScopeClicked(c))"
                                                 OnAnnounce="@(m => Announce(m))"
                                                 OnChanged="@(() => ReloadContract(c.ContractId))"
-                                                OnFilesRefreshed="@(files => ApplyContractFiles(c.ContractId, files))" />
+                                                OnFilesRefreshed="@(files => ApplyContractFiles(c.ContractId, files))">
+                                <Schedule>
+                                    <ContractScheduleSection Contract="detail"
+                                                             View="@_schedules.View(c.ContractId)"
+                                                             Account="@ScheduleAccount(c.ContractId)"
+                                                             CanWrite="CanSchedule"
+                                                             CanReadExchangeRates="_canReadExchangeRates"
+                                                             OnRetry="@(() => RetryScheduleAsync(c.ContractId))"
+                                                             OnChooseAccount="@(() => OpenScheduleDialog(c, ContractScheduleSection.FixId(c.ContractId)))"
+                                                             OnSetExchangeRate="GoToExchangeRates" />
+                                </Schedule>
+                            </ContractDetailView>
                         }
                     </Sections>
                 </OdsRecordCard>
@@ -427,7 +438,38 @@
                            OnAttached="@(_ => ReloadContract(_uploadContract.ContractId))" />
 }
 
-<OdsConfirm @ref="_confirm" />
+@if (_scheduleContract is { } scheduled)
+{
+    <ContractScheduleDialog @key="_scheduleKey"
+                            @bind-Open="_scheduleOpen"
+                            ContractId="scheduled.ContractId"
+                            CanReadAccounts="_canViewAccounts"
+                            ReturnFocusToId="@_scheduleReturnFocus"
+                            OnApplied="@(saved => _schedules.ApplyAsync(scheduled.ContractId, saved, IsExpanded(scheduled.ContractId)))"
+                            OnContractGone="OnContractGone" />
+}
+
+@if (_againContract is { } again)
+{
+    <RecreatePaymentsDialog @key="_againKey"
+                            @bind-Open="_againOpen"
+                            ContractId="again.ContractId"
+                            ContractName="@again.Name"
+                            ReturnFocusToId="@ScheduleReturnFocus(MenuId(again.ContractId), again.ContractId)"
+                            OnApplied="@(saved => _schedules.ApplyAsync(again.ContractId, saved, IsExpanded(again.ContractId)))"
+                            OnContractGone="OnContractGone" />
+}
+
+@if (_deleteContract is { } deleting)
+{
+    <DeleteContractDialog @key="_deleteKey"
+                          @bind-Open="_deleteOpen"
+                          Contract="deleting"
+                          CanArchive="@(_canUpdate && CanArchive(deleting))"
+                          ReturnFocusToId="@MenuId(deleting.ContractId)"
+                          OnDelete="@(() => DeleteAsync(deleting))"
+                          OnArchive="@(() => ToggleArchive(deleting))" />
+}
 
 @code {
     // The contact entry on the card's meta line. An inline render fragment is Razor syntax, so it
