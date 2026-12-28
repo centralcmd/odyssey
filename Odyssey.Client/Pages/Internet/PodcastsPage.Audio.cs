@@ -35,7 +35,29 @@ public partial class PodcastsPage
 
     // ── Actions ────────────────────────────────────────────────────────────────────────────────────
 
-    private async Task OnActionAsync(PodcastEpisodeSummary episode, PodcastAudioAction action)
+    /// <summary>
+    /// The card menu's Download to server: the same request as the Audio panel's button, offered while that button would
+    /// be pressable (nothing on the server or on its way, no cooldown, no request in flight).
+    /// </summary>
+    private bool CanDownloadFromMenu(PodcastEpisodeSummary episode) =>
+        _canRequest && episode.Audio.State is (PodcastAudioState.None or PodcastAudioState.Failed)
+        && !(Until(episode) > Now) && !_pending.ContainsKey(episode.Id);
+
+    /// <summary>
+    /// Focus stays on the card's ⋯, which the closing menu returns it to. A refusal is explained only by the open card's
+    /// alert, so a collapsed card is opened to show it, as for a playback error.
+    /// </summary>
+    private async Task DownloadFromMenuAsync(PodcastEpisodeSummary episode)
+    {
+        var action = episode.Audio.State == PodcastAudioState.Failed ? PodcastAudioAction.Retry : PodcastAudioAction.Download;
+        await OnActionAsync(episode, action, moveFocus: false);
+        if (_alerts.ContainsKey(episode.Id) && _openId != episode.Id)
+        {
+            await OnToggleAsync(episode, true);
+        }
+    }
+
+    private async Task OnActionAsync(PodcastEpisodeSummary episode, PodcastAudioAction action, bool moveFocus = true)
     {
         switch (action)
         {
@@ -79,10 +101,14 @@ public partial class PodcastsPage
                     Say(OdsPodcastAudioState.StatusLine(audio));
                     _pending.Remove(episode.Id);
                     StateHasChanged();
-                    // Cancel download is in the card's ⋯ (Queued and Deferred only); without it the card's toggle.
-                    await FocusAfterAsync(_canDelete && HasCancelMenu(audio.State)
-                        ? PodcastAudioActions.PlayerActionsId(episode.Id)
-                        : PodcastAudioActions.PlayerToggleId(episode.Id));
+                    if (moveFocus)
+                    {
+                        // Cancel download is in the card's ⋯ (Queued and Deferred only); without it the card's toggle.
+                        await FocusAfterAsync(_canDelete && HasCancelMenu(audio.State)
+                            ? PodcastAudioActions.PlayerActionsId(episode.Id)
+                            : PodcastAudioActions.PlayerToggleId(episode.Id));
+                    }
+
                     SchedulePoll();
                     return;
                 }
