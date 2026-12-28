@@ -589,6 +589,20 @@
                 });
             });
         };
+        const odsFocusInDialog = function (el) {
+            // A row menu that is still closing hands focus back to its trigger, and on a slow page does so AFTER the
+            // dialog it opened took it (WCAG 2.4.3). For about a third of a second focus is taken back from that
+            // trigger, and from nothing else, so a user who moves on is never pulled back.
+            el.focus();
+            let frames = 20;
+            const hold = function () {
+                if (!frames-- || !el.isConnected) return;
+                const menu = window.odsMenuTrigger;
+                if (menu && menu.el.contains(document.activeElement)) el.focus();
+                requestAnimationFrame(hold);
+            };
+            requestAnimationFrame(hold);
+        };
         window.odsFocusDialogCancel = function () {
             // OdsModal InitialFocus="Cancel": a destructive confirmation opens on its safe choice — the
             // element marked data-dialog-cancel, else the footer's first button (Cancel sits left of
@@ -600,7 +614,7 @@
                     if (!dialog) return;
                     const el = dialog.querySelector('[data-dialog-cancel]') ||
                         dialog.querySelector('.ods-modal-foot button:not([disabled])');
-                    if (el) el.focus();
+                    if (el) odsFocusInDialog(el);
                 });
             });
         };
@@ -698,7 +712,7 @@
                     if (!body || body.contains(document.activeElement)) return;
                     const candidates = Array.from(body.querySelectorAll(FOCUSABLE)).filter(function (e) { return e.offsetParent !== null; });
                     const el = candidates.find(function (e) { return e.hasAttribute('autofocus'); }) || candidates[0];
-                    if (el) el.focus();
+                    if (el) odsFocusInDialog(el);
                 });
             });
         };

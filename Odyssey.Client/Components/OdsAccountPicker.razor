@@ -11,7 +11,7 @@
     chosen still reads by name, with the reason beside it. Locked draws it as a fixed tile instead.
 *@
 
-<OdsFieldShell Label="@Label" HtmlFor="@(IsLocked ? null : _id)" Required="Required" Help="@Help" Error="@Error" Class="@Class">
+<OdsFieldShell Label="@Label" HtmlFor="@(IsLocked ? null : _id)" Required="Required" Help="@Help" Error="@Error" Class="@($"odc-acct-picker {Class}".TrimEnd())">
     @if (IsLocked)
     {
         <div class="atm-acct-locked">

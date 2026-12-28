@@ -966,7 +966,7 @@
    field width — the popup box is inline-flex, so it otherwise collapses to the
    trigger's content width. Direct-child `>` so nested menus (per-file kind
    pickers in the attachments list) stay compact. */
-.aam-field > .odc-popmenu { width: 100%; display: flex; }
+.aam-field > .odc-popmenu, .odc-acct-picker > .odc-popmenu { width: 100%; display: flex; }
 
 /* ---------- Dropdown surface (every OdsPopupMenu popover) ----------
    ONE surface for every dropdown the app opens from a trigger — the filter bar's
@@ -4856,6 +4856,8 @@ tr:focus-within > .odc-rowactions.reveal,
    OdsAvatar keeps MudAvatar as its frame, so these rules target the <img> the
    component renders inside it rather than restating the frame's own sizing. */
 .odc-avatar { overflow: hidden; }
+/* The neutral tone is the DS hover ground with primary ink; MudBlazor's filled default is a much louder grey. */
+.odc-avatar.mud-avatar-filled-default { background-color: var(--mud-palette-action-default-hover); color: var(--mud-palette-text-primary); }
 .odc-avatar > .material-icons { font-size: var(--icon-md); }
 .odc-avatar > img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .odc-avatar.sq { border-radius: var(--radius-md); }
