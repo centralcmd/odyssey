@@ -6,9 +6,12 @@
 
     Prefix renders an inline label inside the trigger ahead of the value ("Location  Home ▾" —
     the design's .odc-select-prefix), for a compact control with no floating label. It is drawn as
-    MudSelect's start-adornment text, which wins over an option icon, so a prefixed select shows no
-    leading option glyph. Without a Label it also becomes the accessible name unless AriaLabel says
-    otherwise.
+    MudSelect's start-adornment text. Without a Label it also becomes the accessible name unless
+    AriaLabel says otherwise.
+
+    The option's glyph is never passed as AdornmentIcon: the closed field already repeats the selected
+    row, glyph included, and MudIcon draws nothing for a Material ligature, so the adornment would be an
+    empty box that pushes the value off the field's left edge.
 *@
 @inject IJSRuntime Js
 
@@ -19,9 +22,8 @@
            Placeholder="@Placeholder"
            Variant="Variant.Outlined"
            Margin="Margin.Dense"
-           AdornmentIcon="@(HasPrefix ? null : SelectedOption?.Icon)"
            AdornmentText="@(HasPrefix ? Prefix : null)"
-           Adornment="@(HasPrefix || !string.IsNullOrEmpty(SelectedOption?.Icon) ? Adornment.Start : Adornment.None)"
+           Adornment="@(HasPrefix ? Adornment.Start : Adornment.None)"
            HelperText="@(string.IsNullOrEmpty(Error) ? Help : null)"
            Error="@(!string.IsNullOrEmpty(Error))"
            ErrorText="@Error"
@@ -113,9 +115,6 @@
         }
         catch { /* JS unavailable (e.g. prerender / teardown) */ }
     }
-
-    /// <summary>The currently selected option (drives the trigger's leading glyph).</summary>
-    private OdsOption? SelectedOption => Options.FirstOrDefault(o => o.Value == Value);
 
     private static string? IconStyle(OdsOption option) =>
         string.IsNullOrEmpty(option.IconColor) ? null : $"color:{OdsGlyphInk.Glyph(option.IconColor)};";
