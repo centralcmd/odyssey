@@ -804,6 +804,42 @@ public class ControlContrastTests
         return $"#{Channel(top.R, 1):X2}{Channel(top.G, 3):X2}{Channel(top.B, 5):X2}";
     }
 
+    /// <summary>
+    /// An expected payment's muted amount and its outline and warning chips are small text on a ledger row, which is tinted
+    /// on hover and while expanded (issue #777 AC 25).
+    /// </summary>
+    [Theory]
+    [InlineData(Theme.Light)]
+    [InlineData(Theme.Dark)]
+    public void Expected_payments_clear_text_contrast_on_every_state_of_a_ledger_row(Theme theme)
+    {
+        Assert.Contains("color: var(--mud-palette-text-secondary);", Rule(ComponentsCss, ".ods-signed.expected"), StringComparison.Ordinal);
+        Assert.Contains("color: var(--mud-palette-text-secondary); background: transparent;", Compact(Rule(ComponentsCss, ".odc-chip.outline")), StringComparison.Ordinal);
+        Assert.Contains("color: var(--warning-text); background: var(--finance-pending-soft);", Compact(Rule(ComponentsCss, ".odc-chip.warning")), StringComparison.Ordinal);
+        Assert.Contains("background: var(--mud-palette-action-default-hover);", Rule(ComponentsCss, ".odc-rec tbody tr:hover"), StringComparison.Ordinal);
+        var expanded = Regex.Match(Rule(ComponentsCss, ".odc-rec tbody tr.expanded"), @"var\(--mud-palette-primary\) (?<a>\d+)%, transparent");
+        Assert.True(expanded.Success, "The expanded row's tint is no longer a share of the primary colour.");
+
+        var palette = Palette(theme);
+        var surface = Hex(palette.Surface);
+        var muted = Hex(new MudColor(palette.TextSecondary.ToString()));
+        var warning = Resolve(AppCss, Declarations(AppCss, "--warning-text")[theme]);
+        var pending = new MudColor(Resolve(AppCss, Declarations(AppCss, "--finance-pending")[theme]));
+        var tint = double.Parse(Declarations(AppCss, "--tint-soft")[theme].TrimEnd('%'), CultureInfo.InvariantCulture) / 100;
+        var grounds = new Dictionary<string, string>
+        {
+            ["resting"] = surface,
+            ["hovered"] = Over(palette.ActionDefault, palette.HoverOpacity, surface),
+            ["expanded"] = Over(palette.Primary, double.Parse(expanded.Groups["a"].Value, CultureInfo.InvariantCulture) / 100, surface),
+        };
+
+        foreach (var (state, ground) in grounds)
+        {
+            AssertRatio(muted, ground, TextContrastMinimum, $"{theme} amount and Scheduled chip, {state} row");
+            AssertRatio(warning, Over(pending, tint, ground), TextContrastMinimum, $"{theme} Overdue chip, {state} row");
+        }
+    }
+
     // ── CSS parsing ─────────────────────────────────────────────────────────────────────────────
 
     /// <summary>

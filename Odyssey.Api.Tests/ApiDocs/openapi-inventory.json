@@ -1817,7 +1817,7 @@
     },
     "DELETE /api/transactions/{id}": {
       "summary": "Delete a transaction based on the transaction ID.",
-      "description": "Delete a transaction based on the transaction ID.",
+      "description": "Delete a transaction based on the transaction ID. A status changed by someone else\n                        while the delete ran is a 409.",
       "tags": [
         "Transactions"
       ],
@@ -1831,10 +1831,16 @@
       ],
       "requestContentTypes": [],
       "responseSchemas": {
+        "409": "ProblemDetails",
         "500": "ProblemDetails"
       },
       "responses": {
         "204": [],
+        "409": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
         "500": [
           "application/json",
           "text/json",
@@ -4656,6 +4662,43 @@
       },
       "responses": {
         "200": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
+    "GET /api/contracts/{id}/transaction-schedule": {
+      "summary": "Get a contract\u0027s transaction schedule.",
+      "description": "Whether the contract creates its expected payments ahead of time, on which account and\n                        how many days ahead, plus why creation is on hold and each term\u0027s next due date. A\n                        contract that never opted in reads as disabled, not as a 404.",
+      "tags": [
+        "ContractTransactionSchedule"
+      ],
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "requestContentTypes": [],
+      "responseSchemas": {
+        "200": "ExistingContractTransactionSchedule",
+        "403": "ProblemDetails",
+        "404": "ProblemDetails"
+      },
+      "responses": {
+        "200": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "403": [
           "application/json",
           "text/json",
           "text/plain"
@@ -10042,6 +10085,144 @@
         ]
       }
     },
+    "GET /api/weather/air-quality": {
+      "summary": "The hourly air-quality forecast for a point; the next 24 hours unless fromUtc/toUtc say otherwise.",
+      "tags": [
+        "Weather"
+      ],
+      "parameters": [
+        {
+          "name": "FromUtc",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "ToUtc",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "WeatherPointId",
+          "in": "query",
+          "required": false
+        }
+      ],
+      "requestContentTypes": [],
+      "responseSchemas": {
+        "200": "WeatherAirQualityResponse",
+        "400": "ProblemDetails",
+        "404": "ProblemDetails"
+      },
+      "responses": {
+        "200": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "400": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
+    "GET /api/weather/alerts": {
+      "summary": "MET\u0027s weather warnings for a point: the active and upcoming ones, or every one overlapping a date range (from/to).",
+      "tags": [
+        "Weather"
+      ],
+      "parameters": [
+        {
+          "name": "From",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "To",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "WeatherPointId",
+          "in": "query",
+          "required": false
+        }
+      ],
+      "requestContentTypes": [],
+      "responseSchemas": {
+        "200": "WeatherAlertsResponse",
+        "400": "ProblemDetails",
+        "404": "ProblemDetails"
+      },
+      "responses": {
+        "200": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "400": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
+    "GET /api/weather/astronomy": {
+      "summary": "Sunrise, sunset and the moon per day for a point; seven days from today unless from/to say otherwise.",
+      "tags": [
+        "Weather"
+      ],
+      "parameters": [
+        {
+          "name": "From",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "To",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "WeatherPointId",
+          "in": "query",
+          "required": false
+        }
+      ],
+      "requestContentTypes": [],
+      "responseSchemas": {
+        "200": "WeatherAstronomyResponse",
+        "400": "ProblemDetails",
+        "404": "ProblemDetails"
+      },
+      "responses": {
+        "200": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "400": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
     "GET /api/weather/current": {
       "summary": "The current conditions and today\u0027s summary for a place.",
       "tags": [
@@ -10097,6 +10278,57 @@
       "requestContentTypes": [],
       "responseSchemas": {
         "200": "WeatherDailyResponse",
+        "400": "ProblemDetails",
+        "404": "ProblemDetails"
+      },
+      "responses": {
+        "200": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "400": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
+    "GET /api/weather/history": {
+      "summary": "A point\u0027s stored history \u2014 measured weather, sun, moon and air quality \u2014 folded into day, week, month or year periods, or air quality hour by hour, over any range.",
+      "tags": [
+        "Weather"
+      ],
+      "parameters": [
+        {
+          "name": "From",
+          "in": "query",
+          "required": true
+        },
+        {
+          "name": "Resolution",
+          "in": "query",
+          "required": true
+        },
+        {
+          "name": "To",
+          "in": "query",
+          "required": true
+        },
+        {
+          "name": "WeatherPointId",
+          "in": "query",
+          "required": false
+        }
+      ],
+      "requestContentTypes": [],
+      "responseSchemas": {
+        "200": "WeatherHistoryResponse",
         "400": "ProblemDetails",
         "404": "ProblemDetails"
       },
@@ -16008,6 +16240,120 @@
         ]
       }
     },
+    "PUT /api/contracts/{id}/transaction-schedule": {
+      "summary": "Replace a contract\u0027s transaction schedule (requires contracts.update \u002B transactions.create).",
+      "description": "Opts the contract in or out, or changes its account or window. The worker creates the\n                        payments on its next tick. Opting out keeps the transactions already created. \u0027version\u0027\n                        is the value last read, null when no schedule exists yet; a stale one is a 409.",
+      "tags": [
+        "ContractTransactionSchedule"
+      ],
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "requestContentTypes": [
+        "application/*\u002Bjson",
+        "application/json",
+        "text/json"
+      ],
+      "requestSchema": "UpdateContractTransactionSchedule",
+      "responseSchemas": {
+        "200": "ExistingContractTransactionSchedule",
+        "400": "ProblemDetails",
+        "403": "ProblemDetails",
+        "404": "ProblemDetails",
+        "409": "ProblemDetails"
+      },
+      "responses": {
+        "200": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "400": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "403": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "409": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
+    "PUT /api/contracts/{id}/transaction-schedule/generated-through": {
+      "summary": "Create a contract\u0027s payments again after a date (requires contracts.update \u002B transactions.create).",
+      "description": "Moves the date the contract\u0027s payments have been created through back, to today at the\n                        earliest. The worker then creates every later payment within the window again, for every\n                        term. Existing transactions are never changed or removed, so duplicates are expected.",
+      "tags": [
+        "ContractTransactionSchedule"
+      ],
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "requestContentTypes": [
+        "application/*\u002Bjson",
+        "application/json",
+        "text/json"
+      ],
+      "requestSchema": "UpdateGeneratedThrough",
+      "responseSchemas": {
+        "200": "ExistingContractTransactionSchedule",
+        "400": "ProblemDetails",
+        "403": "ProblemDetails",
+        "404": "ProblemDetails",
+        "409": "ProblemDetails",
+        "422": "ProblemDetails"
+      },
+      "responses": {
+        "200": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "400": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "403": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "404": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "409": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ],
+        "422": [
+          "application/json",
+          "text/json",
+          "text/plain"
+        ]
+      }
+    },
     "PUT /api/currencies/{code}": {
       "summary": "Update the details for a currency.",
       "description": "Update the details for a currency. Not an upsert: an unknown code is a 404 and\n                        nothing is created. Use POST to create. Archiving a currency switches its\n                        exchange-rate sync off, and restoring it does not switch it back on. Archiving\n                        the sync\u0027s base currency while any currency is synced is a 422.",
@@ -17750,7 +18096,7 @@
     },
     "PUT /api/transactions/{id}": {
       "summary": "Update the details for a transaction.",
-      "description": "Update the details for a transaction. Not an upsert: an unknown ID is a 404 and\n                        nothing is created. Use POST to create.",
+      "description": "Update the details for a transaction. Not an upsert: an unknown ID is a 404 and\n                        nothing is created. Use POST to create. Scheduled and Overdue are assigned by the\n                        server: a real transaction cannot be given either (400, transaction_status_reserved),\n                        and on an unpaid one either value keeps it unpaid, its date deciding which.",
       "tags": [
         "Transactions"
       ],

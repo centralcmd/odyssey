@@ -569,6 +569,19 @@ public class AuthorizationPolicyTests
             + "that do: " + string.Join(", ", gaps));
     }
 
+    /// <summary>
+    /// Issue #776 §10: opting a contract in makes the worker create transactions, so its writes need both claims. Every
+    /// shipped role that may edit a contract can therefore use them; one that could not would find a form that only fails.
+    /// </summary>
+    [Fact]
+    public void No_role_holds_ContractsUpdate_without_TransactionsCreate()
+    {
+        Assert.Empty(MappedRoles()
+            .Where(role => role.Claims.Contains(PermissionClaims.ContractsUpdate, StringComparer.Ordinal))
+            .Where(role => !role.Claims.Contains(PermissionClaims.TransactionsCreate, StringComparer.Ordinal))
+            .Select(role => role.Role));
+    }
+
     public static TheoryData<string, string, string, string> TagIconModules => new()
     {
         { PermissionClaims.JournalRead, PermissionClaims.JournalCreate, PermissionClaims.JournalUpdate, PermissionClaims.JournalTagsRead },

@@ -115,10 +115,12 @@ charges" the header panel lists. Four things about it are easy to get backwards:
 - **An unconvertible currency is NAMED, never folded in at 1:1.** A silent 1:1 under-reports a strong
   currency and over-reports a weak one, and either reads as a whole figure rather than a partial one.
   The exclusion applies to the per-type split too, so the rows always sum to the totals.
-- **Nothing is scheduled.** A charge date is a term's cadence anchor (`AnchorDate`, else
-  `EffectiveFrom`) stepped forward at read time and never written back. Month steps are measured from
-  the *original* anchor, so a fee anchored on the 31st recovers its day-of-month after a short
-  February instead of drifting to the 28th forever.
+- **The overview schedules nothing.** A charge date is a term's cadence anchor stepped forward at read
+  time and never written back. The anchor is `AnchorDate`, else the anchor of the entry before it in the
+  series **when the cadence is unchanged** (a price change keeps the payment day), else `EffectiveFrom`.
+  Month steps are measured from the *original* anchor, so a fee anchored on the 31st recovers its
+  day-of-month after a short February instead of drifting to the 28th forever. `TermCadence` owns all of
+  this, and the scheduled transactions below use the same one.
 
 **"Ending soon" is a slice of Active, not a fifth status** — it is already counted in `Active`, so the
 four real buckets still sum to `TotalContracts` and this one deliberately does not. Its window and the
@@ -134,3 +136,45 @@ number while the server counted by another — the client-side-copy defect the r
 that conditional lives in `ContactsController` — `DomainConflictException` carries a message and nothing
 else, and the domain service has no `ClaimsPrincipal`, so neither it nor `GlobalExceptionHandler` could
 shape one.
+
+## Scheduled transactions
+
+A contract may opt in to have its expected payments created as real `Transaction` rows ahead of time
+(issue #776). `ContractTransactionSchedule` holds the opt-in, account, window (`AheadDays`) and dates, one row
+per contract that ever opted in; `Odyssey.Core/Finance/ContractSchedules/` holds the logic.
+
+- **The worker creates, the API only marks due.** A write sets `NextRunAtUtc`; `ScheduledTransactionsJob`
+  acts on its next tick, then once a day at UTC midnight. See [background-jobs.md](background-jobs.md).
+- **One `GeneratedThrough` per contract, and no link from a transaction to its term or contract.** A pass
+  creates every due date after `GeneratedThrough` and within the window, for all terms. A series with no entry
+  the last pass saw (`NewestTermSeenAtUtc`, compared with terms, never with a clock) starts from today instead,
+  so a term added later catches up exactly once. Anything that would need the missing link (matching, editing
+  rows after a price change) is out of scope by decision, not an oversight.
+- **A pass is one save fenced by `Version`**, which every writer rotates: a lost race writes nothing. Never
+  split the transactions and the dates into two saves.
+- **A problem holds the whole contract**, never one term: with one date per contract, skipping a term would
+  lose its payments for good. `ContractSchedulePlanner` decides it for the worker and the read endpoint alike.
+- **`Scheduled` and `Overdue` are unpaid, and no total counts them.** Every read of transactions in
+  `Odyssey.Core` goes through `PostedTransactions` or is on the reviewed list of
+  `PostedTransactionsSourceLintTests`. Only the worker assigns the two (`TransactionStatusRules`): a caller may
+  keep an unpaid row unpaid, and its date then decides which of the two it is, or make it real, but never the
+  reverse. Overdue is judged on the **UTC** day.
+- **The overdue pass is one conditional `UPDATE`**, and `Transaction.Status` is a concurrency token. A
+  load-then-save there could overwrite a payment someone just made real.
+- **Guests read the rows, not the schedule.** `transactions.read` shows a scheduled row with the contract's name
+  in its description, though a Guest holds no `contracts.read`: a product decision. The writes need
+  `contracts.update` **and** `transactions.create`.
+- **Deleting the contract keeps its transactions.** They are ledger rows; the schedule goes with the contract.
+
+**In the client** (issue #777):
+
+- **The record section reports; the record's menu acts.** Both items need `contracts.update` and `transactions.create`.
+  *Create payments again* appears only once the record's schedule has been read, because the list does not carry it.
+- **`ContractScheduleWatcher` owns the reads.** After a save it reads the schedule every 10 seconds, for at most 2 minutes,
+  until `lastRunAtUtc` changes. It compares two server values, so the browser's clock does not matter. Every way of opening
+  a record goes through `ContractsPage.OpenRecord`, which starts the read.
+- **A `409` is usually the worker.** It rotates `Version` at every run, so the dialogs read again and retry once when the
+  three choices are unchanged. Only a change by a person is shown.
+- **An unpaid transaction is read again before it is edited and before it is saved.** The `PUT` replaces every field. Its row
+  menu offers *Mark as paid* / *Mark as received* and never *Approve* or *Flag*, which would let an estimate count unchecked.
+- **`TransactionStatusVisuals` is the one place a status gets a word, tone and icon** (`TransactionStatusRegistrySourceLintTests`).

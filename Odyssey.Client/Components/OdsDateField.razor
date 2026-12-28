@@ -80,13 +80,8 @@
 
     private string _id = default!;
 
-    /// <summary>Whether the shell renders a help/error line for the input to point at.</summary>
-    private bool HasDescription => !string.IsNullOrEmpty(Error) || !string.IsNullOrEmpty(Help);
-
     private string? DescribedByIds =>
-        string.Join(' ', new[] { HasDescription ? $"{_id}-help" : null, DescribedBy }.Where(id => !string.IsNullOrEmpty(id))) is { Length: > 0 } ids
-            ? ids
-            : null;
+        OdsFieldShell.DescribedBy(_id, !string.IsNullOrEmpty(Help), !string.IsNullOrEmpty(Error), after: [DescribedBy]);
 
     protected override void OnInitialized() => _id = Id ?? $"ods-datefield-{Guid.NewGuid():N}";
 }

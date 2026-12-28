@@ -222,12 +222,29 @@ public partial class ContractService
         // are loaded so the cascade also applies under the EF InMemory provider (used by tests), which
         // does not enforce database-level cascade — without the Terms/Events/SmartTags includes a
         // contract delete would orphan every such row on exactly the tier meant to catch it.
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await DeleteOnceAsync(id, cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException) when (attempt < 3)
+            {
+                // The worker rotates the schedule's version at every run. Deleting is right whatever that run wrote.
+                context.ChangeTracker.Clear();
+            }
+        }
+    }
+
+    private async Task<bool> DeleteOnceAsync(Guid id, CancellationToken cancellationToken)
+    {
         var contract = await context.Contracts
             .Include(c => c.Parties)
             .Include(c => c.Files)
             .Include(c => c.Terms)
             .Include(c => c.Events)
             .Include(c => c.SmartTags)
+            .Include(c => c.TransactionSchedule)
             .FirstOrDefaultAsync(c => c.ContractId == id, cancellationToken);
         if (contract is null)
         {

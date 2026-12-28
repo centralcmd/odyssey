@@ -49,10 +49,11 @@ public class NetWorthHistoryIntegrationTests(MariaDbFixture fixture)
         await using var context = new OdysseyContext(options);
         var indexes = await IndexNamesAsync(context, "Transactions");
 
-        Assert.Contains("IX_Transactions_AccountId_TimeStamp_Amount", indexes);
+        Assert.Contains("IX_Transactions_AccountId_TimeStamp_Amount_Status", indexes);
 
-        // The old index is a strict PREFIX of the new one, so keeping both would cost an extra
+        // Each superseded index is a strict PREFIX of the new one, so keeping both would cost an extra
         // secondary-index write on every insert to the highest-volume table for no read benefit.
+        Assert.DoesNotContain("IX_Transactions_AccountId_TimeStamp_Amount", indexes);
         Assert.DoesNotContain("IX_Transactions_AccountId_TimeStamp", indexes);
 
         // And the standalone AccountId index stays gone, as it has been since the composite replaced it.
@@ -60,7 +61,7 @@ public class NetWorthHistoryIntegrationTests(MariaDbFixture fixture)
     }
 
     [SkippableFact]
-    public async Task TheCoveringIndex_CarriesItsThreeColumnsInOrder()
+    public async Task TheCoveringIndex_CarriesItsColumnsInOrder()
     {
         Skip.IfNot(fixture.Available, fixture.SkipReason);
         var options = await MigratedSchemaAsync();
@@ -76,7 +77,7 @@ public class NetWorthHistoryIntegrationTests(MariaDbFixture fixture)
                 FROM INFORMATION_SCHEMA.STATISTICS
                 WHERE TABLE_SCHEMA = DATABASE()
                   AND TABLE_NAME = 'Transactions'
-                  AND INDEX_NAME = 'IX_Transactions_AccountId_TimeStamp_Amount'
+                  AND INDEX_NAME = 'IX_Transactions_AccountId_TimeStamp_Amount_Status'
                 ORDER BY SEQ_IN_INDEX
                 """;
             await using var reader = await command.ExecuteReaderAsync();
@@ -88,9 +89,9 @@ public class NetWorthHistoryIntegrationTests(MariaDbFixture fixture)
 
         await connection.CloseAsync();
 
-        // Amount last: the leading pair is what the list query filters and orders on, and Amount is
-        // there only so the history's aggregate is answered from the index instead of the heap.
-        Assert.Equal(["AccountId", "TimeStamp", "Amount"], columns);
+        // The leading pair is what the list query filters and orders on. Amount, and the Status that decides whether a
+        // row counts, are there only so the history's aggregate is answered from the index instead of the heap.
+        Assert.Equal(["AccountId", "TimeStamp", "Amount", "Status"], columns);
     }
 
     // ── AC15, #214 AC16 — seven round trips with properties, five without, whatever the point count

@@ -45,12 +45,21 @@
                                      Options="NameOptions"
                                      OnCreate="CreateNameOption" CreateLabel="New term"
                                      Placeholder="e.g. Monthly rent, Notice period"
-                                     AriaDescribedBy="trm-label-help"
+                                     AriaDescribedBy="trm-label-help trm-label-split"
                                      Required="true" Error="@(labelError is not null)"
                                      EmptyText="@(NameOptions.Count > 0 ? "No matching term — type to name a new one" : "No terms yet — type a name")" />
                     </ChildContent>
                 </OdsFieldShell>
             }
+
+            @* A rename that splits the series: what stays behind keeps charging under the old name. The region is always
+               here, so its text is announced as a change to it, and politely, while the user is still typing. *@
+            <div id="trm-label-split" role="status">
+                @if (SplitWarning is { } split)
+                {
+                    <OdsAlert Severity="Severity.Warning" Live="OdsAlertLive.None">@split</OdsAlert>
+                }
+            </div>
 
             @* Direction — which way the money moves, from the HOUSEHOLD's side, not from either
                named party's. It rides in the VALUE control itself, in the slot a sign would occupy:
@@ -250,7 +259,7 @@
 
                     <OdsDatePicker Value="_anchorDate" ValueChanged="OnAnchorDateChanged"
                                    Label="First billed on" Clearable="true"
-                                   HelperText="When this is first actually charged, if that isn’t the effective date" />
+                                   HelperText="When this is first actually charged, if that isn’t the effective date. Left empty on a price change, the payment day stays as it was." />
                 </div>
             }
 

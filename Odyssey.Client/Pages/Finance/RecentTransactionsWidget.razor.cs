@@ -42,7 +42,9 @@ public partial class RecentTransactionsWidget
 
     private async Task LoadTransactionsAsync()
     {
-        var transactions = (await Transactions.ListAllAsync(sortBy: "date", sortDir: "desc"))
+        var transactions = (await Transactions.ListAllAsync(
+                // Only real transactions: the newest by date would otherwise all be payments still to come.
+                statuses: TransactionStatusVisuals.PostedValues, sortBy: "date", sortDir: "desc"))
             .ItemsOrToast(Snackbar, "transactions");
         _recent = [.. transactions.OrderByDescending(t => t.TimeStamp).Take(Limit)];
     }
@@ -73,11 +75,4 @@ public partial class RecentTransactionsWidget
     ];
 
     private static bool IsIncome(ExistingTransaction txn) => txn.Amount >= 0;
-
-    private static OdsChipTone StatusTone(TransactionStatus status) => status switch
-    {
-        TransactionStatus.Approved => OdsChipTone.Income,
-        TransactionStatus.Flagged => OdsChipTone.Expense,
-        _ => OdsChipTone.Info,
-    };
 }

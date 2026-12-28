@@ -1,0 +1,83 @@
+@using Odyssey.Dtos.Finance
+@inject ITransactionsApiClient Transactions
+@inject ISnackbar Snackbar
+@inject IJSRuntime Js
+
+@*
+    TransactionEditHost — opens the transaction dialog for a list's row menu: Edit, and Mark as paid / received
+    (issue #777). The Transactions page and the embedded ledgers share it, so a row opens the same way everywhere.
+
+    An expected payment is read again before the dialog opens. The save replaces every field, and the worker and other
+    people write these rows too, so the form is never filled from a list that may be old.
+*@
+
+@if (_transaction is not null)
+{
+    <CreateTransactionDialog @key="_key"
+                             @bind-Open="_open"
+                             Transaction="_transaction"
+                             Settle="_settle"
+                             ReturnFocusToId="@_returnFocusToId"
+                             OnSaved="OnSaved"
+                             OnStale="OnSaved"
+                             OnTagsCreated="OnTagsCreated" />
+}
+
+@code {
+    /// <summary>Raised when the rows behind may be stale: after a save, and when a row turned out to have changed.</summary>
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    [Parameter] public EventCallback<IReadOnlyCollection<Guid>> OnTagsCreated { get; set; }
+
+    /// <summary>The list's container, which takes focus when the row that opened the dialog has left the list.</summary>
+    [Parameter] public string? ListId { get; set; }
+
+    private ExistingTransaction? _transaction;
+    private bool _settle;
+    private Guid _key;
+    private bool _open;
+    private string? _returnFocusToId;
+
+    public Task EditAsync(ExistingTransaction transaction, string menuTriggerId) => OpenAsync(transaction, menuTriggerId, settle: false);
+
+    public Task SettleAsync(ExistingTransaction transaction, string menuTriggerId) => OpenAsync(transaction, menuTriggerId, settle: true);
+
+    private async Task OpenAsync(ExistingTransaction transaction, string menuTriggerId, bool settle)
+    {
+        if (TransactionStatusRules.IsUnpaid(transaction.Status))
+        {
+            if (await Transactions.GetAsync(transaction.TransactionId) is not { } latest)
+            {
+                Snackbar.AddPersistentError(CreateTransactionDialog.NotLoadedMessage);
+                await ReloadAsync();
+                return;
+            }
+
+            if (settle && !TransactionStatusRules.IsUnpaid(latest.Status))
+            {
+                Snackbar.Add($"This transaction is already marked as {(latest.Amount < 0 ? "paid" : "received")}.", Severity.Info);
+                await ReloadAsync();
+                return;
+            }
+
+            transaction = latest;
+        }
+
+        _transaction = transaction;
+        _settle = settle;
+        _returnFocusToId = $"{menuTriggerId} {ListId}".Trim();
+        _key = Guid.NewGuid();
+        _open = true;
+        StateHasChanged();
+    }
+
+    // No dialog opens, so none returns focus: when the row leaves the list with its menu, the list takes it (WCAG 2.4.3).
+    private async Task ReloadAsync()
+    {
+        await OnSaved.InvokeAsync();
+        if (ListId is not null)
+        {
+            await Js.InvokeVoidAsync("odsFocusIfNowhere", ListId);
+        }
+    }
+}

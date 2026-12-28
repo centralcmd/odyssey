@@ -30,6 +30,7 @@ public sealed class DemoDataSet
     public required IReadOnlyList<Contract> Contracts { get; init; }
     public required IReadOnlyList<ContractParty> ContractParties { get; init; }
     public required IReadOnlyList<ContractEvent> ContractEvents { get; init; }
+    public required ContractTransactionSchedule ContractSchedule { get; init; }
     public required IReadOnlyList<Property> Properties { get; init; }
     public required IReadOnlyList<PropertyEstimate> PropertyEstimates { get; init; }
     public required IReadOnlyList<PropertySmartTag> PropertySmartTags { get; init; }
@@ -147,6 +148,7 @@ public sealed class DemoDataSet
             Contracts = contracts,
             ContractParties = contractParties,
             ContractEvents = contractEvents,
+            ContractSchedule = ContractGenerator.BuildSchedule(anchor),
             Properties = properties,
             PropertyEstimates = propertyEstimates,
             PropertySmartTags = propertySmartTags,

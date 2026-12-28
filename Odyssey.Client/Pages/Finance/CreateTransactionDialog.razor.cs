@@ -1,6 +1,8 @@
+using System.Net;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Web;
+using Microsoft.JSInterop;
 using MudBlazor;
 using Odyssey.Client.Authorization;
 using Odyssey.Client.Components;
@@ -31,7 +33,41 @@ public partial class CreateTransactionDialog
     /// <summary>When set, the dialog edits this transaction. Null = create mode.</summary>
     [Parameter] public ExistingTransaction? Transaction { get; set; }
 
+    /// <summary>
+    /// <i>Mark as paid</i> / <i>Mark as received</i>: an expected payment opened with <b>New</b> already chosen, so that
+    /// its amount and date are checked on the way to counting (issue #777).
+    /// </summary>
+    [Parameter] public bool Settle { get; set; }
+
+    /// <summary>Raised when the save finds the row changed by someone else, so the list behind can refresh.</summary>
+    [Parameter] public EventCallback OnStale { get; set; }
+
+    /// <summary>Where focus goes on close (<c>OdsModal.ReturnFocusToId</c>).</summary>
+    [Parameter] public string? ReturnFocusToId { get; set; }
+
+    [Inject] private TimeProvider Time { get; set; } = default!;
+
+    [Inject] private IJSRuntime Js { get; set; } = default!;
+
     private bool IsEdit => Transaction is not null;
+
+    /// <summary>What the form was filled with, and what a save of an expected payment is compared to. Reload replaces it.</summary>
+    private ExistingTransaction? _baseline;
+
+    /// <summary>The row being edited is an expected payment: it has no money behind it until a posted status is chosen.</summary>
+    private bool ExpectsPayment => _baseline is { } t && TransactionStatusRules.IsUnpaid(t.Status);
+
+    private bool _settling;
+    private bool _changed;
+    private bool _reloadOpen;
+
+    private readonly string _fieldPrefix = $"atm-{Guid.NewGuid():N}";
+    private string AmountFieldId => $"{_fieldPrefix}-amount";
+    private string DateFieldId => $"{_fieldPrefix}-date";
+    private string DescriptionFieldId => $"{_fieldPrefix}-description";
+    private string AccountFieldId => $"{_fieldPrefix}-account";
+    private string StatusHelpId => $"{_fieldPrefix}-status-help";
+    private string ReloadId => $"{_fieldPrefix}-reload";
 
     // ── Form state ───────────────────────────────────────────────────────────
     private string? _description;
@@ -42,8 +78,18 @@ public partial class CreateTransactionDialog
 
     // Status radio group — the values in display order, plus a ref per chip so arrow-key navigation
     // can move DOM focus in step with selection (WAI-ARIA radiogroup pattern, as OdsSegmentedControl).
-    private static readonly TransactionStatus[] _statuses = Enum.GetValues<TransactionStatus>();
-    private readonly ElementReference[] _statusRefs = new ElementReference[_statuses.Length];
+    private readonly ElementReference[] _statusRefs = new ElementReference[TransactionStatusRules.Posted.Count + 1];
+
+    /// <summary>
+    /// The statuses a user may choose: the posted ones, led by the row's own unpaid status while it can be kept.
+    /// <i>Mark as paid</i> is the decision to leave that status, so it does not offer it.
+    /// </summary>
+    private IReadOnlyList<TransactionStatus> Statuses =>
+        ExpectsPayment && !_settling ? [OwnUnpaidStatus, .. TransactionStatusRules.Posted] : TransactionStatusRules.Posted;
+
+    // Scheduled or Overdue follows the date in the form, as the server derives it on save.
+    private TransactionStatus OwnUnpaidStatus => TransactionStatusRules.UnpaidStatusFor(
+        _timeStamp ?? _baseline!.TimeStamp, Time.GetUtcNow().UtcDateTime.Date);
     private string? _statusComment;
     private string? _externalId;
     private string? _internalId;
@@ -56,11 +102,6 @@ public partial class CreateTransactionDialog
     private bool _amountError;
     private bool _accountError;
     private bool _dateError;
-
-    // Disclosure state for the account trigger, so it reports aria-expanded.
-    // Driven by MudMenu.OpenChanged (reading MudMenu.Open directly trips MUD0012).
-    private OdsPopupMenu _accountPopup = default!;
-    private readonly string _accountRowPrefix = $"ctd-account-{Guid.NewGuid():N}";
 
     // ── Data ─────────────────────────────────────────────────────────────────
     private List<ExistingAccount> _accounts = [];
@@ -101,30 +142,28 @@ public partial class CreateTransactionDialog
             return;
         }
 
+        // Before the first await: the dialog's name, its description and the focused amount all come from the row.
+        if (Transaction is { } row)
+        {
+            Fill(row);
+        }
+
         var user = await AuthenticationStateProvider.GetUserAsync();
         _canCreateContact = user.HasPermission(PermissionClaims.ContactsCreate);
         _canCreateTag = user.HasPermission(PermissionClaims.TransactionTagsCreate);
         ContactCreator.OnCreateFailed = OnContactCreateFailed;
         TagCreator.OnCreateFailed = OnTagCreateFailed;
 
-        _currencyCode = UserPreferences.DefaultCurrency ?? string.Empty;
+        if (!IsEdit)
+        {
+            _currencyCode = UserPreferences.DefaultCurrency ?? string.Empty;
+        }
+
         await Task.WhenAll(LoadAccounts(), LoadTransactionTags(), LoadContacts(), LoadCurrencies());
 
         if (Transaction is { } t)
         {
-            _description = t.Description;
-            _isExpense = t.Amount < 0;
-            _amountText = Math.Abs(t.Amount).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
-            _timeStamp = t.TimeStamp;
-            _status = t.Status;
-            _statusComment = t.StatusComment;
-            _externalId = t.ExternalId;
-            _internalId = t.InternalId;
-            _extraData = t.ExtraData;
-            _currencyCode = t.CurrencyCode;
-            _selectedAccount = _accounts.FirstOrDefault(a => a.AccountId == t.AccountId);
-            _selectedTagIds = t.TransactionTags.Select(tag => tag.TransactionTagId.ToString()).ToList();
-            _contactId = t.ContactId?.ToString() ?? t.Contact?.ContactId.ToString();
+            _selectedAccount ??= _accounts.FirstOrDefault(a => a.AccountId == t.AccountId);
         }
         else if (DefaultAccountId is { } id)
         {
@@ -137,6 +176,31 @@ public partial class CreateTransactionDialog
 
         ResolveCurrencyFallback();
         StateHasChanged();
+    }
+
+    private void Fill(ExistingTransaction t)
+    {
+        _baseline = t;
+        _settling = Settle && ExpectsPayment;
+        _description = t.Description;
+        _isExpense = t.Amount < 0;
+        _amountText = Math.Abs(t.Amount).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        _timeStamp = t.TimeStamp;
+        _status = ExpectsPayment ? OwnUnpaidStatus : t.Status;
+        _statusComment = t.StatusComment;
+        _externalId = t.ExternalId;
+        _internalId = t.InternalId;
+        _extraData = t.ExtraData;
+        _currencyCode = t.CurrencyCode;
+        _selectedAccount = _accounts.FirstOrDefault(a => a.AccountId == t.AccountId);
+        _selectedTagIds = t.TransactionTags.Select(tag => tag.TransactionTagId.ToString()).ToList();
+        _contactId = t.ContactId?.ToString() ?? t.Contact?.ContactId.ToString();
+        _descError = _amountError = _accountError = _dateError = false;
+
+        if (_settling)
+        {
+            PickStatus(TransactionStatus.New);
+        }
     }
 
     private async Task LoadAccounts()
@@ -160,14 +224,18 @@ public partial class CreateTransactionDialog
 
         // Edit mode: a tag the transaction already carries still needs to render its name even if it
         // has since been archived, so it doesn't collapse to a bare id in the multi-select.
-        var byId = _tags.ToDictionary(t => t.TransactionTagId.ToString());
-        if (Transaction is { } t2)
+        _tagsById = _tags.ToDictionary(t => t.TransactionTagId.ToString());
+        AddOwnTags(Transaction);
+    }
+
+    private void AddOwnTags(ExistingTransaction? transaction)
+    {
+        var byId = new Dictionary<string, ExistingTransactionTag>(_tagsById);
+        foreach (var tag in transaction?.TransactionTags ?? [])
         {
-            foreach (var tag in t2.TransactionTags)
-            {
-                byId[tag.TransactionTagId.ToString()] = tag;
-            }
+            byId[tag.TransactionTagId.ToString()] = tag;
         }
+
         _tagsById = byId;
         _tagOptions = byId.Values.Select(OdsTransactionTagOptions.From).OrderBy(o => o.Label).ToList();
     }
@@ -178,9 +246,14 @@ public partial class CreateTransactionDialog
         _contacts = contacts.Where(c => c.Archived is null).OrderBy(c => c.ResolvedDisplayName).ToList();
         _cpOptions = _contacts.Select(OdsContactOptions.From).ToList();
 
-        // Edit mode: the transaction's own contact still needs an option to display its name
-        // even if it has since been archived.
-        if (Transaction?.Contact is { } existingCp && _cpOptions.All(o => o.Value != existingCp.ContactId.ToString()))
+        AddOwnContact(Transaction);
+    }
+
+    // Edit mode: the transaction's own contact still needs an option to display its name
+    // even if it has since been archived.
+    private void AddOwnContact(ExistingTransaction? transaction)
+    {
+        if (transaction?.Contact is { } existingCp && _cpOptions.All(o => o.Value != existingCp.ContactId.ToString()))
         {
             _cpOptions.Add(OdsContactOptions.From(existingCp));
         }
@@ -220,6 +293,11 @@ public partial class CreateTransactionDialog
         {
             _dateError = false;
         }
+
+        if (TransactionStatusRules.IsUnpaid(_status))
+        {
+            _status = OwnUnpaidStatus;
+        }
     }
 
     private void OnDirectionChanged(string direction) => _isExpense = direction == "expense";
@@ -234,23 +312,32 @@ public partial class CreateTransactionDialog
         }
     }
 
-    // The account rows are this dialog's own single-choice buttons (issue #255), so choosing one has
-    // to close the popover itself; it hands focus back to the trigger.
-    private async Task SelectAccountAsync(ExistingAccount account)
+    /// <summary>
+    /// Leaving the unpaid status empties a status comment the user has not touched: <i>Estimated from 9.99 USD</i> must not
+    /// follow a corrected amount into the ledger. Going back restores it.
+    /// </summary>
+    private void PickStatus(TransactionStatus status)
     {
-        SelectAccount(account);
-        await _accountPopup.CloseAsync();
+        if (ExpectsPayment && _baseline?.StatusComment is { Length: > 0 } comment)
+        {
+            if (TransactionStatusRules.IsPosted(status) && _statusComment == comment)
+            {
+                _statusComment = null;
+            }
+            else if (TransactionStatusRules.IsUnpaid(status) && string.IsNullOrEmpty(_statusComment))
+            {
+                _statusComment = comment;
+            }
+        }
+
+        _status = status;
     }
-
-    private string AccountRowId(int index) => $"{_accountRowPrefix}-{index}";
-
-    private int SelectedAccountIndex =>
-        _selectedAccount is null ? -1 : _accounts.FindIndex(a => a.AccountId == _selectedAccount.AccountId);
 
     // Arrow / Home / End move selection and DOM focus together across the status radio group.
     private async Task OnStatusKeyDown(KeyboardEventArgs e)
     {
-        var index = Array.IndexOf(_statuses, _status);
+        var statuses = Statuses;
+        var index = statuses.ToList().IndexOf(_status);
         if (index < 0)
         {
             return;
@@ -258,10 +345,10 @@ public partial class CreateTransactionDialog
 
         var next = e.Key switch
         {
-            "ArrowRight" or "ArrowDown" => (index + 1) % _statuses.Length,
-            "ArrowLeft" or "ArrowUp" => (index - 1 + _statuses.Length) % _statuses.Length,
+            "ArrowRight" or "ArrowDown" => (index + 1) % statuses.Count,
+            "ArrowLeft" or "ArrowUp" => (index - 1 + statuses.Count) % statuses.Count,
             "Home" => 0,
-            "End" => _statuses.Length - 1,
+            "End" => statuses.Count - 1,
             _ => -1,
         };
         if (next < 0)
@@ -269,7 +356,7 @@ public partial class CreateTransactionDialog
             return;
         }
 
-        _status = _statuses[next];
+        PickStatus(statuses[next]);
         await _statusRefs[next].FocusAsync();
     }
 
@@ -403,8 +490,10 @@ public partial class CreateTransactionDialog
         // The DTO allows a null TimeStamp; the form does not — it is pre-filled with today and marked
         // required, so clearing it is refused here rather than silently posted.
         _dateError = _timeStamp is null;
-        if (_descError || _amountError || _accountError || _dateError)
+        if (FirstInvalidField is { } invalid)
         {
+            StateHasChanged();
+            await Js.InvokeVoidAsync("odsFocusById", invalid);
             return;
         }
 
@@ -423,12 +512,24 @@ public partial class CreateTransactionDialog
             if (IsEdit)
             {
                 var update = BuildPayload(magnitude);
-                if (!(await Transactions.UpdateAsync(Transaction!.TransactionId, update)).Toast(Snackbar, "Update failed"))
+                if (!await StillAsFilledAsync())
                 {
                     return;
                 }
 
-                Snackbar.Add("Transaction updated.", Severity.Success);
+                var result = await Transactions.UpdateAsync(Transaction!.TransactionId, update);
+                if (result.Status == HttpStatusCode.Conflict || result.Problem?.Code == TransactionStatusRules.ReservedCode)
+                {
+                    await EnterChangedAsync();
+                    return;
+                }
+
+                if (!result.Toast(Snackbar, "Update failed", requireInteraction: true))
+                {
+                    return;
+                }
+
+                Snackbar.Add(_settling ? $"Transaction marked as {(IsOutgoing ? "paid" : "received")}." : "Transaction updated.", Severity.Success);
                 await OnSaved.InvokeAsync();
                 await OnOpenChangedAsync(false);
                 return;
@@ -456,11 +557,97 @@ public partial class CreateTransactionDialog
         }
     }
 
-    // ── Display helpers ───────────────────────────────────────────────────────────
-    private static (string Icon, string Color, string Soft) StatusVisual(TransactionStatus status) => status switch
+    private string? FirstInvalidField =>
+        _amountError ? AmountFieldId
+        : _dateError ? DateFieldId
+        : _descError ? DescriptionFieldId
+        : _accountError ? AccountFieldId
+        : null;
+
+    // ── A row someone else changed (issue #777 §3.5) ─────────────────────────────
+    // The PUT replaces every field and carries no version, so an expected payment, which the worker and other people
+    // also write, is read once more before it: a form filled from an older row must not overwrite a corrected amount.
+    private async Task<bool> StillAsFilledAsync()
     {
-        TransactionStatus.Approved => ("check_circle", "var(--finance-income)", "var(--finance-income-soft)"),
-        TransactionStatus.Flagged => ("flag", "var(--finance-expense)", "var(--finance-expense-soft)"),
-        _ => ("fiber_new", "var(--mud-palette-info)", "color-mix(in srgb, var(--mud-palette-info) 16%, transparent)"),
-    };
+        if (!ExpectsPayment)
+        {
+            return true;
+        }
+
+        if (await Transactions.GetAsync(_baseline!.TransactionId) is not { } latest)
+        {
+            Snackbar.AddPersistentError(NotLoadedMessage);
+            return false;
+        }
+
+        if (IsSameRow(_baseline, latest))
+        {
+            return true;
+        }
+
+        await EnterChangedAsync();
+        return false;
+    }
+
+    internal const string NotLoadedMessage = "Couldn't load this transaction.";
+
+    // Scheduled and Overdue are one status here: the worker switches them as the date passes.
+    private static bool IsSameRow(ExistingTransaction a, ExistingTransaction b) =>
+        a.Amount == b.Amount
+        && a.TimeStamp == b.TimeStamp
+        && a.AccountId == b.AccountId
+        && string.Equals(a.CurrencyCode, b.CurrencyCode, StringComparison.OrdinalIgnoreCase)
+        && (a.Status == b.Status || (TransactionStatusRules.IsUnpaid(a.Status) && TransactionStatusRules.IsUnpaid(b.Status)));
+
+    // The baseline stays as it was, so until Reload every save is compared with it and refused again.
+    private async Task EnterChangedAsync()
+    {
+        _changed = true;
+        StateHasChanged();
+        await OnStale.InvokeAsync();
+        await Js.InvokeVoidAsync("odsFocusById", ReloadId);
+    }
+
+    private async Task<bool> ReloadAsync()
+    {
+        if (await Transactions.GetAsync(_baseline!.TransactionId) is not { } latest)
+        {
+            Snackbar.AddPersistentError(NotLoadedMessage);
+            return false;
+        }
+
+        AddOwnTags(latest);
+        AddOwnContact(latest);
+        Fill(latest);
+        _changed = false;
+        StateHasChanged();
+        return true;
+    }
+
+    // ── Wording ──────────────────────────────────────────────────────────────────
+    private bool IsOutgoing => _baseline?.Amount < 0;
+
+    private string SettleLabel => TransactionRowMenu.SettleLabel(_baseline!);
+
+    private string SettleIcon => TransactionRowMenu.SettleIcon(_baseline!);
+
+    private string DialogSubtitle =>
+        _settling ? $"Check the amount and date against what {(IsOutgoing ? "left" : "reached")} the account."
+        : IsEdit ? "Update this transaction's details or tags."
+        : "Record money moving in or out of an account.";
+
+    private string DateHelp =>
+        _settling ? "Filled in with the due date"
+        : ExpectsPayment ? "The due date"
+        : "Defaults to today";
+
+    private string StatusHelpText => TransactionStatusRules.IsUnpaid(_status)
+        ? "Still expected. It isn't counted until you choose New, Approved or Flagged. Scheduled or Overdue follows the date."
+        : "This will count in balances, budgets and reports.";
+
+    private string? ReplacedCommentHelp =>
+        ExpectsPayment && TransactionStatusRules.IsPosted(_status)
+        && _baseline?.StatusComment is { Length: > 0 } comment && _statusComment != comment
+            ? $"Was: {comment}"
+            : null;
 }

@@ -98,7 +98,8 @@ public sealed class JobRunRecordingTests : IAsyncDisposable
         Assert.Equal(
             [JobType.ExchangeRateSync, JobType.Weather, JobType.FileStorageMaintenance, JobType.PhotoThumbnails, JobType.FileAnalysis,
                 JobType.InstrumentPriceSync, JobType.NewsFeedFetch, JobType.RecurrenceKeyBackfill, JobType.PodcastAudioDownload, JobType.PodcastAudioRetention,
-                JobType.RecipeImport, JobType.RecipeImportRetention, JobType.NewsArticleExtraction],
+                JobType.RecipeImport, JobType.RecipeImportRetention, JobType.NewsArticleExtraction,
+                JobType.ScheduledTransactions],
             JobCatalogue.Entries.Select(entry => entry.JobType));
         Assert.Equal(JobCatalogue.Entries.Count, JobCatalogue.Entries.Select(entry => entry.JobClass).Distinct().Count());
         Assert.All(JobCatalogue.Entries, entry => Assert.Equal(300, entry.NotTickingAfterSeconds));
@@ -702,5 +703,24 @@ public sealed class JobRunRecordingTests : IAsyncDisposable
         context.JobRuns.Add(run);
         await context.SaveChangesAsync();
         return run.JobRunId;
+    }
+
+    /// <summary>Turning rows Overdue is work done, so a run where only the contracts failed is still a partial one.</summary>
+    [Theory]
+    [InlineData(2, 0, 1, JobRunStatus.Succeeded)]
+    [InlineData(0, 1, 0, JobRunStatus.Failed)]
+    [InlineData(1, 1, 0, JobRunStatus.PartiallySucceeded)]
+    [InlineData(0, 1, 1, JobRunStatus.PartiallySucceeded)]
+    public void A_scheduled_transactions_run_reports_its_failed_contracts(int processed, int failed, int overdue, JobRunStatus expected)
+    {
+        var (status, category) = JobRunOutcomes.Of(new ScheduledTransactionsJobRun
+        {
+            ContractsProcessed = processed,
+            ContractsFailed = failed,
+            TransactionsMarkedOverdue = overdue,
+        });
+
+        Assert.Equal(expected, status);
+        Assert.Equal(expected == JobRunStatus.Succeeded ? null : JobFailureCategory.Internal, category);
     }
 }

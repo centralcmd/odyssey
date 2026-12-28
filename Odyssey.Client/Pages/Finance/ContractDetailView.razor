@@ -72,6 +72,9 @@
                       NewTermRequestToken="NewTermRequestToken"
                       OnChanged="OnChanged" />
 
+@* Scheduled transactions — the terms read forward and acted on, so straight after them (issue #777). *@
+@Schedule
+
 @* Smart tags — what the agreement actually COST, straight after the Terms section that says what
    it is contracted to cost (issue #166). Always rendered: this section is the only place a first
    smart tag can be added, so it is an entry point rather than an optional collection. Writable on an

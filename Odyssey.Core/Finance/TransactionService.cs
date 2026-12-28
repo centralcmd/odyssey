@@ -134,6 +134,7 @@ public class TransactionService
     /// Summary rollup for the page header (issue #372): status buckets, direction buckets and the
     /// money in/out totals, aggregated in SQL. Unfiltered by design — the header reflects the whole
     /// ledger while the grid stays paged, which is the point of not fetching every row to count them.
+    /// Only the status buckets include scheduled and overdue rows (issue #776 §5.4).
     /// </summary>
     public async Task<TransactionSummary> GetSummary(CancellationToken cancellationToken = default)
     {
@@ -147,6 +148,7 @@ public class TransactionService
         // rather than conditional SUMs over the whole table.
         var byDirection = await context.Transactions
             .AsNoTracking()
+            .WherePosted()
             .GroupBy(t => t.Amount >= 0)
             .Select(g => new { IsIncome = g.Key, Count = g.Count(), Total = g.Sum(t => t.Amount) })
             .ToListAsync(cancellationToken);
@@ -165,6 +167,12 @@ public class TransactionService
                 case TransactionStatus.Flagged:
                     counts.Flagged += row.Count;
                     break;
+                case TransactionStatus.Scheduled:
+                    counts.Scheduled += row.Count;
+                    break;
+                case TransactionStatus.Overdue:
+                    counts.Overdue += row.Count;
+                    break;
             }
         }
 
@@ -173,7 +181,7 @@ public class TransactionService
 
         return new TransactionSummary
         {
-            TotalTransactions = byStatus.Sum(r => r.Count),
+            TotalTransactions = byStatus.Where(r => TransactionStatusRules.IsPosted(r.Status)).Sum(r => r.Count),
             CountsByStatus = counts,
             IncomeCount = income?.Count ?? 0,
             ExpenseCount = expense?.Count ?? 0,
@@ -234,6 +242,8 @@ public class TransactionService
 
     public async Task<ExistingTransaction> Create(NewTransaction newTransaction, CancellationToken cancellationToken = default)
     {
+        EnsureStatusIsPosted(newTransaction.Status);
+
         var normalizedCurrencyCode = CurrencyValidationService.Normalize(newTransaction.CurrencyCode);
         await CurrencyValidationService.EnsureSupportedAndActive(context, normalizedCurrencyCode, nameof(newTransaction.CurrencyCode));
         await EnsureAccountIsValid(newTransaction.AccountId, normalizedCurrencyCode, cancellationToken);
@@ -277,6 +287,12 @@ public class TransactionService
             return null;
         }
 
+        // An unpaid row accepts either unpaid status: the worker may have turned it Overdue while the form was open.
+        if (!TransactionStatusRules.IsUnpaid(transaction.Status))
+        {
+            EnsureStatusIsPosted(putTransaction.Status);
+        }
+
         var normalizedCurrencyCode = CurrencyValidationService.Normalize(putTransaction.CurrencyCode);
         await CurrencyValidationService.EnsureSupportedAndActive(context, normalizedCurrencyCode, nameof(putTransaction.CurrencyCode));
 
@@ -299,8 +315,12 @@ public class TransactionService
         transaction.InternalId = putTransaction.InternalId;
         transaction.ExtraData = putTransaction.ExtraData;
 
-        var statusChanged = transaction.Status != putTransaction.Status;
-        transaction.Status = putTransaction.Status;
+        // Which of the two unpaid statuses the row has follows its saved date, never the request.
+        var status = TransactionStatusRules.IsUnpaid(putTransaction.Status)
+            ? TransactionStatusRules.UnpaidStatusFor(transaction.TimeStamp, timeProvider.GetUtcNow().UtcDateTime.Date)
+            : putTransaction.Status;
+        var statusChanged = transaction.Status != status;
+        transaction.Status = status;
         transaction.StatusComment = putTransaction.StatusComment;
 
         if (statusChanged)
@@ -308,7 +328,7 @@ public class TransactionService
             transaction.StatusChangedAt = timeProvider.GetUtcNow().UtcDateTime;
         }
 
-        await context.SaveChangesAsync(cancellationToken);
+        await SaveOrConflictAsync(cancellationToken);
 
         return (await Get(transaction.TransactionId, cancellationToken))!;
     }
@@ -359,7 +379,31 @@ public class TransactionService
         }
 
         context.Transactions.Remove(transaction);
-        await context.SaveChangesAsync(cancellationToken);
+        await SaveOrConflictAsync(cancellationToken);
+    }
+
+    /// <summary>Scheduled and Overdue are the server's to assign: a caller could otherwise hide real money from every total.</summary>
+    private static void EnsureStatusIsPosted(TransactionStatus status)
+    {
+        if (TransactionStatusRules.IsUnpaid(status))
+        {
+            throw new DomainValidationException(
+                "Only a contract's schedule can create a scheduled or overdue transaction.",
+                TransactionStatusRules.ReservedCode, nameof(NewTransaction.Status));
+        }
+    }
+
+    // Status is a concurrency token, and the global handler does not map its failure.
+    private async Task SaveOrConflictAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new DomainConflictException("The transaction was changed since it was read. Reload it and try again.");
+        }
     }
 
     /// <summary>

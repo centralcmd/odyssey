@@ -21,7 +21,13 @@
     because the host owns the query the rows came from.
 *@
 
-@if (ServerPaged)
+@* One element that outlives every row: the dialogs return focus to it when the row that opened them has gone. *@
+<div id="@ListId" class="@(Rows.Count > 0 ? FrameClass : null)" tabindex="-1" role="group" aria-label="Transaction list">
+@if (Rows.Count == 0 && EmptyContent is not null)
+{
+    @EmptyContent
+}
+else if (ServerPaged)
 {
     @* Server-paged (the contract smart-tag host, issue #226): Rows is ONE page, so the sort goes to the
        server and the footer pager counts the host's total — a client-side pager over a page would
@@ -47,6 +53,7 @@ else
     <OdsInlinePager Items="Rows" Context="pageRows">
         <OdsTxnTable Rows="pageRows"
                      HideAccount="HideAccount"
+                     Refetching="Loading"
                      Actions="BuildActions"
                      OnDelete="HandleDeleteAsync">
             <RenderDetail Context="t">
@@ -55,14 +62,9 @@ else
         </OdsTxnTable>
     </OdsInlinePager>
 }
+</div>
 
-@if (_editTransaction is not null)
-{
-    <CreateTransactionDialog @key="_editKey"
-                             @bind-Open="_editOpen"
-                             Transaction="_editTransaction"
-                             OnSaved="ChangedAsync" />
-}
+<TransactionEditHost @ref="_editHost" ListId="@ListId" OnSaved="ChangedAsync" />
 
 @if (_attachTransaction is not null)
 {

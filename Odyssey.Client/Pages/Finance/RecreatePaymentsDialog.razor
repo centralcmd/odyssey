@@ -1,0 +1,46 @@
+@using Odyssey.Dtos.Finance
+@inject IContractsApiClient Contracts
+@inject ISnackbar Snackbar
+@inject IJSRuntime Js
+@inject TimeProvider Time
+
+@*
+    RecreatePaymentsDialog — creates every payment due after a day once more (issue #777; design system ·
+    CreatePaymentsAgainModal). It only ever adds: existing rows are kept, so the duplicates are stated before the button.
+
+    A 409 from the worker's own bookkeeping is retried once, as in ContractScheduleDialog. The worker only moves
+    "generated through" forward, so an EARLIER date means another person moved it back, and that is shown instead.
+*@
+
+<OdsFormDialog Open="Open" OpenChanged="OpenChanged" Icon="restart_alt" Title="Create payments again" Subtitle="@ContractName"
+               ReturnFocusToId="@ReturnFocusToId" SubmitLabel="Create again" SubmitIcon="restart_alt"
+               SubmitDisabled="@(_saved is null)" OnSubmit="SaveAsync">
+    <div class="odc-sr-only" role="status">@(_loading && _regionReady ? "Loading scheduled transactions…" : null)</div>
+    <div id="@BodyId" class="con-sch-body" tabindex="-1">
+        @if (_saved is null)
+        {
+            @if (_loading)
+            {
+                <OdsSkeleton Lines="1" Height="var(--control-h)" />
+            }
+            else
+            {
+                <OdsProblemAlert Severity="OdsSeverity.Error" Title="Couldn't load scheduled transactions"
+                                 ActionLabel="Try again" ActionIcon="refresh" OnAction="LoadAsync" />
+            }
+        }
+        else
+        {
+            @if (_conflict is { } conflict)
+            {
+                <OdsAlert Severity="Severity.Error" Live="OdsAlertLive.Alert">@conflict</OdsAlert>
+            }
+            <OdsDateField Id="@DateId" Label="After this date" Required="true" Value="_date" ValueChanged="PickDate"
+                          Min="Today" Max="@LastDay" Error="@_error" DescribedBy="@WarningId"
+                          Help="Every payment due after this date is created again, for all terms, as far ahead as this contract is set to." />
+            <div id="@WarningId">
+                <OdsAlert Severity="Severity.Warning" Live="OdsAlertLive.None">Payments that already exist are kept, so you will get duplicates for every term. Delete the ones you don't need.</OdsAlert>
+            </div>
+        }
+    </div>
+</OdsFormDialog>

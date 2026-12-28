@@ -1,0 +1,17 @@
+@*
+    A scheduled-transactions burst's detail (issue #776): the contracts passed over and the transactions created or
+    turned Overdue. Counts only — never a contract, term or transaction.
+*@
+@inherits JobRunDetailBodyBase
+
+<div class="odc-meta-grid bgj-detail-grid">
+    <OdsMetaTile Label="@Text("Contracts checked")">@N(Schedule.ContractsProcessed)</OdsMetaTile>
+    <OdsMetaTile Label="@Text("Contracts failed")">@N(Schedule.ContractsFailed)</OdsMetaTile>
+    <OdsMetaTile Label="@Text("Transactions created")">@N(Schedule.TransactionsScheduled)</OdsMetaTile>
+    <OdsMetaTile Label="@Text("Marked overdue")">@N(Schedule.TransactionsMarkedOverdue)</OdsMetaTile>
+    <JobRunDetailCommon Run="Run" CanReadDetail="CanReadDetail" />
+</div>
+
+@code {
+    private ScheduledTransactionsJobRunDetail Schedule => (ScheduledTransactionsJobRunDetail)Run;
+}

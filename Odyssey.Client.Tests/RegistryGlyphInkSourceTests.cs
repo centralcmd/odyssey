@@ -62,7 +62,7 @@ public sealed class RegistryGlyphInkSourceTests
         (P("Components", "OdsFilesTable.razor"), @"class=""odc-chip odc-ft-type"" style=""[^""]*OdsGlyphInk\.(?<m>\w+)\("),
         (P("Pages", "Journal", "JournalFileRows.razor"), @"<OdsChip[^>]*\bFg=""@\(OdsGlyphInk\.(?<m>\w+)\("),
         (P("Pages", "Contacts", "ContactDetailPanel.razor"), @"class=""cp-tile-value"" style=""[^""]*OdsGlyphInk\.(?<m>\w+)\("),
-        (P("Pages", "Finance", "CreateTransactionDialog.razor"), @"OdsGlyphInk\.(?<m>\w+)\(sv\.Color\)"),
+        (P("Pages", "Finance", "TransactionStatusVisuals.cs"), @"OdsGlyphInk\.(?<m>\w+)\(""var\("),
     ];
 
     /// <summary>CSS rules that paint a colour as TEXT and so must take the text cap.</summary>

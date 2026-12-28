@@ -175,12 +175,13 @@ public sealed record UnconvertedContract
 /// which way is said by the list it
 /// appears in (<see cref="ContractSummary.UpcomingCharges"/> or
 /// <see cref="ContractSummary.UpcomingReceipts"/>) rather than by a field on the row. The occurrence is
-/// projected from that term's cadence anchor (<c>AnchorDate</c>, else <c>EffectiveFrom</c>) and never
-/// falls past the contract's own end date.
+/// projected from that term's cadence anchor (<c>AnchorDate</c>, else the entry before it at the same
+/// cadence, else <c>EffectiveFrom</c>) and never falls past the contract's own end date.
 ///
 /// <para>
-/// <b>Nothing is scheduled or stored.</b> This is the term history read forward at request time —
-/// the anchor is never advanced.
+/// <b>Nothing is stored here.</b> This is the term history read forward at request time — the anchor
+/// is never advanced. A contract that opted in gets real scheduled transactions from the worker, on
+/// the same dates (<see cref="ExistingContractTransactionSchedule"/>).
 /// </para>
 /// </summary>
 public sealed record ContractUpcomingCharge

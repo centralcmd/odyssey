@@ -106,7 +106,9 @@ public sealed class TransactionsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status500InternalServerError, Type = typeof(ProblemDetails))]
     [EndpointSummary("Update the details for a transaction.")]
     [EndpointDescription(@"Update the details for a transaction. Not an upsert: an unknown ID is a 404 and
-                        nothing is created. Use POST to create.")]
+                        nothing is created. Use POST to create. Scheduled and Overdue are assigned by the
+                        server: a real transaction cannot be given either (400, transaction_status_reserved),
+                        and on an unpaid one either value keeps it unpaid, its date deciding which.")]
     public async Task<IActionResult> Put(
         [FromRoute(Name = "id")][Description(@"The ID for the transaction to update.")] Guid id,
         [FromBody][Description(@"The transaction with the updated values.")] NewTransaction newTransaction, CancellationToken cancellationToken = default)
@@ -120,9 +122,11 @@ public sealed class TransactionsController : ControllerBase
     [HttpDelete("{id}", Name = "DeleteTransaction")]
     [Authorize(Policy = PermissionClaims.TransactionsDelete)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status500InternalServerError, Type = typeof(ProblemDetails))]
     [EndpointSummary("Delete a transaction based on the transaction ID.")]
-    [EndpointDescription(@"Delete a transaction based on the transaction ID.")]
+    [EndpointDescription(@"Delete a transaction based on the transaction ID. A status changed by someone else
+                        while the delete ran is a 409.")]
     public async Task<IActionResult> Delete(
         [FromRoute(Name = "id")][Description(@"The ID for the transaction to delete.")] Guid id, CancellationToken cancellationToken = default)
     {

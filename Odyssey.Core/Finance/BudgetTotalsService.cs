@@ -50,6 +50,7 @@ public class BudgetTotalsService(OdysseyContext context, CurrencyConversionServi
             ? []
             : await context.Transactions
                 .AsNoTracking()
+                .WherePosted()
                 .Where(t => t.CurrencyCode == budget.BaseCurrencyCode)
                 .Where(t => t.TimeStamp >= periodStart && t.TimeStamp < periodEndExclusive)
                 .Where(t => t.TransactionTags.Any(tag => tagIds.Contains(tag.TransactionTagId)))

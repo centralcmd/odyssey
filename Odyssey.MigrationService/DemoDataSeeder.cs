@@ -377,6 +377,7 @@ public sealed class DemoDataSeeder(
         await context.ContractParties.AddRangeAsync(
             data.ContractParties.Where(party => party.PropertyId is null), cancellationToken);
         await context.ContractEvents.AddRangeAsync(data.ContractEvents, cancellationToken);
+        await context.ContractTransactionSchedules.AddAsync(data.ContractSchedule, cancellationToken);
         await context.TaxStatements.AddRangeAsync(data.TaxStatements, cancellationToken);
         await context.TaxStatementTags.AddRangeAsync(data.TaxStatementTags, cancellationToken);
 

@@ -158,6 +158,20 @@ public static class ContractGenerator
 
     public static Guid IdFor(string name) => DeterministicGuid.From($"contract::{name}");
 
+    /// <summary>
+    /// The one contract that creates its payments ahead of time (issue #776). It is open-ended with an amount in the
+    /// account's own currency, so it is never on hold, whatever day the stack starts on. The worker creates the rows:
+    /// seeding them would fix due dates that the running stack has already passed.
+    /// </summary>
+    public static ContractTransactionSchedule BuildSchedule(DateTime anchor) => new()
+    {
+        ContractId = IdFor("Home Insurance — Policy Agreement"),
+        Enabled = true,
+        AccountId = Catalog.Accounts.IdFor(Catalog.Accounts.EverydayChecking),
+        NextRunAtUtc = anchor,
+        Version = DeterministicGuid.From("contract-schedule::Home Insurance — Policy Agreement"),
+    };
+
     /// <summary>The contract a seeded account's terms were placed on, and that contract's type.</summary>
     public sealed record AccountTermTarget(Guid ContractId, ContractType Type);
 

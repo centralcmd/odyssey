@@ -137,6 +137,13 @@ public static class ApiInteropExtensions
     public static bool Toast<T>(this ApiResult<T> result, ISnackbar snackbar, string failureLead, string? successMessage = null, bool requireInteraction = false) =>
         ToastOutcome(snackbar, result.IsSuccess, result.Error, failureLead, successMessage, requireInteraction);
 
+    /// <summary>
+    /// An error toast that stays until dismissed (WCAG 2.2.1), for a failure with a sentence of its own. Each gets its
+    /// own key, so a repeat is shown again rather than dropped as a duplicate.
+    /// </summary>
+    public static void AddPersistentError(this ISnackbar snackbar, string message) =>
+        snackbar.Add(message, Severity.Error, config => config.RequireInteraction = true, Guid.NewGuid().ToString("N"));
+
     private static bool ToastOutcome(ISnackbar snackbar, bool isSuccess, string? error, string failureLead, string? successMessage, bool requireInteraction)
     {
         if (isSuccess)
@@ -151,9 +158,7 @@ public static class ApiInteropExtensions
 
         if (requireInteraction)
         {
-            snackbar.Add($"{failureLead}: {error}", Severity.Error,
-                config => config.RequireInteraction = true,
-                Guid.NewGuid().ToString("N"));
+            snackbar.AddPersistentError($"{failureLead}: {error}");
         }
         else
         {
@@ -182,16 +187,33 @@ public static class ApiInteropExtensions
         ISnackbar snackbar,
         string failureLead,
         Func<string, string, bool> assign,
-        string? successMessage = null)
-    {
-        if (result.IsSuccess)
-        {
-            if (!string.IsNullOrEmpty(successMessage))
-            {
-                snackbar.Add(successMessage, Severity.Success);
-            }
+        string? successMessage = null,
+        bool requireInteraction = false) =>
+        ToastOrFields(result.IsSuccess, result.Error, result.Problem, snackbar, failureLead, assign, successMessage, requireInteraction);
 
-            return true;
+    /// <inheritdoc cref="ToastOrFields(ApiResult, ISnackbar, string, Func{string, string, bool}, string?, bool)"/>
+    public static bool ToastOrFields<T>(
+        this ApiResult<T> result,
+        ISnackbar snackbar,
+        string failureLead,
+        Func<string, string, bool> assign,
+        string? successMessage = null,
+        bool requireInteraction = false) =>
+        ToastOrFields(result.IsSuccess, result.Error, result.Problem, snackbar, failureLead, assign, successMessage, requireInteraction);
+
+    private static bool ToastOrFields(
+        bool isSuccess,
+        string? error,
+        ApiProblem? problem,
+        ISnackbar snackbar,
+        string failureLead,
+        Func<string, string, bool> assign,
+        string? successMessage,
+        bool requireInteraction)
+    {
+        if (isSuccess)
+        {
+            return ToastOutcome(snackbar, isSuccess, error, failureLead, successMessage, requireInteraction);
         }
 
         // Every message the form could not place is toasted — NOT "toast only when nothing was
@@ -199,7 +221,7 @@ public static class ApiInteropExtensions
         // report the recognised one on its control and drop the other entirely: no toast, no field
         // marking, no trace. That is the exact vanishing this method's contract rules out.
         var unassigned = new List<string>();
-        var errors = result.Problem?.Errors ?? new Dictionary<string, string[]>();
+        var errors = problem?.Errors ?? new Dictionary<string, string[]>();
         foreach (var (field, messages) in errors)
         {
             if (messages.Length == 0)
@@ -215,12 +237,12 @@ public static class ApiInteropExtensions
 
         if (unassigned.Count > 0)
         {
-            snackbar.Add($"{failureLead}: {string.Join(" ", unassigned)}", Severity.Error);
+            ToastOutcome(snackbar, isSuccess, string.Join(" ", unassigned), failureLead, successMessage, requireInteraction);
         }
         else if (errors.Count == 0)
         {
             // No field errors at all — the failure has only its top-level detail to report.
-            snackbar.Add($"{failureLead}: {result.Error}", Severity.Error);
+            ToastOutcome(snackbar, isSuccess, error, failureLead, successMessage, requireInteraction);
         }
 
         return false;

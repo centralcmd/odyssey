@@ -151,4 +151,7 @@ public class Contract
     /// all.
     /// </summary>
     public ICollection<ContractSmartTag> SmartTags { get; set; } = new List<ContractSmartTag>();
+
+    /// <summary>The scheduled-transactions opt-in (issue #776); <c>null</c> until the contract first opts in.</summary>
+    public ContractTransactionSchedule? TransactionSchedule { get; set; }
 }

@@ -31,14 +31,15 @@ public class TransactionRowMenuTests
         bool canDelete = true,
         bool expanded = false,
         Func<ExistingTransaction, Task>? onAttach = null,
-        Action? toggle = null)
+        Action? toggle = null,
+        decimal amount = -249.50m)
     {
         var transaction = new ExistingTransaction
         {
             TransactionId = Guid.NewGuid(),
             AccountId = Guid.NewGuid(),
             Description = "Kiwi Minipris",
-            Amount = -249.50m,
+            Amount = amount,
             TimeStamp = new DateTime(2026, 3, 4, 12, 0, 0, DateTimeKind.Utc),
             CurrencyCode = "NOK",
             Status = status,
@@ -55,11 +56,24 @@ public class TransactionRowMenuTests
 
         return TransactionRowMenu.Build(
             new object(), transaction, ctx, canUpdate, canDelete,
-            _ => Task.CompletedTask, (_, _) => Task.CompletedTask, _ => Task.CompletedTask, onAttach);
+            _ => Task.CompletedTask, (_, _) => Task.CompletedTask, _ => Task.CompletedTask, _ => Task.CompletedTask, onAttach);
     }
 
     private static IReadOnlyList<string> Labels(IReadOnlyList<OdsMenuItem> items) =>
         [.. items.Where(i => !i.Divider).Select(i => i.Label ?? string.Empty)];
+
+    /// <summary>
+    /// An expected payment gets one way to become real, through the dialog that has its amount and date checked. A plain
+    /// status change would let an estimate count as it stands (issue #777 §3.5).
+    /// </summary>
+    [Theory]
+    [InlineData(TransactionStatus.Scheduled, -249.5, "Mark as paid")]
+    [InlineData(TransactionStatus.Overdue, 249.5, "Mark as received")]
+    public void An_unpaid_row_is_settled_and_never_approved_or_flagged(TransactionStatus status, double amount, string label)
+    {
+        Assert.Equal(["View details", "Edit", label, "Copy ID", "Delete"], Labels(Build(status, amount: (decimal)amount)));
+        Assert.Equal(["View details", "Copy ID"], Labels(Build(status, canUpdate: false, canDelete: false)));
+    }
 
     /// <summary>The full menu, in order — what an Admin sees on a New row on every surface.</summary>
     [Fact]

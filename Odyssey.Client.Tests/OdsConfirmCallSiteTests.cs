@@ -111,7 +111,6 @@ public sealed class OdsConfirmCallSiteTests
             ctx.Services.AddSingleton(cache.Object);
             return Page<BudgetsPage, IBudgetsApiClient, ExistingBudget>(ctx, "Delete", "Delete budget");
         },
-        ["Contracts"] = ctx => Page<ContractsPage, IContractsApiClient, ContractListItem>(ctx, "Delete", "Delete contract"),
         ["Contacts"] = ctx => Page<ContactsPage, IContactsApiClient, ExistingContact>(ctx, "Delete", "Delete contact"),
         ["Tax statements"] = ctx => Page<TaxStatementsPage, ITaxStatementsApiClient, ExistingTaxStatement>(ctx, "Delete", "Delete tax statement"),
         ["Journal"] = ctx => Page<JournalPage, IJournalApiClient, JournalEntrySummary>(ctx, "Delete", "Delete entry"),

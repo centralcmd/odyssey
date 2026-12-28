@@ -237,22 +237,13 @@
                 @SearchToolbar
             }
 
-            @if (_isLoadingTxns && _transactions.Count == 0)
+            @if (_isLoadingTxns && _transactions.Count == 0 && !_listShown)
             {
-                <div class="odc-smarttags-loading" role="status" aria-live="polite">
-                    <div class="odc-progress indeterminate"><div class="odc-progress-fill"></div></div>
-                    <div class="odc-smarttags-loading-txt">Loading transactions…</div>
-                </div>
+                @LoadingState
             }
-            else if (_transactions.Count == 0)
+            else if (_transactions.Count == 0 && !_listShown)
             {
-                @* MutedIcon: the design system dims this state's glyph (odc-empty-ic muted) and leaves
-                   the "No smart tags yet" one bright — the first is informational, the second is the
-                   feature's only entry point, and the weight is what tells them apart. *@
-                <OdsEmptyState Icon="search_off" MutedIcon="true">
-                    <Title>No matching transactions</Title>
-                    <Description>@NoMatchDescription</Description>
-                </OdsEmptyState>
+                @NoMatchState
             }
             else if (IsScoped)
             {
@@ -265,7 +256,7 @@
                                          Page="_page" PageChanged="OnPageChanged"
                                          PageSize="_pageSize" PageSizeChanged="OnPageSizeChanged"
                                          TotalCount="_totalCount"
-                                         Loading="_isLoadingTxns" />
+                                         Loading="_isLoadingTxns" EmptyContent="@(_isLoadingTxns ? LoadingState : NoMatchState)" />
                 </div>
             }
             else
@@ -275,7 +266,8 @@
                        row carries the SAME action menu it does on the Transactions page. *@
                     @* No host notification: this section's count is the number of WATCHED TAGS, which a
                        transaction write cannot change. *@
-                    <TransactionListView Rows="_transactions" OnChanged="LoadTransactionsAsync" />
+                    <TransactionListView Rows="_transactions" OnChanged="LoadTransactionsAsync"
+                                         Loading="_isLoadingTxns" EmptyContent="@(_isLoadingTxns ? LoadingState : NoMatchState)" />
                 </div>
             }
         }
@@ -283,6 +275,18 @@
 </OdsCollapsible>
 
 @code {
+    // MutedIcon: the design system dims this state's glyph (odc-empty-ic muted) and leaves the "No smart tags yet" one
+    // bright — the first is informational, the second is the feature's only entry point, and the weight tells them apart.
+    private RenderFragment NoMatchState => @<OdsEmptyState Icon="search_off" MutedIcon="true">
+        <Title>No matching transactions</Title>
+        <Description>@NoMatchDescription</Description>
+    </OdsEmptyState>;
+
+    private RenderFragment LoadingState => @<div class="odc-smarttags-loading" role="status" aria-live="polite">
+        <div class="odc-progress indeterminate"><div class="odc-progress-fill"></div></div>
+        <div class="odc-smarttags-loading-txt">Loading transactions…</div>
+    </div>;
+
     private RenderFragment SearchToolbar => @<div class="odc-smarttags-toolbar">
         <OdsSearchField Value="@_search"
                         ValueChanged="OnSearchChanged"

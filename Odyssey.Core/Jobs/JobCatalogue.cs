@@ -1,6 +1,7 @@
 using Odyssey.Core.FileStorage.Files;
 using Odyssey.Core.FileStorage;
 using Odyssey.Core.Finance;
+using Odyssey.Core.Finance.ContractSchedules;
 using Odyssey.Core.Finance.ExchangeRateSync;
 using Odyssey.Core.Finance.Instruments.Sync;
 using Odyssey.Core.Internet.News.Jobs;
@@ -186,6 +187,14 @@ public static class JobCatalogue
             StaleAfter: Odyssey.Core.Internet.News.Extraction.NewsExtractionTiming.StaleAfter,
             ManualRunClaims: [],
             DetailReadClaim: PermissionClaims.NewsRead,
+            ManualRunSupported: false),
+        // Contracts' scheduled transactions (issue #776). No manual run: an opt-in, a schedule change and a move-back
+        // already make the contract due on the next tick. Its counts are contracts.read data.
+        new(JobType.ScheduledTransactions, typeof(ScheduledTransactionsJob), ScheduledTransactionsJob.Tick,
+            Cadence: null, DynamicCadence: false,
+            StaleAfter: ScheduledTransactionsJob.StaleAfter,
+            ManualRunClaims: [],
+            DetailReadClaim: PermissionClaims.ContractsRead,
             ManualRunSupported: false),
     ];
 

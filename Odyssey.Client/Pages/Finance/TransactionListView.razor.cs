@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
 using MudBlazor;
 using Odyssey.Client.Authorization;
 using Odyssey.Client.Components;
@@ -47,8 +48,19 @@ public partial class TransactionListView
     /// <summary>Server-paged only: every matching row, not just this page.</summary>
     [Parameter] public int TotalCount { get; set; }
 
-    /// <summary>Server-paged only: a page is being fetched; the rows stay and dim.</summary>
+    /// <summary>The host is re-reading its rows; they stay, with any dialog opened from them, and dim.</summary>
     [Parameter] public bool Loading { get; set; }
+
+    /// <summary>Class of the frame around the table, absent while there is no table to frame.</summary>
+    [Parameter] public string? FrameClass { get; set; }
+
+    /// <summary>
+    /// Shown in place of the table when there are no rows. A host passes it rather than unmounting this view, which
+    /// would take the dialog that just resolved the last row down with it.
+    /// </summary>
+    [Parameter] public RenderFragment? EmptyContent { get; set; }
+
+    private readonly string ListId = $"txn-list-{Guid.NewGuid():N}";
 
     private bool _canUpdate;
     private bool _canDelete;
@@ -56,9 +68,9 @@ public partial class TransactionListView
     private bool _canUploadFiles;
     private bool _canDeleteFiles;
 
-    private ExistingTransaction? _editTransaction;
-    private Guid _editKey;
-    private bool _editOpen;
+    private TransactionEditHost _editHost = default!;
+
+    [Inject] private IJSRuntime Js { get; set; } = default!;
 
     [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
 
@@ -78,7 +90,8 @@ public partial class TransactionListView
     }
 
     private IReadOnlyList<OdsMenuItem> BuildActions(ExistingTransaction t, OdsRecordActionContext ctx) =>
-        TransactionRowMenu.Build(this, t, ctx, _canUpdate, _canDelete, EditAsync, SetStatusAsync, CopyIdAsync,
+        TransactionRowMenu.Build(this, t, ctx, _canUpdate, _canDelete,
+            row => EditAsync(row, ctx.MenuTriggerId), SetStatusAsync, row => SettleAsync(row, ctx.MenuTriggerId), CopyIdAsync,
             _canUploadFiles || _canDownloadFiles ? AttachAsync : null);
 
     // ── Attach documents (row menu) ──────────────────────────────────────────
@@ -99,18 +112,11 @@ public partial class TransactionListView
         return Task.CompletedTask;
     }
 
-    private Task EditAsync(ExistingTransaction t)
-    {
-        if (!_canUpdate)
-        {
-            return Task.CompletedTask;
-        }
+    private Task EditAsync(ExistingTransaction t, string menuTriggerId) =>
+        _canUpdate ? _editHost.EditAsync(t, menuTriggerId) : Task.CompletedTask;
 
-        _editTransaction = t;
-        _editKey = Guid.NewGuid();
-        _editOpen = true;
-        return Task.CompletedTask;
-    }
+    private Task SettleAsync(ExistingTransaction t, string menuTriggerId) =>
+        _canUpdate ? _editHost.SettleAsync(t, menuTriggerId) : Task.CompletedTask;
 
     private async Task SetStatusAsync(ExistingTransaction t, TransactionStatus status)
     {
@@ -120,7 +126,7 @@ public partial class TransactionListView
         }
 
         if ((await Transactions.UpdateAsync(t.TransactionId, TransactionRowMenu.StatusPatch(t, status)))
-            .Toast(Snackbar, "Update failed", "Transaction updated."))
+            .Toast(Snackbar, "Update failed", "Transaction updated.", requireInteraction: true))
         {
             await ChangedAsync();
         }
@@ -139,11 +145,11 @@ public partial class TransactionListView
             return;
         }
 
-        if ((await Transactions.DeleteAsync(transaction.TransactionId))
-            .Toast(Snackbar, "Delete failed", "Transaction deleted."))
-        {
-            await ChangedAsync();
-        }
+        // Reloaded after a failure too: a refused delete (409) means the row changed under it.
+        (await Transactions.DeleteAsync(transaction.TransactionId))
+            .Toast(Snackbar, "Delete failed", TransactionStatusVisuals.DeletedMessage(transaction), requireInteraction: true);
+        await ChangedAsync();
+        await Js.InvokeVoidAsync("odsFocusIfNowhere", ListId);
     }
 
     private Task CopyIdAsync(Guid transactionId) =>

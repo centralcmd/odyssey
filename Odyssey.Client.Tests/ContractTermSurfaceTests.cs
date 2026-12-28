@@ -452,6 +452,49 @@ public class ContractTermSurfaceTests
     }
 
     /// <summary>
+    /// Renaming one entry of a series leaves the others charging under the old name, so the contract then pays twice. The
+    /// dialog says so while the name is typed, in a polite region that is there before its text (issue #777 §3.9).
+    /// </summary>
+    [Theory]
+    [InlineData("Rent, new name", 1, "1 other entry stays under \"Monthly rent\". It becomes a separate term")]
+    [InlineData("Rent, new name", 2, "2 other entries stay under \"Monthly rent\". They become a separate term")]
+    [InlineData("  monthly RENT ", 2, null)]
+    [InlineData("Rent, new name", 0, null)]
+    public async Task Renaming_one_entry_of_a_series_warns_about_the_ones_left_behind(string typed, int others, string? expected)
+    {
+        var editing = Fee("Monthly rent", 2150m, Past(30), Interval.Monthly);
+        List<ExistingTerm> existing =
+        [
+            editing,
+            Fee("Water", 40m, Past(30), Interval.Monthly),
+            .. Enumerable.Range(1, others).Select(i => Fee("Monthly rent", 2000m, Past(30 + (i * 100)), Interval.Monthly)),
+        ];
+        var ctx = NewContext();
+        ctx.Services.AddSingleton(Mock.Of<IContractsApiClient>());
+        var cut = ctx.Render<DialogHost>(p => p.Add(h => h.Contract, Lease()).Add(h => h.Existing, existing).Add(h => h.Term, editing));
+
+        var region = cut.Find("#trm-label-split");
+        Assert.Equal("status", region.GetAttribute("role"));
+        Assert.Empty(region.TextContent.Trim());
+
+        await cut.InvokeAsync(() => cut.Find("#trm-label").InputAsync(new ChangeEventArgs { Value = typed }));
+        await cut.InvokeAsync(() => cut.Find("#trm-label").FocusOutAsync(new FocusEventArgs()));
+
+        cut.WaitForAssertion(() =>
+        {
+            var text = cut.Find("#trm-label-split").TextContent;
+            if (expected is null)
+            {
+                Assert.Empty(text.Trim());
+            }
+            else
+            {
+                Assert.Contains(expected, text, StringComparison.Ordinal);
+            }
+        });
+    }
+
+    /// <summary>
     /// The help line names which of the two writes is about to happen: an empty field prompts, a
     /// name matching one of this contract's series JOINS its history (and says what it is now), and
     /// any other name STARTS a new charge.
@@ -606,6 +649,7 @@ public class ContractTermSurfaceTests
     {
         [Parameter] public ExistingContract Contract { get; set; } = default!;
         [Parameter] public IReadOnlyList<ExistingTerm> Existing { get; set; } = [];
+        [Parameter] public ExistingTerm? Term { get; set; }
 
         protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder builder)
         {
@@ -617,6 +661,7 @@ public class ContractTermSurfaceTests
             builder.AddComponentParameter(3, nameof(AddTermDialog.Contract), Contract);
             builder.AddComponentParameter(4, nameof(AddTermDialog.Open), true);
             builder.AddComponentParameter(5, nameof(AddTermDialog.Existing), Existing);
+            builder.AddComponentParameter(6, nameof(AddTermDialog.Term), Term);
             builder.CloseComponent();
         }
     }

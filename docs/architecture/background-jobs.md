@@ -67,6 +67,11 @@ next one going ahead, runs never overlapping. Rules:
   **Full-article extraction is a third queue of that shape** (`NewsArticleExtractionQueueJob`, `JobType` 15, issue #605):
   one claim per 2 s tick, a lease per method, one reclaim then `interrupted`, `not-started` after 15 minutes unclaimed, no
   manual run. See [news-reader.md](news-reader.md).
+- **Scheduled transactions** (`ScheduledTransactionsJob`, `JobType` 16, issue #776) tick every minute: one conditional
+  `UPDATE` turns past scheduled rows Overdue, then each due contract gets a pass in its own scope, fenced by
+  `ContractTransactionSchedule.Version`. A failed contract is retried after an hour and never holds up another; its log
+  line names the exception type only, because a database message can quote the contract's name. No manual run. See
+  [contracts.md](contracts.md).
 - **Settings reach the worker within the cache TTL, not instantly.** A `/settings` save evicts the API's
   `IMemoryCache`, not the worker's, so a changed value applies to jobs on the next read after the 30 s TTL.
   A setting that must bind on the very next job run is read uncached, as `FileAnalysisEnabled` is.

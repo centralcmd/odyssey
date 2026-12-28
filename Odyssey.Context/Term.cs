@@ -108,9 +108,10 @@ public class Term : IEffectiveDated
 
     /// <summary>
     /// The date the term is first actually CHARGED, as distinct from <see cref="EffectiveFrom"/>,
-    /// when its price took effect. Pure record-keeping: nothing schedules, accrues or projects from
-    /// it, and it enters neither the series key, supersession nor the duplicate guard. No ordering
-    /// against <see cref="EffectiveFrom"/> is imposed in either direction.
+    /// when its price took effect. The due dates of the contracts overview and of scheduled
+    /// transactions step from it; when null, a price change with the same rhythm keeps the previous
+    /// entry's payment day (<c>TermCadence</c>, issue #776 §8.1). It enters neither the series key,
+    /// supersession nor the duplicate guard, and no ordering against <see cref="EffectiveFrom"/> is imposed.
     /// </summary>
     public DateTime? AnchorDate { get; set; }
 

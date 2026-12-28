@@ -15,17 +15,17 @@
     <Details>
         <OdsInfoTileGrid>
             <OdsInfoTile Icon="payments" Label="Amount"
-                         Tone="@(IsIncome ? OdsInfoTileTone.Income : OdsInfoTileTone.Expense)"
-                         Foot="@OdsInfoTile.Caption(IsIncome ? "Money in" : "Money out")">
+                         Tone="@(IsExpected ? OdsInfoTileTone.Default : IsIncome ? OdsInfoTileTone.Income : OdsInfoTileTone.Expense)"
+                         Foot="@OdsInfoTile.Caption(IsExpected ? "Expected. Not counted in balances, budgets or reports." : IsIncome ? "Money in" : "Money out")">
                 <Value>@SignedAmount</Value>
             </OdsInfoTile>
             <OdsInfoTile Icon="event" Label="Date" ValueVariant="OdsInfoTileVariant.Sm">
-                <Value>@OdsDates.Long(Transaction.TimeStamp.ToLocalTime())</Value>
+                <Value>@OdsDates.Long(TransactionStatusVisuals.Day(Transaction))</Value>
             </OdsInfoTile>
             <OdsInfoTile Icon="flag" Label="Status" ValueVariant="OdsInfoTileVariant.Text"
                          Foot="@OdsInfoTile.Caption(Transaction.StatusComment)">
                 <Value>
-                    <OdsChip Tone="@StatusTone(Transaction.Status)" Dot="true">@Transaction.Status</OdsChip>
+                    <OdsChip Tone="@TransactionStatusVisuals.Info(Transaction.Status).Tone" Dot="true">@TransactionStatusVisuals.Info(Transaction.Status).Label</OdsChip>
                 </Value>
             </OdsInfoTile>
             <OdsInfoTile Icon="update" Label="Status updated" ValueVariant="OdsInfoTileVariant.Sm">
@@ -105,6 +105,9 @@
 
     private bool IsIncome => Transaction.Amount >= 0;
 
+    /// <summary>A payment that has not happened yet, so no total counts it.</summary>
+    private bool IsExpected => TransactionStatusRules.IsUnpaid(Transaction.Status);
+
     private string FilesMeta
     {
         get
@@ -116,11 +119,4 @@
 
     private string SignedAmount =>
         $"{(IsIncome ? "+" : "-")}{Math.Abs(Transaction.Amount).ToString("N2")} {Transaction.CurrencyCode}";
-
-    private static OdsChipTone StatusTone(TransactionStatus status) => status switch
-    {
-        TransactionStatus.Approved => OdsChipTone.Income,
-        TransactionStatus.Flagged => OdsChipTone.Expense,
-        _ => OdsChipTone.Info,
-    };
 }

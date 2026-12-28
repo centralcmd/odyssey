@@ -20,7 +20,9 @@ namespace Odyssey.Context;
 // whole table on every request. For the same reason this REPLACES (AccountId, TimeStamp) rather than
 // joining it — the two-column index is a strict prefix of this one, so keeping both would cost an
 // extra secondary-index write on every insert to the app's highest-volume table for no read benefit.
-[Index(nameof(AccountId), nameof(TimeStamp), nameof(Amount))]
+//
+// Status is in it because every total filters on it (issue #776): without it the aggregate goes back to the heap.
+[Index(nameof(AccountId), nameof(TimeStamp), nameof(Amount), nameof(Status))]
 // Status is a list filter and sort key, and GetSummary groups the whole table by it for the page
 // header on every load.
 [Index(nameof(Status))]
@@ -67,7 +69,12 @@ public class Transaction
     [StringLength(1024)]
     public string? ExtraData { get; set; }
 
+    /// <summary>
+    /// A concurrency token (issue #776): the worker turns unpaid rows Overdue while a user may be making the same row
+    /// real, and a save that lost that race would drop a real payment out of every total.
+    /// </summary>
     [Required]
+    [ConcurrencyCheck]
     public TransactionStatus Status { get; set; } = TransactionStatus.New;
 
     [StringLength(256)]

@@ -449,6 +449,32 @@ public class DemoDataSeederTests(DemoDataSeederTests.SeededOnce seededOnce, Demo
         Assert.Equal(DemoDataSet.Build().ContractEvents.Count, await context.ContractEvents.AsNoTracking().CountAsync());
     }
 
+    /// <summary>
+    /// The seeded schedule has to run on any day a stack starts: an open-ended signed contract with a regular amount in the
+    /// account's own currency, and no term the worker would take for a new one (issue #776).
+    /// </summary>
+    [Fact]
+    public async Task Seeds_one_contract_schedule_that_is_never_on_hold()
+    {
+        using var scope = seededTwice.Provider.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<OdysseyContext>();
+
+        var schedule = await context.ContractTransactionSchedules.AsNoTracking().SingleAsync();
+        var contract = await context.Contracts.AsNoTracking().SingleAsync(c => c.ContractId == schedule.ContractId);
+        var account = await context.Accounts.AsNoTracking().SingleAsync(a => a.AccountId == schedule.AccountId);
+        var terms = await context.Terms.AsNoTracking().Where(t => t.ContractId == schedule.ContractId).ToListAsync();
+
+        Assert.True(schedule.Enabled);
+        Assert.Null(schedule.GeneratedThrough);
+        Assert.NotNull(contract.Signed);
+        Assert.Null(contract.EndDate);
+        Assert.Null(contract.Paused);
+        Assert.Null(contract.Archived);
+        Assert.Null(account.Closed);
+        Assert.Contains(terms, t => t.Interval is not null && t.CurrencyCode == account.CurrencyCode);
+        Assert.All(terms, t => Assert.True(t.CreatedAtUtc <= DateTime.UtcNow));
+    }
+
     [Fact]
     public async Task Seeds_contract_event_logs_covering_the_states_the_surface_draws()
     {

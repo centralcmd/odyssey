@@ -366,6 +366,29 @@ public partial class AddTermDialog
     private NameSuggestion? MatchedSeries =>
         TermLabel.Key(_label) is { } key ? _nameSuggestions.FirstOrDefault(s => s.Key == key) : null;
 
+    /// <summary>Renaming one entry of a series splits it: what stays behind, and that both are counted.</summary>
+    private string? SplitWarning
+    {
+        get
+        {
+            if (Term is null || TermLabel.Key(Term.Label) is var oldKey && oldKey == TermLabel.Key(_label))
+            {
+                return null;
+            }
+
+            var left = Existing.Count(t => t.TermId != Term.TermId && TermLabel.Key(t.Label) == oldKey);
+            if (left == 0)
+            {
+                return null;
+            }
+
+            var stay = TermLabel.Normalize(Term.Label) is { } name ? $"under \"{name}\"" : "unnamed";
+            return left == 1
+                ? $"1 other entry stays {stay}. It becomes a separate term with its own price, and both are counted from now on."
+                : $"{left} other entries stay {stay}. They become a separate term with its own price, and both are counted from now on.";
+        }
+    }
+
     /// <summary>The name field's help line: which of the two writes — join or start — is about to happen.</summary>
     private RenderFragment NameHelp => builder =>
     {

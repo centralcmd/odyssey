@@ -94,6 +94,9 @@ public class ContractSmartTagTransactionService
             };
         }
 
+        // Posted only, the page included: a row the contract itself scheduled carries its contact and tags, so it would
+        // match its own contract's list (issue #776 §8.6).
+        //
         // Both scope rules are uncorrelated IN (sub-query) shapes, which MariaDB executes as semi-joins
         // driven from the small contract-side tables rather than as a per-row EXISTS probe.
         var smartTagIds = context.ContractSmartTags
@@ -106,7 +109,7 @@ public class ContractSmartTagTransactionService
             .Where(p => p.ContractId == contractId && p.ContactId != null)
             .Select(p => p.ContactId);
 
-        var matched = context.Transactions.Where(t =>
+        var matched = context.Transactions.WherePosted().Where(t =>
             taggedTransactionIds.Contains(t.TransactionId) &&
             t.ContactId != null &&
             partyContactIds.Contains(t.ContactId));

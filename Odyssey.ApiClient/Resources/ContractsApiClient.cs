@@ -174,6 +174,23 @@ public interface IContractsApiClient
     Task<ApiResult<ContractSmartTagTransactionsResult>> ListSmartTagTransactionsAsync(
         Guid contractId, int page, int pageSize, string? search = null,
         string? sortBy = null, string? sortDir = null, CancellationToken ct = default);
+
+    // ── Transaction schedule (issue #776) ────────────────────────────────────
+
+    /// <summary>The contract's transaction schedule. A contract that never opted in reads as a disabled one.</summary>
+    Task<ApiResult<ExistingContractTransactionSchedule>> GetTransactionScheduleAsync(
+        Guid contractId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Replaces the schedule and returns it as saved. A <c>version</c> that is not the stored one is a <c>409</c>, and
+    /// the worker changes it at every run.
+    /// </summary>
+    Task<ApiResult<ExistingContractTransactionSchedule>> UpdateTransactionScheduleAsync(
+        Guid contractId, UpdateContractTransactionSchedule schedule, CancellationToken ct = default);
+
+    /// <summary>Moves <i>generated through</i> back, so the payments due after it are created again.</summary>
+    Task<ApiResult<ExistingContractTransactionSchedule>> UpdateGeneratedThroughAsync(
+        Guid contractId, UpdateGeneratedThrough request, CancellationToken ct = default);
 }
 
 /// <inheritdoc cref="IContractsApiClient" />
@@ -325,4 +342,21 @@ public sealed class ContractsApiClient(IOdysseyApi api) : IContractsApiClient
             ct);
 
     private static string SmartTags(Guid contractId) => $"{Base}/{contractId}/smart-tags";
+
+    // ── Transaction schedule ─────────────────────────────────────────────────
+
+    public Task<ApiResult<ExistingContractTransactionSchedule>> GetTransactionScheduleAsync(
+        Guid contractId, CancellationToken ct = default) =>
+        api.GetAsync<ExistingContractTransactionSchedule>(Schedule(contractId), ct);
+
+    public Task<ApiResult<ExistingContractTransactionSchedule>> UpdateTransactionScheduleAsync(
+        Guid contractId, UpdateContractTransactionSchedule schedule, CancellationToken ct = default) =>
+        api.SendAsync<ExistingContractTransactionSchedule>(HttpMethod.Put, Schedule(contractId), schedule, ct);
+
+    public Task<ApiResult<ExistingContractTransactionSchedule>> UpdateGeneratedThroughAsync(
+        Guid contractId, UpdateGeneratedThrough request, CancellationToken ct = default) =>
+        api.SendAsync<ExistingContractTransactionSchedule>(
+            HttpMethod.Put, $"{Schedule(contractId)}/generated-through", request, ct);
+
+    private static string Schedule(Guid contractId) => $"{Base}/{contractId}/transaction-schedule";
 }

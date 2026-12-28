@@ -41,7 +41,7 @@ public class BackgroundJobsApiTests(BackgroundJobsApiTests.Host host) : SharedAp
         PermissionClaims.PhotosRead, PermissionClaims.PhotosUpdate,
         PermissionClaims.FileAnalysisRead, PermissionClaims.FileAnalysisCreate,
         PermissionClaims.NewsFeedsUpdate, PermissionClaims.NewsRead, PermissionClaims.RecipesImport,
-        PermissionClaims.CalendarRead, PermissionClaims.CalendarUpdate,
+        PermissionClaims.CalendarRead, PermissionClaims.CalendarUpdate, PermissionClaims.ContractsRead,
     ];
 
     private static readonly string[] SettingsOnly = [PermissionClaims.SystemSettingsRead, PermissionClaims.SystemSettingsUpdate];
@@ -117,16 +117,17 @@ public class BackgroundJobsApiTests(BackgroundJobsApiTests.Host host) : SharedAp
         Assert.Equal(
             [JobType.ExchangeRateSync, JobType.Weather, JobType.FileStorageMaintenance, JobType.PhotoThumbnails, JobType.FileAnalysis,
                 JobType.InstrumentPriceSync, JobType.NewsFeedFetch, JobType.RecurrenceKeyBackfill, JobType.PodcastAudioDownload, JobType.PodcastAudioRetention,
-                JobType.RecipeImport, JobType.RecipeImportRetention, JobType.NewsArticleExtraction],
+                JobType.RecipeImport, JobType.RecipeImportRetention, JobType.NewsArticleExtraction,
+                JobType.ScheduledTransactions],
             overview!.Jobs.Select(job => job.JobType));
         Assert.All(overview.Jobs, job =>
         {
             Assert.Equal(JobHealth.NotTicking, job.Health);
             Assert.Equal(300, job.NotTickingAfterSeconds);
             // The file-analysis queue has no manual run (issue #444): it only runs work a user consented to. Nor has the
-            // extraction queue (issue #605): it only runs what a user requested.
+            // extraction queue (issue #605): it only runs what a user requested. Nor scheduled transactions (issue #776).
             Assert.Equal(job.JobType is not (JobType.FileAnalysis or JobType.PodcastAudioDownload or JobType.RecipeImport
-                or JobType.NewsArticleExtraction), job.CanRunNow);
+                or JobType.NewsArticleExtraction or JobType.ScheduledTransactions), job.CanRunNow);
             Assert.True(job.CanReadDetail);
         });
         Assert.Null(overview.Jobs.Single(job => job.JobType == JobType.Weather).OverdueAfterSeconds);
@@ -420,6 +421,28 @@ public class BackgroundJobsApiTests(BackgroundJobsApiTests.Host host) : SharedAp
     }
 
     // ── The run list (§5.2, AC 11) ────────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task The_scheduled_transactions_counts_need_contracts_read()
+    {
+        var factory = Factory;
+        var id = Guid.Empty;
+        await factory.SeedAsync(context =>
+        {
+            var run = (ScheduledTransactionsJobRun)Finished<ScheduledTransactionsJobRun>(JobRunStatus.PartiallySucceeded, Now.AddHours(-1), JobFailureCategory.Internal);
+            (run.ContractsProcessed, run.ContractsFailed, run.TransactionsScheduled, run.TransactionsMarkedOverdue) = (4, 1, 12, 2);
+            context.JobRuns.Add(run);
+            id = run.JobRunId;
+        });
+        using var admin = factory.ClientFor(Admin);
+        using var reader = factory.ClientFor(SettingsOnly);
+
+        var shown = Assert.IsType<ScheduledTransactionsJobRunDetail>(await admin.GetFromJsonAsync<JobRunDetail>($"{Base}/runs/{id}"));
+        Assert.Equal((4, 1, 12, 2), (shown.ContractsProcessed, shown.ContractsFailed, shown.TransactionsScheduled, shown.TransactionsMarkedOverdue));
+
+        var hidden = Assert.IsType<ScheduledTransactionsJobRunDetail>(await reader.GetFromJsonAsync<JobRunDetail>($"{Base}/runs/{id}"));
+        Assert.Equal((null, null, null, null), (hidden.ContractsProcessed, hidden.ContractsFailed, hidden.TransactionsScheduled, hidden.TransactionsMarkedOverdue));
+    }
 
     [Fact]
     public async Task The_list_filters_by_job_status_and_trigger_and_hides_counts_without_the_claim()

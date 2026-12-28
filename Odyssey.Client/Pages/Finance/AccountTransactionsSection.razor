@@ -15,32 +15,30 @@
                    OnClick="ViewAllTransactions">View all</MudButton>
     </Actions>
     <ChildContent>
-        @if (_isLoading)
+        <OdsLiveAnnouncer @ref="_announcer" />
+        @if (_isLoading && !_loaded)
         {
             <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
         }
-        else if (_transactions.Count == 0)
-        {
-            <OdsEmptyLine Text="No transactions recorded for this account yet." />
-        }
-        else if (Chrome)
-        {
-            @TransactionTableFragment
-        }
         else
         {
-            @* The bare form frames the table alone, so an empty section shows its line unframed. *@
-            <div class="acct-table-frame odc-scroll">@TransactionTableFragment</div>
+            @if (UnpaidCount > 0)
+            {
+                <OdsSwitch Label="@($"Show scheduled and overdue ({UnpaidCount})")"
+                           Checked="ShowUnpaid" CheckedChanged="OnShowUnpaidChangedAsync" />
+            }
+            @* A reload keeps the list mounted: it hosts the dialog whose save caused it. The bare form frames the
+               table alone, so an empty section shows its line unframed. One account, so no Account column; a row
+               carries the SAME action menu it does on the Transactions page. *@
+            <TransactionListView Rows="VisibleRows" HideAccount="true" Loading="_isLoading" OnChanged="ReloadAsync"
+                                 FrameClass="@(Chrome ? null : "acct-table-frame odc-scroll")">
+                <EmptyContent><OdsEmptyLine Text="@EmptyText" /></EmptyContent>
+            </TransactionListView>
         }
     </ChildContent>
 </OdsCollapsible>
 
 @code {
-    // The shared embedded ledger, dropping the Account column (one account). A row carries the SAME action
-    // menu it does on the Transactions page — edit, the status transitions and delete included.
-    private RenderFragment TransactionTableFragment =>
-        @<TransactionListView Rows="_transactions" HideAccount="true" OnChanged="ReloadAsync" />;
-
     [Parameter] public Guid AccountId { get; set; }
 
     /// <summary>
@@ -56,8 +54,24 @@
     /// </summary>
     [Parameter] public EventCallback OnChanged { get; set; }
 
+    /// <summary>
+    /// Whether scheduled and overdue rows are listed. The choice is the page's, one for all accounts, and the switch is
+    /// there only while this account has such a row (issue #777).
+    /// </summary>
+    [Parameter] public bool ShowUnpaid { get; set; } = true;
+
+    [Parameter] public EventCallback<bool> ShowUnpaidChanged { get; set; }
+
+    /// <summary>
+    /// Raised after each load with the scheduled and overdue counts. The host's own <c>transactionCount</c> leaves them
+    /// out, so its heading names them beside it.
+    /// </summary>
+    [Parameter] public EventCallback<(int Scheduled, int Overdue)> OnUnpaidCounted { get; set; }
+
+    private OdsLiveAnnouncer _announcer = default!;
     private List<ExistingTransaction> _transactions = [];
     private bool _isLoading;
+    private bool _loaded;
     private bool _isOpen = false;
 
     protected override async Task OnInitializedAsync()
@@ -67,6 +81,24 @@
             return;
         }
         await LoadTransactionsAsync();
+    }
+
+    private int UnpaidCount => _transactions.Count(t => TransactionStatusRules.IsUnpaid(t.Status));
+
+    private IReadOnlyList<ExistingTransaction> VisibleRows => ShowUnpaid
+        ? _transactions
+        : [.. _transactions.Where(t => !TransactionStatusRules.IsUnpaid(t.Status))];
+
+    private string EmptyText => UnpaidCount > 0
+        ? $"No transactions to show. {UnpaidCount} scheduled or overdue {(UnpaidCount == 1 ? "is" : "are")} hidden."
+        : "No transactions recorded for this account yet.";
+
+    private async Task OnShowUnpaidChangedAsync(bool show)
+    {
+        ShowUnpaid = show;
+        await ShowUnpaidChanged.InvokeAsync(show);
+        var count = VisibleRows.Count;
+        await _announcer.Announce(count == 0 ? EmptyText : $"Showing {count} transaction{(count == 1 ? "" : "s")}.");
     }
 
     private async Task ToggleOpen()
@@ -89,10 +121,15 @@
     private async Task LoadTransactionsAsync()
     {
         _isLoading = true;
+        StateHasChanged();
         _transactions = (await Transactions.ListAllAsync(accountIds: [AccountId.ToString()]))
             .ItemsOrToast(Snackbar, "transactions");
         _isLoading = false;
+        _loaded = true;
         StateHasChanged();
+        await OnUnpaidCounted.InvokeAsync((
+            _transactions.Count(t => t.Status == TransactionStatus.Scheduled),
+            _transactions.Count(t => t.Status == TransactionStatus.Overdue)));
     }
 
     private void ViewAllTransactions()

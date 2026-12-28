@@ -11,7 +11,7 @@
 *@
 
 <div class="@($"odc-problem {Sev}{(string.IsNullOrEmpty(Class) ? "" : " " + Class)}")"
-     role="@(Severity == OdsSeverity.Error ? "alert" : "status")">
+     role="@LiveRole">
     <div class="odc-problem-head">
         <OdsSeverityIcon Severity="Severity" Size="20" />
         @if (!string.IsNullOrEmpty(Title))
@@ -50,10 +50,24 @@
     /// <summary>Invoked when the fix CTA is pressed (routes to where it's resolved).</summary>
     [Parameter] public EventCallback OnAction { get; set; }
 
+    /// <summary>
+    /// The live role, overriding the severity default (as <c>OdsAlert.Live</c>). <c>None</c> for a problem whose message
+    /// an announcer has already spoken, or that is there when its surface opens.
+    /// </summary>
+    [Parameter] public OdsAlertLive? Live { get; set; }
+
     [Parameter] public string? Class { get; set; }
 
     /// <summary>Extra content rendered below the detail line.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private string? LiveRole => Live switch
+    {
+        OdsAlertLive.None => null,
+        OdsAlertLive.Alert => "alert",
+        OdsAlertLive.Status => "status",
+        _ => Severity == OdsSeverity.Error ? "alert" : "status",
+    };
 
     private string Sev => Severity.ToString().ToLowerInvariant();
 }

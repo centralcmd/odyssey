@@ -99,14 +99,6 @@ public partial class OdsTxnTable
             ? "~"
             : string.Join(", ", t.TransactionTags.Select(tag => tag.Name)).ToLowerInvariant();
 
-    // Status → chip tone — the single mapping every transaction surface shares.
-    private static OdsChipTone StatusTone(TransactionStatus status) => status switch
-    {
-        TransactionStatus.Approved => OdsChipTone.Income,
-        TransactionStatus.Flagged => OdsChipTone.Expense,
-        _ => OdsChipTone.Info,
-    };
-
     // Signed income/expense encoding: +N for money in, -N for money out, plus the ISO code.
     private static string SignedAmount(ExistingTransaction t) =>
         $"{(t.Amount >= 0 ? "+" : "-")}{Math.Abs(t.Amount).ToString("N2")} {t.CurrencyCode}";

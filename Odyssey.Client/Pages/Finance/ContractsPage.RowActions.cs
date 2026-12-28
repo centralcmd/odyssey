@@ -278,32 +278,6 @@ public partial class ContractsPage
         }
     }
 
-    // ── Delete (permanent; the API hard-deletes the contract + its party/file links) ──────
-    private async Task ConfirmDelete(ContractListItem c)
-    {
-        if (!_canDelete)
-        {
-            return;
-        }
-
-        var confirmed = await _confirm.AskAsync("Delete contract", $"Permanently delete '{c.Name}' and all its party and document links? This cannot be undone.", "Delete");
-
-        if (confirmed && (await Contracts.DeleteAsync(c.ContractId)).Toast(Snackbar, "Delete failed", "Contract deleted."))
-        {
-            _contracts.Remove(c);
-            _details.Remove(c.ContractId);
-            if (_expandedId == c.ContractId)
-            {
-                _expandedId = null;
-            }
-
-            if (_editContract?.ContractId == c.ContractId)
-            { _editContract = null; _editContractOpen = false; }
-            await LoadSummary();
-            StateHasChanged();
-        }
-    }
-
     private Task CopyId(Guid id) => Clipboard.CopyAsync(id.ToString(), OdsCopied.Id("Contract"));
 
     // ── Add/edit-party dialog ────────────────────────────────────────────────────
@@ -403,7 +377,7 @@ public partial class ContractsPage
             return;
         }
 
-        _expandedId = contractId;
+        OpenRecord(contractId);
         _partyContract = d;
         _editingParty = party;
         _partyKey = Guid.NewGuid();
@@ -460,7 +434,7 @@ public partial class ContractsPage
             return;
         }
 
-        _expandedId = contractId;
+        OpenRecord(contractId);
         _uploadContract = d;
         _uploadKey = Guid.NewGuid();
         _uploadOpen = true;

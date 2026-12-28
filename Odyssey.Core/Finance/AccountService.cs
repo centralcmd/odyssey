@@ -110,11 +110,11 @@ public class AccountService
         IOrderedQueryable<Account> sorted = query.SortBy switch
         {
             AccountSortBy.Balance => ascending
-                ? q.OrderBy(a => a.Transactions.Sum(t => (decimal?)t.Amount) ?? 0m)
-                : q.OrderByDescending(a => a.Transactions.Sum(t => (decimal?)t.Amount) ?? 0m),
+                ? q.OrderBy(a => a.Transactions.AsQueryable().Where(PostedTransactions.IsPosted).Sum(t => (decimal?)t.Amount) ?? 0m)
+                : q.OrderByDescending(a => a.Transactions.AsQueryable().Where(PostedTransactions.IsPosted).Sum(t => (decimal?)t.Amount) ?? 0m),
             AccountSortBy.TxnCount => ascending
-                ? q.OrderBy(a => a.Transactions.Count())
-                : q.OrderByDescending(a => a.Transactions.Count()),
+                ? q.OrderBy(a => a.Transactions.AsQueryable().Where(PostedTransactions.IsPosted).Count())
+                : q.OrderByDescending(a => a.Transactions.AsQueryable().Where(PostedTransactions.IsPosted).Count()),
             AccountSortBy.Type => ascending ? q.OrderBy(a => a.AccountType) : q.OrderByDescending(a => a.AccountType),
             AccountSortBy.Opened => ascending ? q.OrderBy(a => a.Opened) : q.OrderByDescending(a => a.Opened),
             _ => ascending ? q.OrderBy(a => a.Name) : q.OrderByDescending(a => a.Name),
@@ -160,7 +160,7 @@ public class AccountService
                 a.AccountType,
                 a.Closed,
                 a.Archived,
-                Balance = a.Transactions.Sum(t => (decimal?)t.Amount) ?? 0m,
+                Balance = a.Transactions.AsQueryable().Where(PostedTransactions.IsPosted).Sum(t => (decimal?)t.Amount) ?? 0m,
             })
             .ToListAsync(cancellationToken);
 
@@ -217,6 +217,7 @@ public class AccountService
         // query rather than including (and materializing) every transaction row.
         var accountIds = accounts.Select(a => a.AccountId).ToList();
         var aggregates = await context.Transactions
+            .WherePosted()
             .Where(t => accountIds.Contains(t.AccountId))
             .GroupBy(t => t.AccountId)
             .Select(g => new { AccountId = g.Key, Count = g.Count(), Balance = g.Sum(t => t.Amount) })
@@ -328,8 +329,8 @@ public class AccountService
             .Select(a => new
             {
                 Account = a,
-                TransactionCount = a.Transactions.Count(),
-                Balance = a.Transactions.Sum(t => (decimal?)t.Amount) ?? 0m,
+                TransactionCount = a.Transactions.AsQueryable().Where(PostedTransactions.IsPosted).Count(),
+                Balance = a.Transactions.AsQueryable().Where(PostedTransactions.IsPosted).Sum(t => (decimal?)t.Amount) ?? 0m,
                 FileCount = a.AccountFiles.Count(),
                 EstimateCount = a.AccountEstimates.Count(),
                 SmartTagCount = a.SmartTags.Count(),
