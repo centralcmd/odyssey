@@ -5,13 +5,14 @@
       • the mark is the show artwork (200 px rendition, lazy, alt=""), falling back to the podcasts glyph; the card's
         accent is the audio state's tone — the news reader's convention (an article's mark takes its read state, a
         feed's its health) — and the PodcastAudioStateChip's text is what says the state;
-      • chips: New (info, with a dot — an episode not seen yet, as News draws Unread) · the audio state · Playing / Paused (the page's playing episode, only while this card is collapsed, with a
-        play/pause button before the ⋯ menu — issue #594) · Saved to a device (the whole file reached a device) ·
+      • chips: New (info, with a dot — an episode not seen yet, as News draws Unread) · the audio state · Playing / Paused (the page's playing episode, open or collapsed; a
+        collapsed card adds a play/pause button before the ⋯ menu — issue #594) · Saved to a device (the whole file reached a device) ·
         Listened (an in-browser listen reached the end) · Trailer / Bonus · Explicit. Neither is ever worded "played";
       • meta: podcast · published · duration · S2 · E14 · Has chapters, every abbreviation aria-hidden and followed by
         its spoken form;
-      • the ⋯ menu carries Mark as seen / Mark as new (news.update) and navigation. The audio actions live in the body's Audio panel, beside their status,
-        cooldown and polling lines.
+      • the ⋯ menu carries Mark as seen / Mark as new (news.update), Download to server (podcast-audio.create, while the
+        audio is not on the server) and navigation. The other audio actions live in the body's Audio panel, beside their
+        status, cooldown and polling lines.
 
     Open, it follows the fixed order — the action alert → the tiles → the Audio panel (then the detail's loading or
     error state) → the About this episode and Show notes description tiles (wide OdsInfoTiles) → Chapters · Images, each an h4
@@ -38,7 +39,7 @@
             <OdsChip Tone="OdsChipTone.Info" Dot="true">New</OdsChip>
         }
         <PodcastAudioStateChip State="Episode.Audio.State" />
-        @if (ShowsHeaderPlayback)
+        @if (ShowsPlaybackChip)
         {
             var chip = HeaderPlaying ? OdsPodcastPlayback.Playing : OdsPodcastPlayback.Paused;
             <OdsChip Tone="@(HeaderPlaying ? OdsChipTone.Info : OdsChipTone.Outline)" Icon="@chip.Icon">@chip.Label</OdsChip>
@@ -62,10 +63,10 @@
     </Chips>
     <Actions>
         @* Only while the card is collapsed: the open card has the player's own toggle (#594 §3). *@
-        @if (ShowsHeaderPlayback || Menu.Count > 0)
+        @if (ShowsHeaderToggle || Menu.Count > 0)
         {
             <span class="pod-head-actions">
-                @if (ShowsHeaderPlayback)
+                @if (ShowsHeaderToggle)
                 {
                     <OdsIconButton id="@HeaderToggleId(Episode.Id)" Icon="@(HeaderPlaying ? Icons.Material.Filled.Pause : Icons.Material.Filled.PlayArrow)"
                                    AriaLabel="@($"{(HeaderPlaying ? "Pause" : "Play")}, {Title}")" OnClick="Session!.ToggleAsync" />

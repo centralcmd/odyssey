@@ -42,7 +42,7 @@ public partial class PodcastEpisodeCard
     /// <summary>Builds a show-note image's <c>&lt;img src&gt;</c> from the two ids only.</summary>
     [Parameter] public Func<Guid, Guid, string>? ImageUrl { get; set; }
 
-    /// <summary>The row menu — navigation only, each item the caller can use.</summary>
+    /// <summary>The row menu: Mark as seen / new, Download to server and navigation, each item the caller can use.</summary>
     [Parameter] public IReadOnlyList<OdsMenuItem> Menu { get; set; } = [];
 
     [Parameter] public bool Open { get; set; }
@@ -91,10 +91,13 @@ public partial class PodcastEpisodeCard
     private OdsMediaArtwork? PlayerArtwork => Mark is { } mark ? new OdsMediaArtwork(mark.Src, mark.Fit) : null;
 
     /// <summary>
-    /// The collapsed card's Playing / Paused chip and toggle: only while there is something to play or pause — not after
-    /// the end and not with an error, which the open card's player explains.
+    /// The Playing / Paused chip, open or collapsed: only while there is something to play or pause — not after the end
+    /// and not with an error, which the open card's player explains.
     /// </summary>
-    private bool ShowsHeaderPlayback => PlayingHere && !Open && Session!.Error is null && Session.State != OdsPodcastPlayerState.Ended;
+    private bool ShowsPlaybackChip => PlayingHere && Session!.Error is null && Session.State != OdsPodcastPlayerState.Ended;
+
+    /// <summary>The header's play/pause button: only while collapsed, because the open card has the player's own toggle.</summary>
+    private bool ShowsHeaderToggle => ShowsPlaybackChip && !Open;
 
     private bool HeaderPlaying => Session is { } s && (s.PlayingNow || s.State == OdsPodcastPlayerState.Loading);
 

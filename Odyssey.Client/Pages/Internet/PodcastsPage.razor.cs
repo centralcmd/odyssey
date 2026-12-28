@@ -264,7 +264,10 @@ public partial class PodcastsPage : IDisposable
     /// <summary>No episode has arrived yet, and no filter is narrowing the list.</summary>
     private bool NoEpisodesYet => EpisodeTotal == 0 && !HasFilters;
 
-    /// <summary>Navigation only: the audio actions live in the card's Audio panel (design decision, #559 doc).</summary>
+    /// <summary>
+    /// Mark as seen / new, Download to server and navigation. The other audio actions live only in the card's Audio panel,
+    /// beside their status lines (design decision, #559 doc).
+    /// </summary>
     internal IReadOnlyList<OdsMenuItem> MenuFor(PodcastEpisodeSummary episode)
     {
         var feedId = episode.FeedId;
@@ -285,6 +288,17 @@ public partial class PodcastsPage : IDisposable
                 Icon = markNew ? "fiber_new" : "done",
                 Label = markNew ? "Mark as new" : "Mark as seen",
                 OnClick = EventCallback.Factory.Create(this, () => SetNewAsync(episode.Id, markNew)),
+            });
+        }
+
+        if (CanDownloadFromMenu(episode))
+        {
+            // After Mark as seen / new, before the navigation items.
+            items.Insert(items.Count - 1, new()
+            {
+                Icon = "cloud_download",
+                Label = "Download to server",
+                OnClick = EventCallback.Factory.Create(this, () => DownloadFromMenuAsync(episode)),
             });
         }
 

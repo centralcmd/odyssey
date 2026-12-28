@@ -1363,6 +1363,57 @@ public class PodcastsPageTests
     }
 
     [Fact]
+    public async Task Playback_the_open_playing_card_keeps_its_chip_and_leaves_the_toggle_to_the_player()
+    {
+        var feed = Podcast("Tidewater Talks");
+        var stored = Episode(feed, "Logbooks", PodcastAudioState.Stored, e => e.DurationSeconds = 3127);
+        await using var page = new Harness([feed], [stored]);
+        var module = PlayerModule(page);
+        List<string> Chips(IRenderedComponent<Bunit.Rendering.ContainerFragment> cut) =>
+            [.. cut.FindAll($"#pod-{stored.Id} .odc-record-trigger .odc-chip").Select(c => c.TextContent)];
+
+        var cut = page.Render();
+        Expand(cut, stored);
+        Assert.DoesNotContain(Chips(cut), c => c.Contains("Playing", StringComparison.Ordinal) || c.Contains("Paused", StringComparison.Ordinal));
+        Play(cut, stored);
+
+        cut.WaitForAssertion(() => Assert.Contains(Chips(cut), c => c.Contains("Playing", StringComparison.Ordinal)));
+        Assert.Empty(cut.FindAll($"#{PodcastEpisodeCard.HeaderToggleId(stored.Id)}"));
+
+        var self = (Microsoft.JSInterop.DotNetObjectReference<PodcastPlaybackSession>)module.Invocations.First(i => i.Identifier == "start").Arguments[0]!;
+        await cut.InvokeAsync(() => self.Value.OnPlayerEvent("pause", 12, 3127, null));
+        cut.WaitForAssertion(() => Assert.Contains(Chips(cut), c => c.Contains("Paused", StringComparison.Ordinal)));
+
+        await cut.InvokeAsync(() => self.Value.OnPlayerEvent("error", 12, 3127, "3"));
+
+        // The open card's player explains an error, so the header does not also claim a state.
+        cut.WaitForAssertion(() => Assert.DoesNotContain(Chips(cut), c => c.Contains("Playing", StringComparison.Ordinal) || c.Contains("Paused", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task Playback_a_listen_that_reached_the_end_shows_no_playback_chip()
+    {
+        var feed = Podcast("Tidewater Talks");
+        var stored = Episode(feed, "Logbooks", PodcastAudioState.Stored, e => e.DurationSeconds = 3127);
+        await using var page = new Harness([feed], [stored]);
+        var module = PlayerModule(page);
+        var cut = page.Render();
+        Expand(cut, stored);
+        Play(cut, stored);
+        cut.WaitForAssertion(() => Assert.Contains("Playing", cut.Find($"#pod-{stored.Id} .odc-record-trigger").TextContent, StringComparison.Ordinal));
+
+        var self = (Microsoft.JSInterop.DotNetObjectReference<PodcastPlaybackSession>)module.Invocations.First(i => i.Identifier == "start").Arguments[0]!;
+        await cut.InvokeAsync(() => self.Value.OnPlayerEvent("ended", 3127, 3127, null));
+
+        cut.WaitForAssertion(() =>
+        {
+            var header = cut.Find($"#pod-{stored.Id} .odc-record-trigger").TextContent;
+            Assert.DoesNotContain("Playing", header, StringComparison.Ordinal);
+            Assert.DoesNotContain("Paused", header, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
     public async Task Playback_the_collapsed_cards_button_pauses()
     {
         var feed = Podcast("Tidewater Talks");
@@ -1404,10 +1455,150 @@ public class PodcastsPageTests
             i => i.Identifier == "odsFocusFirstIn" && Equals(i.Arguments[0], PodcastAudioActions.PlayerActionsId(stored.Id))));
     }
 
+    // ── Download to server in the card's menu ──────────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(PodcastAudioState.None, true)]
+    [InlineData(PodcastAudioState.Failed, true)]
+    [InlineData(PodcastAudioState.Queued, false)]
+    [InlineData(PodcastAudioState.Downloading, false)]
+    [InlineData(PodcastAudioState.Deferred, false)]
+    [InlineData(PodcastAudioState.Stored, false)]
+    public async Task The_card_menu_offers_download_only_while_the_audio_is_not_on_the_server(PodcastAudioState state, bool offered)
+    {
+        var feed = Podcast("Tidewater Talks");
+        var episode = Episode(feed, "Ferry timetables", state);
+        await using (var page = new Harness([feed], [episode]))
+        {
+            var cut = page.Render();
+            string[] expected = offered
+                ? ["Mark as new", "Download to server", "Show episodes from Tidewater Talks"]
+                : ["Mark as new", "Show episodes from Tidewater Talks"];
+            Assert.Equal(expected, MenuOf(cut, episode).Take(expected.Length));
+        }
+
+        await using var guest = new Harness([feed], [episode], Guest);
+        Assert.DoesNotContain("Download to server", MenuOf(guest.Render(), episode));
+    }
+
+    [Fact]
+    public async Task The_card_menus_download_is_gated_on_podcast_audio_create_alone()
+    {
+        var feed = Podcast("Tidewater Talks");
+        var episode = Episode(feed, "Ferry timetables");
+        await using (var page = new Harness([feed], [episode], [.. Listener.Where(c => c != PermissionClaims.PodcastAudioCreate)]))
+        {
+            Assert.DoesNotContain("Download to server", MenuOf(page.Render(), episode));
+        }
+
+        await using var requester = new Harness([feed], [episode], [PermissionClaims.NewsRead, PermissionClaims.PodcastAudioCreate]);
+        Assert.Equal(["Download to server", "Show episodes from Tidewater Talks"], MenuOf(requester.Render(), episode));
+    }
+
+    [Fact]
+    public async Task The_card_menus_download_returns_when_the_cooldown_ends()
+    {
+        var feed = Podcast("Tidewater Talks");
+        var episode = Episode(feed, "Season three", edit: e => e.Audio.RequestAvailableAtUtc = Now.UtcDateTime.AddMinutes(14));
+        await using var page = new Harness([feed], [episode]);
+        var cut = page.Render();
+        Assert.DoesNotContain("Download to server", MenuOf(cut, episode));
+
+        page.Context.Time.Advance(TimeSpan.FromMinutes(15));
+
+        cut.WaitForAssertion(() => Assert.Contains("Download to server", MenuOf(cut, episode)));
+    }
+
+    [Theory]
+    [InlineData(PodcastAudioState.None)]
+    [InlineData(PodcastAudioState.Failed)]
+    public async Task Download_from_the_menu_of_a_collapsed_card_queues_it_and_leaves_focus_and_the_card_alone(PodcastAudioState state)
+    {
+        var feed = Podcast("Tidewater Talks");
+        var episode = Episode(feed, "Ferry timetables", state);
+        await using var page = new Harness([feed], [episode]);
+        var pending = new TaskCompletionSource<ApiResult<PodcastEpisodeAudioInfo>>();
+        page.Context.Podcasts.Setup(p => p.RequestAudioAsync(episode.Id, It.IsAny<CancellationToken>())).Returns(pending.Task);
+        var cut = page.Render();
+
+        var click = ClickMenu(cut, episode, "Download to server");
+        cut.WaitForAssertion(() => Assert.DoesNotContain("Download to server", MenuOf(cut, episode)));
+        pending.SetResult(Ok(new PodcastEpisodeAudioInfo { State = PodcastAudioState.Queued, RequestedBy = PodcastAudioRequestedBy.User }));
+        await click;
+
+        cut.WaitForAssertion(() => Assert.Contains("Queued for download to the server.", Polite(cut), StringComparison.Ordinal));
+        Assert.Contains("Queued", cut.Find($"#pod-{episode.Id} .odc-podaudio").TextContent, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll($"#pod-{episode.Id} .pod-audio"));
+        Assert.DoesNotContain(page.Context.Ctx.JSInterop.Invocations, i => i.Identifier == "odsFocusFirstIn");
+        page.Context.Podcasts.Verify(p => p.RequestAudioAsync(episode.Id, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task A_refused_download_from_the_menu_opens_the_collapsed_card_on_its_alert()
+    {
+        var feed = Podcast("Garden Hour");
+        var episode = Episode(feed, "Pruning");
+        await using var page = new Harness([feed], [episode]);
+        page.Context.Podcasts.Setup(p => p.RequestAudioAsync(episode.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Fail<PodcastEpisodeAudioInfo>((HttpStatusCode)507, NewsErrorCodes.PodcastAudioQuotaReached));
+        var cut = page.Render();
+
+        await ClickMenu(cut, episode, "Download to server");
+
+        cut.WaitForAssertion(() => Assert.Contains("The audio storage limit is reached.",
+            cut.Find($"#pod-{episode.Id} [role=alert]").TextContent, StringComparison.Ordinal));
+        Assert.Equal("true", cut.Find($"#pod-{episode.Id} .odc-record-trigger").GetAttribute("aria-expanded"));
+    }
+
+    [Theory]
+    [InlineData(PodcastAudioState.None, PodcastAudioAction.Download)]
+    [InlineData(PodcastAudioState.Failed, PodcastAudioAction.Retry)]
+    public async Task Download_from_the_menu_of_an_open_card_loads_its_button_and_a_refusal_does_not_reopen_it(PodcastAudioState state, PodcastAudioAction button)
+    {
+        var feed = Podcast("Garden Hour");
+        var episode = Episode(feed, "Pruning", state);
+        await using var page = new Harness([feed], [episode]);
+        var pending = new TaskCompletionSource<ApiResult<PodcastEpisodeAudioInfo>>();
+        page.Context.Podcasts.Setup(p => p.RequestAudioAsync(episode.Id, It.IsAny<CancellationToken>())).Returns(pending.Task);
+        var cut = page.Render();
+        Expand(cut, episode);
+
+        var click = ClickMenu(cut, episode, "Download to server");
+        cut.WaitForAssertion(() => Assert.Equal("true", Action(cut, button, episode).GetAttribute("aria-busy")));
+        pending.SetResult(Fail<PodcastEpisodeAudioInfo>(HttpStatusCode.InternalServerError));
+        await click;
+
+        cut.WaitForAssertion(() => Assert.Contains("Couldn’t do that. Try again.",
+            cut.Find($"#pod-{episode.Id} [role=alert]").TextContent, StringComparison.Ordinal));
+        page.Context.Podcasts.Verify(p => p.GetEpisodeAsync(episode.Id, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task A_refused_download_for_an_episode_that_is_gone_leaves_the_open_card_open()
+    {
+        var feed = Podcast("Garden Hour");
+        var gone = Episode(feed, "Pruning");
+        var reading = Episode(feed, "Compost");
+        await using var page = new Harness([feed], [gone, reading]);
+        page.Context.Podcasts.Setup(p => p.RequestAudioAsync(gone.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Fail<PodcastEpisodeAudioInfo>(HttpStatusCode.Conflict, NewsErrorCodes.PodcastAudioBusy));
+        var cut = page.Render();
+        Expand(cut, reading);
+        page.Episodes.Remove(gone);
+
+        await ClickMenu(cut, gone, "Download to server");
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll($"#pod-{gone.Id}")));
+        Assert.Equal("true", cut.Find($"#pod-{reading.Id} .odc-record-trigger").GetAttribute("aria-expanded"));
+    }
+
     // ── New / seen ─────────────────────────────────────────────────────────────────────────────────
 
     private static string Toasts(IRenderedComponent<Bunit.Rendering.ContainerFragment> cut) =>
         string.Join(" | ", cut.FindAll(".mud-snackbar").Select(t => t.TextContent.Trim()));
+
+    private static List<string?> MenuOf(IRenderedComponent<Bunit.Rendering.ContainerFragment> cut, PodcastEpisodeSummary episode) =>
+        [.. cut.FindComponents<PodcastEpisodeCard>().Single(c => c.Instance.Episode.Id == episode.Id).Instance.Menu.Select(i => i.Label)];
 
     private static Task ClickMenu(IRenderedComponent<Bunit.Rendering.ContainerFragment> cut, PodcastEpisodeSummary episode, string label)
     {
