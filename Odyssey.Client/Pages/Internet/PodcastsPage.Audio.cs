@@ -45,13 +45,14 @@ public partial class PodcastsPage
 
     /// <summary>
     /// Focus stays on the card's ⋯, which the closing menu returns it to. A refusal is explained only by the open card's
-    /// alert, so a collapsed card is opened to show it, as for a playback error.
+    /// alert, so a collapsed card is opened to show it, as for a playback error — unless the episode left the list
+    /// meanwhile: opening it then would only close the card the reader has open.
     /// </summary>
     private async Task DownloadFromMenuAsync(PodcastEpisodeSummary episode)
     {
         var action = episode.Audio.State == PodcastAudioState.Failed ? PodcastAudioAction.Retry : PodcastAudioAction.Download;
         await OnActionAsync(episode, action, moveFocus: false);
-        if (_alerts.ContainsKey(episode.Id) && _openId != episode.Id)
+        if (!_disposed && _alerts.ContainsKey(episode.Id) && _openId != episode.Id && _rows.Any(r => r.Id == episode.Id))
         {
             await OnToggleAsync(episode, true);
         }
