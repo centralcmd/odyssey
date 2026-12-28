@@ -10,7 +10,7 @@ namespace Odyssey.E2ETests;
 /// decides where such a click lands, so only a browser shows it: beside the combobox it opens the list with the keys
 /// dead, and Escape reaches the dialog behind it (WCAG 2.1.1). Checked on a select with a glyph and on a prefixed one,
 /// together with the rest of what only the stylesheet decides: the chevron is there at all, a form row holding a
-/// select stacks on a phone, and an ingredient's unit is not cut off there.
+/// select stacks on a phone, and an ingredient's longest unit is not cut off at any width.
 /// </summary>
 /// <remarks>Nothing is saved, so the seeded data is untouched. One test, one sign-in (<see cref="E2ESignIn"/>).</remarks>
 [Collection(StackCollection.Name)]
@@ -74,9 +74,13 @@ public sealed class SelectChevronFocusTests(StackFixture fixture)
         await page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Ingredients" }).First.ClickAsync();
         var unit = page.Locator(".rc-ing-unit").GetByRole(AriaRole.Combobox);
         await unit.ClickAsync();
-        await page.Locator(".mud-popover-open .mud-list-item", new PageLocatorOptions { HasText = "Teaspoon (tsp)" }).ClickAsync();
-        await Assertions.Expect(unit).ToContainTextAsync("Teaspoon (tsp)");
-        Assert.True(await unit.EvaluateAsync<bool>("field => field.scrollWidth <= field.clientWidth"), "The unit is cut off at 320 px.");
+        await page.Locator(".mud-popover-open .mud-list-item", new PageLocatorOptions { HasText = "Tablespoon (tbsp)" }).ClickAsync();
+        await Assertions.Expect(unit).ToContainTextAsync("Tablespoon (tbsp)");
+        foreach (var width in new[] { 320, 720, 1280 })
+        {
+            await page.SetViewportSizeAsync(width, 800);
+            Assert.True(await unit.EvaluateAsync<bool>("field => field.scrollWidth <= field.clientWidth"), $"The unit is cut off at {width} px.");
+        }
     }
 
     /// <summary>Clicks where the chevron is drawn, so the target is the whole field, and returns its combobox.</summary>

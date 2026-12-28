@@ -31,7 +31,7 @@
 /* Ingredient: handle · Amount · Unit · Ingredient · Optional · ⋯ — the column head shares the grid. */
 .rc-wiz-panel ::deep .rc-sort-ing > .odc-sortable-row.rc-ing,
 .rc-wiz-panel ::deep .rc-sort-ing > .odc-sortable-head {
-    grid-template-columns: var(--space-8) calc(var(--space-16) + var(--space-4)) calc(var(--space-16) * 2 + var(--space-8) + var(--space-1)) minmax(0, 1fr) auto calc(var(--space-8) + var(--space-1));
+    grid-template-columns: var(--space-8) calc(var(--space-16) + var(--space-4)) calc(var(--space-16) * 3) minmax(0, 1fr) auto calc(var(--space-8) + var(--space-1));
 }
 
 .rc-wiz-panel ::deep .rc-sort-ing > .odc-sortable-head .odc-field-req { margin-left: calc(var(--space-1) / 2); }
@@ -76,17 +76,29 @@
 
 .rc-confirm-p { margin: 0; font: var(--fw-regular) var(--fs-body2)/1.5 var(--font-sans); color: var(--mud-palette-text-primary); }
 
-/* Phone: the body drops its minimum height; an ingredient wraps — handle · Amount · ⋯, then Unit, Ingredient and
-   Optional on lines of their own — with its labels drawn (the column head is not). Unit shares no line: beside Amount
-   its arrow leaves too little room for a name such as "Tablespoon (tbsp)". */
+/* Phone: the body drops its minimum height. */
 @media (max-width: 599px) {
     .rc-wiz-body { min-height: 0; }
 
     .rc-dlg-grid { grid-template-columns: minmax(0, 1fr); }
 
+    .rc-add-pair { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Unit's visible label exists only for the wrapped layout (its name is the select's aria-label). */
+.rc-wiz-panel ::deep .rc-unit-label { display: none; }
+
+/* Narrow: an ingredient wraps — handle · Amount · ⋯, then Unit, Ingredient and Optional on full lines — with its labels
+   drawn and no column head. Wider than a phone, because one line leaves Ingredient too little room there; and a full
+   line, because Unit has to hold "Tablespoon (tbsp)" beside its arrow at 320px. */
+@media (max-width: 719px) {
+    .rc-wiz-panel ::deep .rc-sort-ing > .odc-sortable-head { display: none; }
+
+    .rc-wiz-panel ::deep .rc-unit-label { display: block; margin-bottom: var(--space-2); }
+
     .rc-wiz-panel ::deep .rc-sort-ing > .odc-sortable-row.rc-ing {
         grid-template-columns: var(--space-8) minmax(0, 1fr) calc(var(--space-8) + var(--space-1));
-        grid-template-areas: "h amt m" ". unit unit" ". name name" ". opt opt";
+        grid-template-areas: "h amt m" "unit unit unit" "name name name" "opt opt opt";
     }
 
     .rc-wiz-panel ::deep .rc-ing > .odc-sort-handle { grid-area: h; }
@@ -105,13 +117,4 @@
         clip: auto;
         white-space: normal;
     }
-
-    .rc-add-pair { grid-template-columns: minmax(0, 1fr); }
-}
-
-/* Unit's visible label exists only for the phone layout (its name is the select's aria-label). */
-.rc-wiz-panel ::deep .rc-unit-label { display: none; }
-
-@media (max-width: 599px) {
-    .rc-wiz-panel ::deep .rc-unit-label { display: block; margin-bottom: var(--space-2); }
 }

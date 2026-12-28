@@ -158,6 +158,7 @@ public class OdsSelectClosedFieldTests
         var combobox = cut.Find("[role=combobox]");
         Assert.Equal("true", combobox.GetAttribute("aria-invalid"));
         Assert.Equal(required ? "true" : "false", combobox.GetAttribute("aria-required"));
+        Assert.Equal(required ? 1 : 0, cut.FindAll(".odc-select-required").Count);
         Assert.Contains("Pick another format.", cut.Find($"#{combobox.GetAttribute("aria-describedby")}").TextContent);
     }
 
