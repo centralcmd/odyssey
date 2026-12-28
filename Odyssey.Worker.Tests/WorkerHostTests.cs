@@ -83,6 +83,17 @@ public sealed class WorkerHostTests : IDisposable
     }
 
     [Fact]
+    public void The_graph_resolves_and_hosts_the_scheduled_transactions_job()
+    {
+        using var provider = Build();
+
+        Assert.Contains(provider.GetServices<IHostedService>(),
+            service => service is PeriodicJobService<Odyssey.Core.Finance.ContractSchedules.ScheduledTransactionsJob>);
+        using var scope = provider.CreateScope();
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Odyssey.Core.Finance.ContractSchedules.ScheduledTransactionGenerator>());
+    }
+
+    [Fact]
     public void The_graph_resolves_and_hosts_the_exchange_rate_sync_job()
     {
         using var provider = Build();

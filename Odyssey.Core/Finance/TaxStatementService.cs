@@ -356,6 +356,7 @@ public class TaxStatementService
         var candidates = allTagIds.Count == 0
             ? new List<TransactionRow>()
             : await context.TransactionTagLinks
+                .WherePosted()
                 .Where(link => allTagIds.Contains(link.TransactionTagId))
                 .Where(link => link.Transaction!.TimeStamp >= periodStart && link.Transaction.TimeStamp < periodEndExclusive)
                 .Select(link => new TransactionRow(link.TransactionId, link.TransactionTagId, link.Transaction!.Amount, link.Transaction.CurrencyCode))
@@ -372,6 +373,7 @@ public class TaxStatementService
         var settlementCandidates = settlementTagIds.Count == 0
             ? new List<TransactionRow>()
             : await context.TransactionTagLinks
+                .WherePosted()
                 .Where(link => settlementTagIds.Contains(link.TransactionTagId))
                 .Where(link => link.Transaction!.TimeStamp >= settlementStart && link.Transaction.TimeStamp < settlementEndExclusive)
                 .Select(link => new TransactionRow(link.TransactionId, link.TransactionTagId, link.Transaction!.Amount, link.Transaction.CurrencyCode))
@@ -474,6 +476,7 @@ public class TaxStatementService
 
         var accountIds = accounts.Select(a => a.AccountId).ToList();
         var balances = await context.Transactions
+            .WherePosted()
             .Where(t => accountIds.Contains(t.AccountId))
             .GroupBy(t => t.AccountId)
             .Select(g => new { AccountId = g.Key, Balance = g.Sum(t => t.Amount) })

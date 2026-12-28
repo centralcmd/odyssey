@@ -41,7 +41,7 @@ public class BackgroundJobsApiTests(BackgroundJobsApiTests.Host host) : SharedAp
         PermissionClaims.PhotosRead, PermissionClaims.PhotosUpdate,
         PermissionClaims.FileAnalysisRead, PermissionClaims.FileAnalysisCreate,
         PermissionClaims.NewsFeedsUpdate, PermissionClaims.NewsRead, PermissionClaims.RecipesImport,
-        PermissionClaims.CalendarRead, PermissionClaims.CalendarUpdate,
+        PermissionClaims.CalendarRead, PermissionClaims.CalendarUpdate, PermissionClaims.ContractsRead,
     ];
 
     private static readonly string[] SettingsOnly = [PermissionClaims.SystemSettingsRead, PermissionClaims.SystemSettingsUpdate];
@@ -117,16 +117,17 @@ public class BackgroundJobsApiTests(BackgroundJobsApiTests.Host host) : SharedAp
         Assert.Equal(
             [JobType.ExchangeRateSync, JobType.Weather, JobType.FileStorageMaintenance, JobType.PhotoThumbnails, JobType.FileAnalysis,
                 JobType.InstrumentPriceSync, JobType.NewsFeedFetch, JobType.RecurrenceKeyBackfill, JobType.PodcastAudioDownload, JobType.PodcastAudioRetention,
-                JobType.RecipeImport, JobType.RecipeImportRetention, JobType.NewsArticleExtraction],
+                JobType.RecipeImport, JobType.RecipeImportRetention, JobType.NewsArticleExtraction,
+                JobType.ScheduledTransactions],
             overview!.Jobs.Select(job => job.JobType));
         Assert.All(overview.Jobs, job =>
         {
             Assert.Equal(JobHealth.NotTicking, job.Health);
             Assert.Equal(300, job.NotTickingAfterSeconds);
             // The file-analysis queue has no manual run (issue #444): it only runs work a user consented to. Nor has the
-            // extraction queue (issue #605): it only runs what a user requested.
+            // extraction queue (issue #605): it only runs what a user requested. Nor scheduled transactions (issue #776).
             Assert.Equal(job.JobType is not (JobType.FileAnalysis or JobType.PodcastAudioDownload or JobType.RecipeImport
-                or JobType.NewsArticleExtraction), job.CanRunNow);
+                or JobType.NewsArticleExtraction or JobType.ScheduledTransactions), job.CanRunNow);
             Assert.True(job.CanReadDetail);
         });
         Assert.Null(overview.Jobs.Single(job => job.JobType == JobType.Weather).OverdueAfterSeconds);

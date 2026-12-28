@@ -228,6 +228,7 @@ public partial class ContractService
             .Include(c => c.Terms)
             .Include(c => c.Events)
             .Include(c => c.SmartTags)
+            .Include(c => c.TransactionSchedule)
             .FirstOrDefaultAsync(c => c.ContractId == id, cancellationToken);
         if (contract is null)
         {

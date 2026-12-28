@@ -458,6 +458,7 @@ public class NetWorthHistoryService(
 
         var query = context.Transactions
             .AsNoTracking()
+            .WherePosted()
             .Where(transaction => accountIds.Contains(transaction.AccountId) && transaction.TimeStamp < toBound);
 
         List<RawBucket> rows;

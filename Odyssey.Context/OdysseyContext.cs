@@ -460,6 +460,7 @@ public class OdysseyContext : IdentityDbContext<ApplicationUser>
     public DbSet<ContractFile> ContractFiles { get; set; }
     public DbSet<ContractEvent> ContractEvents { get; set; }
     public DbSet<ContractSmartTag> ContractSmartTags { get; set; }
+    public DbSet<ContractTransactionSchedule> ContractTransactionSchedules { get; set; }
 
     // ── Properties (issue #167) ───────────────────────────────────────────────────────────────
     public DbSet<Property> Properties { get; set; }

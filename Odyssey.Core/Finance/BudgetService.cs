@@ -158,6 +158,7 @@ public class BudgetService
         // One row per (transaction, matching tag) link. A multi-tagged transaction yields several rows,
         // so the per-budget count must de-duplicate by transaction id to avoid double-counting.
         var candidates = await context.TransactionTagLinks
+            .WherePosted()
             .Where(link => allTagIds.Contains(link.TransactionTagId))
             .Where(link => link.Transaction!.TimeStamp >= minDate && link.Transaction.TimeStamp < maxExclusive)
             .Select(link => new
@@ -295,6 +296,7 @@ public class BudgetService
         var (periodStart, periodEndExclusive) = PeriodBounds.Of(budget.StartDate, budget.EndDate);
         var allTransactions = await context.Transactions
             .AsNoTracking()
+            .WherePosted()
             .Include(t => t.Account)
             .Include(t => t.TransactionTags)
             .Where(t => t.TransactionTags.Any(tag => transactionTagIds.Contains(tag.TransactionTagId)))

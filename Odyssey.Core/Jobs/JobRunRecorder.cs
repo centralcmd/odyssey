@@ -382,6 +382,12 @@ public static class JobRunOutcomes
             : keys.SeriesKeyed == 0
                 ? (JobRunStatus.Failed, JobFailureCategory.Internal)
                 : (JobRunStatus.PartiallySucceeded, JobFailureCategory.Internal),
+        // A failed contract is retried an hour later; turning rows Overdue succeeded whatever the contracts did.
+        ScheduledTransactionsJobRun payments => payments.ContractsFailed == 0
+            ? (JobRunStatus.Succeeded, null)
+            : payments.ContractsProcessed + payments.TransactionsMarkedOverdue == 0
+                ? (JobRunStatus.Failed, JobFailureCategory.Internal)
+                : (JobRunStatus.PartiallySucceeded, JobFailureCategory.Internal),
         FileStorageMaintenanceJobRun storage => storage.IntegrityFailures > 0
             ? (JobRunStatus.PartiallySucceeded, JobFailureCategory.Storage)
             : (JobRunStatus.Succeeded, null),

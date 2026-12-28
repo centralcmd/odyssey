@@ -51,6 +51,9 @@ public enum JobType : byte
     /// <summary>The news full-article extraction queue (issue #605 §3): work-driven, never run by hand.</summary>
     NewsArticleExtraction = 15,
 
+    /// <summary>Contracts' scheduled transactions (issue #776): created ahead of time, turned Overdue when they pass.</summary>
+    ScheduledTransactions = 16,
+
     Unknown = byte.MaxValue,
 }
 
@@ -412,6 +415,7 @@ public sealed class JobRunDetailJsonConverter : JsonConverter<JobRunDetail>
         [nameof(Application.JobType.RecipeImport)] = typeof(RecipeImportJobRunDetail),
         [nameof(Application.JobType.RecipeImportRetention)] = typeof(RecipeImportRetentionJobRunDetail),
         [nameof(Application.JobType.NewsArticleExtraction)] = typeof(NewsArticleExtractionJobRunDetail),
+        [nameof(Application.JobType.ScheduledTransactions)] = typeof(ScheduledTransactionsJobRunDetail),
     };
 
     public override JobRunDetail? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
@@ -850,4 +854,16 @@ public sealed record NewsArticleExtractionJobRunDetail : JobRunDetail
 
     /// <summary>Ended <c>ShorterThanFeed</c> or <c>NoContent</c>: the page gave nothing worth storing.</summary>
     public int? ExtractionsWithoutCopy { get; set; }
+}
+
+/// <summary>A scheduled-transactions run (issue #776). Counts only; <c>null</c> without <c>contracts.read</c>.</summary>
+public sealed record ScheduledTransactionsJobRunDetail : JobRunDetail
+{
+    public int? ContractsProcessed { get; set; }
+
+    public int? ContractsFailed { get; set; }
+
+    public int? TransactionsScheduled { get; set; }
+
+    public int? TransactionsMarkedOverdue { get; set; }
 }

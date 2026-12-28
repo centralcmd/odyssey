@@ -618,6 +618,14 @@ public sealed class BackgroundJobsService(
                 ExtractionsWithoutCopy = extractions.ExtractionsWithoutCopy,
             },
             NewsArticleExtractionJobRun => new NewsArticleExtractionJobRunDetail(),
+            ScheduledTransactionsJobRun payments when canRead => new ScheduledTransactionsJobRunDetail
+            {
+                ContractsProcessed = payments.ContractsProcessed,
+                ContractsFailed = payments.ContractsFailed,
+                TransactionsScheduled = payments.TransactionsScheduled,
+                TransactionsMarkedOverdue = payments.TransactionsMarkedOverdue,
+            },
+            ScheduledTransactionsJobRun => new ScheduledTransactionsJobRunDetail(),
             RecurrenceKeyBackfillJobRun keys when canRead => new RecurrenceKeyBackfillJobRunDetail
             {
                 SeriesKeyed = keys.SeriesKeyed,

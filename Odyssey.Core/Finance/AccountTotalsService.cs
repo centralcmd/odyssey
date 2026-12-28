@@ -84,6 +84,7 @@ public class AccountTotalsService(OdysseyContext context, CurrencyConversionServ
         // Per-account balance = sum of signed transaction amounts, in one grouped query.
         var accountIds = accounts.Select(account => account.AccountId).ToList();
         var balances = await context.Transactions
+            .WherePosted()
             .Where(transaction => accountIds.Contains(transaction.AccountId) && transaction.TimeStamp < now)
             .GroupBy(transaction => transaction.AccountId)
             .Select(group => new { AccountId = group.Key, Balance = group.Sum(transaction => transaction.Amount) })

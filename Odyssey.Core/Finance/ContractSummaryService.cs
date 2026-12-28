@@ -215,6 +215,11 @@ public class ContractSummaryService
         var priced = new List<PricedTerm>();
         foreach (var group in candidates.GroupBy(t => t.ContractId))
         {
+            // Resolved over the whole history: a price change without its own anchor keeps the previous entry's payment day.
+            var anchors = group
+                .GroupBy(term => term.LabelKey)
+                .SelectMany(TermCadence.Resolve)
+                .ToDictionary(entry => entry.Term.TermId, entry => entry.Anchor);
             foreach (var term in TermSeries.Current(group))
             {
                 if (term.ValueUnit != ContextTermValueUnit.Amount || term.Value is not { } amount)
@@ -233,7 +238,7 @@ public class ContractSummaryService
                     byId[group.Key], term.Label, amount,
                     CurrencyValidationService.Normalize(term.CurrencyCode ?? string.Empty),
                     interval, Math.Max(1, term.IntervalCount ?? 1),
-                    (term.AnchorDate ?? term.EffectiveFrom).Date,
+                    anchors[term.TermId],
                     // R1 (issue #159) — the direction of the WINNING entry, read after the series
                     // collapse, so a superseded entry's direction never reaches a total. Direction is
                     // not a query predicate and not part of the series key, so nothing above changes.
@@ -443,7 +448,7 @@ public class ContractSummaryService
         {
             // A term whose contract has not started yet cannot be charged before it does.
             var from = p.Contract.StartDate is { } start && start.Date > today ? start.Date : today;
-            if (NextOccurrence(p.Anchor, p.Interval, p.IntervalCount, from) is not { } date)
+            if (TermCadence.NextOccurrence(p.Anchor, p.Interval, p.IntervalCount, from) is not { } date)
             {
                 continue;
             }
@@ -500,65 +505,6 @@ public class ContractSummaryService
         ContextInterval.Annually => (1m / 12m, 1m),
         _ => (1m, 12m), // Monthly
     };
-
-    /// <summary>
-    /// The first occurrence of a periodic cadence falling on or after <paramref name="from"/>, stepped
-    /// from the anchor.
-    ///
-    /// <para>
-    /// Month and year steps are always measured from the ORIGINAL anchor rather than from a prior
-    /// clamped result, so an anchor on the 31st recovers its day-of-month in longer months instead of
-    /// drifting permanently to the 28th after one short February — the same rule
-    /// <c>RecurrenceOccurrenceGenerator</c> follows on the journal side.
-    /// </para>
-    /// </summary>
-    private static DateTime? NextOccurrence(DateTime anchor, ContextInterval interval, int intervalCount, DateTime from)
-    {
-        var count = Math.Max(1, intervalCount);
-        var cur = anchor.Date;
-        if (cur >= from)
-        {
-            return cur;
-        }
-
-        switch (interval)
-        {
-            case ContextInterval.Daily:
-            case ContextInterval.Weekly:
-                {
-                    var stepDays = (interval == ContextInterval.Weekly ? 7 : 1) * count;
-                    var diff = (from - cur).Days;
-                    var steps = (diff + stepDays - 1) / stepDays; // ceil to the first occurrence >= from
-                    return cur.AddDays((long)steps * stepDays);
-                }
-            case ContextInterval.Annually:
-            case ContextInterval.Monthly:
-                {
-                    var months = interval == ContextInterval.Annually ? 12 * count : count;
-                    // Bounded rather than a bare while: an anchor far in the past with a huge count must not
-                    // spin, and beyond the bound there is no occurrence worth reporting anyway.
-                    for (var k = 1; k <= MaxCadenceSteps; k++)
-                    {
-                        cur = anchor.Date.AddMonths(months * k);
-                        if (cur >= from)
-                        {
-                            return cur;
-                        }
-                    }
-
-                    return null;
-                }
-            default:
-                return null;
-        }
-    }
-
-    /// <summary>
-    /// The step ceiling on a monthly/annual projection. 6000 monthly steps is 500 years — far past any
-    /// window an administrator can set — so reaching it means the anchor is nonsense, not that a real
-    /// charge was missed.
-    /// </summary>
-    private const int MaxCadenceSteps = 6000;
 
     private static bool TryRateToBase(
         string currency, string baseCode, IReadOnlyDictionary<string, decimal> rates, out decimal rate)

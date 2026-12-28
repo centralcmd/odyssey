@@ -8,6 +8,7 @@ using Odyssey.Core.FileStorage;
 using Odyssey.Core.Jobs;
 using Odyssey.Core.Journal.Thumbnails;
 using Odyssey.Core.Finance;
+using Odyssey.Core.Finance.ContractSchedules;
 using Odyssey.Core.Finance.ExchangeRateSync;
 using Odyssey.Core.Finance.Instruments;
 using Odyssey.Core.Internet.News;
@@ -96,6 +97,10 @@ public static class WorkerHost
         // AI full-article extraction (issue #605 Phase 2): the extraction queue job above sends an AI row's page text
         // through its own named client and circuit breaker. Same egress need as file analysis.
         services.AddNewsAiExtraction();
+        // Contracts' scheduled transactions (issue #776): creates the payments of opted-in contracts ahead of time and turns
+        // the ones whose date passed Overdue. The API only marks a contract due.
+        services.AddScheduledTransactions();
+        services.AddPeriodicJob<ScheduledTransactionsJob>();
         // The shared run log's upkeep (issue #409 §3.4, §3.6): the stale-run sweep every 5 minutes, the retention
         // prune once an hour. Infrastructure, not a catalogue job: it records no runs of its own.
         services.AddJobRunRecording();

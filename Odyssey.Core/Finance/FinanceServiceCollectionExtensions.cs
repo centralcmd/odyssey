@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Odyssey.Core.Finance.ContractSchedules;
 using Odyssey.Core.Finance.ExchangeRateSync;
 
 namespace Odyssey.Core.Finance;
@@ -59,6 +61,17 @@ public static class FinanceServiceCollectionExtensions
         services.AddScoped<ContractEventService>();
         services.AddScoped<ContractSmartTagService>();
         services.AddScoped<ContractSmartTagTransactionService>();
+        services.AddScoped<ContractTransactionScheduleService>();
+        services.TryAddScoped<ContractSchedulePlanner>();
+        return services;
+    }
+
+    /// <summary>What the worker needs to create contracts' scheduled transactions (issue #776); the API never creates them.</summary>
+    public static IServiceCollection AddScheduledTransactions(this IServiceCollection services)
+    {
+        services.TryAddScoped<CurrencyConversionService>();
+        services.TryAddScoped<ContractSchedulePlanner>();
+        services.AddScoped<ScheduledTransactionGenerator>();
         return services;
     }
 }

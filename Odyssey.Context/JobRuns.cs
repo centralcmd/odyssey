@@ -418,6 +418,27 @@ public class NewsArticleExtractionJobRun : JobRun
     protected override (int Processed, int Failed) HeadlineCounts() => (ExtractionsSucceeded + ExtractionsWithoutCopy, ExtractionsFailed);
 }
 
+/// <summary>
+/// A tick of the scheduled-transactions job (issue #776 §4) that did something: contracts whose pass completed or failed,
+/// the transactions those passes created, and the ones whose date passed.
+/// </summary>
+public class ScheduledTransactionsJobRun : JobRun
+{
+    public ScheduledTransactionsJobRun() : base(Dtos.Application.JobType.ScheduledTransactions)
+    {
+    }
+
+    public int ContractsProcessed { get; set; }
+
+    public int ContractsFailed { get; set; }
+
+    public int TransactionsScheduled { get; set; }
+
+    public int TransactionsMarkedOverdue { get; set; }
+
+    protected override (int Processed, int Failed) HeadlineCounts() => (ContractsProcessed, ContractsFailed);
+}
+
 /// <summary>A recipe import retention pass (issue #602 §4), recorded only when it purged something.</summary>
 public class RecipeImportRetentionJobRun : JobRun
 {
