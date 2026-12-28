@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 using Odyssey.TestData;
 using Xunit;
@@ -7,14 +8,15 @@ namespace Odyssey.E2ETests;
 /// <summary>
 /// Clicking an <c>OdsSelect</c>'s chevron focuses the combobox as well as opening its list. The chevron is drawn by the
 /// stylesheet, so only a browser shows where the click lands: beside the combobox it opens the list with the keys dead,
-/// and Escape reaches the dialog behind it (WCAG 2.1.1). Checked on a select with a glyph and on a prefixed one.
+/// and Escape reaches the dialog behind it (WCAG 2.1.1). Checked on a select with a glyph and on a prefixed one, together with the rest of what only the stylesheet
+/// decides: the chevron is there at all, and a form row holding a select stacks on a phone.
 /// </summary>
 /// <remarks>Nothing is saved, so the seeded data is untouched. One test, one sign-in (<see cref="E2ESignIn"/>).</remarks>
 [Collection(StackCollection.Name)]
 public sealed class SelectChevronFocusTests(StackFixture fixture)
 {
     [SkippableFact]
-    public async Task Clicking_the_chevron_focuses_the_combobox_and_its_keys_work()
+    public async Task Clicking_the_chevron_focuses_the_combobox_and_a_phone_stacks_the_row()
     {
         Skip.IfNot(fixture.Available, fixture.SkipReason);
 
@@ -42,6 +44,10 @@ public sealed class SelectChevronFocusTests(StackFixture fixture)
         await page.Keyboard.PressAsync("Enter");
         await Assertions.Expect(format).ToHaveAttributeAsync("aria-expanded", "false");
         await Assertions.Expect(format).ToContainTextAsync("Pocket paperback");
+
+        await page.SetViewportSizeAsync(320, 800);
+        var row = page.GetByRole(AriaRole.Dialog).Locator(".odc-form-row:has(.odc-select)");
+        await Assertions.Expect(row).ToHaveCSSAsync("grid-template-columns", new Regex(@"^[\d.]+px$"));
     }
 
     /// <summary>Clicks where the chevron is drawn, so the target is the whole field, and returns its combobox.</summary>
@@ -49,6 +55,7 @@ public sealed class SelectChevronFocusTests(StackFixture fixture)
     {
         var field = select.Locator(".mud-input");
         var combobox = field.GetByRole(AriaRole.Combobox);
+        Assert.StartsWith("\"expand_more\"", await field.EvaluateAsync<string>("field => getComputedStyle(field, '::after').content"));
         var box = await field.BoundingBoxAsync() ?? throw new InvalidOperationException("The select is not visible.");
         await field.ClickAsync(new LocatorClickOptions { Position = new Position { X = box.Width - 18, Y = box.Height / 2 } });
 
