@@ -29,6 +29,7 @@
     <!-- Direct reference to pin transitive MessagePack (Aspire.Hosting -> StreamJsonRpc) and patch high-severity CVE GHSA-hv8m-jj95-wg3x -->
     <PackageReference Include="MessagePack" />
     <!-- Direct reference to pin transitive YamlDotNet (Aspire.Hosting) and patch high-severity GHSA-r5w3-c3gf-w53h -->
+    <PackageReference Include="QRCoder" />
     <PackageReference Include="YamlDotNet" />
   </ItemGroup>
 
