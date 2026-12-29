@@ -13,6 +13,8 @@ namespace Odyssey.Client.Pages.Finance;
 /// </summary>
 public partial class CreateContractDialog
 {
+    [Inject] private TimeProvider Time { get; set; } = default!;
+
     [Parameter] public bool Open { get; set; }
     [Parameter] public EventCallback<bool> OpenChanged { get; set; }
 
@@ -43,6 +45,8 @@ public partial class CreateContractDialog
     private DateTime? _completionDate;
     private DateTime? _ready;
     private DateTime? _signed;
+    private DateTime? _createdDate;
+    private TimeSpan? _createdTime;
 
     /// <summary>The sync prompt's tick (issue #308): write the scope from the NEW term. Off by default.</summary>
     private bool _syncScope;
@@ -53,6 +57,8 @@ public partial class CreateContractDialog
     private string? _completionError;
     private string? _readyError;
     private string? _signedError;
+    private string? _createdError;
+    private string? _createdTimeError;
 
     /// <summary>
     /// The parties the INCOMING type would orphan — the client half of the type-change <c>422</c>
@@ -119,6 +125,9 @@ public partial class CreateContractDialog
         _completionDate = contract.CompletionDate;
         _ready = contract.Ready;
         _signed = contract.Signed;
+        // The stored seconds stay in the time until it is edited, so an unrelated save writes the same instant back.
+        _createdDate = contract.CreatedAtUtc.Date;
+        _createdTime = contract.CreatedAtUtc.TimeOfDay;
     }
 
     /// <summary>
@@ -193,6 +202,35 @@ public partial class CreateContractDialog
         }
     }
 
+    /// <summary>
+    /// The client half of the server's rules on the creation time. Both fields are required here: the server
+    /// reads an absent value as "unchanged", and the pickers report text they cannot read as null, so neither
+    /// may be guessed. An untouched value is not checked, so a slow browser clock cannot block another edit.
+    /// </summary>
+    private void ValidateCreated()
+    {
+        _createdError = _createdDate is null ? "Say when the contract was added." : null;
+        _createdTimeError = _createdTime is null ? "Enter the time as HH:mm." : null;
+        if (_createdDate is not { } date || _createdTime is not { } time || date.Date + time == Contract!.CreatedAtUtc)
+        {
+            return;
+        }
+
+        var now = Time.GetUtcNow().UtcDateTime;
+        if (date.Date < SmartTagScopeRules.MinDate)
+        {
+            _createdError = SmartTagScopeRules.OutOfRangeMessage;
+        }
+        else if (date.Date > now.Date)
+        {
+            _createdError = "This can’t be in the future.";
+        }
+        else if (date.Date + time > now + OwnedEventDialogFields.FutureTolerance)
+        {
+            _createdTimeError = "This can’t be in the future.";
+        }
+    }
+
     private async Task<bool> SaveAsync()
     {
         _nameError = string.IsNullOrWhiteSpace(_name) ? "Give the contract a name." : null;
@@ -227,11 +265,17 @@ public partial class CreateContractDialog
         // call stays unconditional because the server runs the same guards on POST regardless.
         ValidateSignature();
 
+        if (IsEdit)
+        {
+            ValidateCreated();
+        }
+
         // The field shows its own live error; a broken rule only has to block the save here.
         var referenceInvalid = OdsReferenceNumberRules.Validate(_referenceNumber) is not null;
 
         if (referenceInvalid || _nameError is not null || _typeError is not null || _endError is not null
-            || _completionError is not null || _readyError is not null || _signedError is not null)
+            || _completionError is not null || _readyError is not null || _signedError is not null
+            || _createdError is not null || _createdTimeError is not null)
         {
             return false;
         }
@@ -275,6 +319,7 @@ public partial class CreateContractDialog
                 // out of the run rate (issue #145 §5.2).
                 Ready = _ready,
                 Signed = _signed,
+                CreatedAtUtc = OwnedEventDialogFields.OccurredAtUtc(_createdDate, _createdTime),
             };
 
             return (await Contracts.UpdateAsync(Contract.ContractId, update)).Toast(Snackbar,

@@ -36,6 +36,10 @@
   -webkit-font-feature-settings: 'liga';
   -webkit-font-smoothing: antialiased;
 }
+/* A typeset mark in an icon's slot (OdsIconFont.Class, e.g. "§"). The icon font's baseline sits at the
+   foot of the line, which drops a text glyph about 5px low. The text font puts it near the middle and the
+   shift, the rest of the way: "§" hangs below the baseline, so its ink centre is under the line's. */
+.material-icons.glyph { font-family: var(--font-sans); font-weight: var(--fw-medium); transform: translateY(-0.087em); }
 /* cyrillic-ext */
 @font-face {
   font-family: 'Roboto';

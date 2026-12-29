@@ -19,7 +19,7 @@
           role="@(IconLabel is not null ? "img" : null)"
           aria-label="@IconLabel"
           aria-hidden="@(IconLabel is null ? "true" : null)">
-        <span class="material-icons">@Icon</span>
+        <span class="@OdsIconFont.Class(Icon)">@Icon</span>
     </span>
     <div class="odc-er-body">
         <div class="odc-er-top">
@@ -42,7 +42,7 @@
 </div>
 
 @code {
-    /// <summary>Material icon ligature for the node — the entry's kind.</summary>
+    /// <summary>Material icon ligature for the node, or a typeset mark such as "§" — the entry's kind.</summary>
     [Parameter] public string? Icon { get; set; }
 
     /// <summary>

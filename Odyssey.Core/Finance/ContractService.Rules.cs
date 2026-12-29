@@ -339,4 +339,23 @@ public partial class ContractService
 
         return (readyUtc, signedUtc);
     }
+
+    /// <summary>
+    /// The caller-supplied creation time as UTC, or null to keep the stored one. Refused in the future by
+    /// the event log's own bound, since the two sit on one timeline. Never checked against the events or the
+    /// term: the reader decides where the record's history starts.
+    /// </summary>
+    private DateTime? NormalizeCreatedAt(DateTime? createdAt)
+    {
+        var utc = DateTimeNormalization.NormalizeToUtc(createdAt);
+        if (utc is { } value && value > UtcNow + EventFieldRules.FutureTolerance)
+        {
+            throw new DomainValidationException(
+                "A contract cannot have been added in the future.",
+                "contract_created_in_future",
+                nameof(UpdateContract.CreatedAtUtc));
+        }
+
+        return utc;
+    }
 }

@@ -64,7 +64,7 @@
         @if (!string.IsNullOrEmpty(Icon))
         {
             <div class="@($"ods-modal-lead {ToneClass}".TrimEnd())">
-                @if (IsLigature(Icon))
+                @if (OdsIconFont.IsLigature(Icon))
                 {
                     <span class="material-icons" aria-hidden="true">@Icon</span>
                 }

@@ -17,9 +17,6 @@ namespace Odyssey.Client.Pages.Finance;
 /// </remarks>
 public partial class AddPropertyEventDialog
 {
-    /// <summary>The server's forward tolerance on <c>occurredAt</c> (issue #209 §8.3).</summary>
-    private static readonly TimeSpan FutureTolerance = TimeSpan.FromSeconds(60);
-
     private const string NoSideEffects =
         "Recording an event does not change the property. To set its acquired or disposed date, edit the property.";
 
@@ -181,7 +178,7 @@ public partial class AddPropertyEventDialog
         }
 
         var occurredAt = OccurredAtUtc();
-        if (occurredAt is { } when && when > DateTime.UtcNow + FutureTolerance)
+        if (occurredAt is { } when && when > DateTime.UtcNow + OwnedEventDialogFields.FutureTolerance)
         {
             _errors["occurredAt"] = "This can’t be in the future — events record what has already happened.";
         }

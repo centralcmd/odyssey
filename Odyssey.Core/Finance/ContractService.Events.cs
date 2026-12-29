@@ -166,6 +166,26 @@ public partial class ContractService
             userId ?? "(unknown)");
     }
 
+    /// <summary>
+    /// The creation-time audit line: the caller may move when the contract was added, and the origin
+    /// marker then shows the new time beside the original author, so the old value survives only here.
+    /// Records no contract event — nothing happened to the agreement.
+    /// </summary>
+    private void LogCreatedAtChange(Guid contractId, DateTime before, DateTime after, string? userId)
+    {
+        if (before == after)
+        {
+            return;
+        }
+
+        logger.LogInformation(
+            "Contract creation time changed: contract {ContractId}, {Before} -> {After}, by user {UserId}.",
+            contractId,
+            before.ToString("O"),
+            after.ToString("O"),
+            userId ?? "(unknown)");
+    }
+
     /// <summary>What a log slot reads when the stamp is absent on that side of the write.</summary>
     private const string NoValue = "(none)";
 }

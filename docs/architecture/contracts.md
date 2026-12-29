@@ -137,6 +137,21 @@ that conditional lives in `ContactsController` — `DomainConflictException` car
 else, and the domain service has no `ClaimsPrincipal`, so neither it nor `GlobalExceptionHandler` could
 shape one.
 
+**A contract's creation time can be edited, unlike any other record's.** "Contract added" is the origin of
+the events timeline and is placed chronologically, so a history entered after the fact would leave it in the
+middle. The Edit contract dialog therefore sets `CreatedAtUtc` through the ordinary `PUT`:
+
+- **It is the one field of `UpdateContract` where omitted or null means "keep".** A contract always has a
+  creation time, so there is no cleared state to express, and the row actions that rebuild the DTO need not
+  carry it. The dialog requires both the date and the time, so an emptied or mistyped field is never read as
+  "unchanged" or as midnight.
+- **It is refused in the future** by the event log's own bound (`EventFieldRules.FutureTolerance`,
+  `contract_created_in_future`) and before 1900, and never checked against the events or the term.
+- **The author stays.** `CreatedByUserId` is not editable, so the origin reads the new time beside the
+  original author; the old value and who changed it are in the application log only, and no event is recorded.
+- **It decides the contracts summary cap.** The roll-up reads the newest `MaxSummaryContracts` by creation
+  time, so above the cap a backdated contract is the first to drop out.
+
 ## Scheduled transactions
 
 A contract may opt in to have its expected payments created as real `Transaction` rows ahead of time

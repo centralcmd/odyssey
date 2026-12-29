@@ -92,7 +92,7 @@
             {
                 @* Ligature or literal glyph, the same split the design system's ActionMenu makes —
                    the terms "§" is a real menu icon, not a Material name. *@
-                @if (IsLigature(item.Icon))
+                @if (OdsIconFont.IsLigature(item.Icon))
                 {
                     <span class="material-icons odc-menu-item-ic" aria-hidden="true">@item.Icon</span>
                 }
@@ -153,11 +153,6 @@
                 .ToList();
         }
     }
-
-    /// <summary>A Material Icons ligature is all-lowercase ASCII letters, digits and underscores
-    /// (e.g. "attach_file"); anything else (e.g. "§") renders as a literal glyph.</summary>
-    private static bool IsLigature(string value) =>
-        value.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '_');
 
     private Origin Anchor => Align == OdsAlign.Start ? Origin.BottomLeft : Origin.BottomRight;
     private Origin Transform => Align == OdsAlign.Start ? Origin.TopLeft : Origin.TopRight;

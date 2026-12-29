@@ -125,11 +125,6 @@ public partial class OdsModal
         _ => string.Empty,
     };
 
-    // A Material Icons ligature is all-lowercase letters/digits/underscores (e.g.
-    // "edit", "account_balance"); anything else (e.g. "§") is a typographic glyph.
-    private static bool IsLigature(string? icon) =>
-        !string.IsNullOrEmpty(icon) && icon.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '_');
-
     private DialogOptions _options = new();
 
     // An inline MudDialog renders nothing in place — when Visible flips true it

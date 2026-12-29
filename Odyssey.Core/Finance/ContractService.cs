@@ -152,6 +152,8 @@ public partial class ContractService
         // Guarded before anything is written back, so "stored" below still means "as of before this
         // call".
         var (ready, signed) = NormalizeSignature(request.Ready, request.Signed);
+        var previousCreatedAt = contract.CreatedAtUtc;
+        var createdAt = NormalizeCreatedAt(request.CreatedAtUtc) ?? previousCreatedAt;
         // All four stamps as they stand, captured before anything is written back — the detector
         // compares this against what the request leaves behind (issue #154 §8.1). The two that were
         // already captured for the log line are simply the two the pattern started with.
@@ -197,6 +199,7 @@ public partial class ContractService
         // boolean intent, so there is no original value to preserve and no idempotence rule to apply.
         contract.Ready = ready;
         contract.Signed = signed;
+        contract.CreatedAtUtc = createdAt;
 
         var nowUtc = UtcNow;
         var stamps = new ContractStamps(contract.Paused, contract.Archived, contract.Ready, contract.Signed);
@@ -209,6 +212,7 @@ public partial class ContractService
 
         LogStampWrites(id, previousStamps, stamps, userId);
         LogSmartTagScopeChange(id, scopeStartChanged, scopeEndChanged, userId);
+        LogCreatedAtChange(id, previousCreatedAt, createdAt, userId);
 
         var reloaded = await LoadWithDetails(id, cancellationToken);
         return await ToDto(reloaded!, Today, cancellationToken);
