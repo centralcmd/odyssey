@@ -485,12 +485,11 @@ public class NewsFeedParserTests
         var entry = $"<entry><content type=\"xhtml\"><div xmlns=\"http://www.w3.org/1999/xhtml\">{children}</div></content></entry>";
         var feed = Parse($"<feed xmlns=\"http://www.w3.org/2005/Atom\" xmlns:a=\"urn:{new string('n', 1_000)}\">{string.Concat(Enumerable.Repeat(entry, 50))}</feed>");
 
-        // Past the total, every item shares one refused text.
-        var texts = feed.Items.Select(i => i.Content!.Value).Distinct(ReferenceEqualityComparer.Instance).Cast<string>().ToList();
         Assert.Equal(50, feed.Items.Count);
-        Assert.InRange(texts.Sum(t => (long)t.Length), 1, NewsFeedParser.MaxDerivedLength(0) + (2 * (NewsHtmlPrescan.MaxFragmentBytes + 1)));
+        Assert.InRange(feed.Items.Sum(i => (long)i.Content!.Value.Length), 1, NewsFeedParser.MaxDerivedLength(0) + (2 * (NewsHtmlPrescan.MaxFragmentBytes + 1)));
         Assert.Equal(NewsHtmlRefusal.None, NewsHtmlPrescan.Check(feed.Items[0].Content!.Value));
-        Assert.Equal(NewsHtmlRefusal.TooLarge, NewsHtmlPrescan.Check(feed.Items[^1].Content!.Value));
+        Assert.True(feed.Items[^1].Content!.TooLarge);
+        Assert.Equal(NewsBodyOmittedReason.TooLarge, NewsItemNormalizer.Normalize(feed.Items[^1]).BodyOmittedReason);
     }
 
     [Theory]
@@ -556,6 +555,41 @@ public class NewsFeedParserTests
 
         Assert.Equal(720, feed.TtlMinutes);
         Assert.InRange(watch.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(30));
+    }
+
+    /// <summary>None of these may throw: an exception is a crash of the job, not of the feed.</summary>
+    [Theory]
+    [InlineData("<rss><channel><item><title>a&#x1;b</title></item></channel></rss>", "ab")]
+    [InlineData("<feed xmlns=\"http://www.w3.org/2005/Atom\"><entry><title type=\"xhtml\">a&#x1;b</title></entry></feed>", "ab")]
+    [InlineData("{\"version\":\"https://jsonfeed.org/version/1.1\",\"items\":[{\"id\":\"1\",\"title\":\"a\\u0001b\"}]}", "ab")]
+    [InlineData("{\"version\":\"https://jsonfeed.org/version/1.1\",\"items\":[{\"id\":\"1\",\"title\":\"cut \\ud83d\"}]}", "")]
+    public void A_character_xml_or_json_forbids_does_not_lose_the_item(string body, string title) =>
+        Assert.Equal(title, NewsItemNormalizer.Normalize(Assert.Single(Parse(body).Items)).Title);
+
+    /// <summary>Unescaped, the reader refuses it.</summary>
+    [Fact]
+    public void A_raw_control_character_fails_the_xml_feed() =>
+        Assert.Equal(NewsFeedParseOutcome.ParseError, Outcome("<rss><channel><item><title>a\u0001b</title></item></channel></rss>"));
+
+    [Theory]
+    [InlineData("<rss><channel><item><title>&#xD83D;</title></item></channel></rss>")]
+    [InlineData("<rss><channel><item><title x=\"&#xD83D;\">a</title></item></channel></rss>")]
+    [InlineData("{\"version\":\"https://jsonfeed.org/version/1.1\",\"items\":[{\"id\":\"1\",\"\\ud83d\":\"\\ud83d\"}]}")]
+    public void A_lone_surrogate_never_throws(string body)
+    {
+        foreach (var item in NewsFeedParser.Parse(Encoding.UTF8.GetBytes(body), FeedUrl).Feed?.Items ?? [])
+        {
+            NewsItemNormalizer.Normalize(item);
+        }
+    }
+
+    [Theory]
+    [InlineData("<feed xmlns=\"http://www.w3.org/2005/Atom\"><author><name>{0}</name></author><entry/></feed>")]
+    [InlineData("{{\"version\":\"https://jsonfeed.org/version/1.1\",\"authors\":[{{\"name\":\"{0}\"}}],\"items\":[{{}}]}}")]
+    public void A_long_feed_author_is_cut_once_for_every_item(string format)
+    {
+        var author = Assert.Single(Parse(string.Format(System.Globalization.CultureInfo.InvariantCulture, format, new string('x', 100_000))).Items).Author!;
+        Assert.Equal(NewsLimits.MaxAuthorLength, NewsText.CodePointLength(author));
     }
 
     [Fact]

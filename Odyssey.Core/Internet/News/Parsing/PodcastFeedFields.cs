@@ -200,7 +200,7 @@ public static class PodcastFeedFields
 
     private static string? JsonString(JsonElement element, string property) =>
         element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String
-            && value.GetString() is { } text && !string.IsNullOrWhiteSpace(text)
+            && NewsFeedParser.JsonText(value) is { } text && !string.IsNullOrWhiteSpace(text)
             ? text.Trim()
             : null;
 }

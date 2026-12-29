@@ -20,6 +20,8 @@ internal static class BoundedXmlText
             using var writer = XmlWriter.Create(text, new XmlWriterSettings
             {
                 OmitXmlDeclaration = true,
+                // As the feed's reader: a stray control character is kept here and removed with the text's other controls.
+                CheckCharacters = false,
                 NamespaceHandling = NamespaceHandling.OmitDuplicates,
             });
             element.WriteTo(writer);
