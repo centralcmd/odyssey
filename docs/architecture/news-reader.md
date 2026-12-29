@@ -12,10 +12,12 @@ Part of the architecture rules split out of the root [`CLAUDE.md`](../../CLAUDE.
   Never send news traffic through another `HttpClient`.
 - **The 100 MiB feed body cap rests on three bounds: move them together.** A body over
   `NewsBodyReader.LargeFeedBodyBytes` (10 MiB) takes a per-process slot held through its ingest; a second one meanwhile is
-  a transient skip retried in a minute, not a failure. `NewsFeedParser` bounds one item
-  (`MaxItemLength`), the JSON tokens and the total of the kept sources, because markup costs over twenty times its size as
-  objects; a feed over the item or token bound fails. One 100 MiB feed then peaks at about 1 GB, 1.5 GB for a hostile one,
-  which is what the worker's `mem_limit: 2g` in both compose files is for. A perf-tier test holds this.
+  a transient skip retried in a minute, not a failure. `NewsFeedParser` bounds one item (`MaxItemLength`), the JSON
+  tokens, the distinct names, the namespaces in scope and the markup kept across items (`MaxDerivedLength`), because markup
+  costs many times its size once it is objects or written out again. One 100 MiB feed then peaks at about 1.2 GB, and a hostile
+  one stays inside the 1.5 GiB heap that the worker's `mem_limit: 2g` gives (both compose files). `NewsFeedParserMemoryTests` holds this.
+- **Write feed markup out only through `BoundedXmlText`**, never `XNode.ToString()`: a namespace declared once is repeated on
+  every element that uses it. Nothing the parser does per element may scan what earlier elements left behind.
 - **The worker shares no network with the API or the client.** It sits on its own database network and the
   `egress` network only, in both compose files; a fetched host must never be able to reach the API's port.
 - **The worker needs ICU** (`GlobalizationGuard`, now in `Odyssey.Core/Configuration`, runs in both hosts).

@@ -1221,7 +1221,7 @@ to raise it.
       network split is defence in depth, and the spec and `docs/deployment.md` say so. If an operator
       adds their own networks, the worker must never share one with `api`;
     - **memory**: the worker's 2 GiB limit is shared with ImageMagick. News bounds its own peak (one feed
-      over 10 MiB at a time, at most 100 MiB, 16 MiB per item) at **≤ 1.5 GiB**.
+      over 10 MiB at a time, at most 100 MiB, 16 MiB per item) at a **1.5 GiB heap**.
 
     The accepted residual: a parser compromise could read the key ring. A key-less fetcher container is
     the v2 option.
@@ -1800,7 +1800,7 @@ The migration contains:
 47. The search limiter returns `429` above its limits, and a timed-out search returns `503 news-busy`.
 48. `totalCount` is capped at 10,000 and sets `totalCountCapped`.
 49. `revisions` returns no bodies. `revisions/{n}` returns one.
-50. Parsing one 100 MiB feed, its last item hostile, stays inside the worker's 1.5 GiB heap.
+50. Parsing one 100 MiB feed, its last item hostile, stays inside the worker's 1.5 GiB heap, and so does each known amplifying shape.
 51. A lease renewal during ingest: no conflict, and every item batch is saved.
 52. A parser that hangs past 90 s counts as a crash event once its lease expires.
 53. A same-host `301` sets `SuggestedUrl`. Only a feed `PUT` applies it, through the same URL validation
