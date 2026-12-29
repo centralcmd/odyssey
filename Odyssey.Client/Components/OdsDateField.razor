@@ -20,7 +20,8 @@
                    Min="Min" Max="Max" Align="Align" Full="Full" Disabled="Disabled" InputId="@_id"
                    AriaLabel="@AriaLabel"
                    AriaDescribedBy="@DescribedByIds"
-                   AriaInvalid="@(!string.IsNullOrEmpty(Error) || Invalid)" />
+                   AriaInvalid="@(!string.IsNullOrEmpty(Error) || Invalid)"
+                   AriaRequired="Required" />
 </OdsFieldShell>
 
 @code {

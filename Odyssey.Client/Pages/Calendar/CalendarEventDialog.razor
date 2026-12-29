@@ -59,11 +59,11 @@
 
                     <OdsFieldShell Label="Starts" Required="true" Error="@_draft.StartDateError">
                         <div class="cal-when-row">
-                            <OdsDateField AriaLabel="Start date" Value="_draft.StartDate" ValueChanged="@(v => _draft.StartDate = v)"
+                            <OdsDateField AriaLabel="Start date" Required="true" Value="_draft.StartDate" ValueChanged="@(v => _draft.StartDate = v)"
                                           DescribedBy="@TimeDescribedBy(StartHint, StartHintId)" />
                             @if (!_draft.IsAllDay)
                             {
-                                <OdsTimeField AriaLabel="Start time" Value="_draft.StartTime" ValueChanged="@(v => _draft.StartTime = v)"
+                                <OdsTimeField AriaLabel="Start time" Required="true" Value="_draft.StartTime" ValueChanged="@(v => _draft.StartTime = v)"
                                               DescribedBy="@TimeDescribedBy(StartHint, StartHintId)" />
                             }
                         </div>
@@ -74,11 +74,11 @@
                     </OdsFieldShell>
                     <OdsFieldShell Label="Ends" Required="true" Error="@_draft.EndError" Help="@(_draft.IsAllDay ? "Inclusive — the last whole day." : null)">
                         <div class="cal-when-row">
-                            <OdsDateField AriaLabel="End date" Value="_draft.EndDate" ValueChanged="@(v => _draft.EndDate = v)" Min="_draft.StartDate"
+                            <OdsDateField AriaLabel="End date" Required="true" Value="_draft.EndDate" ValueChanged="@(v => _draft.EndDate = v)" Min="_draft.StartDate"
                                           DescribedBy="@TimeDescribedBy(EndHint, EndHintId)" />
                             @if (!_draft.IsAllDay)
                             {
-                                <OdsTimeField AriaLabel="End time" Value="_draft.EndTime" ValueChanged="@(v => _draft.EndTime = v)"
+                                <OdsTimeField AriaLabel="End time" Required="true" Value="_draft.EndTime" ValueChanged="@(v => _draft.EndTime = v)"
                                               DescribedBy="@TimeDescribedBy(EndHint, EndHintId)" />
                             }
                         </div>
@@ -333,7 +333,7 @@
                     <span class="cal-ends-lbl">On date</span>
                     <div class="cal-ends-ctl">
                         <OdsDateField Value="_draft.RecurrenceEndDate" ValueChanged="@(v => _draft.RecurrenceEndDate = v)"
-                                      Min="_draft.StartDate" Disabled="@(_draft.EndMode != "date")" />
+                                      Min="_draft.StartDate" Required="@(_draft.EndMode == "date")" Disabled="@(_draft.EndMode != "date")" />
                     </div>
                 </label>
                 <label class="@("cal-ends-opt" + (_draft.EndMode == "count" ? " on" : ""))">

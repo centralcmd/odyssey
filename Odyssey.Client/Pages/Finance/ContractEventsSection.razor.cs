@@ -75,6 +75,9 @@ public partial class ContractEventsSection : IAsyncDisposable
     private List<ExistingContractEvent> _events = [];
     private int _total;
     private int _page = 1;
+
+    /// <summary>When the event just before this page occurred — see <see cref="OwnedEventTrack.Build"/>.</summary>
+    private DateTime? _newerOccurredAt;
     private bool _isLoading;
     // Latest-request-wins for the list fetch (issue #249): a superseded response touches nothing.
     private readonly ListLoader _listLoader = new();
@@ -158,14 +161,18 @@ public partial class ContractEventsSection : IAsyncDisposable
 
         // Paging and a host-driven reload (a different owner, or a write) each start a read; only the
         // newest may land, or a slow earlier page overwrites the one the pager now names.
-        var response = await _listLoader.RunAsync(ct =>
-            Contracts.ListEventsAsync(Contract.ContractId, page: _page, pageSize: PageSize, ct: ct));
+        var response = await _listLoader.RunAsync(ct => OwnedEventTrack.ReadPageAsync(
+            _page,
+            PageSize,
+            (page, pageSize) => Contracts.ListEventsAsync(Contract.ContractId, page: page, pageSize: pageSize, ct: ct),
+            ev => ev.OccurredAt));
         if (response.IsSuperseded)
         {
             return;
         }
 
-        var page = response.Value.PagedOrToast(Snackbar, "events");
+        _newerOccurredAt = response.Value.NewerOccurredAt;
+        var page = response.Value.Events.PagedOrToast(Snackbar, "events");
 
         _events = [.. page.Items];
         _total = page.TotalCount;
@@ -292,7 +299,7 @@ public partial class ContractEventsSection : IAsyncDisposable
 
     /// <summary>The rail's entries — <see cref="OwnedEventTrack.Build"/>, anchored to when the record was added.</summary>
     private IReadOnlyList<EventTrackEntry<ExistingContractEvent>> Track =>
-        OwnedEventTrack.Build(_events, ev => ev.OccurredAt, Today, Contract.CreatedAtUtc, IsFirstPage, IsLastPage);
+        OwnedEventTrack.Build(_events, ev => ev.OccurredAt, Today, Contract.CreatedAtUtc, IsFirstPage, IsLastPage, _newerOccurredAt);
 
     private static string FormatDate(DateTime value) => OwnedEventTrack.FormatDate(value);
 

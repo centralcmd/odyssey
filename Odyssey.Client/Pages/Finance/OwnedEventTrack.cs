@@ -1,4 +1,6 @@
 using System.Globalization;
+using Odyssey.ApiClient;
+using Odyssey.Dtos;
 
 namespace Odyssey.Client.Pages.Finance;
 
@@ -55,13 +57,19 @@ public static class OwnedEventTrack
     /// </remarks>
     /// <param name="events">The page's events, newest first.</param>
     /// <param name="occurredAt">The event's <c>OccurredAt</c>.</param>
+    /// <param name="newerOccurredAt">
+    /// When the event just before this page occurred (<see cref="ReadPageAsync"/>), or null when there
+    /// is none. The page alone cannot tell an origin that falls exactly between two pages from one already drawn
+    /// on an earlier page.
+    /// </param>
     public static IReadOnlyList<EventTrackEntry<TEvent>> Build<TEvent>(
         IReadOnlyList<TEvent> events,
         Func<TEvent, DateTime> occurredAt,
         DateTime today,
         DateTime addedAt,
         bool isFirstPage,
-        bool isLastPage)
+        bool isLastPage,
+        DateTime? newerOccurredAt = null)
         where TEvent : class
     {
         var track = new List<EventTrackEntry<TEvent>>(events.Count + 3);
@@ -83,6 +91,11 @@ public static class OwnedEventTrack
             track.Add(new EventTrackEntry<TEvent>(EventTrackKind.Event, ev));
         }
 
+        if (newerOccurredAt < addedAt)
+        {
+            return track;
+        }
+
         var origin = new EventTrackEntry<TEvent>(EventTrackKind.Origin);
         var at = track.FindIndex(x => x.Event is { } e && occurredAt(e) < addedAt);
         if (at > 0 && track[at - 1].Kind == EventTrackKind.Year && track[at - 1].Year != addedAt.Year)
@@ -100,6 +113,27 @@ public static class OwnedEventTrack
         }
 
         return track;
+    }
+
+    /// <summary>
+    /// Reads one page of the log and, past the first page, when the event just before it occurred — see
+    /// <see cref="Build"/>. That event is the one-item page at the offset above, read alongside. If only that
+    /// read fails nothing is reported: the origin then stands where the page alone would place it.
+    /// </summary>
+    /// <param name="read">Reads one page of the log: the page number, then the page size.</param>
+    public static async Task<(ApiResult<PagedResult<TEvent>> Events, DateTime? NewerOccurredAt)> ReadPageAsync<TEvent>(
+        int page, int pageSize, Func<int, int, Task<ApiResult<PagedResult<TEvent>>>> read, Func<TEvent, DateTime> occurredAt)
+        where TEvent : class
+    {
+        var events = read(page, pageSize);
+        if (page <= 1)
+        {
+            return (await events, null);
+        }
+
+        var newer = read((page - 1) * pageSize, 1);
+        await Task.WhenAll(events, newer);
+        return (await events, (await newer).Value?.Items.FirstOrDefault() is { } ev ? occurredAt(ev) : null);
     }
 
     /// <summary>
