@@ -2876,13 +2876,13 @@ tr:focus-within > .odc-rowactions.reveal,
    stays one line and a long range never wraps it. The right padding keeps the text clear of the
    menu trigger. */
 .con-party-tile .odc-infotile-k { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; flex: 1; min-width: 0; padding-right: 26px; }
-.con-role { display: inline-flex; align-items: center; gap: 5px; min-width: 0; color: var(--mud-palette-text-primary); }
+/* No colour of its own: the role is the tile's title, so it takes .odc-infotile-k's like every other tile. */
+.con-role { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
 .con-role > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A legacy row with no role, or a member this client is too old to name: an ABSENCE, not a category
-   — quieter than a stated role, and never confusable with the deliberate "Other". Still text, never
-   colour alone: the word itself says which state this is. The secondary token is AA-contrast, not
-   the 0.38 disabled alpha. */
-.con-role.unset { color: var(--mud-palette-text-secondary); font-style: italic; }
+   — set in italics, and never confusable with the deliberate "Other". The word itself says which
+   state this is. The design system fades it instead, which would take 11px text below AA contrast. */
+.con-role.unset { font-style: italic; }
 /* An OBJECT party — the thing the agreement is about (issue #169). The role WORD carries the state
    and the grid leads with it; the outward-arrow mark it once wore is retired from the design, so
    the class survives only as a hook. */
