@@ -25,12 +25,6 @@ namespace Odyssey.Client.Pages.Finance;
 /// </remarks>
 public partial class AddContractEventDialog
 {
-    /// <summary>
-    /// The server's forward tolerance on <c>occurredAt</c> (issue #138 §8.3). A client clock that runs
-    /// slightly fast must not have its "now" refused.
-    /// </summary>
-    private static readonly TimeSpan FutureTolerance = TimeSpan.FromSeconds(60);
-
     [Parameter] public bool Open { get; set; }
     [Parameter] public EventCallback<bool> OpenChanged { get; set; }
 
@@ -222,7 +216,7 @@ public partial class AddContractEventDialog
         }
 
         var occurredAt = OccurredAtUtc();
-        if (occurredAt is { } when && when > DateTime.UtcNow + FutureTolerance)
+        if (occurredAt is { } when && when > DateTime.UtcNow + OwnedEventDialogFields.FutureTolerance)
         {
             _errors["occurredAt"] = "This can’t be in the future — events record what has already happened.";
         }

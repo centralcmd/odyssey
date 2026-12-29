@@ -122,8 +122,9 @@ public sealed class ContractsController : ControllerBase
 rejects (issue #157). The body names each offending party by id, role and display name, and nothing is
 written — re-role those parties or detach them first.
 
-Full replacement: every field is replaced, and an omitted or null field is cleared. That includes the
-smart-tag scope (issue #308) — an omitted or null smartTagScopeStart / smartTagScopeEnd OPENS that side
+Full replacement: every field is replaced, and an omitted or null field is cleared, except createdAtUtc:
+omitted or null keeps the stored creation time, and a value moves it (400 when it is in the future). The
+replacement includes the smart-tag scope (issue #308) — an omitted or null smartTagScopeStart / smartTagScopeEnd OPENS that side
 of the scope, widening a narrowed one, so a caller rebuilding this body from a loaded contract must carry
 both forward. Send each scope date as a calendar day with no offset (""2027-06-30"") or as UTC midnight
 (""2027-06-30T00:00:00Z""); a value with an offset is converted to UTC before the time of day is dropped.

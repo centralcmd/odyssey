@@ -106,7 +106,7 @@
                                     @foreach (var count in CountItems)
                                     {
                                         <span title="@count.Label">
-                                            @if (IsLigature(count.Icon))
+                                            @if (OdsIconFont.IsLigature(count.Icon))
                                             {
                                                 <span class="material-icons" aria-hidden="true">@count.Icon</span>
                                             }

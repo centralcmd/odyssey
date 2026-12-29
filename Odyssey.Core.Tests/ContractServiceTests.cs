@@ -871,4 +871,67 @@ public class ContractServiceTests
         Assert.NotEmpty(logger.Messages);
         Assert.DoesNotContain(logger.Messages, line => line.Contains("LOGPROBE", StringComparison.Ordinal));
     }
+
+    // ── The creation time ────────────────────────────────────────────────────────
+
+    private static UpdateContract Rename(DateTime? createdAt) =>
+        new() { Name = "Renamed", Type = DtoContractType.Service, CreatedAtUtc = createdAt };
+
+    [Fact]
+    public async Task Update_MovesTheCreationTime_AsUtc_AndLogsBothValues()
+    {
+        await using var context = TestContextFactory.Create();
+        var log = new RecordingLogger<ContractService>();
+        var service = CreateService(context, logger: log);
+        var created = await service.Create(NewContract(FixedToday), userId: null);
+        log.Clear();
+
+        var moved = new DateTime(2024, 1, 15, 9, 30, 0, DateTimeKind.Unspecified);
+        // Signature stamps are cleared by this body, so only the creation-time line is read back.
+        var updated = await service.Update(created.ContractId, Rename(moved), TestUserId);
+
+        Assert.Equal(moved, updated!.CreatedAtUtc);
+        Assert.Equal(DateTimeKind.Utc, updated.CreatedAtUtc.Kind);
+        var line = Assert.Single(log.Messages, m => m.Contains("creation time", StringComparison.Ordinal));
+        Assert.Contains(created.ContractId.ToString(), line);
+        Assert.Contains($"{created.CreatedAtUtc:O} -> 2024-01-15T09:30:00.0000000Z", line);
+        Assert.Contains(TestUserId, line);
+    }
+
+    /// <summary>Every other field is replaced; this one is kept, or an Archive or Pause write would reset it.</summary>
+    [Fact]
+    public async Task Update_WithoutACreationTime_KeepsTheStoredOne_AndLogsNothingAboutIt()
+    {
+        await using var context = TestContextFactory.Create();
+        var log = new RecordingLogger<ContractService>();
+        var service = CreateService(context, logger: log);
+        var created = await service.Create(NewContract(FixedToday), userId: null);
+
+        var updated = await service.Update(created.ContractId, Rename(null), TestUserId);
+
+        Assert.Equal(created.CreatedAtUtc, updated!.CreatedAtUtc);
+        Assert.DoesNotContain(log.Messages, m => m.Contains("creation time", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(60, true)]
+    [InlineData(61, false)]
+    public async Task Update_AllowsACreationTime_UpToAMinuteAhead(int secondsAhead, bool allowed)
+    {
+        await using var context = TestContextFactory.Create();
+        var service = CreateService(context);
+        var created = await service.Create(NewContract(FixedToday), userId: null);
+        var request = Rename(created.CreatedAtUtc.AddSeconds(secondsAhead));
+
+        if (allowed)
+        {
+            Assert.Equal(request.CreatedAtUtc, (await service.Update(created.ContractId, request, TestUserId))!.CreatedAtUtc);
+            return;
+        }
+
+        var refused = await Assert.ThrowsAsync<DomainValidationException>(
+            () => service.Update(created.ContractId, request, TestUserId));
+        Assert.Equal("contract_created_in_future", refused.Code);
+        Assert.Equal(created.Name, (await service.Get(created.ContractId))!.Name);
+    }
 }

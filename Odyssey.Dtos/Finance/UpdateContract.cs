@@ -133,4 +133,16 @@ public sealed record UpdateContract
         ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true,
         ErrorMessage = SmartTagScopeRules.OutOfRangeMessage)]
     public DateTime? SmartTagScopeEnd { get; set; }
+
+    /// <summary>
+    /// When the contract was added, UTC. It anchors the origin of the events timeline, so a history
+    /// entered after the fact can start with it. A value more than a minute ahead of the server clock is
+    /// refused (<c>contract_created_in_future</c>).
+    ///
+    /// <para>
+    /// <b>The one field here that omitting does not clear</b>: a contract always has a creation time, so
+    /// null has no "cleared" meaning and <b>keeps</b> the stored value. Only the edit dialog sends it.
+    /// </para>
+    /// </summary>
+    public DateTime? CreatedAtUtc { get; set; }
 }

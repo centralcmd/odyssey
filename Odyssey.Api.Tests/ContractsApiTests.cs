@@ -163,6 +163,41 @@ public class ContractsApiTests(ContractsApiTests.Host host) : SharedApiHostTests
         Assert.Equal(ContractStatus.Archived, (await GetAsync(client, active)).Status);
     }
 
+    // ── The creation time ─────────────────────────────────────────────────────
+
+    /// <summary>A PUT may move it, and a later PUT that omits it, as every row action does, keeps the move.</summary>
+    [Fact]
+    public async Task Put_MovesTheCreationTime_AndALaterPutWithoutOneKeepsIt()
+    {
+        using var client = Factory.ClientFor(ReadWrite);
+        var id = await CreateAsync(client);
+        var moved = new DateTime(2024, 1, 15, 9, 30, 0, DateTimeKind.Utc);
+
+        (await client.PutAsJsonAsync($"{Path}/{id}", UpdateContract(isArchived: false) with { CreatedAtUtc = moved })).EnsureSuccessStatusCode();
+        Assert.Equal(moved, (await GetAsync(client, id)).CreatedAtUtc);
+
+        (await client.PutAsJsonAsync($"{Path}/{id}", UpdateContract(isArchived: false))).EnsureSuccessStatusCode();
+        Assert.Equal(moved, (await GetAsync(client, id)).CreatedAtUtc);
+    }
+
+    [Fact]
+    public async Task Put_WithAFutureCreationTime_Returns400_NamingTheField()
+    {
+        using var client = Factory.ClientFor(ReadWrite);
+        var id = await CreateAsync(client);
+        var stored = (await GetAsync(client, id)).CreatedAtUtc;
+
+        var put = await client.PutAsJsonAsync(
+            $"{Path}/{id}", UpdateContract(isArchived: false) with { CreatedAtUtc = FixedToday.AddHours(1) });
+
+        Assert.Equal(HttpStatusCode.BadRequest, put.StatusCode);
+        using var problem = JsonDocument.Parse(await put.Content.ReadAsStringAsync());
+        Assert.Equal("contract_created_in_future", problem.RootElement.GetProperty("code").GetString());
+        Assert.Contains(problem.RootElement.GetProperty("errors").EnumerateObject(),
+            e => string.Equals(e.Name, "createdAtUtc", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(stored, (await GetAsync(client, id)).CreatedAtUtc);
+    }
+
     // ── Archive ≠ delete, via update (criterion #9) ────────────────────────────
 
     [Fact]

@@ -2771,6 +2771,8 @@ tr:focus-within > .odc-rowactions.reveal,
 .con-dialog .odc-form-row,
 .con-dialog .odc-form-row > *,
 .con-dialog .odc-form-row .mud-input-control { min-width: 0; }
+/* A date and a time beside their picker buttons are cut short in half a phone dialog. */
+@media (max-width: 600px) { .con-created-row { grid-template-columns: minmax(0, 1fr); } }
 
 /* ============================================================
    Contracts — feature styles (issue #174). Ported from the design system's

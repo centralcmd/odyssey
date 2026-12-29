@@ -122,7 +122,7 @@ else
             <span class="material-icons odc-collapsible-chev" aria-hidden="true">expand_more</span>
             @if (!string.IsNullOrEmpty(Glyph))
             {
-                @if (IsLigature(Glyph))
+                @if (OdsIconFont.IsLigature(Glyph))
                 {
                     <span class="material-icons odc-collapsible-lead" aria-hidden="true">@Glyph</span>
                 }
@@ -141,11 +141,6 @@ else
 
     /// <summary>The resolved leading glyph — <see cref="Icon"/> takes precedence over <see cref="Lead"/>.</summary>
     private string? Glyph => string.IsNullOrEmpty(Icon) ? Lead : Icon;
-
-    /// <summary>A Material Icons ligature is all-lowercase ASCII letters, digits and underscores
-    /// (e.g. "attach_file"); anything else (e.g. "§") renders as a literal symbol.</summary>
-    private static bool IsLigature(string value) =>
-        value.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '_');
 
     protected override void OnInitialized() => _internal = DefaultOpen;
 

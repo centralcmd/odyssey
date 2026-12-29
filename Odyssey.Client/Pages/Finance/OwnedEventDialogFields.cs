@@ -10,6 +10,12 @@ namespace Odyssey.Client.Pages.Finance;
 public static class OwnedEventDialogFields
 {
     /// <summary>
+    /// How far ahead of this clock a "has already happened" time may sit, mirroring the server's own
+    /// tolerance: a minute, so an ordinary "now" survives a slightly fast clock.
+    /// </summary>
+    public static readonly TimeSpan FutureTolerance = TimeSpan.FromSeconds(60);
+
+    /// <summary>
     /// The picked date and time as a UTC instant. The two controls are local-kind values from the browser;
     /// the event's time is a UTC timestamp, so the kind is pinned here rather than left to whatever the
     /// serializer infers.

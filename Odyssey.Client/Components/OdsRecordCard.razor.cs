@@ -220,11 +220,6 @@ public partial class OdsRecordCard
 
     private void OnImageError() => _imageFailed = true;
 
-    /// <summary>A Material Icons ligature is all-lowercase ASCII letters, digits and underscores
-    /// (e.g. "attach_file"); anything else (e.g. "§") renders as a literal glyph.</summary>
-    private static bool IsLigature(string value) =>
-        !string.IsNullOrEmpty(value) && value.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '_');
-
     private async Task ToggleAsync()
     {
         var next = !IsOpen;

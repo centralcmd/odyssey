@@ -484,7 +484,7 @@ public class ContractSignatureApiTests(ContractSignatureApiTests.Host host) : Sh
             // None of these is on UpdateContract; all are server-owned or nested.
             archived = FixedToday.Date.AddDays(-1),
             paused = FixedToday.Date.AddDays(-1),
-            createdAtUtc = FixedToday.Date.AddYears(-5),
+            createdBy = "someone-else",
             parties = new[] { new { accountId = Guid.NewGuid() } },
             files = new[] { new { fileMetadataId = Guid.NewGuid() } },
             currentTerms = new[] { new { value = 999m, currencyCode = "USD" } },
@@ -498,7 +498,7 @@ public class ContractSignatureApiTests(ContractSignatureApiTests.Host host) : Sh
         Assert.Empty(updated.Parties);
         Assert.Empty(updated.Files);
         Assert.Empty(updated.CurrentTerms);
-        Assert.NotEqual(FixedToday.Date.AddYears(-5), updated.CreatedAtUtc);
+        Assert.NotEqual("someone-else", updated.CreatedBy);
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────────

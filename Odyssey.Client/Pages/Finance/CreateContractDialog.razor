@@ -31,7 +31,7 @@
 <OdsFormDialog Open="Open" OpenChanged="OpenChanged" OnSaved="OnSaved"
                Icon="handshake" Title="@(IsEdit ? "Edit contract" : "New contract")"
                Subtitle="@(IsEdit
-                   ? "Update the agreement's name, reference, type, term and signature dates. Parties and documents are managed from the contract."
+                   ? "Update the agreement's name, reference, type, term, signature dates and when it was added. Parties and documents are managed from the contract."
                    : "Record the agreement's name, type and dates — a term or a one-off. It starts as a draft; mark it ready and signed from the contract itself.")"
                SubmitLabel="@(IsEdit ? "Save changes" : "Create contract")"
                SubmitIcon="@(IsEdit ? "check" : "add")"
@@ -133,6 +133,21 @@
                           Placeholder="Not signed"
                           Error="@_signedError"
                           Help="Signed by all parties. Until this is set, the contract stays out of the run rate." />
+        </OdsFormRow>
+    }
+
+    @* CREATION TIME — edit only. The events timeline starts at "Contract added", so a history entered
+       after the fact needs that point moved back before it. *@
+    @if (IsEdit)
+    {
+        <OdsFormRow Class="con-created-row">
+            <OdsDateField Label="Contract added" Required="true" Value="_createdDate"
+                          ValueChanged="@(v => { _createdDate = v; _createdError = null; })"
+                          Placeholder="Pick a date" Max="DateTime.UtcNow.Date"
+                          Error="@_createdError"
+                          Help="Where the events timeline starts." />
+            <OdsTimeField Label="Time added" Placeholder="HH:mm" Value="_createdTime"
+                          ValueChanged="@(v => { _createdTime = v ?? TimeSpan.Zero; _createdError = null; })" />
         </OdsFormRow>
     }
 
