@@ -2371,8 +2371,9 @@ tr:focus-within > .odc-rowactions.reveal,
 .odc-infotile.trm-dir-tile .odc-infotile-k { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; flex: 1; min-width: 0; }
 .trm-dir-name { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; }
 .trm-dir-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 1.4, not 1: the ellipsis needs overflow hidden, which cuts the tail of a "g" at 1. */
 .trm-dir-sub {
-  font: 400 9.5px/1 var(--font-mono); letter-spacing: 0; text-transform: none;
+  font: 400 9.5px/1.4 var(--font-mono); letter-spacing: 0; text-transform: none;
   color: var(--mud-palette-text-secondary);
   white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
 }
@@ -2888,8 +2889,9 @@ tr:focus-within > .odc-rowactions.reveal,
    and the grid leads with it; the outward-arrow mark it once wore is retired from the design, so
    the class survives only as a hook. */
 .con-role.object { display: inline-flex; align-items: center; gap: 3px; }
+/* 1.4, not 1: the ellipsis needs overflow hidden, which cuts the tail of a "g" at 1. */
 .con-term {
-  font: 400 9.5px/1 var(--font-mono); letter-spacing: 0; text-transform: none;
+  font: 400 9.5px/1.4 var(--font-mono); letter-spacing: 0; text-transform: none;
   color: var(--mud-palette-text-secondary); white-space: nowrap; max-width: 100%;
   overflow: hidden; text-overflow: ellipsis;
 }
