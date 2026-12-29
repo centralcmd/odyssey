@@ -8,6 +8,24 @@ automatically by [release-please](https://github.com/googleapis/release-please) 
 Entries start at 0.16.0; releases before it are recorded only in the
 [GitHub tags](https://github.com/centralcmd/odyssey/tags).
 
+## [0.63.0](https://github.com/centralcmd/odyssey/compare/v0.62.0...v0.63.0) (2026-12-29)
+
+
+### Features
+
+* **core:** raise the news feed body cap to 100 MiB ([#800](https://github.com/centralcmd/odyssey/issues/800)) ([cb42e00](https://github.com/centralcmd/odyssey/commit/cb42e00bcb87a82e8daeba2da3e9784accd1433f))
+* let the edit contract dialog set when a contract was added ([#793](https://github.com/centralcmd/odyssey/issues/793)) ([8424919](https://github.com/centralcmd/odyssey/commit/8424919669bb92cd6a1ae2f5479b9e3346bd84e3))
+* store document details once per file and edit them everywhere ([#797](https://github.com/centralcmd/odyssey/issues/797)) ([b0fb061](https://github.com/centralcmd/odyssey/commit/b0fb06113a02a77cbf96bcbc2698fe61990983cb))
+
+
+### Bug Fixes
+
+* **client:** draw the timeline's origin once and mark dates required ([#799](https://github.com/centralcmd/odyssey/issues/799)) ([780de86](https://github.com/centralcmd/odyssey/commit/780de8618469129136b042cbe5e99e7298bf8731))
+* **client:** give party tile titles the same colour as other tiles ([#795](https://github.com/centralcmd/odyssey/issues/795)) ([70c426c](https://github.com/centralcmd/odyssey/commit/70c426cbd0e6c8855b1e63725fd194d8860efadf))
+* **client:** match alias tiles and upload list to the design system ([#801](https://github.com/centralcmd/odyssey/issues/801)) ([59c6dcd](https://github.com/centralcmd/odyssey/commit/59c6dcd59b132a74546f2437b76e859afedfff14))
+* **client:** stop clipping the small line under a tile title ([#798](https://github.com/centralcmd/odyssey/issues/798)) ([def9e96](https://github.com/centralcmd/odyssey/commit/def9e96967ba7887b17d4602ad6180141c76a1db))
+* **core:** bound the memory and time of parsing any news feed ([#802](https://github.com/centralcmd/odyssey/issues/802)) ([e563bb3](https://github.com/centralcmd/odyssey/commit/e563bb3211d0ee2c21a1f7dc816254a50de30028))
+
 ## [0.62.0](https://github.com/centralcmd/odyssey/compare/v0.61.2...v0.62.0) (2026-12-28)
 
 
