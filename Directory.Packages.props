@@ -54,7 +54,7 @@
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <!-- Roslyn, for Odyssey.Analyzers and its tests only: build-time, never shipped. An analyzer may not reference a
          newer compiler than the SDK that loads it, so this stays at or below the SDK's Roslyn. -->
-    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.13.0" />
     <!-- Deliberately ahead of Pomelo 9.0.0's own dependency (MySqlConnector >= 2.4.0, compiled
          against 2.x). Pomelo only floors it, so restore accepts 3.x, and a binary break would surface
          only at runtime against a real server: Odyssey.IntegrationTests (Testcontainers MariaDB) is the
