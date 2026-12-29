@@ -1208,8 +1208,5 @@
   "project/ui_kits/web/weather-symbols/snowshowersandthunder_night.svg": "837d309e0a8abac0100086e6ca36e7ed59b3f39713bb1c1a6421ac01d7ae7f1a",
   "project/ui_kits/web/weather-symbols/snowshowersandthunder_polartwilight.svg": "8970b3890c097d061d2b6e3936f6aa3d1ab5454297509aa9a271945b5bfe3aa6",
   "project/ui_kits/web/weather.css": "2e810f2c8c1bddce7cd04f1c4dbfd90e0e4b6b6ceb008fcd4cd13f04f9f84014"
- },
- "pending": [
-  "project/docs/components-calendar-journal-and-tasks.md"
- ]
+ }
 }
