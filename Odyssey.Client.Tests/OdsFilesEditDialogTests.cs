@@ -126,7 +126,7 @@ public class OdsFilesEditDialogTests
     {
         var h = Render(new FakeFileDetailsEditor { OnLoad = () => new OdsFileLoad(null, Missing: true) });
 
-        Assert.Contains("This file no longer exists.", h.Host.Find("[role=alert]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("This file no longer exists.", h.Host.Find(".odc-editfile-top[tabindex='-1']").TextContent, StringComparison.Ordinal);
         Assert.DoesNotContain(h.Host.FindAll("button"), b => b.TextContent.Contains("Save changes", StringComparison.Ordinal));
         Assert.EndsWith("-missing", Assert.Single(h.Focused), StringComparison.Ordinal);
 

@@ -846,6 +846,27 @@ public class CalendarAttachmentDialogTests
         Assert.Equal(default, row.UploadedAtUtc);
     }
 
+    [Fact]
+    public void A_calendar_link_carries_the_files_details()
+    {
+        var link = new CalendarLinkFileDto
+        {
+            FileId = Guid.NewGuid(),
+            CreatedAt = DateTime.UtcNow,
+            FileType = Odyssey.Dtos.FileType.Warranty,
+            ValidFrom = new DateTime(2026, 1, 1),
+            ValidTo = new DateTime(2028, 1, 1),
+            IssuedAt = new DateTime(2025, 12, 1),
+            IssuedBy = Guid.NewGuid(),
+        };
+
+        var row = CalendarLinkRows.File(link);
+
+        Assert.Equal(
+            (link.FileType, link.ValidFrom, link.ValidTo, link.IssuedAt, link.IssuedBy),
+            ((Odyssey.Dtos.FileType?)row.FileType, row.ValidFrom, row.ValidTo, row.IssuedAt, row.IssuedBy));
+    }
+
     [Fact] // §3.1 "Keeping links": Keep is null for both kinds; Set names only the kinds it is given
     public void Attachment_links_keep_is_null_and_set_names_only_the_given_kinds()
     {

@@ -119,6 +119,37 @@ public sealed class FileDetailsEditorTests : IAsyncDisposable
         contacts.Verify(c => c.ContactsLoadAsync(It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Adding_a_contact_needs_contacts_create(bool create)
+    {
+        string?[] claims = [PermissionClaims.FilesRead, PermissionClaims.FilesUpdate, PermissionClaims.ContactsRead, create ? PermissionClaims.ContactsCreate : null];
+        var editor = await ReadyAsync([.. claims.OfType<string>()]);
+
+        Assert.Equal(OdsContactsState.Ready, editor.ContactsState);
+        Assert.Equal(create, editor.CreateContact is not null);
+    }
+
+    /// <summary>An issuer another surface just created is not in the contacts this one read earlier.</summary>
+    [Fact]
+    public async Task An_unknown_issuer_from_another_surface_reads_the_contacts_again()
+    {
+        var editor = await EditorWithContactsAsync();
+        var feed = ctx.Services.GetRequiredService<FileUpdateFeed>();
+        void Listen(FileMetadataResponse _)
+        {
+        }
+
+        editor.FileUpdated += Listen;
+        feed.Publish(Stored(Guid.NewGuid()).Value!);
+        contacts.Verify(c => c.ContactsLoadAsync(It.IsAny<CancellationToken>()), Times.Exactly(2));
+
+        editor.FileUpdated -= Listen;
+        feed.Publish(Stored(Guid.NewGuid()).Value!);
+        contacts.Verify(c => c.ContactsLoadAsync(It.IsAny<CancellationToken>()), Times.Exactly(2));
+    }
+
     // ── Reading ─────────────────────────────────────────────────────────────────
 
     [Theory]

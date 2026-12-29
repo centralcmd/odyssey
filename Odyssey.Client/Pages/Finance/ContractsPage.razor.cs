@@ -14,6 +14,7 @@ namespace Odyssey.Client.Pages.Finance;
 public partial class ContractsPage
 {
     [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
+    [Inject] private FileUpdateFeed FileUpdates { get; set; } = default!;
 
     // ── Data ────────────────────────────────────────────────────────────────
     private List<ContractListItem> _contracts = [];
@@ -121,6 +122,7 @@ public partial class ContractsPage
     protected override async Task OnInitializedAsync()
     {
         CreateScheduleWatcher();
+        FileUpdates.Updated += OnFileUpdated;
 
         if (!Interactivity.IsInteractive)
         {
@@ -294,8 +296,13 @@ public partial class ContractsPage
             OdsContactOptions.Active(contacts);
     }
 
+    // Contracts opened earlier stay cached with their documents, and a closed one has no table to update them.
+    private void OnFileUpdated(FileMetadataResponse updated) =>
+        _details.Values.SelectMany(d => d.Files).Select(f => f.FileMetadata).Apply(updated);
+
     public void Dispose()
     {
+        FileUpdates.Updated -= OnFileUpdated;
         _schedules.Dispose();
         _listLoader.Dispose();
     }

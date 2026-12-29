@@ -61,10 +61,10 @@
               ValueChanged="@(v => { Draft.Content = v; Draft.ContentError = null; })"
               Error="@Draft.ContentError" Placeholder="What happened?" />
 
-<OdsLiveAnnouncer Message="@_announce" />
+<OdsLiveAnnouncer @ref="_announcer" />
 
 <AttachmentLinkFields Photos="Draft.Photos" Attachments="Draft.Attachments" CanDownload="CanDownload" Paired="true"
-                      OnAnnounce="@(m => _announce = m)" />
+                      OnAnnounce="Announce" />
 
 @code {
     private RenderFragment DetailsField =>
@@ -123,5 +123,8 @@
     /// <summary>Focus the Title field on first render (create dialog / entering edit).</summary>
     [Parameter] public bool AutoFocus { get; set; }
 
-    private string _announce = string.Empty;
+    private OdsLiveAnnouncer? _announcer;
+
+    // Not awaited: the caller should not wait out the region's dwell.
+    private void Announce(string message) => _ = _announcer?.Announce(message);
 }

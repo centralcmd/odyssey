@@ -285,12 +285,7 @@ public partial class ContractsPage
         StateHasChanged();
     }
 
-    /// <summary>
-    /// Patches one contract's documents in place after a document METADATA edit (issue #146). Such an
-    /// edit creates and removes no row, so the list row's file count and every summary figure are
-    /// unchanged — pulling the contract, the list and the summary back down for it would be three
-    /// requests to observe a one-row change the list endpoint already returned.
-    /// </summary>
+    /// <summary>Re-reads one contract with the list and the summary, after a write that can change what they show.</summary>
     private async Task ReloadContract(Guid id)
     {
         var contract = await Contracts.GetAsync(id);

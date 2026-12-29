@@ -130,7 +130,7 @@ else
         if (ReadOnly)
         {
             <div class="alf-ro">
-                <p class="alf-sublabel">Attachments</p>
+                <p class="alf-sublabel" id="@FilesLabelId" tabindex="-1">Attachments</p>
                 @if (Loading)
                 {
                     <div aria-busy="true"><div class="alf-skel" aria-hidden="true"></div></div>
@@ -143,6 +143,7 @@ else
                 {
                     <div class="jef-files">
                         <JournalFileRows Id="@FilesListId" Attachments="Attachments" CanDownload="CanDownload" SingleColumn="true"
+                                         ReturnFocusFallbackId="@FilesLabelId"
                                          OnAnnounce="OnAnnounce" OnFileGone="FileGone" />
                     </div>
                 }

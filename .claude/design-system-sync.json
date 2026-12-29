@@ -1,6 +1,6 @@
 {
  "artifact": "https://claude.ai/artifact/VkrcragM9HGn1cXKkANizr",
- "version": "1798529190-d580",
+ "version": "1798529893-22d0",
  "syncedOn": "2026-12-29",
  "files": {
   "SKILL.md": "a715349a7234184a44070e2644179ea32a79f18dd0c9a8ca5174d36cf85f9ea0",
@@ -346,7 +346,7 @@
   "project/components/Drawer/README.md": "7731922ee0b28447a7bb481460cf012349ffba609c1bea8c1d8d0cc3a3179f89",
   "project/components/Drawer/preview.html": "fef2c490984c892bb020180d779e1e3bf235d4d1677a67c5351e138f7cfb1a41",
   "project/components/EMAIL_LABELS/preview.html": "b58cf766387126c2246bb0571ffe70d8e5891cbc4210d84fd0f613cbfb684335",
-  "project/components/EditFileDialog.jsx": "7a233ae6d6f9c41f1504d16a9972c81325a03293d29af886904b88ef0f9266db",
+  "project/components/EditFileDialog.jsx": "51b03707d9f95ba5514bb5bad27e0da8eb08c310e0a4df57e9433867d58a6bc5",
   "project/components/EditFileDialog/EditFileDialog.d.ts": "bcb661c2c1e458fac89f5217bcec96bbeba7adab53f1e3628cb07927e272b1af",
   "project/components/EditFileDialog/README.md": "f1d93b3359d0a97365394e89e4d713878aa15ab39743a4db6ff727af1e5027b7",
   "project/components/EditFileDialog/preview.html": "edda25105df5f1b94a8482673647c4efe620fc93c14ab2f8096dd42fb7eb2cab",
@@ -1009,7 +1009,7 @@
   "project/ui_kits/web/AddTransactionModal.jsx": "ffa8907a88e18d710dd84fce99bfb0ac2041b22abe4768d714a85392b8a5c0be",
   "project/ui_kits/web/AnalyzeFileModal.jsx": "793f3b1817658695948476d98bdebf3ba93c30b6a561e7ea2b400967a1a64fc1",
   "project/ui_kits/web/AppShell.jsx": "6da8a4eb207a30c016e15381dccef7f4192fef05ddca5fc7bc7f3ab4b98ab258",
-  "project/ui_kits/web/AttachDocumentsModal.jsx": "e3c005cf918335b86873baa92dc9c05a0402d737955260e03b1838ce17c2aed6",
+  "project/ui_kits/web/AttachDocumentsModal.jsx": "00964b38c1abdae60b6299a5b9169060f7125afd2c442f0126930243f602e210",
   "project/ui_kits/web/AttachPhotosModal.jsx": "5f3a612ed8817382fc222cd12b7364153a913529efe939a4c488a36ad3e9511c",
   "project/ui_kits/web/BackgroundJobs.jsx": "3c9d9127bff3e55bec458e2629a7c6f9d9fce1e9ac10b6f1283a263eeeef7152",
   "project/ui_kits/web/Books.jsx": "f301c79329d7828c0ba0a67bb8860aea5fb9e86ebb98594fa82aa63447207323",

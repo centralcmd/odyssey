@@ -18,6 +18,7 @@ namespace Odyssey.Client.Pages.Finance;
 public partial class TaxStatementsPage
 {
     [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
+    [Inject] private FileUpdateFeed FileUpdates { get; set; } = default!;
 
     private OdsConfirm _confirm = default!;
 
@@ -93,6 +94,7 @@ public partial class TaxStatementsPage
     // ── Lifecycle ──────────────────────────────────────────────────────────────
     protected override async Task OnInitializedAsync()
     {
+        FileUpdates.Updated += OnFileUpdated;
         if (!Interactivity.IsInteractive)
         {
             return;
@@ -687,5 +689,13 @@ public partial class TaxStatementsPage
         string FixLabel,
         string FixTarget);
 
-    public void Dispose() => _listLoader.Dispose();
+    // Every statement in the list holds its files, and a closed one has no table to update them.
+    private void OnFileUpdated(FileMetadataResponse updated) =>
+        _statements.SelectMany(s => s.Files).Select(f => f.FileMetadata).Apply(updated);
+
+    public void Dispose()
+    {
+        FileUpdates.Updated -= OnFileUpdated;
+        _listLoader.Dispose();
+    }
 }

@@ -34,7 +34,8 @@ values on two records. They are now stored once, on the file, with one list of t
   5. Ask users to reload open tabs: an old tab's attach and edit requests no longer match the API.
 - **If `migrations` is killed during `AddFileDetails`**, the next run refuses because the columns already exist. Restore the
   dump and run it again. **Do not mark the migration as applied by hand**: the values would not have been copied, and the next
-  migration would drop them.
+  migration would drop them. A kill during `RemoveFileLinkDetails` loses nothing: repair it as described in
+  [`migration-history-drift.md`](migration-history-drift.md).
 - **Types that merged**: *Message* is now *Correspondence*, *Insurance* is *Insurance policy* and *Supporting document* is
   *Documentation*.
 - **Wire changes.** `fileType`, `validFrom`, `validTo`, `issuedAt` and `issuedBy` are on the file's metadata in every read;

@@ -68,7 +68,7 @@ public sealed class FileAnalysisRuntimeSwitchTests : IAsyncDisposable
     };
 
     /// <summary>Renders the section (interactive, so its init loads the availability), runs that load once more, and opens the row's menu.</summary>
-    private async Task<List<string>> MenuLabelsAsync(bool resolved, bool enabled)
+    private async Task<List<string>> MenuLabelsAsync(bool resolved, bool enabled, Action? before = null)
     {
         disclosures.SetupGet(d => d.IsResolved).Returns(resolved);
         disclosures.Setup(d => d.GetAsync(It.IsAny<CancellationToken>()))
@@ -83,6 +83,10 @@ public sealed class FileAnalysisRuntimeSwitchTests : IAsyncDisposable
         section.WaitForAssertion(() => Assert.Contains("statement.pdf", section.Markup, StringComparison.Ordinal));
         await section.InvokeAsync(() => ComponentState.Call(section.Instance, "LoadAnalysisAvailabilityAsync"));
         section.Render();
+        if (before is not null)
+        {
+            await section.InvokeAsync(before);
+        }
 
         await section.InvokeAsync(() => section.Find("button[aria-label^='Actions for file']").Click());
         popover.WaitForElement("div.mud-menu-item");
@@ -118,6 +122,37 @@ public sealed class FileAnalysisRuntimeSwitchTests : IAsyncDisposable
             .ReturnsAsync(ApiResult<List<ExistingAccountFile>>.Success([Statement(FileType.Tax)], HttpStatusCode.OK));
 
         Assert.DoesNotContain("Analyze", await MenuLabelsAsync(resolved: true, enabled: true));
+    }
+
+    /// <summary>A statement retyped after its analysis ran keeps the way back to that analysis; only a new one is withheld.</summary>
+    [Theory]
+    [InlineData(FileAnalysisJobStatus.Running, 0, "View progress")]
+    [InlineData(FileAnalysisJobStatus.Completed, 3, "Resume review")]
+    [InlineData(FileAnalysisJobStatus.Failed, 0, "View result")]
+    public async Task ARetypedFile_KeepsItsAnalysis_WithoutAnalyze(FileAnalysisJobStatus status, int pending, string item)
+    {
+        accounts.Setup(a => a.ListFilesAsync(AccountId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResult<List<ExistingAccountFile>>.Success([Statement(FileType.Tax)], HttpStatusCode.OK));
+        accounts.Setup(a => a.GetResumableAnalysisJobsAsync(AccountId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResult<List<ResumableAnalysisSummary>>.Success(
+                [new ResumableAnalysisSummary(Statement().FileMetadata.Id, Guid.NewGuid(), status, null, pending, pending)], HttpStatusCode.OK));
+
+        var labels = await MenuLabelsAsync(resolved: true, enabled: true);
+
+        Assert.Contains(item, labels);
+        Assert.DoesNotContain("Analyze", labels);
+    }
+
+    [Fact]
+    public async Task TheAnalyzeItem_Appears_WhenTheFileBecomesAStatement()
+    {
+        accounts.Setup(a => a.ListFilesAsync(AccountId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResult<List<ExistingAccountFile>>.Success([Statement(FileType.Tax)], HttpStatusCode.OK));
+
+        var labels = await MenuLabelsAsync(resolved: true, enabled: true, () => ctx.Services.GetRequiredService<FileUpdateFeed>()
+            .Publish(FileDetailsTestServices.Metadata(Statement().FileMetadata.Id, "statement.pdf", FileType.Statement)));
+
+        Assert.Contains("Analyze", labels);
     }
 
     /// <summary>An unresolved disclosure leaves the affordance withheld, even if the served object says "on".</summary>

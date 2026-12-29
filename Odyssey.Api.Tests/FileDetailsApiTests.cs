@@ -11,8 +11,10 @@ using Odyssey.Context;
 using Odyssey.Context.Authorization;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Authorization;
+using Odyssey.Dtos.Books;
 using Odyssey.Dtos.Finance;
 using Odyssey.Dtos.Journal;
+using Odyssey.Dtos.Recipes;
 using Xunit;
 
 namespace Odyssey.Api.Tests;
@@ -240,7 +242,43 @@ public class FileDetailsApiTests(FileDetailsApiTests.Host host) : SharedApiHostT
         Assert.Equal(new Five(null), await EventFileAsync(withoutFiles, eventId));
     }
 
+    [Fact]
+    public async Task A_book_and_a_recipe_read_the_five_details_of_their_files()
+    {
+        var contact = await SeedContactAsync();
+        using var client = Factory.ClientFor(RolePermissions.AllClaims);
+        var fileId = await UploadedAsync(client);
+        var book = await CreatedIdAsync(client, "/api/books", "bookId",
+            new NewBook { Title = "Dune", Format = BookFormat.Paperback, Status = BookStatus.Owned, MainAuthorContactId = contact, AttachmentFileIds = [fileId] });
+        var recipe = await CreatedIdAsync(client, "/api/recipes", "recipeId", new NewRecipe
+        {
+            Title = "Soup",
+            Servings = 2,
+            Ingredients = [new() { Name = "water", Unit = IngredientUnit.ToTaste }],
+            Steps = [new() { Text = "Boil." }],
+            AttachmentFileIds = [fileId],
+        });
+        var expected = new Five(FileType.Warranty, From, To, Issued, contact);
+
+        Assert.Equal(HttpStatusCode.OK, (await PutAsync(client, fileId, expected.ToDetails())).StatusCode);
+
+        foreach (var route in (string[])[$"/api/books/{book}", $"/api/recipes/{recipe}"])
+        {
+            var file = Assert.Single((await client.GetFromJsonAsync<JsonElement>(route)).GetProperty("attachments").EnumerateArray());
+            Assert.Equal((route, expected), (route, Five.Of(file)));
+        }
+    }
+
     // ── Helpers ──────────────────────────────────────────────────────────────
+
+    private static async Task<Guid> CreatedIdAsync<T>(HttpClient client, string route, string key, T body)
+    {
+        var response = await client.PostAsJsonAsync(route, body);
+        Assert.True(response.StatusCode == HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+        return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty(key).GetGuid();
+    }
+
+    // ── Shared steps ──────────────────────────────────────────────────────────────
 
     private static string Metadata(Guid fileId) => $"/api/files/{fileId}/metadata";
 

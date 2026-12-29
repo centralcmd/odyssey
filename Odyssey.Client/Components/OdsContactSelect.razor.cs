@@ -174,9 +174,10 @@ public partial class OdsContactSelect
             {
                 options.Insert(0, OdsContactOptions.From(linked));
             }
-            else if (!Loading && _created.All(o => o.Value != Value))
+            else if (!Loading && Contacts.Count > 0 && _created.All(o => o.Value != Value))
             {
-                // A stored link whose contact is not in the list: an empty field would read as "not set".
+                // A stored link whose contact is not in the list: an empty field would read as "not set". An empty list
+                // is one a caller has not read yet.
                 options.Insert(0, new OdsOption(Value, OdsFileIssuer.Unknown) { Icon = "help" });
             }
         }

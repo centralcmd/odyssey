@@ -29,7 +29,7 @@
         <OdsLiveAnnouncer Message="@(_phase == Phase.Loading ? "Loading file details" : string.Empty)" />
         @if (_phase == Phase.Missing)
         {
-            <div class="odc-editfile-top" id="@MissingId" role="alert" tabindex="-1">
+            <div class="odc-editfile-top" id="@MissingId" tabindex="-1">
                 <OdsAlert Severity="Severity.Error" Live="OdsAlertLive.None">This file no longer exists.</OdsAlert>
             </div>
         }

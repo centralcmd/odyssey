@@ -210,13 +210,13 @@ public partial class FileAnalysisService
             ? (long?)Math.Max(0, (long)(completed - started).TotalMilliseconds)
             : null;
 
+        // The file's kind is not its live type: only a Statement can be queued, and a later edit must not rewrite what was sent.
         return new FileAnalysisAuditEntry(
             Id: job.Id,
             // A job that never transferred is dated by its request (issue #444 §5.4).
             At: job.TransferStartedAt ?? job.QueuedAt ?? job.StartedAt,
             RequestedByUserId: job.RequestedByUserId,
             User: null, // enriched by the API layer from RequestedByUserId
-                        // Not the live type: only a Statement can be queued, and a later edit must not rewrite what was sent.
             File: file is null ? null : new FileAnalysisAuditFile(file.Id, file.FileName, nameof(FileType.Statement)),
             Account: account is null ? null : new FileAnalysisAuditAccount(account.Name, account.AccountNumber),
             Provider: job.AnalyzerProvider.ToString(),

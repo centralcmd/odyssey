@@ -77,12 +77,14 @@
         @{
             var file = ctx.File;
             var errors = _problems.GetValueOrDefault(file.Uid);
-            var shown = _metaOpen.Contains(file.Uid) || errors is { Count: > 0 };
+            var shown = _metaOpen.Contains(file.Uid);
+            var toggle = shown ? "Hide validity" : "Add validity";
         }
         <button type="button" class="afm-meta-toggle @(shown ? "on" : "")" aria-expanded="@(shown ? "true" : "false")"
+                aria-label="@($"{toggle} for {file.Name}")"
                 @onclick="@(() => ToggleMeta(file))">
             <OdsMIcon Name="event" Size="14" />
-            @(shown ? "Hide validity" : "Add validity")
+            @toggle
         </button>
         @if (shown)
         {

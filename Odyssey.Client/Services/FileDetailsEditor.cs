@@ -66,12 +66,44 @@ public sealed class FileDetailsEditor : IFileDetailsEditor
 
     public event Action? Changed;
 
-    // Handed straight to the scoped feed, so this transient object holds no subscription of its own to clean up.
+    // Subscribed to the scoped feed only while a surface listens, so this transient object has nothing to clean up.
+    private Action<FileMetadataResponse>? fileUpdated;
+
     public event Action<FileMetadataResponse> FileUpdated
     {
-        add => feed.Updated += value;
-        remove => feed.Updated -= value;
+        add
+        {
+            if (fileUpdated is null)
+            {
+                feed.Updated += OnFeedUpdated;
+            }
+
+            fileUpdated += value;
+        }
+        remove
+        {
+            fileUpdated -= value;
+            if (fileUpdated is null)
+            {
+                feed.Updated -= OnFeedUpdated;
+            }
+        }
     }
+
+    private void OnFeedUpdated(FileMetadataResponse file)
+    {
+        fileUpdated?.Invoke(file);
+        if (file.IssuedBy is { } issuer)
+        {
+            _ = NameIssuerAsync(issuer);
+        }
+    }
+
+    // Another surface may have set a contact this one has not read yet, or created it.
+    private Task NameIssuerAsync(Guid issuer) =>
+        ContactsState == OdsContactsState.Ready && Contacts.All(c => c.ContactId != issuer)
+            ? ReadContactsAsync()
+            : LoadContactsAsync();
 
     public Task InitializeAsync() => initializing ??= ReadClaimsAsync();
 

@@ -612,9 +612,12 @@ public partial class AttachDocumentsDialog
         }
 
         file.Name = current;
-        var failure = renamed
-            ? $"couldn’t be renamed to “{UploadFailureText.Clean(wanted)}”"
-            : "its new details couldn’t be saved";
+        var failure = (renamed, retyped) switch
+        {
+            (true, true) => $"couldn’t be renamed to “{UploadFailureText.Clean(wanted)}”, and its new details weren’t saved",
+            (true, false) => $"couldn’t be renamed to “{UploadFailureText.Clean(wanted)}”",
+            _ => "its new details couldn’t be saved",
+        };
         return $"“{UploadFailureText.Clean(current)}” was uploaded but {failure}: {UploadFailureText.Clean(update.Error)}";
     }
 

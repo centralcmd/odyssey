@@ -359,13 +359,16 @@ public partial class AttachmentLinkFields
         }
     }
 
+    // Where focus goes in the read-only form, which has no Attach button.
+    private string FilesLabelId => $"alf-files-label-{_uid}";
+
     private void DropAttachment(int index)
     {
         var neighbour = index + 1 < Attachments.Count ? Attachments[index + 1]
             : index > 0 ? Attachments[index - 1]
             : null;
         Attachments.RemoveAt(index);
-        _focusAfter = [neighbour is null ? null : $"#{JournalFileRows.MenuId(FilesListId, neighbour.Id)} button", $"#jef-attach-{_uid} button"];
+        _focusAfter = [neighbour is null ? null : $"#{JournalFileRows.MenuId(FilesListId, neighbour.Id)} button", $"#jef-attach-{_uid} button", $"#{FilesLabelId}"];
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

@@ -617,6 +617,44 @@ public class AttachDocumentsDialogTests
     }
 
     [Fact]
+    public async Task A_retry_that_cannot_save_a_name_and_details_says_both()
+    {
+        var failOnce = true;
+        var h = Render(canUpload: true, attachWhen: _ => !failOnce || (failOnce = false));
+        Stores(h, Guid.NewGuid());
+        h.Files.Setup(f => f.UpdateMetadataAsync(It.IsAny<Guid>(), It.IsAny<string?>(), It.IsAny<string>(), It.IsAny<FileDetails?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResult<FileMetadataResponse>.Failure(HttpStatusCode.InternalServerError, new ApiProblem { Detail = "boom" }));
+        await h.Pick(Upload("scan001.pdf"));
+        h.SubmitButton.Click();
+        h.Host.WaitForAssertion(() => Assert.Contains("One document wasn’t attached.", h.Markup, StringComparison.Ordinal));
+
+        h.Uploads[0].Name = "Deed 2026.pdf";
+        h.Uploads[0].Kind = nameof(FileType.Tax);
+        h.SubmitButton.Click();
+
+        h.Host.WaitForAssertion(() => Assert.Contains(h.Toasts.Concat(h.Host.FindAll("[role=alert]").Select(e => e.TextContent)),
+            t => t.Contains("couldn’t be renamed", StringComparison.Ordinal) && t.Contains("new details weren’t saved", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task The_validity_toggle_names_its_file_and_closes_over_an_error()
+    {
+        var h = Render(canUpload: true);
+        await h.Pick(Upload("deed.pdf"));
+        Assert.Equal("Add validity for deed.pdf", h.Host.Find("button.afm-meta-toggle").GetAttribute("aria-label"));
+        h.Host.Find("button.afm-meta-toggle").Click();
+        await SetDate(h, "Valid from", new DateTime(2027, 1, 1));
+        await SetDate(h, "Valid to", new DateTime(2026, 1, 1));
+        h.SubmitButton.Click();
+
+        Assert.Equal("Hide validity for deed.pdf", h.Host.Find("button.afm-meta-toggle").GetAttribute("aria-label"));
+        h.Host.Find("button.afm-meta-toggle").Click();
+
+        Assert.Equal("false", h.Host.Find("button.afm-meta-toggle").GetAttribute("aria-expanded"));
+        Assert.Empty(h.Host.FindAll(".afm-meta-grid"));
+    }
+
+    [Fact]
     public async Task The_detail_fields_go_up_with_the_upload()
     {
         var h = Render(canUpload: true);

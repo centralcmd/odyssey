@@ -80,7 +80,7 @@ public class AttachmentFocusReturnTests
         Assert.Equal($"#{cut.Find($".odc-phototile-open[id$=\"{next.PhotoId:N}\"]").Id}", chain[0]);
         Assert.EndsWith(" button", chain[^1]);
         Assert.Equal(2, draft.Photos.Count);
-        Assert.Contains(cut.FindAll("[role=status].sr-only"), r => r.TextContent == "photo-2.jpg removed from the entry.");
+        cut.WaitForAssertion(() => Assert.Contains(cut.FindAll("[role=status].sr-only"), r => r.TextContent == "photo-2.jpg removed from the entry."));
     }
 
     [Fact]
