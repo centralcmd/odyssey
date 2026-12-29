@@ -183,7 +183,6 @@ public sealed class RecordSectionEmptyFrameTests : IAsyncLifetime
         Id = Guid.NewGuid(),
         AccountId = Guid.NewGuid(),
         AttachedAtUtc = DateTime.UtcNow,
-        FileType = AccountFileType.Statement,
         FileMetadata = Metadata(),
     };
 

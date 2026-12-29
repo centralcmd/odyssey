@@ -36,6 +36,7 @@ public sealed class TransactionFilesSectionFrameTests : IAsyncLifetime
         ctx.Services.AddSingleton(transactions.Object);
         ctx.Services.AddSingleton(Mock.Of<IFilesApiClient>());
         ctx.Services.AddSingleton(Mock.Of<IClipboardService>());
+        ctx.Services.AddFileDetails();
     }
 
     public Task InitializeAsync() => Task.CompletedTask;
@@ -127,7 +128,7 @@ public sealed class TransactionFilesSectionFrameTests : IAsyncLifetime
 
         // The detach waits on the OdsConfirm prompt: open it from the row menu and answer it with its own button,
         // as a user does. Click, not ClickAsync: the menu item's handler awaits the answer.
-        cut.Find("button[aria-label='Row actions']").Click();
+        cut.Find("button[aria-label^='Actions for file']").Click();
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".mud-menu-item")));
         cut.FindAll(".mud-menu-item").Single(i => i.TextContent.Trim().EndsWith("Delete", StringComparison.Ordinal)).Click();
         cut.WaitForAssertion(() => Assert.True(cut.FindComponent<OdsConfirmDialog>().Instance.Open));

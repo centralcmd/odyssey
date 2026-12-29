@@ -137,10 +137,9 @@ public sealed class OdsConfirmCallSiteTests
         ["Contract documents"] = ctx =>
         {
             var client = Seeded<IContractsApiClient, ExistingContractFile>(ctx, Fake.Make<ExistingContractFile>());
-            var file = ContractFileItem.From(Fake.Make<ExistingContractFile>());
             return (Render<ContractFilesTable>(ctx, p => p
                 .Add(s => s.ContractId, Guid.NewGuid())
-                .Add(s => s.Files, [file])
+                .Add(s => s.Files, [Fake.Make<ExistingContractFile>()])
                 .Add(s => s.CanDelete, true)), client, "Delete", "Detach document");
         },
         ["Property documents"] = ctx =>

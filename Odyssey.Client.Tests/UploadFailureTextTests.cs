@@ -1,4 +1,5 @@
 using System.Net;
+using Odyssey.ApiClient;
 using Odyssey.Client.Pages.JobRuns;
 using Odyssey.Client.Services;
 using Xunit;
@@ -48,6 +49,21 @@ public sealed class UploadFailureTextTests
             UploadFailureText.PerFile(HttpStatusCode.BadRequest, "Unsupported type.", "a.pdf", 25));
         Assert.Equal("Couldn’t upload “a.pdf”.", UploadFailureText.PerFile(HttpStatusCode.BadRequest, " ", "a.pdf", 25));
         Assert.Equal("Couldn’t upload “a.pdf”.", UploadFailureText.PerFile(HttpStatusCode.InternalServerError, "trace", "a.pdf", 25));
+    }
+
+    /// <summary>Details the server refuses come back per field, under names of its own: the reader gets the labels.</summary>
+    [Fact]
+    public void A_refused_detail_is_named_by_its_label()
+    {
+        var problem = new ApiProblem
+        {
+            Detail = "One or more validation errors occurred.",
+            Errors = new Dictionary<string, string[]> { ["details.ValidTo"] = ["Out of range."] },
+        };
+
+        Assert.Equal("“a.pdf” wasn’t accepted. Valid to: Out of range.",
+            UploadFailureText.PerFile(HttpStatusCode.BadRequest, problem, "a.pdf", 25));
+        Assert.Equal("Couldn’t upload “a.pdf”.", UploadFailureText.PerFile(HttpStatusCode.InternalServerError, problem, "a.pdf", 25));
     }
 
     [Fact]

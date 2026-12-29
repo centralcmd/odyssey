@@ -72,6 +72,13 @@ public class FileAnalysisAuditApiTests(FileAnalysisAuditApiTests.Host host) : Sh
         const string userId = "audit-initiator-id";
         await SeedUserAsync(factory, userId, "mara@odyssey.app");
         await SeedTransferAsync(factory, userId);
+        // What was sent was a statement: retyping the file afterwards does not rewrite the log.
+        using (var scope = factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<OdysseyContext>();
+            context.FileMetadata.Single().FileType = Odyssey.Dtos.FileType.Tax;
+            await context.SaveChangesAsync();
+        }
 
         var response = await client.GetAsync("/api/file-analysis/audit");
 
@@ -82,6 +89,7 @@ public class FileAnalysisAuditApiTests(FileAnalysisAuditApiTests.Host host) : Sh
         Assert.Equal("mara@odyssey.app", entry.User?.Name);
         Assert.Equal("mara@odyssey.app", entry.User?.Email);
         Assert.Equal("statement.pdf", entry.File?.Name);
+        Assert.Equal(nameof(Odyssey.Dtos.FileType.Statement), entry.File?.Kind);
         Assert.Equal("Everyday Checking", entry.Account?.Name);
         Assert.True(entry.ConsentRecorded);
     }

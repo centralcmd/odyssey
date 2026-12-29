@@ -436,7 +436,7 @@ public class RecipesPageTests
         var page = RenderOpen(ctx);
         page.WaitForAssertion(() => Assert.Contains("original.pdf", page.Markup, StringComparison.Ordinal));
 
-        page.Find(".con-files button[aria-label='Row actions']").Click();
+        page.Find(".con-files button[aria-label^='Actions for file']").Click();
 
         popovers.WaitForAssertion(() => Assert.NotEmpty(popovers.FindAll("[role=menuitem]")));
         var items = popovers.FindAll("[role=menuitem]").Select(i => i.TextContent).ToList();

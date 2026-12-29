@@ -829,7 +829,8 @@
 
 .mud-dialog .mud-dialog-actions.ods-modal-foot {
   display: flex; align-items: center; justify-content: flex-end;
-  gap: var(--space-3);
+  /* Wraps on a phone: the legend and two buttons are wider than a 320 px dialog. */
+  flex-wrap: wrap; gap: var(--space-2) var(--space-3);
   margin: 0;
   padding: var(--space-4) var(--space-5);
   background: rgba(20, 30, 50, 0.02);
@@ -5598,11 +5599,12 @@ fieldset.odc-addrblock { margin: 0; padding: 0; border: 0; }
 /* ---------- File details ----------
    FilesTable's one scroll region (nine to ten columns are wider than a record
    card), the Edit file dialog, and the one-line form of a file's details. */
-.odc-files-scroll { overflow-x: auto; min-width: 0; border-radius: var(--radius-sm); }
+/* Positioned, so the visually hidden text in its cells scrolls with them instead of widening the page. */
+.odc-files-scroll { position: relative; overflow-x: auto; min-width: 0; border-radius: var(--radius-sm); }
 .odc-files-scroll:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring, var(--mud-palette-primary)); outline-offset: calc(-1 * var(--focus-ring-width)); }
 .odc-files :is(th, td) { white-space: nowrap; }
 .odc-files .odc-files-name { min-width: 200px; white-space: normal; overflow-wrap: anywhere; }
-.odc-files-format { display: inline-flex; align-items: center; gap: 6px; }
+.odc-files-format { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; }
 .odc-files-format .material-icons { font-size: 16px; }
 .odc-filedetails { font: var(--fw-regular) var(--fs-caption)/1.4 var(--font-sans); font-variant-numeric: tabular-nums; color: var(--mud-palette-text-secondary); overflow-wrap: anywhere; }
 .odc-editfile { display: flex; flex-direction: column; gap: var(--space-4); }

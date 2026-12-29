@@ -14,7 +14,9 @@ using Odyssey.Client.Components;
 using Odyssey.Client.Pages.Attachments;
 using Odyssey.Client.Pages.Finance;
 using Odyssey.Client.Services;
+using Odyssey.Dtos;
 using Odyssey.Dtos.Application;
+using Odyssey.Dtos.Authorization;
 using Odyssey.Dtos.Finance;
 using Odyssey.Dtos.Journal;
 using Xunit;
@@ -58,13 +60,11 @@ public class PropertyDocumentsSectionTests
     };
 
     private static ExistingPropertyFile Document(
-        string name, PropertyFileType type = PropertyFileType.Deed, Guid? issuedBy = null) => new()
+        string name, FileType type = FileType.Deed, Guid? issuedBy = null) => new()
         {
             PropertyFileId = Guid.NewGuid(),
             PropertyId = PropertyId,
-            FileType = type,
             AttachedAtUtc = new DateTime(2026, 8, 31, 12, 0, 0, DateTimeKind.Utc),
-            IssuedBy = issuedBy,
             FileMetadata = new ExistingFileMetadata
             {
                 Id = Guid.NewGuid(),
@@ -72,17 +72,12 @@ public class PropertyDocumentsSectionTests
                 ContentType = "application/pdf",
                 SizeBytes = 25_800,
                 UploadedAtUtc = new DateTime(2026, 8, 31, 12, 0, 0, DateTimeKind.Utc),
+                FileType = type,
+                IssuedBy = issuedBy,
             },
         };
 
-    private static ExistingContact Contact(Guid id, string name) => new()
-    {
-        ContactId = id,
-        DisplayName = name,
-        ResolvedDisplayName = name,
-        NormalizedName = name.ToUpperInvariant(),
-        ExternalUid = id.ToString(),
-    };
+    private static ExistingContact Contact(Guid id, string name) => FileDetailsTestServices.Contact(id, name);
 
     private sealed record Harness(
         BunitContext Context,
@@ -104,7 +99,7 @@ public class PropertyDocumentsSectionTests
         Guid? token = null,
         IReadOnlyList<ExistingContact>? contacts = null,
         bool canReadContacts = true,
-        bool load = true)
+        bool canEditFiles = true)
     {
         var ctx = new BunitContext();
         ctx.UseInteractivity(false);
@@ -125,13 +120,18 @@ public class PropertyDocumentsSectionTests
             .ReturnsAsync(ApiResult<List<FileListItem>>.Success([], HttpStatusCode.OK));
         ctx.Services.AddSingleton(library.Object);
         ctx.Services.AddSingleton(Mock.Of<IClipboardService>());
-        ctx.Services.AddSingleton(Mock.Of<IReferenceDataCache>());
-        ctx.Services.AddSingleton(Mock.Of<IContactQuickCreate>());
         var uploadLimits = new Mock<IUploadLimitsCache>();
         uploadLimits.Setup(u => u.GetAsync(It.IsAny<CancellationToken>())).ReturnsAsync(UploadLimitsCache.Fallback);
         ctx.Services.AddSingleton(uploadLimits.Object);
         ctx.Services.AddSingleton(TimeProvider.System);
-        ctx.Services.AddSingleton<AuthenticationStateProvider>(new SignedOut());
+        string?[] claims =
+        [
+            canReadContacts ? PermissionClaims.ContactsRead : null,
+            canEditFiles ? PermissionClaims.FilesRead : null,
+            canEditFiles ? PermissionClaims.FilesUpdate : null,
+        ];
+        ctx.Services.AddSingleton(FileDetailsTestServices.SignedInWith([.. claims.OfType<string>()]));
+        ctx.Services.AddFileDetails([.. contacts ?? []]);
 
         var counts = new List<int>();
         var cut = ctx.Render<SectionHost>(p => p
@@ -144,12 +144,8 @@ public class PropertyDocumentsSectionTests
         var harness = new Harness(ctx, cut, properties, counts, library);
         var section = harness.Section;
 
-        // OnInitializedAsync early-returns outside the browser: the two seams are the way in.
-        cut.InvokeAsync(() => section.Instance.UseContacts(contacts ?? [], canReadContacts)).GetAwaiter().GetResult();
-        if (load)
-        {
-            cut.InvokeAsync(() => section.Instance.LoadAsync()).GetAwaiter().GetResult();
-        }
+        // OnInitializedAsync early-returns outside the browser: this seam is the way in.
+        cut.InvokeAsync(() => section.Instance.LoadAsync()).GetAwaiter().GetResult();
 
         return harness;
     }
@@ -195,7 +191,7 @@ public class PropertyDocumentsSectionTests
     [Fact]
     public void Documents_render_in_the_table_and_the_count_is_reported_up()
     {
-        var h = Render([Document("skjøte-storgata.pdf"), Document("takst-2025.pdf", PropertyFileType.Valuation)]);
+        var h = Render([Document("skjøte-storgata.pdf"), Document("takst-2025.pdf", FileType.Valuation)]);
 
         Assert.NotEmpty(h.Host.FindAll("div.con-files table"));
         Assert.Contains("skjøte-storgata.pdf", h.Markup, StringComparison.Ordinal);
@@ -214,18 +210,11 @@ public class PropertyDocumentsSectionTests
         Assert.DoesNotContain("1 files", h.Markup, StringComparison.Ordinal);
     }
 
-    /// <summary>
-    /// The table is in the contract configuration: validity columns, a required type (the PUT is a
-    /// full replacement), and the property vocabulary as its kinds.
-    /// </summary>
     [Fact]
-    public void The_table_runs_in_the_link_configuration()
+    public void The_table_detaches_rather_than_deletes()
     {
         var table = Render([Document("deed.pdf")]).Section.FindComponent<OdsFilesTable>().Instance;
 
-        Assert.True(table.ValidityColumns);
-        Assert.True(table.RequireType);
-        Assert.Same(OdsTypeRegistries.PropertyFileOptions, table.Kinds);
         Assert.Equal("Detach", table.DeleteLabel);
         Assert.Equal("link_off", table.DeleteIcon);
     }
@@ -249,14 +238,14 @@ public class PropertyDocumentsSectionTests
     /// name is withheld — never a blank, which would read as "no issuer".
     /// </summary>
     [Fact]
-    public void Without_contacts_read_the_issuer_reads_no_access()
+    public void Without_contacts_read_the_issuer_reads_hidden()
     {
         var h = Render(
             [Document("deed.pdf", issuedBy: IssuerId)],
             contacts: [Contact(IssuerId, "Kartverket")],
             canReadContacts: false);
 
-        Assert.Contains("Contact (no access)", h.Markup, StringComparison.Ordinal);
+        Assert.Contains("Contact hidden", h.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("Kartverket", h.Markup, StringComparison.Ordinal);
     }
 
@@ -277,16 +266,16 @@ public class PropertyDocumentsSectionTests
 
         Assert.Contains("Kartverket", h.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("Unknown contact", h.Markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("Contact (no access)", h.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Contact hidden", h.Markup, StringComparison.Ordinal);
     }
 
-    /// <summary>No issuer at all is not a withheld one — the no-access label is for an id only.</summary>
+    /// <summary>No issuer at all is not a withheld one — that label is for an id only.</summary>
     [Fact]
-    public void A_document_with_no_issuer_is_not_labelled_no_access()
+    public void A_document_with_no_issuer_is_not_labelled_hidden()
     {
         var h = Render([Document("deed.pdf")], canReadContacts: false);
 
-        Assert.DoesNotContain("Contact (no access)", h.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Contact hidden", h.Markup, StringComparison.Ordinal);
     }
 
     // ── The row menu ────────────────────────────────────────────────────────────
@@ -294,7 +283,7 @@ public class PropertyDocumentsSectionTests
     // An item's TextContent also carries its icon ligature, so read the label span.
     private static IReadOnlyList<string> OpenRowMenu(Harness h)
     {
-        h.Host.Find("button[aria-label='Row actions']").Click();
+        h.Host.Find("button[aria-label^='Actions for file']").Click();
         h.Host.WaitForElement("div.mud-menu-item");
         return [.. h.Host.FindAll(".odc-menu-item-body > span:first-child").Select(e => e.TextContent.Trim())];
     }
@@ -315,12 +304,12 @@ public class PropertyDocumentsSectionTests
         Assert.Contains("link_off", h.Markup, StringComparison.Ordinal);
     }
 
+    /// <summary>Edit changes the file, so it follows the files claims; Detach changes the property, so it follows its own.</summary>
     [Fact]
-    public void A_reader_without_update_gets_only_the_read_items()
+    public void Edit_and_detach_follow_their_own_claims()
     {
-        var h = Render([Document("deed.pdf")], canUpdate: false);
-
-        Assert.Equal(["Download", "Copy ID"], OpenRowMenu(h));
+        Assert.Equal(["Edit", "Download", "Copy ID"], OpenRowMenu(Render([Document("deed.pdf")], canUpdate: false)));
+        Assert.Equal(["Download", "Copy ID", "Detach"], OpenRowMenu(Render([Document("deed.pdf")], canEditFiles: false)));
     }
 
     /// <summary>Detach asks first, then removes the link and re-reads the list.</summary>
@@ -396,8 +385,6 @@ public class PropertyDocumentsSectionTests
         var dialog = h.Host.FindComponent<AttachDocumentsDialog>().Instance;
         Assert.Contains(doc.FileMetadata.Id, dialog.AttachedIds);
         Assert.True(dialog.RestrictToDocumentTypes);
-        Assert.True(dialog.Validity);
-        Assert.Equal(OdsTypeRegistries.PropertyFileTypes, dialog.Kinds);
         Assert.Contains("the deed, the purchase agreement", dialog.Subtitle, StringComparison.Ordinal);
     }
 
@@ -409,180 +396,34 @@ public class PropertyDocumentsSectionTests
         Assert.Contains("the registration, an inspection", h.Host.FindComponent<AttachDocumentsDialog>().Instance.Subtitle, StringComparison.Ordinal);
     }
 
-    /// <summary>The section maps each item the dialog hands it onto one AttachPropertyFileRequest.</summary>
     [Fact]
-    public async Task An_attached_item_posts_one_property_request_carrying_its_type_and_validity()
+    public async Task An_attached_item_posts_one_property_request_for_its_file()
     {
         AttachPropertyFileRequest? posted = null;
         var h = Render([], token: Guid.NewGuid());
         h.Properties.Setup(p => p.AttachFileAsync(PropertyId, It.IsAny<AttachPropertyFileRequest>(), It.IsAny<CancellationToken>()))
             .Callback((Guid _, AttachPropertyFileRequest r, CancellationToken _) => posted = r)
             .ReturnsAsync(ApiResult.Success(HttpStatusCode.Created));
-        var issuer = Guid.NewGuid();
-        var item = new AttachDocumentItem(AttachDocumentSource.Library, Guid.NewGuid(), "vognkort.jpg",
-            nameof(PropertyFileType.Registration), 10, new DateTime(2026, 1, 1), new DateTime(2027, 1, 1), new DateTime(2025, 12, 1), issuer);
+        var item = new AttachDocumentItem(AttachDocumentSource.Library, Guid.NewGuid(), "vognkort.jpg");
 
-        var ok = await h.Host.InvokeAsync(() => h.Host.FindComponent<AttachDocumentsDialog>().Instance.Attach(item));
-
-        Assert.True(ok);
-        Assert.NotNull(posted);
-        Assert.Equal(item.FileId, posted!.FileMetadataId);
-        Assert.Equal(PropertyFileType.Registration, posted.FileType);
-        Assert.Equal(new DateTime(2026, 1, 1), posted.ValidFrom);
-        Assert.Equal(new DateTime(2027, 1, 1), posted.ValidTo);
-        Assert.Equal(new DateTime(2025, 12, 1), posted.IssuedAt);
-        Assert.Equal(issuer, posted.IssuedBy);
+        Assert.True(await h.Host.InvokeAsync(() => h.Host.FindComponent<AttachDocumentsDialog>().Instance.Attach(item)));
+        Assert.Equal(item.FileId, posted?.FileMetadataId);
     }
 
-    // ── A refused save (issue #252) ─────────────────────────────────────────────
-
-    /// <summary>
-    /// A refused PUT must keep the Edit dialog open with no "Saved" chip and carry the server's reason
-    /// into the toast — the host has to call <see cref="OdsRecordSaveEventArgs.Fail"/> for the table to
-    /// know. The commit is raised through the dialog's own OnSave seam (see FileHostSaveOutcomeTests).
-    /// </summary>
+    /// <summary>A file edited here or on another record updates the row in place, with no second read of the list.</summary>
     [Fact]
-    public async Task A_refused_update_keeps_the_dialog_open_says_why_and_does_not_flash()
+    public async Task An_edited_file_updates_its_row_without_a_reload()
     {
         var document = Document("deed.pdf");
         var h = Render([document]);
-        h.Properties.Setup(p => p.UpdateFileAsync(PropertyId, document.FileMetadata.Id, It.IsAny<UpdatePropertyFileRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(FileHostSaveHarness.Refused(HttpStatusCode.UnprocessableEntity));
         h.Properties.Invocations.Clear();
 
-        var labels = OpenRowMenu(h);
-        h.Host.FindAll("div.mud-menu-item")[labels.ToList().IndexOf("Edit")].Click();
-        var dialog = h.Host.WaitForComponent<OdsFilesEditDialog>();
-        var saved = await h.Host.InvokeAsync(() =>
-            dialog.Instance.OnSave!(new OdsFileEdit("deed.pdf", nameof(PropertyFileType.Valuation))));
+        await h.Host.InvokeAsync(() => h.Context.Services.GetRequiredService<FileUpdateFeed>()
+            .Publish(FileDetailsTestServices.Metadata(document.FileMetadata.Id, "deed-2026.pdf", FileType.Valuation)));
 
-        Assert.False(saved);
-        Assert.True(h.Host.FindComponent<OdsFilesEditDialog>().Instance.Open);
-        Assert.False(FileHostSaveHarness.ShowsSaved(h.Host));
-        Assert.Contains(FileHostSaveHarness.Toasts(h.Context),
-            t => t.Contains(FileHostSaveHarness.ServerReason, StringComparison.Ordinal));
+        h.Host.WaitForAssertion(() => Assert.Contains("deed-2026.pdf", h.Host.Find("tbody").TextContent, StringComparison.Ordinal));
+        Assert.Contains("Valuation", h.Host.Find("tbody").TextContent, StringComparison.Ordinal);
         h.Properties.Verify(p => p.ListFilesAsync(PropertyId, It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task A_row_no_longer_listed_fails_and_says_so()
-    {
-        var h = Render([Document("deed.pdf")]);
-
-        var args = await FileHostSaveHarness.RaiseSaveAsync(
-            h.Host, Guid.NewGuid().ToString(), new OdsFileEdit("x.pdf", nameof(PropertyFileType.Deed)));
-
-        Assert.True(args.Failed);
-        Assert.Contains(FileHostSaveHarness.Toasts(h.Context), t => t.Contains("no longer listed", StringComparison.Ordinal));
-        h.Properties.Verify(p => p.UpdateFileAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<UpdatePropertyFileRequest>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    // ── Rename (the File-name field is offered on every files surface) ─────────
-
-    /// <summary>
-    /// A property document is renamed through the referenced file's own metadata route — the link's
-    /// PUT carries no name — with the stored description sent back so the rename does not wipe it.
-    /// A name-only edit leaves the link row alone, and the list is re-read.
-    /// </summary>
-    [Fact]
-    public async Task A_rename_goes_to_the_file_metadata_and_keeps_the_description()
-    {
-        var document = Document("deed.pdf");
-        document.FileMetadata.Description = "Land registry copy";
-        var h = Render([document]);
-        h.Library.Setup(f => f.UpdateMetadataAsync(document.FileMetadata.Id, It.IsAny<string?>(), "deed-2026.pdf", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(ApiResult<FileMetadataResponse>.Success(
-                new FileMetadataResponse(document.FileMetadata.Id, "deed-2026.pdf", "application/pdf", 10, "hash", DateTime.UtcNow, "Land registry copy"),
-                HttpStatusCode.OK));
-        h.Properties.Invocations.Clear();
-
-        var args = await FileHostSaveHarness.RaiseSaveAsync(
-            h.Host, document.FileMetadata.Id.ToString(), new OdsFileEdit("deed-2026.pdf", document.FileType.ToString()));
-
-        Assert.False(args.Failed);
-        h.Library.Verify(f => f.UpdateMetadataAsync(document.FileMetadata.Id, "Land registry copy", "deed-2026.pdf", It.IsAny<CancellationToken>()), Times.Once);
-        h.Properties.Verify(p => p.UpdateFileAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<UpdatePropertyFileRequest>(), It.IsAny<CancellationToken>()), Times.Never);
-        h.Properties.Verify(p => p.ListFilesAsync(PropertyId, It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task A_refused_rename_fails_says_why_and_skips_the_link_update()
-    {
-        var document = Document("deed.pdf");
-        var h = Render([document]);
-        h.Library.Setup(f => f.UpdateMetadataAsync(document.FileMetadata.Id, It.IsAny<string?>(), "deed-2026.pdf", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(ApiResult<FileMetadataResponse>.Failure(
-                HttpStatusCode.Conflict, new ApiProblem { Detail = FileHostSaveHarness.ServerReason }));
-        h.Properties.Invocations.Clear();
-
-        var args = await FileHostSaveHarness.RaiseSaveAsync(
-            h.Host, document.FileMetadata.Id.ToString(), new OdsFileEdit("deed-2026.pdf", nameof(PropertyFileType.Valuation)));
-
-        Assert.True(args.Failed);
-        Assert.Contains(FileHostSaveHarness.Toasts(h.Context),
-            t => t.Contains(FileHostSaveHarness.ServerReason, StringComparison.Ordinal));
-        h.Properties.Verify(p => p.UpdateFileAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<UpdatePropertyFileRequest>(), It.IsAny<CancellationToken>()), Times.Never);
-        h.Properties.Verify(p => p.ListFilesAsync(PropertyId, It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    private static ApiResult<FileMetadataResponse> RenamedTo(ExistingPropertyFile document, string name) =>
-        ApiResult<FileMetadataResponse>.Success(
-            new FileMetadataResponse(document.FileMetadata.Id, name, "application/pdf", 10, "hash", DateTime.UtcNow, null),
-            HttpStatusCode.OK);
-
-    /// <summary>
-    /// The rename lands and the link PUT is refused: the save fails, but the list is re-read so the row
-    /// shows the name the server now holds.
-    /// </summary>
-    [Fact]
-    public async Task A_partial_failure_fails_the_save_but_re_reads_the_list()
-    {
-        var document = Document("deed.pdf");
-        var h = Render([document]);
-        h.Library.Setup(f => f.UpdateMetadataAsync(document.FileMetadata.Id, It.IsAny<string?>(), "deed-2026.pdf", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RenamedTo(document, "deed-2026.pdf"));
-        h.Properties.Setup(p => p.UpdateFileAsync(PropertyId, document.FileMetadata.Id, It.IsAny<UpdatePropertyFileRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(FileHostSaveHarness.Refused(HttpStatusCode.UnprocessableEntity));
-        h.Properties.Invocations.Clear();
-
-        var args = await FileHostSaveHarness.RaiseSaveAsync(
-            h.Host, document.FileMetadata.Id.ToString(), new OdsFileEdit("deed-2026.pdf", nameof(PropertyFileType.Valuation)));
-
-        Assert.True(args.Failed);
-        h.Properties.Verify(p => p.ListFilesAsync(PropertyId, It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    /// <summary>
-    /// A name and a link field changed together: the rename lands first, then the link PUT, then one
-    /// re-read and one success toast.
-    /// </summary>
-    [Fact]
-    public async Task A_rename_with_a_type_change_renames_first_then_updates_the_link_once()
-    {
-        var document = Document("deed.pdf");
-        var h = Render([document]);
-        var calls = new List<string>();
-        h.Library.Setup(f => f.UpdateMetadataAsync(document.FileMetadata.Id, It.IsAny<string?>(), "deed-2026.pdf", It.IsAny<CancellationToken>()))
-            .Callback(() => calls.Add("rename"))
-            .ReturnsAsync(RenamedTo(document, "deed-2026.pdf"));
-        h.Properties.Setup(p => p.UpdateFileAsync(PropertyId, document.FileMetadata.Id, It.IsAny<UpdatePropertyFileRequest>(), It.IsAny<CancellationToken>()))
-            .Callback(() => calls.Add("link"))
-            .ReturnsAsync(ApiResult.Success(HttpStatusCode.NoContent));
-        h.Properties.Invocations.Clear();
-
-        var args = await FileHostSaveHarness.RaiseSaveAsync(
-            h.Host, document.FileMetadata.Id.ToString(), new OdsFileEdit("deed-2026.pdf", nameof(PropertyFileType.Valuation)));
-
-        Assert.False(args.Failed);
-        Assert.Equal(["rename", "link"], calls);
-        h.Properties.Verify(p => p.ListFilesAsync(PropertyId, It.IsAny<CancellationToken>()), Times.Once);
-        Assert.Single(FileHostSaveHarness.Toasts(h.Context), t => t == "Document updated.");
-    }
-
-    private sealed class SignedOut : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity())));
     }
 
     /// <summary>

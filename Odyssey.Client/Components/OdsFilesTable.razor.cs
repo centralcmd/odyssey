@@ -297,10 +297,6 @@ public sealed partial class OdsFilesTable : IDisposable
         Cell = (file, _) => Text(value(file) is { } date ? OdsDates.LongUnpadded(date) : null),
     };
 
-    // A format's colour is a category colour (oklch) or a theme token; only the first takes the glyph lightness.
-    private static string FormatInk(string color) =>
-        color.StartsWith("oklch", StringComparison.Ordinal) ? OdsGlyphInk.Glyph(color) : color;
-
     // The DS menu convention: Edit (when editable), the host's file-specific items, then a
     // divider + Delete. No "View details" — the row has nothing to expand into.
     private IReadOnlyList<OdsMenuItem> BuildActions(OdsFilesRow file, OdsRecordActionContext ctx)

@@ -150,3 +150,15 @@ same values. Rules that are easy to get backwards:
   says so and sends the stored id back unchanged.
 - **Every saved change to the details writes one log line**: user id, file id and the changed fields, no name or description.
 - **Photos and contact images have no details**: photos are not Files-store rows, and an avatar's row keeps the defaults.
+
+In the client (issue #794):
+
+- **`IFileDetailsEditor` is the only editor.** Every files surface hands one to `OdsFilesTable` or `JournalFileRows`, which
+  own the *Edit file* dialog. *Edit* follows `files.update` + `files.read`, so it shows on a record the user may not change.
+- **`FileUpdateFeed` carries a save to every other copy on the page.** A surface that keeps its own copy of a file applies
+  the update to it; it does not reload.
+- **Attaching a stored file never edits it.** The type guess and the detail fields exist only for a new upload, which sends
+  them with the bytes.
+- **The issuer is contact data.** Without `contacts.read` no contact request is made and the row reads *Contact hidden*;
+  a failed contact read is said in place, without a toast.
+- **"Type" is the document type; the media type is "Format"**, a column only where files of many formats meet.

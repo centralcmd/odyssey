@@ -38,6 +38,7 @@ public class AttachmentFocusReturnTests
         ctx.Services.AddSingleton(Mock.Of<IPhotosApiClient>());
         ctx.Services.AddSingleton<Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider>(new AnonymousState());
         ctx.Services.AddSingleton(Mock.Of<IClipboardService>());
+        ctx.Services.AddFileDetails();
         ctx.Render<MudPopoverProvider>();
         return ctx;
     }
@@ -113,7 +114,7 @@ public class AttachmentFocusReturnTests
     // ── Task row: "Remove from task" ─────────────────────────────────────────────
 
     private static FileMetadataResponse Meta(string name) =>
-        new(Guid.NewGuid(), name, "application/pdf", 10, "hash", new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc), null);
+        FileDetailsTestServices.Metadata(Guid.NewGuid(), name);
 
     [Theory]
     [InlineData(0, 1)]

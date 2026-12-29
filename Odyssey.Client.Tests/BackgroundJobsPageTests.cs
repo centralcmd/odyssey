@@ -295,7 +295,7 @@ public class BackgroundJobsPageTests
     private static IReadOnlyList<AngleSharp.Dom.IElement> OpenRowMenu(Fixture f, IRenderedComponent<BackgroundJobsPage> cut, string job)
     {
         var row = cut.FindAll("table[aria-label='Jobs'] tbody tr:not(.odc-rec-detail-row)").Single(r => r.TextContent.Contains(job, StringComparison.Ordinal));
-        row.QuerySelector("button[aria-label='Row actions']")!.Click();
+        row.QuerySelector("button[aria-label^='Actions for']")!.Click();
         f.Popover.WaitForAssertion(() => Assert.Contains("Show runs", f.Popover.Markup));
         return f.Popover.FindAll(".mud-menu-item");
     }

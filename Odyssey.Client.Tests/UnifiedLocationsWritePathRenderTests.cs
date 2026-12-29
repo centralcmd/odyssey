@@ -158,6 +158,7 @@ public class UnifiedLocationsWritePathRenderTests
                 It.IsAny<bool?>(), It.IsAny<bool?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(ApiResult<List<JournalEntrySummary>>.Success([Summary()], HttpStatusCode.OK));
         ctx.Services.AddSingleton(journal.Object);
+        ctx.Services.AddScoped<FileUpdateFeed>();
         // Every other collaborator of the card and its child dialogs is a loose mock: this test is about the
         // one strict client above.
         ctx.Services.AddFallbackServiceProvider(new LooseMocks());

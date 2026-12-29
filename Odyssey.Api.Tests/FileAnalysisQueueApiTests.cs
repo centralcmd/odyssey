@@ -8,6 +8,7 @@ using Odyssey.Api.Tests.Infrastructure;
 using Odyssey.Context;
 using Odyssey.Testing.FileStorage;
 using Odyssey.Core.Finance;
+using Odyssey.Dtos;
 using Odyssey.Dtos.Application;
 using Odyssey.Dtos.Authorization;
 using Odyssey.Dtos.Finance;
@@ -41,6 +42,27 @@ public class FileAnalysisQueueApiTests(FileAnalysisQueueApiTests.Host host) : Sh
         Assert.NotNull(body);
         Assert.NotNull(response.Headers.Location);
         Assert.EndsWith($"/api/file-analysis/{body.AnalysisJobId}", response.Headers.Location!.ToString(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Whoever edits files can call one a statement; that alone sends nothing without consent.</summary>
+    [Fact]
+    public async Task Analyze_AfterAUserSetsTheType_StillNeedsConsent()
+    {
+        var factory = Factory.ForCaller([.. Claims, PermissionClaims.FilesUpdate]);
+        await factory.EnableFileAnalysisAsync();
+        var (accountId, fileId, _) = await SeedStatementAsync(factory);
+        using var client = factory.CreateClient();
+        await SetTypeAsync(FileType.Other);
+        var request = await ConsentAsync(factory);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync($"/api/accounts/{accountId}/files/{fileId}/analyze", request)).StatusCode);
+
+        await SetTypeAsync(FileType.Statement);
+        request.ConsentAcknowledged = false;
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync($"/api/accounts/{accountId}/files/{fileId}/analyze", request)).StatusCode);
+
+        async Task SetTypeAsync(FileType type) => (await client.PutAsJsonAsync($"/api/files/{fileId}/metadata",
+            new UpdateFileMetadataRequest { FileName = "statement.pdf", Details = new FileDetails { FileType = type } })).EnsureSuccessStatusCode();
     }
 
     [Fact]

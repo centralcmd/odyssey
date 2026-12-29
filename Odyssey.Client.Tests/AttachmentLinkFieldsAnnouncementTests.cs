@@ -71,7 +71,7 @@ public class AttachmentLinkFieldsAnnouncementTests
             Cut.FindAll("button").Single(b => b.TextContent.Contains("Attach documents", StringComparison.Ordinal)).Click();
             var picker = Cut.FindComponent<AttachDocumentsDialog>().Instance;
             var items = Enumerable.Range(1, count)
-                .Select(i => new AttachDocumentItem(AttachDocumentSource.Library, Guid.NewGuid(), $"doc-{i}.pdf", "Other", 10, null, null, null, null))
+                .Select(i => new AttachDocumentItem(AttachDocumentSource.Library, Guid.NewGuid(), $"doc-{i}.pdf"))
                 .ToList();
             await Cut.InvokeAsync(async () =>
             {
@@ -88,7 +88,7 @@ public class AttachmentLinkFieldsAnnouncementTests
     }
 
     private static FileMetadataResponse Meta(Guid id, string name) =>
-        new(id, name, "application/pdf", 10, "hash", new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc), null);
+        FileDetailsTestServices.Metadata(id, name);
 
     [Fact] // AC 6: a photo pick is announced exactly once
     public async Task A_photo_pick_is_announced_exactly_once()

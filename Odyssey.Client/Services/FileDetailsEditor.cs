@@ -98,23 +98,20 @@ public sealed class FileDetailsEditor : IFileDetailsEditor
         // A failed read is tried again the next time an issuer is needed: opening the dialog is a new attempt.
         if (canReadContacts && ContactsState != OdsContactsState.Ready)
         {
-            await (loadingContacts ??= ReadContactsAsync());
+            if (loadingContacts is null or { IsCompleted: true })
+            {
+                loadingContacts = ReadContactsAsync();
+            }
+
+            await loadingContacts;
         }
     }
 
     private async Task ReadContactsAsync()
     {
-        try
-        {
-            var load = await referenceData.ContactsLoadAsync();
-            Contacts = load.Items;
-            ContactsState = load.Failed ? OdsContactsState.Failed : OdsContactsState.Ready;
-        }
-        finally
-        {
-            loadingContacts = null;
-        }
-
+        var load = await referenceData.ContactsLoadAsync();
+        Contacts = load.Items;
+        ContactsState = load.Failed ? OdsContactsState.Failed : OdsContactsState.Ready;
         Changed?.Invoke();
     }
 

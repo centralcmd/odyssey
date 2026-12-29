@@ -39,7 +39,6 @@ public class ContractDocumentsSectionTests
     {
         ContractFileId = Guid.Parse("66666666-6666-6666-6666-666666666666"),
         ContractId = ContractId,
-        FileType = ContractFileType.Signed,
         AttachedAtUtc = new DateTime(2026, 8, 31, 12, 0, 0, DateTimeKind.Utc),
         FileMetadata = new ExistingFileMetadata
         {
@@ -87,19 +86,9 @@ public class ContractDocumentsSectionTests
         ctx.Services.AddSingleton(Mock.Of<Odyssey.ApiClient.Resources.IFilesApiClient>());
         ctx.Services.AddInertSmartTagSection();
         ctx.Services.AddSingleton(TimeProvider.System);
-        // The files table resolves the issuer options and the contacts.create claim for its Edit
-        // dialog (issue #146), so both have to be registered even when the section renders empty.
-        ctx.Services.AddSingleton(Mock.Of<IReferenceDataCache>());
-        ctx.Services.AddSingleton(Mock.Of<IContactQuickCreate>());
-        ctx.Services.AddSingleton<AuthenticationStateProvider>(new SignedOut());
+        ctx.Services.AddFileDetails();
 
         return ctx.Render<DetailHost>(p => p.Add(h => h.Files, files));
-    }
-
-    private sealed class SignedOut : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity())));
     }
 
     /// <summary>

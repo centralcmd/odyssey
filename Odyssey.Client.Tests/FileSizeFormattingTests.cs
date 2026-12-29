@@ -93,48 +93,4 @@ public class FileSizeFormattingTests
     {
         Assert.Equal("—", OdsFileUploadDefaults.FmtSize(null));
     }
-
-    // ── OdsFileUploadDefaults.GuessKind ──────────────────────────────────────
-
-    [Theory]
-    [InlineData("scan.jpg", "Receipt")]
-    [InlineData("scan.JPEG", "Receipt")]      // extension match is case-insensitive
-    [InlineData("photo.heic", "Receipt")]
-    [InlineData("statement.pdf", "Statement")]
-    [InlineData("notes.txt", "Document")]
-    [InlineData("no-extension", "Document")]
-    [InlineData("archive.tar.gz", "Document")] // only the final extension counts
-    [InlineData("", "Document")]
-    public void GuessKind_maps_an_extension_to_a_default_file_kind(string name, string expected)
-    {
-        Assert.Equal(expected, OdsFileUploadDefaults.GuessKind(name));
-    }
-
-    /// <summary>Every kind <c>GuessKind</c> can return must exist in the registry the picker binds
-    /// to, or a freshly picked file lands on a kind the dropdown cannot display.</summary>
-    [Fact]
-    public void Every_guessed_kind_exists_in_the_default_registry()
-    {
-        var keys = OdsFileUploadDefaults.Kinds.Select(k => k.Key).ToHashSet();
-
-        foreach (var name in new[] { "a.jpg", "a.pdf", "a.txt" })
-        {
-            Assert.Contains(OdsFileUploadDefaults.GuessKind(name), keys);
-        }
-    }
-
-    [Fact]
-    public void The_default_kind_registry_is_fully_populated_with_unique_keys()
-    {
-        var kinds = OdsFileUploadDefaults.Kinds;
-
-        Assert.Equal(kinds.Count, kinds.Select(k => k.Key).Distinct().Count());
-        Assert.All(kinds, kind =>
-        {
-            Assert.False(string.IsNullOrWhiteSpace(kind.Label));
-            Assert.Matches("^[a-z0-9_]+$", kind.Icon);
-            Assert.StartsWith("oklch(", kind.Color);
-            Assert.StartsWith("oklch(", kind.Soft);
-        });
-    }
 }
