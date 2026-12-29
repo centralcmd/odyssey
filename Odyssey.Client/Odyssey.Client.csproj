@@ -19,6 +19,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- QRCoder depends on System.Drawing.Common, whose 8.x assembly is not marked trimmable, so the whole of it would
+         ship in the browser download. The client only uses PngByteQRCode, which never touches it. -->
+    <TrimmableAssembly Include="System.Drawing.Common" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ServiceWorker Include="wwwroot\service-worker.js" PublishedContent="wwwroot\service-worker.published.js" />
   </ItemGroup>
 
