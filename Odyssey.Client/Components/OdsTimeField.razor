@@ -25,8 +25,7 @@
                    AnchorOrigin="@(Align == OdsAlign.End ? Origin.BottomRight : Origin.BottomLeft)"
                    TransformOrigin="@(Align == OdsAlign.End ? Origin.TopRight : Origin.TopLeft)"
                    aria-label="@AriaLabel"
-                   aria-describedby="@DescribedByIds"
-                   aria-invalid="@(string.IsNullOrEmpty(Error) ? null : "true")"
+                   @attributes="StateAttributes"
                    id="@_id" />
 </OdsFieldShell>
 
@@ -69,6 +68,32 @@
     [Parameter] public string? DescribedBy { get; set; }
 
     private string _id = default!;
+
+    // Only the states that hold: a null here would remove the value MudTimePicker sets itself, and with it the
+    // invalid state of text it could not read.
+    private Dictionary<string, object> StateAttributes
+    {
+        get
+        {
+            var attributes = new Dictionary<string, object>();
+            if (DescribedByIds is { } ids)
+            {
+                attributes["aria-describedby"] = ids;
+            }
+
+            if (!string.IsNullOrEmpty(Error))
+            {
+                attributes["aria-invalid"] = "true";
+            }
+
+            if (Required)
+            {
+                attributes["aria-required"] = "true";
+            }
+
+            return attributes;
+        }
+    }
 
     private string? DescribedByIds =>
         OdsFieldShell.DescribedBy(_id, !string.IsNullOrEmpty(Help), !string.IsNullOrEmpty(Error), after: [DescribedBy]);

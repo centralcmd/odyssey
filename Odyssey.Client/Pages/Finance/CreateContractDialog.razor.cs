@@ -13,6 +13,8 @@ namespace Odyssey.Client.Pages.Finance;
 /// </summary>
 public partial class CreateContractDialog
 {
+    [Inject] private TimeProvider Time { get; set; } = default!;
+
     [Parameter] public bool Open { get; set; }
     [Parameter] public EventCallback<bool> OpenChanged { get; set; }
 
@@ -214,7 +216,7 @@ public partial class CreateContractDialog
             return;
         }
 
-        var now = DateTime.UtcNow;
+        var now = Time.GetUtcNow().UtcDateTime;
         if (date.Date < SmartTagScopeRules.MinDate)
         {
             _createdError = SmartTagScopeRules.OutOfRangeMessage;

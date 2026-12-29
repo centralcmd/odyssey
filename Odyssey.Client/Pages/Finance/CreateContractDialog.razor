@@ -143,7 +143,7 @@
         <OdsFormRow Class="con-created-row">
             <OdsDateField Label="Contract added" Required="true" Value="_createdDate"
                           ValueChanged="@(v => { _createdDate = v; _createdError = _createdTimeError = null; })"
-                          Placeholder="Pick a date" Min="SmartTagScopeRules.MinDate" Max="DateTime.UtcNow.Date"
+                          Placeholder="Pick a date" Min="SmartTagScopeRules.MinDate" Max="Time.GetUtcNow().UtcDateTime.Date"
                           Error="@_createdError"
                           Help="Where the events timeline starts." />
             <OdsTimeField Label="Time added" Required="true" Placeholder="HH:mm" Value="_createdTime"

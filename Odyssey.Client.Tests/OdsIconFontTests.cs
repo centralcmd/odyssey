@@ -42,10 +42,13 @@ public class OdsIconFontTests
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddMudServices();
         var option = OdsTypeRegistries.ContractEventTypeOf(type);
-        ctx.Render<MudPopoverProvider>();
+        var popover = ctx.Render<MudPopoverProvider>();
 
         var cut = ctx.Render<OdsTypeSelect>(p => p.Add(s => s.Types, [option]).Add(s => s.Value, option.Key));
 
+        cut.Find("button.odc-select-trigger").Click();
+
         Assert.Equal(glyph, cut.Find(".odc-select-trigger .odc-opt-icon").ClassList.Contains("glyph"));
+        Assert.Equal(glyph, popover.Find("[role='menuitemradio'] .odc-opt-icon").ClassList.Contains("glyph"));
     }
 }

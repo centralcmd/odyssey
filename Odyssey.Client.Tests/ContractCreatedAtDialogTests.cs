@@ -1,6 +1,7 @@
 using System.Net;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 using MudBlazor.Services;
 using Odyssey.ApiClient;
@@ -17,6 +18,8 @@ public class ContractCreatedAtDialogTests : IAsyncLifetime
 {
     private static readonly DateTime Created = new(2026, 3, 1, 14, 5, 37, DateTimeKind.Utc);
 
+    private static readonly DateTime Now = new(2026, 6, 10, 12, 0, 0, DateTimeKind.Utc);
+
     private const string FutureMessage = "This can’t be in the future.";
 
     private readonly BunitContext _ctx = new();
@@ -25,6 +28,7 @@ public class ContractCreatedAtDialogTests : IAsyncLifetime
     {
         _ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         _ctx.Services.AddMudServices();
+        _ctx.Services.AddSingleton<TimeProvider>(new FakeTimeProvider(Now));
         return Task.CompletedTask;
     }
 
@@ -75,7 +79,7 @@ public class ContractCreatedAtDialogTests : IAsyncLifetime
     [Fact]
     public void An_untouched_value_ahead_of_the_browser_clock_still_saves()
     {
-        var created = DateTime.UtcNow.AddMinutes(5);
+        var created = Now.AddMinutes(5);
         var (dialog, client) = RenderDialog(Contract() with { CreatedAtUtc = created });
 
         ClickSave(dialog);
@@ -86,10 +90,9 @@ public class ContractCreatedAtDialogTests : IAsyncLifetime
     [Fact]
     public async Task A_later_time_today_is_refused_on_the_time_and_an_edit_clears_it()
     {
-        var today = DateTime.UtcNow.Date;
         var (dialog, client) = RenderDialog(Contract());
-        await dialog.InvokeAsync(() => DatePicker(dialog).Instance.ValueChanged.InvokeAsync(today));
-        await dialog.InvokeAsync(() => TimeField(dialog).Instance.ValueChanged.InvokeAsync(new TimeSpan(23, 59, 59)));
+        await dialog.InvokeAsync(() => DatePicker(dialog).Instance.ValueChanged.InvokeAsync(Now.Date));
+        await dialog.InvokeAsync(() => TimeField(dialog).Instance.ValueChanged.InvokeAsync(new TimeSpan(12, 5, 0)));
 
         ClickSave(dialog);
 
@@ -130,7 +133,7 @@ public class ContractCreatedAtDialogTests : IAsyncLifetime
     {
         var (dialog, client) = RenderDialog(Contract());
 
-        await dialog.InvokeAsync(() => DatePicker(dialog).Instance.ValueChanged.InvokeAsync(DateTime.UtcNow.Date.AddDays(1)));
+        await dialog.InvokeAsync(() => DatePicker(dialog).Instance.ValueChanged.InvokeAsync(Now.Date.AddDays(1)));
         ClickSave(dialog);
 
         VerifyNotSaved(client);
