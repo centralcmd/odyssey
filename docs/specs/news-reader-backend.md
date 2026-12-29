@@ -319,7 +319,7 @@ just wrote.
    - The request is a GET with `If-None-Match` and `If-Modified-Since`.
    - Redirects are manual, at most 5, and every hop is re-checked. Only the hops actually requested
      count toward the cap.
-   - The body is decompressed up to **10 MiB**.
+   - The body is decompressed up to **100 MiB**; over 10 MiB, one feed at a time per process.
    - If the body's SHA-256 equals `LastBodySha256`, it is treated as a `304`.
    - The network part has a 30 s limit and the whole ingest of one fetch a **60 s budget**, inside the
      90 s deadline (§3.3).
@@ -1148,7 +1148,7 @@ to raise it.
      https → http downgrade is allowed for feeds only.
    - **Spacing.** At least 2 s between requests to one host across all replicas, for feeds, images and
      redirect hops (§3.6).
-   - **Limits.** 30 s per fetch, 10 MiB decompressed, 500 items per document.
+   - **Limits.** 30 s per fetch, 100 MiB decompressed, 16 MiB per item, 500 items per document.
 10. **Parsing.**
     - **XML.** `DtdProcessing = Ignore`, `XmlResolver = null`, and character caps. A **depth cap of 64**
       is enforced by a wrapping reader that every consumer reads through, the raw capture included.
@@ -1220,8 +1220,8 @@ to raise it.
       **The SSRF control against every other destination is still the address policy** (item 9); the
       network split is defence in depth, and the spec and `docs/deployment.md` say so. If an operator
       adds their own networks, the worker must never share one with `api`;
-    - **memory**: the worker's 1 GiB limit is shared with ImageMagick. News bounds its own peak (4
-      fetches × 10 MiB bodies, 2 MiB HTML, one image at a time per slot) at **≤ 200 MiB**.
+    - **memory**: the worker's 2 GiB limit is shared with ImageMagick. News bounds its own peak (one feed
+      over 10 MiB at a time, at most 100 MiB, 16 MiB per item) at **≤ 1.5 GiB**.
 
     The accepted residual: a parser compromise could read the key ring. A key-less fetcher container is
     the v2 option.
@@ -1731,7 +1731,7 @@ The migration contains:
     - **Redirects:** the 6th redirect gives `TooManyRedirects`; an http → https `301` on the same host
       leads to the stored URL being rewritten (through `SuggestedUrl`); a `301` to another host,
       including a subdomain, does not; an https → http redirect for an image is refused.
-    - **Gzip bomb:** aborted at 10 MiB.
+    - **Gzip bomb:** aborted at 100 MiB.
 22. With two workers, two feeds on the same host are never requested less than 2 s apart.
 23. An `ETag` or `Last-Modified` containing CR/LF or non-ASCII is never stored or sent.
 24. HTML-to-text fixtures produce exactly the expected text, with sanitiser coverage. `javascript:` and
@@ -1800,7 +1800,7 @@ The migration contains:
 47. The search limiter returns `429` above its limits, and a timed-out search returns `503 news-busy`.
 48. `totalCount` is capped at 10,000 and sets `totalCountCapped`.
 49. `revisions` returns no bodies. `revisions/{n}` returns one.
-50. Worker memory stays at or below its news budget (200 MiB) under a 4-feed load with 10 MiB bodies.
+50. Parsing one 100 MiB feed, its last item hostile, stays inside the worker's 1.5 GiB heap.
 51. A lease renewal during ingest: no conflict, and every item batch is saved.
 52. A parser that hangs past 90 s counts as a crash event once its lease expires.
 53. A same-host `301` sets `SuggestedUrl`. Only a feed `PUT` applies it, through the same URL validation

@@ -18,9 +18,10 @@ starts at 0.16.0) is filed under *Before 0.16.0*.
 
 ### News feeds up to 100 MiB; the worker's memory limit is 2 GB
 
-A feed fetch may now be 100 MiB decompressed (it was 10 MiB). Parsing one that size peaks at about 1.2 GB, so the worker's
+A feed fetch may now be 100 MiB decompressed (it was 10 MiB). Parsing one that size peaks at about 1 GB (1.5 GB for a hostile one), so the worker's
 `mem_limit` goes from `1g` to `2g` in both compose files. **If you keep your own compose file, raise it too**: at `1g` a
-100 MiB feed runs the worker out of memory. Feeds over 10 MiB are processed one at a time per worker.
+100 MiB feed runs the worker out of memory. Feeds over 10 MiB are processed one at a time per worker, and a feed with a
+single item over 16 MiB is refused.
 
 ### Document details move from the attachment to the file (issue #792)
 

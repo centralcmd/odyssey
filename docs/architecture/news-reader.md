@@ -10,10 +10,12 @@ Part of the architecture rules split out of the root [`CLAUDE.md`](../../CLAUDE.
   per hop, decompression capped in layers and bytes. A private host is reachable only through the
   `NewsPrivateHostAllowList` setting, gated on `system-settings.security.update`, and only for that feed's own host.
   Never send news traffic through another `HttpClient`.
-- **The 100 MiB feed body cap rests on two bounds: move all three together.** A body over
+- **The 100 MiB feed body cap rests on three bounds: move them together.** A body over
   `NewsBodyReader.LargeFeedBodyBytes` (10 MiB) takes a per-process slot held through its ingest; a second one meanwhile is
-  a transient skip retried in a minute, not a failure. One 100 MiB feed peaks at about 1.2 GB, which is what the worker's
-  `mem_limit: 2g` in both compose files is for.
+  a transient skip retried in a minute, not a failure. `NewsFeedParser` bounds one item
+  (`MaxItemLength`), the JSON tokens and the total of the kept sources, because markup costs over twenty times its size as
+  objects; a feed over the item or token bound fails. One 100 MiB feed then peaks at about 1 GB, 1.5 GB for a hostile one,
+  which is what the worker's `mem_limit: 2g` in both compose files is for. A perf-tier test holds this.
 - **The worker shares no network with the API or the client.** It sits on its own database network and the
   `egress` network only, in both compose files; a fetched host must never be able to reach the API's port.
 - **The worker needs ICU** (`GlobalizationGuard`, now in `Odyssey.Core/Configuration`, runs in both hosts).

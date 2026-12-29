@@ -35,8 +35,9 @@ public sealed record NewsBodyResult(NewsBodyOutcome Outcome, byte[] Body)
 public static class NewsBodyReader
 {
     /// <summary>
-    /// The decompressed feed body cap (§3.4 step 3). Parsing a body this size peaks at about 1.2 GB, so it depends on
-    /// <see cref="LargeFeedBodyBytes"/> and on the worker's <c>mem_limit</c> in both compose files.
+    /// The decompressed feed body cap (§3.4 step 3). Parsing a body this size peaks at about 1 GB, and at about 1.5 GB for a
+    /// hostile one, so it depends on <see cref="LargeFeedBodyBytes"/>, on the parser's per-item bounds and on the worker's
+    /// <c>mem_limit</c> in both compose files.
     /// </summary>
     public const long MaxFeedBodyBytes = 100L * 1024 * 1024;
 

@@ -130,7 +130,7 @@ public sealed class NewsFeedFetcher(
         var holdsLargeBody = false;
         try
         {
-            return await FetchAndIngestAsync(session, settings, grants, () => holdsLargeBody = largeBody.Wait(0), cancellationToken);
+            return await FetchAndIngestAsync(session, settings, grants, TryEnter, cancellationToken);
         }
         finally
         {
@@ -138,6 +138,17 @@ public sealed class NewsFeedFetcher(
             {
                 largeBody.Release();
             }
+        }
+
+        bool TryEnter()
+        {
+            holdsLargeBody = largeBody.Wait(0);
+            if (!holdsLargeBody)
+            {
+                logger.LogInformation("Feed {FeedId} is large and another large feed is being processed; it is retried shortly.", session.FeedId);
+            }
+
+            return holdsLargeBody;
         }
     }
 
@@ -300,8 +311,9 @@ public sealed class NewsFeedFetcher(
             return;
         }
 
-        // Graceful stop puts back the claim's crash suspicion; every other completion resets it.
-        state.CrashSuspectCount = result.Kind == NewsFetchResultKind.Stopped
+        // A fetch that did no work (a graceful stop, a throttled skip) puts back the claim's crash suspicion and no more;
+        // every other completion resets it.
+        state.CrashSuspectCount = result.Kind is NewsFetchResultKind.Stopped or NewsFetchResultKind.Throttled
             ? (byte)Math.Max(0, state.CrashSuspectCount - 1)
             : (byte)0;
         switch (result.Kind)
@@ -309,6 +321,14 @@ public sealed class NewsFeedFetcher(
             case NewsFetchResultKind.Stopped:
             case NewsFetchResultKind.Throttled:
                 state.NextFetchAtUtc = now + NewsJobTiming.ShortRetry;
+                if (claim.ValidatorsResetPending && state.LastErrorKind == NewsFeedErrorKind.Gone)
+                {
+                    // The 410 was the old address's, and the new one is still untried: left standing, it would keep the
+                    // feed from ever being due again once this completion clears the pending change.
+                    state.LastErrorKind = NewsFeedErrorKind.None;
+                    state.LastErrorMessage = null;
+                }
+
                 break;
 
             case NewsFetchResultKind.Failure:
