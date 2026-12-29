@@ -1,6 +1,7 @@
 // EF1002 flags interpolation into ExecuteSqlRawAsync. Every value interpolated below is a Guid this test generated.
 #pragma warning disable EF1002
 
+using System.Net;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -438,18 +439,42 @@ public sealed class PodcastRelationalTests(MariaDbFixture fixture) : IAsyncDispo
         Skip.IfNot(fixture.Available, fixture.SkipReason);
         var first = await HarnessAsync();
         var second = await ReplicaAsync(first);
-        first.Server.Bytes(Audio, PodcastAudioFixtures.Mp3(), "audio/mpeg");
-        first.Server.Bytes("https://cdn.example.org/2.mp3", PodcastAudioFixtures.Mp3(), "audio/mpeg");
+        // The winner's download is held open until the other replica has ended its run: a download that finished first
+        // would free the feed, and the other replica would then rightly take the second episode.
+        using var release = new ManualResetEventSlim();
+        foreach (var url in new[] { Audio, "https://cdn.example.org/2.mp3" })
+        {
+            first.Server.Map(url, _ =>
+            {
+                release.Wait(TimeSpan.FromSeconds(60));
+                var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(PodcastAudioFixtures.Mp3()) };
+                response.Content.Headers.TryAddWithoutValidation("Content-Type", "audio/mpeg");
+                return response;
+            });
+        }
+
         await PodcastAsync(first, Audio, "https://cdn.example.org/2.mp3");
         await QueueAllAsync(first);
 
-        await Task.WhenAll(
-            first.Host.Services.GetRequiredService<PodcastAudioDownloadJob>().RunOnceAsync(CancellationToken.None),
-            second.Host.Services.GetRequiredService<PodcastAudioDownloadJob>().RunOnceAsync(CancellationToken.None));
+        var runs = new[] { first, second }
+            .Select(replica => Task.Run(() => replica.Host.Services.GetRequiredService<PodcastAudioDownloadJob>().RunOnceAsync(CancellationToken.None)))
+            .ToList();
+        try
+        {
+            // Two downloads at once would hold both runs open, and this would time out.
+            await await Task.WhenAny(runs).WaitAsync(TimeSpan.FromSeconds(30));
+            Assert.Equal([PodcastAudioState.Queued, PodcastAudioState.Downloading], await StatesAsync());
+        }
+        finally
+        {
+            release.Set();
+        }
 
-        var states = await first.WithContextAsync(c => c.PodcastEpisodeAudio.Select(a => a.State).ToListAsync());
-        Assert.Equal(1, states.Count(s => s == PodcastAudioState.Stored));
-        Assert.Equal(1, states.Count(s => s == PodcastAudioState.Queued));
+        await Task.WhenAll(runs);
+        Assert.Equal([PodcastAudioState.Queued, PodcastAudioState.Stored], await StatesAsync());
+
+        async Task<List<PodcastAudioState>> StatesAsync() =>
+            [.. (await first.WithContextAsync(c => c.PodcastEpisodeAudio.Select(a => a.State).ToListAsync())).Order()];
     }
 
     /// <summary>AC 19 on MariaDB: two replicas whose downloads would together cross the quota — the lock admits one.</summary>
