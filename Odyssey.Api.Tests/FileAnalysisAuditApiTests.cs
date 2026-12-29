@@ -10,7 +10,6 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 using AccountType = Odyssey.Context.AccountType;
-using AccountFileType = Odyssey.Context.AccountFileType;
 using AnalyzerProvider = Odyssey.Context.AnalyzerProvider;
 using JobStatus = Odyssey.Context.FileAnalysisJobStatus;
 
@@ -138,6 +137,7 @@ public class FileAnalysisAuditApiTests(FileAnalysisAuditApiTests.Host host) : Sh
             Id = Guid.NewGuid(),
             UploadedByUserId = requestedByUserId,
             FileName = "statement.pdf",
+            FileType = Odyssey.Dtos.FileType.Statement,
             ContentType = "application/pdf",
             SizeBytes = 318_000,
             Sha256Hash = "hash",
@@ -153,7 +153,6 @@ public class FileAnalysisAuditApiTests(FileAnalysisAuditApiTests.Host host) : Sh
             FileMetadataId = file.Id,
             AttachedByUserId = requestedByUserId,
             AttachedAtUtc = DateTime.UtcNow,
-            FileType = AccountFileType.Statement,
         };
         db.AccountFiles.Add(accountFile);
         await db.SaveChangesAsync();

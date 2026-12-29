@@ -1,11 +1,13 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
+using Odyssey.Dtos;
 
 namespace Odyssey.Context;
 
 [Index(nameof(UploadedByUserId))]
 [Index(nameof(UploadedAtUtc))]
 [Index(nameof(Sha256Hash))]
+[Index(nameof(IssuedBy))]
 [Index(nameof(UploadedByUserId), nameof(Sha256Hash), nameof(SizeBytes))]
 public class FileMetadata
 {
@@ -50,4 +52,24 @@ public class FileMetadata
 
     [Required]
     public required DateTime UploadedAtUtc { get; set; }
+
+    // The document details (issue #792): once per file, whatever it is attached to. Written only by FileService.
+
+    [Required]
+    public FileType FileType { get; set; } = FileType.Other;
+
+    /// <summary>When the document takes effect (e.g. policy start date). Optional.</summary>
+    public DateTime? ValidFrom { get; set; }
+
+    /// <summary>When the document expires (e.g. policy end, warranty expiry). Optional.</summary>
+    public DateTime? ValidTo { get; set; }
+
+    /// <summary>Date the document was issued/signed. Optional.</summary>
+    public DateTime? IssuedAt { get; set; }
+
+    /// <summary>
+    /// The issuing contact (e.g. bank, insurer). Optional. A real FK with <c>ON DELETE SET NULL</c>, declared in
+    /// <see cref="OdysseyContext"/> with no navigation, so no write can reach a <see cref="Contact"/> through it.
+    /// </summary>
+    public Guid? IssuedBy { get; set; }
 }

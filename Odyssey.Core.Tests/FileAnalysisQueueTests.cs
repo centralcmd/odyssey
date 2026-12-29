@@ -411,7 +411,7 @@ public class FileAnalysisQueueTests
                 context.RoleClaims.RemoveRange(context.RoleClaims.Where(c => c.ClaimValue == PermissionClaims.FileAnalysisCreate));
                 break;
             case "file-retyped":
-                (await context.AccountFiles.SingleAsync(af => af.FileMetadataId == fileId)).FileType = Context.AccountFileType.Other;
+                (await context.FileMetadata.SingleAsync(f => f.Id == fileId)).FileType = Odyssey.Dtos.FileType.Other;
                 break;
             case "file-bytes-changed":
                 var stored = await context.StoredObjects.SingleAsync();
@@ -515,6 +515,7 @@ public class FileAnalysisQueueTests
         var file = await StoredFileFixtures.StageFileAsync(
             context, TestFileStores.For(context).Writer, [1, 2, 3], "statement.pdf", uploadedByUserId: FileAnalysisTestHarness.RequesterId);
         file.SizeBytes = sizeBytes;
+        file.FileType = Odyssey.Dtos.FileType.Statement;
         var fileId = file.Id;
         await context.SaveChangesAsync();
         context.AccountFiles.Add(new AccountFile
@@ -523,7 +524,6 @@ public class FileAnalysisQueueTests
             FileMetadataId = fileId,
             AttachedByUserId = FileAnalysisTestHarness.RequesterId,
             AttachedAtUtc = DateTime.UtcNow,
-            FileType = Context.AccountFileType.Statement,
         });
         await context.SaveChangesAsync();
         context.ChangeTracker.Clear();

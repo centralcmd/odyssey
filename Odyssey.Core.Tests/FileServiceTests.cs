@@ -206,7 +206,7 @@ public class FileServiceTests : FileStorage.FileStorageTestBase
 
         var uploaded = await fileService.UploadFileAsync(file, FileUploadArea.Finance, "u", "Original desc");
 
-        var updated = await fileService.UpdateFileMetadataAsync(uploaded.Id, new UpdateFileMetadataRequest { Description = "New desc" });
+        var updated = await fileService.UpdateFileMetadataAsync(uploaded.Id, new UpdateFileMetadataRequest { Description = "New desc" }, "user-1");
 
         Assert.NotNull(updated);
         Assert.Equal("New desc", updated!.Description);
@@ -222,7 +222,7 @@ public class FileServiceTests : FileStorage.FileStorageTestBase
         var uploaded = await fileService.UploadFileAsync(file, FileUploadArea.Finance, "u", "Keep desc");
 
         var updated = await fileService.UpdateFileMetadataAsync(
-            uploaded.Id, new UpdateFileMetadataRequest { Description = "Keep desc", FileName = "statement-2026.pdf" });
+            uploaded.Id, new UpdateFileMetadataRequest { Description = "Keep desc", FileName = "statement-2026.pdf" }, "user-1");
 
         Assert.NotNull(updated);
         Assert.Equal("statement-2026.pdf", updated!.FileName);
@@ -238,7 +238,7 @@ public class FileServiceTests : FileStorage.FileStorageTestBase
 
         var uploaded = await fileService.UploadFileAsync(file, FileUploadArea.Finance, "u", "desc");
 
-        var updated = await fileService.UpdateFileMetadataAsync(uploaded.Id, new UpdateFileMetadataRequest { Description = "desc" });
+        var updated = await fileService.UpdateFileMetadataAsync(uploaded.Id, new UpdateFileMetadataRequest { Description = "desc" }, "user-1");
 
         Assert.NotNull(updated);
         Assert.Equal("note.pdf", updated!.FileName);
@@ -257,7 +257,7 @@ public class FileServiceTests : FileStorage.FileStorageTestBase
         await using var disposeScope = scope;
         var uploaded = await fileService.UploadFileAsync(CreateMockFile("note.pdf", "application/pdf", Pdf(1)), FileUploadArea.Finance, "u", null);
 
-        var updated = await fileService.UpdateFileMetadataAsync(uploaded.Id, new UpdateFileMetadataRequest { FileName = requested });
+        var updated = await fileService.UpdateFileMetadataAsync(uploaded.Id, new UpdateFileMetadataRequest { FileName = requested }, "user-1");
 
         Assert.Equal(expected, updated!.FileName);
         Assert.Equal(expected, context.FileMetadata.Single(fm => fm.Id == uploaded.Id).FileName);
@@ -274,7 +274,7 @@ public class FileServiceTests : FileStorage.FileStorageTestBase
         var uploaded = await fileService.UploadFileAsync(CreateMockFile("note.pdf", "application/pdf", Pdf(1)), FileUploadArea.Finance, "u", "old");
 
         var ex = await Assert.ThrowsAsync<DomainValidationException>(() =>
-            fileService.UpdateFileMetadataAsync(uploaded.Id, new UpdateFileMetadataRequest { Description = "new", FileName = requested }));
+            fileService.UpdateFileMetadataAsync(uploaded.Id, new UpdateFileMetadataRequest { Description = "new", FileName = requested }, "user-1"));
 
         Assert.True(ex.Errors!.ContainsKey("FileName"));
         var row = context.FileMetadata.Single(fm => fm.Id == uploaded.Id);
@@ -288,7 +288,7 @@ public class FileServiceTests : FileStorage.FileStorageTestBase
         var (scope, context, fileService) = await NewFileServiceAsync();
         await using var disposeScope = scope;
 
-        var result = await fileService.UpdateFileMetadataAsync(Guid.NewGuid(), new UpdateFileMetadataRequest { Description = "desc" });
+        var result = await fileService.UpdateFileMetadataAsync(Guid.NewGuid(), new UpdateFileMetadataRequest { Description = "desc" }, "user-1");
 
         Assert.Null(result);
     }

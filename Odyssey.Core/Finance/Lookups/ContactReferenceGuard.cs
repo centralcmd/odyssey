@@ -75,15 +75,7 @@ public sealed class ContactReferenceGuard(OdysseyContext context) : IContactRefe
             .Where(a => a.CustodianId == contactId)
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.CustodianId, (Guid?)null), cancellationToken);
 
-        await context.AccountFiles
-            .Where(f => f.IssuedBy == contactId)
-            .ExecuteUpdateAsync(s => s.SetProperty(f => f.IssuedBy, (Guid?)null), cancellationToken);
-
-        await context.ContractFiles
-            .Where(f => f.IssuedBy == contactId)
-            .ExecuteUpdateAsync(s => s.SetProperty(f => f.IssuedBy, (Guid?)null), cancellationToken);
-
-        await context.PropertyFiles
+        await context.FileMetadata
             .Where(f => f.IssuedBy == contactId)
             .ExecuteUpdateAsync(s => s.SetProperty(f => f.IssuedBy, (Guid?)null), cancellationToken);
 

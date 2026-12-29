@@ -19,6 +19,4 @@ public sealed record ExistingTaxStatementFile : IAttributedFile
     public string? AttachedByName { get; set; }
 
     public required DateTime AttachedAtUtc { get; set; }
-
-    public TaxStatementFileType FileType { get; set; } = TaxStatementFileType.Other;
 }

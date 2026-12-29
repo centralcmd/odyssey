@@ -147,32 +147,16 @@ public class AccountsApiClientTests
         Assert.Equal(HttpStatusCode.ServiceUnavailable, result.Status);
     }
 
-    public static TheoryData<string, string> SubResourceUpdateRoutes() => new()
-    {
-        { "estimate", $"/api/accounts/{Account}/estimates/{Child}" },
-        { "file",     $"/api/accounts/{Account}/files/{Child}" },
-    };
-
-    /// <summary>
-    /// The same guarantee for the updates. Covering only the deletes left
-    /// <c>UpdateEstimateAsync</c>/<c>UpdateFileAsync</c> free to be flattened
-    /// without failing anything — verified by mutation, so this is the half that was missing.
-    /// </summary>
-    [Theory]
-    [MemberData(nameof(SubResourceUpdateRoutes))]
-    public async Task Sub_resource_updates_are_scoped_to_the_account(string kind, string expectedPath)
+    /// <summary>The same guarantee for the update: scoped to the account, not flattened.</summary>
+    [Fact]
+    public async Task An_estimate_update_is_scoped_to_the_account()
     {
         var (client, handler) = Create();
         handler.Response = new HttpResponseMessage(HttpStatusCode.NoContent);
 
-        Task<ApiResult> call = kind switch
-        {
-            "estimate" => client.UpdateEstimateAsync(Account, Child, SampleEstimate()),
-            _ => client.UpdateFileAsync(Account, Child, new UpdateAccountFileRequest()),
-        };
-        await call;
+        await client.UpdateEstimateAsync(Account, Child, SampleEstimate());
 
-        Assert.Equal(expectedPath, handler.LastRequest!.RequestUri!.AbsolutePath);
+        Assert.Equal($"/api/accounts/{Account}/estimates/{Child}", handler.LastRequest!.RequestUri!.AbsolutePath);
         Assert.Equal(HttpMethod.Put, handler.LastRequest.Method);
     }
 

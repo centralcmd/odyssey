@@ -15,73 +15,36 @@ namespace Odyssey.Api.Tests;
 /// </summary>
 public class RequestDtoValidationApiTests(RequestDtoValidationApiTests.Host host) : SharedApiHostTests<RequestDtoValidationApiTests.Host>(host)
 {
-    public static TheoryData<string, string, string> OutOfRangeFileTypes() => new()
+    public static TheoryData<string, string> AttachRoutes() => new()
     {
-        { "/api/accounts/{0}/files", "fileType", PermissionClaims.AccountsUpdate },
-        { "/api/tax-statements/{0}/files", "fileType", PermissionClaims.TaxesUpdate },
-        { "/api/transactions/{0}/files", "type", PermissionClaims.TransactionsUpdate },
+        { "/api/accounts/{0}/files", PermissionClaims.AccountsUpdate },
+        { "/api/tax-statements/{0}/files", PermissionClaims.TaxesUpdate },
+        { "/api/transactions/{0}/files", PermissionClaims.TransactionsUpdate },
     };
 
-    [Theory]
-    [MemberData(nameof(OutOfRangeFileTypes))]
-    public async Task Attach_WithAnUndefinedFileType_IsRejectedByModelValidation(
-        string route, string field, string updateClaim)
-    {
-        foreach (var ordinal in new[] { 99, -1 })
-        {
-            await AssertRejectedAsync(route, field, updateClaim, ordinal);
-        }
-    }
-
     /// <summary>
-    /// The positive control: a defined ordinal passes validation and reaches the action, which then
-    /// finds no such record. Without it a 400 above could come from something other than the enum.
+    /// <c>FileId</c> is required on all three attach requests (issue #287 M5): an omitted id would bind to
+    /// <see cref="Guid.Empty"/> and surface as a confusing "file not found".
     /// </summary>
     [Theory]
-    [MemberData(nameof(OutOfRangeFileTypes))]
-    public async Task Attach_WithADefinedFileType_PassesValidation(string route, string field, string updateClaim)
+    [MemberData(nameof(AttachRoutes))]
+    public async Task Attach_WithoutAFileId_IsRejectedByModelValidation(string route, string updateClaim)
     {
         var factory = Factory.ForCaller([updateClaim, PermissionClaims.FilesRead]);
         using var client = factory.CreateClient();
+        var url = string.Format(route, Guid.NewGuid());
 
-        var body = new Dictionary<string, object> { ["fileId"] = Guid.NewGuid(), [field] = 1 };
-        var response = await client.PostAsJsonAsync(string.Format(route, Guid.NewGuid()), body);
-
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-    }
-
-    /// <summary>
-    /// <c>FileId</c> is required on all three attach requests (issue #287 M5). As a positional record an
-    /// omitted id bound to <see cref="Guid.Empty"/> and surfaced as a confusing "file not found".
-    /// </summary>
-    [Theory]
-    [MemberData(nameof(OutOfRangeFileTypes))]
-    public async Task Attach_WithoutAFileId_IsRejectedByModelValidation(string route, string field, string updateClaim)
-    {
-        var factory = Factory.ForCaller([updateClaim, PermissionClaims.FilesRead]);
-        using var client = factory.CreateClient();
-
-        var body = new Dictionary<string, object> { [field] = 1 };
-        var response = await client.PostAsJsonAsync(string.Format(route, Guid.NewGuid()), body);
+        var response = await client.PostAsJsonAsync(url, new Dictionary<string, object>());
 
         // The `required` member is what refuses the body — [Required] alone is inert on a non-nullable
         // Guid — and the problem names the missing property rather than some other failure.
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var text = await response.Content.ReadAsStringAsync();
         Assert.Contains("fileId", text, StringComparison.OrdinalIgnoreCase);
-    }
 
-    private async Task AssertRejectedAsync(string route, string field, string updateClaim, int ordinal)
-    {
-        var factory = Factory.ForCaller([updateClaim, PermissionClaims.FilesRead]);
-        using var client = factory.CreateClient();
-
-        var body = new Dictionary<string, object> { ["fileId"] = Guid.NewGuid(), [field] = ordinal };
-        var response = await client.PostAsJsonAsync(string.Format(route, Guid.NewGuid()), body);
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var problem = await response.Content.ReadFromJsonAsync<ValidationProblem>();
-        Assert.Contains(problem!.Errors.Keys, key => string.Equals(key, field, StringComparison.OrdinalIgnoreCase));
+        // The positive control: with an id the body passes, and the action finds no such record.
+        var complete = await client.PostAsJsonAsync(url, new Dictionary<string, object> { ["fileId"] = Guid.NewGuid() });
+        Assert.Equal(HttpStatusCode.NotFound, complete.StatusCode);
     }
 
     [Theory]

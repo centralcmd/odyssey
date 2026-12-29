@@ -1,3 +1,5 @@
+using Odyssey.Dtos;
+using Odyssey.Dtos.Finance;
 using System.Net;
 using System.Text;
 using Odyssey.ApiClient.Resources;
@@ -48,6 +50,57 @@ public class FilesApiClientTests
         Assert.Contains("\"deed.pdf\"", handler.LastBody, StringComparison.Ordinal);
         Assert.Contains("\"Signed copy\"", handler.LastBody, StringComparison.Ordinal);
     }
+
+    /// <summary>The details travel as one nested object, and only when the caller has them to replace.</summary>
+    [Fact]
+    public async Task UpdateMetadataAsync_SendsTheDetailsOnlyWhenGiven()
+    {
+        var (client, handler) = Create("{}");
+
+        await client.UpdateMetadataAsync(FileId, null, "deed.pdf");
+        Assert.Contains("\"details\":null", handler.LastBody, StringComparison.Ordinal);
+
+        await client.UpdateMetadataAsync(FileId, null, "deed.pdf", Details);
+        Assert.Contains(
+            "\"details\":{\"fileType\":5,\"validFrom\":\"2026-01-01T00:00:00Z\",\"validTo\":null,\"issuedAt\":null,"
+            + "\"issuedBy\":\"33333333-3333-3333-3333-333333333333\"}",
+            handler.LastBody, StringComparison.Ordinal);
+    }
+
+    /// <summary>A per-field <c>400</c> keeps its <c>errors</c>, so the dialog can put the message on the control.</summary>
+    [Fact]
+    public async Task UpdateMetadataAsync_KeepsAPerFieldRefusal()
+    {
+        var (client, _) = Create(
+            """{"title":"Bad Request","status":400,"detail":"x","errors":{"IssuedBy":["Contact was not found."]}}""",
+            HttpStatusCode.BadRequest, "application/problem+json");
+
+        var result = await client.UpdateMetadataAsync(FileId, null, "deed.pdf", Details);
+
+        Assert.Equal("Contact was not found.", result.Problem!.ErrorFor("IssuedBy"));
+    }
+
+    /// <summary>The upload names each detail as its own form field, and leaves an empty one out.</summary>
+    [Fact]
+    public async Task UploadAsync_SendsTheDetailsAsFormFields()
+    {
+        var (client, handler) = Create("{}", HttpStatusCode.Created);
+
+        await client.UploadAsync(
+            new ApiUpload("deed.pdf", "application/pdf", 3, () => new MemoryStream([1, 2, 3])), FileUploadArea.Finance, details: Details);
+
+        Assert.Matches("name=\"?fileType\"?\\r\\n(?:.*\\r\\n)*?\\r\\n5\\r\\n", handler.LastBody);
+        Assert.Matches("name=\"?validFrom\"?\\r\\n(?:.*\\r\\n)*?\\r\\n2026-01-01T00:00:00", handler.LastBody);
+        Assert.Contains("33333333-3333-3333-3333-333333333333", handler.LastBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("validTo", handler.LastBody, StringComparison.Ordinal);
+    }
+
+    private static FileDetails Details => new()
+    {
+        FileType = FileType.Deed,
+        ValidFrom = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+        IssuedBy = Guid.Parse("33333333-3333-3333-3333-333333333333"),
+    };
 
     /// <summary>The server's reason survives on the result — the whole point of leaving <c>T?</c>.</summary>
     [Theory]

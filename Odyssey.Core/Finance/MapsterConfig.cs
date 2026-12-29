@@ -1,18 +1,10 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using Mapster;
-using ContextAccountFileType = Odyssey.Context.AccountFileType;
 using ContextAccountType = Odyssey.Context.AccountType;
 using ContextBudgetCategoryType = Odyssey.Context.BudgetCategoryType;
-using ContextTransactionFileType = Odyssey.Context.TransactionFileType;
-using ContextTaxStatementFileType = Odyssey.Context.TaxStatementFileType;
-using DtoAccountFileType = Odyssey.Dtos.Finance.AccountFileType;
 using DtoAccountType = Odyssey.Dtos.Finance.AccountType;
 using DtoBudgetCategoryType = Odyssey.Dtos.Finance.BudgetCategoryType;
-using DtoTransactionFileType = Odyssey.Dtos.Finance.TransactionFileType;
-using DtoTaxStatementFileType = Odyssey.Dtos.Finance.TaxStatementFileType;
-using ContextPropertyFileType = Odyssey.Context.PropertyFileType;
-using DtoPropertyFileType = Odyssey.Dtos.Finance.PropertyFileType;
 using ContextTermValueUnit = Odyssey.Context.TermValueUnit;
 using ContextInterval = Odyssey.Context.Interval;
 using DtoTermValueUnit = Odyssey.Dtos.Finance.TermValueUnit;
@@ -60,11 +52,7 @@ public static class MapsterConfig
             // each pair to identical names and ordinals, which is what makes that sound (issue #287 M6).
             // The fallback is where an undefined stored value (a retired ordinal, a hand edit) lands.
             Mirror(DtoAccountType.Unknown, ContextAccountType.Unknown);
-            Mirror(DtoAccountFileType.Other, ContextAccountFileType.Other);
             Mirror(DtoBudgetCategoryType.Expense, ContextBudgetCategoryType.Expense);
-            Mirror(DtoTransactionFileType.Other, ContextTransactionFileType.Other);
-            Mirror(DtoTaxStatementFileType.Other, ContextTaxStatementFileType.Other);
-            Mirror(DtoPropertyFileType.Other, ContextPropertyFileType.Other);
 
             // No fallback, and THROWING on anything else (issue #192 §8). A fallback arm here once read
             // `_ => Percentage`, so an unmapped member would have been persisted — and shown — as a

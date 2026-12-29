@@ -182,6 +182,7 @@ public class FileAnalysisQueueApiTests(FileAnalysisQueueApiTests.Host host) : Sh
         {
             Id = fileId,
             FileName = "statement.pdf",
+            FileType = Odyssey.Dtos.FileType.Statement,
             ContentType = "application/pdf",
             SizeBytes = sizeBytes,
             Sha256Hash = Convert.ToHexStringLower(SHA256.HashData(blobContent)),
@@ -194,7 +195,6 @@ public class FileAnalysisQueueApiTests(FileAnalysisQueueApiTests.Host host) : Sh
             AccountId = account.AccountId,
             FileMetadataId = fileId,
             AttachedAtUtc = DateTime.UtcNow,
-            FileType = Context.AccountFileType.Statement,
         };
         context.AccountFiles.Add(accountFile);
         await context.SaveChangesAsync();

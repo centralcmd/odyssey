@@ -555,9 +555,8 @@ public class TaxStatementService
         ToDto = ToFileDto,
     };
 
-    // No contact lookup: a tax-statement document records no issuer.
     private OwnedFileLinks<TaxStatementFile, ExistingTaxStatementFile> FileLinks =>
-        fileLinks ??= new(context, FileSurface, contactLookup: null, timeProvider);
+        fileLinks ??= new(context, FileSurface, timeProvider);
 
     private OwnedFileLinks<TaxStatementFile, ExistingTaxStatementFile>? fileLinks;
 
@@ -572,12 +571,8 @@ public class TaxStatementService
     /// Attaches an already-uploaded file, or returns <c>null</c> when the statement does not exist.
     /// A file already attached to it is a <see cref="DomainConflictException"/>.
     /// </summary>
-    public Task<ExistingTaxStatementFile?> AttachFile(Guid id, Guid fileId, string userId, FinanceDtos.TaxStatementFileType fileType = FinanceDtos.TaxStatementFileType.Other, CancellationToken cancellationToken = default) =>
-        FileLinks.Attach(id, fileId, userId, (link, _) =>
-        {
-            link.FileType = fileType.Adapt<Context.TaxStatementFileType>();
-            return Task.CompletedTask;
-        }, cancellationToken);
+    public Task<ExistingTaxStatementFile?> AttachFile(Guid id, Guid fileId, string userId, CancellationToken cancellationToken = default) =>
+        FileLinks.Attach(id, fileId, userId, cancellationToken);
 
     public Task<bool> DetachFile(Guid id, Guid fileId, CancellationToken cancellationToken = default) =>
         FileLinks.Detach(id, fileId, cancellationToken);
@@ -772,7 +767,6 @@ public class TaxStatementService
         FileMetadata = file.FileMetadata!.Adapt<ExistingFileMetadata>(),
         AttachedByUserId = file.AttachedByUserId,
         AttachedAtUtc = file.AttachedAtUtc,
-        FileType = file.FileType.Adapt<FinanceDtos.TaxStatementFileType>(),
     };
 
     private static bool IsAsset(AccountType type) => type is >= AccountType.Cash and <= AccountType.OtherAsset;

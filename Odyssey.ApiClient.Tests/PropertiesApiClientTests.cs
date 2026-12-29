@@ -95,7 +95,6 @@ public class PropertiesApiClientTests
         { "smart tag remove", $"/api/properties/{Parent}/smart-tags/{Child}",     "DELETE" },
         { "files list",       $"/api/properties/{Parent}/files",                  "GET" },
         { "file attach",      $"/api/properties/{Parent}/files",                  "POST" },
-        { "file update",      $"/api/properties/{Parent}/files/{Child}",          "PUT" },
         { "file download",    $"/api/properties/{Parent}/files/{Child}",          "GET" },
         { "file detach",      $"/api/properties/{Parent}/files/{Child}",          "DELETE" },
     };
@@ -124,7 +123,6 @@ public class PropertiesApiClientTests
             "smart tag remove" => client.RemoveSmartTagAsync(Parent, Child),
             "files list" => client.ListFilesAsync(Parent),
             "file attach" => client.AttachFileAsync(Parent, new AttachPropertyFileRequest { FileMetadataId = Child }),
-            "file update" => client.UpdateFileAsync(Parent, Child, new UpdatePropertyFileRequest { FileType = PropertyFileType.Deed }),
             "file download" => client.DownloadFileAsync(Parent, Child),
             _ => client.DetachFileAsync(Parent, Child),
         };

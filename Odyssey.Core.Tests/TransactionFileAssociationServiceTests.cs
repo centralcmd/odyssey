@@ -121,10 +121,10 @@ public class TransactionFileAssociationServiceTests
         var fileId = Guid.NewGuid();
         var userId = "test-user";
 
-        // The second attach is refused rather than silently re-typing the first (issue #287 H3).
+        // The second attach is refused rather than silently ignored (issue #287 H3).
         await service.AttachFileToTransaction(transaction.TransactionId, fileId, userId);
         await Assert.ThrowsAsync<DomainConflictException>(() =>
-            service.AttachFileToTransaction(transaction.TransactionId, fileId, userId, Odyssey.Context.TransactionFileType.Receipt));
+            service.AttachFileToTransaction(transaction.TransactionId, fileId, userId));
 
         var files = FilesFor(context, transaction.TransactionId);
         Assert.Single(files);

@@ -119,6 +119,11 @@ internal static class CalendarLinkProjection
                 f.ContentType,
                 f.SizeBytes,
                 f.UploadedAtUtc,
+                f.FileType,
+                f.ValidFrom,
+                f.ValidTo,
+                f.IssuedAt,
+                f.IssuedBy,
             })
             .ToListAsync(cancellationToken);
         return rows.OrderBy(r => r.CreatedAt).ThenBy(r => r.TargetId)
@@ -130,6 +135,11 @@ internal static class CalendarLinkProjection
                 ContentType = r.ContentType,
                 SizeBytes = r.SizeBytes,
                 UploadedAtUtc = r.UploadedAtUtc,
+                FileType = r.FileType,
+                ValidFrom = r.ValidFrom,
+                ValidTo = r.ValidTo,
+                IssuedAt = r.IssuedAt,
+                IssuedBy = r.IssuedBy,
             })
             .ToList();
     }

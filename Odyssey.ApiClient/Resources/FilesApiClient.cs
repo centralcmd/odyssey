@@ -1,3 +1,4 @@
+using System.Globalization;
 using Odyssey.Dtos.Finance;
 using Odyssey.Dtos;
 
@@ -19,21 +20,24 @@ public interface IFilesApiClient
     /// Uploads the raw file (multipart) into <paramref name="area"/>'s folder on the file store (issue #448) and returns its
     /// stored metadata. Never throws on an HTTP failure: the result carries the status, the problem and any
     /// <c>Retry-After</c>. Throws <see cref="ArgumentOutOfRangeException"/> on an undefined area, before any request. The
-    /// area is placement only; it is chosen by the uploading surface, never by the user.
+    /// area is placement only; it is chosen by the uploading surface, never by the user. <paramref name="details"/> are the
+    /// file's document details; omitted, the file is stored as <see cref="FileType.Other"/> with none.
     /// </summary>
-    Task<ApiResult<FileUploadResponse>> UploadAsync(ApiUpload file, FileUploadArea area, string? fileName = null, CancellationToken ct = default);
+    Task<ApiResult<FileUploadResponse>> UploadAsync(ApiUpload file, FileUploadArea area, string? fileName = null, FileDetails? details = null, CancellationToken ct = default);
 
-    /// <summary>Attaches an already-uploaded file to an account with the given document type and optional document-validity metadata. Throws on failure.</summary>
-    Task AttachToAccountAsync(Guid accountId, Guid fileId, AccountFileType type,
-        DateTime? validFrom = null, DateTime? validTo = null, DateTime? issuedAt = null, Guid? issuedBy = null,
-        CancellationToken ct = default);
+    /// <summary>Attaches an already-uploaded file to an account. Throws on failure.</summary>
+    Task AttachToAccountAsync(Guid accountId, Guid fileId, CancellationToken ct = default);
 
-    /// <summary>Attaches an already-uploaded file to a transaction with the given document type. Throws on failure.</summary>
-    Task AttachToTransactionAsync(Guid transactionId, Guid fileId, TransactionFileType type, CancellationToken ct = default);
+    /// <summary>Attaches an already-uploaded file to a transaction. Throws on failure.</summary>
+    Task AttachToTransactionAsync(Guid transactionId, Guid fileId, CancellationToken ct = default);
 
     /// <summary>Fetches a file's stored metadata (name/type/size/…). Returns <c>null</c> on any failure
     /// (missing, or the caller lacks <c>files.read</c>) — callers treat that as "Unavailable".</summary>
     Task<FileMetadataResponse?> GetMetadataAsync(Guid fileId, CancellationToken ct = default);
+
+    /// <summary>The same read with its outcome, for a caller that must tell a deleted file (<c>404</c>) from a read that
+    /// can be tried again.</summary>
+    Task<ApiResult<FileMetadataResponse>> ReadMetadataAsync(Guid fileId, CancellationToken ct = default);
 
     /// <summary>The absolute URL of a file's content endpoint, resolved against the configured API base
     /// (the same way the typed clients form request URLs) so it works both behind the nginx <c>/api/</c>
@@ -45,11 +49,12 @@ public interface IFilesApiClient
     Task<ApiFile?> GetContentAsync(Guid fileId, CancellationToken ct = default);
 
     /// <summary>
-    /// Updates a file's name/description. On success the value is the stored metadata; on failure the
+    /// Updates a file's name and description and, when <paramref name="details"/> is given, replaces its document details
+    /// as a whole (omitted, they are left alone). On success the value is the stored metadata; on failure the
     /// result carries the server's problem (a <c>400</c> naming the bad field, a <c>409</c> name clash),
     /// so the caller can tell the user why rather than only that it failed.
     /// </summary>
-    Task<ApiResult<FileMetadataResponse>> UpdateMetadataAsync(Guid fileId, string? description, string fileName, CancellationToken ct = default);
+    Task<ApiResult<FileMetadataResponse>> UpdateMetadataAsync(Guid fileId, string? description, string fileName, FileDetails? details = null, CancellationToken ct = default);
 
     /// <summary>One page of the flat file list (the Files page), with search, kind filter and sort.</summary>
     Task<ApiResult<PagedResult<FileListItem>>> ListAsync(
@@ -71,7 +76,7 @@ public sealed class FilesApiClient(IOdysseyApi api) : IFilesApiClient
 
     private const string Base = "api/files";
 
-    public Task<ApiResult<FileUploadResponse>> UploadAsync(ApiUpload file, FileUploadArea area, string? fileName = null, CancellationToken ct = default)
+    public Task<ApiResult<FileUploadResponse>> UploadAsync(ApiUpload file, FileUploadArea area, string? fileName = null, FileDetails? details = null, CancellationToken ct = default)
     {
         if (!Enum.IsDefined(area))
         {
@@ -80,33 +85,45 @@ public sealed class FilesApiClient(IOdysseyApi api) : IFilesApiClient
 
         var upload = string.IsNullOrWhiteSpace(fileName) ? file : file with { FileName = fileName };
         return api.UploadAsync<FileUploadResponse>(
-            "api/files", upload, ct: ct, fields: [new KeyValuePair<string, string>("area", area.ToString())]);
+            "api/files", upload, ct: ct, fields: [new KeyValuePair<string, string>("area", area.ToString()), .. DetailFields(details)]);
     }
 
-    public async Task AttachToAccountAsync(Guid accountId, Guid fileId, AccountFileType type,
-        DateTime? validFrom = null, DateTime? validTo = null, DateTime? issuedAt = null, Guid? issuedBy = null,
-        CancellationToken ct = default)
+    private static IEnumerable<KeyValuePair<string, string>> DetailFields(FileDetails? details)
+    {
+        if (details is null)
+        {
+            yield break;
+        }
+
+        yield return new("fileType", ((int)details.FileType).ToString(CultureInfo.InvariantCulture));
+        foreach (var (name, date) in new[] { ("validFrom", details.ValidFrom), ("validTo", details.ValidTo), ("issuedAt", details.IssuedAt) })
+        {
+            if (date is { } value)
+            {
+                yield return new(name, value.ToString("O", CultureInfo.InvariantCulture));
+            }
+        }
+
+        if (details.IssuedBy is { } issuer)
+        {
+            yield return new("issuedBy", issuer.ToString());
+        }
+    }
+
+    public async Task AttachToAccountAsync(Guid accountId, Guid fileId, CancellationToken ct = default)
     {
         var result = await api.SendAsync(HttpMethod.Post, $"api/accounts/{accountId}/files",
-            new AttachAccountFileRequest
-            {
-                FileId = fileId,
-                FileType = type,
-                ValidFrom = validFrom,
-                ValidTo = validTo,
-                IssuedAt = issuedAt,
-                IssuedBy = issuedBy,
-            }, ct);
+            new AttachAccountFileRequest { FileId = fileId }, ct);
         if (!result.IsSuccess)
         {
             throw new Exception($"Failed to attach file: {result.Error}");
         }
     }
 
-    public async Task AttachToTransactionAsync(Guid transactionId, Guid fileId, TransactionFileType type, CancellationToken ct = default)
+    public async Task AttachToTransactionAsync(Guid transactionId, Guid fileId, CancellationToken ct = default)
     {
         var result = await api.SendAsync(HttpMethod.Post, $"api/transactions/{transactionId}/files",
-            new AttachTransactionFileRequest { FileId = fileId, Type = type }, ct);
+            new AttachTransactionFileRequest { FileId = fileId }, ct);
         if (!result.IsSuccess)
         {
             throw new Exception($"Failed to attach file: {result.Error}");
@@ -114,7 +131,10 @@ public sealed class FilesApiClient(IOdysseyApi api) : IFilesApiClient
     }
 
     public async Task<FileMetadataResponse?> GetMetadataAsync(Guid fileId, CancellationToken ct = default) =>
-        (await api.GetAsync<FileMetadataResponse>($"api/files/{fileId}", ct)).Value;
+        (await ReadMetadataAsync(fileId, ct)).Value;
+
+    public Task<ApiResult<FileMetadataResponse>> ReadMetadataAsync(Guid fileId, CancellationToken ct = default) =>
+        api.GetAsync<FileMetadataResponse>($"{Base}/{fileId}", ct);
 
     public string ContentUrl(Guid fileId) =>
         new Uri(api.BaseAddress!, $"api/files/{fileId}/content").ToString();
@@ -122,9 +142,9 @@ public sealed class FilesApiClient(IOdysseyApi api) : IFilesApiClient
     public async Task<ApiFile?> GetContentAsync(Guid fileId, CancellationToken ct = default) =>
         (await api.GetFileAsync($"api/files/{fileId}/content", fileId.ToString(), ct: ct)).Value;
 
-    public Task<ApiResult<FileMetadataResponse>> UpdateMetadataAsync(Guid fileId, string? description, string fileName, CancellationToken ct = default) =>
+    public Task<ApiResult<FileMetadataResponse>> UpdateMetadataAsync(Guid fileId, string? description, string fileName, FileDetails? details = null, CancellationToken ct = default) =>
         api.SendAsync<FileMetadataResponse>(HttpMethod.Put, $"{Base}/{fileId}/metadata",
-            new UpdateFileMetadataRequest { Description = description, FileName = fileName }, ct);
+            new UpdateFileMetadataRequest { Description = description, FileName = fileName, Details = details }, ct);
 
     public Task<ApiResult<PagedResult<FileListItem>>> ListAsync(
         int page, int pageSize, string? search = null, IReadOnlyCollection<string>? kinds = null,

@@ -118,7 +118,7 @@ public class FileAnalysisServiceTests
 
     // Seeds an account + a file blob + an AccountFile of the given type, returning the file id.
     private static async Task<(Guid accountId, Guid fileId)> SeedStatementAsync(
-        OdysseyContext context, Context.AccountFileType fileType = Context.AccountFileType.Statement)
+        OdysseyContext context, FileType fileType = FileType.Statement)
     {
         var account = new Account
         {
@@ -132,6 +132,7 @@ public class FileAnalysisServiceTests
 
         var fileId = (await StoredFileFixtures.StageFileAsync(
             context, TestFileStores.For(context).Writer, [1, 2, 3], "statement.pdf", uploadedByUserId: "user-1")).Id;
+        context.FileMetadata.Local.Single(f => f.Id == fileId).FileType = fileType;
         await context.SaveChangesAsync();
 
         context.AccountFiles.Add(new AccountFile
@@ -140,7 +141,6 @@ public class FileAnalysisServiceTests
             FileMetadataId = fileId,
             AttachedByUserId = "user-1",
             AttachedAtUtc = DateTime.UtcNow,
-            FileType = fileType,
         });
         await context.SaveChangesAsync();
 
@@ -236,7 +236,7 @@ public class FileAnalysisServiceTests
     public async Task AnalyzeAsync_NonStatementFile_ThrowsValidation()
     {
         await using var context = TestContextFactory.Create();
-        var (accountId, fileId) = await SeedStatementAsync(context, Context.AccountFileType.Contract);
+        var (accountId, fileId) = await SeedStatementAsync(context, FileType.Contract);
         var service = CreateService(context, FakeProvider.Returning(), EnabledOptions());
 
         await Assert.ThrowsAsync<DomainValidationException>(() =>
@@ -935,6 +935,7 @@ public class FileAnalysisServiceTests
     {
         var fileId = (await StoredFileFixtures.StageFileAsync(
             context, TestFileStores.For(context).Writer, [1], name, uploadedByUserId: "user-1")).Id;
+        context.FileMetadata.Local.Single(f => f.Id == fileId).FileType = FileType.Statement;
         await context.SaveChangesAsync();
         context.AccountFiles.Add(new AccountFile
         {
@@ -942,7 +943,6 @@ public class FileAnalysisServiceTests
             FileMetadataId = fileId,
             AttachedByUserId = "user-1",
             AttachedAtUtc = DateTime.UtcNow,
-            FileType = Context.AccountFileType.Statement,
         });
         await context.SaveChangesAsync();
         return fileId;

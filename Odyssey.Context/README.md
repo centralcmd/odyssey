@@ -39,7 +39,7 @@ goes there, not into the entity's own file.
 ## Enums: a new entity uses the `Odyssey.Dtos` enum
 
 `Odyssey.Context` references `Odyssey.Dtos`, so an entity can hold a Dtos enum directly, as the newer modules
-(news, podcasts, instruments) do. **That is the rule for new code** (issue #718, DU-8). The 21 older pairs declared
+(news, podcasts, instruments) do. **That is the rule for new code** (issue #718, DU-8). The 16 older pairs declared
 in both projects (`AccountType`, `ContractType`, `Interval`, …) are mapped by `EnumMirror` and five Mapster configs,
 and kept equal by `EnumMirrorParityTests`, whose list of them **may only shrink**: a new pair fails it.
 
@@ -59,7 +59,7 @@ nothing stopping a write path that forgot to call either. One context makes them
 `OdysseyContext.ConfigureCrossModuleForeignKeys` declares them, and is the list. In outline: an optional
 finance reference to a `Contact` (counterparty, custodian, issuer, homeowners' association, analysis
 match) is `SET NULL`; `ContractParty.ContactId` is `CASCADE`; the journal attachment tables cascade with
-their `FileMetadata`; and `Contact.AvatarFileId` is `SET NULL`.
+their `FileMetadata`; and `Contact.AvatarFileId` and `FileMetadata.IssuedBy` are `SET NULL`.
 
 They are declared as relationships with **no navigation properties** (`HasOne<Contact>().WithMany()`),
 so the modules stay one-directional in the source — a finance entity still has no `Contact` to

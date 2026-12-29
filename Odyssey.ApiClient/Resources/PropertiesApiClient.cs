@@ -84,9 +84,6 @@ public interface IPropertiesApiClient
     /// <summary>Attaches a file already uploaded through the Files API. Needs properties.update + files.read.</summary>
     Task<ApiResult> AttachFileAsync(Guid propertyId, AttachPropertyFileRequest request, CancellationToken ct = default);
 
-    /// <summary>A full replacement of the type and validity metadata — a null date or issuer clears it.</summary>
-    Task<ApiResult> UpdateFileAsync(
-        Guid propertyId, Guid fileId, UpdatePropertyFileRequest request, CancellationToken ct = default);
 
     Task<ApiResult<ApiFile>> DownloadFileAsync(Guid propertyId, Guid fileId, CancellationToken ct = default);
 
@@ -233,10 +230,6 @@ public sealed class PropertiesApiClient(IOdysseyApi api) : IPropertiesApiClient
 
     public Task<ApiResult> AttachFileAsync(Guid propertyId, AttachPropertyFileRequest request, CancellationToken ct = default) =>
         api.SendAsync(HttpMethod.Post, Files(propertyId), request, ct);
-
-    public Task<ApiResult> UpdateFileAsync(
-        Guid propertyId, Guid fileId, UpdatePropertyFileRequest request, CancellationToken ct = default) =>
-        api.SendAsync(HttpMethod.Put, $"{Files(propertyId)}/{fileId}", request, ct);
 
     public Task<ApiResult<ApiFile>> DownloadFileAsync(Guid propertyId, Guid fileId, CancellationToken ct = default) =>
         api.GetFileAsync($"{Files(propertyId)}/{fileId}", "property-file", ct: ct);

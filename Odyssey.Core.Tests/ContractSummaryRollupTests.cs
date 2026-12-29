@@ -37,7 +37,7 @@ public class ContractSummaryRollupTests
             new FakeSystemSettingsLookup(), NullLogger<ContractPartyService>.Instance);
 
     private ContractFileService Files(OdysseyContext context) =>
-        new(context, TestContextFactory.ContactLookup(journal), new FakeTimeProvider(FixedToday),
+        new(context, new FakeTimeProvider(FixedToday),
             new FakeSystemSettingsLookup());
 
     private ContractSummaryService Summaries(OdysseyContext context) =>

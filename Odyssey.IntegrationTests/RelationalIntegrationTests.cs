@@ -23,7 +23,6 @@ using Odyssey.TestData;
 using Xunit;
 using CalendarEntity = Odyssey.Context.Calendar;
 using AccountType = Odyssey.Context.AccountType;
-using AccountFileType = Odyssey.Context.AccountFileType;
 using AnalyzerProvider = Odyssey.Context.AnalyzerProvider;
 using JobStatus = Odyssey.Context.FileAnalysisJobStatus;
 using ReviewStatus = Odyssey.Context.CandidateTransactionReviewStatus;
@@ -387,13 +386,12 @@ public class RelationalIntegrationTests(MariaDbFixture fixture)
                 SizeBytes = 3,
                 Sha256Hash = Guid.NewGuid().ToString("N"),
                 FinanceStoredObjectId = blobId,
+                IssuedBy = contactId,
                 UploadedAtUtc = DateTime.UtcNow,
             });
             await context.SaveChangesAsync();
 
-            // AccountFile.IssuedBy and FileAnalysisCandidateTransaction.MatchedContactId are the two
-            // SET NULL links that only ever had service-path coverage. The candidate hangs off a job,
-            // which hangs off the account file, so seeding the issuer covers both in one chain.
+            // The candidate's MatchedContactId hangs off a job, which hangs off the account file.
             context.AccountFiles.Add(new AccountFile
             {
                 Id = accountFileId,
@@ -401,8 +399,6 @@ public class RelationalIntegrationTests(MariaDbFixture fixture)
                 FileMetadataId = fileId,
                 AttachedByUserId = "integration-user",
                 AttachedAtUtc = DateTime.UtcNow,
-                FileType = AccountFileType.Statement,
-                IssuedBy = contactId,
             });
             await context.SaveChangesAsync();
 
@@ -442,7 +438,7 @@ public class RelationalIntegrationTests(MariaDbFixture fixture)
             // SET NULL: the rows survive with the reference cleared.
             Assert.Null((await context.Accounts.AsNoTracking().SingleAsync(a => a.AccountId == accountId)).CustodianId);
             Assert.Null((await context.Transactions.AsNoTracking().SingleAsync(x => x.TransactionId == transactionId)).ContactId);
-            Assert.Null((await context.AccountFiles.AsNoTracking().SingleAsync(f => f.Id == accountFileId)).IssuedBy);
+            Assert.Null((await context.FileMetadata.AsNoTracking().SingleAsync(f => f.Id == fileId)).IssuedBy);
             Assert.Null((await context.FileAnalysisCandidateTransactions.AsNoTracking()
                 .SingleAsync(c => c.Id == candidateId)).MatchedContactId);
 
@@ -637,6 +633,7 @@ public class RelationalIntegrationTests(MariaDbFixture fixture)
                 Id = fileId,
                 UploadedByUserId = "user-1",
                 FileName = "statement.pdf",
+                FileType = FileType.Statement,
                 ContentType = "application/pdf",
                 SizeBytes = 3,
                 Sha256Hash = "hash",
@@ -651,7 +648,6 @@ public class RelationalIntegrationTests(MariaDbFixture fixture)
                 FileMetadataId = fileId,
                 AttachedByUserId = "user-1",
                 AttachedAtUtc = DateTime.UtcNow,
-                FileType = AccountFileType.Statement,
             };
             context.AccountFiles.Add(accountFile);
             await context.SaveChangesAsync();
@@ -991,7 +987,6 @@ public class RelationalIntegrationTests(MariaDbFixture fixture)
                 ContractFileId = Guid.NewGuid(),
                 ContractId = contractId,
                 FileMetadataId = fileMetadataId,
-                FileType = Odyssey.Context.ContractFileType.Signed,
                 AttachedByUserId = "integration-user",
                 AttachedAtUtc = DateTime.UtcNow,
             });
@@ -1303,6 +1298,7 @@ public class RelationalIntegrationTests(MariaDbFixture fixture)
             Id = fileMetadataId,
             UploadedByUserId = "integration-user",
             FileName = name,
+            FileType = FileType.Statement,
             ContentType = "application/pdf",
             SizeBytes = 3,
             Sha256Hash = Guid.NewGuid().ToString("N"),
@@ -1318,7 +1314,6 @@ public class RelationalIntegrationTests(MariaDbFixture fixture)
             FileMetadataId = fileMetadataId,
             AttachedByUserId = "integration-user",
             AttachedAtUtc = DateTime.UtcNow,
-            FileType = AccountFileType.Statement,
         });
         return accountFileId;
     }

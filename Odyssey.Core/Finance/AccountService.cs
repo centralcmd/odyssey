@@ -5,10 +5,8 @@ using Odyssey.Core.Pagination;
 using Odyssey.Dtos;
 using Mapster;
 using Microsoft.EntityFrameworkCore;
-using ContextAccountFileType = Odyssey.Context.AccountFileType;
 using ContextAccountType = Odyssey.Context.AccountType;
 using DtoAccountType = Odyssey.Dtos.Finance.AccountType;
-using DtoAccountFileType = Odyssey.Dtos.Finance.AccountFileType;
 
 namespace Odyssey.Core.Finance;
 
@@ -30,13 +28,12 @@ public class AccountService
             AccountId = accountId,
             FileMetadataId = fileId,
             AttachedAtUtc = default,
-            FileType = ContextAccountFileType.Other,
         },
         ToDto = file => file.Adapt<ExistingAccountFile>(),
     };
 
     private OwnedFileLinks<AccountFile, ExistingAccountFile> FileLinks =>
-        fileLinks ??= new(context, FileSurface, contactLookup, timeProvider);
+        fileLinks ??= new(context, FileSurface, timeProvider);
 
     private OwnedFileLinks<AccountFile, ExistingAccountFile>? fileLinks;
 
@@ -564,24 +561,8 @@ public class AccountService
     /// Attaches an already-uploaded file to the account, or returns <c>null</c> when the account does not
     /// exist. A file already attached to it is a <see cref="DomainConflictException"/> (issue #287 H3).
     /// </summary>
-    public Task<ExistingAccountFile?> AttachFileToAccount(Guid accountId, Guid fileId, string userId, DtoAccountFileType fileType = DtoAccountFileType.Other, AttachAccountFileRequest? validity = null, CancellationToken cancellationToken = default) =>
-        FileLinks.Attach(accountId, fileId, userId, async (link, ct) =>
-        {
-            link.FileType = fileType.Adapt<ContextAccountFileType>();
-            await FileLinks.ApplyValidity(
-                link, validity?.ValidFrom, validity?.ValidTo, validity?.IssuedAt, validity?.IssuedBy, ct);
-        }, cancellationToken);
-
-    /// <summary>
-    /// Replaces an attached file's type and validity metadata. <c>false</c> when the account does not
-    /// exist or the file is not attached to it.
-    /// </summary>
-    public Task<bool> UpdateAccountFileType(Guid accountId, Guid fileId, UpdateAccountFileRequest request, CancellationToken cancellationToken = default) =>
-        FileLinks.Update(accountId, fileId, async (link, ct) =>
-        {
-            await FileLinks.ApplyValidity(link, request.ValidFrom, request.ValidTo, request.IssuedAt, request.IssuedBy, ct);
-            link.FileType = request.FileType.Adapt<ContextAccountFileType>();
-        }, cancellationToken);
+    public Task<ExistingAccountFile?> AttachFileToAccount(Guid accountId, Guid fileId, string userId, CancellationToken cancellationToken = default) =>
+        FileLinks.Attach(accountId, fileId, userId, cancellationToken);
 
     /// <summary>
     /// Removes the link row only. <c>false</c> when the account does not exist or the file is not

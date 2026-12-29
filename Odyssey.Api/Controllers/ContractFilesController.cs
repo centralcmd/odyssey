@@ -101,26 +101,6 @@ public sealed class ContractFilesController : ControllerBase
         return Ok(files);
     }
 
-    [HttpPut("{id}/files/{fileId}", Name = "UpdateContractFile")]
-    [Authorize(Policy = PermissionClaims.ContractsUpdate)]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
-    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
-    [EndpointSummary("Update an attached document's type and validity metadata.")]
-    [EndpointDescription("A full replacement: an omitted date or issuer clears the stored value. " +
-                      "fileType may not be omitted. files.read is deliberately not required — this " +
-                      "verb reads no file metadata and takes no file id the caller had not already " +
-                      "attached.")]
-    public async Task<IActionResult> UpdateFile(
-        [FromRoute(Name = "id")] Guid id,
-        [FromRoute(Name = "fileId")] Guid fileId,
-        [FromBody] UpdateContractFileRequest request, CancellationToken cancellationToken = default)
-    {
-        return await service.UpdateFile(id, fileId, request, cancellationToken)
-            ? NoContent()
-            : this.NotFoundProblem($"File ID {fileId} is not attached to contract ID {id}.");
-    }
-
     [HttpGet("{id}/files/{fileId}", Name = "DownloadContractFile")]
     [Authorize(Policy = PermissionClaims.ContractsRead)]
     [ProducesResponseType(StatusCodes.Status200OK)]

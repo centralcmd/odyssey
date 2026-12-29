@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Odyssey.Dtos;
 
 namespace Odyssey.Context.ModelConfiguration;
 
@@ -11,6 +12,14 @@ internal sealed class FileMetadataStorageConfiguration : IEntityTypeConfiguratio
 {
     public void Configure(EntityTypeBuilder<FileMetadata> entity)
     {
+        // Deliberately no CHECK on the type (issue #792 §4): the list is expected to grow, and each new member would
+        // otherwise be a migration. Other is the CLR default, so an unset type is left to the column default.
+        entity.Property(file => file.FileType)
+            .IsRequired()
+            .HasDefaultValue(FileType.Other)
+            .HasSentinel(FileType.Other)
+            .HasConversion<int>();
+
         entity.HasOne<StoredObject>()
             .WithMany()
             .HasForeignKey(f => f.FinanceStoredObjectId)

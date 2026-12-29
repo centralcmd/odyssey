@@ -104,7 +104,6 @@ public interface IAccountsApiClient
 
     Task<ApiResult> AttachFileAsync(Guid accountId, AttachAccountFileRequest request, CancellationToken ct = default);
 
-    Task<ApiResult> UpdateFileAsync(Guid accountId, Guid fileId, UpdateAccountFileRequest request, CancellationToken ct = default);
 
     Task<ApiResult> DetachFileAsync(Guid accountId, Guid fileId, CancellationToken ct = default);
 
@@ -252,9 +251,6 @@ public sealed class AccountsApiClient(IOdysseyApi api) : IAccountsApiClient
 
     public Task<ApiResult> AttachFileAsync(Guid accountId, AttachAccountFileRequest request, CancellationToken ct = default) =>
         api.SendAsync(HttpMethod.Post, Files(accountId), request, ct);
-
-    public Task<ApiResult> UpdateFileAsync(Guid accountId, Guid fileId, UpdateAccountFileRequest request, CancellationToken ct = default) =>
-        api.SendAsync(HttpMethod.Put, $"{Files(accountId)}/{fileId}", request, ct);
 
     public Task<ApiResult> DetachFileAsync(Guid accountId, Guid fileId, CancellationToken ct = default) =>
         api.SendAsync(HttpMethod.Delete, $"{Files(accountId)}/{fileId}", null, ct);

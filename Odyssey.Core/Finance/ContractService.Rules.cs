@@ -1,7 +1,6 @@
 using Mapster;
 using Microsoft.EntityFrameworkCore;
 using Odyssey.Context;
-using ContextContractFileType = Odyssey.Context.ContractFileType;
 using DtoAccountType = Odyssey.Dtos.Finance.AccountType;
 using DtoContractType = Odyssey.Dtos.Finance.ContractType;
 using Odyssey.Dtos.Finance;

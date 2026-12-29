@@ -4,10 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Odyssey.Context;
 using ContextContractType = Odyssey.Context.ContractType;
-using ContextContractFileType = Odyssey.Context.ContractFileType;
 using DtoAccountType = Odyssey.Dtos.Finance.AccountType;
 using DtoContractType = Odyssey.Dtos.Finance.ContractType;
-using DtoContractFileType = Odyssey.Dtos.Finance.ContractFileType;
 using Odyssey.Dtos.Finance;
 using Odyssey.Core.Pagination;
 using Odyssey.Dtos;
@@ -93,12 +91,7 @@ internal static class ContractProjection
         ContractFileId = file.ContractFileId,
         ContractId = file.ContractId,
         FileMetadata = file.FileMetadata!.Adapt<ExistingFileMetadata>(),
-        FileType = file.FileType.Adapt<DtoContractFileType>(),
         AttachedByUserId = file.AttachedByUserId,
         AttachedAtUtc = file.AttachedAtUtc,
-        ValidFrom = file.ValidFrom,
-        ValidTo = file.ValidTo,
-        IssuedAt = file.IssuedAt,
-        IssuedBy = file.IssuedBy,
     };
 }

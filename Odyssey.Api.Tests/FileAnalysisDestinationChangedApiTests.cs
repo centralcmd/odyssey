@@ -77,6 +77,7 @@ public class FileAnalysisDestinationChangedApiTests
         {
             Id = fileId,
             FileName = "statement.pdf",
+            FileType = Odyssey.Dtos.FileType.Statement,
             ContentType = "application/pdf",
             SizeBytes = 3,
             Sha256Hash = "hash",
@@ -89,7 +90,6 @@ public class FileAnalysisDestinationChangedApiTests
             AccountId = account.AccountId,
             FileMetadataId = fileId,
             AttachedAtUtc = DateTime.UtcNow,
-            FileType = Context.AccountFileType.Statement,
         };
         context.AccountFiles.Add(accountFile);
         var job = new FileAnalysisJob

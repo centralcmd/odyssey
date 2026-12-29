@@ -31,7 +31,4 @@ public class TaxStatementFile : IOwnedFileLink
 
     [Required]
     public required DateTime AttachedAtUtc { get; set; } = DateTime.UtcNow;
-
-    [Required]
-    public TaxStatementFileType FileType { get; set; } = TaxStatementFileType.Other;
 }

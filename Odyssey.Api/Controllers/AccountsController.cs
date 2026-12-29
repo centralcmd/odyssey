@@ -345,7 +345,7 @@ public sealed class AccountsController : ControllerBase
             return this.MissingUserProblem();
         }
 
-        var created = await accountService.AttachFileToAccount(accountId, request.FileId, userId, request.FileType, request, cancellationToken);
+        var created = await accountService.AttachFileToAccount(accountId, request.FileId, userId, cancellationToken);
         if (created is null)
         {
             return this.NotFoundProblem($"Account ID {accountId} not found.");
@@ -413,22 +413,6 @@ public sealed class AccountsController : ControllerBase
         }
 
         return AcceptedAtRoute("GetFileAnalysisJob", new { analysisJobId = result.AnalysisJobId }, result);
-    }
-
-    [HttpPut("{accountId}/files/{fileId}", Name = "UpdateAccountFile")]
-    [Authorize(Policy = PermissionClaims.AccountsUpdate)]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
-    [ProducesResponseType(StatusCodes.Status500InternalServerError, Type = typeof(ProblemDetails))]
-    [EndpointSummary("Update an attached file's document type.")]
-    public async Task<IActionResult> UpdateAccountFile(
-        [FromRoute(Name = "accountId")] Guid accountId,
-        [FromRoute(Name = "fileId")] Guid fileId,
-        [FromBody] UpdateAccountFileRequest request, CancellationToken cancellationToken = default)
-    {
-        return await accountService.UpdateAccountFileType(accountId, fileId, request, cancellationToken)
-            ? NoContent()
-            : this.NotFoundProblem($"File ID {fileId} is not attached to account ID {accountId}.");
     }
 
     [HttpDelete("{accountId}/files/{fileId}", Name = "DetachAccountFile")]

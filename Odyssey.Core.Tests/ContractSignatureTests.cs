@@ -52,7 +52,7 @@ public class ContractSignatureTests
             new Caps(), (logger is null ? NullLogger<ContractPartyService>.Instance : new ForwardingLogger<ContractPartyService>(logger)));
 
     private ContractFileService Files(OdysseyContext context, ILogger<ContractService>? logger = null) =>
-        new(context, TestContextFactory.ContactLookup(journal), new FakeTimeProvider(FixedToday),
+        new(context, new FakeTimeProvider(FixedToday),
             new Caps());
 
     private ContractSummaryService Summaries(OdysseyContext context, ILogger<ContractService>? logger = null) =>

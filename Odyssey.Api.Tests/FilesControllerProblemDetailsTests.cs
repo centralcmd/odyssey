@@ -66,7 +66,8 @@ public class FilesControllerProblemDetailsTests
     public async Task UpdateFileMetadata_WhenMissing_ReturnsNotFoundProblem()
     {
         await using var context = NewContext();
-        var controller = NewController(context);
+        var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "user-1")], "test"));
+        var controller = NewController(context, user);
 
         var result = await controller.UpdateFileMetadata(Guid.NewGuid(), new UpdateFileMetadataRequest { Description = "desc" });
 
@@ -96,7 +97,7 @@ public class FilesControllerProblemDetailsTests
             ContentType = "application/pdf",
         };
 
-        var result = await controller.UploadFile(file, FileUploadArea.Finance, description: null, CancellationToken.None);
+        var result = await controller.UploadFile(file, FileUploadArea.Finance, description: null, cancellationToken: CancellationToken.None);
 
         AssertProblem(result, StatusCodes.Status401Unauthorized);
     }

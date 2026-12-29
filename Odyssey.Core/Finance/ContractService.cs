@@ -4,7 +4,6 @@ using Odyssey.Context;
 using ContextContractType = Odyssey.Context.ContractType;
 using DtoAccountType = Odyssey.Dtos.Finance.AccountType;
 using DtoContractType = Odyssey.Dtos.Finance.ContractType;
-using DtoContractFileType = Odyssey.Dtos.Finance.ContractFileType;
 using Odyssey.Dtos.Finance;
 using Odyssey.Dtos;
 using Microsoft.Extensions.Logging;

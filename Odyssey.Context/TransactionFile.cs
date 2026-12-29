@@ -31,6 +31,4 @@ public class TransactionFile : IOwnedFileLink
 
     [Required]
     public required DateTime AttachedAtUtc { get; set; } = DateTime.UtcNow;
-
-    public TransactionFileType Type { get; set; } = TransactionFileType.Other;
 }

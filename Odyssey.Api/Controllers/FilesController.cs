@@ -44,7 +44,9 @@ public sealed class FilesController : ControllerBase
     [EndpointSummary("Upload a file")]
     [EndpointDescription(@"Upload a file with optional description. Returns file metadata. 'area' (Finance, Journal or Library) is
 required and only decides which folder on the file store holds the bytes (issue #448); it never affects who may read or
-link the file. There is no contacts area here: contact images go through the avatar endpoint.")]
+link the file. There is no contacts area here: contact images go through the avatar endpoint. 'fileType' (default Other),
+'validFrom', 'validTo', 'issuedAt' and 'issuedBy' (a contact id) are optional and describe the document wherever the file
+is attached.")]
     public async Task<IActionResult> UploadFile(
         //[FromForm] // The OpenAPI generator did not handle [FromForm] on IFormFile correctly, so we rely on the default binding behavior for multipart/form-data
         IFormFile file,
@@ -52,7 +54,13 @@ link the file. There is no contacts area here: contact images go through the ava
         // ContractPartyRequest.Role precedent); FileUploadArea has no 0 and no contacts member.
         [FromForm, Required, EnumDataType(typeof(FileUploadArea))] FileUploadArea? area,
         [FromForm, StringLength(256)] string? description,
-        CancellationToken cancellationToken)
+        // The document details (issue #792). Separate scalars, so the form can carry an issuer's id but never a contact.
+        [FromForm, EnumDataType(typeof(FileType))] FileType fileType = FileType.Other,
+        [FromForm] DateTime? validFrom = null,
+        [FromForm] DateTime? validTo = null,
+        [FromForm] DateTime? issuedAt = null,
+        [FromForm] Guid? issuedBy = null,
+        CancellationToken cancellationToken = default)
     {
         if (file is null)
         {
@@ -64,7 +72,16 @@ link the file. There is no contacts area here: contact images go through the ava
             return this.MissingUserProblem();
         }
 
-        var result = await fileService.UploadFileAsync(file.ToFileUpload(), area!.Value, userId, description, cancellationToken);
+        var details = new FileDetails
+        {
+            FileType = fileType,
+            ValidFrom = validFrom,
+            ValidTo = validTo,
+            IssuedAt = issuedAt,
+            IssuedBy = issuedBy,
+        };
+        var result = await fileService.UploadFileAsync(
+            file.ToFileUpload(), area!.Value, userId, description, details, cancellationToken);
         return CreatedAtAction(nameof(GetFileMetadata), new { id = result.Id }, result);
     }
 
@@ -147,13 +164,20 @@ link the file. There is no contacts area here: contact images go through the ava
     [ProducesResponseType(StatusCodes.Status403Forbidden, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status500InternalServerError, Type = typeof(ProblemDetails))]
     [EndpointSummary("Update file metadata")]
-    [EndpointDescription("Update metadata for a file (currently only description).")]
+    [EndpointDescription(@"Rename a file, replace its description, and edit its document details. 'details' is optional: absent or
+null leaves the stored details alone. When present it is a full replacement: an omitted date or issuer clears the stored
+value, and 'fileType' may not be omitted. The details show on every record the file is attached to.")]
     public async Task<IActionResult> UpdateFileMetadata(
         [FromRoute] Guid id,
         [FromBody] UpdateFileMetadataRequest request,
         CancellationToken cancellationToken = default)
     {
-        var updatedMetadata = await fileService.UpdateFileMetadataAsync(id, request, cancellationToken);
+        if (User.ActingUserId() is not { } userId)
+        {
+            return this.MissingUserProblem();
+        }
+
+        var updatedMetadata = await fileService.UpdateFileMetadataAsync(id, request, userId, cancellationToken);
 
         if (updatedMetadata is null)
         {

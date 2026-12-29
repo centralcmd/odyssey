@@ -133,6 +133,7 @@ public class FileAnalysisImportConcurrencyTests(MariaDbFixture fixture)
             Id = fileId,
             UploadedByUserId = UserId,
             FileName = "statement.pdf",
+            FileType = Odyssey.Dtos.FileType.Statement,
             ContentType = "application/pdf",
             SizeBytes = 3,
             Sha256Hash = Guid.NewGuid().ToString("N"),
@@ -146,7 +147,6 @@ public class FileAnalysisImportConcurrencyTests(MariaDbFixture fixture)
             FileMetadataId = fileId,
             AttachedByUserId = UserId,
             AttachedAtUtc = DateTime.UtcNow,
-            FileType = Odyssey.Context.AccountFileType.Statement,
         });
         context.FileAnalysisJobs.Add(new FileAnalysisJob
         {

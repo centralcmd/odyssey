@@ -18,7 +18,6 @@ using ContractType = Odyssey.Dtos.Finance.ContractType;
 // Both halves of the aligned pair are in scope here (Odyssey.Context for the seed, Odyssey.Dtos.Finance
 // for the wire), so the wire one is named explicitly — the same shape ContractType already needed.
 using ContractPartyRole = Odyssey.Dtos.Finance.ContractPartyRole;
-using ContractFileType = Odyssey.Dtos.Finance.ContractFileType;
 
 namespace Odyssey.Api.Tests;
 
@@ -1598,7 +1597,6 @@ public class ContractsApiTests(ContractsApiTests.Host host) : SharedApiHostTests
     private static AttachContractFileRequest AttachRequest(Guid fileId) => new()
     {
         FileMetadataId = fileId,
-        FileType = ContractFileType.Signed,
     };
 
     private static async Task<Guid> CreateAsync(HttpClient client, DateTime? start = null, DateTime? end = null)

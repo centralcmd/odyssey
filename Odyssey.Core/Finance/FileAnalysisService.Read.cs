@@ -216,7 +216,8 @@ public partial class FileAnalysisService
             At: job.TransferStartedAt ?? job.QueuedAt ?? job.StartedAt,
             RequestedByUserId: job.RequestedByUserId,
             User: null, // enriched by the API layer from RequestedByUserId
-            File: file is null ? null : new FileAnalysisAuditFile(file.Id, file.FileName, job.AccountFile!.FileType.ToString()),
+            // Not the live type: only a Statement can be queued, and a later edit must not rewrite what was sent.
+            File: file is null ? null : new FileAnalysisAuditFile(file.Id, file.FileName, nameof(FileType.Statement)),
             Account: account is null ? null : new FileAnalysisAuditAccount(account.Name, account.AccountNumber),
             Provider: job.AnalyzerProvider.ToString(),
             Model: job.AnalyzerModel,

@@ -4,10 +4,7 @@
 #pragma warning disable EF1002
 
 using Odyssey.Core.Locations;
-using System.Collections.Concurrent;
-using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Odyssey.Context;
 using Odyssey.Testing.FileStorage;
 using Odyssey.Core;
@@ -16,20 +13,19 @@ using Odyssey.Core.Journal;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Finance;
 using Xunit;
-using ContextPropertyFileType = Odyssey.Context.PropertyFileType;
 
 namespace Odyssey.IntegrationTests;
 
 /// <summary>
-/// The relational half of issue #210. AC 16: the four declared on-delete
-/// behaviours observed firing at the engine (property and file <c>CASCADE</c>; issuer and attaching user
+/// The relational half of issue #210. AC 16: the declared on-delete
+/// behaviours observed firing at the engine (property and file <c>CASCADE</c>; attaching user
 /// <c>SET NULL</c>), the property delete leaving the files themselves in place, and the unique
 /// <c>(PropertyId, FileMetadataId)</c> index.
 /// </summary>
 /// <remarks>
 /// None of this is observable on the fast tiers: the EF InMemory provider enforces no foreign keys and
-/// no unique indexes, runs no migrations, never invokes a <see cref="DbCommandInterceptor"/>, and
-/// <c>ContactReferenceGuard</c>'s statements are relational-only.
+/// no unique indexes and runs no migrations. The file's own issuer key is in
+/// <see cref="FileDetailsRelationalTests"/>.
 /// </remarks>
 [Collection(MariaDbCollection.Name)]
 public class PropertyFileRelationalTests(MariaDbFixture fixture)
@@ -66,7 +62,6 @@ public class PropertyFileRelationalTests(MariaDbFixture fixture)
         [
             new ForeignKeyRule("AttachedByUserId", "AspNetUsers", "SET NULL"),
             new ForeignKeyRule("FileMetadataId", "FileMetadata", "CASCADE"),
-            new ForeignKeyRule("IssuedBy", "Contacts", "SET NULL"),
             new ForeignKeyRule("PropertyId", "Properties", "CASCADE"),
         ], rules);
 
@@ -161,61 +156,6 @@ public class PropertyFileRelationalTests(MariaDbFixture fixture)
         Assert.True(await verify.Properties.AnyAsync(p => p.PropertyId == propertyId));
     }
 
-    /// <summary>
-    /// The guard statement bypassed entirely, so the DATABASE is what resolves the contact delete: the
-    /// issuer is nulled and the document kept, and the delete is neither refused nor cascading.
-    /// </summary>
-    [SkippableFact]
-    public async Task Deleting_the_issuing_contact_directly_nulls_the_issuer_and_keeps_the_document()
-    {
-        Skip.IfNot(fixture.Available, fixture.SkipReason);
-        await MigrateAsync();
-
-        Guid linkId, contactId;
-        await using (var context = NewContext())
-        {
-            await AttributionUsers.EnsureAsync(context, Attacher);
-            contactId = await SeedContactAsync(context);
-            linkId = await SeedLinkAsync(context, await SeedPropertyAsync(context, "Storgata 14"), await SeedFileAsync(context), contactId);
-
-            await context.Database.ExecuteSqlRawAsync($"DELETE FROM `Contacts` WHERE `ContactId` = '{contactId}'");
-        }
-
-        await using var verify = NewContext();
-        var row = await verify.PropertyFiles.AsNoTracking().SingleAsync(f => f.PropertyFileId == linkId);
-        Assert.Null(row.IssuedBy);
-        Assert.Equal(Anchor, row.ValidFrom);
-        Assert.Equal(Anchor.AddYears(1), row.ValidTo);
-        Assert.False(await verify.Contacts.AnyAsync(c => c.ContactId == contactId));
-    }
-
-    /// <summary>
-    /// The same through <see cref="ContactReferenceGuard"/>'s clear-and-cascade path, which runs inside the
-    /// contact-delete transaction before the contact row goes.
-    /// </summary>
-    [SkippableFact]
-    public async Task The_reference_guard_nulls_the_issuer_and_keeps_the_link_row()
-    {
-        Skip.IfNot(fixture.Available, fixture.SkipReason);
-        await MigrateAsync();
-
-        Guid linkId, contactId;
-        await using (var context = NewContext())
-        {
-            await AttributionUsers.EnsureAsync(context, Attacher);
-            contactId = await SeedContactAsync(context);
-            linkId = await SeedLinkAsync(context, await SeedPropertyAsync(context, "Storgata 14"), await SeedFileAsync(context), contactId);
-
-            await new ContactReferenceGuard(context).ClearAndCascadeReferencesAsync(contactId);
-        }
-
-        await using var verify = NewContext();
-        var row = await verify.PropertyFiles.AsNoTracking().SingleAsync(f => f.PropertyFileId == linkId);
-        Assert.Null(row.IssuedBy);
-        Assert.Equal(Anchor, row.ValidFrom);
-        Assert.True(await verify.Contacts.AnyAsync(c => c.ContactId == contactId));
-    }
-
     [SkippableFact]
     public async Task Deleting_the_attaching_user_nulls_the_attribution_and_keeps_the_document()
     {
@@ -237,7 +177,6 @@ public class PropertyFileRelationalTests(MariaDbFixture fixture)
         await using var verify = NewContext();
         var row = await verify.PropertyFiles.AsNoTracking().SingleAsync(f => f.PropertyFileId == linkId);
         Assert.Null(row.AttachedByUserId);
-        Assert.Equal(ContextPropertyFileType.Deed, row.FileType);
         Assert.Equal(Anchor, row.AttachedAtUtc);
     }
 
@@ -313,7 +252,7 @@ public class PropertyFileRelationalTests(MariaDbFixture fixture)
     // ── Helpers ──────────────────────────────────────────────────────────────
 
     private static PropertyFileService Service(OdysseyContext context) =>
-        new(context, new ContactLookup(context));
+        new(context);
 
     private static async Task<Guid> SeedPropertyAsync(OdysseyContext context, string name) =>
         (await new PropertyService(context, new ContactLookup(context)).Create(new NewProperty
@@ -344,82 +283,24 @@ public class PropertyFileRelationalTests(MariaDbFixture fixture)
         return metadata.Id;
     }
 
-    private static async Task<Guid> SeedContactAsync(OdysseyContext context)
-    {
-        var contact = new Contact
-        {
-            ContactId = Guid.NewGuid(),
-            ExternalUid = $"urn:uuid:{Guid.NewGuid()}",
-            NormalizedName = "KARTVERKET",
-            Type = ContactType.Organization,
-            OrganizationDetails = new() { LegalName = "Kartverket" },
-        };
-        context.Contacts.Add(contact);
-        await context.SaveChangesAsync();
-        return contact.ContactId;
-    }
-
-    private static PropertyFile NewLink(Guid propertyId, Guid fileId, Guid? issuedBy = null) => new()
+    private static PropertyFile NewLink(Guid propertyId, Guid fileId) => new()
     {
         PropertyFileId = Guid.NewGuid(),
         PropertyId = propertyId,
         FileMetadataId = fileId,
-        FileType = ContextPropertyFileType.Deed,
         AttachedByUserId = Attacher,
         AttachedAtUtc = Anchor,
-        ValidFrom = Anchor,
-        ValidTo = Anchor.AddYears(1),
-        IssuedAt = Anchor.AddDays(-14),
-        IssuedBy = issuedBy,
     };
 
-    private static async Task<Guid> SeedLinkAsync(OdysseyContext context, Guid propertyId, Guid fileId, Guid? issuedBy = null)
+    private static async Task<Guid> SeedLinkAsync(OdysseyContext context, Guid propertyId, Guid fileId)
     {
-        var link = NewLink(propertyId, fileId, issuedBy);
+        var link = NewLink(propertyId, fileId);
         context.PropertyFiles.Add(link);
         await context.SaveChangesAsync();
         return link.PropertyFileId;
     }
 
     private sealed record ForeignKeyRule(string ColumnName, string ReferencedTable, string DeleteRule);
-
-    /// <summary>Records the text of every command that reads, so the SQL itself can be asserted on.</summary>
-    private sealed class CommandRecorder : DbCommandInterceptor
-    {
-        private readonly ConcurrentQueue<string> commands = new();
-
-        public IReadOnlyCollection<string> Commands => commands;
-
-        public override InterceptionResult<DbDataReader> ReaderExecuting(
-            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result)
-        {
-            commands.Enqueue(command.CommandText);
-            return result;
-        }
-
-        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
-            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
-            CancellationToken cancellationToken = default)
-        {
-            commands.Enqueue(command.CommandText);
-            return ValueTask.FromResult(result);
-        }
-
-        public override InterceptionResult<object> ScalarExecuting(
-            DbCommand command, CommandEventData eventData, InterceptionResult<object> result)
-        {
-            commands.Enqueue(command.CommandText);
-            return result;
-        }
-
-        public override ValueTask<InterceptionResult<object>> ScalarExecutingAsync(
-            DbCommand command, CommandEventData eventData, InterceptionResult<object> result,
-            CancellationToken cancellationToken = default)
-        {
-            commands.Enqueue(command.CommandText);
-            return ValueTask.FromResult(result);
-        }
-    }
 
     // ── Fixture plumbing ───────────────────────────────────────────────────────
 
@@ -428,15 +309,8 @@ public class PropertyFileRelationalTests(MariaDbFixture fixture)
         await fixture.CreateMigratedDatabaseAsync(Database);
     }
 
-    private OdysseyContext NewContext(IInterceptor? interceptor = null)
-    {
-        var builder = new DbContextOptionsBuilder<OdysseyContext>()
-            .UseMySql(fixture.ConnectionStringFor(Database), ServerVersion.AutoDetect(fixture.OdysseyConnectionString));
-        if (interceptor is not null)
-        {
-            builder = builder.AddInterceptors(interceptor);
-        }
-
-        return new OdysseyContext(builder.Options);
-    }
+    private OdysseyContext NewContext() =>
+        new(new DbContextOptionsBuilder<OdysseyContext>()
+            .UseMySql(fixture.ConnectionStringFor(Database), ServerVersion.AutoDetect(fixture.OdysseyConnectionString))
+            .Options);
 }

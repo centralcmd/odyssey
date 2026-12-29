@@ -115,59 +115,6 @@ public class OwnedFileSurfaceRulesApiTests(OwnedFileSurfaceRulesApiTests.Host ho
         Assert.Equal(HttpStatusCode.NotFound, (await AttachAsync(client, surface, unknownOwner)).StatusCode);
     }
 
-    /// <summary>The three surfaces with an update verb answer one 404 for a file not attached to the owner.</summary>
-    [Theory]
-    [InlineData(Surface.Account)]
-    [InlineData(Surface.Contract)]
-    [InlineData(Surface.Property)]
-    public async Task UpdatingANeverAttachedFile_IsNotFound(Surface surface)
-    {
-        var factory = Factory.ForCaller(RolePermissions.AllClaims);
-        var seeded = await SeedAsync(factory, "application/pdf");
-        using var client = factory.CreateClient();
-
-        HttpContent body = surface switch
-        {
-            Surface.Account => JsonContent.Create(new UpdateAccountFileRequest { FileType = Odyssey.Dtos.Finance.AccountFileType.Other }),
-            Surface.Contract => JsonContent.Create(new UpdateContractFileRequest { FileType = Odyssey.Dtos.Finance.ContractFileType.Other }),
-            Surface.Property => JsonContent.Create(new UpdatePropertyFileRequest { FileType = Odyssey.Dtos.Finance.PropertyFileType.Deed }),
-            _ => throw new ArgumentOutOfRangeException(nameof(surface)),
-        };
-
-        Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsync(FileRoute(surface, seeded), body)).StatusCode);
-    }
-
-    /// <summary>
-    /// Request validation runs before the duplicate check, so an invalid re-attach is the 400 that names
-    /// what is wrong with the request, not a 409 that hides it.
-    /// </summary>
-    [Theory]
-    [InlineData(Surface.Account)]
-    [InlineData(Surface.Contract)]
-    [InlineData(Surface.Property)]
-    public async Task AnInvalidReattach_IsABadRequest_NotAConflict(Surface surface)
-    {
-        var factory = Factory.ForCaller(RolePermissions.AllClaims);
-        var seeded = await SeedAsync(factory, "application/pdf");
-        using var client = factory.CreateClient();
-        Assert.Equal(HttpStatusCode.Created, (await AttachAsync(client, surface, seeded)).StatusCode);
-
-        var from = new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc);
-        var inverted = from.AddDays(-1);
-        var response = surface switch
-        {
-            Surface.Account => await client.PostAsJsonAsync($"/api/accounts/{seeded.AccountId}/files",
-                new AttachAccountFileRequest { FileId = seeded.FileId, ValidFrom = from, ValidTo = inverted }),
-            Surface.Contract => await client.PostAsJsonAsync($"/api/contracts/{seeded.ContractId}/files",
-                new AttachContractFileRequest { FileMetadataId = seeded.FileId, ValidFrom = from, ValidTo = inverted }),
-            Surface.Property => await client.PostAsJsonAsync($"/api/properties/{seeded.PropertyId}/files",
-                new AttachPropertyFileRequest { FileMetadataId = seeded.FileId, ValidFrom = from, ValidTo = inverted }),
-            _ => throw new ArgumentOutOfRangeException(nameof(surface)),
-        };
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-    }
-
     /// <summary>
     /// The content-type policy differs by surface on purpose: account and transaction attachments are
     /// not documents and take no allow-list, so consolidating the rules must not have narrowed them.

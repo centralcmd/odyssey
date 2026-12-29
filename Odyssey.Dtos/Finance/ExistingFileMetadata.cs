@@ -1,6 +1,6 @@
 namespace Odyssey.Dtos.Finance;
 
-public sealed record ExistingFileMetadata
+public sealed record ExistingFileMetadata : IFileDetails
 {
     public required Guid Id { get; set; }
 
@@ -23,4 +23,18 @@ public sealed record ExistingFileMetadata
     public string? Description { get; set; }
 
     public required DateTime UploadedAtUtc { get; set; }
+
+    public FileType FileType { get; set; }
+
+    /// <summary>When the document takes effect. Optional.</summary>
+    public DateTime? ValidFrom { get; set; }
+
+    /// <summary>When the document expires. Optional.</summary>
+    public DateTime? ValidTo { get; set; }
+
+    /// <summary>Date the document was issued/signed. Optional.</summary>
+    public DateTime? IssuedAt { get; set; }
+
+    /// <summary>The issuing contact's id alone; its name needs <c>contacts.read</c>. Optional.</summary>
+    public Guid? IssuedBy { get; set; }
 }

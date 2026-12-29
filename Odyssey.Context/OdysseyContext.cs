@@ -221,22 +221,10 @@ public class OdysseyContext : IdentityDbContext<ApplicationUser>
             .HasForeignKey(details => details.HomeownerAssociationId)
             .OnDelete(DeleteBehavior.SetNull);
 
-        modelBuilder.Entity<AccountFile>()
+        modelBuilder.Entity<FileMetadata>()
             .HasOne<Contact>()
             .WithMany()
-            .HasForeignKey(accountFile => accountFile.IssuedBy)
-            .OnDelete(DeleteBehavior.SetNull);
-
-        modelBuilder.Entity<ContractFile>()
-            .HasOne<Contact>()
-            .WithMany()
-            .HasForeignKey(contractFile => contractFile.IssuedBy)
-            .OnDelete(DeleteBehavior.SetNull);
-
-        modelBuilder.Entity<PropertyFile>()
-            .HasOne<Contact>()
-            .WithMany()
-            .HasForeignKey(propertyFile => propertyFile.IssuedBy)
+            .HasForeignKey(file => file.IssuedBy)
             .OnDelete(DeleteBehavior.SetNull);
 
         modelBuilder.Entity<FileAnalysisCandidateTransaction>()

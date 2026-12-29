@@ -822,7 +822,18 @@ public sealed class RecipeService(
             var linkedIds = links.Select(a => a.FileId).ToList();
             var files = await context.FileMetadata.AsNoTracking()
                 .Where(f => linkedIds.Contains(f.Id))
-                .Select(f => new { f.Id, f.FileName, f.ContentType, f.SizeBytes })
+                .Select(f => new
+                {
+                    f.Id,
+                    f.FileName,
+                    f.ContentType,
+                    f.SizeBytes,
+                    f.FileType,
+                    f.ValidFrom,
+                    f.ValidTo,
+                    f.IssuedAt,
+                    f.IssuedBy,
+                })
                 .ToDictionaryAsync(f => f.Id, cancellationToken);
             dto.Attachments = links
                 .Where(a => files.ContainsKey(a.FileId))
@@ -837,6 +848,11 @@ public sealed class RecipeService(
                     ContentType = files[a.FileId].ContentType,
                     SizeBytes = files[a.FileId].SizeBytes,
                     CreatedAt = a.CreatedAt,
+                    FileType = files[a.FileId].FileType,
+                    ValidFrom = files[a.FileId].ValidFrom,
+                    ValidTo = files[a.FileId].ValidTo,
+                    IssuedAt = files[a.FileId].IssuedAt,
+                    IssuedBy = files[a.FileId].IssuedBy,
                 })
                 .ToList();
         }

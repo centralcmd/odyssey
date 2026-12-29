@@ -430,6 +430,7 @@ public class FileAnalysisTransferProvenanceTests
 
         var fileId = (await StoredFileFixtures.StageFileAsync(
             context, TestFileStores.For(context).Writer, [1, 2, 3], "statement.pdf", uploadedByUserId: "user-1")).Id;
+        context.FileMetadata.Local.Single(f => f.Id == fileId).FileType = Odyssey.Dtos.FileType.Statement;
         await context.SaveChangesAsync();
 
         context.AccountFiles.Add(new AccountFile
@@ -438,7 +439,6 @@ public class FileAnalysisTransferProvenanceTests
             FileMetadataId = fileId,
             AttachedByUserId = "user-1",
             AttachedAtUtc = DateTime.UtcNow,
-            FileType = Odyssey.Context.AccountFileType.Statement,
         });
         await context.SaveChangesAsync();
 

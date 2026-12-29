@@ -166,6 +166,7 @@ public class FileAnalysisQueueRelationalTests(MariaDbFixture fixture)
             Id = fileId,
             UploadedByUserId = UserId,
             FileName = "statement.pdf",
+            FileType = Odyssey.Dtos.FileType.Statement,
             ContentType = "application/pdf",
             SizeBytes = blobContent.Length,
             Sha256Hash = Convert.ToHexStringLower(SHA256.HashData(blobContent)),
@@ -181,7 +182,6 @@ public class FileAnalysisQueueRelationalTests(MariaDbFixture fixture)
             FileMetadataId = fileId,
             AttachedByUserId = UserId,
             AttachedAtUtc = DateTime.UtcNow,
-            FileType = Odyssey.Context.AccountFileType.Statement,
         });
         await context.SaveChangesAsync();
         context.ChangeTracker.Clear();

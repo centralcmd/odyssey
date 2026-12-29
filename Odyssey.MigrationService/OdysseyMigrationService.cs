@@ -20,6 +20,8 @@ public sealed class OdysseyMigrationService(
 
         // Read-only counts of what issue #665's migration discards, logged while it is still pending.
         await WeatherLinkPreflight.LogAsync(dbContext, logger, cancellationToken);
+        // Issue #792: the only record of the attachment details the migration discards, so a failure here stops it.
+        await FileDetailsPreflight.LogAsync(dbContext, logger, cancellationToken);
         await MigrationRunner.MigrateAsync(dbContext, cancellationToken);
         logger.LogInformation("OdysseyContext is migrated.");
     }

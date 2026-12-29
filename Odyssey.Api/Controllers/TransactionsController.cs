@@ -186,10 +186,7 @@ public sealed class TransactionsController : ControllerBase
             return this.MissingUserProblem();
         }
 
-        // An undefined Type never gets here over HTTP: [EnumDataType] on the request is a model-validation
-        // 400 (issue #287 M5). The mirror's fallback only matters for a direct, non-HTTP caller.
-        var fileType = EnumMirror.Convert(request.Type, Odyssey.Context.TransactionFileType.Other);
-        var created = await transactionService.AttachFileToTransaction(transactionId, request.FileId, userId, fileType, cancellationToken);
+        var created = await transactionService.AttachFileToTransaction(transactionId, request.FileId, userId, cancellationToken);
         if (created is null)
         {
             return this.NotFoundProblem($"Transaction ID {transactionId} not found.");
