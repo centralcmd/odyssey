@@ -24,6 +24,7 @@ public class OwnedEventTrackPagingTests : IAsyncLifetime
     private static readonly DateTime Newest = new(2025, 12, 1, 0, 0, 0, DateTimeKind.Utc);
 
     private readonly BunitContext _ctx = new();
+    private readonly List<(int Page, int Size)> _reads = [];
 
     public Task InitializeAsync()
     {
@@ -43,25 +44,32 @@ public class OwnedEventTrackPagingTests : IAsyncLifetime
     [InlineData(26, 2)]
     [InlineData(50, 3)]
     [InlineData(Total, 3)]
-    public void The_contract_origin_is_on_one_page_only(int above, int expectedPage)
+    public void The_contract_origin_is_on_one_page_only(int above, int expectedPage) =>
+        Assert.Equal([expectedPage], PagesWithOrigin(RenderContract(OriginAbove(above)), "Contract added"));
+
+    /// <summary>An event at exactly the record's time stays above it, on either side of a page break.</summary>
+    [Theory]
+    [InlineData(23, 1)]
+    [InlineData(24, 2)]
+    [InlineData(25, 2)]
+    public void An_event_at_the_origins_own_time_does_not_hide_it(int same, int expectedPage) =>
+        Assert.Equal([expectedPage], PagesWithOrigin(RenderContract(Newest.AddDays(-same)), "Contract added"));
+
+    [Fact]
+    public void Only_pages_after_the_first_read_the_event_before_them()
     {
-        var client = new Mock<IContractsApiClient>();
-        client
-            .Setup(c => c.ListEventsAsync(It.IsAny<Guid>(), null, null, null, null, null, null,
-                It.IsAny<int>(), It.IsAny<int>(), null, It.IsAny<CancellationToken>()))
-            .ReturnsAsync((Guid _, string? _, IReadOnlyCollection<string>? _, DateTime? _, DateTime? _, string? _, string? _,
-                int page, int size, ContractEventSource? _, CancellationToken _) =>
-                Page(page, size, at => new ExistingContractEvent { ContractId = Guid.Empty, ContractEventId = Guid.NewGuid(), Title = "Event", OccurredAt = at }));
-        _ctx.Services.AddSingleton(client.Object);
+        PagesWithOrigin(RenderContract(OriginAbove(10)), "Contract added");
 
-        var cut = _ctx.Render<ContractEventsSection>(p => p.Add(s => s.Contract, new ExistingContract
-        {
-            ContractId = Guid.NewGuid(),
-            Name = "Lease",
-            CreatedAtUtc = OriginAbove(above),
-        }));
+        Assert.Equal([(1, 25), (2, 25), (25, 1), (3, 25), (50, 1)], _reads);
+    }
 
-        Assert.Equal([expectedPage], PagesWithOrigin(cut, "Contract added"));
+    /// <summary>The events are still shown, and the origin stands where the page alone would place it.</summary>
+    [Fact]
+    public void A_failed_read_of_the_event_before_a_page_loses_nothing()
+    {
+        var cut = RenderContract(OriginAbove(10), failLookBack: true);
+
+        Assert.Equal([1, 2, 3], PagesWithOrigin(cut, "Contract added"));
     }
 
     [Theory]
@@ -89,6 +97,30 @@ public class OwnedEventTrackPagingTests : IAsyncLifetime
         }));
 
         Assert.Equal([expectedPage], PagesWithOrigin(cut, "Property added"));
+    }
+
+    private IRenderedComponent<ContractEventsSection> RenderContract(DateTime addedAt, bool failLookBack = false)
+    {
+        var client = new Mock<IContractsApiClient>();
+        client
+            .Setup(c => c.ListEventsAsync(It.IsAny<Guid>(), null, null, null, null, null, null,
+                It.IsAny<int>(), It.IsAny<int>(), null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Guid _, string? _, IReadOnlyCollection<string>? _, DateTime? _, DateTime? _, string? _, string? _,
+                int page, int size, ContractEventSource? _, CancellationToken _) =>
+            {
+                _reads.Add((page, size));
+                return failLookBack && size == 1
+                    ? ApiResult<PagedResult<ExistingContractEvent>>.Failure(new HttpRequestException("Down."))
+                    : Page(page, size, at => new ExistingContractEvent { ContractId = Guid.Empty, ContractEventId = Guid.NewGuid(), Title = "Event", OccurredAt = at });
+            });
+        _ctx.Services.AddSingleton(client.Object);
+
+        return _ctx.Render<ContractEventsSection>(p => p.Add(s => s.Contract, new ExistingContract
+        {
+            ContractId = Guid.NewGuid(),
+            Name = "Lease",
+            CreatedAtUtc = addedAt,
+        }));
     }
 
     private static DateTime OriginAbove(int index) => Newest.AddDays(-index).AddHours(12);

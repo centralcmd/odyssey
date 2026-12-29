@@ -3,8 +3,6 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using MudBlazor;
 using Odyssey.Client.Services;
-using Odyssey.ApiClient;
-using Odyssey.Dtos;
 using Odyssey.Dtos.Finance;
 
 namespace Odyssey.Client.Pages.Finance;
@@ -163,15 +161,11 @@ public partial class ContractEventsSection : IAsyncDisposable
 
         // Paging and a host-driven reload (a different owner, or a write) each start a read; only the
         // newest may land, or a slow earlier page overwrites the one the pager now names.
-        var response = await _listLoader.RunAsync(async ct =>
-        {
-            Task<ApiResult<PagedResult<ExistingContractEvent>>> Read(int page, int pageSize) =>
-                Contracts.ListEventsAsync(Contract.ContractId, page: page, pageSize: pageSize, ct: ct);
-
-            var events = Read(_page, PageSize);
-            var newer = OwnedEventTrack.ReadNewerThanPageAsync(_page, PageSize, Read, ev => ev.OccurredAt);
-            return (Events: await events, NewerOccurredAt: await newer);
-        });
+        var response = await _listLoader.RunAsync(ct => OwnedEventTrack.ReadPageAsync(
+            _page,
+            PageSize,
+            (page, pageSize) => Contracts.ListEventsAsync(Contract.ContractId, page: page, pageSize: pageSize, ct: ct),
+            ev => ev.OccurredAt));
         if (response.IsSuperseded)
         {
             return;

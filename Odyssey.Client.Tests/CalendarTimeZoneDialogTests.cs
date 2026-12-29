@@ -232,6 +232,23 @@ public class CalendarTimeZoneDialogTests
 
     // ── AC 1: default zone ───────────────────────────────────────────────────
 
+    /// <summary>The marker is on the group's label and hidden from a screen reader, so each input says it itself.</summary>
+    [Fact]
+    public async Task The_start_and_end_inputs_are_marked_required()
+    {
+        await using var h = new Harness();
+        h.Open(CalendarEventDialogMode.Create, new DateOnly(2026, 6, 4), new TimeSpan(9, 0, 0));
+
+        var dates = h.Cut.FindComponents<OdsDateField>().Where(d => d.Instance.AriaLabel is "Start date" or "End date").ToList();
+        Assert.Equal(2, dates.Count);
+        Assert.All(dates, d => Assert.Contains(h.Context.Ctx.JSInterop.Invocations["odsSetAttr"], i =>
+            Equals(i.Arguments[0], d.Find("input").Id) && Equals(i.Arguments[1], "aria-required") && Equals(i.Arguments[2], "true")));
+
+        var times = h.Cut.FindComponents<OdsTimeField>();
+        Assert.Equal(2, times.Count);
+        Assert.All(times, t => Assert.Equal("true", t.Find("input").GetAttribute("aria-required")));
+    }
+
     [Fact] // AC 1
     public async Task A_new_timed_event_defaults_to_the_browser_zone_shows_it_and_sends_it_with_the_wall_clock()
     {

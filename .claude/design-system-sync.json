@@ -1,6 +1,6 @@
 {
  "artifact": "https://claude.ai/artifact/VkrcragM9HGn1cXKkANizr",
- "version": "1798538534-c2e1",
+ "version": "1798542694-0d13",
  "syncedOn": "2026-12-29",
  "files": {
   "SKILL.md": "a715349a7234184a44070e2644179ea32a79f18dd0c9a8ca5174d36cf85f9ea0",
@@ -852,7 +852,7 @@
   "project/components/WizardSteps/WizardSteps.d.ts": "f2fd96d93fe9926cefbf79593f68d2436c77ab1880e193b75cb8019f95f9a127",
   "project/components/WizardSteps/preview.html": "c835796b0bfec506e619ca633fc1a194da873fb217b59136a68e232e21788601",
   "project/components/bundle.css": "277d56c085fddf15496306bb3e566547f072d78ea7ec52315b21f0deead1b0e7",
-  "project/components/bundle.js": "fe60c8ef589643631ce6b0b89def52adb953b260614a034d13e1cda1d0fa912c",
+  "project/components/bundle.js": "23eb506182b09a2dd34b0966e150494f88a299f029aa0d7bab6a8f1b54c9c5de",
   "project/components/index.d.ts": "72e834cf4cfc151e0f2d073a24624c6ccef9e7ccdec21d6594a6f352151def9e",
   "project/design-system.json": "e78f94b8b94078bcaebc2efbb1ba43179909fc2009682cf305d3a5a3008bea81",
   "project/docs/components-accounts.md": "6b2ab5a641f91c11b07e326b2c4c295a1fc4149411d89fe4589560f7919c7a4f",
@@ -992,7 +992,7 @@
   "project/ui_kits/web/AddBookModal.jsx": "acd2ab5199e9dfaddcc8a369ba8b64d3492f756ae72c7fd61e8a65980eb7daa1",
   "project/ui_kits/web/AddBudgetItemModal.jsx": "49c5ce3117b43069e646038b217f72dc5862cb69a576991f4d2c1caedf9fb664",
   "project/ui_kits/web/AddBudgetModal.jsx": "cef0bfaf3a925140541f809ad428711ad2a374845ba68dcd930057ada1ac3c92",
-  "project/ui_kits/web/AddCalendarEventModal.jsx": "7ff1f0101e07e352f713c839c0b9fc9acd042e0d7621bc733bd20cb01c729432",
+  "project/ui_kits/web/AddCalendarEventModal.jsx": "612fb3a1e8c7e2a1a1d7146300687d7173de204543b6c1dc95816aac5cc5d22d",
   "project/ui_kits/web/AddContractEventModal.jsx": "6e7249f604e9e25361142d74b30b6c1dd5fad57cea3f0fae61fac7249de53ce1",
   "project/ui_kits/web/AddContractFileModal.jsx": "911558b4a70e0f4d156b2af6e3036ae8cd5eff5ab61cbeb35625df5da5d59ed4",
   "project/ui_kits/web/AddContractModal.jsx": "2fc52d0ac14459a795180e14e300e1974a80de4d730694d9f3fdb1eb26dfd1ea",
