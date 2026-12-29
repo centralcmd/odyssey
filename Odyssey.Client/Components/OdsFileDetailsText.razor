@@ -1,0 +1,56 @@
+@*
+    OdsFileDetailsText — a file's document details as one line of muted text (Odyssey Design System ·
+    components/FileDetailsText), for the places with no room for OdsFilesTable's columns: the journal,
+    task and event file rows, and a file picked from Files in the attach dialog.
+
+        Valid Jan 1, 2026 – Dec 31, 2026 · Issued Jan 12, 2026 by Gjensidige
+
+    Unset parts are left out, and with nothing set it renders nothing. The dash of a period is read
+    inconsistently, so a screen reader gets "Valid from … to …". It states dates and never judges them:
+    no "expired", no colour. The dates are calendar dates, never shifted by time zone.
+*@
+
+@if (HasValidity || Issued is not null)
+{
+    <span class="odc-filedetails @Class">@if (ValidFrom is { } from && ValidTo is { } to)
+        {<span aria-hidden="true">Valid @OdsDates.LongUnpadded(from) – @OdsDates.LongUnpadded(to)</span><span class="sr-only">Valid from @OdsDates.LongUnpadded(from) to @OdsDates.LongUnpadded(to)</span>}
+        else if (ValidFrom is { } start)
+        {<text>Valid from @OdsDates.LongUnpadded(start)</text>}
+        else if (ValidTo is { } end)
+        {<text>Valid until @OdsDates.LongUnpadded(end)</text>}@if (HasValidity && Issued is not null)
+        {<text> · </text>}@Issued</span>
+}
+
+@code {
+    [Parameter] public DateTime? ValidFrom { get; set; }
+
+    [Parameter] public DateTime? ValidTo { get; set; }
+
+    [Parameter] public DateTime? IssuedAt { get; set; }
+
+    [Parameter] public Guid? IssuedBy { get; set; }
+
+    /// <summary>The caller's contacts, archived ones included.</summary>
+    [Parameter] public IReadOnlyList<Odyssey.Dtos.Journal.ExistingContact>? Contacts { get; set; }
+
+    [Parameter] public OdsContactsState ContactsState { get; set; } = OdsContactsState.Ready;
+
+    [Parameter] public string? Class { get; set; }
+
+    private bool HasValidity => ValidFrom is not null || ValidTo is not null;
+
+    private string? Issued
+    {
+        get
+        {
+            var issuer = OdsFileIssuer.Text(IssuedBy, Contacts, ContactsState);
+            return (IssuedAt, issuer) switch
+            {
+                (null, null) => null,
+                ({ } at, null) => $"Issued {OdsDates.LongUnpadded(at)}",
+                (null, _) => $"Issued by {issuer}",
+                ({ } at, _) => $"Issued {OdsDates.LongUnpadded(at)} by {issuer}",
+            };
+        }
+    }
+}

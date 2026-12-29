@@ -51,6 +51,9 @@ public partial class JournalEntryCard
     /// <summary>Detach a file from the entry. Unset = no Remove item on the file menus.</summary>
     [Parameter] public EventCallback<Guid>? OnRemoveFile { get; set; }
 
+    /// <summary>Raised with the id of an attached file that was deleted meanwhile, so the host reads the entry again.</summary>
+    [Parameter] public EventCallback<Guid> OnFileGone { get; set; }
+
     /// <summary>The batch weather for this entry, or null (none yet, none shown, or no <c>weather.read</c>).</summary>
     [Parameter] public JournalEntryWeatherItem? Weather { get; set; }
 
@@ -163,11 +166,16 @@ public partial class JournalEntryCard
     // The neighbour is resolved BEFORE the write: afterwards the removed row is gone with its position.
     private async Task RemoveFileAsync(Guid fileId)
     {
-        if (OnRemoveFile is not { } remove)
+        if (OnRemoveFile is { } remove)
         {
-            return;
+            await DropRowAsync(fileId, remove);
         }
+    }
 
+    private Task FileGoneAsync(Guid fileId) => DropRowAsync(fileId, OnFileGone);
+
+    private async Task DropRowAsync(Guid fileId, EventCallback<Guid> drop)
+    {
         var ids = (Attachments ?? []).Select(a => a.Id).ToList();
         var index = ids.IndexOf(fileId);
         if (index < 0)
@@ -183,7 +191,7 @@ public partial class JournalEntryCard
             _focusAfterRemoval = index > 0 ? JournalFileRows.MenuId(FilesListId, ids[index - 1]) : null;
         }
 
-        await remove.InvokeAsync(fileId);
+        await drop.InvokeAsync(fileId);
         _pendingFocus = true;
     }
 

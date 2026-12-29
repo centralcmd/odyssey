@@ -1,10 +1,13 @@
 using Microsoft.AspNetCore.Components;
 using Odyssey.Client.Components;
+using Odyssey.Dtos.Finance;
+using Odyssey.Dtos.Journal;
 
 namespace Odyssey.Client.Pages.Attachments;
 
-/// <summary>A file the From Files tab may offer: the five fields every listing serves.</summary>
-public sealed record DocumentSourceFile(Guid Id, string FileName, string ContentType, long SizeBytes, DateTime UploadedAtUtc);
+/// <summary>A file the From Files tab may offer. <paramref name="Details"/> is null where the listing serves none.</summary>
+public sealed record DocumentSourceFile(
+    Guid Id, string FileName, string ContentType, long SizeBytes, DateTime UploadedAtUtc, IFileDetails? Details = null);
 
 /// <summary>Why a From Files row can or cannot be picked.</summary>
 public enum DocumentSourceState
@@ -45,11 +48,18 @@ public partial class DocumentSourcePanel
 
     [Parameter] public string? Accept { get; set; }
 
-    [Parameter] public IReadOnlyList<OdsFileKind>? Kinds { get; set; }
+    /// <summary>
+    /// The document type and its details: a picker and fields per upload, text on a stored file. Off for a surface whose
+    /// files are only read (the recipe import).
+    /// </summary>
+    [Parameter] public bool CollectDetails { get; set; }
+
+    /// <summary>Contacts that name a stored file's issuer, and how the read of them went.</summary>
+    [Parameter] public IReadOnlyList<ExistingContact>? Contacts { get; set; }
+
+    [Parameter] public OdsContactsState ContactsState { get; set; }
 
     [Parameter] public Func<string, string>? GuessKind { get; set; }
-
-    [Parameter] public string DefaultKind { get; set; } = "Other";
 
     [Parameter] public string? UploadHint { get; set; }
 
@@ -81,9 +91,6 @@ public partial class DocumentSourcePanel
 
     /// <summary>A content type in words for a row's meta line and its reason; the short type by default.</summary>
     [Parameter] public Func<string?, string>? TypeLabel { get; set; }
-
-    /// <summary>What a picked row shows under it (a document type, the validity fields).</summary>
-    [Parameter] public RenderFragment<DocumentSourceFile>? PickedExtra { get; set; }
 
     [Parameter] public RenderFragment? Footnote { get; set; }
 
@@ -117,6 +124,9 @@ public partial class DocumentSourcePanel
             ? DocumentSourceState.AtCap
             : state;
     }
+
+    private string? DocumentTypeOf(DocumentSourceFile file) =>
+        CollectDetails && file.Details is { } details ? $"{OdsTypeRegistries.FileTypeOf(details.FileType).Label} · " : null;
 
     private string TypeLabelOf(string? contentType) => TypeLabel?.Invoke(contentType) ?? ContentTypeShort(contentType);
 

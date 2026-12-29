@@ -5,15 +5,20 @@
 @inject ISnackbar Snackbar
 @inject IClipboardService Clipboard
 @inject IJSRuntime JsRuntime
+@inject IFileDetailsEditor Editor
+@implements IDisposable
 
 @*
     JournalFileRows — a journal entry's attachments as one row per file, unfolded in place by the
     card's footer count. Replaces the framed OdsFilesTable: the entry card is always open and has
     nowhere to put a table, and a sortable header row with column rhythm does not survive at card
-    width. Each row still carries FilesTable's own field set (kind glyph, name, kind chip, size,
-    upload date, ⋯ menu), so a kind reads identically across surfaces. Never paginated, by decision.
+    width. Each row still carries FilesTable's own field set (type glyph, name, type chip, size,
+    upload date, ⋯ menu), so a type reads identically across surfaces, and the file's document details
+    on a second line when any is set. Never paginated, by decision.
 
-    The kind glyph is decorative: the kind is also stated as a chip beside it.
+    The type glyph is decorative: the type is also stated as a chip beside it. "Edit" opens the shared
+    Edit file dialog; it changes the FILE, so it follows the caller's files claims alone and is offered
+    where the record itself is read-only.
 
     Removing a file destroys the very menu that had focus. The HOST returns focus, not this component:
     removing the last row unmounts this component altogether, so the thing that lands focus afterwards
@@ -23,26 +28,33 @@
 <div class="jec-files @(SingleColumn ? "one-col" : null)" id="@Id">
     @foreach (var f in Attachments)
     {
-        var kind = KindLabel(f.ContentType);
-        var meta = KindMeta(kind);
+        var type = OdsTypeRegistries.FileTypeOf(f.FileType);
         <div class="jec-file" @key="f.Id">
-            <span class="jec-file-ic" style="@($"background:{meta.Soft};color:{OdsGlyphInk.Glyph(meta.Color)};")">
-                <span class="material-icons" aria-hidden="true">@meta.Icon</span>
+            <span class="jec-file-ic" style="@($"background:{type.Soft};color:{OdsGlyphInk.Glyph(type.Color)};")">
+                <span class="material-icons" aria-hidden="true">@type.Icon</span>
             </span>
             <span class="jec-file-name" title="@f.FileName">@f.FileName</span>
-            @* The kind's own colour on the chip as well as the well, the way the design system's file
-               row carries it — the kind then reads twice, in the glyph and in the label. *@
-            <OdsChip Bg="@meta.Soft" Fg="@(OdsGlyphInk.Text(meta.Color))">@kind</OdsChip>
+            <OdsChip Bg="@type.Soft" Fg="@(OdsGlyphInk.Text(type.Color))">@type.Label</OdsChip>
             <span class="jec-file-size mono">@FormatSize(f.SizeBytes)</span>
-            @* The size carries its unit, and the kind its own word; the date is the one bare value, so
+            @* The size carries its unit, and the type its own word; the date is the one bare value, so
                it says what it is for a reader who cannot see the column it sits in. *@
             <span class="jec-file-up"><span class="sr-only">Uploaded </span>@(f.UploadedAtUtc == default ? Unknown : OdsDates.LongUnpadded(f.UploadedAtUtc.ToLocalTime()))</span>
             <span class="je-cardmenu" id="@MenuId(Id, f.Id)">
                 <OdsMenu Items="BuildMenu(f)" AriaLabel="@($"Actions for file {f.FileName}")" />
             </span>
+            <OdsFileDetailsText Class="jec-file-details" ValidFrom="f.ValidFrom" ValidTo="f.ValidTo" IssuedAt="f.IssuedAt"
+                                IssuedBy="f.IssuedBy" Contacts="Editor.Contacts" ContactsState="Editor.ContactsState" />
         </div>
     }
 </div>
+
+@if (_edited is { } edited)
+{
+    <OdsFilesEditDialog @key="_editKey" Editor="Editor" FileId="edited.Id" FileName="@edited.FileName"
+                        @bind-Open="_editOpen"
+                        ReturnFocusToId="@($"{MenuId(Id, edited.Id)} {ReturnFocusFallbackId}")"
+                        OnSaved="SavedAsync" OnMissing="@(() => OnFileGone.InvokeAsync(edited.Id))" />
+}
 
 @code {
     /// <summary>Hydrated metadata for the entry's attachment files (dangling / no-access ids omitted by the host).</summary>
@@ -52,6 +64,21 @@
 
     /// <summary>Raised with the file id when the caller detaches a file from the entry. Unset = no Remove item.</summary>
     [Parameter] public EventCallback<Guid>? OnRemove { get; set; }
+
+    /// <summary>
+    /// The host's polite announcer. Set it where the rows sit inside another dialog: a save is then announced there, with
+    /// no toast, which would land outside the modal.
+    /// </summary>
+    [Parameter] public EventCallback<string> OnAnnounce { get; set; }
+
+    /// <summary>
+    /// Raised with the id of a file that turned out to be deleted when its Edit dialog closes. The host drops the row and
+    /// returns focus, as it does for a removal.
+    /// </summary>
+    [Parameter] public EventCallback<Guid> OnFileGone { get; set; }
+
+    /// <summary>Where focus goes when the edited row's menu is gone; the control that opened or fills the list.</summary>
+    [Parameter] public string? ReturnFocusFallbackId { get; set; }
 
     /// <summary>The list's DOM id — the card's disclosure button points at it with aria-controls.</summary>
     [Parameter] public string? Id { get; set; }
@@ -69,23 +96,57 @@
     /// </summary>
     public static string MenuId(string? listId, Guid fileId) => $"{listId ?? "jec-files"}-menu-{fileId}";
 
-    private static string KindLabel(string contentType) => contentType switch
-    {
-        var t when t.StartsWith("image/", StringComparison.OrdinalIgnoreCase) => "Image",
-        "application/pdf" => "PDF",
-        "application/epub+zip" => "E-book",
-        var t when t.StartsWith("text/", StringComparison.OrdinalIgnoreCase) => "Text",
-        _ => "File",
-    };
+    private FileMetadataResponse? _edited;
+    private Guid _editKey;
+    private bool _editOpen;
+    private bool _disposed;
 
-    private static OdsFileKindMeta KindMeta(string kind) => kind switch
+    protected override async Task OnInitializedAsync()
     {
-        "Image" => new OdsFileKindMeta("image", "var(--sea-400)", "var(--info-soft)"),
-        "PDF" => new OdsFileKindMeta("picture_as_pdf", "var(--finance-expense)", "var(--finance-expense-soft)"),
-        "E-book" => new OdsFileKindMeta(OdsTypeRegistries.EbookKind.Icon, OdsTypeRegistries.EbookKind.Color, OdsTypeRegistries.EbookKind.Soft),
-        "Text" => new OdsFileKindMeta("description", "var(--mud-palette-text-secondary)", "var(--mud-palette-action-default-hover)"),
-        _ => new OdsFileKindMeta("insert_drive_file", "var(--mud-palette-text-secondary)", "var(--mud-palette-action-default-hover)"),
-    };
+        Editor.Changed += Refresh;
+        Editor.FileUpdated += ApplyUpdate;
+        await Editor.InitializeAsync();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        Editor.ToastOnSave = !OnAnnounce.HasDelegate;
+        // Contacts are read only when there is an issuer to name.
+        if (Editor.ContactsState == OdsContactsState.Pending && Attachments.Any(f => f.IssuedBy is not null))
+        {
+            await Editor.LoadContactsAsync();
+        }
+    }
+
+    private void ApplyUpdate(FileMetadataResponse updated)
+    {
+        Attachments.Apply(updated);
+        Refresh();
+    }
+
+    private void Refresh() => InvokeAsync(() =>
+    {
+        if (!_disposed)
+        {
+            StateHasChanged();
+        }
+    });
+
+    private void OpenEdit(FileMetadataResponse f)
+    {
+        _edited = f;
+        _editKey = Guid.NewGuid();
+        _editOpen = true;
+    }
+
+    private Task SavedAsync(FileMetadataResponse _) => OnAnnounce.InvokeAsync(Odyssey.Client.Services.FileDetailsEditor.SavedText);
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Editor.Changed -= Refresh;
+        Editor.FileUpdated -= ApplyUpdate;
+    }
 
     /// <summary>
     /// What a row shows for a field its source could not supply (issue #522 v4 "Defensive mapping"): a calendar link's
@@ -120,6 +181,11 @@
     private IReadOnlyList<OdsMenuItem> BuildMenu(FileMetadataResponse f)
     {
         var menu = new List<OdsMenuItem>();
+        if (Editor.CanEdit)
+        {
+            menu.Add(new OdsMenuItem { Icon = "edit", Label = "Edit", OnClick = EventCallback.Factory.Create(this, () => OpenEdit(f)) });
+        }
+
         if (CanDownload)
         {
             menu.Add(new OdsMenuItem

@@ -5,7 +5,8 @@
     surface that already is a dialog (the AI recipe import composer, issue #604) shows it inline instead of
     opening a dialog on top. The host owns the tab, the upload rows and the picked set and gets every change
     back; the panel owns only its search box. With Counts, each tab's label carries how many files it holds,
-    so what was chosen on one tab stays in sight from the other.
+    so what was chosen on one tab stays in sight from the other. CollectDetails turns the document type and the
+    detail fields on for an upload, and shows a stored file's own as text: attaching never edits a file.
 *@
 
 <div class="dsp">
@@ -19,8 +20,8 @@
     {
         <OdsFileUpload Files="Uploads" FilesChanged="OnUploadsChanged"
                        Accept="@Accept"
-                       Kinds="Kinds" ShowKinds="@(Kinds is not null)"
-                       GuessKind="GuessKind" DefaultKind="@DefaultKind"
+                       ShowKinds="CollectDetails"
+                       GuessKind="GuessKind"
                        Error="@Error"
                        Hint="@UploadHint"
                        RenderFileExtra="@RenderFileExtra" />
@@ -61,17 +62,19 @@
                                 <span class="prop-lib-ic"><OdsMIcon Name="@ContentTypeIcon(file.ContentType)" Size="16" /></span>
                                 <span class="prop-lib-text">
                                     <span class="prop-lib-name">@file.FileName</span>
-                                    <span class="prop-lib-meta">@TypeLabelOf(file.ContentType) · @OdsFileUploadDefaults.FmtSize(file.SizeBytes) · uploaded @OdsDates.Long(file.UploadedAtUtc)</span>
+                                    <span class="prop-lib-meta">@DocumentTypeOf(file)@TypeLabelOf(file.ContentType) · @OdsFileUploadDefaults.FmtSize(file.SizeBytes) · uploaded @OdsDates.Long(file.UploadedAtUtc)</span>
+                                    @if (CollectDetails && file.Details is { } details)
+                                    {
+                                        <OdsFileDetailsText ValidFrom="details.ValidFrom" ValidTo="details.ValidTo"
+                                                            IssuedAt="details.IssuedAt" IssuedBy="details.IssuedBy"
+                                                            Contacts="Contacts" ContactsState="ContactsState" />
+                                    }
                                 </span>
                                 @if (ReasonOf(state, file) is { } reason)
                                 {
                                     <span class="prop-lib-reason">@reason</span>
                                 }
                             </button>
-                            @if (picked && PickedExtra is not null)
-                            {
-                                <div class="prop-lib-extra">@PickedExtra(file)</div>
-                            }
                         </div>
                     }
                 </div>

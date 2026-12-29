@@ -291,16 +291,6 @@ public partial class ContractsPage
     /// unchanged — pulling the contract, the list and the summary back down for it would be three
     /// requests to observe a one-row change the list endpoint already returned.
     /// </summary>
-    private void ApplyContractFiles(Guid id, List<ExistingContractFile> files)
-    {
-        if (_details.TryGetValue(id, out var contract))
-        {
-            contract.Files = files;
-        }
-
-        StateHasChanged();
-    }
-
     private async Task ReloadContract(Guid id)
     {
         var contract = await Contracts.GetAsync(id);

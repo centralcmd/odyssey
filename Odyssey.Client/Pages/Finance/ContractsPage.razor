@@ -347,8 +347,7 @@
                                                 OnAddParty="@(() => AddParty(c.ContractId))"
                                                 OnEditScope="@(() => EditScopeClicked(c))"
                                                 OnAnnounce="@(m => Announce(m))"
-                                                OnChanged="@(() => ReloadContract(c.ContractId))"
-                                                OnFilesRefreshed="@(files => ApplyContractFiles(c.ContractId, files))">
+                                                OnChanged="@(() => ReloadContract(c.ContractId))">
                                 <Schedule>
                                     <ContractScheduleSection Contract="detail"
                                                              View="@_schedules.View(c.ContractId)"
@@ -427,10 +426,7 @@
     <AttachDocumentsDialog Area="Odyssey.Dtos.FileUploadArea.Finance" @key="_uploadKey"
                            @bind-Open="_uploadOpen"
                            Subtitle="Keep a draft, the signed agreement, an amendment, or correspondence with this contract. Files stay in Files; attaching links them here."
-                           Kinds="OdsTypeRegistries.ContractFileTypes"
                            GuessKind="AttachDocumentRequests.ContractGuess"
-                           DefaultKind="@nameof(ContractFileType.Signed)"
-                           Validity="true"
                            RestrictToDocumentTypes="true"
                            SurfaceMaxMegabytes="ContractSurfaceMaxMegabytes"
                            AttachedIds="@([.. _uploadContract.Files.Select(f => f.FileMetadata.Id)])"

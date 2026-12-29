@@ -28,12 +28,16 @@ public partial class OdsTypeSelect
     [Parameter] public string Placeholder { get; set; } = "Select type…";
 
     /// <summary>Accessible name for the trigger when used without a visible <see cref="Label"/>
-    /// (e.g. the compact inline file-kind picker). Rendered as aria-label on the trigger button.</summary>
+    /// (e.g. the compact inline file-type picker). The trigger is then named "{chosen type}, {this}", so the
+    /// name starts with the text it shows (WCAG 2.5.3).</summary>
     [Parameter] public string? AriaLabel { get; set; }
 
     [Parameter] public string? Help { get; set; }
 
     [Parameter] public string? Error { get; set; }
+
+    /// <inheritdoc cref="OdsFieldShell.ErrorIsAlert"/>
+    [Parameter] public bool ErrorIsAlert { get; set; } = true;
 
     [Parameter] public bool Required { get; set; }
 
@@ -63,6 +67,10 @@ public partial class OdsTypeSelect
     private string _typeahead = string.Empty;
     private DateTime _typeaheadAt;
 
+    // A Space typed as part of a typeahead still activates the focused button on key-up; this makes
+    // that one keyboard click a no-op.
+    private bool _spaceTyped;
+
     protected override void OnInitialized() => FieldId = Id ?? $"odc-typesel-{Guid.NewGuid():N}";
 
     /// <summary>Every option in render order — the index space the keyboard roves over.</summary>
@@ -70,6 +78,17 @@ public partial class OdsTypeSelect
         Groups is not null ? [.. Groups.SelectMany(g => g.Items)] : Types;
 
     private OdsTypeOption? Selected => Ordered.FirstOrDefault(o => o.Key == Value);
+
+    private string? TriggerName
+    {
+        get
+        {
+            var chosen = Selected?.Label ?? Placeholder;
+            return !string.IsNullOrEmpty(AriaLabel) ? $"{chosen}, {AriaLabel}"
+                : !string.IsNullOrEmpty(Label) ? $"{Label}, {chosen}"
+                : null;
+        }
+    }
 
     private string RequiredId => $"{FieldId}-req";
 
@@ -111,29 +130,46 @@ public partial class OdsTypeSelect
         if (open)
         {
             _typeahead = string.Empty;
+            _spaceTyped = false;
         }
     }
 
     private async Task OnOptionKeyAsync(KeyboardEventArgs e, OdsTypeOption option)
     {
+        _spaceTyped = false;
         var index = IndexOf(option.Key);
         if (_popup is not null && await _popup.RowKeyDownAsync(e, index))
         {
             return;
         }
-        // Enter and Space are the button's own activation, which reaches PickAsync.
-        if (e.Key.Length == 1 && e.Key != " " && !e.CtrlKey && !e.MetaKey && !e.AltKey)
+        // Enter and Space are the button's own activation, which reaches PickAsync — except a Space that
+        // continues a running typeahead ("tax return").
+        if (e.Key.Length == 1 && (e.Key != " " || TypeaheadRunning) && !e.CtrlKey && !e.MetaKey && !e.AltKey)
         {
+            _spaceTyped = e.Key == " ";
             await TypeaheadAsync(e.Key, index);
         }
+    }
+
+    private bool TypeaheadRunning =>
+        _typeahead.Length > 0 && (DateTime.UtcNow - _typeaheadAt).TotalMilliseconds < TypeaheadWindowMs;
+
+    private Task OnOptionClickAsync(MouseEventArgs e, OdsTypeOption option)
+    {
+        // Detail is 0 for a click a key made; a pointer click always picks.
+        if (_spaceTyped && e.Detail == 0)
+        {
+            _spaceTyped = false;
+            return Task.CompletedTask;
+        }
+
+        return PickAsync(option);
     }
 
     private async Task TypeaheadAsync(string character, int from)
     {
         var now = DateTime.UtcNow;
-        _typeahead = (now - _typeaheadAt).TotalMilliseconds < TypeaheadWindowMs
-            ? _typeahead + character
-            : character;
+        _typeahead = TypeaheadRunning ? _typeahead + character : character;
         _typeaheadAt = now;
 
         var ordered = Ordered;

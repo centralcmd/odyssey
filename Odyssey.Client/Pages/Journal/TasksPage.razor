@@ -156,7 +156,8 @@
                                                  OnStatus="@(s => SetStatus(t, s))" OnEdit="OpenEdit" OnExport="ExportTaskAsync" OnArchive="ArchiveTask"
                                                  OnDelete="ConfirmDelete" OnCopyId="CopyId"
                                      CanAttach="CanAttachFiles" CanDownload="_canReadFiles" OnAttach="OpenAttach"
-                                     LoadFiles="LoadFiles" OnRemoveFile="@(fileId => RemoveFile(t, fileId))" />
+                                     LoadFiles="LoadFiles" OnRemoveFile="@(fileId => RemoveFile(t, fileId))"
+                                     OnFileGone="@(_ => ReloadTask(t.JournalTaskId))" />
                                 }
                             </div>
                         </div>
@@ -175,7 +176,8 @@
                                      OnStatus="@(s => SetStatus(t, s))" OnEdit="OpenEdit" OnExport="ExportTaskAsync" OnArchive="ArchiveTask"
                                      OnDelete="ConfirmDelete" OnCopyId="CopyId"
                                      CanAttach="CanAttachFiles" CanDownload="_canReadFiles" OnAttach="OpenAttach"
-                                     LoadFiles="LoadFiles" OnRemoveFile="@(fileId => RemoveFile(t, fileId))" />
+                                     LoadFiles="LoadFiles" OnRemoveFile="@(fileId => RemoveFile(t, fileId))"
+                                     OnFileGone="@(_ => ReloadTask(t.JournalTaskId))" />
                     }
                     @if (_canCreate)
                     {

@@ -145,20 +145,6 @@ public static class RecipeFormat
         n >= (int)Math.Ceiling(cap * 0.8) ? $"{n} of {cap} {plural ?? singular + "s"}" : Count(n, singular, plural);
 
     /// <summary>The file KIND from a content type — a recipe file carries no document type (the Books rule).</summary>
-    public static (string Label, string Icon) FileKind(string? contentType)
-    {
-        var ct = contentType ?? string.Empty;
-        return ct switch
-        {
-            "application/pdf" => ("PDF", "picture_as_pdf"),
-            _ when ct.StartsWith("image/", StringComparison.OrdinalIgnoreCase) => ("Image", "image"),
-            _ when ct.Contains("wordprocessingml", StringComparison.OrdinalIgnoreCase) || ct.Contains("msword", StringComparison.OrdinalIgnoreCase)
-                => ("Word document", "description"),
-            "text/plain" => ("Text", "notes"),
-            _ => ("File", "draft"),
-        };
-    }
-
     /// <summary>Sections in first-appearance order; consecutive rows with the same section form a group.</summary>
     public static IReadOnlyList<(string? Section, IReadOnlyList<(T Row, int Index)> Rows)> Groups<T>(
         IReadOnlyList<T> rows, Func<T, string?> section)

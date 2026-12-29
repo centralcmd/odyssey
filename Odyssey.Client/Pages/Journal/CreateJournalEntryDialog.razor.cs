@@ -97,7 +97,15 @@ public partial class CreateJournalEntryDialog
             foreach (var a in entry.Attachments)
             {
                 attachments.Add(await Files.GetMetadataAsync(a.FileId)
-                    ?? new FileMetadataResponse(a.FileId, a.FileId.ToString(), "application/octet-stream", 0, string.Empty, DateTime.UtcNow, null));
+                    ?? new FileMetadataResponse
+                    {
+                        Id = a.FileId,
+                        FileName = a.FileId.ToString(),
+                        ContentType = "application/octet-stream",
+                        SizeBytes = JournalFileRows.UnknownSize,
+                        Sha256Hash = string.Empty,
+                        UploadedAtUtc = default,
+                    });
             }
 
             _draft = JournalEntryDraft.From(entry, photos, attachments);

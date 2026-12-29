@@ -142,7 +142,8 @@ else
                 else if (Attachments.Count > 0)
                 {
                     <div class="jef-files">
-                        <JournalFileRows Id="@FilesListId" Attachments="Attachments" CanDownload="CanDownload" SingleColumn="true" />
+                        <JournalFileRows Id="@FilesListId" Attachments="Attachments" CanDownload="CanDownload" SingleColumn="true"
+                                         OnAnnounce="OnAnnounce" OnFileGone="FileGone" />
                     </div>
                 }
                 else
@@ -174,6 +175,8 @@ else
                 {
                     <div class="jef-files">
                         <JournalFileRows Id="@FilesListId" Attachments="Attachments" CanDownload="CanDownload" SingleColumn="true"
+                                         OnAnnounce="OnAnnounce" OnFileGone="FileGone"
+                                         ReturnFocusFallbackId="@($"jef-attach-{_uid}")"
                                          RemoveLabel="@RemoveLabel"
                                          OnRemove="@(EventCallback.Factory.Create<Guid>(this, RemoveAttachmentAsync))" />
                     </div>

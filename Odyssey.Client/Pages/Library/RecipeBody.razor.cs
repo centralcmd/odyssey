@@ -1,3 +1,4 @@
+using Odyssey.Dtos.Finance;
 using Microsoft.AspNetCore.Components;
 using Odyssey.Client.Components;
 using Odyssey.Client.Services;
@@ -14,6 +15,8 @@ public partial class RecipeBody
     internal const string RemovedUser = "A removed user";
 
     /// <summary>The card's read — scaled when the cook asked for other servings.</summary>
+    [Inject] private IFileDetailsEditor Editor { get; set; } = default!;
+
     [Parameter, EditorRequired] public ExistingRecipe Recipe { get; set; } = default!;
 
     [Parameter, EditorRequired] public RecipeCookState Cook { get; set; } = default!;
@@ -47,6 +50,9 @@ public partial class RecipeBody
     /// <summary>The photo viewer changed a library photo (archive, delete, edit): re-read the recipe.</summary>
     [Parameter] public EventCallback OnPhotosChanged { get; set; }
 
+    /// <summary>Raised when an edited file turned out to be gone, so the host reads the recipe again.</summary>
+    [Parameter] public EventCallback OnFilesGone { get; set; }
+
     [Parameter] public EventCallback<RecipeAttachmentDto> OnCopyFileId { get; set; }
 
     /// <summary>The sr-only lead of a step's label: "Step 3 of 6: ".</summary>
@@ -64,24 +70,24 @@ public partial class RecipeBody
         {
             Id = f.FileId.ToString(),
             Name = f.FileName,
-            Kind = RecipeFormat.FileKind(f.ContentType).Label,
+            FileType = f.FileType,
+            ContentType = f.ContentType,
             SizeBytes = f.SizeBytes,
             UploadedAtUtc = f.CreatedAt,
+            ValidFrom = f.ValidFrom,
+            ValidTo = f.ValidTo,
+            IssuedAt = f.IssuedAt,
+            IssuedBy = f.IssuedBy,
         }),
     ];
 
-    private static OdsFileKindMeta KindMeta(OdsFilesRow row)
+    private void ApplyFileUpdate(FileMetadataResponse updated)
     {
-        var icon = row.Kind switch
+        if (Recipe.Attachments?.FirstOrDefault(f => f.FileId == updated.Id) is { } file)
         {
-            "PDF" => "picture_as_pdf",
-            "Image" => "image",
-            "Word document" => "description",
-            "Text" => "notes",
-            _ => "draft",
-        };
-        var color = row.Kind == "PDF" ? "var(--finance-expense)" : "var(--mud-palette-text-secondary)";
-        return new OdsFileKindMeta(icon, color, $"color-mix(in srgb, {color} 16%, transparent)");
+            file.FileName = updated.FileName;
+            file.CopyDetailsFrom(updated);
+        }
     }
 
     private IReadOnlyList<OdsMenuItem> FileActions(IReadOnlyList<RecipeAttachmentDto> files, OdsFilesRow row)

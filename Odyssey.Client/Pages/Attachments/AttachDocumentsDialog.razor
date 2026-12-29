@@ -1,4 +1,5 @@
 @using Odyssey.Dtos.Finance
+@implements IDisposable
 
 @*
     AttachDocumentsDialog — the one "Attach documents" dialog every document surface uses: accounts,
@@ -14,9 +15,10 @@
         in text — the 400 the contract and property attach endpoints answer. That state reads
         DocumentContentTypes from Odyssey.Dtos, the symbol the server enforces, never a client copy.
 
-    Each picked file carries the surface's file type (guessed from the name) when the surface has a
-    vocabulary and, when Validity is on, the four optional validity fields behind the "Add validity"
-    toggle. ValidTo before ValidFrom is refused here, as the services do.
+    An upload carries its document type — guessed from the name by the surface, else Other — and, behind
+    "Add validity", the four optional details. They are saved with the file, sent with the bytes. A file
+    picked from Files shows its stored type and details as text and nothing to change: attaching never
+    edits a file, so a guess can't overwrite what someone set.
 
     The dialog uploads; the host links. Attach is called once per file with the normalized item and
     returns whether the link succeeded, so a host that only stages ids (a draft journal entry) and a
@@ -37,13 +39,13 @@
                                  ShowUpload="_canUpload" ShowLibrary="_canBrowse"
                                  Uploads="_uploads" UploadsChanged="OnUploadsChanged"
                                  Accept="@AcceptAttribute"
-                                 Kinds="_fileKinds" GuessKind="GuessKindOrDefault" DefaultKind="@DefaultKind"
+                                 CollectDetails="true" GuessKind="GuessKindOrDefault"
+                                 Contacts="Editor.Contacts" ContactsState="Editor.ContactsState"
                                  Error="@_error" UploadHint="@UploadHint"
-                                 RenderFileExtra="@(Validity ? ValidityEditor : null)"
+                                 RenderFileExtra="ValidityEditor"
                                  Pool="LibraryRows" LibraryLoading="_libraryLoading" LibraryFailed="_libraryFailed"
                                  OnRetry="LoadLibraryAsync"
                                  PickedIds="PickedIds" OnToggle="TogglePick" StateOf="PanelStateOf"
-                                 PickedExtra="@(_kindOptions is not null || Validity ? PickedExtra : null)"
                                  EmptyLibraryText="@EmptyLibraryText"
                                  Footnote="@(RestrictToDocumentTypes ? DocumentTypesFootnote : null)" />
         </div>
@@ -68,56 +70,38 @@
         Only @DocumentContentTypes.Label files can be attached.
     </div>;
 
-    // A picked From Files row's own fields: its document type and, on a validity surface, the validity editor.
-    private RenderFragment<DocumentSourceFile> PickedExtra => file => @<text>
-        @if (_picked.GetValueOrDefault(file.Id) is { } picked)
-        {
-            @if (_kindOptions is not null)
-            {
-                <div class="prop-lib-type">
-                    <OdsSelect Label="Document type" Options="_kindOptions" Value="@picked.Kind"
-                               ValueChanged="@(v => picked.Kind = v ?? DefaultKind)" />
-                </div>
-            }
-            @if (Validity)
-            {
-                @ValidityEditor(new OdsUploadFileExtraContext(picked, EventCallback.Factory.Create(this, () => { })))
-            }
-        }
-    </text>;
-
-    // One validity editor for both tabs — an upload row and a picked library row are both an
-    // OdsUploadFile — so the two read identically on every surface that records validity.
+    // The date rules are the Edit file dialog's. An error opens the fields and is said on the field that holds it;
+    // focus goes to the first one, so none announces itself as well.
     private RenderFragment<OdsUploadFileExtraContext> ValidityEditor => ctx =>
     @<div>
-        <button type="button" class="afm-meta-toggle @(_metaOpen.Contains(ctx.File.Uid) ? "on" : "")"
-                aria-expanded="@(_metaOpen.Contains(ctx.File.Uid) ? "true" : "false")"
-                @onclick="@(() => ToggleMeta(ctx.File))">
+        @{
+            var file = ctx.File;
+            var errors = _problems.GetValueOrDefault(file.Uid);
+            var shown = _metaOpen.Contains(file.Uid) || errors is { Count: > 0 };
+        }
+        <button type="button" class="afm-meta-toggle @(shown ? "on" : "")" aria-expanded="@(shown ? "true" : "false")"
+                @onclick="@(() => ToggleMeta(file))">
             <OdsMIcon Name="event" Size="14" />
-            @(_metaOpen.Contains(ctx.File.Uid) ? "Hide validity" : "Add validity")
+            @(shown ? "Hide validity" : "Add validity")
         </button>
-        @if (_metaOpen.Contains(ctx.File.Uid))
+        @if (shown)
         {
-            <div class="afm-meta">
-                <div class="afm-meta-grid">
-                    <OdsDateField Label="Valid from" Value="ctx.File.ValidFrom" Max="ctx.File.ValidTo"
-                                  ValueChanged="@(v => Patch(ctx, f => f.ValidFrom = v))" />
-                    <OdsDateField Label="Valid to" Value="ctx.File.ValidTo" Min="ctx.File.ValidFrom"
-                                  Placeholder="No end date" Help="Leave blank if the document has no expiry."
-                                  ValueChanged="@(v => Patch(ctx, f => f.ValidTo = v))" />
-                    <OdsDateField Label="Issued" Value="ctx.File.IssuedAt"
-                                  ValueChanged="@(v => Patch(ctx, f => f.IssuedAt = v))" />
-                    @if (_canReadContacts)
-                    {
-                        <OdsContactSelect Label="Issued by" Value="@ctx.File.IssuedBy"
-                                          Options="_issuerOptions"
-                                          AllowCreate="@_canCreateContact" OnCreate="CreateContactOption"
-                                          ValueChanged="@(v => Patch(ctx, f => f.IssuedBy = v))" />
-                    }
-                </div>
-                @if (RangeBad(ctx.File))
+            <div class="afm-meta afm-meta-grid">
+                <OdsDateField Label="Valid from" Value="file.ValidFrom" Id="@FieldId(file, OdsFileField.ValidFrom)"
+                              Error="@errors?.GetValueOrDefault(OdsFileField.ValidFrom)" ErrorIsAlert="false"
+                              ValueChanged="@(v => Patch(ctx, OdsFileField.ValidFrom, f => f.ValidFrom = v))" />
+                <OdsDateField Label="Valid to" Value="file.ValidTo" Id="@FieldId(file, OdsFileField.ValidTo)"
+                              Error="@errors?.GetValueOrDefault(OdsFileField.ValidTo)" ErrorIsAlert="false"
+                              ValueChanged="@(v => Patch(ctx, OdsFileField.ValidTo, f => f.ValidTo = v))" />
+                <OdsDateField Label="Issued" Value="file.IssuedAt" Id="@FieldId(file, OdsFileField.IssuedAt)"
+                              Error="@errors?.GetValueOrDefault(OdsFileField.IssuedAt)" ErrorIsAlert="false"
+                              ValueChanged="@(v => Patch(ctx, OdsFileField.IssuedAt, f => f.IssuedAt = v))" />
+                @if (Editor.ContactsState == OdsContactsState.Ready)
                 {
-                    <div class="afm-meta-err">“Valid to” can’t be before “Valid from”.</div>
+                    <OdsContactSelect Label="Issued by" Value="@file.IssuedBy" Id="@FieldId(file, OdsFileField.IssuedBy)"
+                                      Contacts="Editor.Contacts" FailedCreateId="@Editor.FailedContact?.TempId"
+                                      AllowCreate="@(Editor.CreateContact is not null)" OnCreate="Editor.CreateContact"
+                                      ValueChanged="@(v => Patch(ctx, OdsFileField.IssuedBy, f => f.IssuedBy = v))" />
                 }
             </div>
         }

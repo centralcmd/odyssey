@@ -62,6 +62,12 @@ public interface IContactQuickCreate
     /// every host to unsubscribe in <c>Dispose</c> — ceremony for a multiplicity that cannot arise.
     /// </remarks>
     Action<string>? OnCreateFailed { get; set; }
+
+    /// <summary>
+    /// Takes over a failure, message included, for a host whose picker sits in a dialog: a toast would land outside the
+    /// modal. When set, no toast is raised and <see cref="OnCreateFailed"/> is not called.
+    /// </summary>
+    Action<string, string>? OnCreateFailedInPlace { get; set; }
 }
 
 public sealed class ContactQuickCreate(
@@ -76,6 +82,8 @@ public sealed class ContactQuickCreate(
     private readonly QuickCreateLedger ledger = new();
 
     public Action<string>? OnCreateFailed { get; set; }
+
+    public Action<string, string>? OnCreateFailedInPlace { get; set; }
 
     public bool HasPending => ledger.HasPending;
 
@@ -124,6 +132,12 @@ public sealed class ContactQuickCreate(
 
     private void Fail(string tempId, string name, string? reason)
     {
+        if (OnCreateFailedInPlace is { } inPlace)
+        {
+            inPlace(tempId, $"“{UploadFailureText.Clean(name)}” couldn’t be added as a contact.");
+            return;
+        }
+
         snackbar.Add($"Couldn’t create “{name}”: {reason}", Severity.Error);
         OnCreateFailed?.Invoke(tempId);
     }

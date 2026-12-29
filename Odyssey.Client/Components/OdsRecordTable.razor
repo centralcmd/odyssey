@@ -45,8 +45,8 @@
 
     NO EMPTY MENUS. A row whose Actions yields no available item gets no menu trigger at all.
 
-    ROW NAMES. RowLabel(row) names each record for its chevron — "Show details for {label}" /
-    "Hide details for {label}" — and points the chevron's aria-controls at a role="group" labelled
+    ROW NAMES. RowLabel(row) names each record for its menu — "Actions for {label}" — and its
+    chevron — "Show details for {label}" / "Hide details for {label}" — and points the chevron's aria-controls at a role="group" labelled
     "Details for {label}" inside the panel. Without it the toggle reads "Expand row" / "Collapse row".
 
     Conceptually a MudTable with sort labels + expandable detail rows; built on
@@ -150,7 +150,7 @@
                             else if (Actions is not null && MenuItemsFor(row, rk, expanded, editing) is { } items)
                             {
                                 <span id="@MenuIdFor(rk)" class="odc-rec-menu odc-rt-menu">
-                                    <OdsMenu Items="@items" AriaLabel="Row actions" />
+                                    <OdsMenu Items="@items" AriaLabel="@(label is null ? "Row actions" : $"Actions for {label}")" />
                                 </span>
                             }
                             @if (CanExpand)

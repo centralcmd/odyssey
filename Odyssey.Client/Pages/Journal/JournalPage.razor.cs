@@ -20,6 +20,7 @@ namespace Odyssey.Client.Pages.Journal;
 
 public partial class JournalPage
 {
+    [Inject] private FileUpdateFeed FileUpdates { get; set; } = default!;
     [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
 
     private OdsConfirm _confirm = default!;
@@ -169,6 +170,7 @@ public partial class JournalPage
         }
 
         AuthenticationStateProvider.AuthenticationStateChanged += OnAuthenticationStateChanged;
+        FileUpdates.Updated += OnFileUpdated;
 
         await RestorePageStateAsync();
         await LoadPermissionsAsync();
@@ -457,11 +459,19 @@ public partial class JournalPage
                 Snackbar, "Unable to remove the file", "File removed from the entry."))
         {
             _announce = "File removed from the entry.";
-            _attachments.Remove(e.JournalEntryId);
-            await ReloadEntry(e.JournalEntryId);
-            await LoadAttachmentsAsync(e);
+            await RefreshAttachmentsAsync(e);
         }
     }
+
+    private async Task RefreshAttachmentsAsync(JournalEntrySummary e)
+    {
+        _attachments.Remove(e.JournalEntryId);
+        await ReloadEntry(e.JournalEntryId);
+        await LoadAttachmentsAsync(e);
+    }
+
+    // A file edited in a dialog or on another card: the cards that are closed read their rows from this store.
+    private void OnFileUpdated(FileMetadataResponse updated) => _fileMeta.Values.OfType<FileMetadataResponse>().Apply(updated);
 
     private IReadOnlyList<JournalEntryCard.Photo> GalleryPhotos(JournalEntrySummary e) =>
         GalleryPhotos(e.Photos, _imageAccess, Photos);
@@ -856,6 +866,7 @@ public partial class JournalPage
     public async ValueTask DisposeAsync()
     {
         AuthenticationStateProvider.AuthenticationStateChanged -= OnAuthenticationStateChanged;
+        FileUpdates.Updated -= OnFileUpdated;
         _weatherLoader?.Dispose();
         _listLoader.Dispose();
         if (_focusReturnJs is not null)

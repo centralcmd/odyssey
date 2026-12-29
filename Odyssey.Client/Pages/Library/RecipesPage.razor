@@ -171,7 +171,7 @@
     <Odyssey.Client.Pages.Finance.FilePreviewDialog @key="_previewKey" @bind-Open="_previewOpen"
                                                     BlobUrl="@preview.BlobUrl" ContentType="@preview.ContentType"
                                                     FileName="@preview.FileName" SizeBytes="preview.SizeBytes"
-                                                    UploadedAtUtc="preview.UploadedAtUtc" FileType="Odyssey.Dtos.Finance.AccountFileType.Other" />
+                                                    UploadedAtUtc="preview.UploadedAtUtc" FileType="preview.FileType" />
 }
 
 @code {
@@ -241,6 +241,7 @@
                              OnDetachFile="@(f => DetachFileAsync(r.RecipeId, f))"
                              OnDownloadFile="DownloadAsync"
                              OnPreviewFile="PreviewAsync"
+                             OnFilesGone="@(() => LoadDetailAsync(r.RecipeId))"
                              OnPhotosChanged="@(() => LoadDetailAsync(r.RecipeId))"
                              OnCopyFileId="@(f => CopyAsync(f.FileId.ToString(), OdsCopied.Id("File")))" />,
         };

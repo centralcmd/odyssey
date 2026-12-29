@@ -490,7 +490,8 @@
                 for (const id of (ids || [])) {
                     const host = document.getElementById(id);
                     if (!host) continue;
-                    const el = host.matches('button, a[href], input') ? host : host.querySelector('button, a[href], input');
+                    const el = host.matches('button, a[href], input') ? host
+                        : host.querySelector('button, a[href], input') || (host.hasAttribute('tabindex') ? host : null);
                     if (el) { el.focus(); return; }
                 }
                 const h1 = document.querySelector('main h1, h1');
@@ -605,6 +606,40 @@
                 requestAnimationFrame(hold);
             };
             requestAnimationFrame(hold);
+        };
+        const odsDialogOf = function (key) {
+            // The dialog element around a class token (OdsModal.ModalKey) or an element id inside it.
+            const node = document.getElementById(key) || document.getElementsByClassName(key)[0];
+            return node ? node.closest('[role="dialog"], [role="alertdialog"]') : null;
+        };
+        window.odsFocusDialog = function (key) {
+            // Focus the dialog itself: while its body loads there is no field to land on. Same two frames as
+            // odsFocusFirstField, so MudBlazor's focus trap runs first.
+            requestAnimationFrame(function () {
+                requestAnimationFrame(function () {
+                    const dialog = odsDialogOf(key);
+                    if (!dialog || (dialog.contains(document.activeElement) && document.activeElement.matches('input, textarea'))) return;
+                    if (!dialog.hasAttribute('tabindex')) dialog.setAttribute('tabindex', '-1');
+                    odsFocusInDialog(dialog);
+                });
+            });
+        };
+        window.odsFocusInDialogIfUnmoved = function (key, id) {
+            // Fields that appeared after a load: focus moves to the first one only if the user has not moved it
+            // to a control of the dialog meanwhile (Cancel, Close). Three frames: a fast load must not overtake
+            // odsFocusDialog, which would then take focus back from the field.
+            let frames = 3;
+            const run = function () {
+                if (--frames > 0) { requestAnimationFrame(run); return; }
+                const dialog = odsDialogOf(key);
+                const el = document.getElementById(id);
+                if (!dialog || !el) return;
+                const active = document.activeElement;
+                const moved = active && dialog.contains(active)
+                    && active.matches('a[href], button, input, select, textarea');
+                if (!moved) el.focus();
+            };
+            requestAnimationFrame(run);
         };
         window.odsFocusDialogCancel = function () {
             // OdsModal InitialFocus="Cancel": a destructive confirmation opens on its safe choice — the

@@ -38,6 +38,9 @@ public partial class TaskListRow : IAsyncDisposable
     /// <summary>Raised with the file id on "Remove from task". The file stays in Files.</summary>
     [Parameter] public EventCallback<Guid> OnRemoveFile { get; set; }
 
+    /// <summary>Raised with the id of an attached file that was deleted meanwhile, so the host reads the task again.</summary>
+    [Parameter] public EventCallback<Guid> OnFileGone { get; set; }
+
     private bool _filesOpen;
     private IReadOnlyList<FileMetadataResponse>? _files;
     private int _filesLoadedForCount = -1;
@@ -54,7 +57,11 @@ public partial class TaskListRow : IAsyncDisposable
     private bool _pendingFocus;
     private IJSObjectReference? _focusReturnJs;
 
-    private async System.Threading.Tasks.Task RemoveFileAsync(Guid fileId)
+    private System.Threading.Tasks.Task RemoveFileAsync(Guid fileId) => DropRowAsync(fileId, OnRemoveFile);
+
+    private System.Threading.Tasks.Task FileGoneAsync(Guid fileId) => DropRowAsync(fileId, OnFileGone);
+
+    private async System.Threading.Tasks.Task DropRowAsync(Guid fileId, EventCallback<Guid> drop)
     {
         var ids = (_files ?? []).Select(f => f.Id).ToList();
         var index = ids.IndexOf(fileId);
@@ -63,7 +70,7 @@ public partial class TaskListRow : IAsyncDisposable
             : index > 0 ? JournalFileRows.MenuId(FilesListId, ids[index - 1])
             : null;
 
-        await OnRemoveFile.InvokeAsync(fileId);
+        await drop.InvokeAsync(fileId);
         _pendingFocus = true;
     }
 

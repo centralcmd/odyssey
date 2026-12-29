@@ -1,47 +1,38 @@
 @*
-    OdsFilesTable — the attachments surface (Odyssey Design System · components/FilesTable).
+    OdsFilesTable — the files surface (Odyssey Design System · components/FilesTable): the table behind
+    every list of files with room for columns — accounts, transactions, tax statements, contracts,
+    properties, books, recipes and the Files page. A PRESET of OdsRecordTable: it inherits the record-row
+    lifecycle and fixes the file-specific parts, the columns and the Edit file dialog.
 
-    THE files table shared by the flat Files page, the Accounts detail and the
-    Transactions detail/edit panels. A PRESET of OdsRecordTable: it inherits the
-    record-row lifecycle (sortable headers, the Saved flash, the overflow menu)
-    and fixes the file-specific parts — the columns and the Edit-file dialog.
-
-    ROWS DON'T EXPAND: every field is a column. Columns: kind avatar · Name ·
-    Type · Size · Uploaded (default sort, newest first) · actions, plus the
-    read-only document-validity set (Valid from · Valid to · Issued · Issued by)
-    when ValidityColumns is set. `TypeFor` resolves each row's kind visuals
-    (icon + color + soft tint) so a kind reads the same here as in the upload
-    picker; unknown kinds fall back to the neutral document glyph.
+    ROWS DON'T EXPAND: every field is a column. Columns: type avatar · Name · Type · Format (FormatFor) ·
+    Size · Uploaded · Valid from · Valid to · Issued · Issued by · actions. The document type and the four
+    details belong to the FILE, not to the link, so they show on every surface and to every reader; an unset
+    value is "—", read as "Not set". Type says what the document is, Format how it is stored.
 
     Row lifecycle:
-      • "Edit" (menu) → the standard OdsFilesEditDialog for a file's mutable
-        fields. The default dialog edits name + document type (Kinds feeds the
-        picker, Issuers adds the validity fields) and commits an OdsFileEdit
-        patch through OnSave; supply RenderEdit for a different field set (e.g.
-        the flat Files page's name + description). Edit only appears when the
-        table can persist the result.
-      • Actions(file) supplies the file-specific menu items — Preview (the
-        document viewer) / Download / Analyze / Copy ID — slotted between Edit and
-        Delete per the menu convention. Host any modals those open OUTSIDE the table.
+      • "Edit" (menu) → OdsFilesEditDialog, offered when Editor.CanEdit. The row flashes "Saved".
+      • Actions(file) supplies the file-specific menu items — Preview / Download / Analyze / Copy ID —
+        slotted between Edit and Delete. Host any modals those open OUTSIDE the table.
       • OnDelete appends the danger Delete item after a divider. DeleteLabel / DeleteIcon rename it
-        on link surfaces where the verb only detaches ("Detach" · link_off on property documents).
+        on link surfaces where the verb only detaches ("Detach" · link_off).
+
+    SCROLLING. The table is wider than a phone or a record card. One element scrolls, takes focus and
+    carries the name, so arrow keys work (WCAG 2.2 SC 2.1.1); don't wrap it in another scroller.
 *@
 
-@* The validity variant is wider than its card, so it scrolls. A scrollable region has to be
-   reachable by keyboard alone (WCAG 2.2 SC 2.1.1): none of the four validity cells is focusable, so
-   without a focusable container there is no way to bring them into view except a pointer. Only the
-   wide variant gets the tab stop — a region that cannot scroll would be a dead one. *@
-<div class="@ScrollClass" tabindex="@ScrollTabIndex" role="@ScrollRole" aria-label="@ScrollLabel">
+<div class="odc-files-scroll odc-scroll" tabindex="0" role="region" aria-label="@(AriaLabel ?? "Files")">
 <OdsRecordTable TRow="OdsFilesRow"
                 Rows="@Files"
                 RowKey="@(f => (object)f.Id)"
+                RowHeader="name"
+                RowLabel="@(f => $"file {f.Name}")"
                 MenuTriggerIdFor="@MenuTriggerIdForKey"
                 Columns="@_columns"
                 DefaultSort="@(DefaultSort ?? DefaultUploadedSort)"
                 Sort="@Sort"
                 SortChanged="@SortChanged"
                 ServerSort="@ServerSort"
-                Class="@Class"
+                Class="@TableClass"
                 AriaLabel="@(AriaLabel ?? "Files")"
                 Actions="BuildActions"
                 OnDelete="HandleDelete"
@@ -60,141 +51,77 @@
                 BarClass="@BarClass"
                 Empty="@Empty">
     <Leading Context="file">
-        @{ var kind = ResolveKind(file); }
-        @* The design's 40px circle avatar (FilesTable.jsx leading → .odc-avatar). Decorative: the kind is
-           already in the Type column, so the avatar carries no accessible name and no img role. *@
-        <OdsAvatar Icon="@kind.Icon" Bg="@kind.Soft" Fg="@(OdsGlyphInk.Glyph(kind.Color))" />
+        @{ var type = OdsTypeRegistries.FileTypeOf(file.FileType); }
+        @* Decorative: the type is already in the Type column, so the avatar carries no accessible name. *@
+        <OdsAvatar Icon="@type.Icon" Bg="@type.Soft" Fg="@(OdsGlyphInk.Glyph(type.Color))" />
     </Leading>
 </OdsRecordTable>
 </div>
 
 @* The Edit dialog lives OUTSIDE the table, like every other modal a row action opens. *@
-@if (_editRow is not null)
+@if (_editRow is not null && Editor is not null)
 {
-    @EditFragment(_editRow)
+    <OdsFilesEditDialog @key="_editKey" Editor="Editor"
+                        FileId="Guid.Parse(_editRow.Id)" FileName="@_editRow.Name"
+                        Open="_editOpen" OpenChanged="OnEditOpenChanged"
+                        ReturnFocusToId="@_returnFocusTo"
+                        OnSaved="HandleSaved" OnMissing="HandleMissingAsync" />
 }
 
 @code {
-    private RenderFragment TypeChip(OdsFilesRow file)
+    // The dash is read inconsistently, so a screen reader gets words.
+    private static readonly RenderFragment Unset =
+        @<text><span aria-hidden="true">—</span><span class="sr-only">Not set</span></text>;
+
+    private static RenderFragment Text(string? text) => string.IsNullOrEmpty(text) ? Unset : @<text>@text</text>;
+
+    private static RenderFragment TypeChip(OdsFilesRow file)
     {
-        var kind = ResolveKind(file);
-        // The registry label when the host supplied Kinds ("Purchase agreement"), else the raw key.
-        var label = Kinds?.FirstOrDefault(k => k.Value == file.Kind)?.Label ?? file.Kind;
-        // The design's .odc-chip line box, tinted with the kind's hue (FilesTable.jsx ftKindChip).
-        return @<span class="odc-chip odc-ft-type" style="background:@kind.Soft;color:@(OdsGlyphInk.Text(kind.Color));">@label</span>;
+        var type = OdsTypeRegistries.FileTypeOf(file.FileType);
+        return @<span class="odc-chip odc-ft-type" style="background:@type.Soft;color:@(OdsGlyphInk.Text(type.Color));">@type.Label</span>;
     }
 
-    private List<OdsRecordColumn<OdsFilesRow>> BuildColumns()
+    private RenderFragment FormatCell(OdsFilesRow file)
     {
-        var columns = new List<OdsRecordColumn<OdsFilesRow>>
+        if (FormatFor?.Invoke(file.ContentType) is not { } format)
         {
-            new()
-            {
-                Key = "name", HeaderText = "Name", Sortable = true,
-                SortValue = f => f.Name.ToLowerInvariant(),
-                Cell = (file, ctx) =>
-                    @<span class="odc-ft-name-cell">
-                        <span class="odc-ft-name-text">
-                            <span class="odc-ft-name" title="@file.Name">@file.Name</span>
-                            @if (!string.IsNullOrWhiteSpace(file.Description))
-                            {
-                                <span class="odc-ft-desc" title="@file.Description">@file.Description</span>
-                            }
-                        </span>
-                        @* The flash is the table's own because editing happens in a dialog rather than
-                           through OdsRecordTable's edit lifecycle; ctx.JustSaved still covers a host
-                           that saves through the record table directly. *@
-                        @if (ctx.JustSaved || _savedIds.Contains(file.Id))
-                        {
-                            <OdsChip Tone="OdsChipTone.Income" Dot="true">Saved</OdsChip>
-                        }
-                        @foreach (var badge in file.StatusBadges)
-                        {
-                            <OdsChip Tone="badge.Tone" Icon="@badge.Icon" Dot="@(string.IsNullOrEmpty(badge.Icon))">
-                                @* The accessible name (file + count) is carried in a visually-hidden text node, not an
-                                   aria-label on the visible span: a span's implicit role is `generic`, which prohibits
-                                   aria-label, so screen readers would otherwise hear only the short visible text. *@
-                                @if (!string.IsNullOrEmpty(badge.AriaLabel))
-                                {
-                                    <span class="sr-only">@badge.AriaLabel</span>
-                                    <span aria-hidden="true">@badge.Text</span>
-                                }
-                                else
-                                {
-                                    @badge.Text
-                                }
-                            </OdsChip>
-                        }
-                    </span>,
-            },
-            new()
-            {
-                Key = "kind", HeaderText = "Type", Sortable = true, SortType = OdsSortType.Status,
-                SortValue = f => f.Kind.ToLowerInvariant(),
-                Cell = (file, _) => TypeChip(file),
-            },
-            new()
-            {
-                Key = "size", HeaderText = "Size", Sortable = true, Align = OdsAlign.End, SortType = OdsSortType.Number,
-                CellClass = "odc-rec-muted", SortValue = f => f.SizeBytes,
-                Cell = (file, _) => b => b.AddContent(0, SizeText(file)),
-            },
-            new()
-            {
-                Key = "uploaded", HeaderText = "Uploaded", Sortable = true, Align = OdsAlign.End, SortType = OdsSortType.Date,
-                CellClass = "odc-rec-muted", SortValue = f => f.UploadedAtUtc,
-                Cell = (file, _) => b => b.AddContent(0, DateText(file.UploadedAtUtc)),
-            },
-        };
-
-        // Document-validity metadata (opt-in — only surfaces that track it, e.g. account files).
-        // Read-only here: the values are edited in the Edit-file dialog. Dates use the compact
-        // form — four extra date columns can't each carry a long-form date without overflowing.
-        if (ValidityColumns)
-        {
-            columns.AddRange(
-            [
-                new()
-                {
-                    Key = "validFrom", HeaderText = "Valid from", Sortable = true, Align = OdsAlign.End,
-                    SortType = OdsSortType.Date, CellClass = "odc-rec-muted", SortValue = f => f.ValidFrom,
-                    Cell = (file, _) => b => b.AddContent(0, ShortDateText(file.ValidFrom)),
-                },
-                new()
-                {
-                    Key = "validTo", HeaderText = "Valid to", Sortable = true, Align = OdsAlign.End,
-                    SortType = OdsSortType.Date, CellClass = "odc-rec-muted", SortValue = f => f.ValidTo,
-                    Cell = (file, _) => b => b.AddContent(0, ShortDateText(file.ValidTo)),
-                },
-                new()
-                {
-                    Key = "issuedAt", HeaderText = "Issued", Sortable = true, Align = OdsAlign.End,
-                    SortType = OdsSortType.Date, CellClass = "odc-rec-muted", SortValue = f => f.IssuedAt,
-                    Cell = (file, _) => b => b.AddContent(0, ShortDateText(file.IssuedAt)),
-                },
-                new()
-                {
-                    Key = "issuedBy", HeaderText = "Issued by", Sortable = true, CellClass = "odc-rec-muted",
-                    SortValue = f => (IssuerName(f) ?? string.Empty).ToLowerInvariant(),
-                    Cell = (file, _) => b => b.AddContent(0, IssuerName(file) ?? "—"),
-                },
-            ]);
+            return Unset;
         }
 
-        return columns;
+        return @<span class="odc-files-format">
+            <span class="material-icons" aria-hidden="true" style="color:@(FormatInk(format.Color))">@format.Icon</span>@format.Label
+        </span>;
     }
 
-
-    // Default Edit dialog: name + document type — a file's mutable fields (bytes are immutable;
-    // you replace a file by re-uploading) — plus the validity fields when Issuers is supplied.
-    private RenderFragment DefaultEditDialog(OdsFilesRow file) =>
-        @<OdsFilesEditDialog @key="_editKey"
-                             File="file"
-                             Open="_editOpen"
-                             OpenChanged="OnEditOpenChanged"
-                             Kinds="@(Kinds ?? OdsTypeRegistries.AccountFileOptions)"
-                             RequireType="RequireType"
-                             Issuers="Issuers"
-                             OnCreateContact="OnCreateContact"
-                             OnSave="@(patch => CommitEditAsync(file, patch))" />;
+    private RenderFragment NameCell(OdsFilesRow file, OdsRecordCellContext ctx) =>
+        @<span class="odc-ft-name-cell">
+            <span class="odc-ft-name-text">
+                <span class="odc-ft-name">@file.Name</span>
+                @if (!string.IsNullOrWhiteSpace(file.Description))
+                {
+                    <span class="odc-ft-desc" title="@file.Description">@file.Description</span>
+                }
+            </span>
+            @if (ctx.JustSaved || _savedIds.Contains(file.Id))
+            {
+                <OdsChip Tone="OdsChipTone.Income" Dot="true">Saved</OdsChip>
+            }
+            @foreach (var badge in file.StatusBadges)
+            {
+                <OdsChip Tone="badge.Tone" Icon="@badge.Icon" Dot="@(string.IsNullOrEmpty(badge.Icon))">
+                    @* The accessible name (file + count) is carried in a visually-hidden text node, not an
+                       aria-label on the visible span: a span's implicit role is `generic`, which prohibits
+                       aria-label, so screen readers would otherwise hear only the short visible text. *@
+                    @if (!string.IsNullOrEmpty(badge.AriaLabel))
+                    {
+                        <span class="sr-only">@badge.AriaLabel</span>
+                        <span aria-hidden="true">@badge.Text</span>
+                    }
+                    else
+                    {
+                        @badge.Text
+                    }
+                </OdsChip>
+            }
+        </span>;
 }

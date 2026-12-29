@@ -3,48 +3,30 @@
 @inject ISnackbar Snackbar
 @inject IClipboardService Clipboard
 @inject IJSRuntime JsRuntime
-@inject IReferenceDataCache ReferenceData
-@inject IContactQuickCreate ContactCreator
-@inject AuthenticationStateProvider AuthenticationState
 @inject IContractsApiClient Contracts
-@inject IFilesApiClient FilesApi
+@inject IFileDetailsEditor Editor
 
 @*
     ContractFilesTable — the attachments table for a contract (issue #174 §7, extended by #146).
-    Wraps the shared OdsFilesTable; downloads, the metadata update and detach hit the
-    CONTRACT-SCOPED routes via IContractsApiClient so the IDOR-free guarantee holds (§7/§10) —
-    never a generic by-file-id route. Attach is owned by the host's "Attach documents" action
-    (the shared AttachDocumentsDialog).
+    Wraps the shared OdsFilesTable; downloads and detach hit the CONTRACT-SCOPED routes via
+    IContractsApiClient so the IDOR-free guarantee holds (§7/§10) — never a generic by-file-id route.
+    Attach is owned by the host's "Attach documents" action (the shared AttachDocumentsDialog), and Edit
+    changes the FILE, as on every files surface.
 
-    The File-name field is offered here as on every files surface. A contract document's name lives
-    on the FileMetadata it references and PUT …/files/{fileId} carries the type and validity only, so
-    a changed name goes to PUT /api/files/{id}/metadata — which renames the stored file everywhere it
-    is attached. Two things differ from the account files table:
-      • RequireType — the update is a full replacement and ContractFileType.Signed is the enum's
-        zero member, so an unsent type is refused rather than defaulted into a claim that the
-        document is the signed agreement.
-      • The archive state is NOT a gate — the server refuses no document write on an archived
-        contract, so Edit and Detach are offered on one exactly as they are on any other. Archival
-        hides a contract from the default list; it does not lock it.
+    The archive state is NOT a gate — the server refuses no document write on an archived contract, so
+    Detach is offered on one exactly as on any other. Archival hides a contract from the default list; it
+    does not lock it.
 
-    After a successful metadata save the table re-reads GET …/files — this contract's documents
-    alone — and hands them up through OnFilesRefreshed, rather than firing OnChanged and pulling the
-    whole contract, the contracts list and the summary back down. That is what the list endpoint
-    exists for: an update creates no row, so nothing outside this table can have changed. A DETACH
-    does change the file count the section header and the list row show, so it keeps OnChanged.
+    A DETACH changes the file count the section header and the list row show, so it raises OnChanged.
 *@
 
 <OdsInlinePager Items="FileRows.ToList()" Context="pageRows">
     <OdsFilesTable Files="pageRows"
-                   TypeFor="@(row => KindMeta(FileById(row.Id).FileType))"
-                   Kinds="OdsTypeRegistries.ContractFileOptions"
                    Actions="@BuildMenu"
-                   ValidityColumns="true"
-                   Issuers="_issuerOptions"
-                   IssuerFor="@(row => IssuerName(FileById(row.Id).IssuedBy))"
-                   OnCreateContact="@(_canCreateContact ? CreateContactOption : null)"
-                   RequireType="true"
-                   OnSave="@SaveAction"
+                   Editor="Editor"
+                   OnUpdated="@(updated => Files.Select(f => f.FileMetadata).Apply(updated))"
+                   OnFileMissing="OnChanged"
+                   ReturnFocusFallbackId="@HeadingId"
                    OnDelete="@DeleteAction"
                    AriaLabel="Contract documents" />
 </OdsInlinePager>

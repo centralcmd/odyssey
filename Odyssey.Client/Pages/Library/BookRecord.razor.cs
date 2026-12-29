@@ -1,3 +1,4 @@
+using Odyssey.Dtos.Finance;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.JSInterop;
@@ -20,6 +21,7 @@ public partial class BookRecord : IAsyncDisposable
     /// <summary>The problem code a stale <c>version</c> answers with (issue #527 §5).</summary>
     public const string VersionConflictCode = "book-version-conflict";
 
+    [Inject] private IFileDetailsEditor Editor { get; set; } = default!;
     [Inject] private IBooksApiClient Books { get; set; } = default!;
     [Inject] private IFilesApiClient FilesApi { get; set; } = default!;
     [Inject] private AuthenticationStateProvider Auth { get; set; } = default!;
@@ -455,21 +457,29 @@ public partial class BookRecord : IAsyncDisposable
     {
         Id = a.FileId.ToString(),
         Name = a.FileName,
-        Kind = OdsTypeRegistries.FileKindOf(a.ContentType).Label,
+        FileType = a.FileType,
+        ContentType = a.ContentType,
         SizeBytes = a.SizeBytes,
         UploadedAtUtc = a.CreatedAt,
+        ValidFrom = a.ValidFrom,
+        ValidTo = a.ValidTo,
+        IssuedAt = a.IssuedAt,
+        IssuedBy = a.IssuedBy,
     });
 
-    private OdsFileKindMeta KindMeta(OdsFilesRow row)
+    private void ApplyFileUpdate(FileMetadataResponse updated)
     {
-        var kind = OdsTypeRegistries.FileKindOf(AttachmentOf(row)?.ContentType);
-        return new OdsFileKindMeta(kind.Icon, kind.Color, kind.Soft);
+        if ((_book?.Attachments ?? []).FirstOrDefault(a => a.FileId == updated.Id) is { } file)
+        {
+            file.FileName = updated.FileName;
+            file.CopyDetailsFrom(updated);
+        }
     }
 
     private BookAttachmentDto? AttachmentOf(OdsFilesRow row) =>
         (_book?.Attachments ?? []).FirstOrDefault(a => a.FileId.ToString() == row.Id);
 
-    /// <summary>Download · Copy ID. There is no preview and no Edit: a book file carries no type, and EPUB is never rendered.</summary>
+    /// <summary>Download · Copy ID. There is no preview: an EPUB is never rendered.</summary>
     private IReadOnlyList<OdsMenuItem> FileMenu(OdsFilesRow row) =>
     [
         new OdsMenuItem

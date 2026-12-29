@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.JSInterop;
 using MudBlazor;
 using Odyssey.ApiClient;
 using Odyssey.ApiClient.Resources;
@@ -21,26 +22,8 @@ public enum AttachDocumentSource
     Library,
 }
 
-/// <summary>
-/// One file the dialog hands to its host — the DS <c>onSubmit</c> item. <see cref="IssuedBy"/> is
-/// already resolved: an inline-created contact's temp id maps to the id the server issued, and a
-/// create that failed maps to null, so a host never posts a bogus issuer.
-/// </summary>
-public sealed record AttachDocumentItem(
-    AttachDocumentSource Source,
-    Guid FileId,
-    string Name,
-    string Kind,
-    long? SizeBytes,
-    DateTime? ValidFrom,
-    DateTime? ValidTo,
-    DateTime? IssuedAt,
-    Guid? IssuedBy)
-{
-    /// <summary>The item's kind parsed into a surface's file-type enum, falling back to <paramref name="fallback"/>.</summary>
-    public TEnum KindAs<TEnum>(TEnum fallback) where TEnum : struct, Enum =>
-        Enum.TryParse<TEnum>(Kind, out var value) ? value : fallback;
-}
+/// <summary>One file the dialog hands to its host — the DS <c>onSubmit</c> item. Its details are already stored with it.</summary>
+public sealed record AttachDocumentItem(AttachDocumentSource Source, Guid FileId, string Name);
 
 public partial class AttachDocumentsDialog
 {
@@ -60,8 +43,8 @@ public partial class AttachDocumentsDialog
     [Inject] private IFilesApiClient FilesApi { get; set; } = default!;
     [Inject] private ISnackbar Snackbar { get; set; } = default!;
     [Inject] private IUploadLimitsCache UploadLimits { get; set; } = default!;
-    [Inject] private IReferenceDataCache ReferenceData { get; set; } = default!;
-    [Inject] private IContactQuickCreate ContactCreator { get; set; } = default!;
+    [Inject] private IFileDetailsEditor Editor { get; set; } = default!;
+    [Inject] private IJSRuntime Js { get; set; } = default!;
     [Inject] private AuthenticationStateProvider AuthenticationState { get; set; } = default!;
 
     [Parameter] public bool Open { get; set; }
@@ -70,17 +53,8 @@ public partial class AttachDocumentsDialog
     /// <summary>What the documents are kept with — the one line of copy that differs per surface.</summary>
     [Parameter, EditorRequired] public string Subtitle { get; set; } = string.Empty;
 
-    /// <summary>The surface's file-type vocabulary. Null for a surface that records no type (journal, tasks).</summary>
-    [Parameter] public IReadOnlyList<OdsTypeOption>? Kinds { get; set; }
-
-    /// <summary>Guesses a file's type from its name. Unset → <see cref="DefaultKind"/>.</summary>
+    /// <summary>The surface's first guess of an upload's document type, from its name. Unset → <c>Other</c>.</summary>
     [Parameter] public Func<string, string>? GuessKind { get; set; }
-
-    /// <summary>The type a file takes when nothing is guessed — every vocabulary's zero-risk member.</summary>
-    [Parameter] public string DefaultKind { get; set; } = "Other";
-
-    /// <summary>Offers the optional Valid from / to · Issued · Issued by fields per file.</summary>
-    [Parameter] public bool Validity { get; set; }
 
     /// <summary>FileMetadata ids already linked to the record — shown disabled as "Already attached".</summary>
     [Parameter] public IReadOnlyCollection<Guid> AttachedIds { get; set; } = [];
@@ -144,9 +118,16 @@ public partial class AttachDocumentsDialog
         }
     }
 
-    // Picked library files, keyed by FileMetadata id, in the shape the validity editor edits.
-    private readonly Dictionary<Guid, OdsUploadFile> _picked = [];
+    private readonly Dictionary<Guid, FileListItem> _picked = [];
     private readonly HashSet<string> _metaOpen = [];
+
+    // The detail fields in error, by upload row Uid.
+    private Dictionary<string, Dictionary<OdsFileField, string>> _problems = [];
+    private string? _focusId;
+    private OdsFailedContact? _seenFailure;
+    private bool _disposed;
+
+    private static string FieldId(OdsUploadFile file, OdsFileField field) => $"adm-{file.Uid}-{field}";
 
     private List<FileListItem> _library = [];
     private bool _libraryLoaded;
@@ -163,17 +144,13 @@ public partial class AttachDocumentsDialog
     // the retry rather than lost with the first store.
     private readonly Dictionary<string, string> _storedNames = [];
 
+    // The details each stored row was sent with, so a change made between tries is saved on the retry.
+    private readonly Dictionary<string, FileDetails> _storedDetails = [];
+
     private string _announce = string.Empty;
 
     private bool _canUpload;
     private bool _canBrowse;
-
-    private IReadOnlyList<OdsFileKind>? _fileKinds;
-    private IReadOnlyList<OdsOption>? _kindOptions;
-
-    private IReadOnlyList<OdsOption> _issuerOptions = [];
-    private bool _canReadContacts;
-    private bool _canCreateContact;
 
     // Seeded with the shipped fallback so a render that beats the fetch still validates sanely.
     private UploadLimitsDto _uploadLimits = UploadLimitsCache.Fallback;
@@ -199,7 +176,7 @@ public partial class AttachDocumentsDialog
         : (_picked.Count > 1 ? $"Attach {_picked.Count} documents" : "Attach document");
 
     private IReadOnlyList<DocumentSourceFile> LibraryRows =>
-        [.. _library.Select(f => new DocumentSourceFile(f.Id, f.FileName, f.ContentType, f.SizeBytes, f.UploadedAtUtc))];
+        [.. _library.Select(f => new DocumentSourceFile(f.Id, f.FileName, f.ContentType, f.SizeBytes, f.UploadedAtUtc, f))];
 
     private IReadOnlySet<Guid> PickedIds => _picked.Keys.ToHashSet();
 
@@ -217,11 +194,6 @@ public partial class AttachDocumentsDialog
         {
             throw new InvalidOperationException("AttachDocumentsDialog needs an Area: Finance or Journal.");
         }
-
-        _fileKinds = Kinds is null
-            ? null
-            : [.. Kinds.Select(t => new OdsFileKind { Key = t.Key, Label = t.Label, Icon = t.Icon, Color = t.Color, Soft = t.Soft })];
-        _kindOptions = Kinds is null ? null : OdsTypeRegistries.ToOptions(Kinds);
     }
 
     protected override async Task OnInitializedAsync()
@@ -240,16 +212,9 @@ public partial class AttachDocumentsDialog
             _uploadLimits = _uploadLimits.TightenTo(surface);
         }
 
-        if (Validity)
-        {
-            _canReadContacts = user.HasPermission(PermissionClaims.ContactsRead);
-            _canCreateContact = user.HasPermission(PermissionClaims.ContactsCreate);
-            ContactCreator.OnCreateFailed = OnContactCreateFailed;
-            if (_canReadContacts)
-            {
-                _issuerOptions = OdsContactOptions.Active(await ReferenceData.ContactsAsync());
-            }
-        }
+        // Uploads pick an issuer and stored files name theirs, on every surface.
+        Editor.Changed += OnEditorChanged;
+        await Editor.LoadContactsAsync();
 
         if (LoadAttachedIds is not null)
         {
@@ -269,7 +234,7 @@ public partial class AttachDocumentsDialog
         }
     }
 
-    private string GuessKindOrDefault(string fileName) => GuessKind?.Invoke(fileName) ?? DefaultKind;
+    private string GuessKindOrDefault(string fileName) => GuessKind?.Invoke(fileName) ?? nameof(FileType.Other);
 
     private async Task OnTabChanged(string tab)
     {
@@ -328,13 +293,7 @@ public partial class AttachDocumentsDialog
 
         if (!_picked.Remove(file.Id))
         {
-            _picked[file.Id] = new OdsUploadFile
-            {
-                Uid = file.Id.ToString(),
-                Name = file.FileName,
-                Kind = GuessKindOrDefault(file.FileName),
-                SizeBytes = file.SizeBytes,
-            };
+            _picked[file.Id] = file;
         }
 
         _error = null;
@@ -381,47 +340,80 @@ public partial class AttachDocumentsDialog
         }
     }
 
-    private static Task Patch(OdsUploadFileExtraContext ctx, Action<OdsUploadFile> set)
+    private Task Patch(OdsUploadFileExtraContext ctx, OdsFileField field, Action<OdsUploadFile> set)
     {
         set(ctx.File);
+        _problems.GetValueOrDefault(ctx.File.Uid)?.Remove(field);
         return ctx.Changed.InvokeAsync();
     }
 
-    private static bool RangeBad(OdsUploadFile f) =>
-        f.ValidFrom is not null && f.ValidTo is not null && f.ValidTo < f.ValidFrom;
-
-    private OdsOption? CreateContactOption(string text, string kind)
+    // A contact whose create failed leaves the rows that named it, and the alert line says so.
+    private void OnEditorChanged() => InvokeAsync(() =>
     {
-        var option = ContactCreator.Begin(text, kind);
-        if (option is not null)
+        if (_disposed)
         {
-            _issuerOptions = [.. _issuerOptions, option];
+            return;
         }
 
-        return option;
-    }
-
-    private void OnContactCreateFailed(string tempId)
-    {
-        _issuerOptions = [.. _issuerOptions.Where(o => o.Value != tempId)];
-        foreach (var f in _uploads.Concat(_picked.Values).Where(f => f.IssuedBy == tempId))
+        if (Editor.FailedContact is { } failed && !ReferenceEquals(failed, _seenFailure))
         {
-            f.IssuedBy = null;
+            _seenFailure = failed;
+            foreach (var f in _uploads.Where(f => f.IssuedBy == failed.TempId))
+            {
+                f.IssuedBy = null;
+            }
+
+            Notice(failed.Message);
         }
 
         StateHasChanged();
+    });
+
+    // Each upload's details by row Uid, or null when an issuer's create failed: then nothing is stored.
+    private async Task<Dictionary<string, FileDetails>?> DetailsOfAsync(IReadOnlyList<OdsUploadFile> uploads)
+    {
+        var issuers = uploads.Where(f => !string.IsNullOrEmpty(f.IssuedBy)).ToDictionary(f => f.Uid, f => f.IssuedBy);
+        var details = new Dictionary<string, FileDetails>();
+        foreach (var f in uploads)
+        {
+            var issuer = await Editor.ResolveIssuerAsync(issuers.GetValueOrDefault(f.Uid));
+            if (issuer is null && issuers.ContainsKey(f.Uid))
+            {
+                return null;
+            }
+
+            details[f.Uid] = new FileDetails
+            {
+                FileType = Enum.TryParse<FileType>(f.Kind, out var type) ? type : FileType.Other,
+                ValidFrom = f.ValidFrom,
+                ValidTo = f.ValidTo,
+                IssuedAt = f.IssuedAt,
+                IssuedBy = Guid.TryParse(issuer, out var id) ? id : null,
+            };
+        }
+
+        return details;
     }
 
-    private AttachDocumentItem ItemFor(AttachDocumentSource source, Guid fileId, OdsUploadFile f) => new(
-        source,
-        fileId,
-        f.Name.Trim(),
-        string.IsNullOrEmpty(f.Kind) ? DefaultKind : f.Kind,
-        f.SizeBytes,
-        Validity ? f.ValidFrom : null,
-        Validity ? f.ValidTo : null,
-        Validity ? f.IssuedAt : null,
-        Validity && Guid.TryParse(ContactCreator.Resolve(f.IssuedBy), out var id) ? id : null);
+    // False when a date is wrong: its message is on the field, which takes focus.
+    private bool DatesAreValid()
+    {
+        _problems = [];
+        foreach (var f in _uploads)
+        {
+            var errors = OdsFileDateRules.Check(f.ValidFrom, f.ValidTo, f.IssuedAt);
+            if (errors.Count == 0)
+            {
+                continue;
+            }
+
+            _problems[f.Uid] = errors;
+            _metaOpen.Add(f.Uid);
+            _focusId ??= FieldId(f, errors.Keys.Min());
+        }
+
+        return _problems.Count == 0;
+    }
 
     private async Task SubmitAsync()
     {
@@ -430,30 +422,23 @@ public partial class AttachDocumentsDialog
             return;
         }
 
-        var batch = _tab == UploadTab ? _uploads : [.. _picked.Values];
-        if (batch.Count == 0)
+        _error = null;
+        if ((_tab == UploadTab ? _uploads.Count : _picked.Count) == 0)
         {
             _error = _tab == UploadTab ? "Add at least one document to upload." : "Pick at least one file to attach.";
             return;
         }
-        if (batch.Any(f => string.IsNullOrWhiteSpace(f.Name)))
+        if (_tab == UploadTab && _uploads.Any(f => string.IsNullOrWhiteSpace(f.Name)))
         {
             _error = "Every document needs a name.";
             return;
         }
-        if (Validity && batch.Any(RangeBad))
+        if (_tab == UploadTab && !DatesAreValid())
         {
-            _error = "A document’s “Valid to” can’t be before its “Valid from”.";
             return;
         }
 
-        if (Validity)
-        {
-            await ContactCreator.WhenSettledAsync();
-        }
-
         _busy = true;
-        _error = null;
         Notice(null);
         var attached = new List<AttachDocumentItem>();
         var failedUploads = new List<OdsUploadFile>();
@@ -465,6 +450,11 @@ public partial class AttachDocumentsDialog
             if (_tab == UploadTab)
             {
                 var queue = _uploads.Where(f => f.Source is not null).ToList();
+                if (await DetailsOfAsync(queue) is not { } details)
+                {
+                    return;
+                }
+
                 for (var i = 0; i < queue.Count; i++)
                 {
                     var file = queue[i];
@@ -475,7 +465,7 @@ public partial class AttachDocumentsDialog
                     }
                     else
                     {
-                        var upload = await StoreAsync(file);
+                        var upload = await StoreAsync(file, details[file.Uid]);
                         if (!upload.IsSuccess)
                         {
                             // 507 / 503 / 429 stop the batch (issue #449 §3.2): the cause applies to every later file, so
@@ -489,22 +479,23 @@ public partial class AttachDocumentsDialog
                                 break;
                             }
 
-                            perFile.Add(UploadFailureText.PerFile(upload.Status, upload.Problem?.Detail, file.Name, _uploadLimits.MaxUploadMegabytes));
+                            perFile.Add(UploadFailureText.PerFile(upload.Status, upload.Problem, file.Name, _uploadLimits.MaxUploadMegabytes));
                             failedUploads.Add(file);
                             continue;
                         }
 
                         id = upload.Value!.Id;
                         _storedNames[file.Uid] = file.Source!.Name;
+                        _storedDetails[file.Uid] = details[file.Uid];
                     }
 
                     _stored[file.Uid] = id;
-                    if (await ApplyNameAsync(id, file) is { } warning)
+                    if (await ApplyEditsAsync(id, file, details[file.Uid]) is { } warning)
                     {
                         warnings.Add(warning);
                     }
 
-                    var item = ItemFor(AttachDocumentSource.Upload, id, file);
+                    var item = new AttachDocumentItem(AttachDocumentSource.Upload, id, file.Name.Trim());
                     if (await Attach(item))
                     {
                         attached.Add(item);
@@ -519,7 +510,7 @@ public partial class AttachDocumentsDialog
             {
                 foreach (var (fileId, file) in _picked.ToList())
                 {
-                    var item = ItemFor(AttachDocumentSource.Library, fileId, file);
+                    var item = new AttachDocumentItem(AttachDocumentSource.Library, fileId, file.FileName);
                     if (await Attach(item))
                     {
                         attached.Add(item);
@@ -529,7 +520,7 @@ public partial class AttachDocumentsDialog
             }
 
             // One alert for the whole batch, so nothing in it overwrites another part: why it stopped, the files'
-            // own failures, then any rename warnings.
+            // own failures, then any warnings about edits.
             var parts = new List<string>();
             if (stoppedText is not null)
             {
@@ -561,7 +552,7 @@ public partial class AttachDocumentsDialog
                 return;
             }
 
-            // Everything attached but a rename failed: the warning belongs on the alert line (issue #449 §6), so the
+            // Everything attached but an edit failed: the warning belongs on the alert line (issue #449 §6), so the
             // dialog stays open to show it, with nothing left to retry. Cancel closes it.
             if (failed == 0)
             {
@@ -595,30 +586,60 @@ public partial class AttachDocumentsDialog
         }
     }
 
-    // Stores one upload under its picked file name, in the host's area. The caller words a failure.
-    private Task<ApiResult<FileUploadResponse>> StoreAsync(OdsUploadFile file) =>
-        FilesApi.UploadAsync(file.Source!.ToApiUpload(_uploadLimits.MaxUploadBytes), Area);
+    // Stores one upload with its details, under its picked file name, in the host's area. The caller words a failure.
+    private Task<ApiResult<FileUploadResponse>> StoreAsync(OdsUploadFile file, FileDetails details) =>
+        FilesApi.UploadAsync(file.Source!.ToApiUpload(_uploadLimits.MaxUploadBytes), Area, details: details);
 
-    // Applies an in-dropzone rename when the row's name differs from what the server holds — on the first
-    // try and again on a retry after the reader edited it. A failed rename keeps the stored name, says so,
-    // and does not block the attach.
-    private async Task<string?> ApplyNameAsync(Guid id, OdsUploadFile file)
+    // Applies what the server doesn't hold yet: an in-dropzone rename, and on a retry any details changed since the
+    // file was stored. A failure keeps what is stored, says so, and does not block the attach.
+    private async Task<string?> ApplyEditsAsync(Guid id, OdsUploadFile file, FileDetails details)
     {
         var wanted = file.Name.Trim();
         var current = _storedNames.GetValueOrDefault(file.Uid, file.Source!.Name);
-        if (string.IsNullOrEmpty(wanted) || wanted == current)
+        var renamed = !string.IsNullOrEmpty(wanted) && wanted != current;
+        var retyped = details != _storedDetails.GetValueOrDefault(file.Uid);
+        if (!renamed && !retyped)
         {
             return null;
         }
 
-        var renamed = await FilesApi.UpdateMetadataAsync(id, null, wanted);
-        if (!renamed.IsSuccess)
+        var update = await FilesApi.UpdateMetadataAsync(id, null, renamed ? wanted : current, retyped ? details : null);
+        if (update.IsSuccess)
         {
-            file.Name = current;
-            return $"“{UploadFailureText.Clean(current)}” was uploaded but couldn’t be renamed to “{UploadFailureText.Clean(wanted)}”: {UploadFailureText.Clean(renamed.Error)}";
+            _storedNames[file.Uid] = renamed ? wanted : current;
+            _storedDetails[file.Uid] = details;
+            return null;
         }
-        _storedNames[file.Uid] = wanted;
-        return null;
+
+        file.Name = current;
+        var failure = renamed
+            ? $"couldn’t be renamed to “{UploadFailureText.Clean(wanted)}”"
+            : "its new details couldn’t be saved";
+        return $"“{UploadFailureText.Clean(current)}” was uploaded but {failure}: {UploadFailureText.Clean(update.Error)}";
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusId is not { } id)
+        {
+            return;
+        }
+
+        _focusId = null;
+        try
+        {
+            await Js.InvokeVoidAsync("odsFocusById", id);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+        {
+            // JS unavailable (teardown): the error is on the field either way.
+        }
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Editor.Changed -= OnEditorChanged;
     }
 
     private Task CloseAsync() => OpenChanged.InvokeAsync(false);

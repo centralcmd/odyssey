@@ -114,7 +114,14 @@ public enum OdsModalTone { Brand, Warning, Error }
 
 /// <summary>Where an <c>OdsModal</c> puts focus when it opens (Odyssey Design System · Modal
 /// <c>initialFocus</c>). <c>Cancel</c> opens a destructive confirmation on its safe choice.</summary>
-public enum OdsModalInitialFocus { FirstField, Cancel }
+public enum OdsModalInitialFocus
+{
+    FirstField,
+    Cancel,
+
+    /// <summary>The dialog itself — for a body that is still loading and has no field yet.</summary>
+    Dialog,
+}
 
 /// <summary>An <c>OdsModal</c>'s role (Odyssey Design System · Modal <c>role</c>, issue #383): a destructive
 /// confirmation is an <c>AlertDialog</c>, opened on Cancel.</summary>

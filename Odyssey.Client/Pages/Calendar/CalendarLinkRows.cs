@@ -1,4 +1,5 @@
 using Odyssey.Client.Pages.Journal;
+using Odyssey.Dtos;
 using Odyssey.Dtos.Finance;
 using Odyssey.Dtos.Journal;
 
@@ -18,14 +19,20 @@ internal static class CalendarLinkRows
     /// only under <c>files.read</c>, where nothing is null; an unexpected null renders as "Unknown" (v4 "Defensive
     /// mapping") — <see cref="JournalFileRows"/> reads a negative size and the default date that way. It never throws.
     /// </summary>
-    public static FileMetadataResponse File(CalendarLinkFileDto f) => new(
-        f.FileId,
-        string.IsNullOrWhiteSpace(f.FileName) ? JournalFileRows.Unknown : f.FileName,
-        f.ContentType ?? string.Empty,
-        f.SizeBytes ?? JournalFileRows.UnknownSize,
-        string.Empty,
-        f.UploadedAtUtc ?? default,
-        null);
+    public static FileMetadataResponse File(CalendarLinkFileDto f) => new()
+    {
+        Id = f.FileId,
+        FileName = string.IsNullOrWhiteSpace(f.FileName) ? JournalFileRows.Unknown : f.FileName,
+        ContentType = f.ContentType ?? string.Empty,
+        SizeBytes = f.SizeBytes ?? JournalFileRows.UnknownSize,
+        Sha256Hash = string.Empty,
+        UploadedAtUtc = f.UploadedAtUtc ?? default,
+        FileType = f.FileType ?? FileType.Other,
+        ValidFrom = f.ValidFrom,
+        ValidTo = f.ValidTo,
+        IssuedAt = f.IssuedAt,
+        IssuedBy = f.IssuedBy,
+    };
 
     public static List<FileMetadataResponse> Files(IEnumerable<CalendarLinkFileDto>? files) =>
         files is null ? [] : [.. files.Select(File)];

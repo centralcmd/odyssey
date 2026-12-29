@@ -1,50 +1,49 @@
 @*
     OdsFileTypeSelect — the one single-select for "what kind of document is this?"
-    (Odyssey Design System · components/FileTypeSelect). `Kind` picks the vocabulary —
-    the entity the file is attached to: Account · Transaction · TaxStatement · Property —
-    and each option renders its Material icon in its category color. A thin wrapper over
-    OdsSelect; every OdsSelect prop passes straight through, and `Options` overrides or
-    subsets the registry. Value is the enum key. Bind via @bind-Value.
-
-    Replaces OdsAccountFileTypeSelect · OdsTransactionFileTypeSelect ·
-    OdsTaxStatementFileTypeSelect · OdsPropertyFileTypeSelect.
+    (Odyssey Design System · components/FileTypeSelect). One list for every place: a file's type
+    belongs to the file, not to what it is attached to. A thin wrapper over OdsTypeSelect, the same
+    engine as the upload list's inline picker. Value is the FileType key. Bind via @bind-Value.
 *@
 
-<OdsSelect Value="@Value"
-           ValueChanged="ValueChanged"
-           Options="@(Options ?? OdsTypeRegistries.FileOptionsFor(Kind))"
-           Label="@Label"
-           Placeholder="@Placeholder"
-           Help="@Help"
-           Error="@Error"
-           Required="@Required"
-           Disabled="@Disabled"
-           Class="@Class"
-           @attributes="UserAttributes" />
+<OdsTypeSelect Value="@Value"
+               ValueChanged="ValueChanged"
+               Types="@(Types ?? OdsTypeRegistries.FileTypes)"
+               Label="@Label"
+               Placeholder="@Placeholder"
+               Help="@Help"
+               Error="@Error"
+               ErrorIsAlert="@ErrorIsAlert"
+               Required="@Required"
+               Disabled="@Disabled"
+               Id="@Id"
+               Class="@Class"
+               @attributes="UserAttributes" />
 
 @code {
-    /// <summary>Which entity the file is attached to — selects the vocabulary.</summary>
-    [Parameter] public OdsFileTypeKind Kind { get; set; } = OdsFileTypeKind.Account;
-
-    /// <summary>Selected enum key. Bindable via @bind-Value.</summary>
+    /// <summary>Selected <c>FileType</c> key. Bindable via @bind-Value.</summary>
     [Parameter] public string? Value { get; set; }
 
     [Parameter] public EventCallback<string> ValueChanged { get; set; }
 
-    /// <summary>Overrides / subsets the registry for <see cref="Kind"/>.</summary>
-    [Parameter] public IReadOnlyList<OdsOption>? Options { get; set; }
+    /// <summary>Overrides / subsets the registry.</summary>
+    [Parameter] public IReadOnlyList<OdsTypeOption>? Types { get; set; }
 
     [Parameter] public string? Label { get; set; } = "Type";
 
-    [Parameter] public string? Placeholder { get; set; } = "Select type…";
+    [Parameter] public string Placeholder { get; set; } = "Select type…";
 
     [Parameter] public string? Help { get; set; }
 
     [Parameter] public string? Error { get; set; }
 
+    /// <inheritdoc cref="OdsFieldShell.ErrorIsAlert"/>
+    [Parameter] public bool ErrorIsAlert { get; set; } = true;
+
     [Parameter] public bool Required { get; set; }
 
     [Parameter] public bool Disabled { get; set; }
+
+    [Parameter] public string? Id { get; set; }
 
     [Parameter] public string? Class { get; set; }
 

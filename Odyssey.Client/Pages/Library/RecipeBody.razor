@@ -2,7 +2,7 @@
     RecipeBody — an open recipe card (issue #526; design system components-recipes.md · The open card). In reading
     order: the tiles (no section label — the open card IS the recipe; Description directly above Notes), Ingredients |
     Method as two outlined cards led by a soft-brand icon tile (egg_alt, menu_book — the wizard's glyphs), each section an
-    OdsSectionDivider (name · rule · count, a level-4 heading), Ingredients ~1/3 from 960 px and stacked below, then Photos (photos.read) and Files (files.read; row menu Preview · Download · Copy ID · — · Detach). The record holds
+    OdsSectionDivider (name · rule · count, a level-4 heading), Ingredients ~1/3 from 960 px and stacked below, then Photos (photos.read) and Files (files.read; row menu Edit · Preview · Download · Copy ID · — · Detach). The record holds
     no controls beyond the check-offs: every action is in the card's ⋯ menu. A checked line is struck through AND
     muted, never colour alone. Amounts are the server's; nothing here does arithmetic on one.
 *@
@@ -175,14 +175,18 @@
 
 @if (CanFiles && Recipe.Attachments is { } files)
 {
-    <OdsRecordSection Class="acct-section" Label="Files"
+    <OdsRecordSection Class="acct-section" Label="Files" HeadingId="@($"{IdPrefix}-files")"
                       Meta="@(files.Count == 0 ? "none" : RecipeFormat.Count(files.Count, "file"))"
                       Empty="@(files.Count == 0)"
                       EmptyText="@Text(CanUpdate ? "No files yet — attach the original recipe, a PDF or a scan, from the recipe’s ⋯ menu." : "No files yet.")">
-        <div class="con-files con-tbl-frame odc-scroll">
+        <div class="con-files con-tbl-frame">
             <OdsInlinePager Items="FileRows(files)" Context="pageRows">
                 <OdsFilesTable Files="pageRows"
-                               TypeFor="KindMeta"
+                               Editor="Editor"
+                               OnUpdated="ApplyFileUpdate"
+                               OnFileMissing="OnFilesGone"
+                               ReturnFocusFallbackId="@($"{IdPrefix}-files")"
+                               FormatFor="OdsTypeRegistries.FileKindOf"
                                Actions="@(row => FileActions(files, row))"
                                DefaultSort="NameSort"
                                OnDelete="@DetachAction(files)"

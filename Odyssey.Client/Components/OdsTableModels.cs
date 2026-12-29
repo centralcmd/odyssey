@@ -21,8 +21,11 @@ public sealed record OdsFilesRow
     /// <summary>File display name, e.g. "statement-2026-04.pdf".</summary>
     public required string Name { get; init; }
 
-    /// <summary>File-kind key — fed to <c>TypeFor</c>, shown in the Type chip (e.g. "PDF", "Statement").</summary>
-    public required string Kind { get; init; }
+    /// <summary>What the document is. How it is stored is <see cref="ContentType"/>, never this.</summary>
+    public Odyssey.Dtos.FileType FileType { get; init; }
+
+    /// <summary>The stored content type, for the Format column.</summary>
+    public string? ContentType { get; init; }
 
     /// <summary>Size in bytes; rendered via the table's size formatter.</summary>
     public long SizeBytes { get; init; }
@@ -33,7 +36,7 @@ public sealed record OdsFilesRow
     /// <summary>Optional second line under the name.</summary>
     public string? Description { get; init; }
 
-    /// <summary>When the document takes effect (e.g. policy start). Optional — surfaces in the detail well / editor.</summary>
+    /// <summary>When the document takes effect (e.g. policy start). Optional.</summary>
     public DateTime? ValidFrom { get; init; }
 
     /// <summary>When the document expires (e.g. policy end, warranty expiry). Optional.</summary>
@@ -74,59 +77,6 @@ public sealed record OdsFilesRowStatusBadge
 
     /// <summary>Full accessible name (file + count) for screen readers.</summary>
     public string? AriaLabel { get; init; }
-}
-
-/// <summary>A file kind's visuals for <c>OdsFilesTable</c> — the registry shape (icon ·
-/// foreground color · soft tint) mirroring the upload picker so a kind reads the same
-/// in the table avatar/chip as it does where the file was added.</summary>
-public sealed record OdsFileKindMeta(string Icon, string Color, string Soft);
-
-/// <summary>
-/// The mount contract for <c>OdsFilesTable</c>'s Edit-file dialog, handed to a host's
-/// <c>RenderEdit</c> template (Odyssey Design System · components/FilesTable → FTEditModal).
-/// The table owns which row is being edited, the dialog's open state and the post-save "Saved"
-/// flash; the template owns only the fields.
-/// </summary>
-public sealed class OdsFileEditContext
-{
-    /// <summary>Per-edit identity — put it on the dialog's <c>@@key</c> so a different row re-initialises it.</summary>
-    public required object Key { get; init; }
-
-    /// <summary>The dialog's visibility — bind to its <c>Open</c>.</summary>
-    public required bool Open { get; init; }
-
-    /// <summary>Raised when the dialog closes — bind to its <c>OpenChanged</c>.</summary>
-    public required EventCallback<bool> OpenChanged { get; init; }
-
-    /// <summary>
-    /// Commit the patch — raises the table's <c>OnSave</c> and answers whether the host persisted it.
-    /// On <see langword="true"/> the table closes the dialog and flashes "Saved" on the row; the dialog
-    /// must return the answer from its submit so it stays open, edits intact, on
-    /// <see langword="false"/> (issue #252).
-    /// </summary>
-    public required Func<object?, Task<bool>> OnSave { get; init; }
-}
-
-/// <summary>
-/// The patch raised by <c>OdsFilesTable</c>'s default Edit-file dialog — a file's
-/// only mutable fields (display name + document-type key). Hosts read it off the
-/// <see cref="OdsRecordSaveEventArgs.Patch"/>; surfaces that edit different fields
-/// (e.g. the flat Files page edits name + description) supply their own
-/// <c>RenderEdit</c> and patch shape instead.
-/// </summary>
-public sealed record OdsFileEdit(string Name, string Kind)
-{
-    /// <summary>When the document takes effect (e.g. policy start). Optional document-validity metadata.</summary>
-    public DateTime? ValidFrom { get; init; }
-
-    /// <summary>When the document expires (e.g. policy end, warranty expiry). Optional.</summary>
-    public DateTime? ValidTo { get; init; }
-
-    /// <summary>Date the document was issued/signed. Optional.</summary>
-    public DateTime? IssuedAt { get; init; }
-
-    /// <summary>Issuing contact id. Optional.</summary>
-    public Guid? IssuedBy { get; init; }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

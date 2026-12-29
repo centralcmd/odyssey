@@ -2,8 +2,8 @@
     OdsFileUpload — the drag-and-drop upload field (Odyssey Design System · components/FileUpload).
 
     A click-or-drop dropzone plus a ready-file list where each row can be renamed,
-    retyped via an inline file-kind picker (Statement / Document / Receipt / Tax),
-    and removed. Built on MudFileUpload (the file-input mechanics + drag-and-drop)
+    retyped via an inline document-type picker (the one FileTypes registry), and
+    removed. Every control names its file, so rows can be told apart by ear. Built on MudFileUpload (the file-input mechanics + drag-and-drop)
     with the design-system dropzone + list chrome on top.
 
     Runs controlled (Files + FilesChanged) or uncontrolled (DefaultFiles). Each
@@ -72,7 +72,8 @@
             <div class="odc-upload-list-scroll" style="@(MaxHeight is null ? null : $"max-height:{MaxHeight};")">
                 @foreach (var file in Current)
                 {
-                    var kind = KindFor(file.Kind);
+                    var kind = TypeOf(file.Kind);
+                    var fileName = NameOf(file);
                     <div class="odc-upload-file @(RenderFileExtra is not null ? "has-meta" : null)" @key="file.Uid">
                         @if (ShowKinds)
                         {
@@ -87,21 +88,21 @@
                             </span>
                         }
                         <div class="odc-upload-file-main">
-                            <input class="odc-upload-file-name" value="@file.Name" spellcheck="false" aria-label="File name"
+                            <input class="odc-upload-file-name" value="@file.Name" spellcheck="false" aria-label="@($"File name for {fileName}")"
                                    @oninput="@(e => Rename(file, e.Value?.ToString() ?? string.Empty))" />
                             <div class="odc-upload-file-sub">
                                 @if (ShowKinds)
                                 {
-                                    @* Inline file-kind picker — delegates to the shared OdsTypeSelect engine (the
+                                    @* Inline document-type picker — delegates to the shared OdsTypeSelect engine (the
                                        same control behind AccountTypeSelect and the file-type pickers), so
                                        positioning, scrolling and keyboard/selection behaviour all match the rest of
                                        the app. Rendered compact via the .odc-upload-kind wrapper. *@
                                     <div class="odc-upload-kind">
                                         <OdsTypeSelect Value="@file.Kind"
                                                        ValueChanged="@(k => Retype(file, k))"
-                                                       Types="EffectiveKindOptions"
+                                                       Types="OdsTypeRegistries.FileTypes"
                                                        Placeholder="Type"
-                                                       AriaLabel="File type"
+                                                       AriaLabel="@($"file type for {fileName}")"
                                                        PopoverClass="odc-upload-kind-pop" />
                                     </div>
                                 }
@@ -109,12 +110,12 @@
                             </div>
                             @if (RenderFileExtra is not null)
                             {
-                                <div class="odc-upload-file-extra">
+                                <div class="odc-upload-file-extra" role="group" aria-label="@fileName">
                                     @RenderFileExtra(new OdsUploadFileExtraContext(file, EventCallback.Factory.Create(this, () => Commit([.. Current]))))
                                 </div>
                             }
                         </div>
-                        <button type="button" class="odc-upload-file-x" aria-label="Remove file" @onclick="@(() => Remove(file))">
+                        <button type="button" class="odc-upload-file-x" aria-label="@($"Remove {fileName}")" @onclick="@(() => Remove(file))">
                             <span class="material-icons" aria-hidden="true" style="font-size:18px;">close</span>
                         </button>
                     </div>

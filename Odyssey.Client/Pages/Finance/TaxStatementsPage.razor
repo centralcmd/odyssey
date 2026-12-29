@@ -313,14 +313,14 @@
                         @* Documents — last section. Attaching is the row's "Attach documents"
                            action (AttachDocumentsDialog): a section header labels, it does not act. *@
                         <div class="tax-section">
-                            <OdsSectionDivider Label="Documents"
+                            <OdsSectionDivider Label="Documents" HeadingId="@($"tax-documents-{s.TaxStatementId:N}")"
                                                Meta="@($"{s.Files.Count} file{(s.Files.Count == 1 ? "" : "s")}")" />
                             <TaxStatementFilesSection @key="@($"files:{s.TaxStatementId}:{_filesRefreshToken}")"
                                                       StatementId="s.TaxStatementId"
                                                       StatementName="@s.Name"
                                                       Files="s.Files"
                                                       Chrome="false"
-                                                      CanUpload="false"
+                                                      HeadingId="@($"tax-documents-{s.TaxStatementId:N}")"
                                                       CanDownload="_canDownloadFiles"
                                                       CanDelete="_canUpdate"
                                                       OnChanged="OnFilesChanged" />
@@ -369,7 +369,6 @@
     <AttachDocumentsDialog Area="Odyssey.Dtos.FileUploadArea.Finance" @key="_uploadKey"
                            @bind-Open="_uploadOpen"
                            Subtitle="Keep the tax return, assessment, or supporting documents with this statement. Files stay in Files; attaching links them here."
-                           Kinds="OdsTypeRegistries.TaxStatementFileTypes"
                            GuessKind="AttachDocumentRequests.TaxGuess"
                            AttachedIds="@([.. _uploadStatement.Files.Select(f => f.FileMetadata.Id)])"
                            Attach="AttachTaxFileAsync"

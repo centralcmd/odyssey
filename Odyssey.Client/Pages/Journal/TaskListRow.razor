@@ -123,6 +123,8 @@
             {
                 <JournalFileRows Id="@FilesListId" Attachments="_files" CanDownload="CanDownload"
                                  RemoveLabel="Remove from task"
+                                 ReturnFocusFallbackId="@RowId"
+                                 OnFileGone="FileGoneAsync"
                                  OnRemove="@(CanUpdate ? EventCallback.Factory.Create<Guid>(this, RemoveFileAsync) : null)" />
             }
         }

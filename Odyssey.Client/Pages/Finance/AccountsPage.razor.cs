@@ -102,7 +102,6 @@ public partial class AccountsPage
     private bool _canDownloadFiles;
     private bool _canUploadFiles;
     private bool _canDeleteFiles;
-    private bool _canEditFiles;
     private bool _canAnalyzeFiles;
     private bool _canCreateTransactions;
     private bool _canReadTransactions;
@@ -309,8 +308,6 @@ public partial class AccountsPage
         _canDownloadFiles = user.HasPermission(PermissionClaims.FilesRead);
         _canUploadFiles = user.HasPermission(PermissionClaims.FilesCreate);
         _canDeleteFiles = user.HasPermission(PermissionClaims.AccountsUpdate);
-        _canEditFiles = user.HasPermission(PermissionClaims.AccountsUpdate)
-                             && user.HasPermission(PermissionClaims.FilesUpdate);
         _canAnalyzeFiles = user.HasPermission(PermissionClaims.FileAnalysisCreate)
                              && user.HasPermission(PermissionClaims.FileAnalysisRead)
                              && user.HasPermission(PermissionClaims.FileAnalysisImport);

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using Odyssey.ApiClient;
 
 namespace Odyssey.Client.Services;
 
@@ -64,7 +65,20 @@ public static class UploadFailureText
         return pickAgain ? $"{text} Pick the {Plural(notUploaded, "remaining file", "remaining files")} again." : text;
     }
 
-    /// <summary>One file's own failure: too large, not accepted, or anything else.</summary>
+    /// <summary>
+    /// One file's own failure: too large, not accepted, or anything else. A <c>400</c> about a detail of the file names the
+    /// field, in <paramref name="problem"/>'s field errors.
+    /// </summary>
+    public static string PerFile(HttpStatusCode status, ApiProblem? problem, string fileName, int capMegabytes)
+    {
+        var fields = status == HttpStatusCode.BadRequest ? FileFieldErrors.Of(problem) : [];
+        return fields.Count == 0
+            ? PerFile(status, problem?.Detail, fileName, capMegabytes)
+            : $"“{Clean(fileName)}” wasn’t accepted. "
+                + string.Join(' ', fields.OrderBy(f => f.Key).Select(f => $"{FileFieldErrors.LabelOf(f.Key)}: {f.Value}"));
+    }
+
+    /// <summary>One file's own failure, from the server's detail text alone.</summary>
     public static string PerFile(HttpStatusCode status, string? detail, string fileName, int capMegabytes) => status switch
     {
         HttpStatusCode.RequestEntityTooLarge => $"“{Clean(fileName)}” is larger than the {capMegabytes} MB upload limit.",

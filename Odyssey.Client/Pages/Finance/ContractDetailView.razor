@@ -104,7 +104,7 @@
 </div>
 
 <div class="con-section">
-    <OdsSectionDivider Label="Documents" Meta="@($"{Contract.Files.Count} file{(Contract.Files.Count == 1 ? "" : "s")}")" />
+    <OdsSectionDivider Label="Documents" HeadingId="@DocumentsHeadingId" Meta="@($"{Contract.Files.Count} file{(Contract.Files.Count == 1 ? "" : "s")}")" />
     @* With no documents there is no table to head: the empty line stands on its own, exactly as it
        does in Parties, Terms and Events. Keeping the table would head a single "none yet" cell with
        four sortable column headers and a pager frame — chrome describing rows that do not exist,
@@ -116,12 +116,12 @@
     }
     else
     {
-        <div class="con-files con-tbl-frame odc-scroll">
+        <div class="con-files con-tbl-frame">
             <ContractFilesTable ContractId="Contract.ContractId"
-                                Files="@ContractFiles"
-                                CanDownload="CanDownload" CanUpdate="CanWrite" CanDelete="CanWrite"
-                                OnChanged="OnChanged"
-                                OnFilesRefreshed="OnFilesRefreshed" />
+                                Files="@Contract.Files"
+                                CanDownload="CanDownload" CanDelete="CanWrite"
+                                HeadingId="@DocumentsHeadingId"
+                                OnChanged="OnChanged" />
         </div>
     }
 </div>

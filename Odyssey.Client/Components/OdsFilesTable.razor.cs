@@ -1,15 +1,21 @@
-using System.Globalization;
 using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
+using Odyssey.Dtos.Finance;
 
 namespace Odyssey.Client.Components;
 
-public partial class OdsFilesTable
+public sealed partial class OdsFilesTable : IDisposable
 {
+    /// <summary>
+    /// The Type and detail columns, for <see cref="Unsortable"/>. The Format column's key is <c>kind</c>: the Files
+    /// endpoint's own name for it, which saved page state carries.
+    /// </summary>
+    public static readonly IReadOnlyList<string> DetailColumnKeys = ["fileType", "validFrom", "validTo", "issuedAt", "issuedBy"];
+
+    [Inject] private IJSRuntime Js { get; set; } = default!;
+
     /// <summary>Rows to render (already filtered by the host).</summary>
     [Parameter, EditorRequired] public IEnumerable<OdsFilesRow> Files { get; set; } = [];
-
-    /// <summary>Resolve a row's kind visuals. Unknown kinds fall back to the neutral document glyph.</summary>
-    [Parameter] public Func<OdsFilesRow, OdsFileKindMeta>? TypeFor { get; set; }
 
     /// <summary>
     /// File-specific overflow-menu items — Preview / Download / Analyze / Copy ID —
@@ -19,55 +25,34 @@ public partial class OdsFilesTable
     [Parameter] public Func<OdsFilesRow, IReadOnlyList<OdsMenuItem>>? Actions { get; set; }
 
     /// <summary>
-    /// Override the Edit-file dialog (default: <c>OdsFilesEditDialog</c> — name + document-type
-    /// picker fed by <see cref="Kinds"/>). The table hands over the per-edit key, the open state
-    /// and the commit callback; the template supplies the dialog and its fields.
+    /// Reads and saves a file's details, and names its issuer. Offers <i>Edit</i> when the caller may use it. Omit for a
+    /// surface that has neither.
     /// </summary>
-    [Parameter] public Func<OdsFilesRow, OdsFileEditContext, RenderFragment>? RenderEdit { get; set; }
+    [Parameter] public IFileDetailsEditor? Editor { get; set; }
+
+    /// <summary>Raised with a file edited here or on any other surface, so the host updates the copies it holds.</summary>
+    [Parameter] public EventCallback<FileMetadataResponse> OnUpdated { get; set; }
+
+    /// <summary>Raised when the edited file turned out to be gone, so the host reads its list again.</summary>
+    [Parameter] public EventCallback OnFileMissing { get; set; }
 
     /// <summary>
-    /// Persist an edit made in the Edit-file dialog. The default dialog raises an
-    /// <see cref="OdsFileEdit"/> patch; a custom <see cref="RenderEdit"/> raises its own shape.
-    /// Call <see cref="OdsRecordSaveEventArgs.Fail"/> when the write did not persist — the dialog then
-    /// stays open with the user's edits and no "Saved" flash is shown.
-    /// Enables the Edit menu item. Omit for a read-only surface.
+    /// Where focus goes when the edited row is gone: the section's attach button, or its heading. Several ids are tried
+    /// in order.
     /// </summary>
-    [Parameter] public EventCallback<OdsRecordSaveEventArgs> OnSave { get; set; }
-
-    /// <summary>Document-type vocabulary for the default dialog's picker. Default: the canonical account-file kinds.</summary>
-    [Parameter] public IReadOnlyList<OdsOption>? Kinds { get; set; }
+    [Parameter] public string? ReturnFocusFallbackId { get; set; }
 
     /// <summary>
-    /// Mark the default Edit dialog's type picker with the obligation <c>*</c> and refuse an empty
-    /// submit. Default <see langword="false"/>. Set on a full-replacement update whose enum has no
-    /// "leave unchanged" value and whose zero member is meaningful (<c>ContractFileType.Signed</c>),
-    /// so an unsent type can never be defaulted into a claim that a document is the signed copy.
+    /// Adds the Format column (PDF, Image, E-book, …), from a row's content type, for a surface that holds any kind of
+    /// file: Files, books and recipes.
     /// </summary>
-    [Parameter] public bool RequireType { get; set; }
+    [Parameter] public Func<string?, OdsFileKindInfo>? FormatFor { get; set; }
 
     /// <summary>
-    /// Issuing-contact options. When supplied the default Edit dialog grows the document-validity
-    /// fields (Valid from / Valid to / Issued / Issued by) — account-file surfaces pass this;
-    /// transaction and tax surfaces leave it null for the name + type-only editor.
+    /// Keys of columns that can't be sorted here, because the server sorts and doesn't sort by them. Their headers are
+    /// plain text, not disabled buttons.
     /// </summary>
-    [Parameter] public IReadOnlyList<OdsOption>? Issuers { get; set; }
-
-    /// <summary>
-    /// Create a contact from the default Edit dialog's Issued-by picker and return the option to
-    /// select. Supplying it turns its inline create rows on — gate it on the host's
-    /// <c>contacts.create</c> claim.
-    /// </summary>
-    [Parameter] public Func<string, string, OdsOption?>? OnCreateContact { get; set; }
-
-    /// <summary>
-    /// Append the read-only document-validity columns (Valid from · Valid to · Issued · Issued by,
-    /// the last resolved through <see cref="IssuerFor"/>). Set on surfaces that track document
-    /// validity — account files — and leave off on transaction attachments and the flat Files page.
-    /// </summary>
-    [Parameter] public bool ValidityColumns { get; set; }
-
-    /// <summary>Resolve a row's <c>IssuedBy</c> id to a display name. Default: the raw id.</summary>
-    [Parameter] public Func<OdsFilesRow, string?>? IssuerFor { get; set; }
+    [Parameter] public IReadOnlyCollection<string> Unsortable { get; set; } = [];
 
     /// <summary>Detach/delete a file — appends the danger Delete item after a divider.</summary>
     [Parameter] public EventCallback<OdsFilesRow> OnDelete { get; set; }
@@ -163,28 +148,158 @@ public partial class OdsFilesTable
 
     private static readonly OdsTableSort DefaultUploadedSort = new("uploaded", OdsSortDirection.Desc);
 
-    private static readonly OdsFileKindMeta NeutralKind =
-        new("insert_drive_file", "var(--mud-palette-text-secondary)", "var(--mud-palette-action-disabled-background)");
-
     private List<OdsRecordColumn<OdsFilesRow>> _columns = [];
+    private (bool ShowFormat, string Unsortable) _columnsFor;
 
     // Editing runs in a dialog rather than through OdsRecordTable's row lifecycle, so the table
     // owns the row being edited, the dialog's open state and the post-save "Saved" flash.
     private OdsFilesRow? _editRow;
     private Guid _editKey;
     private bool _editOpen;
+    private string? _returnFocusTo;
     private readonly HashSet<string> _savedIds = [];
+    private IFileDetailsEditor? _subscribed;
+    private bool _disposed;
 
-    protected override void OnInitialized() => _columns = BuildColumns();
+    private string TableClass => string.IsNullOrWhiteSpace(Class) ? "odc-files" : $"odc-files {Class}";
 
-    // Rebuild when the opt-in validity columns are toggled — the set is otherwise fixed.
-    protected override void OnParametersSet()
+    protected override async Task OnParametersSetAsync()
     {
-        if (_columns.Count != 0 && _columns.Any(c => c.Key == "validFrom") != ValidityColumns)
+        var wanted = (FormatFor is not null, string.Join(',', Unsortable));
+        if (_columns.Count == 0 || _columnsFor != wanted)
         {
+            _columnsFor = wanted;
             _columns = BuildColumns();
         }
+
+        if (!ReferenceEquals(Editor, _subscribed))
+        {
+            if (_subscribed is not null)
+            {
+                _subscribed.Changed -= OnEditorChanged;
+                _subscribed.FileUpdated -= OnFileUpdated;
+            }
+
+            _subscribed = Editor;
+            if (Editor is not null)
+            {
+                Editor.Changed += OnEditorChanged;
+                Editor.FileUpdated += OnFileUpdated;
+                await Editor.InitializeAsync();
+            }
+        }
+
+        // Contacts are read only when there is an issuer to name.
+        if (Editor is { ContactsState: OdsContactsState.Pending } && Files.Any(f => f.IssuedBy is not null))
+        {
+            await Editor.LoadContactsAsync();
+        }
     }
+
+    private void OnEditorChanged() => InvokeAsync(() =>
+    {
+        if (!_disposed)
+        {
+            StateHasChanged();
+        }
+    });
+
+    private void OnFileUpdated(FileMetadataResponse file) => InvokeAsync(async () =>
+    {
+        if (!_disposed)
+        {
+            await OnUpdated.InvokeAsync(file);
+        }
+    });
+
+    private List<OdsRecordColumn<OdsFilesRow>> BuildColumns()
+    {
+        var columns = new List<OdsRecordColumn<OdsFilesRow>>
+        {
+            new()
+            {
+                Key = "name",
+                HeaderText = "Name",
+                CellClass = "odc-files-name",
+                SortValue = f => f.Name.ToLowerInvariant(),
+                Cell = NameCell,
+            },
+            new()
+            {
+                Key = "fileType",
+                HeaderText = "Type",
+                SortType = OdsSortType.Status,
+                SortValue = f => OdsTypeRegistries.FileTypeOf(f.FileType).Label.ToLowerInvariant(),
+                Cell = (file, _) => TypeChip(file),
+            },
+        };
+        if (FormatFor is not null)
+        {
+            columns.Add(new()
+            {
+                Key = "kind",
+                HeaderText = "Format",
+                CellClass = "odc-rec-muted",
+                SortValue = f => (FormatFor?.Invoke(f.ContentType).Label ?? string.Empty).ToLowerInvariant(),
+                Cell = (file, _) => FormatCell(file),
+            });
+        }
+
+        columns.Add(new()
+        {
+            Key = "size",
+            HeaderText = "Size",
+            Align = OdsAlign.End,
+            SortType = OdsSortType.Number,
+            CellClass = "odc-rec-muted",
+            SortValue = f => f.SizeBytes,
+            Cell = (file, _) => Text(SizeText(file)),
+        });
+        columns.Add(new()
+        {
+            Key = "uploaded",
+            HeaderText = "Uploaded",
+            Align = OdsAlign.End,
+            SortType = OdsSortType.Date,
+            CellClass = "odc-rec-muted",
+            SortValue = f => f.UploadedAtUtc,
+            Cell = (file, _) => Text(DateText(file.UploadedAtUtc)),
+        });
+        columns.Add(DetailDate("validFrom", "Valid from", f => f.ValidFrom));
+        columns.Add(DetailDate("validTo", "Valid to", f => f.ValidTo));
+        columns.Add(DetailDate("issuedAt", "Issued", f => f.IssuedAt));
+        columns.Add(new()
+        {
+            Key = "issuedBy",
+            HeaderText = "Issued by",
+            CellClass = "odc-rec-muted",
+            SortValue = f => (IssuerName(f) ?? string.Empty).ToLowerInvariant(),
+            Cell = (file, _) => Text(IssuerName(file)),
+        });
+
+        foreach (var column in columns)
+        {
+            column.Sortable = !Unsortable.Contains(column.Key);
+        }
+
+        return columns;
+    }
+
+    // Calendar dates: shown as stored. A time-zone conversion could show the day before.
+    private static OdsRecordColumn<OdsFilesRow> DetailDate(string key, string header, Func<OdsFilesRow, DateTime?> value) => new()
+    {
+        Key = key,
+        HeaderText = header,
+        Align = OdsAlign.End,
+        SortType = OdsSortType.Date,
+        CellClass = "odc-rec-muted",
+        SortValue = f => value(f),
+        Cell = (file, _) => Text(value(file) is { } date ? OdsDates.LongUnpadded(date) : null),
+    };
+
+    // A format's colour is a category colour (oklch) or a theme token; only the first takes the glyph lightness.
+    private static string FormatInk(string color) =>
+        color.StartsWith("oklch", StringComparison.Ordinal) ? OdsGlyphInk.Glyph(color) : color;
 
     // The DS menu convention: Edit (when editable), the host's file-specific items, then a
     // divider + Delete. No "View details" — the row has nothing to expand into.
@@ -192,13 +307,13 @@ public partial class OdsFilesTable
     {
         var items = new List<OdsMenuItem>();
 
-        if (CanEdit)
+        if (Editor is { CanEdit: true })
         {
             items.Add(new OdsMenuItem
             {
                 Icon = "edit",
                 Label = "Edit",
-                OnClick = EventCallback.Factory.Create(this, () => StartEdit(file)),
+                OnClick = EventCallback.Factory.Create(this, () => StartEdit(file, ctx.MenuTriggerId)),
             });
         }
 
@@ -235,12 +350,8 @@ public partial class OdsFilesTable
         return row is null ? Task.CompletedTask : OnDelete.InvokeAsync(row);
     }
 
-    // The host's RenderEdit when given, otherwise the default name + document-type dialog.
-    private RenderFragment EditFragment(OdsFilesRow file) =>
-        RenderEdit is not null ? RenderEdit(file, EditContext()) : DefaultEditDialog(file);
-
     private string? IssuerName(OdsFilesRow file) =>
-        file.IssuedBy is null ? null : (IssuerFor?.Invoke(file) ?? file.IssuedBy.ToString());
+        OdsFileIssuer.Text(file.IssuedBy, Editor?.Contacts, Editor?.ContactsState ?? OdsContactsState.Withheld);
 
     private static string DefaultFormatSize(long bytes)
     {
@@ -257,24 +368,9 @@ public partial class OdsFilesTable
         return $"{bytes / (1024.0 * 1024.0):F1} MB";
     }
 
-    // ── Horizontal-scroll region (WCAG 2.2 SC 2.1.1) ─────────────────────────
-    // Only the validity variant can outgrow its card, so only it becomes a focusable region;
-    // every other files surface renders a bare passthrough div and gains no tab stop.
-    private bool ScrollsHorizontally => ValidityColumns;
-
-    private string? ScrollClass => ScrollsHorizontally ? "odc-ft-scroll" : null;
-
-    private int? ScrollTabIndex => ScrollsHorizontally ? 0 : null;
-
-    private string? ScrollRole => ScrollsHorizontally ? "region" : null;
-
-    private string? ScrollLabel => ScrollsHorizontally ? (AriaLabel ?? "Files") : null;
-
-    /// <summary>Edit is offered only when the result can actually be persisted.</summary>
-    private bool CanEdit => RenderEdit is not null || OnSave.HasDelegate;
-
-    private void StartEdit(OdsFilesRow file)
+    private void StartEdit(OdsFilesRow file, string menuTriggerId)
     {
+        _returnFocusTo = string.Join(' ', new[] { menuTriggerId, ReturnFocusFallbackId }.Where(id => !string.IsNullOrEmpty(id)));
         _editRow = file;
         _editKey = Guid.NewGuid();
         _editOpen = true;
@@ -287,28 +383,29 @@ public partial class OdsFilesTable
     // mounted after the first Edit; the fresh _editKey per open is what re-initialises it.
     private void OnEditOpenChanged(bool open) => _editOpen = open;
 
-    // Returns whether the host persisted the patch; the dialog closes only on true. A host that
-    // reports Fail() keeps the dialog open with the user's edits (issue #252). An exception from the
-    // host is deliberately not caught: it propagates through the dialog's submit to the renderer's
-    // error handling, before either the close or the flash is reached.
-    private async Task<bool> CommitEditAsync(OdsFilesRow file, object? patch)
+    private void HandleSaved(FileMetadataResponse saved)
     {
-        var args = new OdsRecordSaveEventArgs(file.Id, patch);
-        if (OnSave.HasDelegate)
-        {
-            await OnSave.InvokeAsync(args);
-        }
-
-        if (args.Failed)
-        {
-            return false;
-        }
-
-        _editOpen = false;
         // Deliberately not awaited: the flash outlives the save, and awaiting it would hold the
         // dialog's submit button in its busy state for the whole confirm window.
-        _ = FlashSavedAsync(file.Id);
-        return true;
+        _ = FlashSavedAsync(saved.Id.ToString());
+    }
+
+    private async Task HandleMissingAsync()
+    {
+        await OnFileMissing.InvokeAsync();
+        if (_disposed)
+        {
+            // It was the only file: the table went with it, and the dialog with the table, before the dialog
+            // could hand focus back.
+            try
+            {
+                await Js.InvokeVoidAsync("odsFocusChainOrHeading", (object)(ReturnFocusFallbackId?.Split(' ') ?? []));
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+            {
+                // JS unavailable (teardown).
+            }
+        }
     }
 
     /// <summary>Show the transient "Saved" chip on a row, then clear it.</summary>
@@ -317,19 +414,14 @@ public partial class OdsFilesTable
         _savedIds.Add(id);
         StateHasChanged();
         await Task.Delay(OdsTiming.ConfirmFlashMs);
+        if (_disposed)
+        {
+            return;
+        }
+
         _savedIds.Remove(id);
         StateHasChanged();
     }
-
-    private OdsFileEditContext EditContext() => new()
-    {
-        Key = _editKey,
-        Open = _editOpen,
-        OpenChanged = EventCallback.Factory.Create<bool>(this, OnEditOpenChanged),
-        OnSave = patch => CommitEditAsync(_editRow!, patch),
-    };
-
-    private OdsFileKindMeta ResolveKind(OdsFilesRow file) => TypeFor?.Invoke(file) ?? NeutralKind;
 
     private string SizeText(OdsFilesRow file) =>
         FormatSize?.Invoke(file.SizeBytes) ?? DefaultFormatSize(file.SizeBytes);
@@ -337,8 +429,13 @@ public partial class OdsFilesTable
     private string DateText(DateTime uploadedUtc) =>
         FormatDate?.Invoke(uploadedUtc) ?? OdsDates.LongUnpadded(uploadedUtc.ToLocalTime());
 
-    /// <summary>Compact form for the validity columns — four extra date columns can't each carry a
-    /// long-form date without overflowing the row.</summary>
-    private static string ShortDateText(DateTime? value) =>
-        value is null ? "—" : value.Value.ToLocalTime().ToString("MMM d, yy");
+    public void Dispose()
+    {
+        _disposed = true;
+        if (_subscribed is not null)
+        {
+            _subscribed.Changed -= OnEditorChanged;
+            _subscribed.FileUpdated -= OnFileUpdated;
+        }
+    }
 }

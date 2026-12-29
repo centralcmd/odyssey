@@ -342,15 +342,30 @@ public partial class AttachmentLinkFields
         }
 
         var removed = Attachments[index];
+        DropAttachment(index);
+        await ChangedAsync(AttachmentLinkKind.Files);
+        await AnnounceAsync(Voice == AttachmentLinkVoice.Journal
+            ? $"{removed.FileName} removed from the {Noun}’s attachments."
+            : $"Removed {removed.FileName}.");
+    }
+
+    // A deleted file took its links with it, so the row goes without counting as a change to save.
+    private void FileGone(Guid fileId)
+    {
+        var index = Attachments.FindIndex(a => a.Id == fileId);
+        if (index >= 0)
+        {
+            DropAttachment(index);
+        }
+    }
+
+    private void DropAttachment(int index)
+    {
         var neighbour = index + 1 < Attachments.Count ? Attachments[index + 1]
             : index > 0 ? Attachments[index - 1]
             : null;
         Attachments.RemoveAt(index);
         _focusAfter = [neighbour is null ? null : $"#{JournalFileRows.MenuId(FilesListId, neighbour.Id)} button", $"#jef-attach-{_uid} button"];
-        await ChangedAsync(AttachmentLinkKind.Files);
-        await AnnounceAsync(Voice == AttachmentLinkVoice.Journal
-            ? $"{removed.FileName} removed from the {Noun}’s attachments."
-            : $"Removed {removed.FileName}.");
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

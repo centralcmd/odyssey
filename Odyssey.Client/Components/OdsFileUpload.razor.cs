@@ -58,20 +58,10 @@ public partial class OdsFileUpload
     /// <summary>Horizontal, lower-profile dropzone for tight modals.</summary>
     [Parameter] public bool Compact { get; set; }
 
-    /// <summary>Show the per-row file-kind icon + inline kind picker.</summary>
+    /// <summary>Show the per-row type icon + inline document-type picker. Off for a file that is only read (an import).</summary>
     [Parameter] public bool ShowKinds { get; set; } = true;
 
-    /// <summary>Override the file-kind registry.</summary>
-    [Parameter] public IReadOnlyList<OdsFileKind>? Kinds { get; set; }
-
-    /// <summary>Kind key assigned to each newly-added file. When null, the kind is guessed from the
-    /// extension (the generic Statement/Receipt/Document set). Set this when <see cref="Kinds"/> is a
-    /// domain registry so new files start on a valid key from it.</summary>
-    [Parameter] public string? DefaultKind { get; set; }
-
-    /// <summary>Override the extension→kind guess with a domain vocabulary (tax / insurance / contract…).
-    /// When set, each newly-added file's kind is <c>GuessKind(name)</c> (takes precedence over
-    /// <see cref="DefaultKind"/> and the built-in extension guess).</summary>
+    /// <summary>The surface's first guess of a new file's document type, from its name. Unset → <c>Other</c>.</summary>
     [Parameter] public Func<string, string>? GuessKind { get; set; }
 
     /// <summary>Renders an extra editor beneath each file row (e.g. a validity-dates grid). The context
@@ -105,17 +95,13 @@ public partial class OdsFileUpload
 
     private IReadOnlyList<OdsUploadFile> Current => Controlled ? Files! : _internal;
 
-    private IReadOnlyList<OdsFileKind> EffectiveKinds => Kinds is { Count: > 0 } ? Kinds : OdsFileUploadDefaults.Kinds;
-
-    // The kind registry projected to the shared OdsTypeSelect option shape (same fields, different type)
-    // so the inline picker runs on the same engine as every other type select.
-    private IReadOnlyList<OdsTypeOption> EffectiveKindOptions =>
-        [.. EffectiveKinds.Select(k => new OdsTypeOption { Key = k.Key, Label = k.Label, Icon = k.Icon, Color = k.Color, Soft = k.Soft })];
-
     private long TotalBytes => Current.Sum(f => f.SizeBytes ?? 0);
 
-    private OdsFileKind KindFor(string key) =>
-        EffectiveKinds.FirstOrDefault(k => k.Key == key) ?? EffectiveKinds[0];
+    private static OdsTypeOption TypeOf(string key) =>
+        OdsTypeRegistries.FileTypes.FirstOrDefault(t => t.Key == key) ?? OdsTypeRegistries.FileTypes[^1];
+
+    private static string NameOf(OdsUploadFile file) =>
+        string.IsNullOrWhiteSpace(file.Name) ? "unnamed file" : file.Name.Trim();
 
     private Task Commit(List<OdsUploadFile> next)
     {
@@ -146,7 +132,7 @@ public partial class OdsFileUpload
             {
                 Uid = $"ods-up-{++_uid}",
                 Name = f.Name,
-                Kind = GuessKind?.Invoke(f.Name) ?? DefaultKind ?? OdsFileUploadDefaults.GuessKind(f.Name),
+                Kind = GuessKind?.Invoke(f.Name) ?? OdsTypeRegistries.FileTypes[^1].Key,
                 SizeBytes = f.Size,
                 Source = f,
             });
@@ -160,7 +146,7 @@ public partial class OdsFileUpload
     private Task Retype(OdsUploadFile file, string kind) =>
         Commit(Current.Select(f => f.Uid == file.Uid ? With(f, kind: kind) : f).ToList());
 
-    // Clone a row, carrying the per-file validity metadata through rename / retype so edits survive.
+    // Clone a row, carrying the document details through rename / retype so edits survive.
     private static OdsUploadFile With(OdsUploadFile f, string? name = null, string? kind = null) => new()
     {
         Uid = f.Uid,
