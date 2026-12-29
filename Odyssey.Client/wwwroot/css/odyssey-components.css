@@ -2881,7 +2881,7 @@ tr:focus-within > .odc-rowactions.reveal,
 .con-role > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A legacy row with no role, or a member this client is too old to name: an ABSENCE, not a category
    — set in italics, and never confusable with the deliberate "Other". The word itself says which
-   state this is. The design system fades it instead, which would take 11px text below AA contrast. */
+   state this is. Never faded: opacity takes 11px text below AA contrast. */
 .con-role.unset { font-style: italic; }
 /* An OBJECT party — the thing the agreement is about (issue #169). The role WORD carries the state
    and the grid leads with it; the outward-arrow mark it once wore is retired from the design, so

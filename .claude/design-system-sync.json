@@ -1,6 +1,6 @@
 {
  "artifact": "https://claude.ai/artifact/VkrcragM9HGn1cXKkANizr",
- "version": "1798509057-103e",
+ "version": "1798510694-aa12",
  "syncedOn": "2026-12-29",
  "files": {
   "SKILL.md": "a715349a7234184a44070e2644179ea32a79f18dd0c9a8ca5174d36cf85f9ea0",
@@ -1084,7 +1084,7 @@
   "project/ui_kits/web/contract-events-data.js": "b6b90dc34d0698d036f4050b4159b6cac4075c459d66ff2772fafabd1a8023c0",
   "project/ui_kits/web/contract-events.css": "7eeed1466dd1381c7535bba14d0257ca6ed9ee85a87fc5c5272489ff08bfa797",
   "project/ui_kits/web/contracts-data.js": "0e359906f29206be23c2df456ad25d18fedbd9f468268001a2a21ec39ed68960",
-  "project/ui_kits/web/contracts.css": "695f42ec53ad5e931df6faa27575ece9f168172488a4eab3a9f80600eab3788b",
+  "project/ui_kits/web/contracts.css": "2f8dbfda49d5f4d9112982ba4e0fb0212b3fdcdeaa73fb40c8378989fb5b79fa",
   "project/ui_kits/web/data.js": "5a1fbc9d68f05fd33849e589f91520ecb167dc8744a095e558d751ca34d94f03",
   "project/ui_kits/web/exchange-rate-sync-data.js": "f70b35ac7c9303b66421e0cfc4e0b1f659fe72c10c4efb16cab8084fc2dc7356",
   "project/ui_kits/web/exchange-rate-sync.css": "18342593055f23ef5e8df9f22848d1d1ab7cf19eebefc48dadefb6096eed1096",
