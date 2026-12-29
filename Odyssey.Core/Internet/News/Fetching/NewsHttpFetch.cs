@@ -17,7 +17,7 @@ public enum NewsHttpOutcome
     /// <summary>A failure classified as <see cref="NewsHttpResult.ErrorKind"/>.</summary>
     Failed = 2,
 
-    /// <summary>A hop's host was busy (§3.6): a transient skip, not a failure.</summary>
+    /// <summary>A hop's host (§3.6) or the large-body slot was busy: a transient skip, not a failure.</summary>
     Throttled = 3,
 }
 
@@ -63,6 +63,7 @@ public static class NewsHttpFetch
     /// Takes a hop's host slot: called for every request after the first (the claim took the first one), and returns
     /// false when the host stays busy.
     /// </param>
+    /// <param name="tryEnterLargeBody">See <see cref="NewsBodyReader.ReadAsync"/>; a refusal is <see cref="NewsHttpOutcome.Throttled"/>.</param>
     public static async Task<NewsHttpResult> GetAsync(
         HttpClient client,
         Uri url,
@@ -74,7 +75,8 @@ public static class NewsHttpFetch
         bool takeFirstHost,
         TimeSpan timeout,
         CancellationToken stoppingToken,
-        Func<string?, bool>? acceptMediaType = null)
+        Func<string?, bool>? acceptMediaType = null,
+        Func<bool>? tryEnterLargeBody = null)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(url);
@@ -164,7 +166,7 @@ public static class NewsHttpFetch
                 NewsBodyResult body;
                 try
                 {
-                    body = await NewsBodyReader.ReadAsync(response.Content, maxBodyBytes, cancellationToken);
+                    body = await NewsBodyReader.ReadAsync(response.Content, maxBodyBytes, cancellationToken, tryEnterLargeBody);
                 }
                 catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
                 {
@@ -185,6 +187,7 @@ public static class NewsHttpFetch
                         SuggestedUrl = state.SuggestedUrl,
                         RedirectedFromHttps = redirectedFromHttps,
                     },
+                    NewsBodyOutcome.LargeBodyBusy => new NewsHttpResult { Outcome = NewsHttpOutcome.Throttled, SuggestedUrl = state.SuggestedUrl },
                     NewsBodyOutcome.TooLarge => Failed(NewsFeedErrorKind.TooLarge, host, status, $"{host} sent more than the size limit."),
                     NewsBodyOutcome.UnsupportedEncoding => Failed(NewsFeedErrorKind.Unsupported, host, status, $"{host} used an unsupported content encoding."),
                     _ => Failed(NewsFeedErrorKind.ParseError, host, status, $"{host} sent a corrupt compressed body."),

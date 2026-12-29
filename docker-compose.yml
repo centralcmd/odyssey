@@ -268,10 +268,11 @@ services:
     cap_drop:
       - ALL
     read_only: true
-    # The thumbnail decoder's bounds (issue #362 §6, §11): 1 GiB covers the measured worst case (≈ 350 MB for a
-    # 60 MP PNG, ≈ 964 MiB on paper) plus the other jobs; /tmp is ImageMagick's temporary path and counts against
-    # the same memory. `restart: unless-stopped` above is what brings the worker back after a bounded-pause stop.
-    mem_limit: 1g
+    # The thumbnail decoder's bounds (issue #362 §6, §11): 2 GiB covers the measured worst case (≈ 350 MB for a
+    # 60 MP PNG, ≈ 964 MiB on paper) and the news job's one large feed at a time (≈ 1.2 GB for a 100 MiB body), but
+    # not both worst cases on paper at once; /tmp is ImageMagick's temporary path and counts against the same memory.
+    # `restart: unless-stopped` above is what brings the worker back after a bounded-pause stop.
+    mem_limit: 2g
     pids_limit: 256
     tmpfs:
       - /tmp:size=64m

@@ -29,6 +29,9 @@ public sealed class NewsFeedFetcher(
     /// <summary>A fetch that has not returned this long after its deadline is taken for hung in synchronous code.</summary>
     public static readonly TimeSpan HangGrace = TimeSpan.FromSeconds(5);
 
+    /// <summary>Held from a feed body growing large until its ingest ends (<see cref="NewsBodyReader.LargeFeedBodyBytes"/>).</summary>
+    private readonly SemaphoreSlim largeBody = new(1, 1);
+
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
     /// <summary>
@@ -122,6 +125,26 @@ public sealed class NewsFeedFetcher(
     private async Task<NewsFetchResult> FetchAndIngestAsync(
         NewsFetchSession session, NewsSettings settings, IReadOnlyList<NewsPrivateHostGrant> grants, CancellationToken cancellationToken)
     {
+        // Never waited for: a wait would burn this fetch's network limit, so a second large feed retries shortly instead.
+        // Released here rather than by the caller, so an abandoned hung fetch keeps the slot while it keeps the memory.
+        var holdsLargeBody = false;
+        try
+        {
+            return await FetchAndIngestAsync(session, settings, grants, () => holdsLargeBody = largeBody.Wait(0), cancellationToken);
+        }
+        finally
+        {
+            if (holdsLargeBody)
+            {
+                largeBody.Release();
+            }
+        }
+    }
+
+    private async Task<NewsFetchResult> FetchAndIngestAsync(
+        NewsFetchSession session, NewsSettings settings, IReadOnlyList<NewsPrivateHostGrant> grants, Func<bool> tryEnterLargeBody,
+        CancellationToken cancellationToken)
+    {
         var claim = session.Claim;
         if (!Uri.TryCreate(claim.Url, UriKind.Absolute, out var url) || !NewsUrl.IsWebUrl(url) || NewsUrlKey.CanonicalHost(url) is not { } feedHost)
         {
@@ -145,7 +168,8 @@ public sealed class NewsFeedFetcher(
             throttle.TakeWithinSpacingAsync,
             takeFirstHost: false,
             NewsEgress.FeedTimeout,
-            cancellationToken);
+            cancellationToken,
+            tryEnterLargeBody: tryEnterLargeBody);
 
         var common = new NewsFetchResult
         {

@@ -457,11 +457,33 @@ public class NewsEgressTests
     }
 
     [Fact]
-    public async Task AC21_a_gzip_bomb_is_aborted_at_10_MiB()
+    public async Task AC21_a_gzip_bomb_is_aborted_at_the_body_cap()
     {
-        using var bomb = Gzipped(64 * 1024 * 1024);
+        using var bomb = Gzipped((int)NewsBodyReader.MaxFeedBodyBytes + (1024 * 1024));
         var result = await NewsBodyReader.ReadAsync(bomb, NewsBodyReader.MaxFeedBodyBytes, CancellationToken.None);
         Assert.Equal(NewsBodyOutcome.TooLarge, result.Outcome);
+        Assert.Empty(result.Body);
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 1)]
+    [InlineData(200_000, 1)]
+    public async Task Only_a_body_over_the_large_threshold_asks_for_the_slot_and_only_once(int over, int asked)
+    {
+        var calls = 0;
+        using var content = new ByteArrayContent(new byte[NewsBodyReader.LargeFeedBodyBytes + over]);
+        var result = await NewsBodyReader.ReadAsync(content, NewsBodyReader.MaxFeedBodyBytes, CancellationToken.None, () => ++calls > 0);
+        Assert.Equal(NewsBodyOutcome.Ok, result.Outcome);
+        Assert.Equal(asked, calls);
+    }
+
+    [Fact]
+    public async Task A_large_body_without_the_slot_is_busy_not_too_large()
+    {
+        using var content = new ByteArrayContent(new byte[NewsBodyReader.LargeFeedBodyBytes + 1]);
+        var result = await NewsBodyReader.ReadAsync(content, NewsBodyReader.MaxFeedBodyBytes, CancellationToken.None, () => false);
+        Assert.Equal(NewsBodyOutcome.LargeBodyBusy, result.Outcome);
         Assert.Empty(result.Body);
     }
 

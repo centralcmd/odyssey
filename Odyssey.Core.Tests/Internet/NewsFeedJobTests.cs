@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -6,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Odyssey.Context;
 using Odyssey.Core.FileStorage;
 using Odyssey.Core.Internet.News;
+using Odyssey.Core.Internet.News.Fetching;
 using Odyssey.Core.Internet.News.Files;
 using Odyssey.Core.Internet.News.Jobs;
 using Odyssey.Dtos.Application;
@@ -57,6 +59,65 @@ public sealed class NewsFeedJobTests : IAsyncLifetime
 
     private static Item Story(string guid, string title = "A story", string body = "<p>Hello <b>world</b>.</p>", string? link = null) =>
         new(guid, title, link ?? $"https://news.example.com/{guid}", body, PubDate: "Sun, 25 Oct 2026 07:00:00 GMT");
+
+    // ── Large bodies ─────────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>While one large feed is processed, another is skipped without a failure and is fetched on its retry.</summary>
+    [Fact]
+    public async Task A_second_large_feed_steps_aside_and_is_fetched_on_the_retry()
+    {
+        const string secondUrl = "https://other.example.com/rss";
+        var body = Encoding.UTF8.GetBytes($"{Rss(Story("large-1"))}<!--{new string('x', (int)NewsBodyReader.LargeFeedBodyBytes)}-->");
+        var firstIsLarge = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondIsDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        news.Server.Map(FeedUrl, _ => Large(new GatedStream(body, atEnd: () =>
+        {
+            firstIsLarge.TrySetResult();
+            return secondIsDone.Task;
+        })));
+        news.Server.Map(secondUrl, _ => Large(new GatedStream(body, atStart: () => firstIsLarge.Task, disposed: () => secondIsDone.TrySetResult())));
+        var first = await news.AddFeedAsync(FeedUrl);
+        var second = await news.AddFeedAsync(secondUrl);
+
+        await TickAsync();
+
+        Assert.Single(await news.ArticlesAsync(first));
+        Assert.Empty(await news.ArticlesAsync(second));
+        var state = await news.StateAsync(second);
+        Assert.Equal(0, state.ConsecutiveFailures);
+        Assert.Null(state.LastErrorAtUtc);
+        Assert.Equal(news.Clock.GetUtcNow().UtcDateTime + NewsJobTiming.ShortRetry, state.NextFetchAtUtc);
+
+        await NextFetchAsync(second);
+        Assert.Single(await news.ArticlesAsync(second));
+    }
+
+    private static HttpResponseMessage Large(Stream stream) => new(HttpStatusCode.OK) { Content = new StreamContent(stream) };
+
+    /// <summary>A body that waits before its first byte or at its end, so two fetches overlap in a known order.</summary>
+    private sealed class GatedStream(byte[] data, Func<Task>? atStart = null, Func<Task>? atEnd = null, Action? disposed = null) : MemoryStream(data)
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (Position == 0 && atStart is not null)
+            {
+                await atStart().WaitAsync(cancellationToken);
+            }
+
+            if (Position == Length && atEnd is not null)
+            {
+                await atEnd().WaitAsync(cancellationToken);
+            }
+
+            return await base.ReadAsync(buffer, cancellationToken);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            disposed?.Invoke();
+            base.Dispose(disposing);
+        }
+    }
 
     // ── AC 1, AC 7 ───────────────────────────────────────────────────────────────────────────────────
 

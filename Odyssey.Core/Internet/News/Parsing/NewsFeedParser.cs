@@ -6,6 +6,7 @@ using System.Xml;
 using System.Xml.Linq;
 using Odyssey.Context;
 using Odyssey.Core.Internet.News.Content;
+using Odyssey.Core.Internet.News.Fetching;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Internet;
 
@@ -31,8 +32,8 @@ public static class NewsFeedParser
     /// <summary>A source file's cap (§6.1): an item above it keeps no source file.</summary>
     public const int MaxSourceBytes = 1024 * 1024;
 
-    /// <summary>The XML reader's character cap: the 10 MiB body cap, plus room for the entity pre-pass.</summary>
-    public const long MaxDocumentCharacters = 16L * 1024 * 1024;
+    /// <summary>The XML reader's character cap: <see cref="NewsBodyReader.MaxFeedBodyBytes"/>, plus room for the entity pre-pass.</summary>
+    public const long MaxDocumentCharacters = NewsBodyReader.MaxFeedBodyBytes / 5 * 8;
 
     public const int MaxJsonDepth = 32;
 
@@ -52,7 +53,7 @@ public static class NewsFeedParser
     private static readonly XName XmlBase = XNamespace.Xml + "base";
 
     /// <summary>Parses a feed body.</summary>
-    /// <param name="body">The decompressed body (at most 10 MiB by the fetcher's cap).</param>
+    /// <param name="body">The decompressed body (at most <see cref="NewsBodyReader.MaxFeedBodyBytes"/>).</param>
     /// <param name="documentUrl">The URL the body came from (after redirects): the last resort for relative URLs.</param>
     /// <param name="contentTypeCharset">The response's <c>charset</c> parameter, used only to decode.</param>
     /// <param name="maxItemsKept">The newest items kept by date, clamped to 1..<see cref="MaxItemsRead"/>.</param>

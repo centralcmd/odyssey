@@ -17,6 +17,9 @@ public enum NewsBodyOutcome
 
     /// <summary>The compressed stream is corrupt: <c>ParseError</c>.</summary>
     CorruptEncoding = 3,
+
+    /// <summary>The body turned out large while another large body held the slot: a transient skip.</summary>
+    LargeBodyBusy = 4,
 }
 
 public sealed record NewsBodyResult(NewsBodyOutcome Outcome, byte[] Body)
@@ -31,8 +34,14 @@ public sealed record NewsBodyResult(NewsBodyOutcome Outcome, byte[] Body)
 /// </summary>
 public static class NewsBodyReader
 {
-    /// <summary>The decompressed feed body cap (§3.4 step 3).</summary>
-    public const long MaxFeedBodyBytes = 10L * 1024 * 1024;
+    /// <summary>
+    /// The decompressed feed body cap (§3.4 step 3). Parsing a body this size peaks at about 1.2 GB, so it depends on
+    /// <see cref="LargeFeedBodyBytes"/> and on the worker's <c>mem_limit</c> in both compose files.
+    /// </summary>
+    public const long MaxFeedBodyBytes = 100L * 1024 * 1024;
+
+    /// <summary>Above this a feed body is large: one is held at a time per process, so parallel fetches cannot exhaust its memory.</summary>
+    public const long LargeFeedBodyBytes = 10L * 1024 * 1024;
 
     /// <summary>
     /// The most content codings a response may stack. Each one wraps another decompression stream, and a read
@@ -41,7 +50,12 @@ public static class NewsBodyReader
     /// </summary>
     public const int MaxContentCodings = 2;
 
-    public static async Task<NewsBodyResult> ReadAsync(HttpContent content, long maxBytes, CancellationToken cancellationToken)
+    /// <param name="tryEnterLargeBody">
+    /// Called at most once, before the body grows past <see cref="LargeFeedBodyBytes"/>; <c>false</c> stops the read as
+    /// <see cref="NewsBodyOutcome.LargeBodyBusy"/>. The caller owns whatever it took.
+    /// </param>
+    public static async Task<NewsBodyResult> ReadAsync(
+        HttpContent content, long maxBytes, CancellationToken cancellationToken, Func<bool>? tryEnterLargeBody = null)
     {
         ArgumentNullException.ThrowIfNull(content);
         if (content.Headers.ContentLength is { } declared && declared > maxBytes && content.Headers.ContentEncoding.Count == 0)
@@ -80,7 +94,7 @@ public static class NewsBodyReader
                 opened.Add(stream);
             }
 
-            return await ReadCappedAsync(stream, maxBytes, cancellationToken);
+            return await ReadCappedAsync(stream, maxBytes, cancellationToken, tryEnterLargeBody);
         }
         catch (InvalidDataException)
         {
@@ -96,7 +110,8 @@ public static class NewsBodyReader
     }
 
     /// <summary>Reads at most <paramref name="maxBytes"/>; one byte more is <see cref="NewsBodyOutcome.TooLarge"/>.</summary>
-    public static async Task<NewsBodyResult> ReadCappedAsync(Stream stream, long maxBytes, CancellationToken cancellationToken)
+    public static async Task<NewsBodyResult> ReadCappedAsync(
+        Stream stream, long maxBytes, CancellationToken cancellationToken, Func<bool>? tryEnterLargeBody = null)
     {
         using var buffer = new MemoryStream();
         var chunk = new byte[81920];
@@ -111,6 +126,16 @@ public static class NewsBodyReader
             if (buffer.Length + read > maxBytes)
             {
                 return new NewsBodyResult(NewsBodyOutcome.TooLarge, []);
+            }
+
+            if (tryEnterLargeBody is not null && buffer.Length + read > LargeFeedBodyBytes)
+            {
+                if (!tryEnterLargeBody())
+                {
+                    return new NewsBodyResult(NewsBodyOutcome.LargeBodyBusy, []);
+                }
+
+                tryEnterLargeBody = null;
             }
 
             buffer.Write(chunk, 0, read);

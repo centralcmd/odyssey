@@ -3,13 +3,17 @@
 Part of the architecture rules split out of the root [`CLAUDE.md`](../../CLAUDE.md). Read this before changing code in this area; the rules here are binding in the same way.
 
 **The news reader fetches untrusted feeds from the worker, and its egress policy is the SSRF control**
-(issues #470, #473; specs in `docs/specs/news-reader-*.md`). Six rules are easy to get backwards:
+(issues #470, #473; specs in `docs/specs/news-reader-*.md`). These rules are easy to get backwards:
 
 - **Every outbound request goes through `NewsEgress`** (`Odyssey.Core/Internet/News/Fetching/`): one DNS answer
   per connection, every address vetted at connect time (wrapped IPv4 forms unwrapped), manual redirects re-checked
   per hop, decompression capped in layers and bytes. A private host is reachable only through the
   `NewsPrivateHostAllowList` setting, gated on `system-settings.security.update`, and only for that feed's own host.
   Never send news traffic through another `HttpClient`.
+- **The 100 MiB feed body cap rests on two bounds: move all three together.** A body over
+  `NewsBodyReader.LargeFeedBodyBytes` (10 MiB) takes a per-process slot held through its ingest; a second one meanwhile is
+  a transient skip retried in a minute, not a failure. One 100 MiB feed peaks at about 1.2 GB, which is what the worker's
+  `mem_limit: 2g` in both compose files is for.
 - **The worker shares no network with the API or the client.** It sits on its own database network and the
   `egress` network only, in both compose files; a fetched host must never be able to reach the API's port.
 - **The worker needs ICU** (`GlobalizationGuard`, now in `Odyssey.Core/Configuration`, runs in both hosts).
