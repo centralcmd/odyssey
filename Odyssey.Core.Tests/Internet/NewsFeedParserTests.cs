@@ -1,9 +1,11 @@
 using System.Text;
 using System.Xml.Linq;
 using Odyssey.Context;
+using Odyssey.Core.Internet.News.Fetching;
 using Odyssey.Core.Internet.News.Parsing;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Internet;
+using Odyssey.Testing;
 using Xunit;
 
 namespace Odyssey.Core.Tests.Internet;
@@ -418,6 +420,96 @@ public class NewsFeedParserTests
         Assert.True(item.SourceTooLarge);
         Assert.Null(item.Source);
         Assert.Equal(big, item.Summary!.Value);
+    }
+
+    // ── Memory bounds: one item, JSON tokens, kept sources ───────────────────────────────────────────────
+
+    /// <summary>Shapes that cost far more memory than bytes, each one item past the cap (by more than the reader's look-ahead) in a body under the feed cap.</summary>
+    [Theory]
+    [InlineData("<a/>", false)]
+    [InlineData("&", true)]
+    [InlineData("word ", true)]
+    public void An_xml_item_over_the_item_cap_fails_the_feed(string unit, bool inTitle)
+    {
+        var filler = string.Concat(Enumerable.Repeat(unit, (NewsFeedParser.MaxItemLength + 32_768) / unit.Length));
+        var item = inTitle ? $"<title>{filler}</title>" : filler;
+        Assert.Equal(NewsFeedParseOutcome.ParseError, Outcome($"<rss><channel><item>{item}</item></channel></rss>"));
+    }
+
+    [Fact]
+    public void The_item_cap_is_per_item_not_per_feed()
+    {
+        var body = new string('x', (NewsFeedParser.MaxItemLength / 3) * 2);
+        var item = $"<item><description>{body}</description></item>";
+        Assert.Equal(3, Parse($"<rss><channel>{item}{item}{item}</channel></rss>").Items.Count);
+    }
+
+    [Fact]
+    public void A_json_item_over_the_item_cap_or_a_feed_over_the_token_cap_fails()
+    {
+        var big = new string('x', NewsFeedParser.MaxItemLength);
+        Assert.Equal(NewsFeedParseOutcome.ParseError, Outcome($$"""{"version":"https://jsonfeed.org/version/1","items":[{"id":"a","title":"{{big}}"}]}"""));
+
+        var tokens = string.Concat(Enumerable.Repeat("0,", NewsFeedParser.MaxJsonTokens));
+        Assert.Equal(NewsFeedParseOutcome.ParseError, Outcome($$"""{"version":"https://jsonfeed.org/version/1","x":[{{tokens}}0],"items":[]}"""));
+    }
+
+    /// <summary>Every item's source repeats the root's namespaces, so many small items could keep gigabytes.</summary>
+    [Fact]
+    public void Sources_past_the_total_are_not_kept()
+    {
+        var items = string.Concat(Enumerable.Repeat("<item><title>t</title></item>", 250));
+        var feed = Parse($"<rss xmlns:a=\"urn:{new string('x', 512 * 1024)}\"><channel>{items}</channel></rss>");
+
+        Assert.Equal(250, feed.Items.Count);
+        Assert.InRange(feed.Items.Sum(i => (long)(i.Source?.Length ?? 0)), 1, NewsFeedParser.MaxTotalSourceBytes);
+        Assert.Contains(feed.Items, i => i.SourceTooLarge);
+    }
+
+    /// <summary>
+    /// The worker's 2 GB <c>mem_limit</c> gives .NET a 1.5 GiB heap: a feed at the body cap, its last item as hostile as
+    /// the item cap allows, must stay well inside it.
+    /// </summary>
+    [SkippableTheory]
+    [Trait(PerfTier.TraitName, PerfTier.TraitValue)]
+    [InlineData("")]
+    [InlineData("<a/>")]
+    public void A_feed_at_the_body_cap_stays_inside_the_workers_heap(string lastItemUnit)
+    {
+        PerfTier.SkipUnlessRequested();
+        var body = FeedAtTheCap(lastItemUnit);
+        var peak = 0L;
+        using var done = new CancellationTokenSource();
+        var sampler = Task.Run(() =>
+        {
+            while (!done.IsCancellationRequested)
+            {
+                GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: false);
+                peak = Math.Max(peak, GC.GetTotalMemory(forceFullCollection: false));
+                Thread.Sleep(100);
+            }
+        });
+
+        var result = NewsFeedParser.Parse(body, FeedUrl);
+        done.Cancel();
+        sampler.GetAwaiter().GetResult();
+
+        Assert.Equal(NewsFeedParseOutcome.Ok, result.Outcome);
+        Assert.InRange(peak, body.Length, 1280L * 1024 * 1024);
+    }
+
+    private static byte[] FeedAtTheCap(string lastItemUnit)
+    {
+        const int size = (int)NewsBodyReader.MaxFeedBodyBytes;
+        var last = lastItemUnit.Length == 0 ? "" : string.Concat(Enumerable.Repeat(lastItemUnit, (NewsFeedParser.MaxItemLength - 32_768) / lastItemUnit.Length));
+        var text = new StringBuilder("<rss><channel>", size);
+        var item = $"<item><title>t</title><description>{new string('x', 20_000)}</description></item>";
+        while (text.Length + item.Length + last.Length + 100 < size)
+        {
+            text.Append(item);
+        }
+
+        return Encoding.UTF8.GetBytes(text.Append("<item>").Append(last).Append("</item></channel></rss>").ToString());
     }
 
     // ── AC 32: decoding ─────────────────────────────────────────────────────────────────────────────────

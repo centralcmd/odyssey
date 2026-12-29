@@ -19,7 +19,7 @@ public static class FileAnalysisJobTiming
     /// <summary>
     /// The analysis ceiling (maintainer decision, issue #444 v4). The upload cap is admin-editable up to the
     /// 1 GiB transport ceiling, so it cannot bound the worker's memory; this does — one 32 MiB blob plus its
-    /// base64 copy under the worker's 1 GiB <c>mem_limit</c>, with one job per process.
+    /// base64 copy under the worker's 2 GiB <c>mem_limit</c>, with one job per process.
     /// </summary>
     public const long MaxAnalysisFileBytes = 32L * 1024 * 1024;
 

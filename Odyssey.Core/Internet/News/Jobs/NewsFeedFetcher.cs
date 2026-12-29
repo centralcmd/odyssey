@@ -29,6 +29,9 @@ public sealed class NewsFeedFetcher(
     /// <summary>A fetch that has not returned this long after its deadline is taken for hung in synchronous code.</summary>
     public static readonly TimeSpan HangGrace = TimeSpan.FromSeconds(5);
 
+    /// <summary>Held from a feed body growing large until its ingest ends (<see cref="NewsBodyReader.LargeFeedBodyBytes"/>).</summary>
+    private readonly SemaphoreSlim largeBody = new(1, 1);
+
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
     /// <summary>
@@ -122,6 +125,37 @@ public sealed class NewsFeedFetcher(
     private async Task<NewsFetchResult> FetchAndIngestAsync(
         NewsFetchSession session, NewsSettings settings, IReadOnlyList<NewsPrivateHostGrant> grants, CancellationToken cancellationToken)
     {
+        // Never waited for: a wait would burn this fetch's network limit, so a second large feed retries shortly instead.
+        // Released here rather than by the caller, so an abandoned hung fetch keeps the slot while it keeps the memory.
+        var holdsLargeBody = false;
+        try
+        {
+            return await FetchAndIngestAsync(session, settings, grants, TryEnter, cancellationToken);
+        }
+        finally
+        {
+            if (holdsLargeBody)
+            {
+                largeBody.Release();
+            }
+        }
+
+        bool TryEnter()
+        {
+            holdsLargeBody = largeBody.Wait(0);
+            if (!holdsLargeBody)
+            {
+                logger.LogInformation("Feed {FeedId} is large and another large feed is being processed; it is retried shortly.", session.FeedId);
+            }
+
+            return holdsLargeBody;
+        }
+    }
+
+    private async Task<NewsFetchResult> FetchAndIngestAsync(
+        NewsFetchSession session, NewsSettings settings, IReadOnlyList<NewsPrivateHostGrant> grants, Func<bool> tryEnterLargeBody,
+        CancellationToken cancellationToken)
+    {
         var claim = session.Claim;
         if (!Uri.TryCreate(claim.Url, UriKind.Absolute, out var url) || !NewsUrl.IsWebUrl(url) || NewsUrlKey.CanonicalHost(url) is not { } feedHost)
         {
@@ -145,7 +179,8 @@ public sealed class NewsFeedFetcher(
             throttle.TakeWithinSpacingAsync,
             takeFirstHost: false,
             NewsEgress.FeedTimeout,
-            cancellationToken);
+            cancellationToken,
+            tryEnterLargeBody: tryEnterLargeBody);
 
         var common = new NewsFetchResult
         {
@@ -276,8 +311,9 @@ public sealed class NewsFeedFetcher(
             return;
         }
 
-        // Graceful stop puts back the claim's crash suspicion; every other completion resets it.
-        state.CrashSuspectCount = result.Kind == NewsFetchResultKind.Stopped
+        // A fetch that did no work (a graceful stop, a throttled skip) puts back the claim's crash suspicion and no more;
+        // every other completion resets it.
+        state.CrashSuspectCount = result.Kind is NewsFetchResultKind.Stopped or NewsFetchResultKind.Throttled
             ? (byte)Math.Max(0, state.CrashSuspectCount - 1)
             : (byte)0;
         switch (result.Kind)
@@ -285,6 +321,14 @@ public sealed class NewsFeedFetcher(
             case NewsFetchResultKind.Stopped:
             case NewsFetchResultKind.Throttled:
                 state.NextFetchAtUtc = now + NewsJobTiming.ShortRetry;
+                if (claim.ValidatorsResetPending && state.LastErrorKind == NewsFeedErrorKind.Gone)
+                {
+                    // The 410 was the old address's, and the new one is still untried: left standing, it would keep the
+                    // feed from ever being due again once this completion clears the pending change.
+                    state.LastErrorKind = NewsFeedErrorKind.None;
+                    state.LastErrorMessage = null;
+                }
+
                 break;
 
             case NewsFetchResultKind.Failure:

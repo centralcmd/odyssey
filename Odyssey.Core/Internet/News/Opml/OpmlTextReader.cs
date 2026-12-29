@@ -8,7 +8,7 @@ namespace Odyssey.Core.Internet.News.Opml;
 public sealed class OpmlTokenLimitException() : Exception("The OPML document has a token longer than the reader accepts.");
 
 /// <summary>
-/// The chunked text reader every OPML import reads through (issue #508 §3, §7.5). It sits between the decoded upload and
+/// The chunked text reader every OPML import reads through (issue #508 §3, §7.5), and the feed parser for its entity rule. It sits between the decoded upload and
 /// the <c>XmlReader</c> and does two things as it reads, never holding more than one chunk and its lookahead:
 /// <list type="number">
 /// <item><b>The entity rule</b> of <see cref="Parsing.NewsEntityPrepass"/>, applied chunk by chunk with its state —

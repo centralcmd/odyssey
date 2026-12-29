@@ -1,11 +1,14 @@
 using System.Globalization;
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Xml;
 using System.Xml.Linq;
 using Odyssey.Context;
 using Odyssey.Core.Internet.News.Content;
+using Odyssey.Core.Internet.News.Fetching;
+using Odyssey.Core.Internet.News.Opml;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Internet;
 
@@ -17,8 +20,8 @@ namespace Odyssey.Core.Internet.News.Parsing;
 ///
 /// <para>
 /// <strong>Hardening.</strong> XML is read through <see cref="DepthCappedXmlReader"/> (depth 64) with
-/// <c>DtdProcessing.Ignore</c>, no resolver and character caps, after <see cref="NewsEntityPrepass"/> has made every
-/// non-XML entity reference literal; no URL in the document (a DTD, an <c>rdf:resource</c>, an <c>xml:base</c>) is
+/// <c>DtdProcessing.Ignore</c>, no resolver and character caps, after <see cref="OpmlTextReader"/> has applied the
+/// <see cref="NewsEntityPrepass"/> rule as a stream (every non-XML entity reference made literal); no URL in the document (a DTD, an <c>rdf:resource</c>, an <c>xml:base</c>) is
 /// ever fetched. JSON is read with <c>MaxDepth = 32</c>. Items are streamed: at most <see cref="MaxItemsRead"/> are
 /// read, and the newest <c>maxItemsKept</c> by date are returned (the <c>NewsFeedMaxItemsPerFetch</c> setting).
 /// </para>
@@ -31,8 +34,23 @@ public static class NewsFeedParser
     /// <summary>A source file's cap (§6.1): an item above it keeps no source file.</summary>
     public const int MaxSourceBytes = 1024 * 1024;
 
-    /// <summary>The XML reader's character cap: the 10 MiB body cap, plus room for the entity pre-pass.</summary>
-    public const long MaxDocumentCharacters = 16L * 1024 * 1024;
+    /// <summary>The XML reader's character cap: <see cref="NewsBodyReader.MaxFeedBodyBytes"/>, plus room for the entity pre-pass.</summary>
+    public const long MaxDocumentCharacters = NewsBodyReader.MaxFeedBodyBytes / 5 * 8;
+
+    /// <summary>
+    /// The most one item may be, in characters (XML) or bytes (JSON). Only one item is materialised at a time, so this is
+    /// what bounds a hostile feed's memory (<see cref="NewsItemBudgetReader"/>). An item over it fails the feed.
+    /// </summary>
+    public const int MaxItemLength = 16 * 1024 * 1024;
+
+    /// <summary>
+    /// The source bytes kept across one feed's items; past it an item keeps no source file. Every namespace in scope is
+    /// declared on every item's source, so a feed's sources can otherwise be thousands of times its body.
+    /// </summary>
+    public const long MaxTotalSourceBytes = NewsBodyReader.MaxFeedBodyBytes;
+
+    /// <summary>The most JSON tokens in one feed: the document model costs 12 bytes for each, however short it is.</summary>
+    public const int MaxJsonTokens = 5 * 1024 * 1024;
 
     public const int MaxJsonDepth = 32;
 
@@ -52,7 +70,7 @@ public static class NewsFeedParser
     private static readonly XName XmlBase = XNamespace.Xml + "base";
 
     /// <summary>Parses a feed body.</summary>
-    /// <param name="body">The decompressed body (at most 10 MiB by the fetcher's cap).</param>
+    /// <param name="body">The decompressed body (at most <see cref="NewsBodyReader.MaxFeedBodyBytes"/>).</param>
     /// <param name="documentUrl">The URL the body came from (after redirects): the last resort for relative URLs.</param>
     /// <param name="contentTypeCharset">The response's <c>charset</c> parameter, used only to decode.</param>
     /// <param name="maxItemsKept">The newest items kept by date, clamped to 1..<see cref="MaxItemsRead"/>.</param>
@@ -79,8 +97,8 @@ public static class NewsFeedParser
         {
             return text[start] switch
             {
-                '{' => ParseJson(text[start..], documentUrl, kept),
-                '<' => ParseXml(text[start..], documentUrl, kept),
+                '{' => ParseJson(Encoding.UTF8.GetBytes(text, start, text.Length - start), documentUrl, kept),
+                '<' => ParseXml(text, start, documentUrl, kept),
                 _ => NewsFeedParseResult.NotAFeed,
             };
         }
@@ -105,9 +123,17 @@ public static class NewsFeedParser
         CloseInput = true,
     };
 
-    private static NewsFeedParseResult ParseXml(string text, Uri? documentUrl, int maxItemsKept)
+    private static NewsFeedParseResult ParseXml(string text, int start, Uri? documentUrl, int maxItemsKept)
     {
-        using var reader = new DepthCappedXmlReader(XmlReader.Create(new StringReader(NewsEntityPrepass.Apply(text)), ReaderSettings()));
+        var source = new StringReader(text);
+        for (var k = 0; k < start; k++)
+        {
+            source.Read();
+        }
+
+        // The entity rule runs as a stream: applied to the whole text it is another copy, five times as long for bare ampersands.
+        var budget = new NewsItemBudgetReader(new OpmlTextReader(source, maxTokenLength: int.MaxValue), MaxItemLength);
+        using var reader = new DepthCappedXmlReader(XmlReader.Create(budget, ReaderSettings()));
         if (reader.MoveToContent() != XmlNodeType.Element)
         {
             return NewsFeedParseResult.NotAFeed;
@@ -116,12 +142,12 @@ public static class NewsFeedParser
         var rootName = XName.Get(reader.LocalName, reader.NamespaceURI);
         if (rootName == XName.Get("rss"))
         {
-            return Finish(new XmlFeedReader(reader, NewsFeedFormat.Rss, documentUrl, maxItemsKept).ReadRss());
+            return Finish(new XmlFeedReader(reader, budget, NewsFeedFormat.Rss, documentUrl, maxItemsKept).ReadRss());
         }
 
         if (rootName == Atom + "feed")
         {
-            return Finish(new XmlFeedReader(reader, NewsFeedFormat.Atom, documentUrl, maxItemsKept).ReadAtom());
+            return Finish(new XmlFeedReader(reader, budget, NewsFeedFormat.Atom, documentUrl, maxItemsKept).ReadAtom());
         }
 
         if (rootName == Rdf + "RDF")
@@ -132,10 +158,21 @@ public static class NewsFeedParser
                 : null;
             return itemNs is null
                 ? NewsFeedParseResult.NotAFeed
-                : Finish(new XmlFeedReader(reader, NewsFeedFormat.RssRdf, documentUrl, maxItemsKept).ReadRdf(itemNs));
+                : Finish(new XmlFeedReader(reader, budget, NewsFeedFormat.RssRdf, documentUrl, maxItemsKept).ReadRdf(itemNs));
         }
 
         return NewsFeedParseResult.NotAFeed;
+    }
+
+    private static bool KeepsSource(byte[] source, ref long totalBytes)
+    {
+        if (source.Length > MaxSourceBytes || totalBytes + source.Length > MaxTotalSourceBytes)
+        {
+            return false;
+        }
+
+        totalBytes += source.Length;
+        return true;
     }
 
     private static NewsFeedParseResult Finish(NewsParsedFeed feed) => new(NewsFeedParseOutcome.Ok, feed);
@@ -144,11 +181,13 @@ public static class NewsFeedParser
     /// Streams one XML feed: the container's children are read one at a time with <see cref="XNode.ReadFrom"/>
     /// (through the depth-capped reader), so only one item is ever materialised.
     /// </summary>
-    private sealed class XmlFeedReader(DepthCappedXmlReader reader, NewsFeedFormat format, Uri? documentUri, int maxItemsKept)
+    private sealed class XmlFeedReader(
+        DepthCappedXmlReader reader, NewsItemBudgetReader budget, NewsFeedFormat format, Uri? documentUri, int maxItemsKept)
     {
         private readonly Uri? documentUrl = documentUri;
         private readonly List<NewsParsedItem> items = [];
         private bool limitReached;
+        private long sourceBytes;
         private string? title;
         private string? siteLink;
         private string? description;
@@ -267,6 +306,7 @@ public static class NewsFeedParser
                     continue;
                 }
 
+                budget.StartItem();
                 visit(ReadElement(), level);
             }
 
@@ -306,11 +346,12 @@ public static class NewsFeedParser
 
             var item = map(element);
             var source = Encoding.UTF8.GetBytes(element.ToString(SaveOptions.DisableFormatting | SaveOptions.OmitDuplicateNamespaces));
+            var keepSource = KeepsSource(source, ref sourceBytes);
             items.Add(item with
             {
                 DocumentIndex = items.Count,
-                Source = source.Length <= MaxSourceBytes ? source : null,
-                SourceTooLarge = source.Length > MaxSourceBytes,
+                Source = keepSource ? source : null,
+                SourceTooLarge = !keepSource,
                 SourceContentType = XmlSourceContentType,
             });
         }
@@ -652,9 +693,28 @@ public static class NewsFeedParser
 
     // ── JSON Feed ───────────────────────────────────────────────────────────────────────────────────────
 
-    private static NewsFeedParseResult ParseJson(string text, Uri? documentUrl, int maxItemsKept)
+    /// <summary>Counts tokens before the document model is built, throwing past <see cref="MaxJsonTokens"/>.</summary>
+    private static void CheckJsonTokens(ReadOnlySpan<byte> json)
     {
-        using var document = JsonDocument.Parse(text, new JsonDocumentOptions
+        var reader = new Utf8JsonReader(json, new JsonReaderOptions
+        {
+            MaxDepth = MaxJsonDepth,
+            AllowTrailingCommas = true,
+            CommentHandling = JsonCommentHandling.Skip,
+        });
+        for (var tokens = 0; reader.Read(); tokens++)
+        {
+            if (tokens >= MaxJsonTokens)
+            {
+                throw new JsonException($"The feed has more than {MaxJsonTokens} JSON tokens.");
+            }
+        }
+    }
+
+    private static NewsFeedParseResult ParseJson(byte[] json, Uri? documentUrl, int maxItemsKept)
+    {
+        CheckJsonTokens(json);
+        using var document = JsonDocument.Parse(json, new JsonDocumentOptions
         {
             MaxDepth = MaxJsonDepth,
             AllowTrailingCommas = true,
@@ -675,6 +735,7 @@ public static class NewsFeedParser
 
         var items = new List<NewsParsedItem>();
         var limitReached = false;
+        var sourceBytes = 0L;
         if (root.TryGetProperty("items", out var array) && array.ValueKind == JsonValueKind.Array)
         {
             foreach (var item in array.EnumerateArray())
@@ -690,7 +751,12 @@ public static class NewsFeedParser
                     break;
                 }
 
-                items.Add(JsonItem(item, items.Count, feedBase, feedAuthor));
+                if (JsonMarshal.GetRawUtf8Value(item).Length > MaxItemLength)
+                {
+                    throw new JsonException($"One item is longer than {MaxItemLength} bytes.");
+                }
+
+                items.Add(JsonItem(item, items.Count, feedBase, feedAuthor, ref sourceBytes));
             }
         }
 
@@ -707,7 +773,7 @@ public static class NewsFeedParser
         });
     }
 
-    private static NewsParsedItem JsonItem(JsonElement item, int index, Uri? feedBase, string? feedAuthor)
+    private static NewsParsedItem JsonItem(JsonElement item, int index, Uri? feedBase, string? feedAuthor, ref long sourceBytes)
     {
         var url = String(item, "url");
         var link = url ?? String(item, "external_url");
@@ -737,6 +803,7 @@ public static class NewsFeedParser
         }
 
         var source = SerializeJson(item);
+        var keepSource = KeepsSource(source, ref sourceBytes);
         return new NewsParsedItem
         {
             DocumentIndex = index,
@@ -751,8 +818,8 @@ public static class NewsFeedParser
             BaseUrl = itemBase,
             Images = images,
             Podcast = PodcastFeedFields.FromJsonItem(item, itemBase),
-            Source = source.Length <= MaxSourceBytes ? source : null,
-            SourceTooLarge = source.Length > MaxSourceBytes,
+            Source = keepSource ? source : null,
+            SourceTooLarge = !keepSource,
             SourceContentType = JsonSourceContentType,
         };
     }

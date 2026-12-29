@@ -1727,7 +1727,7 @@ backups.
 
 - **ImageMagick (Magick.NET) is a native dependency of the worker image only.** The API never loads it;
   `Odyssey.Worker.Tests` fails if any other project references it.
-- **Worker container limits**, in both compose files: `mem_limit: 1g`, `pids_limit: 256`, and `/tmp` as a
+- **Worker container limits**, in both compose files: `mem_limit: 2g`, `pids_limit: 256`, and `/tmp` as a
   64 MB `tmpfs`. ImageMagick itself is capped at 320 MB of pixel cache with disk spill off. Keep them if
   you write your own compose file.
 - **`FileStorage__Bindings__PhotoThumbnails`** must be set on `api` and `worker`, identically.

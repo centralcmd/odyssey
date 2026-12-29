@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -6,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Odyssey.Context;
 using Odyssey.Core.FileStorage;
 using Odyssey.Core.Internet.News;
+using Odyssey.Core.Internet.News.Fetching;
 using Odyssey.Core.Internet.News.Files;
 using Odyssey.Core.Internet.News.Jobs;
 using Odyssey.Dtos.Application;
@@ -31,10 +33,11 @@ public sealed class NewsFeedJobTests : IAsyncLifetime
 
     private readonly string databaseName = $"news-job-{Guid.NewGuid():N}";
     private readonly DirectoryInfo volume = Directory.CreateTempSubdirectory("odyssey-news-");
+    private readonly IngestGate ingest = new();
     private NewsJobHarness news = null!;
 
     private void UseDatabase(DbContextOptionsBuilder<OdysseyContext> options) =>
-        options.UseInMemoryDatabase(databaseName, DatabaseRoot).ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning));
+        options.UseInMemoryDatabase(databaseName, DatabaseRoot).ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning)).AddInterceptors(ingest);
 
     public async Task InitializeAsync() => news = await NewsJobHarness.CreateAsync(UseDatabase, volume.FullName);
 
@@ -57,6 +60,142 @@ public sealed class NewsFeedJobTests : IAsyncLifetime
 
     private static Item Story(string guid, string title = "A story", string body = "<p>Hello <b>world</b>.</p>", string? link = null) =>
         new(guid, title, link ?? $"https://news.example.com/{guid}", body, PubDate: "Sun, 25 Oct 2026 07:00:00 GMT");
+
+    // ── Large bodies ─────────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// While one large feed is ingested, another is skipped without a failure and is fetched on its retry. The body is
+    /// also over the parser's former 16M-character cap, which the feed cap would otherwise have outgrown.
+    /// </summary>
+    [Fact]
+    public async Task A_second_large_feed_steps_aside_and_is_fetched_on_the_retry()
+    {
+        var body = LargeFeed(17 * 1024 * 1024);
+        news.Server.Map(FeedUrl, _ => Large(new MemoryStream(body)));
+        news.Server.Map(OtherUrl, _ => Large(new SecondFeedStream(body, ingest)));
+        var first = await news.AddFeedAsync(FeedUrl);
+        var second = await news.AddFeedAsync(OtherUrl);
+
+        ingest.Armed = true;
+        await TickAsync();
+        ingest.Armed = false;
+
+        Assert.Single(await news.ArticlesAsync(first));
+        Assert.Empty(await news.ArticlesAsync(second));
+        var state = await news.StateAsync(second);
+        Assert.Equal(0, state.ConsecutiveFailures);
+        Assert.Equal(0, state.CrashSuspectCount);
+        Assert.Null(state.LastErrorAtUtc);
+        Assert.Equal(news.Clock.GetUtcNow().UtcDateTime + NewsJobTiming.ShortRetry, state.NextFetchAtUtc);
+
+        await NextFetchAsync(second);
+        Assert.Single(await news.ArticlesAsync(second));
+    }
+
+    [Fact]
+    public async Task A_large_body_that_fails_to_parse_frees_the_slot()
+    {
+        var bad = Encoding.UTF8.GetBytes($"<rss><!--{new string('x', (int)NewsBodyReader.LargeFeedBodyBytes)}-->");
+        news.Server.Map(FeedUrl, _ => Large(new MemoryStream(bad)));
+        await news.AddFeedAsync(FeedUrl);
+        await TickAsync();
+
+        news.Server.Map(OtherUrl, _ => Large(new MemoryStream(LargeFeed((int)NewsBodyReader.LargeFeedBodyBytes))));
+        var second = await news.AddFeedAsync(OtherUrl);
+        await TickAsync();
+
+        Assert.Single(await news.ArticlesAsync(second));
+    }
+
+    /// <summary>
+    /// A skip did no work: it leaves earlier crash suspicion standing, and a feed whose address was changed after a 410
+    /// stays due although the new address has not been tried.
+    /// </summary>
+    [Fact]
+    public async Task A_skipped_large_feed_keeps_its_crash_suspicion_and_loses_the_old_addresses_410()
+    {
+        var body = LargeFeed(17 * 1024 * 1024);
+        news.Server.Map(FeedUrl, _ => Large(new MemoryStream(body)));
+        news.Server.Map(OtherUrl, _ => Large(new SecondFeedStream(body, ingest)));
+        await news.AddFeedAsync(FeedUrl);
+        var second = await news.AddFeedAsync(OtherUrl);
+        await news.WithContextAsync(async c =>
+        {
+            var gone = await c.NewsFeedFetchStates.SingleAsync(s => s.NewsFeedId == second);
+            gone.LastErrorKind = NewsFeedErrorKind.Gone;
+            gone.CrashSuspectCount = 2;
+            gone.LastFetchAttemptAtUtc = news.Clock.GetUtcNow().UtcDateTime.AddHours(-1);
+            gone.ValidatorsResetRequestedAtUtc = news.Clock.GetUtcNow().UtcDateTime;
+            await c.SaveChangesAsync();
+        });
+
+        ingest.Armed = true;
+        await TickAsync();
+        ingest.Armed = false;
+
+        Assert.Empty(await news.ArticlesAsync(second));
+        Assert.Equal(2, (await news.StateAsync(second)).CrashSuspectCount);
+
+        await NextFetchAsync(second);
+        Assert.Single(await news.ArticlesAsync(second));
+    }
+
+    private const string OtherUrl = "https://other.example.com/rss";
+
+    /// <summary>One article, padded in two elements so that neither is over the parser's cap for one item.</summary>
+    private static byte[] LargeFeed(int padding)
+    {
+        var half = $"<x>{new string('x', (padding / 2) + 1)}</x>";
+        return Encoding.UTF8.GetBytes(Rss(Story("large-1")).Replace("</channel>", $"{half}{half}</channel>", StringComparison.Ordinal));
+    }
+
+    private static HttpResponseMessage Large(Stream stream) => new(HttpStatusCode.OK) { Content = new StreamContent(stream) };
+
+    /// <summary>When armed, holds the first feed inside its ingest until the second feed's response is done with.</summary>
+    private sealed class IngestGate : SaveChangesInterceptor
+    {
+        private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(20);
+        private readonly TaskCompletionSource ingesting = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource secondDone = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public bool Armed { get; set; }
+
+        public Task FirstIsIngestingAsync() => Armed ? ingesting.Task.WaitAsync(Timeout) : Task.CompletedTask;
+
+        public void SecondIsDone() => secondDone.TrySetResult();
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (Armed && eventData.Context!.ChangeTracker.Entries<NewsArticle>().Any(e => e.State == EntityState.Added))
+            {
+                ingesting.TrySetResult();
+                await secondDone.Task.WaitAsync(Timeout, cancellationToken);
+            }
+
+            return result;
+        }
+    }
+
+    /// <summary>The second feed's body: its first byte waits for the first feed's ingest.</summary>
+    private sealed class SecondFeedStream(byte[] data, IngestGate gate) : MemoryStream(data)
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (Position == 0)
+            {
+                await gate.FirstIsIngestingAsync();
+            }
+
+            return await base.ReadAsync(buffer, cancellationToken);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            gate.SecondIsDone();
+            base.Dispose(disposing);
+        }
+    }
 
     // ── AC 1, AC 7 ───────────────────────────────────────────────────────────────────────────────────
 
