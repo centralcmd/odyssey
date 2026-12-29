@@ -313,7 +313,7 @@ jobs:
         # SHA-pinned: this job holds GIST_TOKEN, so a moved tag on a community
         # action would run unreviewed code with a write-scoped credential.
         # Dependabot's github-actions ecosystem keeps the pin current.
-        uses: danielpalme/ReportGenerator-GitHub-Action@fd404d06b34ea07a99ad9bf691bfc0b2cb9fcdb4 # v5.6.3
+        uses: danielpalme/ReportGenerator-GitHub-Action@9535cb1281eb2ecd399e00e357c7edeaab0403a7 # v5.6.4
         with:
           reports: coverage/**/coverage.cobertura.xml
           targetdir: coverage-report
