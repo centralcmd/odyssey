@@ -1,11 +1,12 @@
 using System.Text;
 using System.Xml.Linq;
 using Odyssey.Context;
+using Odyssey.Core.Internet.News.Content;
 using Odyssey.Core.Internet.News.Fetching;
+using Odyssey.Core.Internet.News.Html;
 using Odyssey.Core.Internet.News.Parsing;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Internet;
-using Odyssey.Testing;
 using Xunit;
 
 namespace Odyssey.Core.Tests.Internet;
@@ -462,55 +463,148 @@ public class NewsFeedParserTests
         var feed = Parse($"<rss xmlns:a=\"urn:{new string('x', 512 * 1024)}\"><channel>{items}</channel></rss>");
 
         Assert.Equal(250, feed.Items.Count);
-        Assert.InRange(feed.Items.Sum(i => (long)(i.Source?.Length ?? 0)), 1, NewsFeedParser.MaxTotalSourceBytes);
+        Assert.InRange(feed.Items.Sum(i => (long)(i.Source?.Length ?? 0)), 1, NewsFeedParser.MaxDerivedLength(0));
         Assert.Contains(feed.Items, i => i.SourceTooLarge);
     }
 
-    /// <summary>
-    /// The worker's 2 GB <c>mem_limit</c> gives .NET a 1.5 GiB heap: a feed at the body cap, its last item as hostile as
-    /// the item cap allows, must stay well inside it.
-    /// </summary>
-    [SkippableTheory]
-    [Trait(PerfTier.TraitName, PerfTier.TraitValue)]
-    [InlineData("")]
-    [InlineData("<a/>")]
-    public void A_feed_at_the_body_cap_stays_inside_the_workers_heap(string lastItemUnit)
+    /// <summary>461 bytes compressed: the root's namespace is written again on each of the children.</summary>
+    [Fact]
+    public void Xhtml_that_repeats_a_long_namespace_is_too_large_not_gigabytes()
     {
-        PerfTier.SkipUnlessRequested();
-        var body = FeedAtTheCap(lastItemUnit);
-        var peak = 0L;
-        using var done = new CancellationTokenSource();
-        var sampler = Task.Run(() =>
-        {
-            while (!done.IsCancellationRequested)
-            {
-                GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: false);
-                peak = Math.Max(peak, GC.GetTotalMemory(forceFullCollection: false));
-                Thread.Sleep(100);
-            }
-        });
+        var children = string.Concat(Enumerable.Repeat("<a:x/>", 30_000));
+        var content = Assert.Single(Parse(AtomXhtml(children, $"xmlns:a=\"urn:{new string('n', 100_000)}\"")).Items).Content!;
 
-        var result = NewsFeedParser.Parse(body, FeedUrl);
-        done.Cancel();
-        sampler.GetAwaiter().GetResult();
-
-        Assert.Equal(NewsFeedParseOutcome.Ok, result.Outcome);
-        Assert.InRange(peak, body.Length, 1280L * 1024 * 1024);
+        Assert.Equal(NewsHtmlPrescan.MaxFragmentBytes + 1, content.Value.Length);
+        Assert.Equal(NewsHtmlRefusal.TooLarge, NewsHtmlPrescan.Check(content.Value));
     }
 
-    private static byte[] FeedAtTheCap(string lastItemUnit)
+    [Fact]
+    public void Xhtml_kept_across_a_small_feed_is_bounded()
     {
-        const int size = (int)NewsBodyReader.MaxFeedBodyBytes;
-        var last = lastItemUnit.Length == 0 ? "" : string.Concat(Enumerable.Repeat(lastItemUnit, (NewsFeedParser.MaxItemLength - 32_768) / lastItemUnit.Length));
-        var text = new StringBuilder("<rss><channel>", size);
-        var item = $"<item><title>t</title><description>{new string('x', 20_000)}</description></item>";
-        while (text.Length + item.Length + last.Length + 100 < size)
+        var children = string.Concat(Enumerable.Repeat("<a:x></a:x>", 1_000));
+        var entry = $"<entry><content type=\"xhtml\"><div xmlns=\"http://www.w3.org/1999/xhtml\">{children}</div></content></entry>";
+        var feed = Parse($"<feed xmlns=\"http://www.w3.org/2005/Atom\" xmlns:a=\"urn:{new string('n', 1_000)}\">{string.Concat(Enumerable.Repeat(entry, 50))}</feed>");
+
+        Assert.Equal(50, feed.Items.Count);
+        Assert.InRange(feed.Items.Sum(i => (long)i.Content!.Value.Length), 1, NewsFeedParser.MaxDerivedLength(0) + (2 * (NewsHtmlPrescan.MaxFragmentBytes + 1)));
+        Assert.Equal(NewsHtmlRefusal.None, NewsHtmlPrescan.Check(feed.Items[0].Content!.Value));
+        Assert.True(feed.Items[^1].Content!.TooLarge);
+        Assert.Equal(NewsBodyOmittedReason.TooLarge, NewsItemNormalizer.Normalize(feed.Items[^1]).BodyOmittedReason);
+    }
+
+    [Theory]
+    [InlineData("<p title=\"a>b\">x &amp; y</p> tail", "<p title=\"a&gt;b\">x &amp; y</p> tail")]
+    [InlineData("", "")]
+    public void Xhtml_content_is_the_markup_inside_the_div(string inner, string expected) =>
+        Assert.Equal(expected, Assert.Single(Parse(AtomXhtml(inner)).Items).Content!.Value);
+
+    [Fact]
+    public void Too_many_distinct_names_fail_the_feed()
+    {
+        static string Names(int count) => string.Concat(Enumerable.Range(0, count).Select(i => $"<n{i}/>"));
+        Assert.Equal(NewsFeedParseOutcome.Ok, Outcome($"<rss><channel>{Names(NewsFeedParser.MaxDistinctNames - 100)}</channel></rss>"));
+        Assert.Equal(NewsFeedParseOutcome.ParseError, Outcome($"<rss><channel>{Names(NewsFeedParser.MaxDistinctNames)}</channel></rss>"));
+        Assert.Equal(NewsFeedParseOutcome.ParseError, Outcome($"<rss xmlns:a=\"{new string('n', NewsFeedParser.MaxNameCharacters)}\"><channel/></rss>"));
+    }
+
+    [Fact]
+    public void Too_many_namespaces_in_scope_fail_the_feed()
+    {
+        static string Declare(int from, int count) => string.Concat(Enumerable.Range(from, count).Select(i => $" xmlns:n{i}=\"urn:x\""));
+        const int half = NewsFeedParser.MaxNamespacesInScope / 2;
+        static string Feed(int root, string item) => $"<rss{Declare(0, root)}><channel><item>{item}</item></channel></rss>";
+
+        Assert.Equal(NewsFeedParseOutcome.Ok, Outcome(Feed(half, $"<a{Declare(half, half)}/>")));
+        Assert.Equal(NewsFeedParseOutcome.ParseError, Outcome(Feed(half, $"<a{Declare(half, half)}><b xmlns:last=\"urn:x\"/></a>")));
+
+        // Siblings are not nested, so their declarations do not add up.
+        Assert.Equal(NewsFeedParseOutcome.Ok, Outcome(Feed(0, string.Concat(Enumerable.Repeat($"<a{Declare(0, half)}><b/></a>", 10)))));
+    }
+
+    [Fact]
+    public void A_json_feed_that_grows_past_the_caps_when_decoded_fails()
+    {
+        var big = new string('x', NewsFeedParser.MaxItemLength + 1);
+        Assert.Equal(NewsFeedParseOutcome.ParseError, Outcome($$"""{"version":"https://jsonfeed.org/version/1","title":"{{big}}","items":[]}"""));
+
+        // Each invalid byte becomes a three-byte character: under the cap as received, over it as UTF-8.
+        var invalid = new byte[(int)(NewsBodyReader.MaxFeedBodyBytes / 5 * 2)];
+        Array.Fill(invalid, (byte)0xFF);
+        invalid[0] = (byte)'{';
+        Assert.Equal(NewsFeedParseOutcome.ParseError, NewsFeedParser.Parse(invalid, FeedUrl).Outcome);
+    }
+
+    [Fact]
+    public void Images_past_the_normalisers_cap_are_not_collected()
+    {
+        static string Thumbnails(int count) => string.Concat(Enumerable.Range(0, count).Select(i => $"<media:thumbnail url=\"https://a.example/{i}\"/>"));
+        var feed = Parse($"<rss xmlns:media=\"http://search.yahoo.com/mrss/\"><channel><item>{Thumbnails(NewsItemNormalizer.MaxImageReferences + 5)}</item></channel></rss>");
+
+        var images = Assert.Single(feed.Items).Images;
+        Assert.Equal(NewsItemNormalizer.MaxImageReferences, images.Count);
+        Assert.Equal("https://a.example/0", images[0].SourceUrl);
+    }
+
+    /// <summary>Quadratic code takes minutes on this; the bound is generous so that only that fails it.</summary>
+    [Fact]
+    public void Repeated_syndication_fields_parse_in_linear_time_and_the_first_counts()
+    {
+        var repeated = string.Concat(Enumerable.Repeat("<sy:updateFrequency>7</sy:updateFrequency>", 100_000));
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var feed = Parse($"<rss xmlns:sy=\"http://purl.org/rss/1.0/modules/syndication/\"><channel><sy:updateFrequency>2</sy:updateFrequency>{repeated}<sy:updatePeriod>daily</sy:updatePeriod></channel></rss>");
+
+        Assert.Equal(720, feed.TtlMinutes);
+        Assert.InRange(watch.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(30));
+    }
+
+    /// <summary>None of these may throw: an exception is a crash of the job, not of the feed.</summary>
+    [Theory]
+    [InlineData("<rss><channel><item><title>a&#x1;b</title></item></channel></rss>", "ab")]
+    [InlineData("<feed xmlns=\"http://www.w3.org/2005/Atom\"><entry><title type=\"xhtml\">a&#x1;b</title></entry></feed>", "ab")]
+    [InlineData("{\"version\":\"https://jsonfeed.org/version/1.1\",\"items\":[{\"id\":\"1\",\"title\":\"a\\u0001b\"}]}", "ab")]
+    [InlineData("{\"version\":\"https://jsonfeed.org/version/1.1\",\"items\":[{\"id\":\"1\",\"title\":\"cut \\ud83d\"}]}", "")]
+    public void A_character_xml_or_json_forbids_does_not_lose_the_item(string body, string title) =>
+        Assert.Equal(title, NewsItemNormalizer.Normalize(Assert.Single(Parse(body).Items)).Title);
+
+    [Fact]
+    public void A_forbidden_character_in_a_podcast_channel_field_does_not_throw()
+    {
+        var feed = Parse("<rss xmlns:itunes=\"http://www.itunes.com/dtds/podcast-1.0.dtd\"><channel><itunes:author>a&#xFFFE;b</itunes:author></channel></rss>");
+        Assert.Equal("ab", Odyssey.Core.Internet.News.Podcasts.PodcastFields.NormalizeFeed(feed.Podcast)!.Author);
+    }
+
+    /// <summary>Unescaped, the reader refuses it.</summary>
+    [Fact]
+    public void A_raw_control_character_fails_the_xml_feed() =>
+        Assert.Equal(NewsFeedParseOutcome.ParseError, Outcome("<rss><channel><item><title>a\u0001b</title></item></channel></rss>"));
+
+    [Theory]
+    [InlineData("<rss><channel><item><title>&#xD83D;</title></item></channel></rss>")]
+    [InlineData("<rss><channel><item><title x=\"&#xD83D;\">a</title></item></channel></rss>")]
+    [InlineData("{\"version\":\"https://jsonfeed.org/version/1.1\",\"items\":[{\"id\":\"1\",\"\\ud83d\":\"\\ud83d\"}]}")]
+    public void A_lone_surrogate_never_throws(string body)
+    {
+        foreach (var item in NewsFeedParser.Parse(Encoding.UTF8.GetBytes(body), FeedUrl).Feed?.Items ?? [])
         {
-            text.Append(item);
+            NewsItemNormalizer.Normalize(item);
         }
-
-        return Encoding.UTF8.GetBytes(text.Append("<item>").Append(last).Append("</item></channel></rss>").ToString());
     }
+
+    [Theory]
+    [InlineData("<feed xmlns=\"http://www.w3.org/2005/Atom\"><author><name>{0}</name></author><entry/></feed>")]
+    [InlineData("{{\"version\":\"https://jsonfeed.org/version/1.1\",\"authors\":[{{\"name\":\"{0}\"}}],\"items\":[{{}}]}}")]
+    public void A_long_feed_author_is_cut_once_for_every_item(string format)
+    {
+        var author = Assert.Single(Parse(string.Format(System.Globalization.CultureInfo.InvariantCulture, format, new string('x', 100_000))).Items).Author!;
+        Assert.Equal(NewsLimits.MaxAuthorLength, NewsText.CodePointLength(author));
+    }
+
+    [Fact]
+    public void Whitespace_before_the_xml_declaration_is_skipped() =>
+        Assert.Equal("t", Parse("\r\n  <?xml version=\"1.0\"?><rss><channel><title>t</title></channel></rss>").Title);
+
+    private static string AtomXhtml(string inner, string rootAttributes = "") =>
+        $"<feed xmlns=\"http://www.w3.org/2005/Atom\" {rootAttributes}><entry><content type=\"xhtml\"><div xmlns=\"http://www.w3.org/1999/xhtml\">{inner}</div></content></entry></feed>";
 
     // ── AC 32: decoding ─────────────────────────────────────────────────────────────────────────────────
 

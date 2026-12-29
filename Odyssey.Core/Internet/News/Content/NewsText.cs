@@ -15,9 +15,9 @@ public static class NewsText
 
     /// <summary>
     /// The text sanitiser: unpaired surrogates, C0 and C1 controls (except <c>\n</c>) and the invisible formatting and
-    /// bidi controls listed in §8.7 are removed, <c>\t</c> becomes a space, U+2028/U+2029 become <c>\n</c>, and the
+    /// bidi controls listed in §8.7 and the noncharacters U+FFFE and U+FFFF are removed, <c>\t</c> becomes a space, U+2028/U+2029 become <c>\n</c>, and the
     /// result is NFC-normalised. Removal runs before normalisation because <see cref="string.Normalize()"/> throws on an
-    /// unpaired surrogate.
+    /// unpaired surrogate and on U+FFFE. This never throws: some callers have no item to charge a failure to.
     /// </summary>
     public static string Clean(string? value)
     {
@@ -65,7 +65,7 @@ public static class NewsText
                     continue;
             }
 
-            if (c < 0x20 || c is >= '\u007F' and <= '\u009F' || IsRemovedFormatCharacter(c))
+            if (c < 0x20 || c is >= '\u007F' and <= '\u009F' or >= '\uFFFE' || IsRemovedFormatCharacter(c))
             {
                 continue;
             }

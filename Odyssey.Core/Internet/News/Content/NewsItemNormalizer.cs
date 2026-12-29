@@ -12,7 +12,8 @@ public static class NewsFieldText
 {
     /// <summary>The field as one line; a refused HTML fragment yields an empty string.</summary>
     public static string ToLine(NewsTextField field, Uri? baseUrl = null) =>
-        field.Kind == NewsTextKind.Html
+        field.TooLarge ? string.Empty
+        : field.Kind == NewsTextKind.Html
             ? NewsHtmlText.ToLine(field.Value, baseUrl) is { IsRefused: false } line ? line.Text : string.Empty
             : NewsText.CleanLine(field.Value);
 }
@@ -220,6 +221,11 @@ public static class NewsItemNormalizer
             return (string.Empty, NewsHtmlRefusal.None);
         }
 
+        if (field.TooLarge)
+        {
+            return (string.Empty, NewsHtmlRefusal.TooLarge);
+        }
+
         if (field.Kind == NewsTextKind.Text)
         {
             return (NewsText.CleanLine(field.Value), NewsHtmlRefusal.None);
@@ -234,6 +240,11 @@ public static class NewsItemNormalizer
         if (field is null)
         {
             return new NewsHtmlTextResult(NewsHtmlRefusal.None, string.Empty, [], false);
+        }
+
+        if (field.TooLarge)
+        {
+            return new NewsHtmlTextResult(NewsHtmlRefusal.TooLarge, string.Empty, [], false);
         }
 
         if (field.Kind == NewsTextKind.Html)

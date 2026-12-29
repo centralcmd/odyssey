@@ -200,6 +200,18 @@ public sealed class PodcastArtworkPhaseTests : IAsyncLifetime
         Assert.Empty(PodcastChaptersPhase.ParseChapters(Encoding.UTF8.GetBytes("""{"version":"2.0","chapters":[{"startTime":1}]}""")));
     }
 
+    /// <summary>An exception here is never counted as an attempt, so the file would be fetched again for ever.</summary>
+    [Theory]
+    [InlineData("\\ud800", null)]
+    [InlineData("a\\uFFFEb", "ab")]
+    public void A_chapter_title_with_a_forbidden_character_never_throws(string escaped, string? title)
+    {
+        var body = "{\"version\":\"1.2\",\"chapters\":[{\"startTime\":1,\"title\":\"" + escaped + "\"},{\"startTime\":2,\"title\":\"ok\"}]}";
+        var titles = PodcastChaptersPhase.ParseChapters(Encoding.UTF8.GetBytes(body)).Select(c => c.Title).ToList();
+        Assert.Contains("ok", titles);
+        Assert.True(title is null || titles.Contains(title));
+    }
+
     [Fact]
     public async Task AC26_An_svg_is_rejected_and_never_rendered()
     {

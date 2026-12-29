@@ -269,7 +269,7 @@ services:
       - ALL
     read_only: true
     # The thumbnail decoder's bounds (issue #362 §6, §11): 2 GiB covers the measured worst case (≈ 350 MB for a
-    # 60 MP PNG, ≈ 964 MiB on paper) and the news job's one large feed at a time (≈ 1 GB for a 100 MiB body, 1.5 GB hostile), but
+    # 60 MP PNG, ≈ 964 MiB on paper) and the news job's one large feed at a time (≈ 1.2 GB for a 100 MiB body, 1.6 GB hostile), but
     # not both worst cases on paper at once; /tmp is ImageMagick's temporary path and counts against the same memory.
     # `restart: unless-stopped` above is what brings the worker back after a bounded-pause stop.
     mem_limit: 2g

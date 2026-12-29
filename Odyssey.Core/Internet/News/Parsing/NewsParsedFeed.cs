@@ -23,7 +23,11 @@ public enum NewsTextKind
 }
 
 /// <summary>A raw feed string and how to read it. <see cref="Value"/> is exactly what the feed carried.</summary>
-public sealed record NewsTextField(string Value, NewsTextKind Kind);
+public sealed record NewsTextField(string Value, NewsTextKind Kind)
+{
+    /// <summary>The parser dropped the value as too large; it is refused as an HTML fragment over the size cap is.</summary>
+    public bool TooLarge { get; init; }
+}
 
 /// <summary>An image the feed declares outside the body (§6.2): an enclosure, <c>media:*</c> or a JSON image.</summary>
 /// <param name="SourceUrl">Already sanitised: an absolute http(s) URL with no user info.</param>
