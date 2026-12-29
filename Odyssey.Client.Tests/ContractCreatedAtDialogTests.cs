@@ -55,15 +55,61 @@ public class ContractCreatedAtDialogTests : IAsyncLifetime
         VerifySaved(client, new DateTime(2024, 1, 15, 9, 30, 0, DateTimeKind.Utc));
     }
 
-    [Fact]
-    public async Task A_cleared_time_is_midnight()
+    /// <summary>The picker reports text it cannot read as null: it must be refused, not saved as midnight.</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("abc")]
+    [InlineData("25:99")]
+    public void An_unreadable_time_blocks_the_save_and_marks_the_time(string typed)
     {
         var (dialog, client) = RenderDialog(Contract());
 
-        await dialog.InvokeAsync(() => TimeField(dialog).Instance.ValueChanged.InvokeAsync(null));
+        TimeField(dialog).Find("input").Change(typed);
         ClickSave(dialog);
 
-        VerifySaved(client, Created.Date);
+        VerifyNotSaved(client);
+        AssertTimeError(dialog, "Enter the time as HH:mm.");
+    }
+
+    /// <summary>A contract just added looks ahead of a slow browser clock; it must stay editable.</summary>
+    [Fact]
+    public void An_untouched_value_ahead_of_the_browser_clock_still_saves()
+    {
+        var created = DateTime.UtcNow.AddMinutes(5);
+        var (dialog, client) = RenderDialog(Contract() with { CreatedAtUtc = created });
+
+        ClickSave(dialog);
+
+        VerifySaved(client, created);
+    }
+
+    [Fact]
+    public async Task A_later_time_today_is_refused_on_the_time_and_an_edit_clears_it()
+    {
+        var today = DateTime.UtcNow.Date;
+        var (dialog, client) = RenderDialog(Contract());
+        await dialog.InvokeAsync(() => DatePicker(dialog).Instance.ValueChanged.InvokeAsync(today));
+        await dialog.InvokeAsync(() => TimeField(dialog).Instance.ValueChanged.InvokeAsync(new TimeSpan(23, 59, 59)));
+
+        ClickSave(dialog);
+
+        VerifyNotSaved(client);
+        AssertTimeError(dialog, FutureMessage);
+
+        await dialog.InvokeAsync(() => TimeField(dialog).Instance.ValueChanged.InvokeAsync(TimeSpan.Zero));
+        Assert.DoesNotContain(FutureMessage, dialog.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_date_before_1900_is_refused()
+    {
+        var (dialog, client) = RenderDialog(Contract());
+
+        await dialog.InvokeAsync(() => DatePicker(dialog).Instance.ValueChanged.InvokeAsync(new DateTime(1899, 12, 31)));
+        ClickSave(dialog);
+
+        VerifyNotSaved(client);
+        Assert.Contains(SmartTagScopeRules.OutOfRangeMessage, dialog.Markup, StringComparison.Ordinal);
     }
 
     /// <summary>The server reads an absent value as "unchanged", so an emptied field must not be sent.</summary>
@@ -108,6 +154,14 @@ public class ContractCreatedAtDialogTests : IAsyncLifetime
 
     private static IRenderedComponent<OdsTimeField> TimeField(IRenderedComponent<DialogHost> cut) =>
         cut.FindComponent<OdsTimeField>();
+
+    private static void AssertTimeError(IRenderedComponent<DialogHost> cut, string message)
+    {
+        var field = TimeField(cut);
+        var input = field.Find("input");
+        Assert.Equal("true", input.GetAttribute("aria-invalid"));
+        Assert.Equal(message, field.Find($"[id='{input.GetAttribute("aria-describedby")}']").TextContent.Trim());
+    }
 
     private static void ClickSave(IRenderedComponent<DialogHost> cut) =>
         cut.FindAll("button").Single(b => b.TextContent.Contains("Save changes", StringComparison.Ordinal)).Click();

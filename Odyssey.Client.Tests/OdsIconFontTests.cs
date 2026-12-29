@@ -1,4 +1,6 @@
 using Bunit;
+using MudBlazor;
+using MudBlazor.Services;
 using Odyssey.Client.Components;
 using Odyssey.Dtos.Finance;
 using Xunit;
@@ -29,5 +31,21 @@ public class OdsIconFontTests
         var cut = ctx.Render<OdsEventRailItem>(p => p.Add(i => i.Icon, OdsTypeRegistries.ContractEventTypeOf(type).Icon));
 
         Assert.Equal(glyph, cut.Find(".odc-er-node > .material-icons").ClassList.Contains("glyph"));
+    }
+
+    [Theory]
+    [InlineData(ContractEventType.TermChanged, true)]
+    [InlineData(ContractEventType.Signed, false)]
+    public async Task Only_a_mark_is_centred_in_the_type_select(ContractEventType type, bool glyph)
+    {
+        await using var ctx = new BunitContext();
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+        ctx.Services.AddMudServices();
+        var option = OdsTypeRegistries.ContractEventTypeOf(type);
+        ctx.Render<MudPopoverProvider>();
+
+        var cut = ctx.Render<OdsTypeSelect>(p => p.Add(s => s.Types, [option]).Add(s => s.Value, option.Key));
+
+        Assert.Equal(glyph, cut.Find(".odc-select-trigger .odc-opt-icon").ClassList.Contains("glyph"));
     }
 }

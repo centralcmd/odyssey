@@ -473,6 +473,7 @@ public class ContractSignatureApiTests(ContractSignatureApiTests.Host host) : Sh
         var factory = Factory.ForCaller(ReadWrite);
         using var client = factory.CreateClient();
         var id = await CreateAsync(client);
+        var before = (await client.GetFromJsonAsync<ExistingContract>($"{Path}/{id}"))!;
 
         var response = await client.PutAsJsonAsync($"{Path}/{id}", new
         {
@@ -498,7 +499,7 @@ public class ContractSignatureApiTests(ContractSignatureApiTests.Host host) : Sh
         Assert.Empty(updated.Parties);
         Assert.Empty(updated.Files);
         Assert.Empty(updated.CurrentTerms);
-        Assert.NotEqual("someone-else", updated.CreatedBy);
+        Assert.Equal(before.CreatedBy, updated.CreatedBy);
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────────

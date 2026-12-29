@@ -56,6 +56,7 @@ public partial class CreateContractDialog
     private string? _readyError;
     private string? _signedError;
     private string? _createdError;
+    private string? _createdTimeError;
 
     /// <summary>
     /// The parties the INCOMING type would orphan — the client half of the type-change <c>422</c>
@@ -200,18 +201,32 @@ public partial class CreateContractDialog
     }
 
     /// <summary>
-    /// The client half of the server's rule on the creation time: it is required here (the server reads an
-    /// absent one as "unchanged", which an emptied field must not silently mean) and not in the future.
+    /// The client half of the server's rules on the creation time. Both fields are required here: the server
+    /// reads an absent value as "unchanged", and the pickers report text they cannot read as null, so neither
+    /// may be guessed. An untouched value is not checked, so a slow browser clock cannot block another edit.
     /// </summary>
     private void ValidateCreated()
     {
-        _createdError = OwnedEventDialogFields.OccurredAtUtc(_createdDate, _createdTime) switch
+        _createdError = _createdDate is null ? "Say when the contract was added." : null;
+        _createdTimeError = _createdTime is null ? "Enter the time as HH:mm." : null;
+        if (_createdDate is not { } date || _createdTime is not { } time || date.Date + time == Contract!.CreatedAtUtc)
         {
-            null => "Say when the contract was added.",
-            { } created when created > DateTime.UtcNow + OwnedEventDialogFields.FutureTolerance =>
-                "This can’t be in the future.",
-            _ => null,
-        };
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        if (date.Date < SmartTagScopeRules.MinDate)
+        {
+            _createdError = SmartTagScopeRules.OutOfRangeMessage;
+        }
+        else if (date.Date > now.Date)
+        {
+            _createdError = "This can’t be in the future.";
+        }
+        else if (date.Date + time > now + OwnedEventDialogFields.FutureTolerance)
+        {
+            _createdTimeError = "This can’t be in the future.";
+        }
     }
 
     private async Task<bool> SaveAsync()
@@ -258,7 +273,7 @@ public partial class CreateContractDialog
 
         if (referenceInvalid || _nameError is not null || _typeError is not null || _endError is not null
             || _completionError is not null || _readyError is not null || _signedError is not null
-            || _createdError is not null)
+            || _createdError is not null || _createdTimeError is not null)
         {
             return false;
         }

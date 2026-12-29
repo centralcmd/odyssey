@@ -123,7 +123,7 @@ rejects (issue #157). The body names each offending party by id, role and displa
 written — re-role those parties or detach them first.
 
 Full replacement: every field is replaced, and an omitted or null field is cleared, except createdAtUtc:
-omitted or null keeps the stored creation time, and a value moves it (400 when it is in the future). The
+omitted or null keeps the stored creation time, and a value moves it (400 when it is in the future or before 1900). The
 replacement includes the smart-tag scope (issue #308) — an omitted or null smartTagScopeStart / smartTagScopeEnd OPENS that side
 of the scope, widening a narrowed one, so a caller rebuilding this body from a loaded contract must carry
 both forward. Send each scope date as a calendar day with no offset (""2027-06-30"") or as UTC midnight

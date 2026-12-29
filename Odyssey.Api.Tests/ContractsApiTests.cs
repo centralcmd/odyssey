@@ -198,6 +198,21 @@ public class ContractsApiTests(ContractsApiTests.Host host) : SharedApiHostTests
         Assert.Equal(stored, (await GetAsync(client, id)).CreatedAtUtc);
     }
 
+    /// <summary>An unset date serializes as year 1; it must not become the start of the timeline.</summary>
+    [Fact]
+    public async Task Put_WithACreationTimeBefore1900_Returns400()
+    {
+        using var client = Factory.ClientFor(ReadWrite);
+        var id = await CreateAsync(client);
+        var stored = (await GetAsync(client, id)).CreatedAtUtc;
+
+        var put = await client.PutAsJsonAsync(
+            $"{Path}/{id}", UpdateContract(isArchived: false) with { CreatedAtUtc = default(DateTime) });
+
+        Assert.Equal(HttpStatusCode.BadRequest, put.StatusCode);
+        Assert.Equal(stored, (await GetAsync(client, id)).CreatedAtUtc);
+    }
+
     // ── Archive ≠ delete, via update (criterion #9) ────────────────────────────
 
     [Fact]

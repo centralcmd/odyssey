@@ -144,5 +144,8 @@ public sealed record UpdateContract
     /// null has no "cleared" meaning and <b>keeps</b> the stored value. Only the edit dialog sends it.
     /// </para>
     /// </summary>
+    [Range(typeof(DateTime), SmartTagScopeRules.MinDateText, SmartTagScopeRules.MaxDateText,
+        ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true,
+        ErrorMessage = SmartTagScopeRules.OutOfRangeMessage)]
     public DateTime? CreatedAtUtc { get; set; }
 }
