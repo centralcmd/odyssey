@@ -26,7 +26,7 @@ internal static class BoundedXmlText
             });
             element.WriteTo(writer);
         }
-        catch (LengthReachedException)
+        catch (XmlException) when (text.Full)
         {
             return (text.ToString(), false);
         }
@@ -48,8 +48,6 @@ internal static class BoundedXmlText
         var end = markup.LastIndexOf('<');
         return end >= start ? markup[start..end] : string.Empty;
     }
-
-    private sealed class LengthReachedException : Exception;
 
     private sealed class BoundedWriter(int maxLength) : TextWriter(CultureInfo.InvariantCulture)
     {
@@ -82,7 +80,7 @@ internal static class BoundedXmlText
 
             text.Append(buffer[..room]);
             Full = true;
-            throw new LengthReachedException();
+            throw new XmlException($"The markup is longer than {maxLength} characters.");
         }
 
         public override string ToString() => text.ToString();

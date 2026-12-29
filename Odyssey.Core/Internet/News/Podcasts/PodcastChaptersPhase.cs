@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Odyssey.Context;
 using Odyssey.Core.Internet.News.Fetching;
 using Odyssey.Core.Internet.News.Jobs;
+using Odyssey.Core.Internet.News.Parsing;
 using Odyssey.Dtos;
 using Odyssey.Dtos.Internet;
 
@@ -54,7 +55,7 @@ public sealed class PodcastChaptersPhase(
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object
                 || !root.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.String
-                || version.GetString() is not { } v || !v.StartsWith('1')
+                || NewsFeedParser.JsonText(version) is not { } v || !v.StartsWith('1')
                 || !root.TryGetProperty("chapters", out var chapters) || chapters.ValueKind != JsonValueKind.Array)
             {
                 return [];
@@ -77,7 +78,7 @@ public sealed class PodcastChaptersPhase(
 
             return PodcastFields.NormalizeChapters(raw);
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or ArgumentException or InvalidOperationException)
         {
             return [];
         }
@@ -221,5 +222,5 @@ public sealed class PodcastChaptersPhase(
             : null;
 
     private static string? Text(JsonElement element, string property) =>
-        element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+        element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String ? NewsFeedParser.JsonText(value) : null;
 }

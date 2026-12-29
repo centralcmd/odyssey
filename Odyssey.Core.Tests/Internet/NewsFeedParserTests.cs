@@ -566,6 +566,13 @@ public class NewsFeedParserTests
     public void A_character_xml_or_json_forbids_does_not_lose_the_item(string body, string title) =>
         Assert.Equal(title, NewsItemNormalizer.Normalize(Assert.Single(Parse(body).Items)).Title);
 
+    [Fact]
+    public void A_forbidden_character_in_a_podcast_channel_field_does_not_throw()
+    {
+        var feed = Parse("<rss xmlns:itunes=\"http://www.itunes.com/dtds/podcast-1.0.dtd\"><channel><itunes:author>a&#xFFFE;b</itunes:author></channel></rss>");
+        Assert.Equal("ab", Odyssey.Core.Internet.News.Podcasts.PodcastFields.NormalizeFeed(feed.Podcast)!.Author);
+    }
+
     /// <summary>Unescaped, the reader refuses it.</summary>
     [Fact]
     public void A_raw_control_character_fails_the_xml_feed() =>

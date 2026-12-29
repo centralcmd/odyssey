@@ -194,4 +194,21 @@ public class NewsTextTests
         Assert.NotEqual(Hash(c => c.Text("x")), Hash(c => c.Raw("x")));
         Assert.Equal(Hash(c => c.Text("x").Raw("y")), Hash(c => c.Text("x").Raw("y")));
     }
+
+    /// <summary>Every code unit alone (lone surrogates included) and every supplementary code point, inside other text.</summary>
+    [Fact]
+    public void Clean_never_throws_whatever_the_character()
+    {
+        for (var unit = 0; unit <= char.MaxValue; unit++)
+        {
+            NewsText.Clean($"a{(char)unit}\u0301b");
+        }
+
+        for (var scalar = 0x10000; scalar <= 0x10FFFF; scalar++)
+        {
+            NewsText.Clean($"a{char.ConvertFromUtf32(scalar)}\u0301b");
+        }
+
+        Assert.Equal("ab", NewsText.Clean("a\uFFFE\uFFFFb"));
+    }
 }
