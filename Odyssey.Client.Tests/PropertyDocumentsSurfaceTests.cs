@@ -10,14 +10,14 @@ using Moq;
 using Odyssey.ApiClient.Resources;
 using Odyssey.Client.Components;
 using Odyssey.Client.Pages.Finance;
+using Odyssey.Dtos;
 using Odyssey.Dtos.Finance;
 using Xunit;
 
 namespace Odyssey.Client.Tests;
 
 /// <summary>
-/// The smaller pieces of the property Documents feature (issue #210): the name → type guess, the two
-/// type pickers, the files table's renamed danger item, the delete dialog's document line and the
+/// The smaller pieces of the property Documents feature (issue #210): the name → type guess, the delete dialog's document line and the
 /// Properties row menu's "Attach documents" gate.
 /// </summary>
 [Trait("Category", "SourceLint")]
@@ -28,23 +28,23 @@ public class PropertyDocumentsSurfaceTests
     // ── PropertyFileTypeGuess ───────────────────────────────────────────────────
 
     [Theory]
-    [InlineData("skjøte-storgata-14.pdf", PropertyFileType.Deed)]
-    [InlineData("Grunnbok utskrift.pdf", PropertyFileType.Deed)]
-    [InlineData("DEED.PDF", PropertyFileType.Deed)]
-    [InlineData("Kjøpekontrakt signert.pdf", PropertyFileType.PurchaseAgreement)]
-    [InlineData("purchase-agreement.pdf", PropertyFileType.PurchaseAgreement)]
-    [InlineData("takst-2025.pdf", PropertyFileType.Valuation)]
-    [InlineData("Appraisal.pdf", PropertyFileType.Valuation)]
-    [InlineData("EU-kontroll 2025.pdf", PropertyFileType.Inspection)]
-    [InlineData("tilstandsrapport.pdf", PropertyFileType.Inspection)]
-    [InlineData("vognkort.jpg", PropertyFileType.Registration)]
-    [InlineData("forsikringsbevis.pdf", PropertyFileType.Insurance)]
-    [InlineData("garantibevis.pdf", PropertyFileType.Warranty)]
-    [InlineData("faktura-rørlegger.pdf", PropertyFileType.Receipt)]
-    [InlineData("repair-log.pdf", PropertyFileType.Maintenance)]
-    [InlineData("skattemelding.pdf", PropertyFileType.Tax)]
-    [InlineData("tegning-1-etasje.png", PropertyFileType.Drawing)]
-    public void A_recognisable_name_guesses_its_type(string fileName, PropertyFileType expected) =>
+    [InlineData("skjøte-storgata-14.pdf", FileType.Deed)]
+    [InlineData("Grunnbok utskrift.pdf", FileType.Deed)]
+    [InlineData("DEED.PDF", FileType.Deed)]
+    [InlineData("Kjøpekontrakt signert.pdf", FileType.PurchaseAgreement)]
+    [InlineData("purchase-agreement.pdf", FileType.PurchaseAgreement)]
+    [InlineData("takst-2025.pdf", FileType.Valuation)]
+    [InlineData("Appraisal.pdf", FileType.Valuation)]
+    [InlineData("EU-kontroll 2025.pdf", FileType.Inspection)]
+    [InlineData("tilstandsrapport.pdf", FileType.Inspection)]
+    [InlineData("vognkort.jpg", FileType.Registration)]
+    [InlineData("forsikringsbevis.pdf", FileType.InsurancePolicy)]
+    [InlineData("garantibevis.pdf", FileType.Warranty)]
+    [InlineData("faktura-rørlegger.pdf", FileType.Receipt)]
+    [InlineData("repair-log.pdf", FileType.Maintenance)]
+    [InlineData("skattemelding.pdf", FileType.Tax)]
+    [InlineData("tegning-1-etasje.png", FileType.Drawing)]
+    public void A_recognisable_name_guesses_its_type(string fileName, FileType expected) =>
         Assert.Equal(expected, PropertyFileTypeGuess.Guess(fileName));
 
     /// <summary>
@@ -57,19 +57,19 @@ public class PropertyDocumentsSurfaceTests
     [InlineData("")]
     public void An_unmatched_name_guesses_Other_never_Deed(string fileName)
     {
-        Assert.Equal(PropertyFileType.Other, PropertyFileTypeGuess.Guess(fileName));
+        Assert.Equal(FileType.Other, PropertyFileTypeGuess.Guess(fileName));
         Assert.Equal("Other", PropertyFileTypeGuess.GuessKey(fileName));
     }
 
     /// <summary>The first matching rule wins, in the design system's order.</summary>
     [Fact]
     public void The_first_matching_rule_wins() =>
-        Assert.Equal(PropertyFileType.Deed, PropertyFileTypeGuess.Guess("title-insurance-invoice.pdf"));
+        Assert.Equal(FileType.Deed, PropertyFileTypeGuess.Guess("title-insurance-invoice.pdf"));
 
     [Fact]
     public void Every_guessed_key_is_a_registry_key()
     {
-        var keys = OdsTypeRegistries.PropertyFileTypes.Select(t => t.Key).ToHashSet(StringComparer.Ordinal);
+        var keys = OdsTypeRegistries.FileTypes.Select(t => t.Key).ToHashSet(StringComparer.Ordinal);
 
         foreach (var name in new[] { "deed", "sale", "takst", "survey", "regist", "policy", "garanti", "invoice", "maint", "tax", "plan", "x" })
         {
@@ -110,121 +110,6 @@ public class PropertyDocumentsSurfaceTests
             Assert.True(DsGuess(name) == PropertyFileTypeGuess.GuessKey(name),
                 $"'{name}': design system guesses {DsGuess(name)}, the client {PropertyFileTypeGuess.GuessKey(name)}");
         }
-    }
-
-    // ── The two type pickers ────────────────────────────────────────────────────
-
-    private static BunitContext NewContext()
-    {
-        var ctx = new BunitContext();
-        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
-        ctx.Services.AddMudServices();
-        ctx.Render<MudPopoverProvider>();
-        return ctx;
-    }
-
-    [Fact]
-    public async Task The_single_select_is_wired_to_the_property_vocabulary()
-    {
-        await using var ctx = NewContext();
-        string? chosen = null;
-        var cut = ctx.Render<OdsFileTypeSelect>(p => p
-            .Add(s => s.Kind, OdsFileTypeKind.Property)
-            .Add(s => s.Value, "Deed")
-            .Add(s => s.ValueChanged, (string v) => chosen = v));
-
-        var select = cut.FindComponent<OdsSelect>().Instance;
-        Assert.Same(OdsTypeRegistries.PropertyFileOptions, select.Options);
-        Assert.Equal("Type", select.Label);
-        Assert.Equal("Deed", select.Value);
-
-        await cut.InvokeAsync(() => select.ValueChanged.InvokeAsync("Warranty"));
-        Assert.Equal("Warranty", chosen);
-    }
-
-    [Fact]
-    public async Task The_multi_select_filter_is_wired_to_the_property_vocabulary()
-    {
-        await using var ctx = NewContext();
-        IReadOnlyCollection<string>? chosen = null;
-        var cut = ctx.Render<OdsFileTypeMultiSelect>(p => p
-            .Add(s => s.Kind, OdsFileTypeKind.Property)
-            .Add(s => s.ValuesChanged, (IReadOnlyCollection<string> v) => chosen = v));
-
-        var multi = cut.FindComponent<OdsMultiSelect>().Instance;
-        Assert.Same(OdsTypeRegistries.PropertyFileOptions, multi.Options);
-        Assert.Equal("Any type", multi.Label);
-        Assert.Equal("home_work", multi.Icon);
-
-        await cut.InvokeAsync(() => multi.ValuesChanged.InvokeAsync(["Deed", "Tax"]));
-        Assert.Equal(["Deed", "Tax"], chosen);
-    }
-
-    // ── OdsFilesTable's danger item ─────────────────────────────────────────────
-
-    private static readonly OdsFilesRow[] OneFile =
-    [
-        new()
-        {
-            Id = "f-1",
-            Name = "deed.pdf",
-            Kind = "Deed",
-            SizeBytes = 1_000,
-            UploadedAtUtc = new DateTime(2026, 8, 31, 12, 0, 0, DateTimeKind.Utc),
-        },
-    ];
-
-    private static async Task<(IReadOnlyList<string> Labels, string Markup)> DangerMenu(Action<ComponentParameterCollectionBuilder<OdsFilesTable>>? extra)
-    {
-        await using var ctx = new BunitContext();
-        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
-        ctx.Services.AddMudServices();
-        var popover = ctx.Render<MudPopoverProvider>();
-        var cut = ctx.Render<OdsFilesTable>(p =>
-        {
-            p.Add(t => t.Files, OneFile)
-             .Add(t => t.OnDelete, (OdsFilesRow _) => { });
-            extra?.Invoke(p);
-        });
-
-        cut.Find("button[aria-label='Row actions']").Click();
-        popover.WaitForElement("div.mud-menu-item");
-        var danger = popover.FindAll(".odc-menu-item").Last();
-        return ([.. popover.FindAll(".odc-menu-item-body > span:first-child").Select(e => e.TextContent.Trim())], danger.OuterHtml);
-    }
-
-    /// <summary>The Type chip prints the registry label the host supplied, not the raw enum key.</summary>
-    [Fact]
-    public async Task The_type_chip_reads_the_kind_label()
-    {
-        await using var ctx = new BunitContext();
-        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
-        ctx.Services.AddMudServices();
-        var cut = ctx.Render<OdsFilesTable>(p => p
-            .Add(t => t.Files, [OneFile[0] with { Kind = "PurchaseAgreement" }])
-            .Add(t => t.Kinds, OdsTypeRegistries.PropertyFileOptions));
-
-        Assert.Equal("Purchase agreement", cut.Find(".odc-ft-type").TextContent.Trim());
-    }
-
-    /// <summary>Every existing host keeps its "Delete" · delete item — the new parameters default to it.</summary>
-    [Fact]
-    public async Task The_danger_item_defaults_to_delete()
-    {
-        var (labels, danger) = await DangerMenu(null);
-
-        Assert.Equal("Delete", labels[^1]);
-        Assert.Contains(">delete<", danger, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task A_link_surface_renames_the_danger_item_to_detach()
-    {
-        var (labels, danger) = await DangerMenu(p => p.Add(t => t.DeleteLabel, "Detach").Add(t => t.DeleteIcon, "link_off"));
-
-        Assert.Equal("Detach", labels[^1]);
-        Assert.DoesNotContain("Delete", labels);
-        Assert.Contains(">link_off<", danger, StringComparison.Ordinal);
     }
 
     // ── DeletePropertyDialog's document line ────────────────────────────────────

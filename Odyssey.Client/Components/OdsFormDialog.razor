@@ -29,7 +29,9 @@
         }
         @if (ShowSubmit)
         {
-            <OdsButton Variant="@SubmitVariant" Icon="@SubmitIcon" Loading="_isSaving" Disabled="SubmitDisabled" OnClick="SubmitAsync">
+            @* Busy is aria-disabled, not disabled: a disabled button would drop focus to <body> mid-save, and a
+               failure would then leave the keyboard user nowhere. *@
+            <OdsButton Variant="@SubmitVariant" Icon="@SubmitIcon" Loading="_isSaving" AriaDisabled="_isSaving" Disabled="SubmitDisabled" OnClick="SubmitAsync">
                 @SubmitLabel
             </OdsButton>
         }

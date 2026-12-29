@@ -329,6 +329,42 @@ public class OdsTypeSelectListboxTests
         Assert.Equal(ids[3], LastFocusTarget(ctx));
     }
 
+    /// <summary>While typing, Space is a letter: "tax r" reaches Tax return, where picking would have chosen Tax.</summary>
+    [Fact]
+    public void Space_during_typeahead_is_part_of_the_search()
+    {
+        var ctx = NewContext();
+        var picked = new List<string>();
+        var cut = ctx.Render<SelectHost>(p => p
+            .Add(h => h.Types, [Option("Tax", "Tax"), Option("Receipt", "Receipt"), Option("TaxReturn", "Tax return")])
+            .Add(h => h.ValueChanged, EventCallback.Factory.Create<string>(this, picked.Add)));
+        cut.Find("button.odc-select-trigger").Click();
+        var ids = OptionIds(cut);
+
+        foreach (var key in new[] { "t", "a", "x", " " })
+        {
+            Press(cut, ids[0], key);
+        }
+
+        // The browser turns the Space key's release into a click with no pointer detail.
+        cut.Render();
+        cut.Find($"#{ids[0]}").Click(new MouseEventArgs { Detail = 0 });
+
+        Assert.Empty(picked);
+        Assert.Equal(ids[2], LastFocusTarget(ctx));
+    }
+
+    /// <summary>The label alone would replace the button's text, and the chosen type would never be read.</summary>
+    [Fact]
+    public void The_trigger_is_named_by_its_label_and_the_chosen_option()
+    {
+        var name = NewContext().Render<SelectHost>(p => p.Add(h => h.Types, Types).Add(h => h.Value, "Work"))
+            .Find("button.odc-select-trigger").GetAttribute("aria-label");
+
+        Assert.Contains("Work", name, StringComparison.Ordinal);
+        Assert.Contains("Label", name, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Typeahead_ignores_a_modified_keystroke()
     {

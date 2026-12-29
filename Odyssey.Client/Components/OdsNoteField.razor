@@ -25,7 +25,7 @@
 *@
 
 <OdsFieldShell Label="@Label" HtmlFor="@FieldId" Required="@Required"
-               Help="@Help" Error="@Error" Class="@Class" Aside="@Counter">
+               Help="@Help" Error="@Error" ErrorIsAlert="@ErrorIsAlert" Class="@Class" Aside="@Counter">
     <textarea id="@FieldId"
               class="odc-input odc-input-multiline"
               rows="@Rows"
@@ -92,6 +92,9 @@
     [Parameter] public string? Help { get; set; }
 
     [Parameter] public string? Error { get; set; }
+
+    /// <inheritdoc cref="OdsFieldShell.ErrorIsAlert"/>
+    [Parameter] public bool ErrorIsAlert { get; set; } = true;
 
     [Parameter] public bool Required { get; set; }
 

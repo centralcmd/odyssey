@@ -49,15 +49,14 @@ public partial class FilesPage
         new() { Key = "uploaded", Label = "Uploaded", Type = OdsSortType.Date },
         new() { Key = "name", Label = "File name", Type = OdsSortType.Text },
         new() { Key = "size", Label = "Size", Type = OdsSortType.Number },
-        new() { Key = "kind", Label = "Type", Type = OdsSortType.Status },
+        new() { Key = "kind", Label = "Format", Type = OdsSortType.Text },
     ];
 
     // Overview reflects the whole file set (issue #277 follow-up), not the server-searched/kind-filtered view.
     private IReadOnlyList<OdsBreakdownRow> TypeRows => OdsBreakdown.TypeRows(
         _allFiles, f => KindLabel(f.ContentType), ["PDF", "E-book", "Image", "File"],
-        k => { var m = KindMeta(k); return (m.Icon, m.Color, k); });
+        k => { var m = FormatMeta(k); return (m.Icon, m.Color, k); });
 
-    private bool _canUpdate;
     private bool _canDelete;
 
     private PreviewState? _preview;
@@ -66,7 +65,7 @@ public partial class FilesPage
 
     private sealed record PreviewState(
         string BlobUrl, string ContentType, string FileName, long SizeBytes,
-        DateTime UploadedAtUtc, AccountFileType FileType);
+        DateTime UploadedAtUtc, Odyssey.Dtos.FileType FileType);
 
     private readonly HashSet<Guid> _busyFiles = [];
 
@@ -86,7 +85,6 @@ public partial class FilesPage
         }
 
         var user = await AuthenticationStateProvider.GetUserAsync();
-        _canUpdate = user.HasPermission(PermissionClaims.FilesUpdate);
         _canDelete = user.HasPermission(PermissionClaims.FilesDelete);
         _filesExportAvailable = user.HasPermission(PermissionClaims.FilesExportAll);
 
@@ -112,7 +110,7 @@ public partial class FilesPage
         await LoadFilesAsync();
     }
 
-    // Server-side (issue #277): filename search + sort applied by the API; the multi-select Type
+    // Server-side (issue #277): filename search + sort applied by the API; the multi-select Format
     // filter stays client-side over the fetched set (see FilteredFiles).
     private async Task LoadFilesAsync()
     {
@@ -143,7 +141,7 @@ public partial class FilesPage
         Announce();
     }
 
-    // Paging and the Type filter are client-side, so nothing on the wire signals the change —
+    // Paging and the Format filter are client-side, so nothing on the wire signals the change —
     // WCAG 2.2 §4.1.3 needs the new result window stated out loud (see OdsLiveAnnouncer).
     private void Announce()
     {
@@ -189,7 +187,7 @@ public partial class FilesPage
     private void OnSearchChanged(string value) { _search = value ?? string.Empty; PersistPageState(); }
     private void OnKindFilterChanged(IReadOnlyCollection<string> values) { _kindFilter = values ?? []; _page = 1; PersistPageState(); Announce(); }
 
-    // The search is server-side and the Type filter client-side, so an empty table can mean either.
+    // The search is server-side and the Format filter client-side, so an empty table can mean either.
     private bool _hasFilters => !string.IsNullOrWhiteSpace(_search) || _kindFilter.Count > 0;
 
     private async Task ClearFilters()
@@ -234,7 +232,7 @@ public partial class FilesPage
         {
             IEnumerable<FileListItem> files = _files;
 
-            // Search is applied server-side (issue #277); the Type multi-select remains client-side.
+            // Search is applied server-side (issue #277); the Format multi-select remains client-side.
             if (_kindFilter.Count > 0)
             {
                 files = files.Where(f => _kindFilter.Contains(KindLabel(f.ContentType)));
@@ -244,16 +242,20 @@ public partial class FilesPage
         }
     }
 
-    // The filtered set mapped to the table's denormalized row shape. OdsFilesTable
-    // owns the sort (default: Uploaded, newest first), so the page only filters.
+    // The filtered set mapped to the table's denormalized row shape.
     private IEnumerable<OdsFilesRow> FileRows => FilteredFiles.Select(f => new OdsFilesRow
     {
         Id = f.Id.ToString(),
         Name = f.FileName,
-        Kind = KindLabel(f.ContentType),
+        FileType = f.FileType,
+        ContentType = f.ContentType,
         SizeBytes = f.SizeBytes,
         UploadedAtUtc = f.UploadedAtUtc,
         Description = f.Description,
+        ValidFrom = f.ValidFrom,
+        ValidTo = f.ValidTo,
+        IssuedAt = f.IssuedAt,
+        IssuedBy = f.IssuedBy,
     });
 
     // The table hands back a row; map its id to the owning file to build the menu.
@@ -266,10 +268,10 @@ public partial class FilesPage
               .Select(KindOption)
               .ToList();
 
-    /// <summary>A file type as a Type-filter row: the glyph and colour its By type row and file chips use.</summary>
+    /// <summary>A format as a Format-filter row: the glyph and colour its By format row and table cell use.</summary>
     internal static OdsOption KindOption(string kindLabel)
     {
-        var meta = KindMeta(kindLabel);
+        var meta = FormatMeta(kindLabel);
         return new OdsOption(kindLabel, kindLabel) { Icon = meta.Icon, IconColor = meta.Color };
     }
 
@@ -302,54 +304,17 @@ public partial class FilesPage
         return items;
     }
 
-    private EventCallback<OdsRecordSaveEventArgs> SaveAction =>
-        _canUpdate ? EventCallback.Factory.Create<OdsRecordSaveEventArgs>(this, HandleSaveAsync) : default;
-
     private EventCallback<OdsFilesRow> DeleteAction =>
         _canDelete ? EventCallback.Factory.Create<OdsFilesRow>(this, row => ConfirmDeleteAsync(FileById(row.Id))) : default;
 
-    private async Task HandleSaveAsync(OdsRecordSaveEventArgs args)
+    // Both sets hold the file: the table's and the overview's.
+    private void ApplyUpdate(FileMetadataResponse updated)
     {
-        // A patch or key of the wrong shape is a wiring defect, not a save: never report it as one.
-        if (args.Patch is not FilesMetaEditDialog.Patch patch || args.Key is not string key)
+        foreach (var file in _files.Concat(_allFiles).Where(f => f.Id == updated.Id))
         {
-            args.Fail();
-            return;
-        }
-
-        var file = _files.FirstOrDefault(f => f.Id.ToString() == key);
-        if (file is null)
-        {
-            // The row left the list while its dialog was open (a concurrent delete or refresh).
-            Snackbar.Add("That file is no longer listed. Refresh and try again.", Severity.Warning);
-            args.Fail();
-            return;
-        }
-
-        var nameChanged = !string.Equals(patch.Name, file.FileName, StringComparison.Ordinal);
-        var descriptionChanged = !string.Equals(patch.Description, file.Description, StringComparison.Ordinal);
-        if (!nameChanged && !descriptionChanged)
-        {
-            return;
-        }
-
-        // Fail() keeps the edit dialog open with what the user typed; OrToast carries the server's
-        // reason (a 400 naming the field, a 409 name clash) into the toast (issue #252).
-        var updated = (await FilesApi.UpdateMetadataAsync(file.Id, patch.Description, patch.Name))
-            .OrToast(Snackbar, "Unable to update file");
-        if (updated is null)
-        {
-            args.Fail();
-            return;
-        }
-
-        Snackbar.Add("File updated.", Severity.Success);
-        var index = _files.FindIndex(f => f.Id == updated.Id);
-        if (index >= 0)
-        {
-            _files[index] = new FileListItem(
-                updated.Id, updated.FileName, updated.ContentType,
-                updated.SizeBytes, updated.UploadedAtUtc, updated.Description);
+            file.FileName = updated.FileName;
+            file.Description = updated.Description;
+            file.CopyDetailsFrom(updated);
         }
     }
 
@@ -375,7 +340,7 @@ public partial class FilesPage
             var blobUrl = await JsRuntime.InvokeAsync<string>("createBlobUrl", content.Bytes, contentType);
 
             _preview = new PreviewState(blobUrl, contentType, file.FileName, file.SizeBytes,
-                file.UploadedAtUtc, AccountFileType.Other);
+                file.UploadedAtUtc, file.FileType);
             _previewKey = Guid.NewGuid();
             _previewOpen = true;
         }
@@ -536,7 +501,7 @@ public partial class FilesPage
         return $"{bytes / (1024.0 * 1024.0):F1} MB";
     }
 
-    // The flat file has no document type, so its kind is derived from the MIME type.
+    // The four formats the endpoint filters and exports by; a cell says the same word the filter offers.
     internal static string KindLabel(string contentType)
     {
         if (string.Equals(contentType, "application/pdf", StringComparison.OrdinalIgnoreCase))
@@ -558,14 +523,14 @@ public partial class FilesPage
         return "File";
     }
 
-    // Kind visuals by derived label — semantic, theme-safe tints. The avatar tile and
-    // the Type chip share the same hue (the file kind's color, not a fixed chip tone).
-    private static OdsFileKindMeta KindMeta(string kindLabel) => kindLabel switch
+    private static OdsFileKindInfo FormatOf(string? contentType) => FormatMeta(KindLabel(contentType ?? string.Empty));
+
+    private static OdsFileKindInfo FormatMeta(string label) => label switch
     {
-        "PDF" => new("picture_as_pdf", "var(--mud-palette-error)", "color-mix(in srgb, var(--mud-palette-error) 14%, transparent)"),
-        "E-book" => new(OdsTypeRegistries.EbookKind.Icon, OdsTypeRegistries.EbookKind.Color, OdsTypeRegistries.EbookKind.Soft),
-        "Image" => new("image", "var(--mud-palette-info)", "color-mix(in srgb, var(--mud-palette-info) 16%, transparent)"),
-        _ => new("insert_drive_file", "var(--mud-palette-text-secondary)", "var(--mud-palette-action-disabled-background)"),
+        "PDF" => new(label, "picture_as_pdf", "var(--mud-palette-error)", "color-mix(in srgb, var(--mud-palette-error) 14%, transparent)"),
+        "E-book" => OdsTypeRegistries.EbookKind,
+        "Image" => new(label, "image", "var(--mud-palette-info)", "color-mix(in srgb, var(--mud-palette-info) 16%, transparent)"),
+        _ => new(label, "insert_drive_file", "var(--mud-palette-text-secondary)", "var(--mud-palette-action-disabled-background)"),
     };
 
     public void Dispose() => _listLoader.Dispose();

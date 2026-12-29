@@ -12326,7 +12326,7 @@
     },
     "POST /api/files": {
       "summary": "Upload a file",
-      "description": "Upload a file with optional description. Returns file metadata. \u0027area\u0027 (Finance, Journal or Library) is\nrequired and only decides which folder on the file store holds the bytes (issue #448); it never affects who may read or\nlink the file. There is no contacts area here: contact images go through the avatar endpoint.",
+      "description": "Upload a file with optional description. Returns file metadata. \u0027area\u0027 (Finance, Journal or Library) is\nrequired and only decides which folder on the file store holds the bytes (issue #448); it never affects who may read or\nlink the file. There is no contacts area here: contact images go through the avatar endpoint. \u0027fileType\u0027 (default Other),\n\u0027validFrom\u0027, \u0027validTo\u0027, \u0027issuedAt\u0027 and \u0027issuedBy\u0027 (a contact id) are optional and describe the document wherever the file\nis attached.",
       "tags": [
         "Files"
       ],
@@ -15300,47 +15300,6 @@
         ]
       }
     },
-    "PUT /api/accounts/{accountId}/files/{fileId}": {
-      "summary": "Update an attached file\u0027s document type.",
-      "tags": [
-        "Accounts"
-      ],
-      "parameters": [
-        {
-          "name": "accountId",
-          "in": "path",
-          "required": true
-        },
-        {
-          "name": "fileId",
-          "in": "path",
-          "required": true
-        }
-      ],
-      "requestContentTypes": [
-        "application/*\u002Bjson",
-        "application/json",
-        "text/json"
-      ],
-      "requestSchema": "UpdateAccountFileRequest",
-      "responseSchemas": {
-        "404": "ProblemDetails",
-        "500": "ProblemDetails"
-      },
-      "responses": {
-        "204": [],
-        "404": [
-          "application/json",
-          "text/json",
-          "text/plain"
-        ],
-        "500": [
-          "application/json",
-          "text/json",
-          "text/plain"
-        ]
-      }
-    },
     "PUT /api/accounts/{id}": {
       "summary": "Update the details for an account.",
       "description": "Update the details for an account. If the account ID does not exist, the account is\n                        created UNDER THAT ID and 201 is returned with its url in the location header, so a\n                        retried PUT updates the same row rather than creating a second one. Creating needs\n                        accounts.create in addition to accounts.update; without it an unknown ID is a 403.",
@@ -16092,48 +16051,6 @@
         ]
       }
     },
-    "PUT /api/contracts/{id}/files/{fileId}": {
-      "summary": "Update an attached document\u0027s type and validity metadata.",
-      "description": "A full replacement: an omitted date or issuer clears the stored value. fileType may not be omitted. files.read is deliberately not required \u2014 this verb reads no file metadata and takes no file id the caller had not already attached.",
-      "tags": [
-        "ContractFiles"
-      ],
-      "parameters": [
-        {
-          "name": "fileId",
-          "in": "path",
-          "required": true
-        },
-        {
-          "name": "id",
-          "in": "path",
-          "required": true
-        }
-      ],
-      "requestContentTypes": [
-        "application/*\u002Bjson",
-        "application/json",
-        "text/json"
-      ],
-      "requestSchema": "UpdateContractFileRequest",
-      "responseSchemas": {
-        "400": "ProblemDetails",
-        "404": "ProblemDetails"
-      },
-      "responses": {
-        "204": [],
-        "400": [
-          "application/json",
-          "text/json",
-          "text/plain"
-        ],
-        "404": [
-          "application/json",
-          "text/json",
-          "text/plain"
-        ]
-      }
-    },
     "PUT /api/contracts/{id}/parties/{partyId}": {
       "summary": "Re-write one party: its role, its target, its dates, or any combination (full replacement).",
       "tags": [
@@ -16469,7 +16386,7 @@
     },
     "PUT /api/files/{id}/metadata": {
       "summary": "Update file metadata",
-      "description": "Update metadata for a file (currently only description).",
+      "description": "Rename a file, replace its description, and edit its document details. \u0027details\u0027 is optional: absent or\nnull leaves the stored details alone. When present it is a full replacement: an omitted date or issuer clears the stored\nvalue, and \u0027fileType\u0027 may not be omitted. The details show on every record the file is attached to.",
       "tags": [
         "Files"
       ],
@@ -17415,48 +17332,6 @@
           "text/plain"
         ],
         "422": [
-          "application/json",
-          "text/json",
-          "text/plain"
-        ]
-      }
-    },
-    "PUT /api/properties/{propertyId}/files/{fileId}": {
-      "summary": "Update an attached property document\u0027s type and validity metadata.",
-      "description": "A full replacement: an omitted date or issuer clears the stored value; fileType\n                        may not be omitted. files.read is deliberately not required \u2014 this verb reads no\n                        file metadata and takes no file id the caller had not already attached.",
-      "tags": [
-        "PropertyFiles"
-      ],
-      "parameters": [
-        {
-          "name": "fileId",
-          "in": "path",
-          "required": true
-        },
-        {
-          "name": "propertyId",
-          "in": "path",
-          "required": true
-        }
-      ],
-      "requestContentTypes": [
-        "application/*\u002Bjson",
-        "application/json",
-        "text/json"
-      ],
-      "requestSchema": "UpdatePropertyFileRequest",
-      "responseSchemas": {
-        "400": "ProblemDetails",
-        "404": "ProblemDetails"
-      },
-      "responses": {
-        "204": [],
-        "400": [
-          "application/json",
-          "text/json",
-          "text/plain"
-        ],
-        "404": [
           "application/json",
           "text/json",
           "text/plain"

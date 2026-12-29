@@ -336,7 +336,7 @@ public class ContractSummaryDirectionTests
             lookup ?? new FakeSystemSettingsLookup(), NullLogger<ContractPartyService>.Instance);
 
     private ContractFileService Files(OdysseyContext context, FakeSystemSettingsLookup? lookup = null) =>
-        new(context, TestContextFactory.ContactLookup(journal), new FakeTimeProvider(FixedToday),
+        new(context, new FakeTimeProvider(FixedToday),
             lookup ?? new FakeSystemSettingsLookup());
 
     private ContractSummaryService Summaries(OdysseyContext context, FakeSystemSettingsLookup? lookup = null) =>

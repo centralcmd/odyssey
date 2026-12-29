@@ -44,7 +44,7 @@ public class PropertyContractPartyServiceTests
             new StubCaps(), (logger is null ? NullLogger<ContractPartyService>.Instance : new ForwardingLogger<ContractPartyService>(logger)));
 
     private ContractFileService Files(OdysseyContext context, ILogger<ContractService>? logger = null) =>
-        new(context, TestContextFactory.ContactLookup(journal), new FakeTimeProvider(FixedToday),
+        new(context, new FakeTimeProvider(FixedToday),
             new StubCaps());
 
     private ContractSummaryService Summaries(OdysseyContext context, ILogger<ContractService>? logger = null) =>

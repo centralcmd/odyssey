@@ -45,7 +45,7 @@ public class ContractServiceTests
 
     private ContractFileService Files(
         OdysseyContext context, ISystemSettingsLookup? caps = null, ILogger<ContractService>? logger = null) =>
-        new(context, TestContextFactory.ContactLookup(journal), new FakeTimeProvider(FixedToday),
+        new(context, new FakeTimeProvider(FixedToday),
             caps ?? new StubFinanceCaps());
 
     private ContractSummaryService Summaries(

@@ -829,7 +829,8 @@
 
 .mud-dialog .mud-dialog-actions.ods-modal-foot {
   display: flex; align-items: center; justify-content: flex-end;
-  gap: var(--space-3);
+  /* Wraps on a phone: the legend and two buttons are wider than a 320 px dialog. */
+  flex-wrap: wrap; gap: var(--space-2) var(--space-3);
   margin: 0;
   padding: var(--space-4) var(--space-5);
   background: rgba(20, 30, 50, 0.02);
@@ -2918,12 +2919,9 @@ tr:focus-within > .odc-rowactions.reveal,
 
 /* Empty sections use the DS EmptyLine (.odc-empty.line) — the same treatment an empty table frame
    gets on the account record, so a "nothing here yet" sentence reads identically everywhere. */
-/* Documents section wrapper (OdsFilesTable lives inside). NO overflow-x here: with the four
-   validity columns the table is wider than a narrow record body, but OdsFilesTable already wraps
-   itself in .odc-ft-scroll, which owns that overflow AND is focusable so the off-screen cells are
-   reachable by keyboard (WCAG 2.2 SC 2.1.1). A second scroll container around it would nest two
-   scrollbars and leave the outer one unreachable. The design system's contracts.css puts the rule
-   here because its React FilesTable has no inner region; the Blazor one does. */
+/* Documents section wrapper (OdsFilesTable lives inside). NO overflow-x here: the table's own scroll region
+   (.odc-files-scroll) owns it and is focusable, so the off-screen cells are reachable by keyboard (WCAG 2.2 SC
+   2.1.1). A second scroll container around it would nest two scrollbars. */
 .con-files { padding: 4px 4px 8px; }
 
 /* ---- Terms sections (contract price history, issue #135) ----
@@ -5210,8 +5208,6 @@ tr:focus-within > .odc-rowactions.reveal,
 .prop-lib-meta { font: 400 12px/1.3 var(--font-sans); color: var(--mud-palette-text-secondary); }
 .prop-lib-row.off .prop-lib-name { color: var(--mud-palette-text-secondary); }
 .prop-lib-reason { flex: none; font: 500 11.5px/1 var(--font-sans); color: var(--mud-palette-text-secondary); border: 1px solid var(--mud-palette-divider); border-radius: 999px; padding: 5px 9px; }
-.prop-lib-extra { display: flex; flex-direction: column; gap: 8px; padding: 2px 12px 12px 42px; }
-.prop-lib-type { max-width: 280px; }
 .prop-lib-foot { display: flex; align-items: center; gap: 6px; font: 400 12px/1.4 var(--font-sans); color: var(--mud-palette-text-secondary); }
 
 /* ---------- SmartTagScopeField / SmartTagScopeSyncPrompt (a contract's smart-tag date range) ---------- */
@@ -5599,3 +5595,27 @@ fieldset.odc-addrblock { margin: 0; padding: 0; border: 0; }
 .tag-block-list li { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-3) var(--space-3); border: 1px solid var(--mud-palette-divider); border-radius: var(--radius-sm, 6px); background: var(--mud-palette-surface); font: 400 13px/1.5 var(--font-sans); color: var(--mud-palette-text-primary); }
 .tag-block-list li .material-icons { color: var(--mud-palette-text-secondary); flex: none; margin-top: 1px; font-size: var(--icon-sm, 16px); }
 .tag-block-foot { margin: 0; font: 400 12.5px/1.5 var(--font-sans); color: var(--mud-palette-text-secondary); }
+
+/* ---------- File details ----------
+   FilesTable's one scroll region (nine to ten columns are wider than a record
+   card), the Edit file dialog, and the one-line form of a file's details. */
+/* Positioned, so the visually hidden text in its cells scrolls with them instead of widening the page. */
+.odc-files-scroll { position: relative; overflow-x: auto; min-width: 0; border-radius: var(--radius-sm); }
+.odc-files-scroll:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring, var(--mud-palette-primary)); outline-offset: calc(-1 * var(--focus-ring-width)); }
+.odc-files :is(th, td) { white-space: nowrap; }
+.odc-files .odc-files-name { min-width: 200px; white-space: normal; overflow-wrap: anywhere; }
+.odc-files-format { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; }
+.odc-files-format .material-icons { font-size: 16px; }
+.odc-filedetails { font: var(--fw-regular) var(--fs-caption)/1.4 var(--font-sans); font-variant-numeric: tabular-nums; color: var(--mud-palette-text-secondary); overflow-wrap: anywhere; }
+.odc-editfile { display: flex; flex-direction: column; gap: var(--space-4); }
+.odc-editfile-note { margin: 0; font: var(--fw-regular) var(--fs-body2)/1.5 var(--font-sans); color: var(--mud-palette-text-secondary); }
+.odc-editfile-top { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
+.odc-editfile-top > .odc-alert { width: 100%; }
+.odc-editfile-top:focus { outline: none; }
+.odc-editfile-top:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring, var(--mud-palette-primary)); outline-offset: var(--focus-ring-offset); border-radius: var(--radius-sm); }
+.odc-editfile-skel { display: flex; flex-direction: column; gap: var(--space-4); }
+.odc-editfile-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4) var(--space-3); align-items: start; }
+.odc-editfile-issuer { margin: 0; align-self: center; font: var(--fw-regular) var(--fs-body2)/1.5 var(--font-sans); color: var(--mud-palette-text-secondary); }
+@media (max-width: 600px) { .odc-editfile-grid { grid-template-columns: minmax(0, 1fr); } }
+/* The record table brings its own scroller; the region above is the only one here. */
+.odc-files-scroll .odc-rec-scroll { overflow-x: visible; }

@@ -16,6 +16,32 @@ starts at 0.16.0) is filed under *Before 0.16.0*.
 
 ## Unreleased
 
+### Document details move from the attachment to the file (issue #792)
+
+A file's type, validity dates, issue date and issuer were stored on each attachment, so one file could carry different
+values on two records. They are now stored once, on the file, with one list of types for every module.
+
+- **Data migration.** `AddFileDetails` fills the new columns from the attachments; `RemoveFileLinkDetails` then drops the
+  old ones. Per field, the **newest attachment that has a value wins** and older ones fill the gaps. Undo only by restoring
+  the dump: `Down()` restores the columns, not the values.
+- **What is discarded is logged, nowhere else.** `migrations` writes one warning per discarded value (ids, field names,
+  types and dates only) and a summary. If it cannot read every attachment it stops before changing anything.
+- **Upgrade in this order:**
+  1. Stop `api` and `worker`, so nothing is attached while the values are read.
+  2. Take a database dump.
+  3. Deploy the new images. The client, API and worker must move together.
+  4. Save the `migrations` container's log if it reports discarded values.
+  5. Ask users to reload open tabs: an old tab's attach and edit requests no longer match the API.
+- **If `migrations` is killed during `AddFileDetails`**, the next run refuses because the columns already exist. Restore the
+  dump and run it again. **Do not mark the migration as applied by hand**: the values would not have been copied, and the next
+  migration would drop them. A kill during `RemoveFileLinkDetails` loses nothing: repair it as described in
+  [`migration-history-drift.md`](migration-history-drift.md).
+- **Types that merged**: *Message* is now *Correspondence*, *Insurance* is *Insurance policy* and *Supporting document* is
+  *Documentation*.
+- **Wire changes.** `fileType`, `validFrom`, `validTo`, `issuedAt` and `issuedBy` are on the file's metadata in every read;
+  attach requests carry only the file id; `PUT /api/accounts|contracts|properties/{id}/files/{fileId}` are gone, replaced by
+  `details` on `PUT /api/files/{id}/metadata`. The type's numbers changed.
+
 ### Weather: places use their nearest weather point; links are dropped (issue #665)
 
 A place no longer links to a weather point: every read picks the nearest point within the new setting

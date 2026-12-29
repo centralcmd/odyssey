@@ -1,18 +1,16 @@
-/* Attachment rows — FilesTable's field set on one line, since a table's headers and column rhythm
-   don't survive at card width. Never paginated. Moved here from JournalEntryCard.razor.css (where
-   they were ::deep rules) once the entry dialog and the task row rendered the same rows. */
+/* Attachment rows — FilesTable's field set on one line, the file's document details on a second one when any is
+   set, since a table's headers and column rhythm don't survive at card width. Never paginated. */
 .jec-files {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr));
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(min(460px, 100%), 1fr));
     gap: 6px; margin-top: 2px;
 }
-/* The row wraps rather than squeezing the name to nothing at a narrow width (issue #522 AC 12 reflow): the name
-   keeps at least 8rem, and the kind, size, date and menu move to a second line when they do not fit beside it. */
 .jec-file {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; min-width: 0;
+    display: grid; grid-template-columns: 26px minmax(0, 1fr) repeat(4, auto); align-items: center;
+    gap: 2px 9px; min-width: 0;
     padding: 7px 10px; border: 1px solid var(--mud-palette-divider);
     border-radius: var(--radius-sm); background: var(--mud-palette-background-gray);
 }
-/* The kind well. The design system reuses its .odc-avatar here; in the client that class is a
+/* The type well. The design system reuses its .odc-avatar here; in the client that class is a
    MudAvatar modifier, so the same 26px square is drawn directly rather than by nesting an avatar
    component inside a row that needs none of it. */
 .jec-file-ic {
@@ -21,16 +19,24 @@
 }
 .jec-file-ic .material-icons { font-size: 16px; }
 .jec-file-name {
-    flex: 1 1 8rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     font-size: var(--fs-body2);
 }
-.jec-file .odc-chip { order: 1; flex: none; }
 .jec-file-size {
-    order: 2; flex: none; color: var(--mud-palette-text-secondary);
+    color: var(--mud-palette-text-secondary);
     font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: var(--fs-caption);
 }
-.jec-file-up { order: 3; flex: none; color: var(--mud-palette-text-secondary); font-size: var(--fs-caption); }
-.jec-file .je-cardmenu { order: 4; flex: none; }
+.jec-file-up { color: var(--mud-palette-text-secondary); font-size: var(--fs-caption); }
+/* The details line starts under the name and runs the row's width. It is a child component's element. */
+.jec-file ::deep .jec-file-details { grid-column: 2 / -1; }
+/* A phone: the name and the menu, then the type, then size and date. */
+@media (max-width: 600px) {
+    .jec-file { grid-template-columns: 26px auto minmax(0, 1fr) auto; }
+    .jec-file-name { grid-column: 2 / 4; }
+    .jec-file .je-cardmenu { grid-column: 4; grid-row: 1; }
+    .jec-file ::deep .odc-chip { grid-column: 2 / -1; justify-self: start; }
+    .jec-file-size { grid-column: 2; }
+}
 
 /* One file per line where the host is a form column rather than a card (the entry dialog). */
 .jec-files.one-col { grid-template-columns: minmax(0, 1fr); }

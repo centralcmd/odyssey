@@ -139,8 +139,8 @@ public class ClientMethodRouteTests
         ["FilesApiClient.ListAllAsync"] = ("GET", "/api/files", c => new FilesApiClient(c.Api).ListAllAsync()),
         ["FilesApiClient.GetMetadataAsync"] = ("GET", $"/api/files/{A}", c => new FilesApiClient(c.Api).GetMetadataAsync(A)),
         ["FilesApiClient.GetContentAsync"] = ("GET", $"/api/files/{A}/content", c => new FilesApiClient(c.Api).GetContentAsync(A)),
-        ["FilesApiClient.AttachToAccountAsync"] = ("POST", $"/api/accounts/{A}/files", c => new FilesApiClient(c.Api).AttachToAccountAsync(A, B, AccountFileType.Statement)),
-        ["FilesApiClient.AttachToTransactionAsync"] = ("POST", $"/api/transactions/{A}/files", c => new FilesApiClient(c.Api).AttachToTransactionAsync(A, B, TransactionFileType.Receipt)),
+        ["FilesApiClient.AttachToAccountAsync"] = ("POST", $"/api/accounts/{A}/files", c => new FilesApiClient(c.Api).AttachToAccountAsync(A, B)),
+        ["FilesApiClient.AttachToTransactionAsync"] = ("POST", $"/api/transactions/{A}/files", c => new FilesApiClient(c.Api).AttachToTransactionAsync(A, B)),
 
         // ── Journal and tasks (ICS) ─────────────────────────────────────────────────────────────────────
         ["JournalIcsApiClient.ImportAsync"] = ("POST", "/api/journal-entries/vjournal", c => new JournalIcsApiClient(c.Api).ImportAsync(Upload("entries.ics", "text/calendar"))),

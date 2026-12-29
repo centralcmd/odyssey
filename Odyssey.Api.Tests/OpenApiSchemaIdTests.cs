@@ -51,9 +51,6 @@ public class OpenApiSchemaIdTests(OpenApiSchemaIdTests.Host host) : SharedApiHos
     [InlineData("TermValueUnit")]
     [InlineData("Interval")]
     [InlineData("BudgetCategoryType")]
-    [InlineData("AccountFileType")]
-    [InlineData("TransactionFileType")]
-    [InlineData("PropertyFileType")]
     public async Task AnEnumDuplicatedOnlyByItsEntityCounterpart_KeepsItsShortId(string name)
     {
         var ids = await SchemaIdsAsync();

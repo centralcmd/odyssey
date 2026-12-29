@@ -172,6 +172,22 @@ public class ReferenceDataCacheTests
             Times.Exactly(2));
     }
 
+    /// <summary>The caller says a failed contact read in place, so the cache reports it without a toast.</summary>
+    [Fact]
+    public async Task A_failed_contacts_load_is_reported_without_a_toast_and_tried_again()
+    {
+        var harness = NewHarness();
+        harness.Contacts
+            .SetupSequence(c => c.ListAllAsync(It.IsAny<IReadOnlyCollection<string>?>(), It.IsAny<IReadOnlyCollection<string>?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Failed<ExistingContact>("gateway timeout"))
+            .ReturnsAsync(Ok<ExistingContact>());
+        var cache = harness.Cache;
+
+        Assert.True((await cache.ContactsLoadAsync()).Failed);
+        Assert.False((await cache.ContactsLoadAsync()).Failed);
+        Assert.Empty(harness.Snackbar.Toasts);
+    }
+
     // ── Invalidation ──────────────────────────────────────────────────────────
 
     [Fact]

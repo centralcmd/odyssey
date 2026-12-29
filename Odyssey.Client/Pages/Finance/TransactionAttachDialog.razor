@@ -6,12 +6,11 @@
     TransactionAttachDialog — the transaction binding of the shared AttachDocumentsDialog (DS
     ui_kits/web/AddTransactionFileModal.jsx), opened from the row menu's "Attach documents". One
     wrapper so the Transactions page and the embedded ledgers (TransactionListView) open the same
-    dialog: TransactionFileType per file, no validity, and the transaction's own attach route.
+    dialog, with the transaction's own type guess and attach route.
 *@
 
 <AttachDocumentsDialog Area="Odyssey.Dtos.FileUploadArea.Finance" Open="Open" OpenChanged="OpenChanged"
                        Subtitle="@($"Keep the receipt, invoice or payment confirmation with {Transaction.Description}. Files stay in Files; attaching links them here.")"
-                       Kinds="OdsTypeRegistries.TransactionFileTypes"
                        GuessKind="AttachDocumentRequests.TransactionGuess"
                        UploadExtensions="UploadExtensions"
                        AttachedIds="_attachedIds"
@@ -39,7 +38,7 @@
     {
         try
         {
-            await Files.AttachToTransactionAsync(Transaction.TransactionId, item.FileId, AttachDocumentRequests.TransactionType(item));
+            await Files.AttachToTransactionAsync(Transaction.TransactionId, item.FileId);
             return true;
         }
         catch (Exception)

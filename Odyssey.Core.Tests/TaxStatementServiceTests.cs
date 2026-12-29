@@ -256,33 +256,6 @@ public class TaxStatementServiceTests
         Assert.Empty((await service.ListAsync(new TaxStatementsQueryParams())).Items);
     }
 
-    [Fact]
-    public async Task AttachFile_PersistsFileType()
-    {
-        await using var context = TestContextFactory.Create();
-        var service = new TaxStatementService(context);
-
-        var created = await service.Create(NewStatement("USD"));
-
-        var result = await service.AttachFile(
-            created.TaxStatementId, Guid.NewGuid(), "user-1", FinanceDtos.TaxStatementFileType.TaxAssessment);
-
-        Assert.Equal(FinanceDtos.TaxStatementFileType.TaxAssessment, result!.FileType);
-    }
-
-    [Fact]
-    public async Task AttachFile_DefaultsToOtherFileType()
-    {
-        await using var context = TestContextFactory.Create();
-        var service = new TaxStatementService(context);
-
-        var created = await service.Create(NewStatement("USD"));
-
-        var result = await service.AttachFile(created.TaxStatementId, Guid.NewGuid(), "user-1");
-
-        Assert.Equal(FinanceDtos.TaxStatementFileType.Other, result!.FileType);
-    }
-
     // ── Settlement role + range ──────────────────────────────────────────────
 
     [Fact]

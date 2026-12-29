@@ -6,22 +6,13 @@ namespace Odyssey.Client.Components;
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Domain type registries (Odyssey Design System · components/ContactType*,
-//  AccountFileType*, TransactionFileType*). The canonical name · glyph · category
-//  color for each domain enum member, mirroring the DS CONTACT_TYPES /
-//  ACCOUNT_FILE_TYPES / TRANSACTION_FILE_TYPES registries and the matching C#
-//  enums in Odyssey.Dtos.Finance. Keep all three in lockstep.
+//  FileType*). The canonical name · glyph · category color for each domain enum
+//  member, mirroring the DS CONTACT_TYPES / FILE_TYPES registries and the matching
+//  C# enums in Odyssey.Dtos. Keep all three in lockstep.
 //
 //  This is a first-class source of truth: a wrong mapping never throws and never
 //  fails a build, it is just silently wrong on screen — which is why it lives in
 //  its own file and is covered by Odyssey.Client.Tests/OdsTypeRegistriesTests.
-// ─────────────────────────────────────────────────────────────────────────────
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  Domain type registries (Odyssey Design System · components/ContactType*,
-//  AccountFileType*, TransactionFileType*). The canonical name · glyph · category
-//  color for each domain enum member, mirroring the DS CONTACT_TYPES /
-//  ACCOUNT_FILE_TYPES / TRANSACTION_FILE_TYPES registries and the matching C#
-//  enums in Odyssey.Dtos.Finance. Keep all three in lockstep.
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// <summary>
@@ -115,8 +106,13 @@ public static class OdsContactOptions
             ? contact.PersonDetails?.DateOfDeath is not null ? "Deceased" : null
             : contact.OrganizationDetails?.DissolvedDate is not null ? "Dissolved" : null;
 
-        return state is null ? contact.ResolvedDisplayName : $"{contact.ResolvedDisplayName} · {state}";
+        var name = NameOf(contact);
+        return state is null ? name : $"{name} · {state}";
     }
+
+    /// <summary>The contact's name, with "(archived)" after an archived one, so the state is read as text.</summary>
+    public static string NameOf(Odyssey.Dtos.Journal.ExistingContact contact) =>
+        contact.Archived is null ? contact.ResolvedDisplayName : $"{contact.ResolvedDisplayName} (archived)";
 
     /// <summary>
     /// An option for a contact the caller only holds as the narrow finance embed (issue #48 §10.2):
@@ -208,44 +204,41 @@ public static partial class OdsTypeRegistries
         new() { Key = "Direct",      Label = "Direct",      Icon = "phone_forwarded",  Color = "oklch(0.74 0.02 250)", Soft = "oklch(0.74 0.02 250 / 0.16)" },
     ];
 
-    /// <summary>AccountFileType — the kind of document attached to an account.</summary>
-    public static readonly IReadOnlyList<OdsTypeOption> AccountFileTypes =
+    /// <summary>
+    /// FileType — what a stored file is, one list for every place a file can be attached (issue #794). Alphabetical by
+    /// label with <c>Other</c> last: <see cref="FileTypeOf"/>'s fallback is the trailing entry. No two entries share an
+    /// icon; some share a colour, because the label is always written beside it.
+    /// </summary>
+    public static readonly IReadOnlyList<OdsTypeOption> FileTypes =
     [
-        new() { Key = "Message",           Label = "Message",            Icon = "mail",              Color = "oklch(0.76 0.13 225)",  Soft = "oklch(0.76 0.13 225 / 0.16)" },
-        new() { Key = "Statement",         Label = "Statement",          Icon = "description",       Color = "oklch(0.79 0.115 188)", Soft = "oklch(0.79 0.115 188 / 0.16)" },
-        new() { Key = "Contract",          Label = "Contract",           Icon = "history_edu",       Color = "oklch(0.72 0.16 295)",  Soft = "oklch(0.72 0.16 295 / 0.16)" },
-        new() { Key = "Tax",               Label = "Tax",                Icon = "request_quote",     Color = "oklch(0.75 0.16 330)",  Soft = "oklch(0.75 0.16 330 / 0.16)" },
-        new() { Key = "Documentation",     Label = "Documentation",      Icon = "menu_book",         Color = "oklch(0.77 0.14 110)",  Soft = "oklch(0.77 0.14 110 / 0.16)" },
-        new() { Key = "InsurancePolicy",   Label = "Insurance policy",   Icon = "shield",            Color = "oklch(0.74 0.15 30)",   Soft = "oklch(0.74 0.15 30 / 0.16)" },
-        new() { Key = "LoanAgreement",     Label = "Loan agreement",     Icon = "gavel",             Color = "oklch(0.72 0.15 265)",  Soft = "oklch(0.72 0.15 265 / 0.16)" },
-        new() { Key = "RepaymentSchedule", Label = "Repayment schedule", Icon = "event_repeat",      Color = "oklch(0.78 0.14 160)",  Soft = "oklch(0.78 0.14 160 / 0.16)" },
-        new() { Key = "PurchaseAgreement", Label = "Purchase agreement", Icon = "sell",              Color = "oklch(0.79 0.14 60)",   Soft = "oklch(0.79 0.14 60 / 0.16)" },
-        new() { Key = "Valuation",         Label = "Valuation",          Icon = "price_check",       Color = "oklch(0.80 0.15 140)",  Soft = "oklch(0.80 0.15 140 / 0.16)" },
-        new() { Key = "Warranty",          Label = "Warranty",           Icon = "verified",          Color = "oklch(0.77 0.13 205)",  Soft = "oklch(0.77 0.13 205 / 0.16)" },
-        new() { Key = "Registration",      Label = "Registration",       Icon = "app_registration",  Color = "oklch(0.74 0.15 310)",  Soft = "oklch(0.74 0.15 310 / 0.16)" },
-        new() { Key = "Prospectus",        Label = "Prospectus",         Icon = "auto_stories",      Color = "oklch(0.78 0.14 95)",   Soft = "oklch(0.78 0.14 95 / 0.16)" },
-        new() { Key = "Other",             Label = "Other",              Icon = "insert_drive_file", Color = "oklch(0.74 0.02 250)",  Soft = "oklch(0.74 0.02 250 / 0.16)" },
-    ];
-
-    /// <summary>TransactionFileType — the kind of document attached to a transaction.</summary>
-    public static readonly IReadOnlyList<OdsTypeOption> TransactionFileTypes =
-    [
-        new() { Key = "Receipt",             Label = "Receipt",              Icon = "receipt_long",      Color = "oklch(0.80 0.15 150)", Soft = "oklch(0.80 0.15 150 / 0.16)" },
-        new() { Key = "Invoice",             Label = "Invoice",              Icon = "receipt",           Color = "oklch(0.80 0.13 85)",  Soft = "oklch(0.80 0.13 85 / 0.16)" },
-        new() { Key = "CreditNote",          Label = "Credit note",          Icon = "assignment_return", Color = "oklch(0.72 0.16 22)",  Soft = "oklch(0.72 0.16 22 / 0.16)" },
-        new() { Key = "Quote",               Label = "Quote",                Icon = "format_quote",      Color = "oklch(0.72 0.16 295)", Soft = "oklch(0.72 0.16 295 / 0.16)" },
-        new() { Key = "PaymentConfirmation", Label = "Payment confirmation", Icon = "price_check",       Color = "oklch(0.76 0.13 225)", Soft = "oklch(0.76 0.13 225 / 0.16)" },
-        new() { Key = "Documentation",       Label = "Documentation",        Icon = "menu_book",         Color = "oklch(0.77 0.14 110)", Soft = "oklch(0.77 0.14 110 / 0.16)" },
-        new() { Key = "Other",               Label = "Other",                Icon = "insert_drive_file", Color = "oklch(0.74 0.02 250)", Soft = "oklch(0.74 0.02 250 / 0.16)" },
-    ];
-
-    /// <summary>TaxStatementFileType — the kind of document attached to a tax statement.</summary>
-    public static readonly IReadOnlyList<OdsTypeOption> TaxStatementFileTypes =
-    [
-        new() { Key = "TaxReturn",          Label = "Tax return",          Icon = "assignment",        Color = "oklch(0.75 0.16 330)", Soft = "oklch(0.75 0.16 330 / 0.16)" },
-        new() { Key = "TaxAssessment",      Label = "Tax assessment",      Icon = "fact_check",        Color = "oklch(0.72 0.16 295)", Soft = "oklch(0.72 0.16 295 / 0.16)" },
-        new() { Key = "SupportingDocument", Label = "Supporting document", Icon = "attach_file",       Color = "oklch(0.77 0.14 110)", Soft = "oklch(0.77 0.14 110 / 0.16)" },
-        new() { Key = "Other",              Label = "Other",               Icon = "insert_drive_file", Color = "oklch(0.74 0.02 250)", Soft = "oklch(0.74 0.02 250 / 0.16)" },
+        new() { Key = "Amendment",           Label = "Amendment",            Icon = "edit_document",     Color = "oklch(0.80 0.13 85)",   Soft = "oklch(0.80 0.13 85 / 0.16)" },
+        new() { Key = "Contract",            Label = "Contract",             Icon = "history_edu",       Color = "oklch(0.72 0.16 295)",  Soft = "oklch(0.72 0.16 295 / 0.16)" },
+        new() { Key = "Correspondence",      Label = "Correspondence",       Icon = "forum",             Color = "oklch(0.77 0.14 205)",  Soft = "oklch(0.77 0.14 205 / 0.16)" },
+        new() { Key = "CreditNote",          Label = "Credit note",          Icon = "assignment_return", Color = "oklch(0.72 0.16 22)",   Soft = "oklch(0.72 0.16 22 / 0.16)" },
+        new() { Key = "Deed",                Label = "Deed",                 Icon = "workspace_premium", Color = "oklch(0.74 0.15 290)",  Soft = "oklch(0.74 0.15 290 / 0.16)" },
+        new() { Key = "Documentation",       Label = "Documentation",        Icon = "menu_book",         Color = "oklch(0.77 0.14 110)",  Soft = "oklch(0.77 0.14 110 / 0.16)" },
+        new() { Key = "Draft",               Label = "Draft",                Icon = "edit_note",         Color = "oklch(0.80 0.035 75)",  Soft = "oklch(0.80 0.035 75 / 0.16)" },
+        new() { Key = "Drawing",             Label = "Drawing",              Icon = "architecture",      Color = "oklch(0.76 0.12 240)",  Soft = "oklch(0.76 0.12 240 / 0.16)" },
+        new() { Key = "Inspection",          Label = "Inspection",           Icon = "troubleshoot",      Color = "oklch(0.78 0.12 180)",  Soft = "oklch(0.78 0.12 180 / 0.16)" },
+        new() { Key = "InsurancePolicy",     Label = "Insurance policy",     Icon = "shield",            Color = "oklch(0.74 0.15 30)",   Soft = "oklch(0.74 0.15 30 / 0.16)" },
+        new() { Key = "Invoice",             Label = "Invoice",              Icon = "receipt",           Color = "oklch(0.80 0.13 85)",   Soft = "oklch(0.80 0.13 85 / 0.16)" },
+        new() { Key = "LoanAgreement",       Label = "Loan agreement",       Icon = "gavel",             Color = "oklch(0.72 0.15 265)",  Soft = "oklch(0.72 0.15 265 / 0.16)" },
+        new() { Key = "Maintenance",         Label = "Maintenance",          Icon = "build",             Color = "oklch(0.80 0.14 95)",   Soft = "oklch(0.80 0.14 95 / 0.16)" },
+        new() { Key = "PaymentConfirmation", Label = "Payment confirmation", Icon = "paid",              Color = "oklch(0.76 0.13 225)",  Soft = "oklch(0.76 0.13 225 / 0.16)" },
+        new() { Key = "Prospectus",          Label = "Prospectus",           Icon = "auto_stories",      Color = "oklch(0.78 0.14 95)",   Soft = "oklch(0.78 0.14 95 / 0.16)" },
+        new() { Key = "PurchaseAgreement",   Label = "Purchase agreement",   Icon = "sell",              Color = "oklch(0.79 0.14 60)",   Soft = "oklch(0.79 0.14 60 / 0.16)" },
+        new() { Key = "Quote",               Label = "Quote",                Icon = "format_quote",      Color = "oklch(0.72 0.16 295)",  Soft = "oklch(0.72 0.16 295 / 0.16)" },
+        new() { Key = "Receipt",             Label = "Receipt",              Icon = "receipt_long",      Color = "oklch(0.80 0.15 150)",  Soft = "oklch(0.80 0.15 150 / 0.16)" },
+        new() { Key = "Registration",        Label = "Registration",         Icon = "app_registration",  Color = "oklch(0.74 0.15 310)",  Soft = "oklch(0.74 0.15 310 / 0.16)" },
+        new() { Key = "RepaymentSchedule",   Label = "Repayment schedule",   Icon = "event_repeat",      Color = "oklch(0.78 0.14 160)",  Soft = "oklch(0.78 0.14 160 / 0.16)" },
+        new() { Key = "Signed",              Label = "Signed",               Icon = "draw",              Color = "oklch(0.72 0.16 295)",  Soft = "oklch(0.72 0.16 295 / 0.16)" },
+        new() { Key = "Statement",           Label = "Statement",            Icon = "description",       Color = "oklch(0.79 0.115 188)", Soft = "oklch(0.79 0.115 188 / 0.16)" },
+        new() { Key = "Tax",                 Label = "Tax",                  Icon = "request_quote",     Color = "oklch(0.75 0.16 330)",  Soft = "oklch(0.75 0.16 330 / 0.16)" },
+        new() { Key = "TaxAssessment",       Label = "Tax assessment",       Icon = "fact_check",        Color = "oklch(0.72 0.16 295)",  Soft = "oklch(0.72 0.16 295 / 0.16)" },
+        new() { Key = "TaxReturn",           Label = "Tax return",           Icon = "assignment",        Color = "oklch(0.75 0.16 330)",  Soft = "oklch(0.75 0.16 330 / 0.16)" },
+        new() { Key = "Valuation",           Label = "Valuation",            Icon = "price_check",       Color = "oklch(0.80 0.15 140)",  Soft = "oklch(0.80 0.15 140 / 0.16)" },
+        new() { Key = "Warranty",            Label = "Warranty",             Icon = "verified",          Color = "oklch(0.77 0.13 205)",  Soft = "oklch(0.77 0.13 205 / 0.16)" },
+        new() { Key = "Other",               Label = "Other",                Icon = "insert_drive_file", Color = "oklch(0.74 0.02 250)",  Soft = "oklch(0.74 0.02 250 / 0.16)" },
     ];
 
     /// <summary>
@@ -509,44 +502,6 @@ public static partial class OdsTypeRegistries
         return [.. groups.Where(group => group.Items.Count > 0)];
     }
 
-    /// <summary>ContractFileType — the kind of document attached to a contract (issue #174). Mirrors
-    /// the DS contractFileTypes registry and the C# ContractFileType enum. Listed in reading order, not
-    /// ordinal order: Draft (ordinal 4, issue #309) reads first, and Other must stay LAST because
-    /// <see cref="ContractFileTypeOf"/>'s unknown-ordinal fallback is the trailing entry. Draft is a label
-    /// only — it never drives the contract's own Draft/Ready status, and it is never a picker default.
-    /// Its lightness is 0.80, not the export's 0.82: the export authors it above the design system's own
-    /// registry glyph band (L 0.66–0.80, <c>RegistryGlyphContrastTests</c>), so the client holds the band
-    /// edge until the design system is corrected upstream (issue #311).</summary>
-    public static readonly IReadOnlyList<OdsTypeOption> ContractFileTypes =
-    [
-        new() { Key = "Draft",          Label = "Draft",          Icon = "edit_note",         Color = "oklch(0.80 0.035 75)", Soft = "oklch(0.80 0.035 75 / 0.16)" },
-        new() { Key = "Signed",         Label = "Signed",         Icon = "history_edu",       Color = "oklch(0.72 0.16 295)", Soft = "oklch(0.72 0.16 295 / 0.16)" },
-        new() { Key = "Amendment",      Label = "Amendment",      Icon = "edit_document",     Color = "oklch(0.80 0.13 85)",  Soft = "oklch(0.80 0.13 85 / 0.16)" },
-        new() { Key = "Correspondence", Label = "Correspondence", Icon = "forum",             Color = "oklch(0.77 0.14 205)", Soft = "oklch(0.77 0.14 205 / 0.16)" },
-        new() { Key = "Other",          Label = "Other",          Icon = "insert_drive_file", Color = "oklch(0.74 0.02 250)", Soft = "oklch(0.74 0.02 250 / 0.16)" },
-    ];
-
-    /// <summary>PropertyFileType — the kind of document attached to a property (issue #210). Mirrors
-    /// the DS PROPERTY_FILE_TYPES registry and the C# PropertyFileType enum. Keys shared with another
-    /// file enum reuse its icon and colour so a key reads the same on every surface. Other is the
-    /// enum's zero member but sorts LAST, and must stay last — the unknown-ordinal fallback is
-    /// positional.</summary>
-    public static readonly IReadOnlyList<OdsTypeOption> PropertyFileTypes =
-    [
-        new() { Key = "Deed",              Label = "Deed",               Icon = "workspace_premium", Color = "oklch(0.74 0.15 290)", Soft = "oklch(0.74 0.15 290 / 0.16)" },
-        new() { Key = "PurchaseAgreement", Label = "Purchase agreement", Icon = "sell",              Color = "oklch(0.79 0.14 60)",  Soft = "oklch(0.79 0.14 60 / 0.16)" },
-        new() { Key = "Valuation",         Label = "Valuation",          Icon = "price_check",       Color = "oklch(0.80 0.15 140)", Soft = "oklch(0.80 0.15 140 / 0.16)" },
-        new() { Key = "Inspection",        Label = "Inspection",         Icon = "troubleshoot",      Color = "oklch(0.78 0.12 180)", Soft = "oklch(0.78 0.12 180 / 0.16)" },
-        new() { Key = "Registration",      Label = "Registration",       Icon = "app_registration",  Color = "oklch(0.74 0.15 310)", Soft = "oklch(0.74 0.15 310 / 0.16)" },
-        new() { Key = "Insurance",         Label = "Insurance",          Icon = "shield",            Color = "oklch(0.74 0.15 30)",  Soft = "oklch(0.74 0.15 30 / 0.16)" },
-        new() { Key = "Warranty",          Label = "Warranty",           Icon = "verified",          Color = "oklch(0.77 0.13 205)", Soft = "oklch(0.77 0.13 205 / 0.16)" },
-        new() { Key = "Receipt",           Label = "Receipt",            Icon = "receipt_long",      Color = "oklch(0.80 0.15 150)", Soft = "oklch(0.80 0.15 150 / 0.16)" },
-        new() { Key = "Maintenance",       Label = "Maintenance",        Icon = "build",             Color = "oklch(0.80 0.14 95)",  Soft = "oklch(0.80 0.14 95 / 0.16)" },
-        new() { Key = "Tax",               Label = "Tax",                Icon = "request_quote",     Color = "oklch(0.75 0.16 330)", Soft = "oklch(0.75 0.16 330 / 0.16)" },
-        new() { Key = "Drawing",           Label = "Drawing",            Icon = "architecture",      Color = "oklch(0.76 0.12 240)", Soft = "oklch(0.76 0.12 240 / 0.16)" },
-        new() { Key = "Other",             Label = "Other",              Icon = "insert_drive_file", Color = "oklch(0.74 0.02 250)", Soft = "oklch(0.74 0.02 250 / 0.16)" },
-    ];
-
     /// <summary>BudgetCategoryType — the two directions a budget line can take: Expense (money out)
     /// and Income (money in). Mirrors the DS BUDGET_CATEGORY_TYPES and the C# BudgetCategoryType enum
     /// (Expense = 0, Income = 1). Expense reads as a debit (warm red), Income as a credit (green).</summary>
@@ -756,14 +711,6 @@ public static partial class OdsTypeRegistries
     public static OdsTypeOption ContractEventTypeOf(ContractEventType type) =>
         ContractEventTypes.FirstOrDefault(t => t.Key == type.ToString()) ?? ContractEventTypes[^1];
 
-    /// <summary>The PropertyFileType descriptor for an enum value (falls back to "Other").</summary>
-    public static OdsTypeOption PropertyFileTypeOf(PropertyFileType type) =>
-        PropertyFileTypes.FirstOrDefault(t => t.Key == type.ToString()) ?? PropertyFileTypes[^1];
-
-    /// <summary>The ContractFileType descriptor for an enum value (falls back to "Other").</summary>
-    public static OdsTypeOption ContractFileTypeOf(ContractFileType type) =>
-        ContractFileTypes.FirstOrDefault(t => t.Key == type.ToString()) ?? ContractFileTypes[^1];
-
     /// <summary>The ContactType descriptor for an enum key (falls back to "Organization").</summary>
     public static OdsTypeOption ContactTypeOf(string? key) =>
         ContactTypes.FirstOrDefault(t => t.Key == key) ?? ContactTypes[^1];
@@ -830,17 +777,9 @@ public static partial class OdsTypeRegistries
     private static readonly IReadOnlyList<OdsTypeOption> OrganizationPhoneLabels =
         Project(PhoneLabels, ContactLabelScope.PhoneLabelsFor(ContactType.Organization));
 
-    /// <summary>The AccountFileType descriptor for an enum value (falls back to "Other").</summary>
-    public static OdsTypeOption AccountFileTypeOf(AccountFileType kind) =>
-        AccountFileTypes.FirstOrDefault(t => t.Key == kind.ToString()) ?? AccountFileTypes[^1];
-
-    /// <summary>The TransactionFileType descriptor for an enum value (falls back to "Other").</summary>
-    public static OdsTypeOption TransactionFileTypeOf(TransactionFileType kind) =>
-        TransactionFileTypes.FirstOrDefault(t => t.Key == kind.ToString()) ?? TransactionFileTypes[^1];
-
-    /// <summary>The TaxStatementFileType descriptor for an enum value (falls back to "Other").</summary>
-    public static OdsTypeOption TaxStatementFileTypeOf(TaxStatementFileType kind) =>
-        TaxStatementFileTypes.FirstOrDefault(t => t.Key == kind.ToString()) ?? TaxStatementFileTypes[^1];
+    /// <summary>The FileType descriptor for an enum value (falls back to "Other").</summary>
+    public static OdsTypeOption FileTypeOf(FileType type) =>
+        FileTypes.FirstOrDefault(t => t.Key == type.ToString()) ?? FileTypes[^1];
 
     /// <summary>
     /// The single create row each tag picker offers — one per vocabulary, because a field can only
@@ -897,37 +836,11 @@ public static partial class OdsTypeRegistries
     // above supersede them (issue #47 §3).
     public static readonly IReadOnlyList<OdsOption> SexOptions =
         [new("Male", "Male") { Icon = "man" }, new("Female", "Female") { Icon = "woman" }];
-    public static readonly IReadOnlyList<OdsOption> AccountFileOptions = ToOptions(AccountFileTypes);
-    public static readonly IReadOnlyList<OdsOption> TransactionFileOptions = ToOptions(TransactionFileTypes);
-    public static readonly IReadOnlyList<OdsOption> TaxStatementFileOptions = ToOptions(TaxStatementFileTypes);
+    public static readonly IReadOnlyList<OdsOption> FileOptions = ToOptions(FileTypes);
     public static readonly IReadOnlyList<OdsOption> ContractOptions = ToOptions(ContractTypes);
     public static readonly IReadOnlyList<OdsOption> PropertyOptions = ToOptions(PropertyTypes);
     public static readonly IReadOnlyList<OdsOption> BookFormatOptions = ToOptions(BookFormats);
     public static readonly IReadOnlyList<OdsOption> InstrumentOptions = ToOptions(InstrumentTypes);
-    public static readonly IReadOnlyList<OdsOption> ContractFileOptions = ToOptions(ContractFileTypes);
-    public static readonly IReadOnlyList<OdsOption> PropertyFileOptions = ToOptions(PropertyFileTypes);
-
-    /// <summary>
-    /// The document-type vocabulary for a file attached to <paramref name="kind"/> — the DS
-    /// <c>FILE_TYPE_REGISTRIES[kind].types</c>. Contract files keep their own
-    /// <see cref="ContractFileOptions"/>: the design system does not fold them into this set.
-    /// </summary>
-    public static IReadOnlyList<OdsOption> FileOptionsFor(OdsFileTypeKind kind) => kind switch
-    {
-        OdsFileTypeKind.Transaction => TransactionFileOptions,
-        OdsFileTypeKind.TaxStatement => TaxStatementFileOptions,
-        OdsFileTypeKind.Property => PropertyFileOptions,
-        _ => AccountFileOptions,
-    };
-
-    /// <summary>The multi-select filter's default trigger glyph per kind — the DS <c>filterIcon</c>.</summary>
-    public static string FileTypeFilterIcon(OdsFileTypeKind kind) => kind switch
-    {
-        OdsFileTypeKind.Transaction => "receipt_long",
-        OdsFileTypeKind.TaxStatement => "request_quote",
-        OdsFileTypeKind.Property => "home_work",
-        _ => "folder",
-    };
 }
 
 /// <summary>

@@ -104,25 +104,6 @@ public sealed record OdsStepLine
 }
 
 /// <summary>
-/// Which entity a file is attached to — selects the document-type vocabulary of
-/// <c>OdsFileTypeSelect</c> / <c>OdsFileTypeMultiSelect</c> (mirrors the DS <c>FileTypeKind</c>).
-/// </summary>
-public enum OdsFileTypeKind
-{
-    /// <summary><c>AccountFileType</c>.</summary>
-    Account = 0,
-
-    /// <summary><c>TransactionFileType</c>.</summary>
-    Transaction = 1,
-
-    /// <summary><c>TaxStatementFileType</c>.</summary>
-    TaxStatement = 2,
-
-    /// <summary><c>PropertyFileType</c>.</summary>
-    Property = 3,
-}
-
-/// <summary>
 /// How an <see cref="OdsStepChart"/> plots its y-axis (mirrors the DS <c>scale</c>). Persisted by number in the
 /// dashboard exchange-rate card's page state: never renumber a member.
 /// </summary>
@@ -544,36 +525,9 @@ public sealed record OdsRowAction
 /// </summary>
 public sealed record OdsFileKindInfo(string Label, string Icon, string Color, string Soft);
 
-/// <summary>A file-kind descriptor for <see cref="OdsFileUpload"/> (Statement / Document / Receipt / Tax).</summary>
-public sealed record OdsFileKind
-{
-    /// <summary>Stable key stored on each file's <see cref="OdsUploadFile.Kind"/>.</summary>
-    public required string Key { get; init; }
-    /// <summary>Visible label in the picker.</summary>
-    public required string Label { get; init; }
-    /// <summary>Material Icons ligature name.</summary>
-    public required string Icon { get; init; }
-    /// <summary>Icon foreground color (any CSS color).</summary>
-    public required string Color { get; init; }
-    /// <summary>Icon background tint (any CSS color).</summary>
-    public required string Soft { get; init; }
-}
-
-/// <summary>
-/// The default file-kind registry and helpers for <see cref="OdsFileUpload"/>,
-/// mirroring the design system's FileUpload.KINDS / fmtSize / guessKind.
-/// </summary>
+/// <summary>Helpers for <see cref="OdsFileUpload"/>, mirroring the design system's FileUpload.fmtSize.</summary>
 public static class OdsFileUploadDefaults
 {
-    /// <summary>Statement / Document / Receipt / Tax — label + Material glyph + accent colors.</summary>
-    public static readonly IReadOnlyList<OdsFileKind> Kinds =
-    [
-        new() { Key = "Statement", Label = "Statement", Icon = "description",       Color = "oklch(0.79 0.115 188)", Soft = "oklch(0.79 0.115 188 / 0.16)" },
-        new() { Key = "Document",  Label = "Document",  Icon = "insert_drive_file", Color = "oklch(0.74 0.02 250)",  Soft = "oklch(0.74 0.02 250 / 0.16)" },
-        new() { Key = "Receipt",   Label = "Receipt",   Icon = "receipt_long",      Color = "oklch(0.80 0.15 150)",  Soft = "oklch(0.80 0.15 150 / 0.16)" },
-        new() { Key = "Tax",       Label = "Tax",       Icon = "request_quote",     Color = "oklch(0.75 0.16 330)",  Soft = "oklch(0.75 0.16 330 / 0.16)" },
-    ];
-
     /// <summary>Format a byte count as "B / KB / MB". Null shows "—".</summary>
     public static string FmtSize(long? bytes)
     {
@@ -595,23 +549,6 @@ public static class OdsFileUploadDefaults
         }
         return $"{b / (1024.0 * 1024.0):0.0} MB";
     }
-
-    /// <summary>Guess a kind key from a filename extension.</summary>
-    public static string GuessKind(string name)
-    {
-        var ext = (name.Contains('.') ? name[(name.LastIndexOf('.') + 1)..] : string.Empty).ToLowerInvariant();
-        if (ext is "jpg" or "jpeg" or "png" or "heic" or "webp" or "gif" or "tiff")
-        {
-            return "Receipt";
-        }
-
-        if (ext == "pdf")
-        {
-            return "Statement";
-        }
-
-        return "Document";
-    }
 }
 
 /// <summary>One ready file in a <see cref="OdsFileUpload"/> list.</summary>
@@ -621,7 +558,7 @@ public sealed class OdsUploadFile
     public required string Uid { get; set; }
     /// <summary>Editable display name.</summary>
     public required string Name { get; set; }
-    /// <summary>File-kind key — matches an <see cref="OdsFileKind.Key"/>.</summary>
+    /// <summary>Document-type key — a <see cref="Odyssey.Dtos.FileType"/> name.</summary>
     public required string Kind { get; set; }
     /// <summary>Size in bytes; rendered human-readable. Null shows "—".</summary>
     public long? SizeBytes { get; set; }
@@ -631,8 +568,7 @@ public sealed class OdsUploadFile
     /// </summary>
     public IBrowserFile? Source { get; set; }
 
-    // ── Optional per-file validity metadata, edited via OdsFileUpload.RenderFileExtra
-    //    (the account upload's Valid-from/to · Issued · Issued-by editor). Carried through
+    // ── Optional document details, edited via OdsFileUpload.RenderFileExtra. Carried through
     //    rename / retype so edits survive those operations.
     /// <summary>When the document takes effect. Optional.</summary>
     public DateTime? ValidFrom { get; set; }

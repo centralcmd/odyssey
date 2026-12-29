@@ -207,7 +207,7 @@ public sealed class TaxStatementsController : ControllerBase
             return this.MissingUserProblem();
         }
 
-        var created = await service.AttachFile(id, request.FileId, userId, request.FileType, cancellationToken);
+        var created = await service.AttachFile(id, request.FileId, userId, cancellationToken);
         if (created is null)
         {
             return this.NotFoundProblem($"Tax statement ID {id} not found.");

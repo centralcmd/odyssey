@@ -1,3 +1,4 @@
+using Odyssey.Dtos.Finance;
 using System.Text.Json.Serialization;
 
 namespace Odyssey.Dtos.Books;
@@ -58,7 +59,7 @@ public sealed record BookImageDto
 }
 
 /// <summary>A linked Files-store file. Returned only to a <c>files.read</c> holder; bytes stay behind <c>/api/files</c>.</summary>
-public sealed record BookAttachmentDto
+public sealed record BookAttachmentDto : IFileDetails
 {
     public required Guid BookAttachmentId { get; set; }
 
@@ -71,6 +72,20 @@ public sealed record BookAttachmentDto
     public long SizeBytes { get; set; }
 
     public DateTime CreatedAt { get; set; }
+
+    public FileType FileType { get; set; }
+
+    /// <summary>When the document takes effect. Optional.</summary>
+    public DateTime? ValidFrom { get; set; }
+
+    /// <summary>When the document expires. Optional.</summary>
+    public DateTime? ValidTo { get; set; }
+
+    /// <summary>Date the document was issued/signed. Optional.</summary>
+    public DateTime? IssuedAt { get; set; }
+
+    /// <summary>The issuing contact's id alone; its name needs <c>contacts.read</c>. Optional.</summary>
+    public Guid? IssuedBy { get; set; }
 }
 
 /// <summary>One book with everything the caller may see (issue #527 §5).</summary>

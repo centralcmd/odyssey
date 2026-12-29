@@ -7,8 +7,6 @@ using Odyssey.Dtos;
 using Odyssey.Dtos.Authorization;
 using Odyssey.Dtos.Finance;
 using Xunit;
-using ContractFileType = Odyssey.Context.ContractFileType;
-using TaxStatementFileType = Odyssey.Context.TaxStatementFileType;
 
 namespace Odyssey.Api.Tests;
 
@@ -109,7 +107,6 @@ public class FinanceFileAttributionModuleApiTests(FinanceFileAttributionModuleAp
             FileMetadataId = metadata.Id,
             AttachedByUserId = UploaderUserId,
             AttachedAtUtc = DateTime.UtcNow,
-            FileType = TaxStatementFileType.TaxReturn,
         });
         await db.SaveChangesAsync();
         return statement.TaxStatementId;
@@ -132,7 +129,6 @@ public class FinanceFileAttributionModuleApiTests(FinanceFileAttributionModuleAp
             FileMetadataId = metadata.Id,
             AttachedByUserId = UploaderUserId,
             AttachedAtUtc = DateTime.UtcNow,
-            FileType = ContractFileType.Signed,
         });
         await db.SaveChangesAsync();
         return contract.ContractId;

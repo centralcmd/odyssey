@@ -2,7 +2,8 @@ namespace Odyssey.Dtos.Journal;
 
 /// <summary>
 /// A file attached to a calendar event or series (issue #521 §5.3). The id and the link date are calendar data under
-/// <c>calendar.read</c>; the name, type, size and upload time are <see langword="null"/> without <c>files.read</c>.
+/// <c>calendar.read</c>; the name, content type, size, upload time and
+/// document details are <see langword="null"/> without <c>files.read</c>.
 /// </summary>
 public sealed record CalendarLinkFileDto
 {
@@ -17,6 +18,20 @@ public sealed record CalendarLinkFileDto
     public long? SizeBytes { get; set; }
 
     public DateTime? UploadedAtUtc { get; set; }
+
+    public FileType? FileType { get; set; }
+
+    /// <summary>When the document takes effect. Optional.</summary>
+    public DateTime? ValidFrom { get; set; }
+
+    /// <summary>When the document expires. Optional.</summary>
+    public DateTime? ValidTo { get; set; }
+
+    /// <summary>Date the document was issued/signed. Optional.</summary>
+    public DateTime? IssuedAt { get; set; }
+
+    /// <summary>The issuing contact's id alone; its name needs <c>contacts.read</c>. Optional.</summary>
+    public Guid? IssuedBy { get; set; }
 }
 
 /// <summary>

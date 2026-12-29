@@ -16,13 +16,12 @@ using Odyssey.Dtos.Finance;
 using Odyssey.Testing;
 using Xunit;
 using static Odyssey.Api.Tests.PropertyApiTestSupport;
-using PropertyFileType = Odyssey.Dtos.Finance.PropertyFileType;
 
 namespace Odyssey.Api.Tests;
 
 /// <summary>
-/// Endpoint contract for property documents (issue #210 §5): attach, list, update, download and detach,
-/// their claim gating, validation, the shared content-type allow-list and the absence of a cap.
+/// Endpoint contract for property documents (issue #210 §5): attach, list, download and detach,
+/// their claim gating, the shared content-type allow-list and the absence of a cap.
 /// </summary>
 [Trait("Category", "SourceLint")]
 public class PropertyFilesApiTests(PropertyFilesApiTests.Host host) : SharedApiHostTests<PropertyFilesApiTests.Host>(host)
@@ -35,10 +34,6 @@ public class PropertyFilesApiTests(PropertyFilesApiTests.Host host) : SharedApiH
     [
         PermissionClaims.PropertiesRead, PermissionClaims.PropertiesUpdate, PermissionClaims.FilesRead,
     ];
-
-    private static readonly DateTime ValidFrom = new(2021, 6, 1, 0, 0, 0, DateTimeKind.Utc);
-    private static readonly DateTime ValidTo = new(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-    private static readonly DateTime IssuedAt = new(2021, 5, 20, 0, 0, 0, DateTimeKind.Utc);
 
     public class ApiFactory(IReadOnlyCollection<string>? permissions)
         : OdysseyApiFactory(permissions, ActorUserId);
@@ -56,18 +51,11 @@ public class PropertyFilesApiTests(PropertyFilesApiTests.Host host) : SharedApiH
         using var client = factory.ClientFor(ReadWriteWithFiles);
         await SeedActorProfileAsync(factory);
         var propertyId = await SeedPropertyAsync(factory);
-        var fileId = await SeedFileAsync(factory);
         var contactId = await SeedContactAsync(factory);
+        var fileId = await SeedFileAsync(factory, issuedBy: contactId);
 
-        var attach = await client.PostAsJsonAsync(FilesPath(propertyId), new AttachPropertyFileRequest
-        {
-            FileMetadataId = fileId,
-            FileType = PropertyFileType.Deed,
-            ValidFrom = ValidFrom,
-            ValidTo = ValidTo,
-            IssuedAt = IssuedAt,
-            IssuedBy = contactId,
-        });
+        var attach = await client.PostAsJsonAsync(
+            FilesPath(propertyId), new AttachPropertyFileRequest { FileMetadataId = fileId });
 
         Assert.Equal(HttpStatusCode.Created, attach.StatusCode);
         Assert.EndsWith(FilePath(propertyId, fileId), attach.Headers.Location!.ToString(), StringComparison.OrdinalIgnoreCase);
@@ -75,31 +63,10 @@ public class PropertyFilesApiTests(PropertyFilesApiTests.Host host) : SharedApiH
         var file = Assert.Single((await client.GetFromJsonAsync<List<ExistingPropertyFile>>(FilesPath(propertyId)))!);
         Assert.Equal(propertyId, file.PropertyId);
         Assert.Equal(fileId, file.FileMetadata.Id);
-        Assert.Equal(PropertyFileType.Deed, file.FileType);
-        Assert.Equal(ValidFrom, file.ValidFrom);
-        Assert.Equal(ValidTo, file.ValidTo);
-        Assert.Equal(IssuedAt, file.IssuedAt);
-        Assert.Equal(contactId, file.IssuedBy);
+        Assert.Equal(contactId, file.FileMetadata.IssuedBy);
         Assert.Equal(ActorUserId, file.AttachedByUserId);
         Assert.Equal(DisplayName, file.AttachedByName);
         Assert.Equal(DisplayName, file.FileMetadata.UploadedByName);
-    }
-
-    [Fact]
-    public async Task Attach_OmittingFileType_DefaultsToOther()
-    {
-        var factory = Factory;
-        using var client = factory.ClientFor(ReadWriteWithFiles);
-        var propertyId = await SeedPropertyAsync(factory);
-        var fileId = await SeedFileAsync(factory);
-
-        var attach = await client.PostAsync(FilesPath(propertyId), Json($$"""{"fileMetadataId":"{{fileId}}"}"""));
-
-        Assert.Equal(HttpStatusCode.Created, attach.StatusCode);
-        var file = Assert.Single((await client.GetFromJsonAsync<List<ExistingPropertyFile>>(FilesPath(propertyId)))!);
-        Assert.Equal(PropertyFileType.Other, file.FileType);
-        Assert.Null(file.ValidFrom);
-        Assert.Null(file.IssuedBy);
     }
 
     [Fact]
@@ -138,65 +105,6 @@ public class PropertyFilesApiTests(PropertyFilesApiTests.Host host) : SharedApiH
         Assert.Equal("attachment", response.Content.Headers.ContentDisposition!.DispositionType);
         Assert.Equal("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());
         Assert.Equal($"\"{expectedHash}\"", response.Headers.ETag!.Tag);
-    }
-
-    // ── AC 3: update ───────────────────────────────────────────────────────────
-
-    [Fact]
-    public async Task Put_ReplacesTheMetadata_AndOmissionClears()
-    {
-        var factory = Factory;
-        using var client = factory.ClientFor(ReadWriteWithFiles);
-        var propertyId = await SeedPropertyAsync(factory);
-        var contactId = await SeedContactAsync(factory);
-        var fileId = await AttachAsync(factory, client, propertyId, build: id => new AttachPropertyFileRequest
-        {
-            FileMetadataId = id,
-            FileType = PropertyFileType.Deed,
-            ValidFrom = ValidFrom,
-            ValidTo = ValidTo,
-            IssuedAt = IssuedAt,
-            IssuedBy = contactId,
-        });
-
-        var put = await client.PutAsync(FilePath(propertyId, fileId), Json("""{"fileType":3}"""));
-
-        Assert.Equal(HttpStatusCode.NoContent, put.StatusCode);
-        var file = Assert.Single((await client.GetFromJsonAsync<List<ExistingPropertyFile>>(FilesPath(propertyId)))!);
-        Assert.Equal(PropertyFileType.Valuation, file.FileType);
-        Assert.Null(file.ValidFrom);
-        Assert.Null(file.ValidTo);
-        Assert.Null(file.IssuedAt);
-        Assert.Null(file.IssuedBy);
-    }
-
-    [Fact]
-    public async Task Put_OmittingFileType_IsBadRequest_AndChangesNothing()
-    {
-        var factory = Factory;
-        using var client = factory.ClientFor(ReadWriteWithFiles);
-        var propertyId = await SeedPropertyAsync(factory);
-        var fileId = await AttachAsync(factory, client, propertyId, fileType: PropertyFileType.Deed);
-
-        var put = await client.PutAsync(FilePath(propertyId, fileId), Json("""{"validTo":"2027-01-01T00:00:00Z"}"""));
-
-        Assert.Equal(HttpStatusCode.BadRequest, put.StatusCode);
-        var file = Assert.Single((await client.GetFromJsonAsync<List<ExistingPropertyFile>>(FilesPath(propertyId)))!);
-        Assert.Equal(PropertyFileType.Deed, file.FileType);
-        Assert.Null(file.ValidTo);
-    }
-
-    [Fact]
-    public async Task Put_WithAnUndefinedFileType_IsBadRequest()
-    {
-        var factory = Factory;
-        using var client = factory.ClientFor(ReadWriteWithFiles);
-        var propertyId = await SeedPropertyAsync(factory);
-        var fileId = await AttachAsync(factory, client, propertyId);
-
-        var put = await client.PutAsync(FilePath(propertyId, fileId), Json("""{"fileType":99}"""));
-
-        Assert.Equal(HttpStatusCode.BadRequest, put.StatusCode);
     }
 
     // ── AC 4: detach ───────────────────────────────────────────────────────────
@@ -264,7 +172,7 @@ public class PropertyFilesApiTests(PropertyFilesApiTests.Host host) : SharedApiH
     }
 
     [Fact]
-    public async Task UpdateAndDetach_RequirePropertiesUpdate_ButNotFilesRead()
+    public async Task Detach_RequiresPropertiesUpdate_ButNotFilesRead()
     {
         var factory = Factory.ForCaller(ReadWriteWithFiles);
         using var seedClient = factory.ClientFor(ReadWriteWithFiles);
@@ -272,13 +180,9 @@ public class PropertyFilesApiTests(PropertyFilesApiTests.Host host) : SharedApiH
         var fileId = await AttachAsync(factory, seedClient, propertyId);
 
         using var deniedClient = factory.ClientFor([PermissionClaims.PropertiesRead, PermissionClaims.FilesRead]);
-        Assert.Equal(HttpStatusCode.Forbidden,
-            (await deniedClient.PutAsync(FilePath(propertyId, fileId), Json("""{"fileType":1}"""))).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await deniedClient.DeleteAsync(FilePath(propertyId, fileId))).StatusCode);
 
         using var admittedClient = factory.ClientFor([PermissionClaims.PropertiesUpdate]);
-        Assert.Equal(HttpStatusCode.NoContent,
-            (await admittedClient.PutAsync(FilePath(propertyId, fileId), Json("""{"fileType":1}"""))).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await admittedClient.DeleteAsync(FilePath(propertyId, fileId))).StatusCode);
     }
 
@@ -365,76 +269,10 @@ public class PropertyFilesApiTests(PropertyFilesApiTests.Host host) : SharedApiH
         Assert.Equal(60, (await client.GetFromJsonAsync<List<ExistingPropertyFile>>(FilesPath(propertyId)))!.Count);
     }
 
-    // ── AC 9, 10: validation ───────────────────────────────────────────────────
-
-    [Fact]
-    public async Task Attach_WithValidToBeforeValidFrom_IsBadRequestKeyedValidTo()
-    {
-        var factory = Factory;
-        using var client = factory.ClientFor(ReadWriteWithFiles);
-        var propertyId = await SeedPropertyAsync(factory);
-        var fileId = await SeedFileAsync(factory);
-
-        var attach = await client.PostAsJsonAsync(FilesPath(propertyId), new AttachPropertyFileRequest
-        {
-            FileMetadataId = fileId,
-            ValidFrom = ValidTo,
-            ValidTo = ValidFrom,
-        });
-
-        Assert.Equal(HttpStatusCode.BadRequest, attach.StatusCode);
-        Assert.Contains("ValidTo", await ErrorKeysAsync(attach));
-        Assert.Equal(0, await AttachedCountAsync(factory, propertyId));
-    }
-
-    [Theory]
-    [InlineData("validFrom", "ValidFrom")]
-    [InlineData("validTo", "ValidTo")]
-    [InlineData("issuedAt", "IssuedAt")]
-    public async Task Put_WithADateBeforeYear1000_IsBadRequestKeyedOnThatField(string json, string key)
-    {
-        var factory = Factory;
-        using var client = factory.ClientFor(ReadWriteWithFiles);
-        var propertyId = await SeedPropertyAsync(factory);
-        var fileId = await AttachAsync(factory, client, propertyId);
-
-        var put = await client.PutAsync(
-            FilePath(propertyId, fileId), Json($$"""{"fileType":1,"{{json}}":"0999-12-31T00:00:00Z"}"""));
-
-        Assert.Equal(HttpStatusCode.BadRequest, put.StatusCode);
-        Assert.Contains(key, await ErrorKeysAsync(put));
-    }
-
-    [Fact]
-    public async Task AttachAndPut_WithAnUnknownIssuer_AreBadRequestKeyedIssuedBy()
-    {
-        var factory = Factory;
-        using var client = factory.ClientFor(ReadWriteWithFiles);
-        var propertyId = await SeedPropertyAsync(factory);
-        var unattached = await SeedFileAsync(factory);
-        var attached = await AttachAsync(factory, client, propertyId);
-
-        var attach = await client.PostAsJsonAsync(FilesPath(propertyId), new AttachPropertyFileRequest
-        {
-            FileMetadataId = unattached,
-            IssuedBy = Guid.NewGuid(),
-        });
-        var put = await client.PutAsJsonAsync(FilePath(propertyId, attached), new UpdatePropertyFileRequest
-        {
-            FileType = PropertyFileType.Deed,
-            IssuedBy = Guid.NewGuid(),
-        });
-
-        Assert.Equal(HttpStatusCode.BadRequest, attach.StatusCode);
-        Assert.Contains("IssuedBy", await ErrorKeysAsync(attach));
-        Assert.Equal(HttpStatusCode.BadRequest, put.StatusCode);
-        Assert.Contains("IssuedBy", await ErrorKeysAsync(put));
-    }
-
     // ── AC 11, 15: not found ───────────────────────────────────────────────────
 
     [Fact]
-    public async Task AnUnknownProperty_IsNotFound_OnAllFiveEndpoints()
+    public async Task AnUnknownProperty_IsNotFound_OnEveryEndpoint()
     {
         var factory = Factory;
         using var client = factory.ClientFor(ReadWriteWithFiles);
@@ -445,8 +283,6 @@ public class PropertyFilesApiTests(PropertyFilesApiTests.Host host) : SharedApiH
         Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync(
             FilesPath(missing), new AttachPropertyFileRequest { FileMetadataId = fileId })).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(FilesPath(missing))).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound,
-            (await client.PutAsync(FilePath(missing, fileId), Json("""{"fileType":1}"""))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(FilePath(missing, fileId))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync(FilePath(missing, fileId))).StatusCode);
     }
@@ -471,15 +307,12 @@ public class PropertyFilesApiTests(PropertyFilesApiTests.Host host) : SharedApiH
         using var client = factory.ClientFor(ReadWriteWithFiles);
         var a = await SeedPropertyAsync(factory);
         var b = await SeedPropertyAsync(factory, name: "Cabin");
-        var fileId = await AttachAsync(factory, client, a, fileType: PropertyFileType.Deed);
+        var fileId = await AttachAsync(factory, client, a);
 
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(FilePath(b, fileId))).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound,
-            (await client.PutAsync(FilePath(b, fileId), Json("""{"fileType":10}"""))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync(FilePath(b, fileId))).StatusCode);
 
-        var file = Assert.Single((await client.GetFromJsonAsync<List<ExistingPropertyFile>>(FilesPath(a)))!);
-        Assert.Equal(PropertyFileType.Deed, file.FileType);
+        Assert.Equal(1, await AttachedCountAsync(factory, a));
     }
 
     // ── AC 12, 13, 14: limits unchanged, no leaked personal data, no over-posting ──
@@ -503,11 +336,7 @@ public class PropertyFilesApiTests(PropertyFilesApiTests.Host host) : SharedApiH
         using var client = factory.ClientFor(ReadWriteWithFiles);
         var propertyId = await SeedPropertyAsync(factory, city: "Trondheim-Unique-City");
         var contactId = await SeedContactAsync(factory);
-        await AttachAsync(factory, client, propertyId, build: id => new AttachPropertyFileRequest
-        {
-            FileMetadataId = id,
-            IssuedBy = contactId,
-        });
+        await AttachAsync(factory, client, propertyId, issuedBy: contactId);
 
         var body = await client.GetStringAsync(FilesPath(propertyId));
 
@@ -626,33 +455,22 @@ public class PropertyFilesApiTests(PropertyFilesApiTests.Host host) : SharedApiH
 
     private static StringContent Json(string body) => new(body, Encoding.UTF8, "application/json");
 
-    private static async Task<IReadOnlyCollection<string>> ErrorKeysAsync(HttpResponseMessage response)
-    {
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        return document.RootElement.TryGetProperty("errors", out var errors)
-            ? errors.EnumerateObject().Select(property => property.Name).ToArray()
-            : [];
-    }
-
     private static async Task<Guid> AttachAsync(
         OdysseyApiFactory factory,
         HttpClient client,
         Guid propertyId,
-        Func<Guid, AttachPropertyFileRequest>? build = null,
-        PropertyFileType fileType = PropertyFileType.Other,
+        Guid? issuedBy = null,
         byte[]? content = null)
     {
-        var fileId = await SeedFileAsync(factory, content: content);
-        var request = build?.Invoke(fileId)
-            ?? new AttachPropertyFileRequest { FileMetadataId = fileId, FileType = fileType };
-
-        var attach = await client.PostAsJsonAsync(FilesPath(propertyId), request);
+        var fileId = await SeedFileAsync(factory, content: content, issuedBy: issuedBy);
+        var attach = await client.PostAsJsonAsync(
+            FilesPath(propertyId), new AttachPropertyFileRequest { FileMetadataId = fileId });
         attach.EnsureSuccessStatusCode();
         return fileId;
     }
 
     private static async Task<Guid> SeedFileAsync(
-        OdysseyApiFactory factory, string contentType = "application/pdf", byte[]? content = null)
+        OdysseyApiFactory factory, string contentType = "application/pdf", byte[]? content = null, Guid? issuedBy = null)
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<OdysseyContext>();
@@ -670,6 +488,7 @@ public class PropertyFilesApiTests(PropertyFilesApiTests.Host host) : SharedApiH
             Sha256Hash = Convert.ToHexStringLower(SHA256.HashData(bytes)),
             UploadedAtUtc = DateTime.UtcNow,
             FinanceStoredObjectId = await StoredFileFixtures.PutAsync(scope.ServiceProvider, blobContent),
+            IssuedBy = issuedBy,
         };
         db.FileMetadata.Add(metadata);
         await db.SaveChangesAsync();

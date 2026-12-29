@@ -414,7 +414,7 @@ public class AttachPhotosDialogTests
         h.Host.WaitForAssertion(() => Assert.Single(h.Submitted));
         Assert.Equal(created.Value!.PhotoId, h.Submitted[0].PhotoId);
         Assert.Equal(AttachDocumentSource.Upload, h.Submitted[0].Source);
-        h.Files.Verify(f => f.UploadAsync(It.IsAny<ApiUpload>(), It.IsAny<Odyssey.Dtos.FileUploadArea>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+        h.Files.Verify(f => f.UploadAsync(It.IsAny<ApiUpload>(), It.IsAny<Odyssey.Dtos.FileUploadArea>(), It.IsAny<string?>(), It.IsAny<FileDetails?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     /// <summary>A retry after a partly failed batch neither re-adds what made it nor uploads any photo twice.</summary>

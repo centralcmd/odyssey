@@ -68,13 +68,13 @@ public partial class FileAnalysisService
                 cancellationToken)
             ?? throw new DomainNotFoundException($"File {fileId} is not attached to account {accountId}.");
 
-        if (accountFile.FileType != Context.AccountFileType.Statement)
+        var fileMetadata = accountFile.FileMetadata
+            ?? throw new InvalidOperationException("File metadata could not be loaded.");
+
+        if (fileMetadata.FileType != FileType.Statement)
         {
             throw new DomainValidationException("Only files of type Statement can be analyzed.");
         }
-
-        var fileMetadata = accountFile.FileMetadata
-            ?? throw new InvalidOperationException("File metadata could not be loaded.");
 
         // The analysis ceiling (issue #444 v4): the upload cap cannot bound the worker's memory, this does.
         if (fileMetadata.SizeBytes > FileAnalysisJobTiming.MaxAnalysisFileBytes)

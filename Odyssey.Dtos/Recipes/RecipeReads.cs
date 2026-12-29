@@ -1,3 +1,5 @@
+using Odyssey.Dtos.Finance;
+
 namespace Odyssey.Dtos.Recipes;
 
 /// <summary>
@@ -127,7 +129,7 @@ public sealed record RecipePhotoDto
 /// A recipe's file link — only ever returned to a <c>files.read</c> holder. The name, type and size are what
 /// <c>GET /api/files/{id}</c> already returns under that claim; the bytes stay behind <c>GET /api/files/{id}/content</c>.
 /// </summary>
-public sealed record RecipeAttachmentDto
+public sealed record RecipeAttachmentDto : IFileDetails
 {
     public required Guid RecipeAttachmentId { get; set; }
 
@@ -140,6 +142,20 @@ public sealed record RecipeAttachmentDto
     public long SizeBytes { get; set; }
 
     public required DateTime CreatedAt { get; set; }
+
+    public FileType FileType { get; set; }
+
+    /// <summary>When the document takes effect. Optional.</summary>
+    public DateTime? ValidFrom { get; set; }
+
+    /// <summary>When the document expires. Optional.</summary>
+    public DateTime? ValidTo { get; set; }
+
+    /// <summary>Date the document was issued/signed. Optional.</summary>
+    public DateTime? IssuedAt { get; set; }
+
+    /// <summary>The issuing contact's id alone; its name needs <c>contacts.read</c>. Optional.</summary>
+    public Guid? IssuedBy { get; set; }
 }
 
 /// <summary>A row of <c>GET /api/recipes</c>: no ingredients or steps, only their counts.</summary>

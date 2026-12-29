@@ -7,7 +7,6 @@ using Odyssey.Testing.FileStorage;
 using Odyssey.Dtos.Authorization;
 using Odyssey.Dtos.Finance;
 using Xunit;
-using AccountFileType = Odyssey.Context.AccountFileType;
 using AccountType = Odyssey.Context.AccountType;
 
 namespace Odyssey.Api.Tests;
@@ -208,7 +207,6 @@ public class FinanceFileAttributionApiTests(FinanceFileAttributionApiTests.Host 
             FileMetadataId = accountFileMetadata.Id,
             AttachedByUserId = attributedTo,
             AttachedAtUtc = DateTime.UtcNow,
-            FileType = AccountFileType.Statement,
         });
 
         var transaction = new Transaction

@@ -101,25 +101,6 @@ public sealed class PropertyFilesController : ControllerBase
         return Ok(files);
     }
 
-    [HttpPut("{propertyId}/files/{fileId}", Name = "UpdatePropertyFile")]
-    [Authorize(Policy = PermissionClaims.PropertiesUpdate)]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
-    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
-    [EndpointSummary("Update an attached property document's type and validity metadata.")]
-    [EndpointDescription(@"A full replacement: an omitted date or issuer clears the stored value; fileType
-                        may not be omitted. files.read is deliberately not required — this verb reads no
-                        file metadata and takes no file id the caller had not already attached.")]
-    public async Task<IActionResult> UpdateFile(
-        [FromRoute(Name = "propertyId")] Guid propertyId,
-        [FromRoute(Name = "fileId")] Guid fileId,
-        [FromBody] UpdatePropertyFileRequest request, CancellationToken cancellationToken = default)
-    {
-        return await service.UpdateFile(propertyId, fileId, request, cancellationToken)
-            ? NoContent()
-            : NotAttached(propertyId, fileId);
-    }
-
     [HttpGet("{propertyId}/files/{fileId}", Name = "DownloadPropertyFile")]
     [Authorize(Policy = PermissionClaims.PropertiesRead)]
     [ProducesResponseType(StatusCodes.Status200OK)]

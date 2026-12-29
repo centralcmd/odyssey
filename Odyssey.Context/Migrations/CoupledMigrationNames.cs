@@ -39,10 +39,16 @@ public static class CoupledMigrationNames
     public const string DropLocationWeatherPointLinkAddNearestDistance = nameof(DropLocationWeatherPointLinkAddNearestDistance);
 
     /// <summary>
+    /// Moves the document details from the finance attachments onto the file (issue #792 §11). Named by the
+    /// <c>Odyssey.MigrationService</c> pre-flight that logs every value it discards, while it is still pending.
+    /// </summary>
+    public const string AddFileDetails = nameof(AddFileDetails);
+
+    /// <summary>
     /// Every coupling above. It holds only migrations added after the November 2026 rebaseline: every coupling before it
     /// named a migration the baseline folded away, and the code behind each went with it.
     /// </summary>
-    public static IReadOnlyList<string> All { get; } = [RemoveIngredientPreparationAndRange, BackfillWeatherObservationStations, DropLocationWeatherPointLinkAddNearestDistance];
+    public static IReadOnlyList<string> All { get; } = [RemoveIngredientPreparationAndRange, BackfillWeatherObservationStations, DropLocationWeatherPointLinkAddNearestDistance, AddFileDetails];
 
     /// <summary>Whether <paramref name="migrationId"/> is the migration named <paramref name="name"/>.</summary>
     public static bool Matches(string migrationId, string name) =>

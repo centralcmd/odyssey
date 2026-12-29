@@ -6,40 +6,6 @@
     <Title>Files</Title>
     <Count>@items.Count()</Count>
     <ChildContent>
-        @if (CanUpload)
-        {
-            <div class="file-upload-zone">
-                <OdsFileTypeSelect Kind="OdsFileTypeKind.Transaction" Label="File type" @bind-Value="_selectedFileType" Class="mb-2" />
-                <MudFileUpload T="IReadOnlyList<IBrowserFile>"
-                               FilesChanged="UploadFilesAsync"
-                               MaximumFileCount="@MaxFileCount"
-                               Accept=".pdf,.jpg,.jpeg,.png"
-                               Disabled="@isUploading"
-                               Class="mb-2">
-                    <CustomContent Context="fileUpload">
-                        <MudButton Variant="Variant.Outlined"
-                                   Color="Color.Primary"
-                                   StartIcon="@Icons.Material.Filled.CloudUpload"
-                                   Disabled="@isUploading"
-                                   OnClick="@fileUpload.OpenFilePickerAsync">
-                            @if (isUploading)
-                            {
-                                <OdsSpinner Class="me-2" Decorative="true" />
-                                <span>Uploading&#x2026;</span>
-                            }
-                            else
-                            {
-                                <span>Upload files</span>
-                            }
-                        </MudButton>
-                    </CustomContent>
-                </MudFileUpload>
-                <MudText Typo="Typo.caption" Color="Color.Secondary">
-                    Accepted: .pdf, .jpg, .jpeg, .png — Max @uploadLimits.MaxUploadMegabytes MB per file, @MaxFileCount files total
-                </MudText>
-            </div>
-        }
-
         @if (isLoading)
         {
             <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
@@ -56,7 +22,7 @@
         {
             @* The bare form frames the table alone, so an empty section shows its line unframed —
                as a contract's Documents section does — including after the last file is detached. *@
-            <div class="acct-table-frame odc-scroll">
+            <div class="acct-table-frame">
                 @FilesTableFragment
             </div>
         }
@@ -69,7 +35,10 @@
                        @bind-Open="_previewOpen"
                        BlobUrl="@_preview.BlobUrl"
                        ContentType="@_preview.ContentType"
-                       FileName="@_preview.FileName" />
+                       FileName="@_preview.File.FileName"
+                       SizeBytes="_preview.File.SizeBytes"
+                       UploadedAtUtc="_preview.File.UploadedAtUtc"
+                       FileType="_preview.File.FileType" />
 }
 
 <OdsConfirm @ref="confirm" />
@@ -84,10 +53,6 @@
     [Parameter] public bool Chrome { get; set; } = true;
 
     private bool _isOpen = false;
-    // Bound to OdsFileTypeSelect (the DS picker keys on the enum name).
-    private string _selectedFileType = nameof(TransactionFileType.Other);
-    private TransactionFileType SelectedFileTypeEnum =>
-        Enum.TryParse<TransactionFileType>(_selectedFileType, out var fileType) ? fileType : TransactionFileType.Other;
 
     protected override Task<ApiResult<List<ExistingTransactionFile>>> ListFilesAsync() =>
         Transactions.ListFilesAsync(TransactionId);
@@ -96,12 +61,10 @@
         Transactions.DetachFileAsync(TransactionId, fileId);
     protected override string EntityNoun => "transaction";
     protected override ExistingFileMetadata MetadataOf(ExistingTransactionFile file) => file.FileMetadata;
-    protected override Task AttachAsync(Guid fileMetadataId) =>
-        Files.AttachToTransactionAsync(TransactionId, fileMetadataId, SelectedFileTypeEnum);
 
     protected override void ShowPreview(ExistingTransactionFile file, string blobUrl, string contentType)
     {
-        _preview = new PreviewState(blobUrl, contentType, file.FileMetadata.FileName);
+        _preview = new PreviewState(blobUrl, contentType, file.FileMetadata);
         _previewKey = Guid.NewGuid();
         _previewOpen = true;
     }
@@ -110,8 +73,11 @@
 
     private RenderFragment FilesTableFragment => @<OdsInlinePager Items="FileRows.ToList()" Context="pageRows">
         <OdsFilesTable Files="pageRows"
-                       Kinds="OdsTypeRegistries.TransactionFileOptions"
-                       TypeFor="@(row => KindMeta(FileById(row.Id).Type))"
+                       AriaLabel="Transaction documents"
+                       Editor="Editor"
+                       OnUpdated="ApplyUpdate"
+                       OnFileMissing="LoadFilesAsync"
+                       ReturnFocusFallbackId="@HeadingId"
                        Actions="@(row => BuildMenu(FileById(row.Id)))"
                        OnDelete="@DeleteAction" />
     </OdsInlinePager>;
@@ -120,31 +86,16 @@
     private Guid _previewKey;
     private bool _previewOpen;
 
-    private sealed record PreviewState(string BlobUrl, string ContentType, string FileName);
+    private sealed record PreviewState(string BlobUrl, string ContentType, ExistingFileMetadata File);
 
     // ── OdsFilesTable adapters ──
-    // The shared table reads denormalized rows; the TransactionFileType drives the kind
-    // chip + avatar (its registry icon/color/soft), and a row maps back to its file by
-    // id for the kind lookup and the action menu.
-    private IEnumerable<OdsFilesRow> FileRows => items.Select(f => new OdsFilesRow
-    {
-        Id = f.FileMetadata.Id.ToString(),
-        Name = f.FileMetadata.FileName,
-        Kind = OdsTypeRegistries.TransactionFileTypeOf(f.Type).Label,
-        SizeBytes = f.FileMetadata.SizeBytes,
-        UploadedAtUtc = f.FileMetadata.UploadedAtUtc,
-    });
+    // A row maps back to its file by id for the action menu.
+    private IEnumerable<OdsFilesRow> FileRows => items.Select(f => f.FileMetadata.ToFilesRow());
 
     private ExistingTransactionFile FileById(string id) =>
         items.First(f => f.FileMetadata.Id.ToString() == id);
 
-    private static OdsFileKindMeta KindMeta(TransactionFileType type)
-    {
-        var t = OdsTypeRegistries.TransactionFileTypeOf(type);
-        return new OdsFileKindMeta(t.Icon, t.Color, t.Soft);
-    }
-
-    // View details / Delete are owned by the shared table; the host supplies only
+    // Edit / Delete are owned by the shared table; the host supplies only
     // the file-specific items (Preview / Download).
     private IReadOnlyList<OdsMenuItem> BuildMenu(ExistingTransactionFile file)
     {

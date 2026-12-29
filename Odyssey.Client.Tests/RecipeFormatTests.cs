@@ -1,3 +1,4 @@
+using Odyssey.Client.Components;
 using Odyssey.Client.Pages.Library;
 using Odyssey.Dtos.Recipes;
 using Xunit;
@@ -121,10 +122,11 @@ public class RecipeFormatTests
     [InlineData("image/jpeg", "Image")]
     [InlineData("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "Word document")]
     [InlineData("text/plain", "Text")]
-    [InlineData("application/zip", "File")]
+    [InlineData("application/zip", "ZIP archive")]
+    [InlineData("application/octet-stream", "File")]
     [InlineData(null, "File")]
     public void A_files_type_is_its_kind_from_the_content_type(string? contentType, string expected) =>
-        Assert.Equal(expected, RecipeFormat.FileKind(contentType).Label);
+        Assert.Equal(expected, OdsTypeRegistries.FileKindOf(contentType).Label);
 
     [Fact]
     public void Consecutive_rows_with_one_section_form_a_group_and_keep_their_positions()

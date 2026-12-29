@@ -4,10 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Odyssey.Context;
 using ContextContractType = Odyssey.Context.ContractType;
-using ContextContractFileType = Odyssey.Context.ContractFileType;
 using DtoAccountType = Odyssey.Dtos.Finance.AccountType;
 using DtoContractType = Odyssey.Dtos.Finance.ContractType;
-using DtoContractFileType = Odyssey.Dtos.Finance.ContractFileType;
 using Odyssey.Dtos.Finance;
 using Odyssey.Core.Pagination;
 using Odyssey.Dtos;
@@ -28,18 +26,15 @@ namespace Odyssey.Core.Finance;
 public class ContractFileService
 {
     private readonly OdysseyContext context;
-    private readonly IContactLookup contactLookup;
     private readonly TimeProvider timeProvider;
     private readonly ISystemSettingsLookup systemSettingsLookup;
 
     public ContractFileService(
         OdysseyContext context,
-        IContactLookup contactLookup,
         TimeProvider timeProvider,
         ISystemSettingsLookup systemSettingsLookup)
     {
         this.context = context;
-        this.contactLookup = contactLookup;
         this.timeProvider = timeProvider;
         this.systemSettingsLookup = systemSettingsLookup;
     }
@@ -75,39 +70,16 @@ public class ContractFileService
                 }
             },
         },
-        contactLookup,
         timeProvider);
 
     private OwnedFileLinks<ContractFile, ExistingContractFile>? fileLinks;
 
     /// <summary>
-    /// Attaches an already-uploaded file to the contract, recording the optional validity metadata
-    /// the request carries (issue #146). <c>null</c> when the contract does not exist.
+    /// Attaches an already-uploaded file to the contract. <c>null</c> when the contract does not exist.
     /// </summary>
     public Task<ExistingContractFile?> AttachFile(
         Guid contractId, AttachContractFileRequest request, string userId, CancellationToken cancellationToken = default) =>
-        FileLinks.Attach(contractId, request.FileMetadataId, userId, async (link, ct) =>
-        {
-            link.FileType = request.FileType.Adapt<ContextContractFileType>();
-            await FileLinks.ApplyValidity(link, request.ValidFrom, request.ValidTo, request.IssuedAt, request.IssuedBy, ct);
-        }, cancellationToken);
-
-    /// <summary>
-    /// Replaces an attached document's type and validity metadata (issue #146 §5.2), addressed by
-    /// <c>(ContractId, FileMetadataId)</c>. <c>false</c> when the contract does not exist or the file is
-    /// not attached to it, which the controller turns into a <c>404</c>.
-    /// </summary>
-    /// <remarks>
-    /// The per-contract file cap is deliberately <b>not</b> evaluated: this creates no row, so a
-    /// contract already at its cap can still have a document's dates corrected.
-    /// </remarks>
-    public Task<bool> UpdateFile(
-        Guid contractId, Guid fileMetadataId, UpdateContractFileRequest request, CancellationToken cancellationToken = default) =>
-        FileLinks.Update(contractId, fileMetadataId, async (link, ct) =>
-        {
-            await FileLinks.ApplyValidity(link, request.ValidFrom, request.ValidTo, request.IssuedAt, request.IssuedBy, ct);
-            link.FileType = request.FileType.Adapt<ContextContractFileType>();
-        }, cancellationToken);
+        FileLinks.Attach(contractId, request.FileMetadataId, userId, cancellationToken);
 
     /// <summary>
     /// The documents attached to one contract (issue #146 §5.3), or <c>null</c> when the contract does

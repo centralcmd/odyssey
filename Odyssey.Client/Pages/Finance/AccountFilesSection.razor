@@ -1,11 +1,8 @@
 @using Odyssey.Dtos.Finance
 @inherits FilesSectionBase<ExistingAccountFile>
 @inject NavigationManager Navigation
-@inject IReferenceDataCache ReferenceData
 @inject IAccountsApiClient Accounts
 @inject IFileAnalysisDisclosureCache Disclosures
-@inject AuthenticationStateProvider AuthenticationState
-@inject IContactQuickCreate ContactCreator
 
 <OdsCollapsible Chrome="Chrome" Open="_isOpen" OnToggle="@(_ => ToggleOpen())" Lead="attach_file">
     <Title>Files</Title>
@@ -18,40 +15,6 @@
                    OnClick="ViewAllFiles">View all</MudButton>
     </Actions>
     <ChildContent>
-            @if (CanUpload)
-            {
-                <div class="file-upload-zone">
-                    <OdsFileTypeSelect Kind="OdsFileTypeKind.Account" Label="File type" @bind-Value="_selectedFileType" Class="mb-2" />
-                    <MudFileUpload T="IReadOnlyList<IBrowserFile>"
-                                   FilesChanged="UploadFilesAsync"
-                                   MaximumFileCount="@MaxFileCount"
-                                   Accept=".pdf,.jpg,.jpeg,.png"
-                                   Disabled="@isUploading"
-                                   Class="mb-2">
-                        <CustomContent Context="fileUpload">
-                            <MudButton Variant="Variant.Outlined"
-                                       Color="Color.Primary"
-                                       StartIcon="@Icons.Material.Filled.CloudUpload"
-                                       Disabled="@isUploading"
-                                       OnClick="@fileUpload.OpenFilePickerAsync">
-                                @if (isUploading)
-                                {
-                                    <OdsSpinner Class="me-2" Decorative="true" />
-                                    <span>Uploading&#x2026;</span>
-                                }
-                                else
-                                {
-                                    <span>Upload files</span>
-                                }
-                            </MudButton>
-                        </CustomContent>
-                    </MudFileUpload>
-                    <MudText Typo="Typo.caption" Color="Color.Secondary">
-                        Accepted: .pdf, .jpg, .jpeg, .png — Max @uploadLimits.MaxUploadMegabytes MB per file, @MaxFileCount files total
-                    </MudText>
-                </div>
-            }
-
             @if (isLoading)
             {
                 <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
@@ -67,7 +30,7 @@
             else
             {
                 @* The bare form frames the table alone, so an empty section shows its line unframed. *@
-                <div class="acct-table-frame odc-scroll">@FilesTableFragment</div>
+                <div class="acct-table-frame">@FilesTableFragment</div>
             }
     </ChildContent>
 </OdsCollapsible>
@@ -110,13 +73,11 @@
 @code {
     private RenderFragment FilesTableFragment => @<OdsInlinePager Items="FileRows.ToList()" Context="pageRows">
         <OdsFilesTable Files="pageRows"
-                       TypeFor="@(row => KindMeta(FileById(row.Id).FileType))"
                        Actions="@(row => BuildMenu(FileById(row.Id)))"
-                       Issuers="_issuerOptions"
-                       OnCreateContact="@(_canCreateContact ? CreateContactOption : null)"
-                       ValidityColumns="true"
-                       IssuerFor="@(row => IssuerName(FileById(row.Id).IssuedBy))"
-                       OnSave="@SaveAction"
+                       Editor="Editor"
+                       OnUpdated="ApplyUpdate"
+                       OnFileMissing="LoadFilesAsync"
+                       ReturnFocusFallbackId="@HeadingId"
                        OnDelete="@DeleteAction"
                        MenuTriggerIdPrefix="@MenuIdPrefix" />
     </OdsInlinePager>;

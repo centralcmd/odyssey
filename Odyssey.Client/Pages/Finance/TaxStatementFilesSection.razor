@@ -1,58 +1,22 @@
-@using Microsoft.AspNetCore.Components.Forms
 @using Odyssey.Dtos.Finance
 @inject IFilesApiClient FilesApi
 @inject ISnackbar Snackbar
 @inject IJSRuntime JsRuntime
 @inject IClipboardService Clipboard
 @inject ITaxStatementsApiClient TaxStatements
-@inject IUploadLimitsCache UploadLimits
+@inject IFileDetailsEditor Editor
 
 @*
     Statement documents — the tax return / assessment PDFs attached to a tax
     statement. Mirrors the account/transaction file collapsibles (OdsCollapsible +
     OdsFilesTable), but files arrive embedded on the statement DTO (no list
     endpoint), so the host re-fetches the statement on change via OnChanged.
-    Tax documents carry no per-file kind — every row reads the magenta "Tax" avatar.
 *@
 
 <OdsCollapsible Chrome="Chrome" Open="_isOpen" OnToggle="@(_ => _isOpen = !_isOpen)" Icon="description">
     <Title>Statement documents</Title>
     <Count>@Files.Count</Count>
     <ChildContent>
-        @if (CanUpload)
-        {
-            <div class="file-upload-zone">
-                <OdsFileTypeSelect Kind="OdsFileTypeKind.TaxStatement" Label="Document type" @bind-Value="_selectedFileType" Class="mb-2" />
-                <MudFileUpload T="IReadOnlyList<IBrowserFile>"
-                               FilesChanged="UploadFilesAsync"
-                               Accept=".pdf,.jpg,.jpeg,.png,.webp"
-                               MaximumFileCount="64"
-                               Disabled="@_isUploading"
-                               Class="mb-2">
-                    <CustomContent Context="fileUpload">
-                        <MudButton Variant="Variant.Outlined"
-                                   Color="Color.Primary"
-                                   StartIcon="@Icons.Material.Filled.CloudUpload"
-                                   Disabled="@_isUploading"
-                                   OnClick="@fileUpload.OpenFilePickerAsync">
-                            @if (_isUploading)
-                            {
-                                <OdsSpinner Class="me-2" Decorative="true" />
-                                <span>Uploading…</span>
-                            }
-                            else
-                            {
-                                <span>Upload documents</span>
-                            }
-                        </MudButton>
-                    </CustomContent>
-                </MudFileUpload>
-                <MudText Typo="Typo.caption" Color="Color.Secondary">
-                    Accepted: .pdf, .jpg, .jpeg, .png, .webp — upload the tax return / assessment PDFs.
-                </MudText>
-            </div>
-        }
-
         @if (Files.Count == 0)
         {
             <OdsEmptyLine Text="No documents attached yet — upload the tax return / assessment PDFs." />
@@ -64,7 +28,7 @@
         else
         {
             @* The bare form frames the table alone, so an empty section shows its line unframed. *@
-            <div class="acct-table-frame odc-scroll">@FilesTableFragment</div>
+            <div class="acct-table-frame">@FilesTableFragment</div>
         }
     </ChildContent>
 </OdsCollapsible>
@@ -78,7 +42,7 @@
                        FileName="@_preview.FileName"
                        SizeBytes="_preview.SizeBytes"
                        UploadedAtUtc="_preview.UploadedAtUtc"
-                       FileType="AccountFileType.Tax"
+                       FileType="_preview.FileType"
                        AccountName="@StatementName" />
 }
 
@@ -87,8 +51,11 @@
 @code {
     private RenderFragment FilesTableFragment => @<OdsInlinePager Items="FileRows.ToList()" Context="pageRows">
         <OdsFilesTable Files="pageRows"
-                       Kinds="OdsTypeRegistries.TaxStatementFileOptions"
-                       TypeFor="@(row => KindMeta(FileById(row.Id).FileType))"
+                       AriaLabel="Statement documents"
+                       Editor="Editor"
+                       OnUpdated="@(updated => Files.Select(f => f.FileMetadata).Apply(updated))"
+                       OnFileMissing="OnChanged"
+                       ReturnFocusFallbackId="@HeadingId"
                        Actions="@BuildMenu"
                        OnDelete="@DeleteAction" />
     </OdsInlinePager>;

@@ -289,16 +289,15 @@
 
                         @* Files and Transactions are INTRINSIC to an account, so they stay at zero:
                            the absence is a fact worth stating. *@
-                        <OdsRecordSection Class="acct-section" Label="Files"
+                        <OdsRecordSection Class="acct-section" Label="Files" HeadingId="@($"acct-files-h-{account.AccountId:N}")"
                                           Meta="@($"{account.FileCount} file{(account.FileCount == 1 ? "" : "s")}")">
                             <AccountFilesSection @key="@($"{account.AccountId}:{_filesRefreshToken}")"
                                                  AccountId="@account.AccountId"
                                                  AccountName="@account.Name"
                                                  Chrome="false"
-                                                 CanUpload="false"
+                                                 HeadingId="@($"acct-files-h-{account.AccountId:N}")"
                                                  CanDownload="@_canDownloadFiles"
                                                  CanDelete="@_canDeleteFiles"
-                                                 CanEdit="@_canEditFiles"
                                                  CanAnalyze="@_canAnalyzeFiles" />
                         </OdsRecordSection>
 
@@ -381,10 +380,8 @@
     <AttachDocumentsDialog Area="Odyssey.Dtos.FileUploadArea.Finance" @key="_uploadKey"
                            @bind-Open="_uploadOpen"
                            Subtitle="@($"Keep statements, receipts, or documents with {_uploadAccount.Name}. Files stay in Files; attaching links them here.")"
-                           Kinds="OdsTypeRegistries.AccountFileTypes"
                            GuessKind="AttachDocumentRequests.AccountGuess"
                            UploadExtensions="AccountUploadExtensions"
-                           Validity="true"
                            LoadAttachedIds="LoadAccountFileIds"
                            Attach="AttachAccountFileAsync"
                            OnAttached="OnFilesUploaded" />

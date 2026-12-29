@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Odyssey.Dtos;
 using Odyssey.Api.Controllers;
 using Odyssey.Api.Identity;
 using Odyssey.Context;
@@ -107,7 +108,7 @@ public class TransactionFileControllerTests
         Assert.Single(returned);
         Assert.Equal(fileMetadataId, returned[0].FileMetadata.Id);
         Assert.Equal("receipt.pdf", returned[0].FileMetadata.FileName);
-        Assert.Equal(FinanceDtos.TransactionFileType.Other, returned[0].Type);
+        Assert.Equal(FileType.Other, returned[0].FileMetadata.FileType);
 
         var detachResult = await controller.DetachTransactionFile(transaction.TransactionId, fileMetadataId);
         Assert.IsType<NoContentResult>(detachResult);
@@ -121,115 +122,6 @@ public class TransactionFileControllerTests
         var okAfterDetach = Assert.IsType<OkObjectResult>(listAfterDetach);
         var returnedAfterDetach = Assert.IsType<List<ExistingTransactionFile>>(okAfterDetach.Value);
         Assert.Empty(returnedAfterDetach);
-    }
-
-    [Fact]
-    public async Task AttachFile_WithReceiptType_PersistsCorrectly()
-    {
-        var (controller, financeContext) = CreateControllerWithContexts();
-
-        var account = new Account
-        {
-            Name = "Test Account",
-            Description = "For testing",
-            AccountType = Context.AccountType.CheckingAccount,
-            Opened = DateTime.UtcNow,
-        };
-        financeContext.Accounts.Add(account);
-
-        var fileBlobContent = new byte[] { 1, 2, 3 };
-        var fileMetadataId = Guid.NewGuid();
-        var transaction = new Transaction
-        {
-            AccountId = account.AccountId,
-            Amount = 10,
-            CurrencyCode = "USD",
-            Description = "Test",
-            TimeStamp = DateTime.UtcNow,
-            TransactionFiles = [],
-        };
-        financeContext.Add(transaction);
-        financeContext.FileMetadata.Add(new FileMetadata
-        {
-            Id = fileMetadataId,
-            UploadedByUserId = "test-user",
-            FileName = "receipt.pdf",
-            ContentType = "application/pdf",
-            SizeBytes = 100,
-            Sha256Hash = "xyz",
-            UploadedAtUtc = DateTime.UtcNow,
-            FinanceStoredObjectId = Guid.NewGuid(),
-        });
-        await financeContext.SaveChangesAsync();
-
-        var attachResult = await controller.AttachTransactionFile(
-            transaction.TransactionId,
-            new AttachTransactionFileRequest
-            {
-                FileId = fileMetadataId,
-                Type = FinanceDtos.TransactionFileType.Receipt,
-            });
-        Assert.IsType<CreatedAtRouteResult>(attachResult);
-
-        var listResult = await controller.GetTransactionFiles(transaction.TransactionId);
-        var okResult = Assert.IsType<OkObjectResult>(listResult);
-        var returned = Assert.IsType<List<ExistingTransactionFile>>(okResult.Value);
-
-        Assert.Single(returned);
-        Assert.Equal(FinanceDtos.TransactionFileType.Receipt, returned[0].Type);
-    }
-
-    [Fact]
-    public async Task AttachFile_DefaultType_IsOther()
-    {
-        var (controller, financeContext) = CreateControllerWithContexts();
-
-        var account = new Account
-        {
-            Name = "Test Account",
-            Description = "For testing",
-            AccountType = Context.AccountType.CheckingAccount,
-            Opened = DateTime.UtcNow,
-        };
-        financeContext.Accounts.Add(account);
-
-        var fileBlobContent = new byte[] { 1 };
-        var fileMetadataId = Guid.NewGuid();
-        var transaction = new Transaction
-        {
-            AccountId = account.AccountId,
-            Amount = 5,
-            CurrencyCode = "USD",
-            Description = "Test",
-            TimeStamp = DateTime.UtcNow,
-            TransactionFiles = [],
-        };
-        financeContext.Add(transaction);
-        financeContext.FileMetadata.Add(new FileMetadata
-        {
-            Id = fileMetadataId,
-            UploadedByUserId = "test-user",
-            FileName = "doc.pdf",
-            ContentType = "application/pdf",
-            SizeBytes = 50,
-            Sha256Hash = "hash",
-            UploadedAtUtc = DateTime.UtcNow,
-            FinanceStoredObjectId = Guid.NewGuid(),
-        });
-        await financeContext.SaveChangesAsync();
-
-        // Attach without specifying type — should default to Other
-        var attachResult = await controller.AttachTransactionFile(
-            transaction.TransactionId,
-            new AttachTransactionFileRequest { FileId = fileMetadataId });
-        Assert.IsType<CreatedAtRouteResult>(attachResult);
-
-        var listResult = await controller.GetTransactionFiles(transaction.TransactionId);
-        var okResult = Assert.IsType<OkObjectResult>(listResult);
-        var returned = Assert.IsType<List<ExistingTransactionFile>>(okResult.Value);
-
-        Assert.Single(returned);
-        Assert.Equal(FinanceDtos.TransactionFileType.Other, returned[0].Type);
     }
 
     [Fact]

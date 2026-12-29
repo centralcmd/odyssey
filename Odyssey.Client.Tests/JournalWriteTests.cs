@@ -121,7 +121,7 @@ public class JournalWriteTests
     // ── Draft writes: the pickers stage stored ids, so a save posts ids and uploads nothing ─────────
 
     private static FileMetadataResponse Meta(Guid id) =>
-        new(id, $"{id}.pdf", "application/pdf", 10, "hash", Created, null);
+        FileDetailsTestServices.Metadata(id, $"{id}.pdf");
 
     [Fact]
     public void A_draft_posts_its_photo_and_attachment_ids_in_display_order()

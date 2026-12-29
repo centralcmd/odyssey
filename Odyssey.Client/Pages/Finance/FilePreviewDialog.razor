@@ -4,7 +4,7 @@
 
 <OdsModal Open="Open" OpenChanged="OpenChanged" OnClose="CloseAsync"
           HideHeader="true" Class="aam-modal fvm-modal" AriaLabel="@FileName">
-        @{ var kind = FileKindVisual(FileType); }
+        @{ var kind = OdsTypeRegistries.FileTypeOf(FileType); }
         <div class="fvm-shell">
 
             <!-- Header — file identity + context -->
@@ -15,9 +15,7 @@
                 <div class="fvm-head-main">
                     <div class="fvm-head-name" title="@FileName">@FileName</div>
                     <div class="fvm-head-meta">
-                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@TypeChipColor" Class="ma-0">
-                            @FileType.ToString()
-                        </MudChip>
+                        <span class="odc-chip" style="background:@kind.Soft;color:@(OdsGlyphInk.Text(kind.Color));">@kind.Label</span>
                         @if (!string.IsNullOrWhiteSpace(AccountName))
                         {
                             <span class="fvm-dot">·</span>
@@ -131,7 +129,7 @@
     [Parameter] public string FileName { get; set; } = "";
     [Parameter] public long SizeBytes { get; set; }
     [Parameter] public DateTime UploadedAtUtc { get; set; }
-    [Parameter] public AccountFileType FileType { get; set; }
+    [Parameter] public Odyssey.Dtos.FileType FileType { get; set; }
     [Parameter] public string? AccountName { get; set; }
 
     private const double ZoomMin = 0.5;
@@ -186,19 +184,6 @@
         }
         return $"{bytes / (1024.0 * 1024.0):F1} MB";
     }
-
-    private Color TypeChipColor => FileType switch
-    {
-        AccountFileType.Statement => Color.Primary,
-        AccountFileType.Contract => Color.Secondary,
-        AccountFileType.Tax => Color.Warning,
-        AccountFileType.Message => Color.Info,
-        _ => Color.Default,
-    };
-
-    // File-kind visual (icon / color / soft) — sourced from the shared OdsTypeRegistries.
-    private static OdsTypeOption FileKindVisual(AccountFileType kind) =>
-        OdsTypeRegistries.AccountFileTypeOf(kind);
 
     public async ValueTask DisposeAsync()
     {

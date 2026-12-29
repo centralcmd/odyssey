@@ -9,10 +9,10 @@ using Xunit;
 namespace Odyssey.Client.Tests;
 
 /// <summary>
-/// Issue #252: OdsFilesTable and OdsRecordTable must not close the editor and flash "Saved" whatever
+/// Issue #252: OdsRecordTable must not close the editor and flash "Saved" whatever
 /// the host's save did, or a failed write shows an error toast and a green "Saved" chip at the same
-/// moment and discards the user's edits with the dialog. The host reports the outcome through
-/// <see cref="OdsRecordSaveEventArgs.Fail"/>; these tests pin all three outcomes on both tables —
+/// moment and discards the user's edits. The host reports the outcome through
+/// <see cref="OdsRecordSaveEventArgs.Fail"/>; these tests pin all three outcomes —
 /// success closes and flashes, a reported failure keeps the editor open and does not flash, and a
 /// throwing handler is surfaced rather than swallowed and does not flash either.
 /// </summary>
@@ -29,124 +29,8 @@ public class TableSaveOutcomeTests
         return ctx;
     }
 
-    // ── OdsFilesTable ────────────────────────────────────────────────────────
-
-    private static readonly OdsFilesRow[] Files =
-    [
-        new()
-        {
-            Id = "f-1",
-            Name = "statement-2026-04.pdf",
-            Kind = "Statement",
-            SizeBytes = 25_800,
-            UploadedAtUtc = new DateTime(2026, 8, 31, 12, 0, 0, DateTimeKind.Utc),
-        },
-    ];
-
-    private static readonly IReadOnlyList<OdsOption> Kinds = [new("Statement", "Statement")];
-
     private static readonly IReadOnlyList<OdsMenuItem> HostActions =
         [new() { Icon = "download", Label = "Download" }];
-
-    private static IRenderedComponent<OdsFilesTable> RenderFilesTable(
-        BunitContext ctx, Action<OdsRecordSaveEventArgs> onSave) =>
-        ctx.Render<OdsFilesTable>(p => p
-            .Add(t => t.Files, Files)
-            .Add(t => t.Kinds, Kinds)
-            .Add(t => t.AriaLabel, "Account files")
-            .Add(t => t.Actions, _ => HostActions)
-            .Add(t => t.OnSave, EventCallback.Factory.Create(new object(), onSave)));
-
-    /// <summary>
-    /// Opens the row's Edit dialog and types a new name. It deliberately returns no element: the
-    /// field's blur can finish re-rendering the dialog after this returns, which re-issues the Save
-    /// button's handler id, so a button found here and clicked later dispatches to a dead id
-    /// (bUnit <c>UnknownEventHandlerIdException</c>). Click through <see cref="ClickSaveAsync"/>.
-    /// </summary>
-    private static void OpenEditAndRename(
-        BunitContext ctx,
-        IRenderedComponent<OdsFilesTable> cut,
-        IRenderedComponent<MudDialogProvider> dialogs,
-        string newName)
-    {
-        var popover = ctx.Render<MudPopoverProvider>();
-        cut.Find("button[aria-label='Row actions']").Click();
-        popover.WaitForElement("div.mud-menu-item");
-        var labels = popover.FindAll(".odc-menu-item-body > span:first-child").Select(e => e.TextContent.Trim()).ToList();
-        popover.FindAll("div.mud-menu-item")[labels.IndexOf("Edit")].Click();
-
-        cut.WaitForAssertion(() => Assert.True(cut.FindComponent<OdsFilesEditDialog>().Instance.Open));
-        var input = dialogs.WaitForElement("input");
-        input.Input(newName);
-        dialogs.Find("input").Blur();
-    }
-
-    private static AngleSharp.Dom.IElement SaveButton(IRenderedComponent<MudDialogProvider> dialogs) =>
-        dialogs.FindAll("button").Single(b => b.TextContent.Contains("Save changes", StringComparison.Ordinal));
-
-    /// <summary>Finds and clicks Save on the renderer's dispatcher, so no render can land between the two.</summary>
-    private static Task ClickSaveAsync(IRenderedComponent<MudDialogProvider> dialogs) =>
-        dialogs.InvokeAsync(() => SaveButton(dialogs).Click());
-
-    private static bool FilesRowShowsSaved(IRenderedComponent<OdsFilesTable> cut) =>
-        cut.Find("tbody").TextContent.Contains("Saved", StringComparison.Ordinal);
-
-    [Fact]
-    public async Task FilesTable_Success_ClosesTheDialog_AndFlashesSaved()
-    {
-        await using var ctx = NewContext(out var dialogs);
-        OdsRecordSaveEventArgs? raised = null;
-        var cut = RenderFilesTable(ctx, args => raised = args);
-
-        OpenEditAndRename(ctx, cut, dialogs, "renamed.pdf");
-        await ClickSaveAsync(dialogs);
-
-        cut.WaitForAssertion(() => Assert.False(cut.FindComponent<OdsFilesEditDialog>().Instance.Open));
-        cut.WaitForAssertion(() => Assert.True(FilesRowShowsSaved(cut)));
-        Assert.Equal("f-1", raised!.Key);
-        Assert.Equal("renamed.pdf", Assert.IsType<OdsFileEdit>(raised.Patch).Name);
-        Assert.False(raised.Failed);
-    }
-
-    [Fact]
-    public async Task FilesTable_ReportedFailure_KeepsTheDialogOpenWithTheEdits_AndDoesNotFlash()
-    {
-        await using var ctx = NewContext(out var dialogs);
-        var calls = 0;
-        var cut = RenderFilesTable(ctx, args =>
-        {
-            calls++;
-            args.Fail();
-        });
-
-        OpenEditAndRename(ctx, cut, dialogs, "renamed.pdf");
-        await ClickSaveAsync(dialogs);
-
-        cut.WaitForAssertion(() => Assert.Equal(1, calls));
-        var dialog = cut.FindComponent<OdsFilesEditDialog>();
-        Assert.True(dialog.Instance.Open);
-        Assert.False(FilesRowShowsSaved(cut));
-
-        // The user's edit is still in the field, so a retry sends it again rather than the old name.
-        Assert.Equal("renamed.pdf", dialogs.Find("input").GetAttribute("value"));
-        await ClickSaveAsync(dialogs);
-        cut.WaitForAssertion(() => Assert.Equal(2, calls));
-        Assert.True(cut.FindComponent<OdsFilesEditDialog>().Instance.Open);
-    }
-
-    [Fact]
-    public async Task FilesTable_ThrowingHandler_IsNotSwallowed_AndDoesNotFlashOrClose()
-    {
-        await using var ctx = NewContext(out var dialogs);
-        var cut = RenderFilesTable(ctx, _ => throw new InvalidOperationException("boom"));
-
-        OpenEditAndRename(ctx, cut, dialogs, "renamed.pdf");
-
-        var thrown = await Assert.ThrowsAnyAsync<Exception>(() => ClickSaveAsync(dialogs));
-        Assert.Contains("boom", thrown.ToString(), StringComparison.Ordinal);
-        Assert.True(cut.FindComponent<OdsFilesEditDialog>().Instance.Open);
-        Assert.False(FilesRowShowsSaved(cut));
-    }
 
     // ── OdsRecordTable ───────────────────────────────────────────────────────
 

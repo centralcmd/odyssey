@@ -67,6 +67,12 @@ public interface IReferenceDataCache
     /// <summary>Every contact, archived included — call sites filter to taste.</summary>
     Task<IReadOnlyList<ExistingContact>> ContactsAsync(CancellationToken ct = default);
 
+    /// <summary>
+    /// The contacts plus whether the fetch <b>failed</b>, with no toast: the caller says so in place ("Contact
+    /// unavailable"), and one failed read reaches every files surface on the page.
+    /// </summary>
+    Task<ReferenceDataLoad<ExistingContact>> ContactsLoadAsync(CancellationToken ct = default);
+
     /// <summary>Drops the cached currencies; the next reader re-fetches.</summary>
     void InvalidateCurrencies();
 
@@ -94,6 +100,7 @@ public sealed class ReferenceDataCache(
     private readonly Slot<ExistingCurrency> currencySlot = new();
     private readonly Slot<ExistingTransactionTag> tagSlot = new();
     private readonly Slot<ExistingContact> contactSlot = new();
+    private string? contactsError;
 
     public Task<IReadOnlyList<ExistingCurrency>> CurrenciesAsync(CancellationToken ct = default) =>
         Load(currencySlot, async () =>
@@ -120,11 +127,23 @@ public sealed class ReferenceDataCache(
             return Unwrap(result.IsSuccess, result.ValueOr([]), result.Error, "transaction tags");
         });
 
-    public Task<IReadOnlyList<ExistingContact>> ContactsAsync(CancellationToken ct = default) =>
-        Load(contactSlot, async () =>
+    public async Task<IReadOnlyList<ExistingContact>> ContactsAsync(CancellationToken ct = default)
+    {
+        var load = await ContactsLoadAsync(ct);
+        if (load.Failed)
+        {
+            snackbar.Add($"Unable to load contacts: {contactsError}", Severity.Error);
+        }
+
+        return load.Items;
+    }
+
+    public Task<ReferenceDataLoad<ExistingContact>> ContactsLoadAsync(CancellationToken ct = default) =>
+        LoadWithStatus(contactSlot, async () =>
         {
             var result = await contacts.ListAllAsync(ct: ct);
-            return Unwrap(result.IsSuccess, result.ValueOr([]), result.Error, "contacts");
+            contactsError = result.Error;
+            return result.IsSuccess ? result.ValueOr([]) : null;
         });
 
     public void InvalidateCurrencies() => currencySlot.Pending = null;

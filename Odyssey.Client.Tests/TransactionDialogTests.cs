@@ -51,7 +51,7 @@ public sealed class TransactionDialogTests : IAsyncLifetime
 
         // Any file call from this dialog is a regression: it never uploads, attaches or detaches. The
         // transaction is seeded WITH an attached file so the dialog has one it could wrongly touch.
-        files.Setup(f => f.UploadAsync(It.IsAny<ApiUpload>(), It.IsAny<Odyssey.Dtos.FileUploadArea>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        files.Setup(f => f.UploadAsync(It.IsAny<ApiUpload>(), It.IsAny<Odyssey.Dtos.FileUploadArea>(), It.IsAny<string?>(), It.IsAny<FileDetails?>(), It.IsAny<CancellationToken>()))
             .Callback(() => calls.Add("upload"))
             .ThrowsAsync(new InvalidOperationException("The dialog must not upload."));
 
@@ -97,7 +97,6 @@ public sealed class TransactionDialogTests : IAsyncLifetime
     {
         Id = Guid.NewGuid(),
         TransactionId = TransactionId,
-        Type = TransactionFileType.Receipt,
         AttachedAtUtc = new DateTime(2026, 6, 17, 12, 0, 0, DateTimeKind.Utc),
         FileMetadata = new ExistingFileMetadata
         {
@@ -161,7 +160,7 @@ public sealed class TransactionDialogTests : IAsyncLifetime
         ClickFooter(cut, "Save changes");
 
         cut.WaitForAssertion(() => Assert.Equal(["update"], calls));
-        files.Verify(f => f.AttachToTransactionAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<TransactionFileType>(), It.IsAny<CancellationToken>()), Times.Never);
+        files.Verify(f => f.AttachToTransactionAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         transactions.Verify(t => t.DetachFileAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         cut.WaitForAssertion(() => Assert.True(cut.Instance.Closed));
     }

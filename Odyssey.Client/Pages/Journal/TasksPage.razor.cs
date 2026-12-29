@@ -16,6 +16,7 @@ namespace Odyssey.Client.Pages.Journal;
 
 public partial class TasksPage
 {
+    [Inject] private FileUpdateFeed FileUpdates { get; set; } = default!;
     [Inject] private IRenderInteractivity Interactivity { get; set; } = default!;
 
     private OdsConfirm _confirm = default!;
@@ -133,6 +134,7 @@ public partial class TasksPage
             return;
         }
 
+        FileUpdates.Updated += OnFileUpdated;
         await RestorePageStateAsync();
         await LoadPermissionsAsync();
         await LoadTags();
@@ -644,8 +646,12 @@ public partial class TasksPage
         await LoadTasks();
     }
 
+    // A file edited on one row: the other rows and a reopened list read this store.
+    private void OnFileUpdated(FileMetadataResponse updated) => _fileMeta.Values.OfType<FileMetadataResponse>().Apply(updated);
+
     public async ValueTask DisposeAsync()
     {
+        FileUpdates.Updated -= OnFileUpdated;
         if (_boardJs is not null)
         {
             try

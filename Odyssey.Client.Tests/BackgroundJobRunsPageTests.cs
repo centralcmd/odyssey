@@ -622,7 +622,7 @@ public class BackgroundJobRunsPageTests
         await using var f = NewFixture(runs: [run]);
         var cut = await RenderLoaded(f);
 
-        cut.Find("button[aria-label='Row actions']").Click();
+        cut.Find("button[aria-label^='Actions for']").Click();
         f.Popover.WaitForAssertion(() => Assert.Contains("Copy run ID", f.Popover.Markup));
         var item = f.Popover.FindAll(".mud-menu-item").Single(i => i.TextContent.Contains("Copy run ID"));
         Assert.Contains("fingerprint", item.TextContent);

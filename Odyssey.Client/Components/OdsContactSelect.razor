@@ -48,7 +48,7 @@ else
            the wrapper keeps them out of the field's flex gap so an empty region adds no space. *@
         <div class="odc-field-msgs">
             <div class="odc-field-help" id="@_statusId" role="status" aria-live="polite">@StatusMessage</div>
-            <div class="odc-field-help error" id="@_alertId" role="alert">@AlertMessage</div>
+            <div class="odc-field-help error" id="@_alertId" role="@(ErrorIsAlert ? "alert" : null)">@AlertMessage</div>
         </div>
     </div>
 }

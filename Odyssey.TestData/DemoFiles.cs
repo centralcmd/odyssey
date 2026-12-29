@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Odyssey.Context;
 using Odyssey.Core.FileStorage.Files;
+using Odyssey.Dtos;
 
 namespace Odyssey.TestData;
 
@@ -22,7 +23,7 @@ internal static class DemoFileFactory
 {
     public static DemoFile File(
         Guid id, StoredFileArea area, string? uploaderId, string fileName, string contentType, string? description,
-        DateTime uploadedAtUtc, byte[] content) =>
+        DateTime uploadedAtUtc, byte[] content, FileType fileType = FileType.Other) =>
         new(new FileMetadata
         {
             Id = id,
@@ -33,6 +34,7 @@ internal static class DemoFileFactory
             Sha256Hash = Hash(content),
             Description = description,
             UploadedAtUtc = uploadedAtUtc,
+            FileType = fileType,
         }, area, content);
 
     /// <summary>Fills the photo's original columns from <paramref name="content"/>.</summary>

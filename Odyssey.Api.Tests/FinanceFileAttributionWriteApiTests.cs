@@ -7,9 +7,7 @@ using Odyssey.Dtos.Finance;
 using Xunit;
 using AccountType = Odyssey.Context.AccountType;
 using BudgetCategoryType = Odyssey.Context.BudgetCategoryType;
-using ContractFileType = Odyssey.Context.ContractFileType;
 using ContractType = Odyssey.Dtos.Finance.ContractType;
-using TaxStatementFileType = Odyssey.Context.TaxStatementFileType;
 
 namespace Odyssey.Api.Tests;
 
@@ -166,7 +164,6 @@ public class FinanceFileAttributionWriteApiTests(FinanceFileAttributionWriteApiT
             FileMetadataId = metadata.Id,
             AttachedByUserId = UploaderUserId,
             AttachedAtUtc = DateTime.UtcNow,
-            FileType = ContractFileType.Signed,
         });
         await db.SaveChangesAsync();
         return contract.ContractId;
@@ -196,7 +193,6 @@ public class FinanceFileAttributionWriteApiTests(FinanceFileAttributionWriteApiT
             FileMetadataId = metadata.Id,
             AttachedByUserId = UploaderUserId,
             AttachedAtUtc = DateTime.UtcNow,
-            FileType = TaxStatementFileType.TaxReturn,
         });
         await db.SaveChangesAsync();
         return statement.TaxStatementId;

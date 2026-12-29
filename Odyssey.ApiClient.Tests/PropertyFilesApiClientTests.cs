@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using Odyssey.ApiClient.Resources;
+using Odyssey.Dtos;
 using Odyssey.Dtos.Finance;
 using Odyssey.Testing.Http;
 using Xunit;
@@ -42,16 +43,16 @@ public class PropertyFilesApiClientTests
             "contentType": "application/pdf",
             "sizeBytes": 3,
             "fileBlobId": "55555555-5555-5555-5555-555555555555",
-            "uploadedAtUtc": "2026-01-05T00:00:00Z"
+            "uploadedAtUtc": "2026-01-05T00:00:00Z",
+            "fileType": 5,
+            "validFrom": "2026-01-01T00:00:00Z",
+            "validTo": "2026-12-31T00:00:00Z",
+            "issuedAt": "2025-12-18T00:00:00Z",
+            "issuedBy": "33333333-3333-3333-3333-333333333333"
           },
-          "fileType": 1,
           "attachedByUserId": "user-1",
           "attachedByName": "Ada L.",
-          "attachedAtUtc": "2026-01-05T00:00:00Z",
-          "validFrom": "2026-01-01T00:00:00Z",
-          "validTo": "2026-12-31T00:00:00Z",
-          "issuedAt": "2025-12-18T00:00:00Z",
-          "issuedBy": "33333333-3333-3333-3333-333333333333"
+          "attachedAtUtc": "2026-01-05T00:00:00Z"
         }]
         """;
 
@@ -80,14 +81,14 @@ public class PropertyFilesApiClientTests
         Assert.Equal(PropertyId, file.PropertyId);
         Assert.Equal(FileId, file.FileMetadata.Id);
         Assert.Equal("deed.pdf", file.FileMetadata.FileName);
-        Assert.Equal(PropertyFileType.Deed, file.FileType);
+        Assert.Equal(FileType.Deed, file.FileMetadata.FileType);
         Assert.Equal("user-1", file.AttachedByUserId);
         Assert.Equal("Ada L.", file.AttachedByName);
         Assert.Equal(new DateTime(2026, 1, 5, 0, 0, 0, DateTimeKind.Utc), file.AttachedAtUtc);
-        Assert.Equal(new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), file.ValidFrom);
-        Assert.Equal(new DateTime(2026, 12, 31, 0, 0, 0, DateTimeKind.Utc), file.ValidTo);
-        Assert.Equal(new DateTime(2025, 12, 18, 0, 0, 0, DateTimeKind.Utc), file.IssuedAt);
-        Assert.Equal(ContactId, file.IssuedBy);
+        Assert.Equal(new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), file.FileMetadata.ValidFrom);
+        Assert.Equal(new DateTime(2026, 12, 31, 0, 0, 0, DateTimeKind.Utc), file.FileMetadata.ValidTo);
+        Assert.Equal(new DateTime(2025, 12, 18, 0, 0, 0, DateTimeKind.Utc), file.FileMetadata.IssuedAt);
+        Assert.Equal(ContactId, file.FileMetadata.IssuedBy);
     }
 
     [Fact]
@@ -102,29 +103,19 @@ public class PropertyFilesApiClientTests
     }
 
     [Fact]
-    public async Task AttachFileAsync_IssuesPostToThePropertyScopedRoute_WithTheWholeBody()
+    public async Task AttachFileAsync_IssuesPostToThePropertyScopedRoute_WithTheFileId()
     {
         var (client, handler) = Create("{}", HttpStatusCode.Created);
 
         var result = await client.AttachFileAsync(PropertyId, new AttachPropertyFileRequest
         {
             FileMetadataId = FileId,
-            FileType = PropertyFileType.Valuation,
-            ValidFrom = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
-            ValidTo = new DateTime(2026, 12, 31, 0, 0, 0, DateTimeKind.Utc),
-            IssuedAt = new DateTime(2025, 12, 18, 0, 0, 0, DateTimeKind.Utc),
-            IssuedBy = ContactId,
         });
 
         Assert.True(result.IsSuccess);
         Assert.Equal(HttpMethod.Post, handler.LastRequest!.Method);
         Assert.Equal($"/api/properties/{PropertyId}/files", handler.LastRequest.RequestUri!.AbsolutePath);
         Assert.Contains(FileId.ToString(), handler.LastBody, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("\"fileType\":3", handler.LastBody, StringComparison.Ordinal);
-        Assert.Contains("\"validFrom\"", handler.LastBody, StringComparison.Ordinal);
-        Assert.Contains("\"validTo\"", handler.LastBody, StringComparison.Ordinal);
-        Assert.Contains("\"issuedAt\"", handler.LastBody, StringComparison.Ordinal);
-        Assert.Contains(ContactId.ToString(), handler.LastBody, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>A duplicate attach is a <c>409</c>, and the status survives on the result.</summary>
@@ -141,53 +132,6 @@ public class PropertyFilesApiClientTests
         Assert.False(result.IsSuccess);
         Assert.Equal(HttpStatusCode.Conflict, result.Status);
         Assert.Equal("Already attached.", result.Problem!.Detail);
-    }
-
-    [Fact]
-    public async Task UpdateFileAsync_IssuesPutToThePropertyScopedRoute_WithTheFieldsOnTheBody()
-    {
-        var (client, handler) = Create("", HttpStatusCode.NoContent);
-
-        var result = await client.UpdateFileAsync(PropertyId, FileId, new UpdatePropertyFileRequest
-        {
-            FileType = PropertyFileType.Warranty,
-            ValidTo = new DateTime(2027, 6, 30, 0, 0, 0, DateTimeKind.Utc),
-            IssuedBy = ContactId,
-        });
-
-        Assert.True(result.IsSuccess);
-        Assert.Equal(HttpMethod.Put, handler.LastRequest!.Method);
-        Assert.Equal($"/api/properties/{PropertyId}/files/{FileId}", handler.LastRequest.RequestUri!.AbsolutePath);
-        Assert.Contains("\"fileType\":7", handler.LastBody, StringComparison.Ordinal);
-        Assert.Contains("\"validTo\"", handler.LastBody, StringComparison.Ordinal);
-        Assert.Contains(ContactId.ToString(), handler.LastBody, StringComparison.OrdinalIgnoreCase);
-    }
-
-    /// <summary>A per-field <c>400</c> reaches the caller with its <c>errors</c> dictionary intact.</summary>
-    [Fact]
-    public async Task UpdateFileAsync_SurfacesAPerFieldBadRequestWithItsErrorsIntact()
-    {
-        var (client, _) = Create(
-            """
-            {
-              "title": "Bad Request",
-              "status": 400,
-              "detail": "Contact was not found.",
-              "errors": { "IssuedBy": ["Contact was not found."] }
-            }
-            """,
-            HttpStatusCode.BadRequest,
-            "application/problem+json");
-
-        var result = await client.UpdateFileAsync(PropertyId, FileId, new UpdatePropertyFileRequest
-        {
-            FileType = PropertyFileType.Other,
-            IssuedBy = ContactId,
-        });
-
-        Assert.False(result.IsSuccess);
-        Assert.Equal(400, result.Problem!.Status);
-        Assert.Equal("Contact was not found.", result.Problem.ErrorFor("IssuedBy"));
     }
 
     [Fact]

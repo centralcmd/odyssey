@@ -85,15 +85,13 @@ public class ContactConversionIntegrationTests(MariaDbFixture fixture)
                     ContactId = contactId,
                     Role = ContextContractPartyRole.Beneficiary,
                 });
-                var fileId = SeedFile(context);
+                var fileId = SeedFile(context, issuedBy: contactId);
                 context.AccountFiles.Add(new AccountFile
                 {
                     Id = Guid.NewGuid(),
                     AccountId = accountId,
                     FileMetadataId = fileId,
                     AttachedAtUtc = DateTime.UtcNow,
-                    FileType = AccountFileType.Other,
-                    IssuedBy = contactId,
                 });
                 context.ContractFiles.Add(new ContractFile
                 {
@@ -101,7 +99,6 @@ public class ContactConversionIntegrationTests(MariaDbFixture fixture)
                     ContractId = contractId,
                     FileMetadataId = fileId,
                     AttachedAtUtc = DateTime.UtcNow,
-                    IssuedBy = contactId,
                 });
                 context.Transactions.Add(new Transaction
                 {
@@ -143,8 +140,7 @@ public class ContactConversionIntegrationTests(MariaDbFixture fixture)
                 Assert.Equal(contactId, (await context.Accounts.FirstAsync(a => a.AccountId == accountId)).CustodianId);
                 Assert.Equal(contactId, (await context.Transactions.FirstAsync(t => t.TransactionId == transactionId)).ContactId);
                 Assert.Equal(1, await context.JournalEntryContacts.CountAsync(j => j.ContactId == contactId));
-                Assert.Equal(1, await context.AccountFiles.CountAsync(f => f.IssuedBy == contactId));
-                Assert.Equal(1, await context.ContractFiles.CountAsync(f => f.IssuedBy == contactId));
+                Assert.Equal(1, await context.FileMetadata.CountAsync(f => f.IssuedBy == contactId));
                 Assert.False(await context.OrganizationDetails.AnyAsync(o => o.ContactId == contactId));
                 Assert.True(await context.PersonDetails.AnyAsync(p => p.ContactId == contactId));
             }
@@ -471,7 +467,7 @@ public class ContactConversionIntegrationTests(MariaDbFixture fixture)
         return photoId;
     }
 
-    private static Guid SeedFile(OdysseyContext context)
+    private static Guid SeedFile(OdysseyContext context, Guid? issuedBy = null)
     {
         byte[] blobContent = [1, 2, 3];
         var fileId = Guid.NewGuid();
@@ -484,6 +480,7 @@ public class ContactConversionIntegrationTests(MariaDbFixture fixture)
             Sha256Hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(blobContent)),
             FinanceStoredObjectId = StoredFileFixtures.AddStoredObjectRow(context),
             UploadedAtUtc = DateTime.UtcNow,
+            IssuedBy = issuedBy,
         });
         return fileId;
     }

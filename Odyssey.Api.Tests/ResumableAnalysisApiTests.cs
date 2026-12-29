@@ -8,7 +8,6 @@ using Odyssey.Dtos.Finance;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 using AccountType = Odyssey.Context.AccountType;
-using AccountFileType = Odyssey.Context.AccountFileType;
 using AnalyzerProvider = Odyssey.Context.AnalyzerProvider;
 using JobStatus = Odyssey.Context.FileAnalysisJobStatus;
 using ReviewStatus = Odyssey.Context.CandidateTransactionReviewStatus;
@@ -123,6 +122,7 @@ public class ResumableAnalysisApiTests(ResumableAnalysisApiTests.Host host) : Sh
             Id = Guid.NewGuid(),
             UploadedByUserId = "seed-user",
             FileName = "statement.pdf",
+            FileType = Odyssey.Dtos.FileType.Statement,
             ContentType = "application/pdf",
             SizeBytes = 3,
             Sha256Hash = "hash",
@@ -138,7 +138,6 @@ public class ResumableAnalysisApiTests(ResumableAnalysisApiTests.Host host) : Sh
             FileMetadataId = file.Id,
             AttachedByUserId = "seed-user",
             AttachedAtUtc = DateTime.UtcNow,
-            FileType = AccountFileType.Statement,
         };
         db.AccountFiles.Add(accountFile);
         await db.SaveChangesAsync();

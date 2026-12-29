@@ -27,6 +27,7 @@ internal static class PageTestContext
         ctx.Services.AddSingleton(new Mock<IReferenceDataCache> { DefaultValueProvider = new EmptySuccess() }.Object);
         ctx.Services.AddSingleton<AuthenticationStateProvider>(new SignedIn(permissions));
         ctx.Services.AddSingleton(TimeProvider.System);
+        ctx.Services.AddScoped<FileUpdateFeed>();
         ctx.Services.AddSingleton<IImportLimitsCache>(new FixedImportLimits());
         ctx.UseInteractivity();
 

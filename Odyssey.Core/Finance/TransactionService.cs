@@ -408,15 +408,11 @@ public class TransactionService
 
     /// <summary>
     /// Attaches an already-uploaded file to the transaction, or returns <c>null</c> when the transaction
-    /// does not exist. A file already attached to it is a <see cref="DomainConflictException"/>, never a
-    /// silent re-type of the existing link — the same rule as the other four surfaces (issue #287 H3).
+    /// does not exist. A file already attached to it is a <see cref="DomainConflictException"/>
+    /// (issue #287 H3).
     /// </summary>
-    public Task<ExistingTransactionFile?> AttachFileToTransaction(Guid transactionId, Guid fileId, string userId, Context.TransactionFileType type = Context.TransactionFileType.Other, CancellationToken cancellationToken = default) =>
-        FileLinks.Attach(transactionId, fileId, userId, (link, _) =>
-        {
-            link.Type = type;
-            return Task.CompletedTask;
-        }, cancellationToken);
+    public Task<ExistingTransactionFile?> AttachFileToTransaction(Guid transactionId, Guid fileId, string userId, CancellationToken cancellationToken = default) =>
+        FileLinks.Attach(transactionId, fileId, userId, cancellationToken);
 
     /// <summary>The transaction's files, oldest attachment first; <c>null</c> when the transaction does not exist.</summary>
     public Task<List<ExistingTransactionFile>?> GetFiles(Guid transactionId, CancellationToken cancellationToken = default) =>
@@ -446,7 +442,7 @@ public class TransactionService
     };
 
     private OwnedFileLinks<TransactionFile, ExistingTransactionFile> FileLinks =>
-        fileLinks ??= new(context, FileSurface, contactLookup, timeProvider);
+        fileLinks ??= new(context, FileSurface, timeProvider);
 
     private OwnedFileLinks<TransactionFile, ExistingTransactionFile>? fileLinks;
 }

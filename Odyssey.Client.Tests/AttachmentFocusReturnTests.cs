@@ -38,6 +38,7 @@ public class AttachmentFocusReturnTests
         ctx.Services.AddSingleton(Mock.Of<IPhotosApiClient>());
         ctx.Services.AddSingleton<Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider>(new AnonymousState());
         ctx.Services.AddSingleton(Mock.Of<IClipboardService>());
+        ctx.Services.AddFileDetails();
         ctx.Render<MudPopoverProvider>();
         return ctx;
     }
@@ -79,7 +80,7 @@ public class AttachmentFocusReturnTests
         Assert.Equal($"#{cut.Find($".odc-phototile-open[id$=\"{next.PhotoId:N}\"]").Id}", chain[0]);
         Assert.EndsWith(" button", chain[^1]);
         Assert.Equal(2, draft.Photos.Count);
-        Assert.Contains(cut.FindAll("[role=status].sr-only"), r => r.TextContent == "photo-2.jpg removed from the entry.");
+        cut.WaitForAssertion(() => Assert.Contains(cut.FindAll("[role=status].sr-only"), r => r.TextContent == "photo-2.jpg removed from the entry."));
     }
 
     [Fact]
@@ -113,7 +114,7 @@ public class AttachmentFocusReturnTests
     // ── Task row: "Remove from task" ─────────────────────────────────────────────
 
     private static FileMetadataResponse Meta(string name) =>
-        new(Guid.NewGuid(), name, "application/pdf", 10, "hash", new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc), null);
+        FileDetailsTestServices.Metadata(Guid.NewGuid(), name);
 
     [Theory]
     [InlineData(0, 1)]

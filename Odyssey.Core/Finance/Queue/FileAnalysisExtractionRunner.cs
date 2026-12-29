@@ -5,6 +5,7 @@ using Odyssey.Context;
 using Odyssey.Context.Secrets;
 using Odyssey.Dtos.Application;
 using Odyssey.Dtos.Authorization;
+using Odyssey.Dtos;
 using Odyssey.Dtos.Finance;
 using FileAnalysisJobStatus = Odyssey.Context.FileAnalysisJobStatus;
 
@@ -96,13 +97,13 @@ public sealed class FileAnalysisExtractionRunner(
             .Where(af => af.Id == job.AccountFileId)
             .Select(af => new
             {
-                af.FileType,
-                af.FileMetadata!.ContentType,
+                af.FileMetadata!.FileType,
+                af.FileMetadata.ContentType,
                 af.FileMetadataId,
                 CurrencyCode = af.Account!.CurrencyCode,
             })
             .FirstOrDefaultAsync(cancellationToken);
-        if (file is null || file.FileType != Odyssey.Context.AccountFileType.Statement)
+        if (file is null || file.FileType != FileType.Statement)
         {
             return await FinishAsync(job, FileAnalysisCodes.FileChanged, FileAnalysisRunResult.Refused);
         }

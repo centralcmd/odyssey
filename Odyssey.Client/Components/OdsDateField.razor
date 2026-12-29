@@ -12,7 +12,7 @@
 *@
 
 <OdsFieldShell Label="@Label" HtmlFor="@_id" Required="Required"
-               Help="@Help" Error="@Error" Class="@Class">
+               Help="@Help" Error="@Error" ErrorIsAlert="@ErrorIsAlert" Class="@Class">
     @* The id, description and invalid state go to the INNER input (OdsDatePicker applies them there): splatted onto
        MudDatePicker they landed on its wrapper, so the label's `for`, a focus-by-id and the error description missed
        the control (found by issue #437's editor). *@
@@ -50,6 +50,9 @@
 
     /// <summary>Error message — flips the field to its error state and replaces the helper.</summary>
     [Parameter] public string? Error { get; set; }
+
+    /// <inheritdoc cref="OdsFieldShell.ErrorIsAlert"/>
+    [Parameter] public bool ErrorIsAlert { get; set; } = true;
 
     [Parameter] public bool Required { get; set; }
 

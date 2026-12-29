@@ -235,7 +235,14 @@ public partial class OdsModal
                     await Js.InvokeVoidAsync("odsDialogA11y", ModalKey, RoleAttribute(Role), DescribedById);
                 }
 
-                await Js.InvokeVoidAsync(InitialFocus == OdsModalInitialFocus.Cancel ? "odsFocusDialogCancel" : "odsFocusFirstField");
+                if (InitialFocus == OdsModalInitialFocus.Dialog)
+                {
+                    await Js.InvokeVoidAsync("odsFocusDialog", ModalKey);
+                }
+                else
+                {
+                    await Js.InvokeVoidAsync(InitialFocus == OdsModalInitialFocus.Cancel ? "odsFocusDialogCancel" : "odsFocusFirstField");
+                }
             }
             catch { /* JS unavailable (e.g. prerender / teardown) */ }
         }

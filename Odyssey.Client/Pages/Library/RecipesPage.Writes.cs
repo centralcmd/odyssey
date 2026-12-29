@@ -3,6 +3,7 @@ using Microsoft.JSInterop;
 using MudBlazor;
 using Odyssey.Client.Components;
 using Odyssey.Client.Services;
+using Odyssey.Dtos;
 using Odyssey.Dtos.Recipes;
 
 namespace Odyssey.Client.Pages.Library;
@@ -327,7 +328,8 @@ public partial class RecipesPage
     }
 
     // ── Preview (the shared file viewer, FilePreviewDialog) ──
-    private sealed record PreviewState(string BlobUrl, string ContentType, string FileName, long SizeBytes, DateTime UploadedAtUtc);
+    private sealed record PreviewState(string BlobUrl, string ContentType, string FileName, long SizeBytes, DateTime UploadedAtUtc,
+        FileType FileType);
 
     private PreviewState? _preview;
     private Guid _previewKey;
@@ -344,7 +346,7 @@ public partial class RecipesPage
 
         var contentType = content.ContentType ?? file.ContentType;
         var blobUrl = await Js.InvokeAsync<string>("createBlobUrl", content.Bytes, contentType);
-        _preview = new PreviewState(blobUrl, contentType, file.FileName, file.SizeBytes, file.CreatedAt);
+        _preview = new PreviewState(blobUrl, contentType, file.FileName, file.SizeBytes, file.CreatedAt, file.FileType);
         _previewKey = Guid.NewGuid();
         _previewOpen = true;
     }

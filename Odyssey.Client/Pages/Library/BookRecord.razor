@@ -143,10 +143,14 @@ else
             }
             else
             {
-                <div class="con-files con-tbl-frame odc-scroll">
+                <div class="con-files con-tbl-frame">
                     <OdsInlinePager Items="FileRows.ToList()" Context="pageRows">
                         <OdsFilesTable Files="pageRows"
-                                       TypeFor="@KindMeta"
+                                       Editor="Editor"
+                                       OnUpdated="ApplyFileUpdate"
+                                       OnFileMissing="LoadAsync"
+                                       ReturnFocusFallbackId="@FilesHeadingId"
+                                       FormatFor="OdsTypeRegistries.FileKindOf"
                                        Actions="@FileMenu"
                                        DefaultSort="@(new OdsTableSort("name", OdsSortDirection.Asc))"
                                        OnDelete="@DetachFileAction"

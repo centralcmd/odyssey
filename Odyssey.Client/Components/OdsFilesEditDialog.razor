@@ -1,179 +1,101 @@
 @*
-    OdsFilesEditDialog — the Edit-file dialog for OdsFilesTable
-    (Odyssey Design System · components/FilesTable → FTEditModal).
+    OdsFilesEditDialog — the one dialog that edits a stored file (Odyssey Design System ·
+    components/EditFileDialog): its name, description, document type and the four optional details.
+    These belong to the FILE, so one edit shows everywhere the file is used; the first line of the body
+    says so, and it is the dialog's description. Bytes are immutable: a file is replaced by uploading it
+    again.
 
-    Edits a file's mutable fields: display name + document type (bytes are
-    immutable — you replace a file by re-uploading). When the host supplies
-    Issuers (the contact options, i.e. on account-file surfaces) the dialog
-    grows the document-validity fields — a Valid from / Valid to period, the
-    issue date, and the issuing contact.
+    OdsFilesTable hosts it for every table; the journal file rows open it directly.
 
-    The File-name field is offered on every surface, contract and property
-    documents included. Where the surface's own update verb takes no name (a
-    link row's PUT carries the type and the four validity fields only), the host
-    sends a changed name to PUT /api/files/{id}/metadata beside it.
+    It opens at once on a skeleton and reads the file fresh, because the rows that open it do not all
+    carry every field and an omitted description is cleared by the update. A failure stays in the
+    dialog: on its field when the server names one, else at the top. A file deleted meanwhile leaves
+    only Close.
 
-    RequireType marks the type picker with the obligation * and refuses an empty
-    submit — for a full-replacement update whose enum has no "leave unchanged"
-    value and whose zero member is meaningful (ContractFileType.Signed), so an
-    unsent type can never be defaulted into a claim that a document is the signed
-    copy.
-
-    "Issued by" is the canonical OdsContactSelect like every other contact field,
-    so it searches, shows each candidate's type glyph, and — with OnCreateContact
-    (gated on contacts.create) — adds a missing issuer inline rather than sending
-    the user to Contacts mid-edit.
-
-    This replaced the in-row OdsFilesEditPanel: editing runs in the standard
-    modal every other create/edit surface uses, so the files table no longer
-    needs an expandable row to host it. Commits an OdsFileEdit patch through
-    OnSave, which answers whether the host persisted it: the dialog closes (and the
-    table flashes "Saved" on the row) only on true, and stays open with the user's
-    edits on false.
-    Hosts that edit a different field set supply OdsFilesTable.RenderEdit.
+    "Issued by" is a picker only when the contacts are readable; otherwise a sentence, and the issuer is
+    sent back as read, so a person who can't see it never clears it.
 *@
 
-<OdsFormDialog Open="Open" OpenChanged="OpenChanged"
-               Icon="edit" Title="Edit file" Subtitle="@File.Name"
-               SubmitLabel="Save changes" SubmitIcon="check"
+<OdsFormDialog Open="Open" OpenChanged="OnOpenChangedAsync"
+               Icon="edit" Title="Edit file" Subtitle="@FileName"
+               SubmitLabel="@(_saving ? "Saving…" : "Save changes")" SubmitIcon="check"
+               SubmitDisabled="@(_phase != Phase.Ready)" ShowSubmit="@(_phase != Phase.Missing)"
+               CancelLabel="@(_phase == Phase.Missing ? "Close" : "Cancel")"
+               RequiredLegend="@(_phase == Phase.Ready)"
+               DescribedById="@NoteId" InitialFocus="OdsModalInitialFocus.Dialog"
+               ReturnFocusToId="@ReturnFocusToId"
                OnSubmit="SubmitAsync">
-    <OdsField Label="File name" @bind-Value="_name" Required="true" AutoFocus="true"
-              Error="@(_touched && !_valid ? "File name is required." : null)" />
-    <OdsSelect Label="Document type" @bind-Value="_kind" Options="Kinds" Placeholder="Select type…"
-               Required="RequireType"
-               Error="@(_touched && _typeMissing ? "Pick the document type." : null)" />
-    @if (ShowValidity)
-    {
-        @* Error/ErrorText splat straight onto MudDatePicker, the same shape every other dated
-           dialog in the client uses. *@
-        <OdsDatePicker Label="Valid from" @bind-Value="_validFrom" Max="_validTo"
-                       Error="@(YearError(_validFrom) is not null)" ErrorText="@YearError(_validFrom)" />
-        <OdsDatePicker Label="Valid to" @bind-Value="_validTo" Min="_validFrom"
-                       Error="@(YearError(_validTo) is not null)" ErrorText="@YearError(_validTo)" />
-        @if (_rangeBad)
+    <div class="odc-editfile" id="@BodyId">
+        <OdsLiveAnnouncer Message="@(_phase == Phase.Loading ? "Loading file details" : string.Empty)" />
+        @if (_phase == Phase.Missing)
         {
-            <div class="odc-rec-edit-err">“Valid to” can’t be before “Valid from”.</div>
+            <div class="odc-editfile-top" id="@MissingId" tabindex="-1">
+                <OdsAlert Severity="Severity.Error" Live="OdsAlertLive.None">This file no longer exists.</OdsAlert>
+            </div>
         }
-        <OdsDatePicker Label="Issued" @bind-Value="_issuedAt"
-                       Error="@(YearError(_issuedAt) is not null)" ErrorText="@YearError(_issuedAt)" />
-        <OdsContactSelect Label="Issued by" @bind-Value="_issuedBy"
-                          Options="_issuerOptions"
-                          AllowCreate="@(OnCreateContact is not null)" OnCreate="CreateContactOption" />
-    }
+        else
+        {
+            <p class="odc-editfile-note" id="@NoteId">Changes are saved right away and show everywhere this file is used.</p>
+        }
+        @if (_phase == Phase.Failed)
+        {
+            <div class="odc-editfile-top" role="alert">
+                <OdsAlert Severity="Severity.Error" Live="OdsAlertLive.None">Couldn’t load this file’s details.</OdsAlert>
+                <span><OdsButton Variant="OdsButtonVariant.Outlined" Icon="refresh" id="@RetryId" OnClick="RetryAsync">Try again</OdsButton></span>
+            </div>
+        }
+        @if (_phase == Phase.Loading)
+        {
+            <div class="odc-editfile-skel" aria-hidden="true">
+                @for (var i = 0; i < 5; i++)
+                {
+                    <OdsSkeleton Variant="OdsSkeletonVariant.Block" Height="@(i == 1 ? "76px" : "44px")" />
+                }
+            </div>
+        }
+        @if (_phase == Phase.Ready)
+        {
+            @if (_top is not null)
+            {
+                <div class="odc-editfile-top" role="alert" @key="_topKey">
+                    <OdsAlert Severity="Severity.Error" Live="OdsAlertLive.None">@_top</OdsAlert>
+                </div>
+            }
+            @* Every ErrorIsAlert below is off: focus moves to the first field in error, whose description is read there. *@
+            <OdsField Label="File name" Value="@_name" ValueChanged="@(v => { _name = v; Clear(OdsFileField.Name); })"
+                      Required="true" MaxLength="MaxFileName" InputId="@FieldId(OdsFileField.Name)"
+                      Error="@ErrorOf(OdsFileField.Name)" />
+            <OdsNoteField Label="Description" Value="@_description"
+                          ValueChanged="@(v => { _description = v; Clear(OdsFileField.Description); })"
+                          MaxLength="MaxDescription" Rows="2" Id="@FieldId(OdsFileField.Description)"
+                          Error="@ErrorOf(OdsFileField.Description)" ErrorIsAlert="false" />
+            <OdsFileTypeSelect Label="Document type" Value="@_fileType"
+                               ValueChanged="@(v => { _fileType = v; Clear(OdsFileField.FileType); })"
+                               Required="true" Id="@FieldId(OdsFileField.FileType)"
+                               Error="@ErrorOf(OdsFileField.FileType)" ErrorIsAlert="false" />
+            <div class="odc-editfile-grid">
+                <OdsDateField Label="Valid from" Value="_validFrom" Id="@FieldId(OdsFileField.ValidFrom)"
+                              ValueChanged="@(v => { _validFrom = v; Clear(OdsFileField.ValidFrom); })"
+                              Error="@ErrorOf(OdsFileField.ValidFrom)" ErrorIsAlert="false" />
+                <OdsDateField Label="Valid to" Value="_validTo" Id="@FieldId(OdsFileField.ValidTo)"
+                              ValueChanged="@(v => { _validTo = v; Clear(OdsFileField.ValidTo); })"
+                              Error="@ErrorOf(OdsFileField.ValidTo)" ErrorIsAlert="false" />
+                <OdsDateField Label="Issued" Value="_issuedAt" Id="@FieldId(OdsFileField.IssuedAt)"
+                              ValueChanged="@(v => { _issuedAt = v; Clear(OdsFileField.IssuedAt); })"
+                              Error="@ErrorOf(OdsFileField.IssuedAt)" ErrorIsAlert="false" />
+                @if (CanPickIssuer)
+                {
+                    <OdsContactSelect Label="Issued by" Value="@_issuedBy" Id="@FieldId(OdsFileField.IssuedBy)"
+                                      ValueChanged="@(v => { _issuedBy = v; Clear(OdsFileField.IssuedBy); })"
+                                      Contacts="Editor.Contacts" FailedCreateId="@Editor.FailedContact?.TempId"
+                                      AllowCreate="@(Editor.CreateContact is not null)" OnCreate="Editor.CreateContact"
+                                      Error="@ErrorOf(OdsFileField.IssuedBy)" ErrorIsAlert="_issuerAlert" />
+                }
+                else
+                {
+                    <p class="odc-editfile-issuer">@IssuerSentence</p>
+                }
+            </div>
+        }
+    </div>
 </OdsFormDialog>
-
-@code {
-    [Parameter, EditorRequired] public OdsFilesRow File { get; set; } = default!;
-
-    /// <summary>Dialog visibility. Bindable via @bind-Open.</summary>
-    [Parameter] public bool Open { get; set; }
-
-    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
-
-    /// <summary>Document-type options for the picker.</summary>
-    [Parameter, EditorRequired] public IReadOnlyList<OdsOption> Kinds { get; set; } = [];
-
-    /// <summary>
-    /// Mark the document-type picker with the obligation <c>*</c> and refuse an empty submit.
-    /// Default <see langword="false"/>.
-    /// </summary>
-    [Parameter] public bool RequireType { get; set; }
-
-    /// <summary>Issuing-contact options. When non-null the document-validity fields are shown.</summary>
-    [Parameter] public IReadOnlyList<OdsOption>? Issuers { get; set; }
-
-    /// <summary>
-    /// Create a contact from the Issued-by picker's inline create rows and return the option to
-    /// select: <c>(name, kind) =&gt; option</c>. Supplying it turns the create rows on — gate it on
-    /// the host's <c>contacts.create</c> claim.
-    /// </summary>
-    [Parameter] public Func<string, string, OdsOption?>? OnCreateContact { get; set; }
-
-    /// <summary>
-    /// Commit the edit patch (an <see cref="OdsFileEdit"/>) and answer whether it was saved. On
-    /// <see langword="false"/> the dialog stays open with the user's edits intact (issue #252).
-    /// </summary>
-    [Parameter] public Func<object?, Task<bool>>? OnSave { get; set; }
-
-    private string _name = string.Empty;
-    private string _kind = string.Empty;
-    private DateTime? _validFrom;
-    private DateTime? _validTo;
-    private DateTime? _issuedAt;
-    private string? _issuedBy;
-    private bool _touched;
-
-    private bool ShowValidity => Issuers is not null;
-
-    // Issuers created here, ahead of the host's option refresh, so the picker keeps resolving the
-    // value it was just handed.
-    private readonly List<OdsOption> _created = [];
-
-    private IReadOnlyList<OdsOption> _issuerOptions => _created.Count == 0
-        ? Issuers ?? []
-        : [.. _created.Where(c => (Issuers ?? []).All(o => o.Value != c.Value)), .. Issuers ?? []];
-
-    private OdsOption? CreateContactOption(string text, string kind)
-    {
-        var option = OnCreateContact?.Invoke(text, kind);
-        if (option is not null)
-        {
-            _created.Add(option);
-        }
-        return option;
-    }
-
-    private bool _valid => !string.IsNullOrWhiteSpace(_name);
-
-    private bool _typeMissing => RequireType && string.IsNullOrWhiteSpace(_kind);
-
-    private bool _rangeBad => _validFrom is not null && _validTo is not null && _validTo < _validFrom;
-
-    /// <summary>
-    /// The storable range of the <c>datetime</c> column each date lands in. A year outside it is
-    /// refused here as the service refuses it — by the column's limit, not by any judgement about
-    /// plausible document dates — so a fat-fingered year is caught on the field rather than being a
-    /// round trip for a per-field 400.
-    /// </summary>
-    private const int MinStorableYear = 1000;
-
-    private const int MaxStorableYear = 9999;
-
-    private static string? YearError(DateTime? value) =>
-        value is { } date && (date.Year < MinStorableYear || date.Year > MaxStorableYear)
-            ? $"Enter a year between {MinStorableYear} and {MaxStorableYear}."
-            : null;
-
-    private bool _anyYearBad =>
-        YearError(_validFrom) is not null || YearError(_validTo) is not null || YearError(_issuedAt) is not null;
-
-    protected override void OnInitialized()
-    {
-        _name = File.Name;
-        _kind = File.Kind;
-        _validFrom = File.ValidFrom;
-        _validTo = File.ValidTo;
-        _issuedAt = File.IssuedAt;
-        _issuedBy = File.IssuedBy?.ToString();
-    }
-
-    // Validation surfaces on submit rather than disabling the button, so the reason a save
-    // didn't happen is stated on the field instead of being left to guesswork.
-    private async Task<bool> SubmitAsync()
-    {
-        _touched = true;
-        if (!_valid || _typeMissing || _rangeBad || _anyYearBad)
-        {
-            return false;
-        }
-
-        var patch = new OdsFileEdit(_name.Trim(), _kind)
-        {
-            ValidFrom = _validFrom,
-            ValidTo = _validTo,
-            IssuedAt = _issuedAt,
-            IssuedBy = Guid.TryParse(_issuedBy, out var id) ? id : null,
-        };
-        return OnSave is null || await OnSave(patch);
-    }
-}

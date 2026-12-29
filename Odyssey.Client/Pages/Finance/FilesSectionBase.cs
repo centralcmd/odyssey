@@ -2,22 +2,18 @@ using Odyssey.Client.Components;
 using Odyssey.ApiClient;
 using Odyssey.ApiClient.Resources;
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.JSInterop;
 using MudBlazor;
-using Odyssey.Dtos;
-using Odyssey.Dtos.Application;
 using Odyssey.Client.Services;
 using Odyssey.Dtos.Finance;
 
 namespace Odyssey.Client.Pages.Finance;
 
 /// <summary>
-/// Shared upload / load / preview / download / detach machinery for the file
-/// collapsibles on account and transaction detail panels. Subclasses supply the
-/// markup (the DS shell + row layout) and the handful of type-specific hooks:
-/// the API path, the parent noun, how to read a row's metadata, how to attach an
-/// uploaded blob, and how to surface a preview.
+/// Shared load / preview / download / detach machinery for the file sections on account and
+/// transaction detail panels. Subclasses supply the markup and the type-specific hooks: the
+/// API path, the parent noun, how to read a row's metadata and how to surface a preview.
+/// Attaching belongs to the host's <i>Attach documents</i> action, editing to the shared table.
 /// </summary>
 public abstract class FilesSectionBase<TFile> : ComponentBase
 {
@@ -25,34 +21,24 @@ public abstract class FilesSectionBase<TFile> : ComponentBase
     [Inject] protected ISnackbar Snackbar { get; set; } = default!;
     [Inject] protected IJSRuntime JsRuntime { get; set; } = default!;
     [Inject] protected IClipboardService Clipboard { get; set; } = default!;
-    [Inject] protected IUploadLimitsCache UploadLimits { get; set; } = default!;
+    [Inject] protected IFileDetailsEditor Editor { get; set; } = default!;
 
-    [Parameter] public bool CanUpload { get; set; }
     [Parameter] public bool CanDelete { get; set; }
     [Parameter] public bool CanDownload { get; set; }
+
+    /// <summary>The id of the section's heading, where focus goes when the file being edited turns out to be gone.</summary>
+    [Parameter] public string? HeadingId { get; set; }
 
     protected OdsConfirm confirm = default!;
     protected List<TFile> items = [];
     protected bool isLoading;
-    protected bool isUploading;
     protected readonly HashSet<Guid> deletingFiles = [];
     protected readonly HashSet<Guid> downloadingFiles = [];
     protected readonly HashSet<Guid> previewingFiles = [];
 
-    protected const int MaxFileCount = 64;
-
-    /// <summary>
-    /// The admin-editable upload cap (issue #421 Wave 4). Held as a field rather than read per call
-    /// because the derived sections state it in their rendered hint text as well as enforcing it.
-    /// Seeded with the shipped fallback so a first render that beats the fetch still shows a sane
-    /// number. Matches this file's existing plain-camelCase protected fields (`items`, `isLoading`).
-    /// </summary>
-    protected UploadLimitsDto uploadLimits = UploadLimitsCache.Fallback;
-    private static readonly string[] AllowedExtensions = [".pdf", ".jpg", ".jpeg", ".png"];
     private static readonly string[] PreviewableContentTypes =
         ["image/jpeg", "image/jpg", "image/png", "image/gif", "image/webp", "application/pdf"];
 
-    /// <summary>The collection endpoint for this parent, e.g. <c>api/accounts/{id}/files</c>.</summary>
     /// <summary>Loads this parent's attachments through its own typed client.</summary>
     protected abstract Task<ApiResult<List<TFile>>> ListFilesAsync();
 
@@ -64,9 +50,6 @@ public abstract class FilesSectionBase<TFile> : ComponentBase
 
     /// <summary>Reads the shared metadata off a row of the concrete file type.</summary>
     protected abstract ExistingFileMetadata MetadataOf(TFile file);
-
-    /// <summary>Attaches a freshly uploaded blob to this parent with the selected file type.</summary>
-    protected abstract Task AttachAsync(Guid fileMetadataId);
 
     /// <summary>Builds and opens the concrete preview dialog once a blob URL is ready.</summary>
     protected abstract void ShowPreview(TFile file, string blobUrl, string contentType);
@@ -83,7 +66,6 @@ public abstract class FilesSectionBase<TFile> : ComponentBase
             return;
         }
 
-        uploadLimits = await UploadLimits.GetAsync();
         await LoadFilesAsync();
     }
 
@@ -94,89 +76,8 @@ public abstract class FilesSectionBase<TFile> : ComponentBase
         isLoading = false;
     }
 
-    protected async Task UploadFilesAsync(IReadOnlyList<IBrowserFile>? files)
-    {
-        if (files is null || files.Count == 0)
-        {
-            return;
-        }
-
-        // Re-read on each upload, not just at init: a long-lived page could otherwise enforce a cap
-        // an administrator changed minutes ago.
-        uploadLimits = await UploadLimits.GetAsync();
-
-        var valid = new List<IBrowserFile>();
-        foreach (var file in files)
-        {
-            var ext = Path.GetExtension(file.Name).ToLowerInvariant();
-            if (!AllowedExtensions.Contains(ext))
-            {
-                Snackbar.Add($"{file.Name}: unsupported type. Allowed: .pdf, .jpg, .jpeg, .png", Severity.Warning);
-                continue;
-            }
-            if (file.Size > uploadLimits.MaxUploadBytes)
-            {
-                Snackbar.Add($"{file.Name}: exceeds the {uploadLimits.MaxUploadMegabytes} MB limit.", Severity.Warning);
-                continue;
-            }
-            valid.Add(file);
-        }
-
-        if (items.Count + valid.Count > MaxFileCount)
-        {
-            Snackbar.Add($"Cannot exceed {MaxFileCount} files per {EntityNoun}.", Severity.Warning);
-            valid = valid.Take(MaxFileCount - items.Count).ToList();
-        }
-
-        if (valid.Count == 0)
-        {
-            return;
-        }
-
-        isUploading = true;
-        var uploaded = 0;
-        var perFile = new List<string>();
-        try
-        {
-            for (var i = 0; i < valid.Count; i++)
-            {
-                var file = valid[i];
-                // Every finance surface uploads to the finance area (issue #449); placement only.
-                var result = await Files.UploadAsync(file.ToApiUpload(uploadLimits.MaxUploadBytes), FileUploadArea.Finance);
-                if (!result.IsSuccess)
-                {
-                    // 507 / 503 / 429 stop the batch. This section keeps no list of picked files, so the one toast says
-                    // to pick the rest again (issue #449 §3.2).
-                    var stop = UploadFailureText.StopOf(result.Status);
-                    if (stop != UploadStop.None)
-                    {
-                        Snackbar.Add(UploadFailureText.Stopped(stop, valid.Count - i, result.RetryAfter, pickAgain: true), Severity.Error,
-                            o => o.RequireInteraction = true);
-                        break;
-                    }
-
-                    perFile.Add(UploadFailureText.PerFile(result.Status, result.Problem?.Detail, file.Name, uploadLimits.MaxUploadMegabytes));
-                    continue;
-                }
-
-                try
-                { await AttachAsync(result.Value!.Id); uploaded++; }
-                catch (Exception ex) { perFile.Add(UploadFailureText.Clean(ex.Message)); }
-            }
-
-            if (perFile.Count > 0)
-            {
-                Snackbar.Add(UploadFailureText.Several(perFile, itemised: perFile.Count <= 3), Severity.Error, o => o.RequireInteraction = true);
-            }
-
-            if (uploaded > 0)
-            {
-                Snackbar.Add($"{uploaded} file(s) uploaded successfully.", Severity.Success);
-                await LoadFilesAsync();
-            }
-        }
-        finally { isUploading = false; }
-    }
+    /// <summary>A file edited here or elsewhere: the held copies follow, with no re-read.</summary>
+    protected void ApplyUpdate(FileMetadataResponse updated) => items.Select(MetadataOf).Apply(updated);
 
     protected async Task PreviewFileAsync(TFile file)
     {

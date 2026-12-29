@@ -48,6 +48,11 @@ internal static class CalendarLinkVisibility
                 file.ContentType = null;
                 file.SizeBytes = null;
                 file.UploadedAtUtc = null;
+                file.FileType = null;
+                file.ValidFrom = null;
+                file.ValidTo = null;
+                file.IssuedAt = null;
+                file.IssuedBy = null;
             }
         }
 

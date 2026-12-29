@@ -39,10 +39,14 @@
       duplicating the state in text would make every row announce twice.
     • The keyboard contract is OdsPopupMenu's single-choice mode plus the typeahead here —
       ↑/↓ on the trigger (or its own Enter/Space click) opens and focuses the selected option;
-      ↑/↓/Home/End rove; typeahead jumps; Enter/Space select (natively, the options are
+      ↑/↓/Home/End rove; typeahead jumps, and Space is a character of it while it runs, so
+      "tax return" does not pick Tax; Enter/Space otherwise select (natively, the options are
       buttons); Esc, Tab and Shift+Tab close and restore focus to the trigger. Focus
       roves for real (odsFocusById) rather than via aria-activedescendant, matching the design
       system and OdsMoneyField.
+
+    The trigger's name holds the chosen type as well as the label: a <label for> alone would replace
+    the button's own text, and the chosen type would never be read.
 
     The trigger is not in MudMenu's ActivatorContent, which MudMenu wraps in a
     <div tabindex="0" role="button">: that would nest this button inside a second "button", with two
@@ -57,7 +61,7 @@
 @inject IJSRuntime Js
 
 <OdsFieldShell Label="@Label" HtmlFor="@FieldId" Required="@Required"
-               Help="@Help" Error="@Error" Class="@Class">
+               Help="@Help" Error="@Error" ErrorIsAlert="@ErrorIsAlert" Class="@Class">
     <div class="odc-typesel">
     @* AnchorOrigin/TransformOrigin + MudBlazor's default FlipOnOpen overflow behaviour flip the
        popover above the trigger when there isn't room below; MaxHeight caps it (DS Select/TypeSelect
@@ -70,7 +74,8 @@
                   @ref="_popup"
                   TriggerId="@FieldId"
                   TriggerClass="@TriggerClass"
-                  AriaLabel="@AriaLabel"
+                  AriaLabel="@TriggerName"
+                  PanelLabel="@(AriaLabel ?? Label)"
                   AriaDescribedBy="@DescribedBy"
                   AriaInvalid="@(!string.IsNullOrEmpty(Error))"
                   AnchorOrigin="Origin.BottomCenter"
@@ -147,7 +152,7 @@
                 role="menuitemradio"
                 aria-checked="@(on ? "true" : "false")"
                 tabindex="-1"
-                @onclick="@(() => PickAsync(option))"
+                @onclick="@(e => OnOptionClickAsync(e, option))"
                 @onkeydown="@(e => OnOptionKeyAsync(e, option))">
             <span class="mud-menu-item-text odc-typesel-item @(on ? "selected" : null)">
                 <span class="@OdsIconFont.Class(option.Icon) odc-opt-icon" style="color:@(OdsGlyphInk.Glyph(option.Color))" aria-hidden="true">@option.Icon</span>

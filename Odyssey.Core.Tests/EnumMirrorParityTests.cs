@@ -37,11 +37,10 @@ public class EnumMirrorParityTests
     /// </summary>
     private static readonly HashSet<string> LegacyMirroredPairs =
     [
-        "AccountFileType", "AccountType", "BudgetCategoryType", "CandidateTransactionReviewStatus", "ContractEventSource",
-        "ContractEventType", "ContractFileType", "ContractPartyRole", "ContractType", "DaysOfWeekFlags",
-        "FileAnalysisJobStatus", "FileAnalysisMatchStatus", "Interval", "MatchMethod", "PropertyEventType",
-        "PropertyFileType", "RecurrenceFrequency", "TaxStatementFileType", "TermDirection", "TermValueUnit",
-        "TransactionFileType",
+        "AccountType", "BudgetCategoryType", "CandidateTransactionReviewStatus", "ContractEventSource",
+        "ContractEventType", "ContractPartyRole", "ContractType", "DaysOfWeekFlags", "FileAnalysisJobStatus",
+        "FileAnalysisMatchStatus", "Interval", "MatchMethod", "PropertyEventType", "RecurrenceFrequency",
+        "TermDirection", "TermValueUnit",
     ];
 
     [Fact]
@@ -78,11 +77,7 @@ public class EnumMirrorParityTests
         MapsterConfig.Register();
 
         RoundTrips<Context.AccountType, Dtos.Finance.AccountType>();
-        RoundTrips<Context.AccountFileType, Dtos.Finance.AccountFileType>();
         RoundTrips<Context.BudgetCategoryType, Dtos.Finance.BudgetCategoryType>();
-        RoundTrips<Context.TransactionFileType, Dtos.Finance.TransactionFileType>();
-        RoundTrips<Context.TaxStatementFileType, Dtos.Finance.TaxStatementFileType>();
-        RoundTrips<Context.PropertyFileType, Dtos.Finance.PropertyFileType>();
         RoundTrips<Context.TermValueUnit, Dtos.Finance.TermValueUnit>();
         RoundTrips<Context.Interval, Dtos.Finance.Interval>();
     }
@@ -95,8 +90,6 @@ public class EnumMirrorParityTests
         // Retired ordinals: AccountType 6 (Property) and Interval 4 (Quarterly).
         Assert.Equal(Dtos.Finance.AccountType.Unknown, ((Context.AccountType)6).Adapt<Dtos.Finance.AccountType>());
         Assert.Equal(Dtos.Finance.Interval.OneTime, ((Context.Interval)4).Adapt<Dtos.Finance.Interval>());
-        Assert.Equal(Dtos.Finance.AccountFileType.Other, ((Context.AccountFileType)999).Adapt<Dtos.Finance.AccountFileType>());
-        Assert.Equal(Context.TransactionFileType.Other, ((Dtos.Finance.TransactionFileType)999).Adapt<Context.TransactionFileType>());
         Assert.Equal(Dtos.Finance.BudgetCategoryType.Expense, ((Context.BudgetCategoryType)999).Adapt<Dtos.Finance.BudgetCategoryType>());
     }
 

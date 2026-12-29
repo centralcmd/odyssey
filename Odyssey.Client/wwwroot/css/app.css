@@ -609,9 +609,8 @@ html:not([data-theme='dark']) { --user-text-l: min(l, 0.48); }
 .afm-meta-toggle:hover { border-color: var(--mud-palette-primary); color: var(--mud-palette-text-primary); }
 .afm-meta-toggle.on { border-color: var(--mud-palette-primary); color: var(--mud-palette-primary); }
 .afm-meta { margin-top: 10px; width: 100%; }
-.afm-meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.afm-meta-err { margin-top: 6px; font: var(--fw-regular) var(--fs-caption)/1.4 var(--font-sans); color: var(--mud-palette-error); }
-@media (max-width: 600px) { .afm-meta-grid { grid-template-columns: 1fr; } }
+.afm-meta-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+@media (max-width: 600px) { .afm-meta-grid { grid-template-columns: minmax(0, 1fr); } }
 
 /* ════════════════════════════════════════════════════════════════════
    Add-transaction modal (.atm-*) — built on the shared .aam-* shell.

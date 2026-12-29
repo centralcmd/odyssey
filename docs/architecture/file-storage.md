@@ -132,3 +132,33 @@ lives in the module-neutral `Odyssey.Core/FileStorage/Files/`. Rules that are ea
   the batch, anything else is the file's own; inside a dialog the alert line is the only failure channel.
 - **Finance must not gain a `using Odyssey.Core.Journal`.** Three files that predate the rule are allow-listed
   in the lint; the list may only shrink.
+
+**A file's document details are stored once, on `FileMetadata`** (issue #792): `FileType` (required, default `Other`),
+`ValidFrom`, `ValidTo`, `IssuedAt` and `IssuedBy` (a contact, `SET NULL`). Every record the file is attached to reads the
+same values. Rules that are easy to get backwards:
+
+- **An attachment carries the file id and nothing about the document.** A type or date on a link table, an attach request
+  or a per-record `PUT …/files/{fileId}` would bring back two answers to one question. What stays on a link is what is
+  true of the link: who attached it and when.
+- **`Odyssey.Dtos.FileType` is the one list, everywhere.** Its ordinals are stored: append, never reorder or reuse. A place
+  that should offer fewer types narrows its picker, not the enum.
+- **One write path**: `POST /api/files` (five optional form fields) and `PUT /api/files/{id}/metadata`. There `details`
+  absent or null leaves the stored values alone; present, it replaces all five. The gate is `files.create` / `files.update`,
+  never the claim of the record the file hangs on, so anyone who may edit files may set any type, `Statement` included.
+- **`Statement` still gates AI analysis**, and the type is read when the job runs as well as when it is queued.
+- **A read returns the issuer's id, never the name**; the name needs `contacts.read`, so a client that cannot read contacts
+  says so and sends the stored id back unchanged.
+- **Every saved change to the details writes one log line**: user id, file id and the changed fields, no name or description.
+- **Photos and contact images have no details**: photos are not Files-store rows, and an avatar's row keeps the defaults.
+
+In the client (issue #794):
+
+- **`IFileDetailsEditor` is the only editor.** Every files surface hands one to `OdsFilesTable` or `JournalFileRows`, which
+  own the *Edit file* dialog. *Edit* follows `files.update` + `files.read`, so it shows on a record the user may not change.
+- **`FileUpdateFeed` carries a save to every other copy on the page.** A surface that keeps its own copy of a file applies
+  the update to it; it does not reload.
+- **Attaching a stored file never edits it.** The type guess and the detail fields exist only for a new upload, which sends
+  them with the bytes.
+- **The issuer is contact data.** Without `contacts.read` no contact request is made and the row reads *Contact hidden*;
+  a failed contact read is said in place, without a toast.
+- **"Type" is the document type; the media type is "Format"**, a column only where files of many formats meet.

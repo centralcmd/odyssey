@@ -37,6 +37,7 @@ public sealed class TransactionDetailPanelTests : IAsyncLifetime
         ctx.Services.AddSingleton(Mock.Of<ITransactionsApiClient>());
         ctx.Services.AddSingleton(Mock.Of<IFilesApiClient>());
         ctx.Services.AddSingleton(Mock.Of<IClipboardService>());
+        ctx.Services.AddFileDetails();
     }
 
     public Task InitializeAsync() => Task.CompletedTask;

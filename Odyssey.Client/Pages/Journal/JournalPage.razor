@@ -116,6 +116,7 @@
                                   Weather="WeatherLoader.Get(e.JournalEntryId)"
                                   WeatherAttribution="WeatherLoader.Attribution"
                                   OnFilesOpened="@(() => LoadAttachmentsAsync(e))"
+                                  OnFileGone="@(_ => RefreshAttachmentsAsync(e))"
                                   OnOpenPhoto="@(id => OpenPhoto(e, id))"
                                   OnToggleFavourite="FavouriteCallback"
                                   OnRemoveFile="@(_canUpdate ? EventCallback.Factory.Create<Guid>(this, fileId => RemoveAttachmentAsync(e, fileId)) : null)" />

@@ -4,8 +4,6 @@ using Odyssey.Core.Finance;
 using Odyssey.Context;
 using Odyssey.Dtos.Finance;
 using Xunit;
-using ContextAccountFileType = Odyssey.Context.AccountFileType;
-using DtoAccountFileType = Odyssey.Dtos.Finance.AccountFileType;
 using DtoAccountType = Odyssey.Dtos.Finance.AccountType;
 using FinanceDtos = Odyssey.Dtos.Finance;
 using Context = Odyssey.Context;
@@ -342,144 +340,6 @@ public class AccountServiceTests
     }
 
     [Fact]
-    public async Task AttachFileToAccount_DefaultsToOtherFileType()
-    {
-        await using var context = TestContextFactory.Create();
-        var service = new AccountService(context, TestContextFactory.EmptyContactLookup());
-
-        var account = await service.Create(new NewAccount
-        {
-            Name = "Default Type",
-            Description = "",
-            AccountType = DtoAccountType.CheckingAccount,
-            Archived = false,
-        });
-
-        var result = await service.AttachFileToAccount(account.AccountId, Guid.NewGuid(), "user-1");
-
-        Assert.NotNull(result);
-        Assert.Equal(DtoAccountFileType.Other, result!.FileType);
-    }
-
-    [Fact]
-    public async Task AttachFileToAccount_PersistsValidityMetadata()
-    {
-        await using var context = TestContextFactory.Create();
-        await using var journal = TestContextFactory.CreateJournal();
-        var service = new AccountService(context, TestContextFactory.ContactLookup(journal));
-
-        var account = await service.Create(new NewAccount
-        {
-            Name = "Insured",
-            Description = "",
-            AccountType = DtoAccountType.OtherAsset,
-            Archived = false,
-        });
-
-        var issuer = new Contact { ExternalUid = $"urn:uuid:{Guid.NewGuid()}", NormalizedName = "ACME INSURANCE", Type = ContactType.Organization, OrganizationDetails = new() { LegalName = "Acme Insurance" } };
-        journal.Contacts.Add(issuer);
-        await journal.SaveChangesAsync();
-
-        var validFrom = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-        var validTo = new DateTime(2026, 12, 31, 0, 0, 0, DateTimeKind.Utc);
-        var issuedAt = new DateTime(2025, 12, 15, 0, 0, 0, DateTimeKind.Utc);
-
-        var result = await service.AttachFileToAccount(account.AccountId, Guid.NewGuid(), "user-1",
-            DtoAccountFileType.InsurancePolicy,
-            new AttachAccountFileRequest
-            {
-                FileId = Guid.NewGuid(),
-                FileType = DtoAccountFileType.InsurancePolicy,
-                ValidFrom = validFrom,
-                ValidTo = validTo,
-                IssuedAt = issuedAt,
-                IssuedBy = issuer.ContactId,
-            });
-
-        Assert.NotNull(result);
-        Assert.Equal(DtoAccountFileType.InsurancePolicy, result!.FileType);
-        Assert.Equal(validFrom, result.ValidFrom);
-        Assert.Equal(validTo, result.ValidTo);
-        Assert.Equal(issuedAt, result.IssuedAt);
-        Assert.Equal(issuer.ContactId, result.IssuedBy);
-    }
-
-    [Fact]
-    public async Task AttachFileToAccount_WithUnknownIssuer_Throws()
-    {
-        await using var context = TestContextFactory.Create();
-        var service = new AccountService(context, TestContextFactory.EmptyContactLookup());
-
-        var account = await service.Create(new NewAccount
-        {
-            Name = "Bad Issuer",
-            Description = "",
-            AccountType = DtoAccountType.OtherAsset,
-            Archived = false,
-        });
-
-        await Assert.ThrowsAsync<DomainValidationException>(() =>
-            service.AttachFileToAccount(account.AccountId, Guid.NewGuid(), "user-1",
-                DtoAccountFileType.InsurancePolicy,
-                new AttachAccountFileRequest
-                {
-                    FileId = Guid.NewGuid(),
-                    FileType = DtoAccountFileType.InsurancePolicy,
-                    IssuedBy = Guid.NewGuid(),
-                }));
-    }
-
-    [Fact]
-    public async Task UpdateAccountFileType_UpdatesValidityMetadata()
-    {
-        await using var context = TestContextFactory.Create();
-        var service = new AccountService(context, TestContextFactory.EmptyContactLookup());
-
-        var account = await service.Create(new NewAccount
-        {
-            Name = "Update Validity",
-            Description = "",
-            AccountType = DtoAccountType.OtherAsset,
-            Archived = false,
-        });
-
-        var fileId = Guid.NewGuid();
-        await service.AttachFileToAccount(account.AccountId, fileId, "user-1", DtoAccountFileType.Warranty);
-
-        var validTo = new DateTime(2030, 6, 1, 0, 0, 0, DateTimeKind.Utc);
-        var updated = await service.UpdateAccountFileType(account.AccountId, fileId,
-            new UpdateAccountFileRequest { FileType = DtoAccountFileType.Warranty, ValidTo = validTo });
-
-        Assert.True(updated);
-        Assert.Equal(validTo, Assert.Single(context.AccountFiles).ValidTo);
-    }
-
-    [Theory]
-    [InlineData(DtoAccountFileType.Message)]
-    [InlineData(DtoAccountFileType.Statement)]
-    [InlineData(DtoAccountFileType.Contract)]
-    [InlineData(DtoAccountFileType.Tax)]
-    [InlineData(DtoAccountFileType.Other)]
-    public async Task AttachFileToAccount_PersistsEachFileType(DtoAccountFileType fileType)
-    {
-        await using var context = TestContextFactory.Create();
-        var service = new AccountService(context, TestContextFactory.EmptyContactLookup());
-
-        var account = await service.Create(new NewAccount
-        {
-            Name = "Typed Files",
-            Description = "",
-            AccountType = DtoAccountType.CheckingAccount,
-            Archived = false,
-        });
-
-        var result = await service.AttachFileToAccount(account.AccountId, Guid.NewGuid(), "user-1", fileType);
-
-        Assert.NotNull(result);
-        Assert.Equal(fileType, result!.FileType);
-    }
-
-    [Fact]
     public async Task AttachFileToAccount_Twice_IsAConflict_AndStoresOneLink()
     {
         await using var context = TestContextFactory.Create();
@@ -548,49 +408,6 @@ public class AccountServiceTests
         });
 
         var result = await service.DetachFileFromAccount(account.AccountId, Guid.NewGuid());
-
-        Assert.False(result);
-    }
-
-    [Fact]
-    public async Task UpdateAccountFileType_ChangesType()
-    {
-        await using var context = TestContextFactory.Create();
-        var service = new AccountService(context, TestContextFactory.EmptyContactLookup());
-
-        var account = await service.Create(new NewAccount
-        {
-            Name = "Retype",
-            Description = "",
-            AccountType = DtoAccountType.CheckingAccount,
-            Archived = false,
-        });
-        var fileId = Guid.NewGuid();
-        await service.AttachFileToAccount(account.AccountId, fileId, "user-1", DtoAccountFileType.Other);
-
-        var updated = await service.UpdateAccountFileType(account.AccountId, fileId,
-            new UpdateAccountFileRequest { FileType = DtoAccountFileType.Statement });
-
-        Assert.True(updated);
-        Assert.Equal(ContextAccountFileType.Statement, Assert.Single(context.AccountFiles).FileType);
-    }
-
-    [Fact]
-    public async Task UpdateAccountFileType_ReturnsFalseWhenNotAttached()
-    {
-        await using var context = TestContextFactory.Create();
-        var service = new AccountService(context, TestContextFactory.EmptyContactLookup());
-
-        var account = await service.Create(new NewAccount
-        {
-            Name = "No Association",
-            Description = "",
-            AccountType = DtoAccountType.CheckingAccount,
-            Archived = false,
-        });
-
-        var result = await service.UpdateAccountFileType(account.AccountId, Guid.NewGuid(),
-            new UpdateAccountFileRequest { FileType = DtoAccountFileType.Tax });
 
         Assert.False(result);
     }

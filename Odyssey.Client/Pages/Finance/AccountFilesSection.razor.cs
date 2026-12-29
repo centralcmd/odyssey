@@ -1,5 +1,3 @@
-using Odyssey.Client.Authorization;
-using Odyssey.Dtos.Authorization;
 using Microsoft.AspNetCore.Components;
 using MudBlazor;
 using Odyssey.ApiClient;
@@ -7,7 +5,6 @@ using Odyssey.Client.Components;
 using Odyssey.Client.Models;
 using Odyssey.Client.Services;
 using Odyssey.Dtos.Finance;
-using Odyssey.Dtos.Journal;
 
 namespace Odyssey.Client.Pages.Finance;
 
@@ -21,14 +18,9 @@ public partial class AccountFilesSection
     /// </summary>
     [Parameter] public bool Chrome { get; set; } = true;
     [Parameter] public bool CanAnalyze { get; set; }
-    [Parameter] public bool CanEdit { get; set; }
     [Parameter] public string? AccountName { get; set; }
 
     private bool _isOpen = false;
-    // Bound to OdsFileTypeSelect (the DS picker keys on the enum name).
-    private string _selectedFileType = nameof(AccountFileType.Other);
-    private AccountFileType SelectedFileTypeEnum =>
-        Enum.TryParse<AccountFileType>(_selectedFileType, out var fileType) ? fileType : AccountFileType.Other;
 
     protected override Task<ApiResult<List<ExistingAccountFile>>> ListFilesAsync() =>
         Accounts.ListFilesAsync(AccountId);
@@ -37,13 +29,11 @@ public partial class AccountFilesSection
         Accounts.DetachFileAsync(AccountId, fileId);
     protected override string EntityNoun => "account";
     protected override ExistingFileMetadata MetadataOf(ExistingAccountFile file) => file.FileMetadata;
-    protected override Task AttachAsync(Guid fileMetadataId) =>
-        Files.AttachToAccountAsync(AccountId, fileMetadataId, SelectedFileTypeEnum);
 
     protected override void ShowPreview(ExistingAccountFile file, string blobUrl, string contentType)
     {
         _preview = new PreviewState(blobUrl, contentType, file.FileMetadata.FileName,
-            file.FileMetadata.SizeBytes, file.FileMetadata.UploadedAtUtc, file.FileType, AccountName);
+            file.FileMetadata.SizeBytes, file.FileMetadata.UploadedAtUtc, file.FileMetadata.FileType, AccountName);
         _previewKey = Guid.NewGuid();
         _previewOpen = true;
     }
@@ -77,7 +67,7 @@ public partial class AccountFilesSection
 
     private sealed record PreviewState(
         string BlobUrl, string ContentType, string FileName, long SizeBytes,
-        DateTime UploadedAtUtc, AccountFileType FileType, string? AccountName);
+        DateTime UploadedAtUtc, Odyssey.Dtos.FileType FileType, string? AccountName);
 
     private Task CopyFileId(ExistingAccountFile af) =>
         Clipboard.CopyAsync(af.FileMetadata.Id.ToString(), OdsCopied.Id("File"));
@@ -138,23 +128,9 @@ public partial class AccountFilesSection
     }
 
     // ── OdsFilesTable adapters ──
-    // The shared table reads denormalized rows; the AccountFileType drives the kind
-    // chip + avatar (its registry icon/color/soft), and a row maps back to its file
-    // by id for the kind lookup and the action menu.
-    private IEnumerable<OdsFilesRow> FileRows => items.Select(f => new OdsFilesRow
-    {
-        Id = f.FileMetadata.Id.ToString(),
-        Name = f.FileMetadata.FileName,
-        // The enum key (not the registry label) so the inline edit picker round-trips on it.
-        Kind = f.FileType.ToString(),
-        SizeBytes = f.FileMetadata.SizeBytes,
-        UploadedAtUtc = f.FileMetadata.UploadedAtUtc,
-        ValidFrom = f.ValidFrom,
-        ValidTo = f.ValidTo,
-        IssuedAt = f.IssuedAt,
-        IssuedBy = f.IssuedBy,
-        StatusBadges = AnalysisBadges(f.FileMetadata.FileName, RowStateFor(f)),
-    });
+    // A row maps back to its file by id for the action menu.
+    private IEnumerable<OdsFilesRow> FileRows =>
+        items.Select(f => f.FileMetadata.ToFilesRow(AnalysisBadges(f.FileMetadata.FileName, RowStateFor(f))));
 
     private FileAnalysisRowState RowStateFor(ExistingAccountFile file) =>
         FileAnalysisRowState.For(_resumableByFile.GetValueOrDefault(file.FileMetadata.Id));
@@ -203,35 +179,6 @@ public partial class AccountFilesSection
         return badges;
     }
 
-    // Contacts feed the "Issued by" picker (edit panel) and resolve the issuer
-    // id to a display name in the detail well.
-    private List<ExistingContact> _contacts = [];
-    private IReadOnlyList<OdsOption> _issuerOptions = [];
-
-    private bool _canCreateContact;
-
-    private string? IssuerName(Guid? issuedBy) =>
-        issuedBy is null ? null : _contacts.FirstOrDefault(c => c.ContactId == issuedBy)?.ResolvedDisplayName;
-
-    // Issued-by can add a missing issuer inline. The edit dialog commits its patch synchronously, so
-    // the staged id is awaited and mapped in SaveAsync before the file update is posted.
-    private OdsOption? CreateContactOption(string text, string kind)
-    {
-        var option = ContactCreator.Begin(text, kind);
-        if (option is not null)
-        {
-            _issuerOptions = [.. _issuerOptions, option];
-        }
-
-        return option;
-    }
-
-    private void OnContactCreateFailed(string tempId)
-    {
-        _issuerOptions = [.. _issuerOptions.Where(o => o.Value != tempId)];
-        StateHasChanged();
-    }
-
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
@@ -239,13 +186,6 @@ public partial class AccountFilesSection
         {
             return;
         }
-
-        _contacts = [.. await ReferenceData.ContactsAsync()];
-        _issuerOptions = OdsContactOptions.Active(_contacts);
-
-        var user = await AuthenticationState.GetUserAsync();
-        _canCreateContact = user.HasPermission(PermissionClaims.ContactsCreate);
-        ContactCreator.OnCreateFailed = OnContactCreateFailed;
 
         await LoadResumableMapAsync();
         await LoadAnalysisAvailabilityAsync();
@@ -285,12 +225,6 @@ public partial class AccountFilesSection
     private ExistingAccountFile FileById(string id) =>
         items.First(f => f.FileMetadata.Id.ToString() == id);
 
-    private static OdsFileKindMeta KindMeta(AccountFileType type)
-    {
-        var t = OdsTypeRegistries.AccountFileTypeOf(type);
-        return new OdsFileKindMeta(t.Icon, t.Color, t.Soft);
-    }
-
     // Edit / Delete are owned by the shared table (the Edit-file dialog · OnDelete);
     // the host supplies only the file-specific items.
     private IReadOnlyList<OdsMenuItem> BuildMenu(ExistingAccountFile file)
@@ -307,7 +241,7 @@ public partial class AccountFilesSection
             menu.Add(new OdsMenuItem { Icon = "download", Label = "Download", OnClick = EventCallback.Factory.Create(this, () => DownloadFileAsync(file)) });
         }
 
-        if (CanAnalyze && file.FileType == AccountFileType.Statement)
+        if (CanAnalyze)
         {
             // One matrix decides the chip, these items and the dialog's start mode (issue #445 §3). Job reads are not
             // gated by the analysis switch, so View progress, View result and Resume review open while it is off.
@@ -346,23 +280,29 @@ public partial class AccountFilesSection
             // the settings surface says so — a menu row is not the place for it. The View/Resume items
             // above stay: they only read a job (issue #444 ungated job reads), and in a resumed review
             // Match names and Import get the dialog's own disabled handling.
-            menu.Add(new OdsMenuItem
+            //
+            // It is the one item that depends on the document type: anyone with files.update may retype a statement, and
+            // the reads above still have to reach the analysis that already ran.
+            if (file.FileMetadata.FileType == Odyssey.Dtos.FileType.Statement)
             {
-                Icon = "auto_fix_high",
-                Label = "Analyze",
-                Disabled = !_analysisEnabled,
-                OnClick = EventCallback.Factory.Create(this, () =>
+                menu.Add(new OdsMenuItem
                 {
-                    if (state.OpenJobId is { } running)
+                    Icon = "auto_fix_high",
+                    Label = "Analyze",
+                    Disabled = !_analysisEnabled,
+                    OnClick = EventCallback.Factory.Create(this, () =>
                     {
-                        OpenAnalysis(file, FileAnalysisDialog.StartMode.Progress, null, running, alreadyRunning: true);
-                    }
-                    else
-                    {
-                        OpenAnalysis(file, resumable is not null ? FileAnalysisDialog.StartMode.ReanalyzeConfirm : FileAnalysisDialog.StartMode.Consent, resumable);
-                    }
-                }),
-            });
+                        if (state.OpenJobId is { } running)
+                        {
+                            OpenAnalysis(file, FileAnalysisDialog.StartMode.Progress, null, running, alreadyRunning: true);
+                        }
+                        else
+                        {
+                            OpenAnalysis(file, resumable is not null ? FileAnalysisDialog.StartMode.ReanalyzeConfirm : FileAnalysisDialog.StartMode.Consent, resumable);
+                        }
+                    }),
+                });
+            }
         }
 
         menu.Add(OdsMenuItem.CopyId(EventCallback.Factory.Create(this, () => CopyFileId(file))));
@@ -370,93 +310,6 @@ public partial class AccountFilesSection
         return menu;
     }
 
-    // ── Inline edit + delete (table-owned lifecycle) ──
-    // Edit appears only when CanEdit; the default panel commits an OdsFileEdit
-    // (name + AccountFileType key), persisted via the file-metadata + account-file
-    // endpoints.
-    private EventCallback<OdsRecordSaveEventArgs> SaveAction =>
-        CanEdit ? EventCallback.Factory.Create<OdsRecordSaveEventArgs>(this, HandleSaveAsync) : default;
-
     private EventCallback<OdsFilesRow> DeleteAction =>
         CanDelete ? EventCallback.Factory.Create<OdsFilesRow>(this, row => ConfirmDeleteAsync(FileById(row.Id))) : default;
-
-    private async Task HandleSaveAsync(OdsRecordSaveEventArgs args)
-    {
-        // A patch or key of the wrong shape is a wiring defect, not a save: never report it as one.
-        if (args.Patch is not OdsFileEdit patch || args.Key is not string key)
-        {
-            args.Fail();
-            return;
-        }
-
-        var file = items.FirstOrDefault(f => f.FileMetadata.Id.ToString() == key);
-        if (file is null)
-        {
-            // The row left the list while its dialog was open (a concurrent delete or refresh).
-            Snackbar.Add("That file is no longer listed. Refresh and try again.", Severity.Warning);
-            args.Fail();
-            return;
-        }
-
-        // Let any in-flight inline issuer create land, then map the staged id to the one the server
-        // issued; a create that failed resolves to null and clears the link rather than posting an id
-        // no server issued.
-        await ContactCreator.WhenSettledAsync();
-        var issuedBy = Guid.TryParse(ContactCreator.Resolve(patch.IssuedBy?.ToString()), out var issuer)
-            ? issuer
-            : (Guid?)null;
-
-        var newName = patch.Name.Trim();
-        var newType = Enum.TryParse<AccountFileType>(patch.Kind, out var parsed) ? parsed : file.FileType;
-        var nameChanged = !string.Equals(newName, file.FileMetadata.FileName, StringComparison.Ordinal);
-        var typeChanged = newType != file.FileType;
-        var validityChanged =
-            patch.ValidFrom != file.ValidFrom || patch.ValidTo != file.ValidTo
-            || patch.IssuedAt != file.IssuedAt || issuedBy != file.IssuedBy;
-
-        if (!nameChanged && !typeChanged && !validityChanged)
-        {
-            return;
-        }
-
-        // Rename via the file-metadata endpoint — the existing description is sent
-        // back unchanged so a rename doesn't wipe it (the service overwrites it).
-        // Every failure below calls Fail(), which keeps the edit dialog open with what the user
-        // typed rather than closing it under a "Saved" flash (issue #252).
-        if (nameChanged
-            && (await Files.UpdateMetadataAsync(file.FileMetadata.Id, file.FileMetadata.Description, newName))
-                .OrToast(Snackbar, "Unable to rename file") is null)
-        {
-            args.Fail();
-            return;
-        }
-
-        // Document type + validity metadata via the account-file endpoint.
-        if ((typeChanged || validityChanged)
-            && !(await Accounts.UpdateFileAsync(
-                AccountId,
-                file.FileMetadata.Id,
-                new UpdateAccountFileRequest
-                {
-                    FileType = newType,
-                    ValidFrom = patch.ValidFrom,
-                    ValidTo = patch.ValidTo,
-                    IssuedAt = patch.IssuedAt,
-                    IssuedBy = issuedBy,
-                })).Toast(Snackbar, "Unable to update document type"))
-        {
-            args.Fail();
-            // A rename in the same save has already landed; re-read so the row shows it rather than
-            // the stale name while the dialog stays open for the part that did not.
-            if (nameChanged)
-            {
-                await LoadFilesAsync();
-            }
-
-            return;
-        }
-
-        Snackbar.Add("File updated.", Severity.Success);
-        await LoadFilesAsync();
-    }
 }

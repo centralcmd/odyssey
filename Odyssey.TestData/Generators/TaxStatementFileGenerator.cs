@@ -1,5 +1,6 @@
 using Odyssey.Context;
 using Odyssey.Core.FileStorage.Files;
+using Odyssey.Dtos;
 
 namespace Odyssey.TestData.Generators;
 
@@ -15,20 +16,20 @@ public static class TaxStatementFileGenerator
 {
     private static readonly string OwnerUserId = DemoUsers.All.First(u => u.Role == "Owner").Id;
 
-    private sealed record FileSpec(int FiscalYear, TaxStatementFileType Type, string FileName, string Title, DateTime AttachedAtUtc);
+    private sealed record FileSpec(int FiscalYear, FileType Type, string FileName, string Title, DateTime AttachedAtUtc);
 
     public static (List<DemoFile> Files, List<TaxStatementFile> Links) Build()
     {
         var specs = new List<FileSpec>
         {
-            new(2023, TaxStatementFileType.TaxReturn, "tax-return-2023.pdf", "Tax Return 2023", D(2024, 3, 20)),
-            new(2023, TaxStatementFileType.TaxAssessment, "tax-assessment-2023.pdf", "Tax Assessment 2023", D(2024, 5, 1)),
+            new(2023, FileType.TaxReturn, "tax-return-2023.pdf", "Tax Return 2023", D(2024, 3, 20)),
+            new(2023, FileType.TaxAssessment, "tax-assessment-2023.pdf", "Tax Assessment 2023", D(2024, 5, 1)),
 
-            new(2024, TaxStatementFileType.TaxReturn, "tax-return-2024.pdf", "Tax Return 2024", D(2025, 3, 18)),
-            new(2024, TaxStatementFileType.TaxAssessment, "tax-assessment-2024.pdf", "Tax Assessment 2024", D(2025, 5, 20)),
+            new(2024, FileType.TaxReturn, "tax-return-2024.pdf", "Tax Return 2024", D(2025, 3, 18)),
+            new(2024, FileType.TaxAssessment, "tax-assessment-2024.pdf", "Tax Assessment 2024", D(2025, 5, 20)),
 
-            new(2025, TaxStatementFileType.TaxReturn, "tax-return-2025.pdf", "Tax Return 2025", D(2026, 3, 15)),
-            new(2025, TaxStatementFileType.SupportingDocument, "brokerage-statement-2025.pdf", "Brokerage Statement 2025", D(2026, 3, 15)),
+            new(2025, FileType.TaxReturn, "tax-return-2025.pdf", "Tax Return 2025", D(2026, 3, 15)),
+            new(2025, FileType.Documentation, "brokerage-statement-2025.pdf", "Brokerage Statement 2025", D(2026, 3, 15)),
         };
 
         var files = new List<DemoFile>();
@@ -45,7 +46,7 @@ public static class TaxStatementFileGenerator
             var metadataId = DeterministicGuid.From($"file-metadata::tax::{spec.FiscalYear}::{spec.FileName}");
             files.Add(DemoFileFactory.File(
                 metadataId, StoredFileArea.Finance, OwnerUserId, spec.FileName, "application/pdf",
-                $"{spec.Title} (demo).", spec.AttachedAtUtc, content));
+                $"{spec.Title} (demo).", spec.AttachedAtUtc, content, spec.Type));
 
             links.Add(new TaxStatementFile
             {
@@ -54,7 +55,6 @@ public static class TaxStatementFileGenerator
                 FileMetadataId = metadataId,
                 AttachedByUserId = OwnerUserId,
                 AttachedAtUtc = spec.AttachedAtUtc,
-                FileType = spec.Type,
             });
         }
 

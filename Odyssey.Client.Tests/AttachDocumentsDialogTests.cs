@@ -14,18 +14,20 @@ using Odyssey.Client.Components;
 using Odyssey.Client.Pages.Attachments;
 using Odyssey.Client.Pages.Finance;
 using Odyssey.Client.Services;
+using Odyssey.Dtos;
 using Odyssey.Dtos.Application;
 using Odyssey.Dtos.Authorization;
 using Odyssey.Dtos.Finance;
+using Odyssey.Dtos.Journal;
 using Xunit;
 
 namespace Odyssey.Client.Tests;
 
 /// <summary>
 /// The shared "Attach documents" dialog (design system · AttachDocumentsModal.jsx): "Upload new" and
-/// "From Files" tabs over the one Files store, a per-file type guessed from the name, and one
-/// <see cref="AttachDocumentItem"/> handed to the host per picked file. Driven here in its strictest
-/// configuration — the property one (issue #210 §5.1), with the document allow-list and validity on.
+/// "From Files" tabs over the one Files store, a type and details stored with each upload, and one
+/// <see cref="AttachDocumentItem"/> handed to the host per file. Driven here in its strictest
+/// configuration — the property one (issue #210 §5.1), with the document allow-list on.
 /// </summary>
 /// <remarks>
 /// The library's disabled states are the client half of two server refusals — the <c>409</c> for a file
@@ -39,11 +41,20 @@ public class AttachDocumentsDialogTests
 
     private static readonly DateTime Base = new(2026, 9, 1, 12, 0, 0, DateTimeKind.Utc);
 
-    private static readonly FileListItem Deed = new(Guid.NewGuid(), "skjøte-storgata.pdf", "application/pdf", 40_000, Base, null);
-    private static readonly FileListItem Vognkort = new(Guid.NewGuid(), "vognkort.jpg", "image/jpeg", 90_000, Base.AddDays(-1), null);
-    private static readonly FileListItem Linked = new(Guid.NewGuid(), "linked-already.pdf", "application/pdf", 10_000, Base.AddDays(-2), null);
-    private static readonly FileListItem Html = new(Guid.NewGuid(), "listing.html", "text/html", 5_000, Base.AddDays(-3), null);
-    private static readonly FileListItem Scan = new(Guid.NewGuid(), "scan001.pdf", "application/pdf", 12_000, Base.AddDays(-4), null);
+    private static FileListItem Stored(string name, string? contentType, long size, DateTime uploaded) => new()
+    {
+        Id = Guid.NewGuid(),
+        FileName = name,
+        ContentType = contentType!,
+        SizeBytes = size,
+        UploadedAtUtc = uploaded,
+    };
+
+    private static readonly FileListItem Deed = Stored("skjøte-storgata.pdf", "application/pdf", 40_000, Base);
+    private static readonly FileListItem Vognkort = Stored("vognkort.jpg", "image/jpeg", 90_000, Base.AddDays(-1));
+    private static readonly FileListItem Linked = Stored("linked-already.pdf", "application/pdf", 10_000, Base.AddDays(-2));
+    private static readonly FileListItem Html = Stored("listing.html", "text/html", 5_000, Base.AddDays(-3));
+    private static readonly FileListItem Scan = Stored("scan001.pdf", "application/pdf", 12_000, Base.AddDays(-4));
 
     private static readonly List<FileListItem> Library = [Scan, Html, Linked, Vognkort, Deed];
 
@@ -53,8 +64,11 @@ public class AttachDocumentsDialogTests
         List<AttachDocumentItem> Posted,
         List<bool> OpenChanges,
         Func<int> AttachedRaised,
-        ISnackbar Snackbar)
+        ISnackbar Snackbar,
+        BunitJSInterop Js)
     {
+        public IReadOnlyList<string> FocusedIds => [.. Js.Invocations["odsFocusById"].Select(i => (string)i.Arguments[0]!)];
+
         public IEnumerable<string> Toasts => Snackbar.ShownSnackbars.Select(t => t.Message ?? string.Empty);
 
         /// <summary>Hands the upload field a picked file, as the browser picker would.</summary>
@@ -65,8 +79,8 @@ public class AttachDocumentsDialogTests
 
         public IRenderedComponent<AttachDocumentsDialog> Dialog => Host.FindComponent<AttachDocumentsDialog>();
 
-        public IReadOnlyList<IRenderedComponent<OdsSelect>> TypePickers =>
-            [.. Host.FindComponents<OdsSelect>().Where(p => p.Instance.Label == "Document type")];
+        /// <summary>The upload tab's document-type pickers.</summary>
+        public IReadOnlyList<IRenderedComponent<OdsTypeSelect>> TypePickers => Host.FindComponents<OdsTypeSelect>();
 
         public string Markup => Host.Markup;
 
@@ -87,12 +101,14 @@ public class AttachDocumentsDialogTests
         bool libraryFails = false,
         bool attachFails = false,
         bool restrict = true,
-        bool withKinds = true,
+        IReadOnlyList<FileListItem>? library = null,
         Func<Task<IReadOnlyCollection<Guid>>>? loadAttached = null,
         Func<AttachDocumentItem, bool>? attachWhen = null,
         UploadLimitsDto? limits = null,
         int? surfaceMegabytes = null,
-        IReadOnlyList<string>? extensions = null)
+        IReadOnlyList<string>? extensions = null,
+        bool canReadContacts = false,
+        params ExistingContact[] contacts)
     {
         var ctx = new BunitContext();
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
@@ -102,30 +118,21 @@ public class AttachDocumentsDialogTests
         files.Setup(f => f.ListAllAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => libraryFails
                 ? ApiResult<List<FileListItem>>.Failure(HttpStatusCode.InternalServerError, new ApiProblem { Detail = "boom" })
-                : ApiResult<List<FileListItem>>.Success([.. Library], HttpStatusCode.OK));
+                : ApiResult<List<FileListItem>>.Success([.. library ?? Library], HttpStatusCode.OK));
         ctx.Services.AddSingleton(files.Object);
 
-        var creator = new Mock<IContactQuickCreate>();
-        creator.Setup(c => c.Resolve(It.IsAny<string?>())).Returns((string? id) => id);
-        creator.Setup(c => c.WhenSettledAsync()).Returns(Task.CompletedTask);
-        ctx.Services.AddSingleton(creator.Object);
-        ctx.Services.AddSingleton(Mock.Of<IReferenceDataCache>());
         var uploadLimits = new Mock<IUploadLimitsCache>();
         uploadLimits.Setup(l => l.GetAsync(It.IsAny<CancellationToken>())).ReturnsAsync(limits ?? UploadLimitsCache.Fallback);
         ctx.Services.AddSingleton(uploadLimits.Object);
 
-        var claims = new List<string>();
-        if (canUpload)
-        {
-            claims.Add(PermissionClaims.FilesCreate);
-        }
-
-        if (canBrowse)
-        {
-            claims.Add(PermissionClaims.FilesRead);
-        }
-
-        ctx.Services.AddSingleton<AuthenticationStateProvider>(new SignedIn(claims));
+        string?[] claims =
+        [
+            canUpload ? PermissionClaims.FilesCreate : null,
+            canBrowse ? PermissionClaims.FilesRead : null,
+            canReadContacts ? PermissionClaims.ContactsRead : null,
+        ];
+        ctx.Services.AddSingleton(FileDetailsTestServices.SignedInWith([.. claims.OfType<string>()]));
+        ctx.Services.AddFileDetails(contacts);
 
         var posted = new List<AttachDocumentItem>();
         var openChanges = new List<bool>();
@@ -133,7 +140,6 @@ public class AttachDocumentsDialogTests
         var cut = ctx.Render<DialogHost>(p => p
             .Add(h => h.AttachedIds, attached ?? [])
             .Add(h => h.Restrict, restrict)
-            .Add(h => h.WithKinds, withKinds)
             .Add(h => h.LoadAttached, loadAttached)
             .Add(h => h.Attach, item =>
             {
@@ -145,7 +151,7 @@ public class AttachDocumentsDialogTests
             .Add(h => h.UploadExtensions, extensions)
             .Add(h => h.OnAttached, () => attachedRaised++));
 
-        var harness = new Harness(cut, files, posted, openChanges, () => attachedRaised, ctx.Services.GetRequiredService<ISnackbar>());
+        var harness = new Harness(cut, files, posted, openChanges, () => attachedRaised, ctx.Services.GetRequiredService<ISnackbar>(), ctx.JSInterop);
         cut.WaitForState(() => canUpload || !canBrowse || libraryFails || cut.FindAll(".prop-lib-row").Count > 0);
         return harness;
     }
@@ -195,27 +201,16 @@ public class AttachDocumentsDialogTests
         Assert.NotEmpty(h.Host.FindAll(".prop-lib-row"));
     }
 
-    /// <summary>The upload tab guesses each file's type with the property rule, not a contract one.</summary>
+    /// <summary>The upload tab guesses each file's type with the surface's own rule.</summary>
     [Fact]
-    public void The_upload_tab_offers_the_property_vocabulary_and_guess()
+    public void The_upload_tab_guesses_with_the_surfaces_rule()
     {
         var upload = Render(canUpload: true).Host.FindComponent<OdsFileUpload>().Instance;
 
-        Assert.Equal(OdsTypeRegistries.PropertyFileTypes.Select(t => t.Key), upload.Kinds!.Select(k => k.Key));
+        Assert.True(upload.ShowKinds);
         Assert.Equal("Registration", upload.GuessKind!("vognkort.jpg"));
         Assert.Equal("Other", upload.GuessKind!("IMG_0042.jpg"));
         Assert.Contains(DocumentContentTypes.Label, upload.Hint, StringComparison.Ordinal);
-    }
-
-    /// <summary>A surface with no file-type vocabulary (journal, tasks) shows no type picker on either tab.</summary>
-    [Fact]
-    public void A_surface_without_kinds_shows_no_type_picker()
-    {
-        var h = Render(withKinds: false);
-
-        h.Pick(Deed);
-
-        Assert.Empty(h.TypePickers);
     }
 
     // ── The library ─────────────────────────────────────────────────────────────
@@ -283,7 +278,7 @@ public class AttachDocumentsDialogTests
 
         foreach (var type in DocumentContentTypes.Allowed)
         {
-            var file = new FileListItem(Guid.NewGuid(), "x", type, 1, Base, null);
+            var file = Stored("x", type, 1, Base);
             Assert.Equal(AttachDocumentsDialog.LibraryState.Available, h.Dialog.Instance.StateOf(file));
         }
 
@@ -311,7 +306,6 @@ public class AttachDocumentsDialogTests
 
         h.Pick(Html);
 
-        Assert.Empty(h.TypePickers);
         Assert.True(h.SubmitButton.HasAttribute("disabled"));
     }
 
@@ -364,20 +358,42 @@ public class AttachDocumentsDialogTests
         Assert.All(glyphs, g => Assert.Equal("true", g.GetAttribute("aria-hidden")));
     }
 
-    /// <summary>Picking a row reveals its type picker, seeded from the name — Other when nothing matches.</summary>
     [Fact]
-    public void Picking_a_row_shows_its_type_picker_seeded_from_the_name()
+    public void Picking_rows_marks_them_and_counts_them_on_the_submit()
     {
         var h = Render();
 
         h.Pick(Deed);
         h.Pick(Scan);
 
-        var pickers = h.TypePickers;
-        Assert.Equal(["Deed", "Other"], pickers.Select(p => p.Instance.Value));
         Assert.Equal("true", h.Row(Deed).QuerySelector("button.prop-lib-main")!.GetAttribute("aria-pressed"));
         Assert.Contains("Attach 2 documents", h.SubmitButton.TextContent, StringComparison.Ordinal);
         Assert.False(h.SubmitButton.HasAttribute("disabled"));
+    }
+
+    /// <summary>
+    /// A stored file shows what is saved with it and nothing to change: attaching never edits a file, so a guess from
+    /// its name can't overwrite what someone set.
+    /// </summary>
+    [Fact]
+    public void A_stored_file_shows_its_own_details_as_text()
+    {
+        var issuer = Guid.NewGuid();
+        var policy = Stored("deed-like-name.pdf", "application/pdf", 1_000, Base.AddDays(1)) with
+        {
+            FileType = FileType.InsurancePolicy,
+            ValidFrom = new DateTime(2026, 1, 1),
+            IssuedBy = issuer,
+        };
+        var h = Render(library: [policy], canReadContacts: true, contacts: FileDetailsTestServices.Contact(issuer, "Gjensidige"));
+
+        h.Pick(policy);
+
+        Assert.StartsWith("Insurance policy · PDF · ", h.Row(policy).QuerySelector(".prop-lib-meta")!.TextContent, StringComparison.Ordinal);
+        Assert.Equal("Valid from Jan 1, 2026 · Issued by Gjensidige", h.Row(policy).QuerySelector(".odc-filedetails")!.TextContent.Trim());
+        Assert.Empty(h.TypePickers);
+        Assert.Empty(h.Host.FindComponents<OdsDateField>());
+        Assert.Empty(h.Host.FindAll("button.afm-meta-toggle"));
     }
 
     [Fact]
@@ -388,86 +404,25 @@ public class AttachDocumentsDialogTests
         h.Pick(Deed);
         h.Pick(Deed);
 
-        Assert.Empty(h.TypePickers);
         Assert.Equal("false", h.Row(Deed).QuerySelector("button.prop-lib-main")!.GetAttribute("aria-pressed"));
     }
 
-    /// <summary>One item per picked file, carrying the file's id and the type the reader chose.</summary>
+    /// <summary>One item per picked file, and not one write to the files themselves.</summary>
     [Fact]
-    public async Task Submit_hands_one_item_per_picked_file_then_closes()
+    public void Submit_hands_one_item_per_picked_file_then_closes()
     {
         var h = Render();
 
         h.Pick(Deed);
         h.Pick(Vognkort);
-        var vognkortPicker = h.TypePickers.Single(p => p.Instance.Value == nameof(PropertyFileType.Registration));
-        await h.Host.InvokeAsync(() => vognkortPicker.Instance.ValueChanged.InvokeAsync(nameof(PropertyFileType.Insurance)));
-
         h.SubmitButton.Click();
 
-        h.Host.WaitForAssertion(() => Assert.Equal(2, h.Posted.Count));
-        Assert.All(h.Posted, r => Assert.Equal(AttachDocumentSource.Library, r.Source));
-        Assert.Contains(h.Posted, r => r.FileId == Deed.Id && r.KindAs(PropertyFileType.Other) == PropertyFileType.Deed);
-        Assert.Contains(h.Posted, r => r.FileId == Vognkort.Id && r.KindAs(PropertyFileType.Other) == PropertyFileType.Insurance);
-        Assert.All(h.Posted, r =>
-        {
-            Assert.Null(r.ValidFrom);
-            Assert.Null(r.ValidTo);
-            Assert.Null(r.IssuedAt);
-            Assert.Null(r.IssuedBy);
-        });
         h.Host.WaitForAssertion(() => Assert.Equal(1, h.AttachedRaised()));
+        Assert.Equal(
+            [new(AttachDocumentSource.Library, Deed.Id, Deed.FileName), new(AttachDocumentSource.Library, Vognkort.Id, Vognkort.FileName)],
+            h.Posted);
         Assert.Contains(false, h.OpenChanges);
-    }
-
-    [Fact]
-    public async Task The_validity_editor_carries_its_dates_onto_the_request()
-    {
-        var h = Render();
-
-        h.Pick(Deed);
-        h.Row(Deed).QuerySelector("button.afm-meta-toggle")!.Click();
-        await SetDate(h, "Valid from", new DateTime(2026, 1, 1));
-        await SetDate(h, "Valid to", new DateTime(2027, 1, 1));
-        await SetDate(h, "Issued", new DateTime(2025, 12, 15));
-
-        h.SubmitButton.Click();
-
-        h.Host.WaitForAssertion(() => Assert.Single(h.Posted));
-        Assert.Equal(new DateTime(2026, 1, 1), h.Posted[0].ValidFrom);
-        Assert.Equal(new DateTime(2027, 1, 1), h.Posted[0].ValidTo);
-        Assert.Equal(new DateTime(2025, 12, 15), h.Posted[0].IssuedAt);
-    }
-
-    /// <summary>"Valid to" before "Valid from" is refused on the dialog, as the service refuses it.</summary>
-    [Fact]
-    public async Task An_inverted_validity_range_is_refused_without_posting()
-    {
-        var h = Render();
-
-        h.Pick(Deed);
-        h.Row(Deed).QuerySelector("button.afm-meta-toggle")!.Click();
-        await SetDate(h, "Valid from", new DateTime(2027, 1, 1));
-        await SetDate(h, "Valid to", new DateTime(2026, 1, 1));
-
-        Assert.Contains("“Valid to” can’t be before “Valid from”.", h.Markup, StringComparison.Ordinal);
-
-        h.SubmitButton.Click();
-
-        h.Host.WaitForAssertion(() =>
-            Assert.Contains("A document’s “Valid to” can’t be before its “Valid from”.", h.Markup, StringComparison.Ordinal));
-        Assert.Empty(h.Posted);
-        Assert.Equal(0, h.AttachedRaised());
-    }
-
-    /// <summary>The kind falls back per surface when an item carries a key its enum does not know.</summary>
-    [Fact]
-    public void An_unknown_kind_parses_to_the_callers_fallback()
-    {
-        var item = new AttachDocumentItem(AttachDocumentSource.Upload, Guid.NewGuid(), "x.pdf", "NotAType", 1, null, null, null, null);
-
-        Assert.Equal(ContractFileType.Signed, item.KindAs(ContractFileType.Signed));
-        Assert.Equal(PropertyFileType.Other, item.KindAs(PropertyFileType.Other));
+        VerifyEdits(h, Times.Never());
     }
 
     /// <summary>A refused attach neither reports success upward nor closes the dialog.</summary>
@@ -497,22 +452,46 @@ public class AttachDocumentsDialogTests
         Source = new FakeBrowserFile(name, size),
     };
 
-    private static void Stores(Harness h, params Guid[] ids)
+    /// <summary>Answers uploads with these ids, and records the details each was sent with.</summary>
+    private static List<FileDetails?> Stores(Harness h, params Guid[] ids)
     {
         var queue = new Queue<Guid>(ids);
-        h.Files.Setup(f => f.UploadAsync(It.IsAny<ApiUpload>(), It.IsAny<Odyssey.Dtos.FileUploadArea>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((ApiUpload u, Odyssey.Dtos.FileUploadArea _, string? _, CancellationToken _) =>
-                ApiResult<FileUploadResponse>.Success(
-                    new FileUploadResponse(queue.Dequeue(), u.FileName, "application/pdf", 10, "hash", Base, null), HttpStatusCode.Created));
+        var sent = new List<FileDetails?>();
+        h.Files.Setup(f => f.UploadAsync(It.IsAny<ApiUpload>(), It.IsAny<FileUploadArea>(), It.IsAny<string?>(), It.IsAny<FileDetails?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ApiUpload u, FileUploadArea _, string? _, FileDetails? details, CancellationToken _) =>
+            {
+                sent.Add(details);
+                return ApiResult<FileUploadResponse>.Success(new FileUploadResponse
+                {
+                    Id = queue.Dequeue(),
+                    FileName = u.FileName,
+                    ContentType = "application/pdf",
+                    SizeBytes = 10,
+                    Sha256Hash = "hash",
+                    UploadedAtUtc = Base,
+                }, HttpStatusCode.Created);
+            });
+        return sent;
     }
 
-    /// <summary>An upload is stored, then handed to the host as an Upload item carrying the stored id and the guessed type.</summary>
+    private static void VerifyUploads(Harness h, Times times) => h.Files.Verify(
+        f => f.UploadAsync(It.IsAny<ApiUpload>(), It.IsAny<FileUploadArea>(), It.IsAny<string?>(), It.IsAny<FileDetails?>(), It.IsAny<CancellationToken>()), times);
+
+    private static void VerifyEdits(Harness h, Times times) => h.Files.Verify(
+        f => f.UpdateMetadataAsync(It.IsAny<Guid>(), It.IsAny<string?>(), It.IsAny<string>(), It.IsAny<FileDetails?>(), It.IsAny<CancellationToken>()), times);
+
+    private static void EditsSucceed(Harness h) =>
+        h.Files.Setup(f => f.UpdateMetadataAsync(It.IsAny<Guid>(), It.IsAny<string?>(), It.IsAny<string>(), It.IsAny<FileDetails?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Guid id, string? _, string name, FileDetails? _, CancellationToken _) =>
+                ApiResult<FileMetadataResponse>.Success(FileDetailsTestServices.Metadata(id, name), HttpStatusCode.OK));
+
+    /// <summary>An upload is stored, then with its type and details in the same request, then handed to the host by its stored id.</summary>
     [Fact]
-    public async Task An_upload_is_stored_then_handed_to_the_host()
+    public async Task An_upload_is_stored_with_its_details_then_handed_to_the_host()
     {
         var h = Render(canUpload: true);
         var stored = Guid.NewGuid();
-        Stores(h, stored);
+        var sent = Stores(h, stored);
 
         await h.Pick(Upload("skjøte.pdf"));
         h.SubmitButton.Click();
@@ -520,8 +499,8 @@ public class AttachDocumentsDialogTests
         h.Host.WaitForAssertion(() => Assert.Single(h.Posted));
         Assert.Equal(AttachDocumentSource.Upload, h.Posted[0].Source);
         Assert.Equal(stored, h.Posted[0].FileId);
-        Assert.Equal(nameof(PropertyFileType.Deed), h.Posted[0].Kind);
-        h.Files.Verify(f => f.UpdateMetadataAsync(It.IsAny<Guid>(), It.IsAny<string?>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        Assert.Equal(new FileDetails { FileType = FileType.Deed }, Assert.Single(sent));
+        VerifyEdits(h, Times.Never());
         Assert.Contains(false, h.OpenChanges);
     }
 
@@ -532,7 +511,7 @@ public class AttachDocumentsDialogTests
         var h = Render(canUpload: true);
         var stored = Guid.NewGuid();
         Stores(h, stored);
-        h.Files.Setup(f => f.UpdateMetadataAsync(stored, null, "Deed 2026.pdf", It.IsAny<CancellationToken>()))
+        h.Files.Setup(f => f.UpdateMetadataAsync(stored, null, "Deed 2026.pdf", null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(ApiResult<FileMetadataResponse>.Failure(
                 HttpStatusCode.Conflict, new ApiProblem { Detail = "A file with that name already exists." }));
 
@@ -579,7 +558,7 @@ public class AttachDocumentsDialogTests
         h.SubmitButton.Click();
 
         h.Host.WaitForAssertion(() => Assert.Contains(false, h.OpenChanges));
-        h.Files.Verify(f => f.UploadAsync(It.IsAny<ApiUpload>(), It.IsAny<Odyssey.Dtos.FileUploadArea>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
+        VerifyUploads(h, Times.Exactly(2));
         Assert.Equal(2, h.Posted.Count(p => p.FileId == deedId));
     }
 
@@ -600,11 +579,7 @@ public class AttachDocumentsDialogTests
             return false;
         });
         Stores(h, stored);
-        h.Files.Setup(f => f.UpdateMetadataAsync(stored, null, It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((Guid id, string? _, string name, CancellationToken _) =>
-                ApiResult<FileMetadataResponse>.Success(
-                    new FileMetadataResponse(id, name, "application/pdf", 10, "hash", Base, null),
-                    HttpStatusCode.OK));
+        EditsSucceed(h);
 
         await h.Pick(Upload("scan001.pdf"));
         h.SubmitButton.Click();
@@ -614,16 +589,136 @@ public class AttachDocumentsDialogTests
         h.SubmitButton.Click();
 
         h.Host.WaitForAssertion(() => Assert.Contains(false, h.OpenChanges));
-        h.Files.Verify(f => f.UpdateMetadataAsync(stored, null, "Deed 2026.pdf", It.IsAny<CancellationToken>()), Times.Once);
-        h.Files.Verify(f => f.UploadAsync(It.IsAny<ApiUpload>(), It.IsAny<Odyssey.Dtos.FileUploadArea>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
+        h.Files.Verify(f => f.UpdateMetadataAsync(stored, null, "Deed 2026.pdf", null, It.IsAny<CancellationToken>()), Times.Once);
+        VerifyUploads(h, Times.Once());
         Assert.Equal("Deed 2026.pdf", h.Posted.Last().Name);
+    }
+
+    /// <summary>Details changed between tries are saved on the stored file, with no second copy of its bytes.</summary>
+    [Fact]
+    public async Task Details_edited_before_a_retry_are_saved_without_storing_again()
+    {
+        var failOnce = true;
+        var stored = Guid.NewGuid();
+        var h = Render(canUpload: true, attachWhen: _ => !failOnce || (failOnce = false));
+        Stores(h, stored);
+        EditsSucceed(h);
+        await h.Pick(Upload("scan001.pdf"));
+        h.SubmitButton.Click();
+        h.Host.WaitForAssertion(() => Assert.Contains("One document wasn’t attached.", h.Markup, StringComparison.Ordinal));
+        VerifyEdits(h, Times.Never());
+
+        h.Uploads[0].Kind = nameof(FileType.Tax);
+        h.SubmitButton.Click();
+
+        h.Host.WaitForAssertion(() => Assert.Contains(false, h.OpenChanges));
+        VerifyUploads(h, Times.Once());
+        h.Files.Verify(f => f.UpdateMetadataAsync(stored, null, "scan001.pdf", new FileDetails { FileType = FileType.Tax }, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task A_retry_that_cannot_save_a_name_and_details_says_both()
+    {
+        var failOnce = true;
+        var h = Render(canUpload: true, attachWhen: _ => !failOnce || (failOnce = false));
+        Stores(h, Guid.NewGuid());
+        h.Files.Setup(f => f.UpdateMetadataAsync(It.IsAny<Guid>(), It.IsAny<string?>(), It.IsAny<string>(), It.IsAny<FileDetails?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ApiResult<FileMetadataResponse>.Failure(HttpStatusCode.InternalServerError, new ApiProblem { Detail = "boom" }));
+        await h.Pick(Upload("scan001.pdf"));
+        h.SubmitButton.Click();
+        h.Host.WaitForAssertion(() => Assert.Contains("One document wasn’t attached.", h.Markup, StringComparison.Ordinal));
+
+        h.Uploads[0].Name = "Deed 2026.pdf";
+        h.Uploads[0].Kind = nameof(FileType.Tax);
+        h.SubmitButton.Click();
+
+        h.Host.WaitForAssertion(() => Assert.Contains(h.Toasts.Concat(h.Host.FindAll("[role=alert]").Select(e => e.TextContent)),
+            t => t.Contains("couldn’t be renamed", StringComparison.Ordinal) && t.Contains("new details weren’t saved", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task The_validity_toggle_names_its_file_and_closes_over_an_error()
+    {
+        var h = Render(canUpload: true);
+        await h.Pick(Upload("deed.pdf"));
+        Assert.Equal("Add validity for deed.pdf", h.Host.Find("button.afm-meta-toggle").GetAttribute("aria-label"));
+        h.Host.Find("button.afm-meta-toggle").Click();
+        await SetDate(h, "Valid from", new DateTime(2027, 1, 1));
+        await SetDate(h, "Valid to", new DateTime(2026, 1, 1));
+        h.SubmitButton.Click();
+
+        Assert.Equal("Hide validity for deed.pdf", h.Host.Find("button.afm-meta-toggle").GetAttribute("aria-label"));
+        h.Host.Find("button.afm-meta-toggle").Click();
+
+        Assert.Equal("false", h.Host.Find("button.afm-meta-toggle").GetAttribute("aria-expanded"));
+        Assert.Empty(h.Host.FindAll(".afm-meta-grid"));
+    }
+
+    [Fact]
+    public async Task The_detail_fields_go_up_with_the_upload()
+    {
+        var h = Render(canUpload: true);
+        var sent = Stores(h, Guid.NewGuid());
+        await h.Pick(Upload("deed.pdf"));
+
+        h.Host.Find("button.afm-meta-toggle").Click();
+        await SetDate(h, "Valid from", new DateTime(2026, 1, 1));
+        await SetDate(h, "Valid to", new DateTime(2027, 1, 1));
+        await SetDate(h, "Issued", new DateTime(2025, 12, 15));
+        h.SubmitButton.Click();
+
+        h.Host.WaitForAssertion(() => Assert.Single(sent));
+        Assert.Equal(new FileDetails
+        {
+            FileType = FileType.Deed,
+            ValidFrom = new DateTime(2026, 1, 1),
+            ValidTo = new DateTime(2027, 1, 1),
+            IssuedAt = new DateTime(2025, 12, 15),
+        }, sent[0]);
+    }
+
+    /// <summary>A date in error opens the fields if they are closed, says so on the field and takes focus; nothing is sent.</summary>
+    [Fact]
+    public async Task A_wrong_date_is_said_on_its_field_even_when_the_fields_are_closed()
+    {
+        var h = Render(canUpload: true);
+        await h.Pick(Upload("deed.pdf"));
+        h.Host.Find("button.afm-meta-toggle").Click();
+        await SetDate(h, "Valid from", new DateTime(2027, 1, 1));
+        await SetDate(h, "Valid to", new DateTime(2026, 1, 1));
+        h.Host.Find("button.afm-meta-toggle").Click();
+        Assert.Empty(h.Host.FindComponents<OdsDateField>());
+
+        h.SubmitButton.Click();
+
+        var field = h.Host.FindComponents<OdsDateField>().Single(f => f.Instance.Label == "Valid to").Instance;
+        Assert.Equal("“Valid to” can’t be before “Valid from”.", field.Error);
+        Assert.Equal("true", h.Host.Find("button.afm-meta-toggle").GetAttribute("aria-expanded"));
+        Assert.Equal(field.Id, h.FocusedIds.Last());
+        VerifyUploads(h, Times.Never());
+
+        await SetDate(h, "Valid to", new DateTime(2028, 1, 1));
+        Assert.Null(h.Host.FindComponents<OdsDateField>().Single(f => f.Instance.Label == "Valid to").Instance.Error);
+    }
+
+    /// <summary>The issuer is offered only to whoever can read contacts.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_issuer_field_needs_contacts_read(bool canReadContacts)
+    {
+        var h = Render(canUpload: true, canReadContacts: canReadContacts);
+        await h.Pick(Upload("deed.pdf"));
+        h.Host.Find("button.afm-meta-toggle").Click();
+
+        Assert.Equal(canReadContacts ? 1 : 0, h.Host.FindComponents<OdsContactSelect>().Count);
     }
 
     [Fact]
     public async Task An_upload_that_fails_to_store_is_kept_for_a_retry_and_named()
     {
         var h = Render(canUpload: true);
-        h.Files.Setup(f => f.UploadAsync(It.IsAny<ApiUpload>(), It.IsAny<Odyssey.Dtos.FileUploadArea>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        h.Files.Setup(f => f.UploadAsync(It.IsAny<ApiUpload>(), It.IsAny<FileUploadArea>(), It.IsAny<string?>(), It.IsAny<FileDetails?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(ApiResult<FileUploadResponse>.Failure(HttpStatusCode.InternalServerError, new ApiProblem { Detail = "boom" }));
 
         await h.Pick(Upload("deed.pdf"));
@@ -767,19 +862,11 @@ public class AttachDocumentsDialogTests
         await h.Host.InvokeAsync(() => field.Instance.ValueChanged.InvokeAsync(value));
     }
 
-    private sealed class SignedIn(IEnumerable<string> permissions) : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity(
-                permissions.Select(p => new Claim(PermissionClaims.Type, p)), "test"))));
-    }
-
     /// <summary>The dialog beside its providers, in one render tree so the teleported body is the host's markup.</summary>
     public sealed class DialogHost : ComponentBase
     {
         [Parameter] public IReadOnlyList<Guid> AttachedIds { get; set; } = [];
         [Parameter] public bool Restrict { get; set; }
-        [Parameter] public bool WithKinds { get; set; }
         [Parameter] public Func<Task<IReadOnlyCollection<Guid>>>? LoadAttached { get; set; }
         [Parameter] public int? SurfaceMaxMegabytes { get; set; }
         [Parameter] public IReadOnlyList<string>? UploadExtensions { get; set; }
@@ -797,9 +884,7 @@ public class AttachDocumentsDialogTests
             builder.CloseComponent();
             builder.OpenComponent<AttachDocumentsDialog>(2);
             builder.AddComponentParameter(3, nameof(AttachDocumentsDialog.Subtitle), "Keep the deed with Storgata 14.");
-            builder.AddComponentParameter(4, nameof(AttachDocumentsDialog.Kinds), WithKinds ? OdsTypeRegistries.PropertyFileTypes : null);
             builder.AddComponentParameter(5, nameof(AttachDocumentsDialog.GuessKind), (Func<string, string>)PropertyFileTypeGuess.GuessKey);
-            builder.AddComponentParameter(6, nameof(AttachDocumentsDialog.Validity), true);
             builder.AddComponentParameter(7, nameof(AttachDocumentsDialog.RestrictToDocumentTypes), Restrict);
             builder.AddComponentParameter(8, nameof(AttachDocumentsDialog.AttachedIds), AttachedIds);
             builder.AddComponentParameter(9, nameof(AttachDocumentsDialog.LoadAttachedIds), LoadAttached);

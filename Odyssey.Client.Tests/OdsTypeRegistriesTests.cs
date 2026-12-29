@@ -28,15 +28,11 @@ public class OdsTypeRegistriesTests
         { nameof(OdsTypeRegistries.AddressLabels), typeof(AddressLabel) },
         { nameof(OdsTypeRegistries.EmailLabels), typeof(EmailLabel) },
         { nameof(OdsTypeRegistries.PhoneLabels), typeof(PhoneLabel) },
-        { nameof(OdsTypeRegistries.AccountFileTypes), typeof(AccountFileType) },
-        { nameof(OdsTypeRegistries.TransactionFileTypes), typeof(TransactionFileType) },
-        { nameof(OdsTypeRegistries.TaxStatementFileTypes), typeof(TaxStatementFileType) },
+        { nameof(OdsTypeRegistries.FileTypes), typeof(FileType) },
         { nameof(OdsTypeRegistries.ContractTypes), typeof(ContractType) },
-        { nameof(OdsTypeRegistries.ContractFileTypes), typeof(ContractFileType) },
         { nameof(OdsTypeRegistries.ContractPartyRoles), typeof(ContractPartyRole) },
         { nameof(OdsTypeRegistries.ContractEventTypes), typeof(ContractEventType) },
         { nameof(OdsTypeRegistries.BudgetCategoryTypes), typeof(BudgetCategoryType) },
-        { nameof(OdsTypeRegistries.PropertyFileTypes), typeof(PropertyFileType) },
         { nameof(OdsTypeRegistries.InstrumentTypes), typeof(InstrumentType) },
     };
 
@@ -165,12 +161,8 @@ public class OdsTypeRegistriesTests
     {
         AssertResolvesEveryMember<BudgetCategoryType>(OdsTypeRegistries.BudgetCategoryTypeOf);
         AssertResolvesEveryMember<ContractType>(OdsTypeRegistries.ContractTypeOf);
-        AssertResolvesEveryMember<ContractFileType>(OdsTypeRegistries.ContractFileTypeOf);
         AssertResolvesEveryMember<ContractEventType>(OdsTypeRegistries.ContractEventTypeOf);
-        AssertResolvesEveryMember<AccountFileType>(OdsTypeRegistries.AccountFileTypeOf);
-        AssertResolvesEveryMember<TransactionFileType>(OdsTypeRegistries.TransactionFileTypeOf);
-        AssertResolvesEveryMember<TaxStatementFileType>(OdsTypeRegistries.TaxStatementFileTypeOf);
-        AssertResolvesEveryMember<PropertyFileType>(OdsTypeRegistries.PropertyFileTypeOf);
+        AssertResolvesEveryMember<FileType>(OdsTypeRegistries.FileTypeOf);
     }
 
     [Fact]
@@ -193,31 +185,7 @@ public class OdsTypeRegistriesTests
     {
         Assert.Equal("Expense", OdsTypeRegistries.BudgetCategoryTypeOf((BudgetCategoryType)99).Key);
         Assert.Equal("Other", OdsTypeRegistries.ContractTypeOf((ContractType)99).Key);
-        Assert.Equal("Other", OdsTypeRegistries.ContractFileTypeOf((ContractFileType)99).Key);
         Assert.Equal("Other", OdsTypeRegistries.ContractEventTypeOf((ContractEventType)99).Key);
-        Assert.Equal("Other", OdsTypeRegistries.AccountFileTypeOf((AccountFileType)99).Key);
-        Assert.Equal("Other", OdsTypeRegistries.TransactionFileTypeOf((TransactionFileType)99).Key);
-        Assert.Equal("Other", OdsTypeRegistries.TaxStatementFileTypeOf((TaxStatementFileType)99).Key);
-        Assert.Equal("Other", OdsTypeRegistries.PropertyFileTypeOf((PropertyFileType)99).Key);
-    }
-
-    /// <summary>
-    /// <c>PropertyFileTypes</c> (issue #210) reads with <c>Other</c> LAST although it is the enum's zero
-    /// member — the AccountFileType shape. <c>PropertyFileTypeOf</c>'s fallback is positional
-    /// (<c>[^1]</c>), so a reorder that ends the list with anything else would render every unknown
-    /// ordinal as that member; and a picker opening on <c>Deed</c> by default would be the silent claim
-    /// the guess rule exists to avoid.
-    /// </summary>
-    [Fact]
-    public void PropertyFileTypes_reads_with_Other_last_although_it_is_ordinal_zero()
-    {
-        Assert.Equal(
-            ["Deed", "PurchaseAgreement", "Valuation", "Inspection", "Registration", "Insurance", "Warranty",
-             "Receipt", "Maintenance", "Tax", "Drawing", "Other"],
-            OdsTypeRegistries.PropertyFileTypes.Select(t => t.Key).ToList());
-
-        Assert.Equal(0, (int)PropertyFileType.Other);
-        Assert.Equal("Other", OdsTypeRegistries.PropertyFileTypeOf(default).Key);
     }
 
     /// <summary>
@@ -239,53 +207,41 @@ public class OdsTypeRegistriesTests
     }
 
     /// <summary>
-    /// Issue #309 — Draft (ordinal 4) reads first and Other stays last, so the positional
-    /// unknown-ordinal fallback of <see cref="OdsTypeRegistries.ContractFileTypeOf"/> still lands on
-    /// Other. The ordinals are pinned too: the registry order deliberately differs from them.
+    /// Issue #794 — one list for every place. It holds each <see cref="FileType"/> once, reads alphabetically with Other
+    /// last (the fallback for a type this build does not know), and no two types share an icon.
     /// </summary>
     [Fact]
-    public void ContractFileTypes_reads_Draft_first_and_Other_last()
+    public void FileTypes_is_the_whole_enum_alphabetical_with_Other_last_and_distinct_icons()
     {
-        Assert.Equal(
-            ["Draft", "Signed", "Amendment", "Correspondence", "Other"],
-            OdsTypeRegistries.ContractFileTypes.Select(t => t.Key).ToList());
+        var types = OdsTypeRegistries.FileTypes;
+        var labels = types.Select(t => t.Label).ToList();
 
-        Assert.Equal(3, (int)ContractFileType.Other);
-        Assert.Equal(4, (int)ContractFileType.Draft);
-        Assert.Equal("Draft", OdsTypeRegistries.ContractFileTypeOf(ContractFileType.Draft).Key);
+        Assert.Equal(Enum.GetNames<FileType>().Order(StringComparer.Ordinal), types.Select(t => t.Key).Order(StringComparer.Ordinal));
+        Assert.Equal(28, types.Count);
+        Assert.Equal(labels[..^1].Order(StringComparer.OrdinalIgnoreCase), labels[..^1]);
+        Assert.Equal("Other", labels[^1]);
+        Assert.Equal(types.Count, types.Select(t => t.Icon).Distinct().Count());
+        Assert.All(Enum.GetValues<FileType>(), t => Assert.Equal(t.ToString(), OdsTypeRegistries.FileTypeOf(t).Key));
+        Assert.Equal("Other", OdsTypeRegistries.FileTypeOf((FileType)999).Key);
     }
 
     /// <summary>
-    /// Issue #187 — the contract-type and party-role registries agree with the design system's
-    /// <c>CONTRACT_TYPES</c> / <c>CONTRACT_PARTY_ROLES</c> exports on every key, label, glyph, colour,
+    /// Issue #187 — the select-backed registries agree with the design system's
+    /// <c>CONTRACT_TYPES</c> / <c>CONTRACT_PARTY_ROLES</c> exports, and the file types with <c>FILE_TYPES</c>, on every key, label, glyph, colour,
     /// ordinal and the reading order. The internal-consistency tests above stay green while a hand-copied
     /// row drifts from its source; this is what catches the drift, the same way
-    /// <see cref="ContractEventTypes_agrees_with_the_design_systems_registry"/> does for events. Issue #210
-    /// adds <c>PROPERTY_FILE_TYPES</c>, whose reading order (Other last, ordinal 0) likewise differs from
-    /// its ordinal order. The design system later folded the four per-entity file-type pickers into one
-    /// <c>FileTypeSelect.jsx</c> exporting all four registries, so a file-type row names the export it reads
-    /// (<paramref name="dsExport"/>) — without that scoping the four arrays would be read as one.
+    /// <see cref="ContractEventTypes_agrees_with_the_design_systems_registry"/> does for events.
     /// </summary>
     [SkippableTheory]
-    [InlineData(nameof(OdsTypeRegistries.ContractTypes), "ContractTypeSelect.jsx", null, typeof(ContractType))]
-    [InlineData(nameof(OdsTypeRegistries.ContractPartyRoles), "ContractPartyRoleSelect.jsx", null, typeof(ContractPartyRole))]
-    [InlineData(nameof(OdsTypeRegistries.AccountFileTypes), "FileTypeSelect.jsx", "ACCOUNT_FILE_TYPES", typeof(AccountFileType))]
-    [InlineData(nameof(OdsTypeRegistries.TransactionFileTypes), "FileTypeSelect.jsx", "TRANSACTION_FILE_TYPES", typeof(TransactionFileType))]
-    [InlineData(nameof(OdsTypeRegistries.TaxStatementFileTypes), "FileTypeSelect.jsx", "TAX_STATEMENT_FILE_TYPES", typeof(TaxStatementFileType))]
-    [InlineData(nameof(OdsTypeRegistries.PropertyFileTypes), "FileTypeSelect.jsx", "PROPERTY_FILE_TYPES", typeof(PropertyFileType))]
+    [InlineData(nameof(OdsTypeRegistries.ContractTypes), "ContractTypeSelect.jsx", typeof(ContractType))]
+    [InlineData(nameof(OdsTypeRegistries.ContractPartyRoles), "ContractPartyRoleSelect.jsx", typeof(ContractPartyRole))]
+    [InlineData(nameof(OdsTypeRegistries.FileTypes), "FileTypeSelect.jsx", typeof(FileType))]
     public void Select_backed_registries_agree_with_the_design_system(
-        string registryName, string dsFile, string? dsExport, Type enumType)
+        string registryName, string dsFile, Type enumType)
     {
         var path = DesignSystemSource.File(Path.Combine("components", dsFile));
 
         var source = File.ReadAllText(path);
-        if (dsExport is not null)
-        {
-            var block = Regex.Match(source, @"export const " + dsExport + @"\s*=\s*\[(?<body>.*?)\];", RegexOptions.Singleline);
-            Assert.True(block.Success, $"{dsFile} no longer exports {dsExport}.");
-            source = block.Groups["body"].Value;
-        }
-
         var declared = Regex.Matches(
                 source,
                 @"\{\s*key:\s*'(?<key>\w+)',\s*label:\s*'(?<label>[^']*)',\s*enumValue:\s*(?<ordinal>\d+),"
@@ -455,12 +411,8 @@ public class OdsTypeRegistriesTests
         { "ContactOptions", OdsTypeRegistries.ContactOptions, OdsTypeRegistries.ContactTypes },
         // No *LabelOptions rows: the three unfiltered label unions were removed by issue #47 §3 in
         // favour of the per-contact-type projections, which LabelsFor_offers_exactly_the_scoped_set covers.
-        { "AccountFileOptions", OdsTypeRegistries.AccountFileOptions, OdsTypeRegistries.AccountFileTypes },
-        { "TransactionFileOptions", OdsTypeRegistries.TransactionFileOptions, OdsTypeRegistries.TransactionFileTypes },
-        { "TaxStatementFileOptions", OdsTypeRegistries.TaxStatementFileOptions, OdsTypeRegistries.TaxStatementFileTypes },
+        { "FileOptions", OdsTypeRegistries.FileOptions, OdsTypeRegistries.FileTypes },
         { "ContractOptions", OdsTypeRegistries.ContractOptions, OdsTypeRegistries.ContractTypes },
-        { "ContractFileOptions", OdsTypeRegistries.ContractFileOptions, OdsTypeRegistries.ContractFileTypes },
-        { "PropertyFileOptions", OdsTypeRegistries.PropertyFileOptions, OdsTypeRegistries.PropertyFileTypes },
     };
 
     [Theory]

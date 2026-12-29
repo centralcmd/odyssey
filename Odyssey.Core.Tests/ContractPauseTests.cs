@@ -45,7 +45,7 @@ public class ContractPauseTests
             new Caps(), NullLogger<ContractPartyService>.Instance);
 
     private ContractFileService Files(OdysseyContext context) =>
-        new(context, TestContextFactory.ContactLookup(journal), new FakeTimeProvider(FixedToday),
+        new(context, new FakeTimeProvider(FixedToday),
             new Caps());
 
     private ContractSummaryService Summaries(OdysseyContext context) =>

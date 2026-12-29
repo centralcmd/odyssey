@@ -27,7 +27,7 @@ public class ContractTermServiceTests
             settings ?? new FakeSystemSettingsLookup(), NullLogger<ContractPartyService>.Instance);
 
     private static ContractFileService Files(OdysseyContext context, ISystemSettingsLookup? settings = null) =>
-        new(context, TestContextFactory.EmptyContactLookup(), TimeProvider.System,
+        new(context, TimeProvider.System,
             settings ?? new FakeSystemSettingsLookup());
 
     private static ContractSummaryService Summaries(OdysseyContext context, ISystemSettingsLookup? settings = null) =>

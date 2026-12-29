@@ -125,6 +125,9 @@ builder.Services.AddScoped<Odyssey.Client.Services.NewsStoreGate>();
 // Transient: one creator per dialog — the temporary ids it hands out are only meaningful to the
 // surface holding them.
 builder.Services.AddTransient<Odyssey.Client.Services.IContactQuickCreate, Odyssey.Client.Services.ContactQuickCreate>();
+builder.Services.AddScoped<Odyssey.Client.Services.FileUpdateFeed>();
+// Transient for the same reason: each files surface owns its contacts state and staged contact creates.
+builder.Services.AddTransient<Odyssey.Client.Components.IFileDetailsEditor, Odyssey.Client.Services.FileDetailsEditor>();
 builder.Services.AddTransient(typeof(Odyssey.Client.Services.ITagQuickCreate<>), typeof(Odyssey.Client.Services.TagQuickCreate<>));
 
 builder.Services.AddAuthorizationCore(options =>

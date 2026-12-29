@@ -294,21 +294,6 @@ namespace Odyssey.Context.Migrations
                     b.Property<Guid>("FileMetadataId")
                         .HasColumnType("char(36)");
 
-                    b.Property<int>("FileType")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime?>("IssuedAt")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<Guid?>("IssuedBy")
-                        .HasColumnType("char(36)");
-
-                    b.Property<DateTime?>("ValidFrom")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<DateTime?>("ValidTo")
-                        .HasColumnType("datetime(6)");
-
                     b.HasKey("Id");
 
                     b.HasIndex("AttachedAtUtc");
@@ -316,8 +301,6 @@ namespace Odyssey.Context.Migrations
                     b.HasIndex("AttachedByUserId");
 
                     b.HasIndex("FileMetadataId");
-
-                    b.HasIndex("IssuedBy");
 
                     b.HasIndex("AccountId", "FileMetadataId")
                         .IsUnique();
@@ -1082,23 +1065,6 @@ namespace Odyssey.Context.Migrations
                     b.Property<Guid>("FileMetadataId")
                         .HasColumnType("char(36)");
 
-                    b.Property<int>("FileType")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(3);
-
-                    b.Property<DateTime?>("IssuedAt")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<Guid?>("IssuedBy")
-                        .HasColumnType("char(36)");
-
-                    b.Property<DateTime?>("ValidFrom")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<DateTime?>("ValidTo")
-                        .HasColumnType("datetime(6)");
-
                     b.HasKey("ContractFileId");
 
                     b.HasIndex("AttachedAtUtc");
@@ -1106,8 +1072,6 @@ namespace Odyssey.Context.Migrations
                     b.HasIndex("AttachedByUserId");
 
                     b.HasIndex("FileMetadataId");
-
-                    b.HasIndex("IssuedBy");
 
                     b.HasIndex("ContractId", "FileMetadataId")
                         .IsUnique();
@@ -2789,7 +2753,18 @@ namespace Odyssey.Context.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("varchar(256)");
 
+                    b.Property<int>("FileType")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<Guid?>("FinanceStoredObjectId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("IssuedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("IssuedBy")
                         .HasColumnType("char(36)");
 
                     b.Property<Guid?>("JournalStoredObjectId")
@@ -2812,6 +2787,12 @@ namespace Odyssey.Context.Migrations
                     b.Property<string>("UploadedByUserId")
                         .HasColumnType("varchar(255)");
 
+                    b.Property<DateTime?>("ValidFrom")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("ValidTo")
+                        .HasColumnType("datetime(6)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ContactAvatarStoredObjectId")
@@ -2819,6 +2800,8 @@ namespace Odyssey.Context.Migrations
 
                     b.HasIndex("FinanceStoredObjectId")
                         .IsUnique();
+
+                    b.HasIndex("IssuedBy");
 
                     b.HasIndex("JournalStoredObjectId")
                         .IsUnique();
@@ -6130,25 +6113,8 @@ namespace Odyssey.Context.Migrations
                     b.Property<Guid>("FileMetadataId")
                         .HasColumnType("char(36)");
 
-                    b.Property<int>("FileType")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(0);
-
-                    b.Property<DateTime?>("IssuedAt")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<Guid?>("IssuedBy")
-                        .HasColumnType("char(36)");
-
                     b.Property<Guid>("PropertyId")
                         .HasColumnType("char(36)");
-
-                    b.Property<DateTime?>("ValidFrom")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<DateTime?>("ValidTo")
-                        .HasColumnType("datetime(6)");
 
                     b.HasKey("PropertyFileId");
 
@@ -6157,8 +6123,6 @@ namespace Odyssey.Context.Migrations
                     b.HasIndex("AttachedByUserId");
 
                     b.HasIndex("FileMetadataId");
-
-                    b.HasIndex("IssuedBy");
 
                     b.HasIndex("PropertyId", "FileMetadataId")
                         .IsUnique();
@@ -7799,9 +7763,6 @@ namespace Odyssey.Context.Migrations
                     b.Property<Guid>("FileMetadataId")
                         .HasColumnType("char(36)");
 
-                    b.Property<int>("FileType")
-                        .HasColumnType("int");
-
                     b.Property<Guid>("TaxStatementId")
                         .HasColumnType("char(36)");
 
@@ -8056,11 +8017,6 @@ namespace Odyssey.Context.Migrations
                     b.Property<Guid>("TransactionId")
                         .HasColumnType("char(36)");
 
-                    b.Property<int>("Type")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(2);
-
                     b.HasKey("Id");
 
                     b.HasIndex("AttachedAtUtc");
@@ -8072,10 +8028,7 @@ namespace Odyssey.Context.Migrations
                     b.HasIndex("TransactionId", "FileMetadataId")
                         .IsUnique();
 
-                    b.ToTable("TransactionFiles", t =>
-                        {
-                            t.HasCheckConstraint("CK_TransactionFiles_Type_AllowedValues", "`Type` IN (0, 1, 2, 3, 4, 5, 6)");
-                        });
+                    b.ToTable("TransactionFiles");
                 });
 
             modelBuilder.Entity("Odyssey.Context.TransactionTag", b =>
@@ -10321,11 +10274,6 @@ namespace Odyssey.Context.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("Odyssey.Context.Contact", null)
-                        .WithMany()
-                        .HasForeignKey("IssuedBy")
-                        .OnDelete(DeleteBehavior.SetNull);
-
                     b.Navigation("Account");
 
                     b.Navigation("FileMetadata");
@@ -10608,11 +10556,6 @@ namespace Odyssey.Context.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("Odyssey.Context.Contact", null)
-                        .WithMany()
-                        .HasForeignKey("IssuedBy")
-                        .OnDelete(DeleteBehavior.SetNull);
-
                     b.Navigation("Contract");
 
                     b.Navigation("FileMetadata");
@@ -10788,6 +10731,11 @@ namespace Odyssey.Context.Migrations
                         .WithMany()
                         .HasForeignKey("FinanceStoredObjectId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Odyssey.Context.Contact", null)
+                        .WithMany()
+                        .HasForeignKey("IssuedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("Odyssey.Context.StoredObject", null)
                         .WithMany()
@@ -11477,11 +11425,6 @@ namespace Odyssey.Context.Migrations
                         .HasForeignKey("FileMetadataId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-
-                    b.HasOne("Odyssey.Context.Contact", null)
-                        .WithMany()
-                        .HasForeignKey("IssuedBy")
-                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("Odyssey.Context.Property", "Property")
                         .WithMany("Files")

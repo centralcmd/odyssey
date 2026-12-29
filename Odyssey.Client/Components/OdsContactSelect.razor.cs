@@ -45,6 +45,9 @@ public partial class OdsContactSelect
     /// flipping <c>aria-invalid</c>.</summary>
     [Parameter] public string? Error { get; set; }
 
+    /// <inheritdoc cref="OdsFieldShell.ErrorIsAlert"/>
+    [Parameter] public bool ErrorIsAlert { get; set; } = true;
+
     /// <summary>The contact list is still loading — an announced loading row, deliberately distinct
     /// from "no matches", which would read as a genuinely empty address book.</summary>
     [Parameter] public bool Loading { get; set; }
@@ -64,6 +67,9 @@ public partial class OdsContactSelect
     /// <c>kind</c> is the ContactType key of the create row that was picked. Returning null skips.
     /// </summary>
     [Parameter] public Func<string, string, OdsOption?>? OnCreate { get; set; }
+
+    /// <summary>A temporary id <see cref="OnCreate"/> handed out whose create failed: its option is dropped.</summary>
+    [Parameter] public string? FailedCreateId { get; set; }
 
     /// <summary>Prefix on the create rows.</summary>
     [Parameter] public string CreateLabel { get; set; } = "Add";
@@ -136,6 +142,7 @@ public partial class OdsContactSelect
         _statusId = $"{_inputId}-status";
         _alertId = $"{_inputId}-alert";
 
+        _created.RemoveAll(o => o.Value == FailedCreateId);
         var options = Options is not null ? [.. Options] : BuildFromContacts();
 
         // Prepend anything created here that the caller's list hasn't picked up yet, so the trigger
@@ -166,6 +173,12 @@ public partial class OdsContactSelect
             if (linked is not null)
             {
                 options.Insert(0, OdsContactOptions.From(linked));
+            }
+            else if (!Loading && Contacts.Count > 0 && _created.All(o => o.Value != Value))
+            {
+                // A stored link whose contact is not in the list: an empty field would read as "not set". An empty list
+                // is one a caller has not read yet.
+                options.Insert(0, new OdsOption(Value, OdsFileIssuer.Unknown) { Icon = "help" });
             }
         }
 
