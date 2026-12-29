@@ -32,6 +32,27 @@ public class RequiredFieldAccessibilityTests
         Assert.False(optional.Find("#probe").HasAttribute("aria-required"));
     }
 
+    /// <summary>OdsDatePicker applies it through JS: MudDatePicker puts attributes on its wrapper, not the input.</summary>
+    [Fact]
+    public async Task A_date_field_keeps_aria_required_in_step()
+    {
+        await using var ctx = NewContext();
+        string[] Calls() =>
+            [.. ctx.JSInterop.Invocations["odsSetAttr"]
+                .Where(i => Equals(i.Arguments[0], "probe") && Equals(i.Arguments[1], "aria-required"))
+                .Select(i => (string)i.Arguments[2]!)];
+
+        var cut = ctx.Render<OdsDateField>(p => p.Add(f => f.Label, "Date").Add(f => f.Id, "probe"));
+        Assert.Empty(Calls());
+
+        cut.Render(p => p.Add(f => f.Required, true));
+        cut.Render(p => p.Add(f => f.Help, "Pick one"));
+        Assert.Equal(["true"], Calls());
+
+        cut.Render(p => p.Add(f => f.Required, false));
+        Assert.Equal(["true", "false"], Calls());
+    }
+
     [Fact]
     public async Task A_required_type_select_describes_its_trigger_as_required()
     {

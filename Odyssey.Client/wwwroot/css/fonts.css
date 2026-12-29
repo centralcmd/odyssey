@@ -38,8 +38,9 @@
 }
 /* A typeset mark in an icon's slot (OdsIconFont.Class, e.g. "§"). The icon font's baseline sits at the
    foot of the line, which drops a text glyph about 5px low. The text font puts it near the middle and the
-   shift, the rest of the way: "§" hangs below the baseline, so its ink centre is under the line's. */
-.material-icons.glyph { font-family: var(--font-sans); font-weight: var(--fw-medium); transform: translateY(-0.087em); }
+   shift, the rest of the way: "§" hangs below the baseline, so its ink centre is under the line's.
+   It is narrower than an icon, so it takes an icon's width: the labels after it stay in one column. */
+.material-icons.glyph { font-family: var(--font-sans); font-weight: var(--fw-medium); width: 1em; text-align: center; transform: translateY(-0.087em); }
 /* cyrillic-ext */
 @font-face {
   font-family: 'Roboto';

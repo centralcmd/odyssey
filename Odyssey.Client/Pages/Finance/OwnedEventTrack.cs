@@ -1,4 +1,6 @@
 using System.Globalization;
+using Odyssey.ApiClient;
+using Odyssey.Dtos;
 
 namespace Odyssey.Client.Pages.Finance;
 
@@ -55,13 +57,19 @@ public static class OwnedEventTrack
     /// </remarks>
     /// <param name="events">The page's events, newest first.</param>
     /// <param name="occurredAt">The event's <c>OccurredAt</c>.</param>
+    /// <param name="newerOccurredAt">
+    /// When the event just before this page occurred (<see cref="ReadNewerThanPageAsync"/>), or null when there
+    /// is none. The page alone cannot tell an origin that falls exactly between two pages from one already drawn
+    /// on an earlier page.
+    /// </param>
     public static IReadOnlyList<EventTrackEntry<TEvent>> Build<TEvent>(
         IReadOnlyList<TEvent> events,
         Func<TEvent, DateTime> occurredAt,
         DateTime today,
         DateTime addedAt,
         bool isFirstPage,
-        bool isLastPage)
+        bool isLastPage,
+        DateTime? newerOccurredAt = null)
         where TEvent : class
     {
         var track = new List<EventTrackEntry<TEvent>>(events.Count + 3);
@@ -83,6 +91,11 @@ public static class OwnedEventTrack
             track.Add(new EventTrackEntry<TEvent>(EventTrackKind.Event, ev));
         }
 
+        if (newerOccurredAt < addedAt)
+        {
+            return track;
+        }
+
         var origin = new EventTrackEntry<TEvent>(EventTrackKind.Origin);
         var at = track.FindIndex(x => x.Event is { } e && occurredAt(e) < addedAt);
         if (at > 0 && track[at - 1].Kind == EventTrackKind.Year && track[at - 1].Year != addedAt.Year)
@@ -100,6 +113,24 @@ public static class OwnedEventTrack
         }
 
         return track;
+    }
+
+    /// <summary>
+    /// When the event just before <paramref name="page"/> occurred — the last one of the page above it. It is
+    /// read on its own, as the one-item page that holds it. Null on page 1, and when the read fails: the rail
+    /// then draws the origin where this page alone would place it, and the page's own read reports the failure.
+    /// </summary>
+    public static async Task<DateTime?> ReadNewerThanPageAsync<TEvent>(
+        int page, int pageSize, Func<int, int, Task<ApiResult<PagedResult<TEvent>>>> read, Func<TEvent, DateTime> occurredAt)
+        where TEvent : class
+    {
+        if (page <= 1)
+        {
+            return null;
+        }
+
+        var newer = await read((page - 1) * pageSize, 1);
+        return newer.Value?.Items.FirstOrDefault() is { } ev ? occurredAt(ev) : null;
     }
 
     /// <summary>

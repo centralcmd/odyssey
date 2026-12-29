@@ -83,12 +83,19 @@
     /// <summary>Marks the inner input <c>aria-invalid</c>; MudDatePicker splats attributes onto its wrapper.</summary>
     [Parameter] public bool AriaInvalid { get; set; }
 
+    /// <summary>
+    /// Marks the inner input <c>aria-required</c> for a host that draws the label and its marker itself.
+    /// <see cref="Required"/> would also turn on MudBlazor's own label and its "Required" message.
+    /// </summary>
+    [Parameter] public bool AriaRequired { get; set; }
+
     [Parameter(CaptureUnmatchedValues = true)]
     public Dictionary<string, object>? UserAttributes { get; set; }
 
     private MudDatePicker? _picker;
     private string _inputId = $"odc-dp-{Guid.NewGuid():N}";
     private bool? _appliedInvalid;
+    private bool? _appliedRequired;
 
     protected override void OnParametersSet()
     {
@@ -99,6 +106,7 @@
             _appliedAriaLabel = null;
             _appliedDescribedBy = null;
             _appliedInvalid = null;
+            _appliedRequired = null;
         }
     }
 
@@ -133,6 +141,13 @@
             {
                 await Js.InvokeVoidAsync("odsSetAttr", _inputId, "aria-invalid", AriaInvalid ? "true" : null);
                 _appliedInvalid = AriaInvalid;
+            }
+
+            // MudDatePicker renders "false" unless its own Required is set, so an optional field needs no call.
+            if (AriaRequired != (_appliedRequired ?? false))
+            {
+                await Js.InvokeVoidAsync("odsSetAttr", _inputId, "aria-required", AriaRequired ? "true" : "false");
+                _appliedRequired = AriaRequired;
             }
         }
         catch { /* JS unavailable (e.g. prerender / teardown) */ }
